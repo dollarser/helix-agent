@@ -1,14 +1,12 @@
 package com.helix.extensions.skills
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import com.helix.tools.framework.ToolSchemaValidation
 import com.helix.tools.framework.ToolSchemaValidator
@@ -31,6 +29,7 @@ class SkillToolsTest {
 
         assertEquals(
             setOf(
+                SkillTools.SCRIPTS,
                 SkillTools.LIST,
                 SkillTools.READ,
                 SkillTools.READ_RESOURCE,
@@ -40,11 +39,11 @@ class SkillToolsTest {
             ),
             byName.keys,
         )
-        assertEquals(RiskLevel.L0, byName.getValue(SkillTools.LIST).baseRisk)
-        assertEquals(RiskLevel.L1, byName.getValue(SkillTools.READ).baseRisk)
-        assertEquals(RiskLevel.L1, byName.getValue(SkillTools.READ_RESOURCE).baseRisk)
-        assertEquals(RiskLevel.L1, byName.getValue(SkillTools.ENABLE).baseRisk)
-        assertEquals(RiskLevel.L2, byName.getValue(SkillTools.REMOVE).baseRisk)
+        assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.LIST).operationClass)
+        assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ).operationClass)
+        assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ_RESOURCE).operationClass)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, byName.getValue(SkillTools.ENABLE).operationClass)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, byName.getValue(SkillTools.REMOVE).operationClass)
         assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ).operationClass)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, byName.getValue(SkillTools.REMOVE).operationClass)
         assertTrue(byName.values.all { it.requiredCapabilities.isEmpty() })
@@ -60,10 +59,10 @@ class SkillToolsTest {
                 root.resolve("trash"),
             )
         val registry = ToolRegistry()
-        val implementations = ToolImplementationRegistry()
-        SkillTools.registerAll(registry, implementations, repository)
 
-        val listOutput = execute(registry, implementations, SkillTools.LIST, "{}")
+        SkillTools.registerAll(registry, repository)
+
+        val listOutput = execute(registry, SkillTools.LIST, "{}")
         val entries = listOutput["entries"]!!.jsonArray
         assertEquals(9, entries.size)
         assertEquals("9", listOutput.getValue("nextOffset").jsonPrimitive.content)
@@ -75,19 +74,24 @@ class SkillToolsTest {
         val hash = selected.getValue("snapshotHash").jsonPrimitive.content
 
         val disableArgs = keyArgs(source, name, hash, extra = "\"scope\":\"SESSION\",\"sessionId\":\"s1\"")
-        execute(registry, implementations, SkillTools.DISABLE, disableArgs)
+        execute(registry, SkillTools.DISABLE, disableArgs, "s1")
         val failedRead =
-            executeRaw(registry, implementations, SkillTools.READ, keyArgs(source, name, hash, "\"sessionId\":\"s1\""))
+            executeRaw(
+                registry,
+                SkillTools.READ,
+                keyArgs(source, name, hash, "\"sessionId\":\"s2\""),
+                "s1",
+            )
         assertTrue(failedRead is ToolExecutorResult.Failed)
 
-        val read = execute(registry, implementations, SkillTools.READ, keyArgs(source, name, hash))
+        val read = execute(registry, SkillTools.READ, keyArgs(source, name, hash))
         assertEquals("built-in", read.getValue("trust").jsonPrimitive.content)
         val instructions = read.getValue("instructions").jsonPrimitive.content
         assertTrue(instructions.startsWith("---\n"))
         assertTrue(instructions.contains("name: $name"))
 
         // Skill content and allowed-tools never register an executor or expand the tool table.
-        assertEquals(6, registry.all().size)
+        assertEquals(7, registry.all().size)
         assertFalse(registry.all().any { it.name.value == "bash" || it.name.value == "root" })
     }
 
@@ -101,27 +105,46 @@ class SkillToolsTest {
                 root.resolve("trash"),
             )
         val registry = ToolRegistry()
-        val implementations = ToolImplementationRegistry()
-        SkillTools.registerAll(registry, implementations, repository)
 
-        val first = execute(registry, implementations, SkillTools.LIST, "{\"limit\":2}")
+        SkillTools.registerAll(registry, repository)
+
+        val first = execute(registry, SkillTools.LIST, "{\"limit\":2}")
         assertEquals(2, first.getValue("entries").jsonArray.size)
         assertEquals("2", first.getValue("nextOffset").jsonPrimitive.content)
         assertEquals("false", first.getValue("eof").jsonPrimitive.content)
 
-        val second = execute(registry, implementations, SkillTools.LIST, "{\"offset\":2,\"limit\":256}")
+        val second = execute(registry, SkillTools.LIST, "{\"offset\":2,\"limit\":256}")
         assertEquals(7, second.getValue("entries").jsonArray.size)
         assertEquals("9", second.getValue("nextOffset").jsonPrimitive.content)
         assertEquals("true", second.getValue("eof").jsonPrimitive.content)
     }
 
+    @Test
+    fun `read-only skill calls omit session hints and reject empty hints`() {
+        val key = keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64))
+        val arguments =
+            mapOf(
+                SkillTools.LIST to "{}",
+                SkillTools.READ to key,
+                SkillTools.READ_RESOURCE to
+                    keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64), "\"path\":\"references/context.md\""),
+            )
+        arguments.forEach { (name, raw) ->
+            val descriptor = SkillTools.descriptors().single { it.name.value == name }
+            val valid = Json.parseToJsonElement(raw).jsonObject
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, valid))
+            val malformed = JsonObject(valid + ("sessionId" to kotlinx.serialization.json.JsonPrimitive("")))
+            assertFalse(ToolSchemaValidator.validate(descriptor.inputSchema, malformed) == ToolSchemaValidation.Valid)
+        }
+    }
+
     private fun execute(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         name: String,
         args: String,
+        sessionId: String? = null,
     ): JsonObject {
-        val result = executeRaw(registry, implementations, name, args) as ToolExecutorResult.Completed
+        val result = executeRaw(registry, name, args, sessionId) as ToolExecutorResult.Completed
         val output = result.output
         val descriptor = registry.resolve(ToolName(name), ToolVersion(1))
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
@@ -130,14 +153,14 @@ class SkillToolsTest {
 
     private fun executeRaw(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         name: String,
         args: String,
+        sessionId: String? = null,
     ): ToolExecutorResult {
         val descriptor = registry.resolve(ToolName(name), ToolVersion(1))
         val arguments = Json.parseToJsonElement(args).jsonObject
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, arguments))
-        return implementations.resolve(descriptor.name, descriptor.version).execute(
+        return registry.executor(descriptor.name, descriptor.version).execute(
             ExecutableToolCall(
                 toolCallId = "call-$name",
                 toolName = name,
@@ -146,6 +169,7 @@ class SkillToolsTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 deadline = Instant.parse("2030-01-01T00:00:00Z"),
                 cancel = NoCancellation,
+                sessionId = sessionId,
             ),
         )
     }

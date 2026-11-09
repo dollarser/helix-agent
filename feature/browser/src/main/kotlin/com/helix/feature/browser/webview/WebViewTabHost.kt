@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.JsPromptResult
@@ -15,6 +16,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -22,7 +24,12 @@ import com.helix.feature.browser.BrowserSecuritySpec
 import com.helix.feature.browser.BrowserTabListener
 import com.helix.feature.browser.BrowserUrlDecision
 import com.helix.feature.browser.BrowserUrlPolicy
+import com.helix.feature.browser.ContextMenuData
 import com.helix.feature.browser.DownloadRequest
+import com.helix.feature.browser.engine.AdBlockEngine
+import com.helix.feature.browser.engine.UserScriptEngine
+import com.helix.feature.browser.engine.WebPageTools
+import java.io.ByteArrayInputStream
 
 /**
  * One Helix tab's System WebView (HXA-060; doc 09 §3.4 WebView 安全约束). Constructed
@@ -33,9 +40,9 @@ import com.helix.feature.browser.DownloadRequest
  * Hard rules this class enforces:
  * - `loadUrl` is reachable ONLY through [load], which the [com.helix.feature.browser.BrowserController]
  *   calls to apply a policy-allowed [com.helix.feature.browser.BrowserTabController.TabCommand.Load].
- * - EVERY page-initiated navigation is re-admitted through [BrowserTabListener.onNavigationAttempt]
- *   (the policy choke point) — links and forms via [WebViewClient.shouldOverrideUrlLoading],
- *   redirects / `location` changes via [WebViewClient.doUpdateVisitedHistory].
+ * - Page navigation uses the same [BrowserUrlPolicy] as explicit navigation. Allowed requests
+ *   continue in their original frame; denied requests are cancelled without replacing the page.
+ *   The committed-URL check also rejects targets that bypass the navigation callback.
  * - There is NO `addJavascriptInterface` call in this class (or anywhere in the browser
  *   feature): untrusted web content never gets a privileged permanent JS bridge (AGENTS.md).
  * - TLS errors cancel (never proceed); Safe Browsing is left to the system interstitial
@@ -52,7 +59,24 @@ internal class WebViewTabHost(
     // on affected providers. Lifecycle-only hosts must never allocate that WebView.
     private var creationContext: Context? = context
     private var viewHolder: WebView? = null
-    private val dialogs = BrowserJsDialogs(canShowDialogs)
+    private val dialogs =
+        BrowserJsDialogs {
+            canShowDialogs() &&
+                viewHolder?.let { it.isAttachedToWindow && it.isShown && it.windowVisibility == View.VISIBLE } == true
+        }
+    private val attachmentListener =
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+
+            override fun onViewDetachedFromWindow(view: View) {
+                dialogs.cancel()
+            }
+        }
+
+    var adBlockEngine: AdBlockEngine? = null
+    var userScriptEngine: UserScriptEngine? = null
+    var isNightMode: () -> Boolean = { false }
+
     val webView: WebView
         get() {
             check(!destroyed) { "WebView host is destroyed" }
@@ -76,7 +100,7 @@ internal class WebViewTabHost(
      * pending callback explicit so replacing an evaluation or destroying a tab releases that
      * closure immediately instead of waiting for [SNAPSHOT_TIMEOUT_MS].
      */
-    private val pendingEvalTimeouts = mutableSetOf<Runnable>()
+    private val pendingEvalTimeouts = LinkedHashMap<Runnable, () -> Unit>()
 
     private var destroyed = false
 
@@ -101,11 +125,10 @@ internal class WebViewTabHost(
             view: WebView,
             request: WebResourceRequest,
         ): Boolean {
-            // Consume the navigation and re-admit it through the controller's policy choke
-            // point: allowed → a fresh Load command reaches [load]; denied → the tab shows
-            // its policy error page and the WebView is never asked to load the URL.
-            listener.onNavigationAttempt(request.url.toString())
-            return true
+            // Returning false preserves redirects, request semantics and the target frame.
+            // Calling loadUrl here would cancel/restart main-frame loads and promote iframe
+            // navigation to the whole tab. Refusing an app link must not poison its source page.
+            return destroyed || BrowserUrlPolicy.evaluate(request.url.toString()) is BrowserUrlDecision.Denied
         }
 
         override fun doUpdateVisitedHistory(
@@ -113,24 +136,23 @@ internal class WebViewTabHost(
             url: String,
             isReload: Boolean,
         ) {
-            // Server redirects and `location` changes do NOT pass through
-            // shouldOverrideUrlLoading; fail closed on the committed URL too.
+            // Some navigations (including POST) bypass shouldOverrideUrlLoading. A denied
+            // committed document is unusable, unlike a request cancelled before navigation.
             if (BrowserUrlPolicy.evaluate(url) is BrowserUrlDecision.Denied) {
                 view.stopLoading()
-                listener.onNavigationAttempt(url)
+                listener.onBlockedNavigationCommitted(url)
             }
         }
 
         @SuppressLint("SetJavaScriptEnabled")
-        @Deprecated("Legacy main-frame error callback: WebResourceError exposes no numeric code.")
+        @Deprecated("Legacy callback; modern requests provide explicit main-frame identity.")
         override fun onReceivedError(
             view: WebView,
             errorCode: Int,
             description: String?,
             failingUrl: String?,
         ) {
-            // The legacy callback also reports sub-resource (image/script) failures; the
-            // same-document check keeps only failures of the tab's own document.
+            // Keep late failures of a replaced document out of the current page state.
             if (failingUrl == null || isSameDocument(failingUrl, lastLoadUrl)) {
                 listener.onMainFrameError(0, errorCode, failingUrl)
             }
@@ -141,16 +163,27 @@ internal class WebViewTabHost(
             request: WebResourceRequest,
             error: WebResourceError,
         ) {
-            // The callback the current System WebView actually fires for a main-frame
-            // failure — but `WebResourceError` carries no numeric ERR_* code, so this is
-            // the codeless path: the state machine maps it to an UNKNOWN error page, only
-            // while the tab is still loading and no typed legacy error has landed. The
-            // same-document check also drops ERR_ABORTED-style noise from loads that a
-            // newer navigation already replaced.
+            // WebResourceError exposes WebViewClient.ERROR_* (not Chromium net ERR_*) codes.
+            // A failed image/script or a replaced document must not invalidate the current page.
             if (!request.isForMainFrame()) return
             val url = request.url.toString()
             if (!isSameDocument(url, lastLoadUrl)) return
-            listener.onMainFrameUnknownError(url)
+            listener.onMainFrameError(0, error.errorCode, url)
+        }
+
+        override fun shouldInterceptRequest(
+            view: WebView,
+            request: WebResourceRequest,
+        ): WebResourceResponse? {
+            val url = request.url.toString()
+            if (adBlockEngine?.shouldBlock(url) == true) {
+                return WebResourceResponse(
+                    "text/plain",
+                    "UTF-8",
+                    ByteArrayInputStream(ByteArray(0)),
+                )
+            }
+            return super.shouldInterceptRequest(view, request)
         }
 
         override fun onReceivedSslError(
@@ -171,6 +204,7 @@ internal class WebViewTabHost(
             dialogs.cancel()
             lastLoadUrl = url
             listener.onPageStarted(url)
+            userScriptEngine?.injectMatchingScripts(view, url, "DOCUMENT_START")
         }
 
         override fun onPageFinished(
@@ -178,11 +212,26 @@ internal class WebViewTabHost(
             url: String,
         ) {
             listener.onPageFinished(url, view.title, view.canGoBack(), view.canGoForward())
+            if (adBlockEngine?.enabled == true) {
+                WebPageTools.injectCss(view, AdBlockEngine.COSMETIC_CSS, "helix-adblock-cosmetic")
+            }
+            userScriptEngine?.injectMatchingScripts(view, url, "DOCUMENT_END")
+            if (isNightMode()) {
+                WebPageTools.applyNightMode(view, true)
+            }
         }
     }
 
     private val chromeClient =
         object : WebChromeClient() {
+            override fun onProgressChanged(
+                view: WebView,
+                newProgress: Int,
+            ) {
+                super.onProgressChanged(view, newProgress)
+                listener.onProgressChanged(newProgress)
+            }
+
             override fun onJsAlert(
                 view: WebView,
                 url: String,
@@ -224,9 +273,22 @@ internal class WebViewTabHost(
             }
         }
 
+    private var noImageMode = false
+    private var desktopMode = false
+
     private fun createView(context: Context): WebView =
         WebView(context).also { view ->
+            view.addOnAttachStateChangeListener(attachmentListener)
+            // AndroidView otherwise supplies WRAP_CONTENT. Blink then gives percentage-height
+            // content an indefinite containing block despite the nonzero native view size.
+            view.layoutParams =
+                android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                )
             applyHardenedSettings(view.settings)
+            view.settings.blockNetworkImage = noImageMode
+            if (desktopMode) view.settings.userAgentString = DESKTOP_UA
             view.settings.setSupportMultipleWindows(false) // 不允许页面弹出新窗口（doc 09 §3.2）
             view.webViewClient = client
             view.webChromeClient = chromeClient
@@ -243,6 +305,36 @@ internal class WebViewTabHost(
                         contentLength = if (contentLength < 0) -1L else contentLength,
                     ),
                 )
+            }
+            view.setOnLongClickListener {
+                val hit = view.hitTestResult
+                when (hit.type) {
+                    WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                        val linkUrl = hit.extra
+                        if (!linkUrl.isNullOrBlank()) {
+                            listener.onContextMenu(ContextMenuData.Link(linkUrl))
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    WebView.HitTestResult.IMAGE_TYPE,
+                    WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
+                    -> {
+                        val imgUrl = hit.extra
+                        if (!imgUrl.isNullOrBlank()) {
+                            listener.onContextMenu(ContextMenuData.Image(imgUrl))
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    else -> {
+                        false
+                    }
+                }
             }
         }
 
@@ -264,10 +356,11 @@ internal class WebViewTabHost(
      * Two guards make a hostile / flaky page safe to evaluate:
      * - a [SNAPSHOT_TIMEOUT_MS] deadline synthesizes a null result if the script never
      *   returns (a page can block its own main thread), so the caller is never hung;
-     * - a per-request generation counter discards a late callback that arrives after the
-     *   deadline already answered (or after the tab was destroyed), so a stale page result
-     *   can never be attributed to a newer request.
+     * - each request settles once and captures its host generation. Independent observers
+     *   keep their own callbacks; retirement settles every original request with null, and
+     *   late results cannot answer another request.
      */
+    @Suppress("TooGenericExceptionCaught") // Complete this exact request, then propagate the platform failure.
     fun evaluateFixed(
         script: String,
         onResult: (String?) -> Unit,
@@ -276,32 +369,29 @@ internal class WebViewTabHost(
             onResult(null)
             return
         }
-        cancelPendingEvaluationTimeouts()
-        fixedEvalGeneration += 1
         val generation = fixedEvalGeneration
         var answered = false
-
         lateinit var timeout: Runnable
-        timeout =
-            Runnable {
-                pendingEvalTimeouts.remove(timeout)
-                if (!answered) {
-                    answered = true
-                    if (generation == fixedEvalGeneration) {
-                        dialogs.cancel()
-                        onResult(null)
-                    }
-                }
-            }
-        pendingEvalTimeouts += timeout
-        mainHandler.postDelayed(timeout, SNAPSHOT_TIMEOUT_MS)
 
-        webView.evaluateJavascript(script) { raw ->
-            if (answered) return@evaluateJavascript // deadline (or destroy) already settled this request
+        fun finish(raw: String?) {
+            if (answered) return
             answered = true
             mainHandler.removeCallbacks(timeout)
             pendingEvalTimeouts.remove(timeout)
-            if (generation == fixedEvalGeneration) onResult(raw)
+            onResult(if (generation == fixedEvalGeneration && !destroyed) raw else null)
+        }
+        timeout =
+            Runnable {
+                dialogs.cancel()
+                finish(null)
+            }
+        pendingEvalTimeouts[timeout] = { finish(null) }
+        mainHandler.postDelayed(timeout, SNAPSHOT_TIMEOUT_MS)
+        try {
+            webView.evaluateJavascript(script) { raw -> finish(raw) }
+        } catch (error: RuntimeException) {
+            finish(null)
+            throw error
         }
     }
 
@@ -326,7 +416,40 @@ internal class WebViewTabHost(
 
     fun resume() = withCreatedView { onResume() }
 
-    fun clearCache() = withCreatedView { clearCache(true) }
+    fun setDesktopMode(enabled: Boolean) {
+        desktopMode = enabled
+        withCreatedView { settings.userAgentString = if (enabled) DESKTOP_UA else null }
+    }
+
+    fun setNoImageMode(enabled: Boolean) {
+        noImageMode = enabled
+        withCreatedView { settings.blockNetworkImage = enabled }
+    }
+
+    fun setNightMode(enabled: Boolean) =
+        withCreatedView {
+            WebPageTools.applyNightMode(this, enabled)
+        }
+
+    fun findAllAsync(
+        query: String,
+        onFindResult: (active: Int, total: Int) -> Unit,
+    ) = withCreatedView {
+        setFindListener { active, total, _ ->
+            onFindResult(active, total)
+        }
+        findAllAsync(query)
+    }
+
+    fun findNext(forward: Boolean) =
+        withCreatedView {
+            findNext(forward)
+        }
+
+    fun clearFindMatches() =
+        withCreatedView {
+            clearMatches()
+        }
 
     fun destroy() {
         if (destroyed) return
@@ -350,9 +473,11 @@ internal class WebViewTabHost(
         creationContext = null
         if (retired != null) {
             val view = retired
+            view.removeOnAttachStateChangeListener(attachmentListener)
             (view.parent as? ViewGroup)?.removeView(view)
             view.webChromeClient = null
             view.setDownloadListener(null)
+            view.setOnLongClickListener(null)
             view.destroy()
         }
     }
@@ -371,8 +496,12 @@ internal class WebViewTabHost(
     internal fun pendingEvaluationCountForTest(): Int = pendingEvalTimeouts.size
 
     private fun cancelPendingEvaluationTimeouts() {
-        pendingEvalTimeouts.forEach(mainHandler::removeCallbacks)
+        val pending = pendingEvalTimeouts.toMap()
         pendingEvalTimeouts.clear()
+        pending.forEach { (timeout, finish) ->
+            mainHandler.removeCallbacks(timeout)
+            finish()
+        }
     }
 
     private fun isSameDocument(
@@ -385,6 +514,9 @@ internal class WebViewTabHost(
 
     companion object {
         const val ABOUT_BLANK = "about:blank"
+
+        const val DESKTOP_UA =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
         /** How long to wait for the fixed snapshot script before failing closed with a null result. */
         const val SNAPSHOT_TIMEOUT_MS = 5_000L

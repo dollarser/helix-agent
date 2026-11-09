@@ -1,6 +1,5 @@
 package com.helix.app.proot
 
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -21,6 +20,8 @@ internal object DetachedJobTools {
     const val STATUS = "code.linux.job.status"
     const val CANCEL = "code.linux.job.cancel"
     const val COLLECT = "code.linux.job.collect"
+    const val AWAIT = "jobs.await"
+    const val MAX_STREAM_CHARACTERS = 4096
     private val resultSchema = buildJsonObject { put("type", "object") }
 
     fun start(): ToolDescriptor {
@@ -31,6 +32,32 @@ internal object DetachedJobTools {
                 .jsonObject
                 .toMutableMap()
         properties.remove("timeoutSeconds")
+        properties["waitMode"] =
+            buildJsonObject {
+                put("type", "string")
+                put(
+                    "enum",
+                    buildJsonArray {
+                        add(JsonPrimitive("BACKGROUND"))
+                        add(JsonPrimitive("AUTO"))
+                    },
+                )
+                put(
+                    "description",
+                    "BACKGROUND returns acceptance (default). AUTO waits briefly for this same approved Job, " +
+                        "then returns its result or original handle; never extends its lease.",
+                )
+            }
+        properties["waitMillis"] =
+            buildJsonObject {
+                put("type", "integer")
+                put("minimum", 250)
+                put("maximum", 15_000)
+                put(
+                    "description",
+                    "AUTO wait window only, default 10000ms; independent of the original execution lease.",
+                )
+            }
         properties["leaseSeconds"] =
             buildJsonObject {
                 put("type", "integer")
@@ -46,11 +73,13 @@ internal object DetachedJobTools {
             version = ToolVersion(1),
             description =
                 "Start one trusted Linux Job in the developer Runtime, sharing Helix UID and network access. " +
-                    "Returns acceptance, not completion. Query/cancel by originalCallId; " +
+                    "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
+                    "otherwise its same handle. Query/cancel by originalCallId or use jobs.await; " +
                     "never replay an uncertain submission.",
             inputSchema = JsonObject(base.inputSchema + ("properties" to JsonObject(properties))),
             outputSchema = resultSchema,
-            maxOutputBytes = 4_096,
+            maxOutputBytes = 16_384,
+            discoveryCompanions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet(),
         )
     }
 
@@ -85,18 +114,43 @@ internal object DetachedJobTools {
                 },
             outputSchema = resultSchema,
             operationClass = if (stop) ToolOperationClass.LOCAL_MUTATION else ToolOperationClass.READ_ONLY,
-            baseRisk = if (stop) RiskLevel.L1 else RiskLevel.L0,
             timeout = 30.seconds,
             maxOutputBytes = 4_096,
             idempotency = Idempotency.IDEMPOTENT,
+            discoveryCompanions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet(),
+        )
+
+    fun await(): ToolDescriptor =
+        control(false).copy(
+            name = ToolName(AWAIT),
+            discoveryCompanions = emptySet(),
+            description =
+                "Wait up to 15 seconds for ANY or ALL original job handles in this session. " +
+                    "Waiting does not restart, cancel, renew or collect jobs. Check reason and settlementPending.",
+            inputSchema =
+                kotlinx.serialization.json.Json
+                    .parseToJsonElement(
+                        """{
+              "type":"object","properties":{
+                "handles":{"type":"array","minItems":1,"maxItems":8,
+                  "items":{"type":"string","minLength":1,"maxLength":128}},
+                "condition":{"type":"string","enum":["ANY","ALL"]}},
+              "required":["handles"],"additionalProperties":false
+            }""",
+                    ).jsonObject,
+            maxOutputBytes = 16_384,
         )
 
     fun collect(): ToolDescriptor =
         control(true).copy(
             name = ToolName(COLLECT),
+            version = ToolVersion(1),
             description =
                 "Collect this session's original terminal Job, import only its originally approved output target, " +
-                    "and settle it. Retry collection after an import failure; never restart the command.",
+                    "and settle it. Returns verified stdout/stderr, each bounded to 4096 characters, with " +
+                    "streamsAvailable/streamsTruncated. No output files means no artifactDirectory. " +
+                    "Retry collection after an import failure; never restart the command.",
+            maxOutputBytes = 512L * 1024L,
             timeout = 120.seconds,
         )
 
@@ -104,6 +158,8 @@ internal object DetachedJobTools {
         val args = call.args.toMutableMap()
         // Schema validation rejects timeoutSeconds; it cannot override the approved lease.
         args.remove("timeoutSeconds")
+        args.remove("waitMode")
+        args.remove("waitMillis")
         args.remove("leaseSeconds")?.let { args["timeoutSeconds"] = it }
         return when (
             val parsed =

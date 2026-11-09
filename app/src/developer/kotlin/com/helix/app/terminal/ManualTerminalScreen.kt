@@ -1,10 +1,13 @@
 package com.helix.app.terminal
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -21,25 +24,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
+import com.helix.feature.conversation.R as ConversationR
+import com.helix.ui.shared.R as SharedR
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("FunctionName")
 internal fun ManualTerminalScreen(
     model: ManualTerminalViewModel,
     directory: String,
     onBack: () -> Unit,
+    onRuntimeSettings: () -> Unit = {},
 ) {
     val state by model.state.collectAsState()
     LaunchedEffect(state.connection) { state.connection?.let { model.observe(it) } }
-    var keyboard by remember { mutableStateOf(false) }
+    var keyboard by remember(state.connection) { mutableStateOf(false) }
     var licenses by remember { mutableStateOf(false) }
+    var help by remember { mutableStateOf(false) }
+    var info by remember(state.activeSessionId) { mutableStateOf(false) }
+    val recovery = remember { TerminalRecoveryUi() }
+    val imeVisible = WindowInsets.isImeVisible
+    ObserveTerminalIme(imeVisible) { keyboard = false }
     Surface {
         Column(
             Modifier
@@ -49,98 +61,125 @@ internal fun ManualTerminalScreen(
                 .testTag("manual-terminal-screen"),
         ) {
             TerminalTopBar(
-                onBack = onBack,
-                onLicenses = { licenses = true },
-                onToggleKeyboard = { keyboard = !keyboard },
-            )
-            TerminalTabBar(
-                sessions = state.sessions,
-                activeSessionId = state.activeSessionId,
-                busy = state.busy,
-                directory = directory,
-                onSwitch = { model.switchSession(it) },
-                onNewTab = { model.open(directoryToStart = it) },
-            )
-            TerminalStatusBanners(
-                errorMessage = state.errorMessage,
-                isObserver = !state.isWriter && state.connection != null,
-            )
-            TerminalSessionDetails(
-                session = state.session,
-                directory = directory,
-                failed = state.failed,
-            )
-            TerminalActionControls(
                 state = state,
-                directory = directory,
                 model = model,
+                directory = directory,
+                onBack = onBack,
+                onInfo = {
+                    keyboard = false
+                    info = true
+                },
+                onHelp = {
+                    keyboard = false
+                    help = true
+                },
+                keyboardVisible = imeVisible || keyboard,
+                onToggleKeyboard = { keyboard = !(imeVisible || keyboard) },
+                onRuntimeSettings = onRuntimeSettings,
+                onClose = { recovery.closingId = state.activeSessionId },
             )
-            val connection = state.connection
-            if (connection != null) {
-                ManualTerminalViewport(
-                    connection,
-                    keyboard && state.isWriter,
-                    Modifier.weight(1f),
-                    onEnded = { model.refresh() },
-                )
-            } else {
-                Text(stringResource(R.string.terminal_detached), Modifier.padding(8.dp))
-            }
+            TerminalBody(state, directory, model, keyboard) { keyboard = true }
         }
+    }
+    recovery.Dialogs(model)
+    if (state.capacityRejected) TerminalCapacityNotice(model::dismissCapacityNotice)
+    if (info) TerminalInfo(state.session, directory) { info = false }
+    if (help) {
+        TerminalHelp(
+            onDismiss = { help = false },
+            onLicenses = {
+                help = false
+                licenses = true
+            },
+        )
     }
     if (licenses) TerminalLicenses { licenses = false }
 }
 
 @Composable
 @Suppress("FunctionName")
-private fun TerminalTopBar(
-    onBack: () -> Unit,
-    onLicenses: () -> Unit,
-    onToggleKeyboard: () -> Unit,
+private fun ColumnScope.TerminalBody(
+    state: TerminalPageState,
+    directory: String,
+    model: ManualTerminalViewModel,
+    keyboard: Boolean,
+    onTerminalTap: () -> Unit,
 ) {
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.files_back)) }
-        TextButton(onClick = onLicenses) { Text(stringResource(R.string.terminal_licenses)) }
-        TextButton(
-            onClick = onToggleKeyboard,
-            modifier = Modifier.testTag("terminal-keyboard"),
-        ) { Text(stringResource(R.string.terminal_keyboard)) }
+    TerminalStatusBanners(state.errorMessage, !state.isWriter && state.connection != null)
+    if (state.failed) Text(stringResource(R.string.terminal_failed), Modifier.testTag("terminal-error"))
+    val connection = state.connection
+    if (connection != null) {
+        ManualTerminalViewport(
+            connection,
+            keyboard && state.isWriter,
+            Modifier.weight(1f),
+            onEnded = { model.refresh() },
+            displayRevision = state.displayRevision,
+            onTerminalTap = onTerminalTap,
+        )
+    } else {
+        TerminalEmptyState(state, directory, model)
     }
 }
 
 @Composable
 @Suppress("FunctionName")
-private fun TerminalTabBar(
-    sessions: List<ManualTerminal.State>,
-    activeSessionId: String?,
-    busy: Boolean,
+private fun ColumnScope.TerminalEmptyState(
+    state: TerminalPageState,
     directory: String,
-    onSwitch: (String) -> Unit,
-    onNewTab: (String) -> Unit,
+    model: ManualTerminalViewModel,
 ) {
-    if (sessions.isEmpty()) return
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
-        sessions.forEachIndexed { index, sess ->
-            val active = sess.sessionId == activeSessionId
-            TextButton(
-                onClick = { onSwitch(sess.sessionId) },
-                modifier = Modifier.testTag("terminal-tab-$index"),
-            ) {
+    val message =
+        when {
+            state.session?.phase == "UNKNOWN" -> R.string.terminal_runtime_unknown
+            state.hasSession -> R.string.terminal_detached
+            else -> R.string.terminal_initial_help
+        }
+    Column(
+        Modifier.weight(1f).padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(message))
+        if (state.hasSession) {
+            TextButton(onClick = { model.open(directory) }, enabled = !state.busy) {
                 Text(
-                    text = "${stringResource(R.string.terminal_tab_title, index + 1)} [${sess.phase}]",
-                    style = if (active) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    stringResource(
+                        if (state.failed ||
+                            state.errorMessage != null
+                        ) {
+                            R.string.terminal_repair_open
+                        } else {
+                            R.string.terminal_new_tab
+                        },
+                    ),
                 )
             }
         }
-        if (sessions.size < 2) {
+        if (!state.hasSession) {
             TextButton(
-                onClick = { onNewTab(directory) },
-                enabled = !busy,
-                modifier = Modifier.testTag("terminal-new-session"),
+                onClick = { model.open(directoryToStart = directory) },
+                enabled = !state.busy,
+                modifier = Modifier.testTag("terminal-start"),
             ) {
-                Text(stringResource(R.string.terminal_new_tab))
+                Text(
+                    stringResource(
+                        if (state.failed ||
+                            state.errorMessage != null
+                        ) {
+                            R.string.terminal_repair_open
+                        } else {
+                            R.string.terminal_start
+                        },
+                    ),
+                )
             }
+        } else if (state.session?.canConnect == true) {
+            TextButton(
+                onClick = { model.open(directoryToStart = null) },
+                enabled = !state.busy,
+                modifier = Modifier.testTag("terminal-connect"),
+            ) { Text(stringResource(R.string.terminal_connect)) }
         }
     }
 }
@@ -153,10 +192,46 @@ private fun TerminalStatusBanners(
 ) {
     if (errorMessage != null) {
         val message =
-            if (errorMessage == "CAPACITY_FULL") {
-                stringResource(R.string.terminal_capacity_full)
-            } else {
-                errorMessage
+            when (errorMessage) {
+                "CAPACITY_FULL" -> {
+                    stringResource(R.string.terminal_capacity_full)
+                }
+
+                "CLOSE_UNCONFIRMED" -> {
+                    stringResource(R.string.terminal_close_unconfirmed)
+                }
+
+                "OLD_CONNECTION_UNCONFIRMED" -> {
+                    stringResource(R.string.terminal_old_connection_failed)
+                }
+
+                "SHELL_START_FAILED" -> {
+                    stringResource(R.string.terminal_shell_failed)
+                }
+
+                "SHELL_START_TIMEOUT" -> {
+                    stringResource(R.string.terminal_shell_timeout)
+                }
+
+                "OLD_STATE_INCOMPATIBLE" -> {
+                    stringResource(R.string.old_state_reopen)
+                }
+
+                "ENVIRONMENT_BUSY" -> {
+                    stringResource(R.string.terminal_environment_busy)
+                }
+
+                "ENVIRONMENT_UPDATE_REQUIRED" -> {
+                    stringResource(R.string.terminal_environment_update)
+                }
+
+                "ENVIRONMENT_DAMAGED", "ENVIRONMENT_RESET_REQUIRED" -> {
+                    stringResource(R.string.terminal_environment_repair)
+                }
+
+                else -> {
+                    stringResource(R.string.terminal_environment_prepare_failed)
+                }
             }
         Text(
             text = message,
@@ -176,90 +251,17 @@ private fun TerminalStatusBanners(
 
 @Composable
 @Suppress("FunctionName")
-private fun TerminalSessionDetails(
-    session: ManualTerminal.State?,
-    directory: String,
-    failed: Boolean,
-) {
-    Text(stringResource(R.string.terminal_title), style = MaterialTheme.typography.titleMedium)
-    val initialDirectory =
-        session
-            ?.workspace
-            ?.substringAfter("/workspaces/app", directory)
-            ?.trimStart('/')
-            ?.ifBlank { "." } ?: directory
-    Text(
-        stringResource(R.string.terminal_directory, initialDirectory),
-        Modifier.testTag("terminal-workspace"),
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-    Text(stringResource(R.string.terminal_shared_workspace), style = MaterialTheme.typography.bodySmall)
-    session?.let {
-        Text(
-            "${it.phase} · ${it.stopReason.orEmpty()} · ${it.exitStatus ?: "—"}",
-            Modifier.testTag("terminal-state"),
-        )
-    }
-    if (failed) Text(stringResource(R.string.terminal_failed), Modifier.testTag("terminal-error"))
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun TerminalActionControls(
-    state: TerminalPageState,
-    directory: String,
-    model: ManualTerminalViewModel,
-) {
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        if (!state.hasSession) {
-            TextButton(
-                onClick = { model.open(directoryToStart = directory) },
-                enabled = !state.busy,
-                modifier = Modifier.testTag("terminal-start"),
-            ) {
-                Text(stringResource(R.string.terminal_start))
-            }
-        } else {
-            TextButton(
-                onClick = { model.open(directoryToStart = null) },
-                enabled = !state.busy && state.connection == null,
-                modifier = Modifier.testTag("terminal-connect"),
-            ) {
-                Text(stringResource(R.string.terminal_connect))
-            }
-            TextButton(
-                onClick = { model.stop() },
-                enabled = !state.busy,
-                modifier = Modifier.testTag("terminal-stop"),
-            ) {
-                Text(stringResource(R.string.terminal_stop))
-            }
-            TextButton(
-                onClick = { model.settle() },
-                enabled = !state.busy && state.session?.canSettle == true,
-                modifier = Modifier.testTag("terminal-settle"),
-            ) {
-                Text(stringResource(R.string.terminal_settle))
-            }
-        }
-        TextButton(
-            onClick = { model.refresh() },
-            enabled = !state.busy,
-            modifier = Modifier.testTag("terminal-refresh"),
-        ) {
-            Text(stringResource(R.string.terminal_refresh))
-        }
-    }
-}
-
-@Composable
-@Suppress("FunctionName")
 private fun TerminalLicenses(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text =
         remember {
-            listOf("NOTICE.txt", "Apache-2.0.txt", "libvterm-MIT.txt").joinToString("\n\n") { name ->
+            listOf(
+                "NOTICE.txt",
+                "Apache-2.0.txt",
+                "libvterm-MIT.txt",
+                "Inconsolata-NOTICE.txt",
+                "Inconsolata-OFL.txt",
+            ).joinToString("\n\n") { name ->
                 context.assets
                     .open("terminal-licenses/$name")
                     .bufferedReader()
@@ -274,6 +276,75 @@ private fun TerminalLicenses(onDismiss: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) { Text(text) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.files_close)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(ConversationR.string.files_close)) } },
+    )
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun TerminalRecoveryConfirmation(
+    title: Int,
+    body: Int,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(body)) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(title)) } },
+    )
+}
+
+private class TerminalRecoveryUi {
+    var closingId by mutableStateOf<String?>(null)
+
+    @Composable
+    @Suppress("FunctionName")
+    fun Dialogs(model: ManualTerminalViewModel) {
+        closingId?.let { sessionId ->
+            TerminalRecoveryConfirmation(
+                R.string.terminal_stop_close,
+                R.string.terminal_stop_close_body,
+                onDismiss = { closingId = null },
+                onConfirm = {
+                    closingId = null
+                    model.closeSession(sessionId)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun ObserveTerminalIme(
+    imeVisible: Boolean,
+    onHidden: () -> Unit,
+) {
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            imeWasVisible = true
+        } else if (imeWasVisible) {
+            onHidden()
+            imeWasVisible = false
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun TerminalCapacityNotice(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.terminal_capacity_full)) },
+        confirmButton = {
+            TextButton(onDismiss, Modifier.testTag("terminal-capacity-dismiss")) {
+                Text(stringResource(SharedR.string.chat_details_close))
+            }
+        },
+        modifier = Modifier.testTag("terminal-capacity-notice"),
     )
 }

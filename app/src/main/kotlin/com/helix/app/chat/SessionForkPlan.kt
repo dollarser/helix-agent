@@ -3,6 +3,7 @@ package com.helix.app.chat
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.ContextCompaction
 import com.helix.app.agent.ContextHistory
+import com.helix.core.agent.ContextCheckpoint
 import com.helix.core.model.ModelRole
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.ContentRef
@@ -11,7 +12,7 @@ import com.helix.core.storage.entity.MessageEntity
 /** A fork contains a protocol-complete prefix, not an execution snapshot. */
 internal data class SessionForkPlan(
     val rows: List<MessageEntity>,
-    val checkpoint: ContextCompaction.Checkpoint?,
+    val checkpoint: ContextCheckpoint?,
     val checkpointId: String?,
     val boundaryId: String,
 ) {
@@ -26,7 +27,9 @@ internal data class SessionForkPlan(
             checkActive: () -> Unit,
         ): SessionForkPlan {
             val target = storage.messages.resolve(messageId)
-            require(target.sessionId == sessionId && target.kind != KIND) { "FORK_TARGET" }
+            require(
+                target.sessionId == sessionId && target.kind != KIND && target.supersededBy == null,
+            ) { "FORK_TARGET" }
             val rows = prefix(storage, sessionId, target.sequence, checkActive)
             val checkpointRow = rows.lastOrNull { it.kind == ContextCompaction.KIND }
             val checkpoint = ContextCompaction.checkpoint(storage, listOfNotNull(checkpointRow))

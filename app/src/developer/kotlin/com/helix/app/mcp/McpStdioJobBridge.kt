@@ -124,8 +124,8 @@ class McpStdioJobBridge(
             }
             val terminal =
                 client.awaitTerminal(jobId, timeoutMs = deadlineMs + 30_000L, shouldContinue = shouldContinue)
-            if (!shouldContinue()) {
-                client.cancel(jobId)
+            if (terminal is ProotJobClient.AwaitOutcome.StopRequested || !shouldContinue()) {
+                if (terminal !is ProotJobClient.AwaitOutcome.StopRequested) client.cancel(jobId)
                 val settled = client.awaitTerminal(jobId, timeoutMs = 30_000L)
                 val record = (settled as? ProotJobClient.AwaitOutcome.Terminal)?.record
                 val reconciled =
@@ -136,6 +136,8 @@ class McpStdioJobBridge(
             }
             val record =
                 when (terminal) {
+                    is ProotJobClient.AwaitOutcome.StopRequested -> return Outcome.Cancelled(null)
+
                     is ProotJobClient.AwaitOutcome.Terminal -> terminal.record
 
                     is ProotJobClient.AwaitOutcome.Interrupted -> return Outcome.Failed(
@@ -217,6 +219,8 @@ class McpStdioJobBridge(
 
     private companion object {
         const val STDIN_PATH = "mcp/stdin.jsonl"
-        const val COMMAND_PROOF_PATH = "mcp/command.sha256"
+
+        // The snapshot archive exports explicit deliverables only, never arbitrary input files.
+        const val COMMAND_PROOF_PATH = "output/mcp/command.sha256"
     }
 }

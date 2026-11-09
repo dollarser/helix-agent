@@ -1,15 +1,12 @@
 package com.helix.tools.framework
 
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.CancelSignal
+import com.helix.core.model.NoCancellation
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.policy.ApprovalBinding
 import com.helix.core.policy.ApprovalProof
 import com.helix.core.policy.HighSensitivityRule
 import com.helix.core.policy.MintRejectionCode
-
-/** The broker guarantees its wait was cancelled before any executor could start. */
-open class ApprovalWaitCancelledException(
-    message: String,
-) : IllegalStateException(message)
 
 /**
  * Everything the dispatcher needs to know to obtain (and later spend) a typed Approval
@@ -42,28 +39,13 @@ interface ApprovalBroker {
      * started (cancelled before start) leave the proof unconsumed.
      */
     fun consume(proof: ApprovalProof)
-
-    /**
-     * Bounded technical retry support (roadmap HXA-037; doc 11 section 3.3): after an
-     * attempt whose failure was CONFIRMED zero-side-effect, refund the spent [proof]
-     * (the record's consumption is annulled) and mint a fresh proof from the SAME typed
-     * APPROVED record — WITHOUT presenting the confirmation surface again and WITHOUT
-     * creating a new record.
-     *
-     * Returns the fresh proof, or null when the record can no longer mint (its window
-     * elapsed in the meantime) — the dispatcher then ends the retry with the original
-     * failure. This grants nothing new: it reuses the user's existing typed decision on
-     * the identical binding, and the storage guard makes the refund one-time.
-     */
-    fun reMint(proof: ApprovalProof): ApprovalProof?
 }
 
 /**
  * One acquisition attempt: the exact binding + the policy decision's confirmation detail +
- * the Policy Engine's DYNAMIC risk for this call (base risk plus egress/change factors).
+ * the trusted operation class for this call.
  *
- * [dynamicRisk] is what the approval card (HXA-036) must show as the call's risk — the
- * value the policy engine actually used, not the descriptor's base risk alone.
+ * [operationClass] identifies the operation; the card also presents its actual scope and reasons.
  *
  * [cancel] is the dispatch's turn-level [CancelSignal] (roadmap HXA-036): the broker's
  * blocking wait for the user's decision must observe it so a turn stop CANCELS the wait
@@ -81,7 +63,7 @@ interface ApprovalBroker {
 data class ApprovalRequest(
     val binding: ApprovalBinding,
     val confirmationDetail: String,
-    val dynamicRisk: RiskLevel,
+    val operationClass: ToolOperationClass,
     val cancel: CancelSignal = NoCancellation,
     val boundedEgressRule: HighSensitivityRule? = null,
 )

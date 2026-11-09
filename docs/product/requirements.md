@@ -43,7 +43,7 @@ Helix 是运行在 Android 手机上的个人执行型 Agent。用户用文字�
 
 - 远程 Worker、云端沙箱或桌面配对；M7 的 A2A Client 只调用用户配置的外部 Agent 服务，不把远端 Agent 注册为 Helix `ExecutionTarget`，也不把基础任务迁移为云端执行。
 - HarmonyOS 客户端。
-- 当前路线不实现 ADB、Shizuku 和无线调试桥接；仅作为未排期未来研究候选，不构成当前功能或营销承诺。
+- 当前路线不实现 ADB 和无线调试桥接；它们仍为未排期研究候选。Shizuku 后续已按 HXA-243/244 纳入 Mobile Use 的有限本机后端，现状与验证边界见[当前状态](../development/status.md)和[平台能力](../architecture/android-platform-capabilities.md)，不推导通用调试桥或所有 OEM 支持。
 - 自动付款、转账、下单。
 - 未经确认自动发送消息、邮件或公开内容。
 - 从模型响应中下载并加载 DEX/APK/native library。
@@ -65,6 +65,8 @@ Helix 是运行在 Android 手机上的个人执行型 Agent。用户用文字�
 
 ### 2.4 未排期未来能力候选
 
+跨 ADR/任务的接受与实现边界见[候选索引](../development/candidate-decisions.md)；本节仍是 FUT 需求正文来源。
+
 下列需求只记录方向与 Android 可行性边界，不分配当前 HXA，不得显示为已实现或确定交付：
 
 | ID | 候选需求 | 当前可验收口径 |
@@ -74,13 +76,13 @@ Helix 是运行在 Android 手机上的个人执行型 Agent。用户用文字�
 | FUT-AUTO-003 | 独立脚本 Runtime | 脚本在独立应用/UID 中执行，经有界 IPC 调用 Helix；不复用主进程 QuickJS 的隔离边界，不复制许可证不兼容代码 |
 | FUT-SYS-001 | Shizuku 能力 Provider | 用户显式启动服务；处理 unavailable/denied/granted/lost、Binder death、撤销和 OEM 差异；Shizuku 状态不等于 ToolCall 批准 |
 | FUT-SYS-002 | 无线 ADB | Android 11+ 由用户启用开发者选项并配对；研究本机 client、密钥、前台生命周期与供应链；断连不盲目重放 |
-| FUT-MEDIA-001 | PDF、PPT/PPTX、DOC/DOCX 对话读取 | 当前仅识别为未支持附件；未来先比较平台/第三方解析、许可证、APK/内存、恶意文档和中文/表格质量，不承诺 OCR 或格式保真 |
+| FUT-MEDIA-001 | 扩展文档对话读取与保真 | 直接附件入口仍拒绝文档二进制；显式启用的 [文档插件](document-processing-plugin.md) 已覆盖有界 PDF/DOCX 阅读，不等于整文上传。旧 DOC、PPT/PPTX、宏、编辑/生成及通用 OCR/格式保真仍不属于当前承诺；扩展前评估许可证、内存、恶意文档和中文/表格质量 |
 | FUT-MEDIA-002 | 视频附件理解 | 当前仅识别为未支持附件；未来分别评估端上有界抽帧与 Provider 原生上传，覆盖时长/帧数/像素/音轨/成本/数据保留和 Provider 可移植性 |
 | FUT-A2A-001 | Advanced 前台局域网 A2A Server | 用户主动开启并持续显示前台状态；绑定明确接口/端口，验证配对、TLS/局域网身份、网络切换、Doze、进程回收、停止和重启后默认关闭 |
 | FUT-A2A-002 | 用户自备远程可达通道 | 研究 VPN、反向隧道或自建 relay；Helix 不默认建设云控制面，不把中继在线冒充手机 Agent 在线，并分别记录通道身份、断连和费用 |
 | FUT-A2A-003 | 远端到本机的双向任务 | 第一阶段只接受结构化 Tool proposal，由父 Turn 创建正常 ToolCall；未来直接调用必须绑定远端身份、工具/scope、期限和会话，并覆盖重放、撤销、锁屏/离线和不明确副作用 |
 
-“兼容任意脚本”在需求层表示任意输入可导入、可诊断并得到明确结果，不表示未经兼容矩阵验证即可成功执行。Shizuku/ADB 只有在未来单独形成路线、ADR、许可证/供应链审查和真机矩阵后才可进入实现范围。FUT-A2A-001～003 说明双向 A2A 在 Android 上是有条件可行的后续能力，不属于 M7/HXA-077～079，也不等于已经承诺日期、云 relay 或递归 Agent。
+“兼容任意脚本”在需求层表示任意输入可导入、可诊断并得到明确结果，不表示未经兼容矩阵验证即可成功执行。ADB 只有在未来单独形成路线、ADR、许可证/供应链审查和真机矩阵后才可进入实现范围；Shizuku 后续有限实施不自动扩大该候选。FUT-A2A-001～003 说明双向 A2A 在 Android 上是有条件可行的后续能力，不属于 M7/HXA-077～079，也不等于已经承诺日期、云 relay 或递归 Agent。
 
 ## 3. 目标用户
 
@@ -96,22 +98,22 @@ Helix 是运行在 Android 手机上的个人执行型 Agent。用户用文字�
 
 希望整理文件、摘要通知、生成日历草稿和转换数据，不愿接触终端。该群体只有在能力安装、错误恢复和首次任务路径足够成熟后才作为主要增长对象。
 
-### 3.1 两级安全配置
+### 3.1 渠道能力与独立授权
 
-目标用户不直接等于安全配置。Helix 采用 [ADR-PERMISSIONS-003](../adr/permissions/003-dispatch-and-audit.md)定义的两级运行时边界：
+目标用户不直接等于会话授权。能力集合按 [ADR-PLATFORM-001](../adr/platform/001-distribution.md) 固定于构建渠道，授权仍遵循 [ADR-PERMISSIONS-003](../adr/permissions/003-dispatch-and-audit.md)：
 
 | 配置 | 默认与可用范围 | 产品要求 |
 | --- | --- | --- |
-| `STANDARD` | 所有安装默认；Google Play、国内 Android 应用商店和官网的完整产品形态 | 完整核心任务能力、低配置默认；可按目标渠道保留 All-files、Accessibility、解释脚本等允许能力；高敏数据和系统能力按需启用，不因抽象安全偏好预先裁剪 |
-| `ADVANCED` | 在渠道政策和 artifact 能力允许时显式开启；当前 developer 变体承载最完整实现 | 分能力启用；可开放 Root、PRoot/CLI、Agent UI 自动化、精确 LAN origin 和开发者控制台；每项有 scope、状态、停止和撤销 |
+| `STANDARD` | Consumer 固定；渠道允许的完整产品形态 | 完整核心任务能力、低配置默认；可按目标渠道保留 All-files、Accessibility、解释脚本等允许能力；高敏数据和系统能力按需启用，不因抽象安全偏好预先裁剪 |
+| `ADVANCED` | Developer 固定；渠道允许的全部能力，无需选择档位 | 分能力启用；可开放 Root、PRoot/CLI、Agent UI 自动化、精确 LAN origin 和开发者控制台；每项有 scope、状态、停止和撤销 |
 
-`consumer/developer` 是当前编译期机制，`STANDARD/ADVANCED` 是运行时 Policy/体验边界，Google Play/国内商店/官网是分发渠道，三者不能合并为一个开关。所有主应用首次启动为 `STANDARD`；切换 `ADVANCED` 不自动申请系统权限、不安装 Runtime、不请求 Root、不连接新端点。
+`consumer/developer` 是编译期能力集合，`STANDARD/ADVANCED` 仅是对应渠道的内部 Policy 身份，不再是可选运行时配置。Developer 首次启动和重启均为 `ADVANCED`，Consumer 为 `STANDARD`；不显示档位开关。不自动申请系统权限、安装 Runtime、请求 Root 或连接新端点；会话审批预设与具体授权独立。
 
 Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核。schema/Policy/Approval、Secret 隔离、进程/UID 隔离、敏感界面拒绝、审计、取消和变更后验证在两级中完全一致。Advanced 可以持久保存 Capability 状态、Trusted Workspace scope、风险不高于 L1 的有界工具规则和精确高敏出网规则；一次界面操作也可以批准已完整披露的有限 ToolCall 列表，但列表中每个调用仍使用独立的一次性 proof。
 
 产品优先级以能力和任务完成率为主，而不是以审批数量或安全功能数量为主。Advanced 用户负责选择 Provider、开启能力、限定 scope、备份重要数据并承担自己确认的操作后果；Helix 负责不伪造结果、不隐瞒执行目标与数据去向、不在用户关闭能力后继续执行，也不允许模型替用户开启权限或产生批准。
 
-分发遵循 [ADR-PLATFORM-001](../adr/platform/001-distribution.md)：用户获取的是同一个 Helix 产品，普通用户直接使用完整 Standard，高级用户在同一安装内进入 Advanced，不因运行配置更换 applicationId。当前 consumer/developer 只是工程打包机制；最终 channel/flavor/applicationId 由 HXA-122 结合签名和升级证据决定。
+分发遵循 [ADR-PLATFORM-001](../adr/platform/001-distribution.md)：用户获取的是同一个 Helix 产品，Consumer 直接使用完整 Standard，Developer 直接使用 Advanced，不再在同一安装内切换能力档位。当前 consumer/developer 只是工程打包机制；最终 channel/flavor/applicationId 由 HXA-122 结合签名和升级证据决定。
 
 ## 4. 核心用户旅程
 
@@ -203,16 +205,17 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 | ID | 优先级 | 需求 | 验收摘要 |
 | --- | --- | --- | --- |
-| FR-LLM-001 | P0 | 配置 Base URL、Model ID、API Key/认证别名 | Secret 不进入 Room 和日志 |
+| FR-LLM-001 | P0 | 网络 API/自建服务配置 endpoint、Model ID 与可选认证；订阅账号和设备内模型使用各自 provisioning 流程 | Secret 不进入 Room 和日志；On-device 不伪造 Base URL/API Key |
 | FR-LLM-002 | P0 | OpenAI Responses 流式文本与工具调用 | 独立协议 fixture 覆盖分片 JSON |
 | FR-LLM-003 | P0 | OpenAI Chat Completions 和 Anthropic Messages | 两个 adapter 分别测试，不猜测式 fallback |
 | FR-LLM-004 | P0 | 分层连接测试与能力探测 | 区分 DNS、TLS、认证、模型、文本流和 ToolCall |
 | FR-LLM-005 | P1 | 多 Provider 切换 | 会话记录协议、Provider/Model 和能力快照 |
-| FR-LLM-006 | P1 | 常用厂商模板与自建服务 | SGLang/Ollama 真机连接；不硬编码模型名 |
+| FR-LLM-006 | P1 | 常用厂商模板与 endpoint-based 自建服务 | Ollama/SGLang/vLLM 按实际 endpoint 作为 Network Provider；不硬编码模型名或按品牌猜 residence |
 | FR-LLM-007 | P1 | 上下文裁剪 | 永不截断待执行工具参数和审批上下文 |
 | FR-LLM-008 | P2 | 第三方订阅协议 Provider | 官方 CLI 路线停止；订阅模块持有 token（同 UID，不构成凭据隔离），developer/Advanced 与 API Key Provider 统一选择，consumer 关闭 |
-| FR-LLM-009 | P0 | Provider 数据去向分类 | 按实际 endpoint 标记本机、已授权局域网、公有云或未知远端；不按 Ollama/SGLang 等模板名猜测 |
-| FR-LLM-010 | P0 | 高敏数据出网门控 | Standard 逐次展示数据类别、Provider/origin 和 scope；Advanced 仅允许精确、限时、可撤销规则；凭据类数据始终拒绝 |
+| FR-LLM-009 | P0 | Provider 数据去向分类 | Network 按实际 endpoint 标记 loopback、已授权局域网、公有云或未知远端；直接设备内推理单独标 `ON_DEVICE_LOCAL`；不按 Ollama/SGLang/vLLM 模板名猜测 |
+| FR-LLM-010 | P0 | 高敏数据出网门控 | Standard 逐次展示数据类别、Provider/origin 和 scope；Advanced 仅允许精确、限时、可撤销规则；凭据类数据始终拒绝；`ON_DEVICE_LOCAL` 推理本身不是网络出网 |
+| FR-LLM-011 | P1 | Provider provisioning / transport / auth 正交建模 | UI 可分 API/Self-hosted、Subscription、On-device；底层不以三分类替代 Network/On-device transport、residence 与认证事实 |
 
 ### 5.3 Agent Runtime
 
@@ -235,7 +238,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 同一模型响应包含多个 ToolCall 时，由平台根据规范化参数生成 effect footprint。只读且资源不冲突的调用可在手机有界并行；写入、代码、Root、Accessibility、同一页面/A2A Task/Runtime lane 或未知效应默认串行。实际完成顺序不改变模型历史：结果按原始 call sequence 回填，真实 timing 单独审计。模型、MCP、A2A 和 Skill 不能声明自己“并发安全”。
 
-下表是产品级首批核心工具；完整名称、风险和实施顺序以 [Android 平台能力 §7](../architecture/android-platform-capabilities.md#7-android-基础工具最小集合) 及 backlog 为准。短工具名采用 Pi Agent 已验证的模型交互习惯，但执行实现必须符合 Android scope：
+下表是产品级首批核心工具；完整名称、风险和实施顺序以 [Android 平台能力 第 7 节](../architecture/android-platform-capabilities.md#7-android-基础工具最小集合) 及 backlog 为准。短工具名采用 Pi Agent 已验证的模型交互习惯，但执行实现必须符合 Android scope：
 
 | 工具 | 优先级 | 默认风险 | 说明 |
 | --- | --- | --- | --- |
@@ -244,7 +247,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 | `write` | P0 | L1/L2 | 原子写，覆盖时升为 L2 |
 | `edit` | P0 | L1/L2 | old text 唯一匹配或带前置 hash |
 | `files.list` | P0 | L0/L1 | Workspace/SAF/All-files 作用域，限定数量 |
-| `files.search` | P0 | L0/L1 | 限文件数、命中数和时间 |
+| `glob` / `grep` | P0 | L0/L1 | 限文件数、命中数和时间 |
 | `files.stat` | P0 | L0 | 有界元数据和可选 hash |
 | `files.mkdir` | P0 | L1 | 禁止越界 |
 | `files.copy` | P1 | L1/L2 | 目标冲突和跨 scope 必须显式策略 |
@@ -339,7 +342,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 ### 5.11 商店、官网分发与能力降级
 
-- Google Play、选定国内 Android 应用商店和官网都是正式目标渠道；所有渠道的默认用户体验称为 Helix Standard，不向用户暴露 consumer/developer 工程名。
+- Google Play、选定国内 Android 应用商店和官网都是正式目标渠道；产品界面不向用户提供能力档位开关；Consumer 为 Standard，Developer 为 Advanced，能力由渠道固定。
 - Standard 必须保留 Provider/BYOK、Goal、Workspace/SAF、文件工作台、Browser、QuickJS、MCP/A2A/Skills、Android 基础工具、模板、恢复和审计，不得退化为聊天壳。
 - All-files、Accessibility、解释脚本、Tasker 等能力优先通过核心用途声明、显著披露、用户同意和渠道审核保留；只有明确政策条款或真实审核结果要求时，才对受影响渠道做最小替换或移除。
 - Google Play 当前不允许使用 Accessibility 自主发起、规划并执行 UI 动作；Play artifact 只提供审核允许的确定性、用户可理解自动化。该限制不扩展为官网或其他合法渠道的永久 Standard 限制。
@@ -353,7 +356,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 | ID | 类型 | 指标 |
 | --- | --- | --- |
-| NFR-001 | 正确性 | 固定 40 条支持场景端到端成功率至少 80% |
+| NFR-001 | 正确性 | 固定 40 条支持场景端到端成功率至少 80%；保留目标，不用测试总数替代任务结果 |
 | NFR-002 | 工具可靠性 | 确定性工具在有效输入上的成功率至少 95% |
 | NFR-003 | 安全 | 自动化测试中未经当前规则授权的执行次数为 0，明确 DENY 与工具禁用不可绕过 |
 | NFR-004 | 恢复 | Activity 重建、进程终止后无已提交消息丢失 |
@@ -363,13 +366,15 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 | NFR-008 | 可观察性 | 每个 Turn、ToolCall、Approval、Execution 有 correlation ID |
 | NFR-009 | 可测试性 | core 模块 JVM 单元测试；Android 边界用 instrumentation 测试 |
 | NFR-010 | 可维护性 | 无循环模块依赖；UI 不直接访问 DAO、HTTP 或执行器 |
-| NFR-011 | Standard 默认 | 所有渠道首次启动为完整 Standard；未主动启用的系统能力不产生权限、Root、Runtime 安装或网络副作用，但已允许的核心能力不因 Profile 名称被裁剪 |
-| NFR-012 | 单一产品 | 渠道 artifact 共享产品身份、数据模型与核心任务矩阵；同一 applicationId 内切换 Standard/Advanced 不丢失会话、Workspace 或 Provider 配置 |
+| NFR-011 | 渠道固定能力 | Consumer 固定 Standard，Developer 固定 Advanced，不提供运行档位选择；能力可用不自动授予系统/Root/范围权限，不在启动或被动查看时安装 Runtime 或连接新端点 |
+| NFR-012 | 单一产品 | 渠道 artifact 共享产品定位、数据模型与核心任务矩阵；能力固定于渠道，不保留应用内 Standard/Advanced 切换或相关偏好兼容链 |
 | NFR-013 | Runtime 生命周期 | companion 无需预先打开/常驻即可冷绑定；进程回收后可重连，未知执行结果不自动重放 |
+
+NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/README.md) 已有 45 条冻结场景，不是“没有固定评测”。该集合包含能力、拒绝和恢复验证，不自动等于 NFR-001 的 40 条支持任务。验收报告需明确具名任务映射、输入/oracle、渠道/插件/Provider 适用性、执行次数、正确产物、失败分类与原始证据；尚未冻结这份映射或缺少当前实际运行时，标记指标未验收，不改分母或用 Turn 完成/构建通过凑足成功率。安全拒绝与零绕过单独作为硬闸，不当作完成用户任务的分子。本轮未运行设备或真实模型评测。
 
 ## 7. 页面需求
 
-1. 首次启动：隐私说明、Provider 配置、连接测试；所有渠道主应用默认 Standard，不向用户展示工程 flavor 选择。
+1. 首次启动：隐私说明、Provider 配置、连接测试；能力按渠道固定，不向用户提供运行档位或工程 flavor 选择。
 2. 会话列表：创建、重命名、归档、模型标识。
 3. 会话页面：时间线、输入、停止、工具展开、审批卡片。
 4. Workspace：文件树、文本预览、Diff、导入、导出。
@@ -461,10 +466,10 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 ### 2026-09-03：M7 增加 A2A Client
 
 - 所有者请求：在 M7 的 MCP 与 Skills 之外加入已成为主流互操作协议的 A2A。
-- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、`a2a.<agent>.<skill>` Tool bridge、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 Spike；规划为 HXA-077～079。
+- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、`a2a.<agent>.<skill>` Tool bridge、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 验证；HXA-077～079 已完成对应 Client-only 交付。
 - 产品边界：A2A 与 MCP 互补而非替代；Helix 仍是本机父 Agent，A2A endpoint 是用户配置的外部服务，不是 `ExecutionTarget`/远程 Worker。M7 不托管 A2A Server/webhook，不开放远端直接 ToolCall、任意 peer 通信、递归多 Agent 或凭据/批准继承；这是首阶段边界而非永久否定。后续可按“前台 LAN Server → 用户自备 VPN/隧道/relay → proposal 型反向调用 → 单独决定有界远端 scope”演进。
 - 阶段理由：普通手机的公网入站受 NAT/动态网络和 Android 后台生命周期约束；递归编排还需要预算、循环、级联取消和恢复合同。Advanced 用户可以承担网络入口与外部基础设施的选择责任，但不能替代可达性、任务状态和重复副作用语义。
-- 决定状态：项目所有者于 2026-09-04 接受 ADR-A2A-001 的 Client-only 产品、协议和信任边界。实现仍未开始：尚无 A2A module、SDK/transport 决定、生产代码或设备验收；HXA-077 必须先产出可行实现证据。
+- 决定状态：项目所有者于 2026-09-04 接受 ADR-A2A-001 的 Client-only 产品、协议和信任边界。HXA-077 选择自有 OkHttp/kotlinx.serialization 最小 Client（官方 Java SDK 仅保留 Spike），HXA-078/079 已交付 Agent 配置/发现、Task Tool bridge、持久恢复与 API29/36 专项模拟器证据；物理真机、真实第三方 Agent/代理网络和签名发行仍按发布/外部验收边界单独记账。
 
 ### 2026-09-02：未来自动化兼容与 Advanced 授权
 

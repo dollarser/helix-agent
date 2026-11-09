@@ -42,6 +42,15 @@ data class ProotJobSpec(
     val stdinRelativePath: String? = null,
     /** Per-stream stderr cap; the combined [maxOutputBytes] cap still applies. */
     val maxStderrBytes: Long = maxOutputBytes,
+    /** Trusted host-resolved real directory; null explicitly selects the snapshot backend. */
+    val workspacePath: String? = null,
+    val workspaceWitness: String? = null,
+    /** Explicit output files relative to the mounted workspace, never destinations to copy into. */
+    val artifactPaths: List<String> = emptyList(),
+    /** Ephemeral host capability; never journaled or exposed in argument rendering. */
+    val toolBridge: ProotToolBridgeEndpoint? = null,
+    val scriptDirectory: String? = null,
+    val scriptSnapshotHash: String? = null,
 ) {
     companion object {
         const val MAX_OUTPUT_BYTES = 64L * 1024L * 1024L
@@ -50,22 +59,19 @@ data class ProotJobSpec(
     init {
         ProotJobRecordCodec.checkExecutionId(executionId)
         ProotJobRecordCodec.checkJobId(jobId)
+        require((workspacePath == null) == (workspaceWitness == null)) { "workspace identity incomplete" }
+        require((scriptDirectory == null) == (scriptSnapshotHash == null))
+        scriptDirectory?.let { require(it.startsWith('/') && it.length <= 4096 && it.none(Char::isISOControl)) }
+        scriptSnapshotHash?.let { require(it.matches(Regex("[a-f0-9]{64}"))) }
+        workspacePath?.let { path ->
+            require(path.startsWith('/') && path.length <= 4096 && ':' !in path && path.none(Char::isISOControl))
+            require(!workspaceWitness.isNullOrBlank() && workspaceWitness.length <= 1024)
+        }
+        require(artifactPaths.size <= 64 && artifactPaths.distinct().size == artifactPaths.size)
+        artifactPaths.forEach { validateRelativePath(it) }
         require(relativeWorkingDirectory.length in 0..256) { "relativeWorkingDirectory too long" }
         if (relativeWorkingDirectory.isNotEmpty()) {
-            require(relativeWorkingDirectory.none { it == '/' || it == '\\' }) {
-                "relativeWorkingDirectory must be a single safe segment"
-            }
-            require(relativeWorkingDirectory != "." && relativeWorkingDirectory != "..") {
-                "relativeWorkingDirectory must be a plain name"
-            }
-            require(
-                relativeWorkingDirectory.all {
-                    it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '_' ||
-                        it == '-'
-                },
-            ) {
-                "relativeWorkingDirectory has invalid characters"
-            }
+            validateRelativePath(relativeWorkingDirectory)
         }
         require(environment.size <= 64) { "environment exceeds the entry cap" }
         require(environment.entries.all { (k, v) -> k.length in 1..128 && v.length in 0..8192 }) {
@@ -99,12 +105,22 @@ data class ProotJobSpec(
         require(
             command.let {
                 if (it is ProotJobCommand.Argv) {
-                    it.arguments.all { a -> a.length in 1..8192 }
+                    it.arguments.first().isNotBlank() && it.arguments.all { a -> a.length <= 8192 && '\u0000' !in a }
                 } else {
                     true
                 }
             },
         ) { "argv entry out of bounds" }
+    }
+
+    private fun validateRelativePath(path: String) {
+        try {
+            com.helix.runtime.proot.core.JobPath
+                .validate(path)
+        } catch (invalid: com.helix.runtime.proot.core.JobArchiveException) {
+            throw IllegalArgumentException("Invalid workspace-relative path", invalid)
+        }
+        require(path.none(Char::isISOControl)) { "Control characters in workspace path" }
     }
 }
 
@@ -150,6 +166,13 @@ object ProotJobWire {
         parcel.writeLong(spec.maxStderrBytes)
         parcel.writeString(spec.relativeWorkingDirectory)
         parcel.writeString(spec.stdinRelativePath)
+        parcel.writeString(spec.workspacePath)
+        parcel.writeString(spec.workspaceWitness)
+        parcel.writeStringList(spec.artifactPaths)
+        parcel.writeString(spec.toolBridge?.socketName)
+        parcel.writeString(spec.toolBridge?.proof)
+        parcel.writeString(spec.scriptDirectory)
+        parcel.writeString(spec.scriptSnapshotHash)
         parcel.writeInt(spec.environment.size)
         spec.environment.toSortedMap().forEach { (name, value) ->
             parcel.writeString(name)
@@ -194,15 +217,12 @@ object ProotJobWire {
         val maxStderrBytes = parcel.readLong()
         val relativeWorkingDirectory = string()
         val stdinRelativePath = parcel.readString()
-        val envCount = parcel.readInt()
-        if (envCount !in 0..64) throw ProotIpcException("job spec env count out of bounds")
-        val environment = LinkedHashMap<String, String>()
-        repeat(envCount) {
-            val name = string()
-            val value = string()
-            if (name in environment) throw ProotIpcException("job spec env name duplicated")
-            environment[name] = value
-        }
+        val workspacePath = parcel.readString()
+        val workspaceWitness = parcel.readString()
+        val artifactPaths = parcel.createStringArrayList() ?: throw ProotIpcException("artifact paths missing")
+        val toolBridge = readToolBridge(parcel)
+        val (scriptDirectory, scriptSnapshotHash) = parcel.readString() to parcel.readString()
+        val environment = readEnvironment(parcel)
         val command =
             when (val mode = parcel.readInt()) {
                 MODE_ARGV -> {
@@ -233,9 +253,36 @@ object ProotJobWire {
                 inputManifestSha256,
                 stdinRelativePath,
                 maxStderrBytes,
+                workspacePath,
+                workspaceWitness,
+                artifactPaths,
+                toolBridge,
+                scriptDirectory,
+                scriptSnapshotHash,
             )
         // The constructor re-validates every bound; a violation is INVALID_SPEC.
         return spec
+    }
+
+    private fun readToolBridge(parcel: Parcel): ProotToolBridgeEndpoint? {
+        val socketName = parcel.readString()
+        val proof = parcel.readString()
+        if ((socketName == null) != (proof == null)) throw ProotIpcException("incomplete tool bridge")
+        return socketName?.let { ProotToolBridgeEndpoint(it, requireNotNull(proof)) }
+    }
+
+    @Suppress("ThrowsCount") // Each malformed wire field is refused before executor admission.
+    private fun readEnvironment(parcel: Parcel): Map<String, String> {
+        val count = parcel.readInt()
+        if (count !in 0..64) throw ProotIpcException("job spec env count out of bounds")
+        val environment = LinkedHashMap<String, String>()
+        repeat(count) {
+            val name = parcel.readString() ?: throw ProotIpcException("job spec env name missing")
+            val value = parcel.readString() ?: throw ProotIpcException("job spec env value missing")
+            if (name in environment) throw ProotIpcException("job spec env name duplicated")
+            environment[name] = value
+        }
+        return environment
     }
 
     /** Reads the two PFDs (input read, output write); the caller owns them from here. */

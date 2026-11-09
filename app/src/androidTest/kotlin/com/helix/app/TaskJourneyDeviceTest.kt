@@ -14,23 +14,23 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.chat.ArtifactQuery
-import com.helix.app.chat.ChatService
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
 import com.helix.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.helix.app.ui.navigateTo
 import com.helix.app.ui.resetDeterministicUiState
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SystemClock
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
@@ -39,7 +39,7 @@ import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.criteria.StoredCriterion
 import com.helix.core.storage.entity.GoalControlEntity
 import com.helix.core.storage.mapping.StoredGoal
-import com.helix.provider.api.CleartextAuthorization
+import com.helix.feature.conversation.application.ChatService
 import com.helix.provider.api.ProbeOutcome
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
@@ -213,13 +213,9 @@ class TaskJourneyDeviceTest {
      * CANCELLED, a repeated stop is a no-op, a stale stop on a completed turn changes
      * nothing, and stopping one turn never rewrites another turn's settled row.
      *
-     * The journeys run one at a time BY DESIGN of the app, not as a test convenience: the
-     * ToolScheduler serializes exclusive (mutating) tool calls across turns (doc 11 section
-     * 3.1 — a write is a full barrier), and a pending approval HOLDS its tool call's slot
-     * until the call settles. A second turn's tool call therefore only reaches its approval
-     * after the first turn's stop releases the slot; stopping the first turn while the
-     * second is in flight settles that barrier — it is not a race between two pending
-     * approvals, and the app must never run one mutation under another's un-decided one.
+     * These fixture journeys run sequentially to isolate each stop's durable identity.
+     * A pending approval retains its concrete executor lease until settlement; this test
+     * does not establish a global mutation barrier across unrelated executor resources.
      */
     @Test
     fun stopPersistsCancellingUntilSettledAndIsRaceSafe() {
@@ -238,14 +234,14 @@ class TaskJourneyDeviceTest {
                 val sessionF = chat.createSession("HXA202 stop journey F", provider, MODEL)
                 val previous = chat.runControl.value
                 try {
-                    val settledE = stopLiveJourney(storage, chat, sessionE, "Echo probe E.")
+                    val settledE = stopLiveJourney(storage, chat, container.taskDashboard, sessionE, "Echo probe E.")
                     // A stale stop on the already-completed seeded turn changes nothing.
                     chat.stopTask(TURN_A)
                     stopAwait { storage.turns.resolve(TURN_A).state == "COMPLETED" }
                     assertEquals("COMPLETED", storage.turns.resolve(TURN_A).state)
                     // The second journey settles while E's row is already durable: its stop
                     // must be turn-scoped and rewrite nothing that E's stop committed.
-                    val settledF = stopLiveJourney(storage, chat, sessionF, "Echo probe F.")
+                    val settledF = stopLiveJourney(storage, chat, container.taskDashboard, sessionF, "Echo probe F.")
                     assertEquals(
                         "stopping a later turn must not rewrite an earlier settled row",
                         settledE,
@@ -258,8 +254,14 @@ class TaskJourneyDeviceTest {
                     )
                     // The shared dashboard feed reaches the durable settlement for both stops.
                     stopAwait {
-                        chat.backgroundTasks.value.any { it.id == settledE.id && it.state == TurnState.CANCELLED } &&
-                            chat.backgroundTasks.value.any { it.id == settledF.id && it.state == TurnState.CANCELLED }
+                        container.taskDashboard.tasks.value.any {
+                            it.id == settledE.id &&
+                                it.state == TurnState.CANCELLED
+                        } &&
+                            container.taskDashboard.tasks.value.any {
+                                it.id == settledF.id &&
+                                    it.state == TurnState.CANCELLED
+                            }
                     }
                     assertEquals("the fixture tool never executed", 0, executions.get())
                 } finally {
@@ -269,6 +271,7 @@ class TaskJourneyDeviceTest {
                     stopAwait { !chat.screen.value.isSending }
                     chat.closeSession()
                     chat.setMode(previous.mode)
+                    chat.setTurnBudgets(previous.budgets)
                     container.providerService.delete(provider)
                 }
             }
@@ -338,14 +341,17 @@ class TaskJourneyDeviceTest {
     ) {
         if (storage.turns.find(turnId) != null) return
         val coordinator =
-            TurnCoordinator.start(
+            startFixtureTurn(
                 storage,
                 SystemClock(),
                 { UUID.randomUUID().toString() },
                 TurnStartSpec(sessionId, turnId, "$turnId-model", "journey-fixture", "HXA202 journey fixture"),
             )
-        coordinator.beginModelStream().apply(ModelEvent.TextDelta("HXA202 journey fixture result"))
-        coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+        kotlinx.coroutines
+            .runBlocking {
+                coordinator.beginModelStream()
+            }.apply(ModelEvent.TextDelta("HXA202 journey fixture result"))
+        coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
     }
 
     private fun seedArtifact(
@@ -383,7 +389,7 @@ class TaskJourneyDeviceTest {
                         id = GOAL_DRAFT,
                         objective = "HXA202 journey draft goal",
                         criteria = listOf(StoredCriterion("criterion-1", "Journey draft criterion", null)),
-                        budgets = GoalBudgets(2, 4, 1000, 60_000, 10_000, 0),
+                        budgets = GoalBudgets(maxGoalRounds = 256),
                         state = "DRAFT",
                         planId = null,
                         planHash = null,
@@ -395,7 +401,6 @@ class TaskJourneyDeviceTest {
                         totalTokens = 0,
                         runTimeMillis = 0,
                         currentWakeMillis = 0,
-                        retries = 0,
                         lastWakeReason = null,
                         error = null,
                         finishReason = null,
@@ -583,15 +588,25 @@ class TaskJourneyDeviceTest {
     private fun stopLiveJourney(
         storage: HelixStorage,
         chat: ChatService,
+        dashboard: com.helix.app.chat.TaskDashboardProjection,
         sessionId: String,
         probe: String,
     ): SettledTurnRow {
         chat.openSession(sessionId)
         chat.setMode(AgentMode.ACT)
-        chat.send(probe)
-        stopAwait { approvalPresent(storage, sessionId) }
+        chat.setTurnBudgets(com.helix.core.agent.TurnBudgetBounds.DEFAULT)
+        stopAwait {
+            storage.sessionRunControls.forSession(sessionId)?.mode == AgentMode.ACT &&
+                storage.sessionRunControls.forSession(sessionId)?.budgets ==
+                com.helix.core.agent.TurnBudgetBounds.DEFAULT &&
+                chat.screen.value.openSessionId == sessionId
+        }
+        com.helix.app.test
+            .discoverFixtureTool(containerFromApp().toolPipeline, sessionId, "echo")
+        chat.sendTestMessage(sessionId, probe)
+        awaitApproval(storage, chat, sessionId)
         val turn = storage.turns.listBySession(sessionId).single()
-        stopAwait { chat.backgroundTasks.value.any { it.id == turn.id } }
+        stopAwait { dashboard.tasks.value.any { it.id == turn.id } }
         // The journey is durably live in its tool phase BEFORE the stop. The turn row persists
         // RUNNING_TOOL while the call awaits approval (the user-visible "awaiting approval" is
         // the projection over this row plus the approval row), so the stop path must walk this
@@ -649,6 +664,22 @@ class TaskJourneyDeviceTest {
         }
     }
 
+    private fun awaitApproval(
+        storage: HelixStorage,
+        chat: ChatService,
+        sessionId: String,
+    ) {
+        try {
+            stopAwait { approvalPresent(storage, sessionId) }
+        } catch (failure: AssertionError) {
+            val turns = storage.turns.listBySession(sessionId).map { it.state to it.errorCode }
+            throw AssertionError(
+                "approval never published: turns=$turns, blocked=${chat.screen.value.blockedReason}",
+                failure,
+            )
+        }
+    }
+
     private fun approvalPresent(
         storage: HelixStorage,
         sessionId: String,
@@ -681,7 +712,6 @@ class TaskJourneyDeviceTest {
                 inputSchema = JsonObject(emptyMap()),
                 outputSchema = JsonObject(emptyMap()),
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -689,8 +719,8 @@ class TaskJourneyDeviceTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        container.toolPipeline.registry.register(descriptor)
-        container.toolPipeline.implementations.register(
+
+        container.toolPipeline.registry.register(
             descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
@@ -718,11 +748,8 @@ class TaskJourneyDeviceTest {
                     MODEL,
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         val probe = service.runConnectionTest(id)
         assertTrue("local fixture probe: $probe", probe is ProbeOutcome.Ok)

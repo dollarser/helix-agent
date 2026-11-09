@@ -1,8 +1,8 @@
 package com.helix.app.approval
 
 import com.helix.app.R
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.policy.ApprovalBinding
@@ -10,10 +10,14 @@ import com.helix.core.policy.DataOrigin
 import com.helix.core.policy.DataSensitivity
 import com.helix.core.policy.EgressTarget
 import com.helix.core.policy.HighSensitivityRule
+import com.helix.feature.conversation.presentation.ApprovalCardState
+import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.feature.conversation.presentation.ApprovalLabel
+import com.helix.feature.conversation.presentation.BoundedRuleUi
+import com.helix.feature.conversation.presentation.CodeExecutionUi
 import com.helix.runtime.quickjs.JsExecutionLimits
 import com.helix.tools.framework.CanonicalArgs
 import com.helix.tools.framework.DecisionSource
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonArray
@@ -25,10 +29,11 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * Maps the execution-path facts onto [ApprovalCardUi] (roadmap HXA-036). Pure and
- * JVM-testable: every label rule (risk, target, source, category, state) lives here so the
+ * JVM-testable: every label rule (operation, target, source, category, state) lives here so the
  * rendered card and the tests share one implementation. One object on purpose: the
  * display mapping is a single surface — splitting it would fragment the card's contract.
  *
@@ -52,6 +57,7 @@ object ApprovalUiMapper {
     fun sourceLabel(origin: ToolOrigin): ApprovalLabel =
         when (origin) {
             ToolOrigin.BuiltInOrigin -> ApprovalLabel(R.string.approval_source_builtin)
+            is ToolOrigin.PluginOrigin -> ApprovalLabel(R.string.approval_source_plugin, listOf(origin.pluginId))
             is ToolOrigin.McpOrigin -> ApprovalLabel(R.string.approval_source_mcp, listOf(origin.serverId))
             is ToolOrigin.A2aOrigin -> ApprovalLabel(R.string.approval_source_a2a, listOf(origin.agentId))
         }
@@ -65,12 +71,17 @@ object ApprovalUiMapper {
         requiresReview: Boolean,
     ): Int =
         if (requiresReview) {
-            R.string.tool_failure_requires_review
+            ConversationR.string.tool_failure_requires_review
         } else {
             when (origin) {
                 is ToolOrigin.McpOrigin -> R.string.tool_failure_mcp
+
                 is ToolOrigin.A2aOrigin -> R.string.tool_failure_a2a
-                ToolOrigin.BuiltInOrigin, null -> R.string.tool_failure_generic
+
+                is ToolOrigin.PluginOrigin,
+                ToolOrigin.BuiltInOrigin,
+                null,
+                -> R.string.tool_failure_generic
             }
         }
 
@@ -89,48 +100,16 @@ object ApprovalUiMapper {
             ExecutionTargetType.LOCAL_ROOT -> R.string.approval_target_local_root
         }
 
-    /**
-     * The risk line: the Policy Engine's DYNAMIC risk (what it actually decided with),
-     * with the descriptor's base risk shown when they differ so the user sees the uplift.
-     * Returns the template string-resource ID; when the dynamic risk differs from the
-     * base, the second element holds the string-resource IDs of the two level labels the
-     * template interpolates (HXA-069 — the UI resolves them and passes them as format
-     * args).
-     */
-    fun riskLabel(
-        base: RiskLevel,
-        dynamic: RiskLevel,
-    ): Pair<Int, List<Int>> =
-        if (base == dynamic) {
-            riskLabel(dynamic) to emptyList()
-        } else {
-            R.string.approval_risk_dynamic_upgrade to listOf(riskLabel(base), riskLabel(dynamic))
-        }
-
-    /** 风险等级: a string-resource ID (HXA-069). */
-    fun riskLabel(level: RiskLevel): Int =
-        when (level) {
-            RiskLevel.L0 -> R.string.approval_risk_l0
-            RiskLevel.L1 -> R.string.approval_risk_l1
-            RiskLevel.L2 -> R.string.approval_risk_l2
-            RiskLevel.L3 -> R.string.approval_risk_l3
-        }
-
-    /** Safety Profile label — a string-resource ID (HXA-069). */
-    fun profileLabel(profile: SafetyProfile): Int =
-        when (profile) {
-            SafetyProfile.STANDARD -> R.string.approval_profile_standard
-            SafetyProfile.ADVANCED -> R.string.approval_profile_advanced
-        }
-
-    /** Card state label — a string-resource ID (HXA-069). */
-    fun stateLabel(state: ApprovalCardState): Int =
-        when (state) {
-            ApprovalCardState.PENDING -> R.string.approval_state_pending
-            ApprovalCardState.APPROVED -> R.string.approval_state_approved
-            ApprovalCardState.DENIED -> R.string.approval_state_denied
-            ApprovalCardState.SUCCEEDED -> R.string.approval_state_succeeded
-            ApprovalCardState.FAILED -> R.string.approval_state_failed
+    /** Concrete operation label; permission reasons and affected scope are displayed separately. */
+    fun operationLabel(operation: ToolOperationClass): Int =
+        when (operation) {
+            ToolOperationClass.READ_ONLY -> R.string.operation_read
+            ToolOperationClass.METADATA -> R.string.operation_metadata
+            ToolOperationClass.LOCAL_MUTATION -> R.string.operation_file_change
+            ToolOperationClass.NETWORK -> R.string.operation_network
+            ToolOperationClass.EXTERNAL_ACTION -> R.string.operation_external
+            ToolOperationClass.CODE_EXECUTION -> R.string.operation_execute
+            ToolOperationClass.PRIVILEGED -> R.string.operation_privileged
         }
 
     /** Stable user-visible labels for the dispatch outcome codes (audit page + card) —
@@ -153,15 +132,11 @@ object ApprovalUiMapper {
             }
 
             DispatchOutcomeCode.BUDGET_EXHAUSTED -> {
-                R.string.model_error_goal_budget_limit
+                ConversationR.string.model_error_goal_budget_limit
             }
 
             DispatchOutcomeCode.POLICY_DENIED -> {
                 R.string.approval_code_policy_denied
-            }
-
-            DispatchOutcomeCode.PREFERENCE_DENIED -> {
-                R.string.approval_code_preference_denied
             }
 
             DispatchOutcomeCode.SAME_TURN_DENIED -> {
@@ -277,13 +252,14 @@ object ApprovalUiMapper {
         // tool schema versions do not determine the execution domain network boundary.
         val script = stringArg(arguments, "script")?.takeIf { it.isNotBlank() }
         val argv = (arguments["argv"] as? JsonArray)?.map { (it as JsonPrimitive).content }
+        val inputs = prootInputs(descriptor, arguments)
         return when {
             script != null -> {
                 CodeExecutionUi(
                     code = script,
                     codeSha256Short = sha256Short(script),
-                    inputSourceRes = filesSource(arguments["files"]).res,
-                    inputSourceArgs = filesSource(arguments["files"]).args,
+                    inputSourceRes = inputs.res,
+                    inputSourceArgs = inputs.args,
                     limitsRes = prootLimitsLabel(arguments).res,
                     limitsArgs = prootLimitsLabel(arguments).args,
                     online = descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT,
@@ -294,8 +270,8 @@ object ApprovalUiMapper {
                 CodeExecutionUi(
                     code = argv.joinToString(" "),
                     codeSha256Short = sha256Short(argv.joinToString(" ")),
-                    inputSourceRes = filesSource(arguments["files"]).res,
-                    inputSourceArgs = filesSource(arguments["files"]).args,
+                    inputSourceRes = inputs.res,
+                    inputSourceArgs = inputs.args,
                     limitsRes = prootLimitsLabel(arguments).res,
                     limitsArgs = prootLimitsLabel(arguments).args,
                     online = descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT,
@@ -305,6 +281,23 @@ object ApprovalUiMapper {
             else -> {
                 null
             }
+        }
+    }
+
+    private fun prootInputs(
+        descriptor: ToolDescriptor,
+        arguments: JsonObject,
+    ): ApprovalLabel {
+        val workspace = stringArg(arguments, "workspace")
+        return if (descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT &&
+            stringArg(arguments, "workspaceMode") != "snapshot" && workspace != null
+        ) {
+            ApprovalLabel(
+                R.string.approval_input_proot_inplace,
+                listOf(workspace, stringArg(arguments, "cwd").orEmpty().ifEmpty { "." }),
+            )
+        } else {
+            filesSource(arguments["files"])
         }
     }
 
@@ -447,7 +440,6 @@ object ApprovalUiMapper {
         state: ApprovalCardState,
         descriptor: ToolDescriptor,
         arguments: JsonObject,
-        dynamicRisk: RiskLevel,
         profile: SafetyProfile,
         dataOrigin: DataOrigin,
         egressOrigin: String?,
@@ -459,23 +451,22 @@ object ApprovalUiMapper {
     ): ApprovalCardUi {
         val origin = descriptor.origin
         val source = sourceLabel(origin)
-        val (riskRes, riskArgs) = riskLabel(descriptor.baseRisk, dynamicRisk)
+        val operationRes = operationLabel(descriptor.operationClass)
         return ApprovalCardUi(
             approvalId = approvalId,
             bindingHash = binding.hash,
             contractHash = descriptor.contractHash.hex,
             toolName = descriptor.name.value,
             sourceRef = origin.canonicalOf(),
-            baseRisk = descriptor.baseRisk,
-            dynamicRisk = dynamicRisk,
+            operationClass = descriptor.operationClass,
             state = state,
             sourceRes = source.res,
             sourceArgs = source.args,
             targetRes = targetLabel(descriptor.executionTarget),
             scope = binding.scopeRef,
             arguments = CanonicalArgs.canonicalize(arguments),
-            riskRes = riskRes,
-            riskArgs = riskArgs,
+            operationRes = operationRes,
+            operationArgs = emptyList(),
             profile = profile,
             providerMcpId =
                 providerMcpIdLabel(origin is ToolOrigin.McpOrigin, (origin as? ToolOrigin.McpOrigin)?.serverId),

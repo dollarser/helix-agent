@@ -15,6 +15,7 @@ import com.helix.feature.files.SafTreeScopeService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.helix.ui.shared.R as SharedR
 
 /** Event handlers share state, but do not own composition or ActivityResult launchers. */
 @Suppress("TooManyFunctions")
@@ -38,6 +39,18 @@ internal class FilesScreenActions(
         resId: Int,
         args: Array<out Any>,
     ): String = resources.getString(resId, *args)
+
+    fun requestRoot() {
+        scope.launch {
+            val granted = withContext(Dispatchers.IO) { fileManager.requestRoot() }
+            state.replaceSources(withContext(Dispatchers.IO) { fileManager.sources() })
+            if (granted) {
+                state.status = str(R.string.files_root_granted)
+            } else {
+                state.status = str(R.string.files_root_required)
+            }
+        }
+    }
 
     fun runImportSingle(
         uri: String,
@@ -314,20 +327,40 @@ internal class FilesScreenActions(
                 try {
                     val realFile =
                         withContext(Dispatchers.IO) { fileManager.realFileFor(selectedScopeId, file.relativePath) }
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", realFile)
+                    val uri =
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            realFile,
+                            file.name,
+                        )
                     val mime =
                         withContext(Dispatchers.IO) { fileManager.mimeTypeFor(selectedScopeId, file.relativePath) }
-                    val send =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = mime.ifEmpty { "application/octet-stream" }
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
+                    val send = fileShareIntent(uri, mime)
                     context.startActivity(Intent.createChooser(send, str(R.string.files_share_chooser_title)))
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
-                    status = str(R.string.files_share_failed, e.message.orEmpty())
+                    android.util.Log.w("HelixFiles", "Share preparation failed: ${e.javaClass.simpleName}")
+                    status = str(fileFailureMessage(e, R.string.files_share_failed))
                 }
             }
+        }
+    }
+
+    fun createFile(name: String) {
+        val targetScope = state.selectedScopeId
+        val targetPath = state.currentPath
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { fileManager.createFile(targetScope, targetPath, name) }
+            state.status =
+                when (result) {
+                    is FileOpResult.Ok -> str(R.string.files_file_created)
+                    FileOpResult.Conflict -> str(R.string.files_file_exists)
+                    is FileOpResult.NotFound -> result.message
+                    is FileOpResult.Error -> result.message
+                }
+            state.reloadTick++
         }
     }
 
@@ -360,11 +393,15 @@ internal class FilesScreenActions(
         }
     }
 
-    fun grantTree(uri: android.net.Uri) {
+    fun grantTree(
+        uri: android.net.Uri,
+        flags: Int,
+    ) {
         scope.launch {
             try {
                 val name =
                     withContext(Dispatchers.IO) {
+                        featureFiles.persistTreePermission(uri.toString(), flags)
                         val treeName =
                             uri.lastPathSegment?.let { android.net.Uri.decode(it) }
                                 ?: str(R.string.files_saf_directory_fallback)
@@ -375,7 +412,7 @@ internal class FilesScreenActions(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                state.status = str(R.string.common_operation_failed)
+                state.status = str(SharedR.string.common_operation_failed)
             }
         }
     }
@@ -391,10 +428,11 @@ internal class FilesScreenActions(
                         }
                     replaceSources(updated)
                     status = str(R.string.files_saf_removed, source.displayName)
+                    reloadTick++
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    status = str(R.string.common_operation_failed)
+                    status = str(SharedR.string.common_operation_failed)
                 }
             }
         }

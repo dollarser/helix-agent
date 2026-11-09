@@ -2,15 +2,18 @@ package com.helix.app.ui
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.util.Log
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
@@ -58,6 +61,34 @@ class FilesImportExportUiTest {
     }
 
     @Test
+    fun emptySafPanelCanRefreshWithoutClosingAndRechecksRevocation() {
+        container.safTree.knownScopeIds().forEach { container.safTree.revoke(it) }
+        composeRule.navigateTo("files")
+        waitTag("files-home-source-app")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-controls-open")
+        composeRule.onNodeWithTag("files-controls-open").performClick()
+        composeRule.onNodeWithTag("files-saf-open").performScrollTo().performClick()
+        waitTag("files-saf-empty")
+        waitTag("files-saf-retry")
+        val source = container.safTree.grant(TransferTestDocumentsProvider.treeUri(), "Refresh fixture")
+        composeRule.onNodeWithTag("files-saf-retry").performClick()
+        try {
+            waitTag("files-saf-remove-${source.scopeId}")
+        } catch (failure: ComposeTimeoutException) {
+            Log.e("SafFixture", "refresh live=${container.safTree.liveSources()}", failure)
+            composeRule.onNodeWithTag("files-saf-dialog", useUnmergedTree = true).printToLog("SafFixture")
+            throw failure
+        }
+        composeRule.onNodeWithTag("files-saf-remove-${source.scopeId}").performClick()
+        waitTag("files-saf-empty")
+        composeRule.onNodeWithTag("files-saf-retry").performClick()
+        composeRule.waitForIdle()
+        assertTrue(container.safTree.liveSources().none { it.scopeId == source.scopeId })
+        composeRule.onNodeWithTag("files-saf-close").performClick()
+    }
+
+    @Test
     fun removingTheCurrentSafLocationReturnsToWorkspaceWithoutStaleActions() {
         val source = container.safTree.grant(TransferTestDocumentsProvider.treeUri(), "Removal fixture")
         composeRule.navigateTo("files")
@@ -67,13 +98,26 @@ class FilesImportExportUiTest {
         composeRule.onNodeWithTag("files-controls-open").performClick()
         composeRule.onNodeWithTag("files-saf-open").performScrollTo().performClick()
         waitTag("files-saf-dialog")
-        waitTag("files-saf-remove-${source.scopeId}")
+        composeRule.onNodeWithTag("files-saf-dialog", useUnmergedTree = true).printToLog("SafFixture")
+        try {
+            waitTag("files-saf-remove-${source.scopeId}")
+        } catch (failure: ComposeTimeoutException) {
+            Log.e(
+                "SafFixture",
+                "known=${container.safTree.knownScopeIds()} live=${container.safTree.liveSources()}",
+                failure,
+            )
+            throw failure
+        }
         composeRule.onNodeWithTag("files-saf-remove-${source.scopeId}").performClick()
         composeRule.onNodeWithTag("files-saf-close").performClick()
         waitTag("files-home-source-app")
-        composeRule.onNodeWithTag("files-home-source-app").performClick()
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         waitTag("files-entry-work")
-        composeRule.onNodeWithTag("files-source-current").assertTextContains("Workspace", substring = true)
+        composeRule
+            .onNodeWithTag(
+                "files-source-current",
+            ).assertTextContains(composeRule.activity.getString(com.helix.app.R.string.files_local), substring = true)
     }
 
     // ── 导入 dialog: 来源 / 目标 / 冲突策略 / 取消 ────────────────────────────────────────
@@ -81,7 +125,7 @@ class FilesImportExportUiTest {
     @Test
     fun importDialogShowsSourceOptionsTargetPoliciesAndDismisses() {
         composeRule.navigateTo("files")
-        composeRule.onNodeWithTag("files-home-source-app").performClick()
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         waitTag("files-entry-work")
 
         composeRule.onNodeWithTag("files-controls-open").performClick()
@@ -119,7 +163,7 @@ class FilesImportExportUiTest {
     fun exportEntryShowsTheLiveAuthorizedTreeSourcesAndPolicies() {
         seed("work/export-ui.txt", "export me")
         composeRule.navigateTo("files")
-        composeRule.onNodeWithTag("files-home-source-app").performClick()
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         waitTag("files-entry-work")
         composeRule.onNodeWithTag("files-entry-work").performClick()
         waitTag("files-entry-export-ui.txt")
@@ -176,7 +220,7 @@ class FilesImportExportUiTest {
 
         seed("work/fresh-ui.txt", "fresh ui export")
         composeRule.navigateTo("files")
-        composeRule.onNodeWithTag("files-home-source-app").performClick()
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         waitTag("files-entry-work")
         composeRule.onNodeWithTag("files-entry-work").performClick()
         waitTag("files-entry-fresh-ui.txt")

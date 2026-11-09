@@ -15,7 +15,7 @@ import java.security.MessageDigest
  * these values fails (security doc section 7.3).
  *
  * [contractHash] is the full-descriptor security contract (ADR-0011, HXA-042): a stable hash
- * over the ENTIRE registered [ToolDescriptor] (operation class, base risk, timeout, output
+ * over the ENTIRE registered [ToolDescriptor] (operation class, timeout, output
  * cap, required capabilities, idempotency, origin, and the identity it already carries).
  * Binding it — not merely the `(name, version, schemaHash)` triple — is what makes a contract
  * that keeps name/version/schema constant but loosens a security field (a longer timeout, a
@@ -39,8 +39,10 @@ data class ApprovalBinding(
     val executionTarget: ExecutionTargetType,
     val uiToken: String,
     val argsHash: String,
+    val implementationIdentity: String = "",
 ) {
     init {
+        require(implementationIdentity.length <= 16384) { "implementation identity is too long" }
         require(toolCallId.length in 1..64) { "toolCallId must be 1..64 chars" }
         require(toolName.length in 1..128) { "toolName must be 1..128 chars" }
         require(toolVersion.length in 1..32) { "toolVersion must be 1..32 chars" }
@@ -65,6 +67,8 @@ data class ApprovalBinding(
                 append(escape(contractHash))
                 append("\",\"executionTarget\":\"")
                 append(escape(executionTarget.name))
+                append("\",\"implementationIdentity\":\"")
+                append(escape(implementationIdentity))
                 append("\",\"scopeRef\":\"")
                 append(escape(scopeRef))
                 append("\",\"schemaHash\":\"")

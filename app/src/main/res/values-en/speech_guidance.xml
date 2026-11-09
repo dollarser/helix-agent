@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_account_setup_hint">Sign in to use online speech by default, or choose an offline model.</string>
+    <string name="speech_account_unavailable">Account access is temporarily unavailable. Try again shortly.</string>
+    <string name="speech_account_required">Sign in to use online speech.</string>
+    <string name="speech_consent_failed">Could not save your choice. Try again.</string>
+</resources>

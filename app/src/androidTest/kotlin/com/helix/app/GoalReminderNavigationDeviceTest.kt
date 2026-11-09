@@ -13,13 +13,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.chat.GoalRunCoordinator
-import com.helix.app.chat.GoalTurnStart
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.app.goal.GoalReminderPayload
 import com.helix.app.goal.goalReminderId
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
@@ -58,12 +59,12 @@ class GoalReminderNavigationDeviceTest {
         val sessionId = "reminder-session-$suffix"
         val clock = SystemClock()
         storage.sessions.create(sessionId, "Reminder fixture", null, null, clock.now().toEpochMilli())
-        val coordinator = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+        val coordinator = FixtureGoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
         val id =
             coordinator.create(
                 "Reminder navigation $suffix",
                 listOf("Verified result"),
-                GoalBudgets(2, 4, 1000, 60000, 10000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         try {
             parkGoal(coordinator, id, sessionId, suffix)
@@ -97,7 +98,7 @@ class GoalReminderNavigationDeviceTest {
     }
 
     private fun parkGoal(
-        coordinator: GoalRunCoordinator,
+        coordinator: FixtureGoalRunCoordinator,
         id: String,
         sessionId: String,
         suffix: String,
@@ -109,12 +110,12 @@ class GoalReminderNavigationDeviceTest {
                         id,
                         GoalWakeReason.USER_OPEN,
                         TurnStartSpec(sessionId, "turn-$suffix", "model-$suffix", "snapshot", "run"),
-                        TurnBudgets(2, 4, 500, 500, 10000),
+                        TurnBudgets(maxOutputTokens = 500),
                     ),
                 ),
             )
-        started.coordinator.beginModelStream()
-        started.coordinator.terminalize(
+        kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
+        started.coordinator.settleFixtureTerminal(
             ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null),
         )
     }

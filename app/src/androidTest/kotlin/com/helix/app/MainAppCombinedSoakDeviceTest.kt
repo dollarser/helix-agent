@@ -22,7 +22,6 @@ import com.helix.core.model.ToolName
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -245,7 +244,7 @@ class MainAppCombinedSoakDeviceTest {
             .filter {
                 it.displayName == "EV04 soak fixture" &&
                     it.model == ScriptedTaskModelServer.MODEL_ID &&
-                    it.endpoint.startsWith("http://127.0.0.1:")
+                    it.endpoint?.startsWith("http://127.0.0.1:") == true
             }.forEach { container.providerService.delete(it.id) }
         val id =
             container.providerService.create(
@@ -257,11 +256,8 @@ class MainAppCombinedSoakDeviceTest {
                     ScriptedTaskModelServer.MODEL_ID,
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         val ok = container.providerService.runConnectionTest(id) is ProbeOutcome.Ok
         if (!ok) {
@@ -321,7 +317,7 @@ class MainAppCombinedSoakDeviceTest {
                     }
                 chat.openSession(session)
                 chat.setMode(if (cls == "goal") AgentMode.GOAL else AgentMode.CHAT)
-                chat.setTurnBudgets(TurnBudgets(8, 6, 131072, 4096, 131072))
+                chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
                 status = runBlocking { driveTask(cls, block, session) }
                 note = "ok"
             }
@@ -374,7 +370,7 @@ class MainAppCombinedSoakDeviceTest {
     ): String {
         val finalText = "EV04-CHAT-$block"
         requireNotNull(modelServer).arm(emptyList(), finalText)
-        chat.send("EV04 chat probe $block")
+        chat.sendTestMessage("EV04 chat probe $block")
         val turn = requireTerminal(awaitTurn(session, block))
         val sawFinal =
             container.storage.messages.listBySession(session).any {
@@ -400,7 +396,7 @@ class MainAppCombinedSoakDeviceTest {
             ),
             "EV04 files done $block",
         )
-        chat.send("Write then read the file.")
+        chat.sendTestMessage("Write then read the file.")
         val turn = requireTerminal(awaitTurn(session, block))
         val calls = container.storage.toolCalls.listByTurn(turn.id)
         val writeCall = requireNotNull(calls.firstOrNull { it.name == "write" }) { "files: no write call" }
@@ -455,7 +451,7 @@ class MainAppCombinedSoakDeviceTest {
                 ),
                 "EV04 browser done $block",
             )
-            chat.send("Snapshot the page then click the approved link.")
+            chat.sendTestMessage("Snapshot the page then click the approved link.")
             val turn = requireTerminal(awaitTurn(session, block))
             val calls = container.storage.toolCalls.listByTurn(turn.id)
             val snapCall =
@@ -504,7 +500,7 @@ class MainAppCombinedSoakDeviceTest {
             ),
             "EV04 mcp done $block",
         )
-        chat.send("Read the fixture through MCP.")
+        chat.sendTestMessage("Read the fixture through MCP.")
         val turn = requireTerminal(awaitTurn(session, block))
         val mcpCall =
             requireNotNull(
@@ -536,7 +532,7 @@ class MainAppCombinedSoakDeviceTest {
             chat.createGoal(
                 "EV04 goal block $block",
                 listOf("EV04 criterion $block"),
-                GoalBudgets(6, 4, 131072, 300000, 300000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         try {
             if (success) {
@@ -664,7 +660,7 @@ class MainAppCombinedSoakDeviceTest {
             ),
             "EV04 proot done $block",
         )
-        chat.send("Run the PRoot job and read back its output.")
+        chat.sendTestMessage("Run the PRoot job and read back its output.")
         val turn = requireTerminal(awaitTurn(session, block))
         val calls = container.storage.toolCalls.listByTurn(turn.id)
         val runCall =
@@ -707,7 +703,7 @@ class MainAppCombinedSoakDeviceTest {
                 "cli: provider probe failed for $cliProviderId"
             }
             chat.openSession(session)
-            chat.send("EV04 cli fixture conversation $block")
+            chat.sendTestMessage("EV04 cli fixture conversation $block")
             val turn = requireTerminal(awaitTurn(session, block))
             require(
                 container.storage.messages.listBySession(session).any {
@@ -732,11 +728,14 @@ class MainAppCombinedSoakDeviceTest {
     ) = ProviderConfigSpec(
         id = entity.id,
         displayName = entity.displayName,
-        protocol = ProviderProtocol.parse(entity.protocol),
+        protocol = entity.protocol?.let(ProviderProtocol::parse),
         endpoint = entity.endpoint,
         model = model,
         headersJson = entity.headersJson,
         secretAlias = entity.secretAlias,
+        provisioningKind = entity.provisioningKind,
+        transportKind = entity.transportKind,
+        authKind = entity.authKind,
         capabilitySnapshot = entity.capabilitySnapshot,
     )
 

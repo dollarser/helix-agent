@@ -73,7 +73,7 @@ class LinuxSessionPermissionRecheckTest {
         // WORKSPACE mode asks for COMMAND_EXECUTION, but this exact call already consumed the
         // precise one-time approval for precisely this command — the ASK floor was met at
         // approval time, so the recheck proceeds.
-        val recheck = recheck(config = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE))
+        val recheck = recheck(config = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED))
         assertNull(recheck.check(linuxCall()))
     }
 
@@ -104,12 +104,12 @@ class LinuxSessionPermissionRecheckTest {
 
     @Test
     fun theBindingPayloadBindsTheJobToItsSessionAndConfigVersion() {
-        val payload = payload(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE))
-        assertEquals("2", payload.getValue("version").jsonPrimitive.content)
+        val payload = payload(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED))
+        assertEquals("1", payload.getValue("version").jsonPrimitive.content)
         assertEquals("call-1", payload.getValue("toolCallId").jsonPrimitive.content)
         assertEquals("turn-1", payload.getValue("turnId").jsonPrimitive.content)
         assertEquals("s1", payload.getValue("sessionId").jsonPrimitive.content)
-        assertEquals("WORKSPACE", payload.getValue("mode").jsonPrimitive.content)
+        assertEquals("WORKSPACE_TRUSTED", payload.getValue("mode").jsonPrimitive.content)
         assertEquals("1", payload.getValue("configVersion").jsonPrimitive.content)
         assertEquals("job_0123456789ab", payload.getValue("jobId").jsonPrimitive.content)
         assertEquals("exec-1", payload.getValue("executionId").jsonPrimitive.content)
@@ -138,7 +138,7 @@ class LinuxSessionPermissionRecheckTest {
         val payload = payload(null)
         assertTrue(payload.getValue("mode") is JsonNull)
         assertTrue(payload.getValue("configVersion") is JsonNull)
-        assertEquals("2", payload.getValue("version").jsonPrimitive.content)
+        assertEquals("1", payload.getValue("version").jsonPrimitive.content)
         assertEquals("s1", payload.getValue("sessionId").jsonPrimitive.content)
     }
 
@@ -161,15 +161,44 @@ class LinuxSessionPermissionRecheckTest {
             config = config,
         )
 
+    @Test fun deniedLaunchNeverProbesFilesystemAndAllowedLaunchStillChecksMapping() {
+        var probes = 0
+        val denied =
+            recheck(
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                ToolAvailabilityState.DISABLED,
+                {
+                    probes++
+                    true
+                },
+            )
+        assertTrue(denied.check(linuxCall()) is ToolExecutorResult.Failed)
+        assertEquals(0, probes)
+        val lost =
+            recheck(
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                workspaceValid = {
+                    probes++
+                    false
+                },
+            )
+        val result = lost.check(linuxCall())
+        assertTrue(result is ToolExecutorResult.Failed)
+        assertTrue((result as ToolExecutorResult.Failed).sideEffectFree)
+        assertEquals(1, probes)
+    }
+
     private fun recheck(
         config: SessionPermissionConfig,
         global: ToolAvailabilityState? = null,
+        workspaceValid: (LinuxRunTool.ParsedLinuxCall) -> Boolean = { true },
     ): LinuxSessionPermissionRecheck =
         LinuxSessionPermissionRecheck(
             permissions = SessionPermissionSource { config },
             availability = ToolAvailabilitySource { _, _, _, _ -> ToolAvailabilityStates(global = global) },
             classifier = SessionToolEffectClassifier { "ws-1" },
             descriptor = LinuxRunTool.descriptor(),
+            workspaceValid = workspaceValid,
         )
 
     private fun linuxCall(

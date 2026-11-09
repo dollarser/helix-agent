@@ -1,11 +1,15 @@
 package com.helix.app.terminal
 
 import android.content.Context
+import android.provider.Settings
+import com.helix.app.internal.PrefsLineStore
 import com.helix.app.profile.SafetyProfileStore
 import com.helix.app.proot.ExecutionOwnershipStore
 import com.helix.core.model.SafetyProfile
 import com.helix.runtime.proot.client.PtySessionClient
+import com.helix.runtime.proot.core.RuntimeExecutionCapacity
 import com.helix.runtime.proot.ipc.PtySessionKey
+import com.helix.runtime.proot.ipc.PtySessionReply
 import com.helix.tools.framework.ExecutionOwnership
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -16,48 +20,64 @@ import java.util.UUID
 import com.helix.runtime.proot.ipc.PtySessionProtocol as Wire
 
 /** Shares the exact host admission instance used by tools. Construction performs no IPC. */
+@Suppress("TooManyFunctions") // Manual operations plus exact-identity settlement share this admission mutex.
 internal class DeveloperManualTerminal(
     private val context: Context,
     private val ownership: ExecutionOwnership,
     private val profile: SafetyProfileStore,
+    private val directoryResolver: (String) -> File = { reference ->
+        val root = File(context.filesDir, "workspaces/app").canonicalFile
+        File(root, reference).canonicalFile.also { require(it.toPath().startsWith(root.toPath())) }
+    },
 ) : ManualTerminal {
-    private val binding1 = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/manual-terminal"))
-    private val binding2 = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/manual-terminal-2"))
-    private val mutex = Mutex()
+    override val maxSessions: Int
+        get() = Runtime.getRuntime().availableProcessors().coerceIn(1, RuntimeExecutionCapacity.MAX_TERMINALS)
 
-    private fun reconcileBindings() {
-        val retained = ownership.retainedOwner()
-        val b1 = binding1.read()
-        val b2 = binding2.read()
-        if (b1 != null && b2 != null && b1 == b2) {
-            binding2.compareAndSet(b2, null)
-        } else if (retained != null && b2 == retained && b1 != retained) {
-            if (binding1.compareAndSet(b1, retained)) {
-                binding2.compareAndSet(retained, null)
-            }
-        }
-    }
+    private val windows = TerminalWindowSlots(PrefsLineStore(context, "manual-terminal-windows", synchronous = true))
+    private val identities = File(context.filesDir, "execution-admission/terminals")
+    private val bindings =
+        ManualTerminalBindings(
+            stores = {
+                if (!identities.exists()) {
+                    emptyList()
+                } else {
+                    checkNotNull(identities.listFiles()) { "Terminal identities unavailable" }
+                        .filter { it.isFile && it.name.endsWith(".owner") }
+                        .sortedByDescending { it.lastModified() }
+                        .map(::ExecutionOwnershipStore)
+                }
+            },
+            allocate = { ExecutionOwnershipStore(File(identities, "${UUID.randomUUID()}.owner")) },
+        )
+    private val mutex = Mutex()
+    private val reclamation =
+        TerminalReclamation(
+            PrefsLineStore(context, "manual-terminal-reclamation", synchronous = true),
+            identities,
+        )
+    private val bootRecovery =
+        TerminalBootRecovery(PrefsLineStore(context, "terminal-boot-recovery", synchronous = true))
 
     override suspend fun hasSession(): Boolean =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                reconcileBindings()
-                binding1.read() != null || binding2.read() != null
+                bindings.owners().isNotEmpty()
             }
         }
 
     override suspend fun sessions(): List<ManualTerminal.State> =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                reconcileBindings()
-                val owners = listOfNotNull(binding1.read(), binding2.read())
-                if (owners.isEmpty()) return@withContext emptyList()
                 PtySessionClient(context).use { client ->
                     client.connect()
-                    owners.mapNotNull { owner ->
-                        val reply = client.request(ptyKey(owner), Wire.QUERY)
-                        reply.record?.let { terminalState(reply) }
-                    }
+                    reclaimWith(client)
+                    val owners = bindings.owners().map { it.second }
+                    windows.present(
+                        owners.map { owner ->
+                            val reply = client.request(ptyKey(owner), Wire.QUERY)
+                            recoverState(reply, owner)
+                        },
+                    )
                 }
             }
         }
@@ -70,83 +90,127 @@ internal class DeveloperManualTerminal(
             mutex.withLock {
                 check(profile.profile == SafetyProfile.ADVANCED) { "Manual terminal requires Advanced" }
                 require(leaseMs in 1000..Wire.MAX_LEASE_MS)
-                reconcileBindings()
-                val (targetBinding, isPrimary) = selectTargetBinding(binding1, binding2)
-                val root = File(context.filesDir, "workspaces/app").canonicalFile
-                val workspace = File(root, relativeDirectory).canonicalFile
-                require(workspace.isDirectory && workspace.toPath().startsWith(root.toPath()))
+                val targetBinding = bindings.fresh()
+                val workspace = directoryResolver(relativeDirectory)
+                require(workspace.isDirectory)
                 val owner = ExecutionOwnership.Owner(UUID.randomUUID().toString(), UUID.randomUUID().toString())
                 val key = ptyKey(owner)
-
-                if (isPrimary) {
-                    checkNotNull(ownership.acquire("manual-${key.sessionId}")) { "Execution is busy" }.use { permit ->
-                        check(targetBinding.compareAndSet(null, owner))
-                        check(permit.retain(owner))
-                        val reply = launchSession(context, key, workspace, leaseMs)
-                        if (reply.outcome == "START_REFUSED" || reply.outcome == "CAPACITY_EXHAUSTED") {
-                            check(ownership.releaseUnsubmittedForCall("manual-${key.sessionId}", owner))
-                            check(targetBinding.compareAndSet(owner, null))
-                            error("Manual terminal was not started (${reply.outcome}); check Runtime readiness")
+                val reply =
+                    kotlinx.coroutines.runInterruptible {
+                        TerminalStartTransaction(ownership, targetBinding).launch(
+                            "manual-${key.sessionId}",
+                            owner,
+                            submit = { submitting -> launchSession(context, key, workspace, leaseMs, submitting) },
+                            refused = { it.outcome in Wire.START_REFUSALS },
+                            refusalDetail = {
+                                if (it.outcome == "CAPACITY_EXHAUSTED") "CAPACITY_FULL" else it.outcome
+                            },
+                        )
+                    }
+                val started = terminalState(reply)
+                PtySessionClient(context).use { client ->
+                    client.connect()
+                    val states =
+                        bindings.owners().map { (_, retained) ->
+                            if (retained ==
+                                owner
+                            ) {
+                                started
+                            } else {
+                                recoverState(client.request(ptyKey(retained), Wire.QUERY), retained)
+                            }
                         }
-                        terminalState(reply)
-                    }
-                } else {
-                    check(targetBinding.compareAndSet(null, owner))
-                    val reply = launchSession(context, key, workspace, leaseMs)
-                    if (reply.outcome == "START_REFUSED" || reply.outcome == "CAPACITY_EXHAUSTED") {
-                        check(targetBinding.compareAndSet(owner, null))
-                        error("Manual terminal was not started (${reply.outcome}); check Runtime readiness")
-                    }
-                    terminalState(reply)
+                    windows.present(states).firstOrNull { it.sessionId == started.sessionId } ?: started
                 }
             }
         }
 
+    override suspend fun reclaim() =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                PtySessionClient(context).use { client ->
+                    client.connect()
+                    reclaimWith(client)
+                }
+            }
+        }
+
+    @Suppress("TooGenericExceptionCaught") // Cleanup is retryable and cannot block opening a fresh window.
+    private fun reclaimWith(client: PtySessionClient) {
+        try {
+            identities
+                .listFiles()
+                .orEmpty()
+                .map { it.name.removeSuffix(".reclaim") }
+                .filter { it.endsWith(".owner") }
+                .distinct()
+                .forEach { reclamation.discardEmpty(ExecutionOwnershipStore(File(identities, it))) }
+            bindings.owners().forEach { (binding, owner) ->
+                val response = client.request(ptyKey(owner), Wire.QUERY)
+                val record = response.record
+                val proven =
+                    record?.stopProof != null ||
+                        (response.outcome == "NOT_FOUND" && bootRecovery.observe(owner, currentBoot()))
+                if (proven && binding is ExecutionOwnershipStore) reclamation.stage(binding, owner)
+            }
+            reclamation.retry(
+                settle = { binding, owner -> settleBinding(client, binding, owner, reclaiming = true) },
+                removeRuntime = { owner ->
+                    check(client.request(ptyKey(owner), Wire.RECLAIM) { it.writeInt(1) }.outcome == "OK")
+                    // Covers a lost Runtime removal reply or a reboot-proven missing journal.
+                    com.helix.runtime.proot.core.PtyStateFiles.removeTemporary(
+                        File(context.filesDir, "runtime"),
+                        owner.executionId,
+                    )
+                },
+                failed = { android.util.Log.w("HelixTerminal", "Manual state cleanup pending", it) },
+                completed = bootRecovery::forget,
+            )
+        } catch (cancel: java.util.concurrent.CancellationException) {
+            throw cancel
+        } catch (failure: Exception) {
+            android.util.Log.w("HelixTerminal", "Manual state cleanup deferred", failure)
+        }
+    }
+
     override suspend fun query(sessionId: String?): ManualTerminal.State = operation(Wire.QUERY, sessionId)
+
+    override fun withWorkspaceCleanup(
+        workspace: File,
+        cleanup: () -> Unit,
+    ) = kotlinx.coroutines.runBlocking {
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val root = workspace.canonicalFile.toPath()
+                val owners = bindings.owners().map { it.second }
+                if (owners.isNotEmpty()) {
+                    PtySessionClient(context).use { client ->
+                        client.connect()
+                        owners.forEach { owner ->
+                            val record =
+                                checkNotNull(client.request(ptyKey(owner), Wire.QUERY).record) {
+                                    "Terminal workspace is unknown; workspace retained"
+                                }
+                            check(!File(record.origin.workspace).canonicalFile.toPath().startsWith(root)) {
+                                "Terminal still retains this workspace"
+                            }
+                        }
+                    }
+                }
+                cleanup()
+            }
+        }
+    }
 
     override suspend fun stop(sessionId: String?): ManualTerminal.State = operation(Wire.STOP, sessionId)
 
     override suspend fun settle(sessionId: String?) {
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                reconcileBindings()
-                val (targetBinding, owner) = findOwner(sessionId)
+                val (targetBinding, owner) = bindings.find(sessionId)
                 PtySessionClient(context).use { client ->
                     client.connect()
-                    val observed = client.request(ptyKey(owner), Wire.QUERY)
-                    check(observed.record?.stopProof != null) { "Execution not proven stopped" }
-                    val ack = client.request(ptyKey(owner), Wire.ACK)
-                    check(ack.record?.reconciled == true)
-
-                    if (targetBinding == binding2) {
-                        check(binding2.compareAndSet(owner, null))
-                    } else {
-                        // binding1 is being settled.
-                        val remainingOwner = binding2.read()
-                        if (remainingOwner != null) {
-                            // Atomic promotion protocol:
-                            check(ownership.transferRetained(owner, remainingOwner)) {
-                                "Failed to transfer retained ownership"
-                            }
-                            check(binding1.compareAndSet(owner, remainingOwner)) {
-                                "Failed to promote remaining session to binding1"
-                            }
-                            check(binding2.compareAndSet(remainingOwner, null)) {
-                                "Failed to clear binding2"
-                            }
-                        } else {
-                            // No other session, settle the entire host admission
-                            val retained = ownership.retainedOwner()
-                            if (retained == owner) {
-                                val reconciliation =
-                                    checkNotNull(ownership.acquireReconciliation(owner)) { "Reconciliation busy" }
-                                reconciliation.use { permit ->
-                                    check(permit.settle()) { "Failed to settle retained ownership" }
-                                }
-                            }
-                            check(binding1.compareAndSet(owner, null)) { "Failed to clear binding1" }
-                        }
-                    }
+                    settleBinding(client, targetBinding, owner)
                 }
             }
         }
@@ -159,7 +223,7 @@ internal class DeveloperManualTerminal(
             return withContext(Dispatchers.IO) {
                 mutex.withLock {
                     check(profile.profile == SafetyProfile.ADVANCED)
-                    val (_, owner) = findOwner(sessionId)
+                    val (_, owner) = bindings.find(sessionId)
                     val conn =
                         ManualTerminalConnection(context, ptyKey(owner)) {
                             profile.profile == SafetyProfile.ADVANCED
@@ -187,49 +251,72 @@ internal class DeveloperManualTerminal(
     ): ManualTerminal.State =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                val (_, owner) = findOwner(sessionId)
+                val (_, owner) = bindings.find(sessionId)
                 PtySessionClient(context).use { client ->
                     client.connect()
-                    terminalState(client.request(ptyKey(owner), code))
+                    recoverState(client.request(ptyKey(owner), code), owner)
                 }
             }
         }
 
-    private fun findOwner(sessionId: String?): Pair<ExecutionOwnershipStore, ExecutionOwnership.Owner> {
-        reconcileBindings()
-        val b1 = binding1.read()
-        val b2 = binding2.read()
-        val pair =
-            when {
-                sessionId != null -> {
-                    when {
-                        b1?.executionId == sessionId -> binding1 to b1
-                        b2?.executionId == sessionId -> binding2 to b2
-                        else -> error("Terminal session not found: $sessionId")
-                    }
-                }
+    private fun currentBoot(): Int? =
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }
+            .getOrNull()
+            ?.takeIf { it >= 0 }
 
-                b1 != null -> {
-                    binding1 to b1
-                }
+    private fun recoverState(
+        reply: PtySessionReply,
+        owner: ExecutionOwnership.Owner,
+    ): ManualTerminal.State {
+        val state = terminalState(reply, owner).let { it.copy(displayNumber = windows.number(it.sessionId)) }
+        return if (reply.record == null && bootRecovery.observe(owner, currentBoot())) {
+            state.copy(stopReason = "DEVICE_REBOOT_JOURNAL_MISSING", canSettle = true)
+        } else {
+            state
+        }
+    }
 
-                b2 != null -> {
-                    binding2 to b2
+    private fun settleBinding(
+        client: PtySessionClient,
+        binding: ExecutionOwnership.Store,
+        owner: ExecutionOwnership.Owner,
+        reclaiming: Boolean = false,
+    ) {
+        val reply = client.request(ptyKey(owner), Wire.QUERY)
+        if (reply.record == null) {
+            check(reply.outcome == "NOT_FOUND") { "Original terminal query failed" }
+            bootRecovery.settle(owner, currentBoot(), ownership, binding)
+            return
+        }
+        settleTerminalBinding(
+            ownership,
+            binding,
+            owner,
+            query = { client.request(ptyKey(owner), Wire.QUERY).record },
+            acknowledge = {
+                if (reclaiming) {
+                    client.request(ptyKey(owner), Wire.RECLAIM) { it.writeInt(0) }.record
+                } else {
+                    client.request(ptyKey(owner), Wire.ACK).record
                 }
-
-                else -> {
-                    error("No active terminal session")
-                }
-            }
-        return pair
+            },
+        )
     }
 }
 
 private fun ptyKey(owner: ExecutionOwnership.Owner): PtySessionKey =
     PtySessionKey(owner.executionId, owner.generation, owner.executionId)
 
-internal fun terminalState(reply: com.helix.runtime.proot.ipc.PtySessionReply): ManualTerminal.State {
-    val record = checkNotNull(reply.record) { reply.outcome }
+internal fun terminalState(
+    reply: com.helix.runtime.proot.ipc.PtySessionReply,
+    retainedOwner: ExecutionOwnership.Owner? = null,
+): ManualTerminal.State {
+    val record =
+        reply.record ?: run {
+            check(reply.outcome == "NOT_FOUND" && retainedOwner != null) { reply.outcome }
+            // A submitted START can have no journal. Keep its exact identity visible, never silently free it.
+            return ManualTerminal.State(retainedOwner.executionId, "UNKNOWN", ".", "START_UNCONFIRMED", null, false)
+        }
     return ManualTerminal.State(
         record.origin.sessionId,
         record.phase.name,
@@ -240,25 +327,26 @@ internal fun terminalState(reply: com.helix.runtime.proot.ipc.PtySessionReply): 
     )
 }
 
-private fun selectTargetBinding(
-    binding1: ExecutionOwnershipStore,
-    binding2: ExecutionOwnershipStore,
-): Pair<ExecutionOwnershipStore, Boolean> =
-    when {
-        binding1.read() == null -> binding1 to true
-        binding2.read() == null -> binding2 to false
-        else -> error("Manual terminal capacity exhausted (max 2 sessions)")
-    }
-
 private fun launchSession(
     context: Context,
     key: PtySessionKey,
     workspace: File,
     leaseMs: Long,
+    submitting: () -> Unit,
 ) = PtySessionClient(context).use { client ->
     client.connect()
-    client.request(key, Wire.START) { data ->
-        data.writeString(workspace.path)
-        data.writeLong(leaseMs)
+    submitting()
+    val reply =
+        client.request(key, Wire.START) { data ->
+            data.writeString(workspace.path)
+            data.writeLong(leaseMs)
+        }
+    if (reply.record == null) {
+        reply
+    } else {
+        awaitShellPrompt(
+            query = { client.request(key, Wire.QUERY) },
+            read = { cursor -> checkNotNull(client.request(key, Wire.READ) { it.writeString(cursor) }.page) },
+        )
     }
 }

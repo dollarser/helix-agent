@@ -1,42 +1,495 @@
-# ADR-AGENT-001: Turn 批次协调与持久结算
+# ADR-AGENT-001: Turn 执行引擎、输入交付与恢复
 
 Status: accepted
-Date: 2026-09-16
-HXA: HXA-011, HXA-039
-Deciders: Project owner（当前有效决定；授权按需求合并重编，不新增功能接受范围）
+Date: 2026-10-11; revised 2026-10-21
+HXA: HXA-011, HXA-039, HXA-214, HXA-215, HXA-216, HXA-220, HXA-223, HXA-234, HXA-257, HXA-258, HXA-274, HXA-277, HXA-286, HXA-287, HXA-288, HXA-295, HXA-296, HXA-297
+Deciders: Project owner
+
+## Decision history — 2026-11-04：移除会话时间线接管入口
+
+Owner 要求删除生成过程中仍出现的“我来接管”。移除会话时间线的主动接管按钮，不再沿用上一条 Mobile Use 工具推断当前是否应显示；文字生成、等待与工具阶段均不附带这个常驻入口。已请求的人工交接继续提供交还、完成与取消操作，普通停止和插件任务接管契约不变。设备回归覆盖持久工具历史后的生成状态及重建，不把按钮消失等同虚拟屏功能通过；后台屏独立按实际合成操作验收。
+
+## Decision history — 2026-11-03：后续输入与历史失败隔离
+
+Owner 报告旧失败会话的重试和新问题持续呈失败，要求历史失败不阻挡后续问答。已接受的新输入或显式重试清除该次准入前的旧全局横幅，使用显示修订区分后来产生的同文案错误；切换会话不继承旧横幅。历史 Turn 错误和执行结果保留，当前最新 Turn 不失败时不把更早的 FAILED 重新当成全局重试目标。真实新请求的网络/服务端失败仍如实显示，不把清除旧横幅当成调用成功。
+
+显式重试的首请求和工具回填沿用相同历史选择，原问题位于新调用批次之前，后续仍以新工具结果结尾；不能在第二次请求中悄悄重新引入首请求已排除的失败协议。逐行构建 canonical 上下文时，旧 loop warning/exhausted 控制指令按当前 Turn 身份过滤，不因孤立解析一行就把历史终止指令升级成当前命令。既有 UNKNOWN、授权、已完成工具和副作用不因此解除或自动重放。
+
+“我来接管”只在当前仍进行 Mobile Use 的会话流程出现；普通文本生成/文件工具不显示。已经请求的人工交还沿原身份与结算边界处理，终态决定留在审计，不作为每条回答的常驻说明。普通停止入口保留。
+
+本轮真实只读记录证实多次失败发生在模型 HTTP 400 阶段，旧工具调用/结果成对且已完成；旧响应具体错误文字当时未保存，不能从状态码反推唯一服务端原因。实现及主机测试不代替该会话真实服务复验，原始证据保存在 ignored 收据中。
 
 ## Context
 
-Turn、模型调用和工具调用是不同持久化粒度，取消与恢复需要准确结算每个槽位。
+Helix 的 Turn、ModelCall、ToolCall、用户输入、GoalRun 和外部副作用具有不同的持久化与执行生命周期。历史实现分阶段引入了批量 ToolCall、Queue/Steer、编辑重发、进程恢复和人工副作用核查，但这些决定曾分散在多个 Agent ADR 中，容易让不同入口分别解释“谁拥有 Turn”“什么时候可以继续”“UNKNOWN 是否可重试”。
+
+Android 进程死亡还要求区分两类事实：数据库可以原子提交的内部状态，以及数据库事务无法回滚的外部副作用。ToolDispatcher 在真正调用 executor 前先持久化 ToolCall=RUNNING，因此进程死亡时 PENDING 可确定为未跨 execution-start，而 RUNNING 才可能已经产生外部效果。
+
+本文件是 Agent 执行功能的当前唯一长期决策。历史 Agent 008（输入交付）、009（编辑重发）和 012（TurnEngine/副作用核查）的有效内容已经收敛到这里；旧编号只在 Git 历史和完成记录中作为当时的工作定位，不再维护独立当前文件。
 
 ## Decision
 
-应用层唯一 TurnCoordinator 管理 Turn/ModelCall 生命周期。一次模型响应的 ToolCalls 为一个 batch，Turn 保存聚合 phase，每个调用独立保存排队、审批、运行、终态或待核查。
+### 2026-09-29 自主恢复决定
 
-仅平台能证明不冲突的只读调用有界并发，模型结果按原调用顺序持久化并回填。每次流开始前更新当前 ModelCall checkpoint，取消/异常读取当前身份，不能误关上一轮调用。
+所有者授权 HXA-232：Harness 处理确定性恢复、LLM 处理策略调整；除必要授权审批外，不要求用户承担技术恢复。保留用户主动停止、只规划、权限撤销与总预算；模型不可用或无法证明安全继续时，系统可以如实结束，不伪造模型决定。此前人工 review/显式恢复条款是旧实现边界，按 HXA-232 逐项替换，任务未完成前不宣称全产品已实现。
 
-最终 assistant 文本、Turn 终局、仍打开的 ModelCall 终局原子提交；工具步骤的模型结算与 tool-call 消息同事务，全部结果结算后按序回填并创建下一次请求。外部副作用不放数据库事务，事务失败不重放。
+直接 HTTP 推理的空响应恢复遵循 [模型连接 ADR 的当前契约](../provider/001-models-and-connection.md)：未交付文本（含 reasoning）或工具片段且故障可恢复时，初次请求外最多五次退避，每次创建 ModelCall 并计入原用量。内置与自定义网络推理同样适用；账号层同身份/原地址的预响应体 401 单次刷新独立计数。确定性配置/请求错误不盲重试，取消中断等待；订阅执行域不因包装获得执行重放能力，UNKNOWN 不由此重试或解除。
 
-每个异常槽位保留自身异常与结果；重复 toolCallId 在执行前拒绝。无法证明未发生副作用的执行契约异常进入 NEEDS_REVIEW。Repository 拒绝非法跳转，进程死亡使用明确的 interrupted 结算入口，不另建串行兼容 reducer 决定生产调度。
+业务 ToolCall 的 executor 单次执行，删除无生产调用的通用重试预算及审批退款重跑入口；`sideEffectFree` 继续表示执行事实，不是新权限或自动重跑指令。暂时故障的服务保障由掌握发送阶段的适配器承担：MCP 只在 tools/call 前有界重建连接、重验网络范围并固定账号凭据；真正业务 POST 一旦提交，回包丢失不重放。已返回结果不因连接清理失败而伪装未知动作，清理状态另报。模型收到失败的副作用/核查标志及原本地调用引用，再决定新动作；任何新动作仍经权限与授权。状态轮询、原结果收取、终端 attach 和 Mobile Use 观察不等同业务重试，不删除其能力。
+
+### 1. TurnEngine 是唯一 durable lifecycle owner
+
+应用层由 TurnEngine 这一条生命周期实现持有每个 Turn 的持久化权威。它可由多个协作者组成，但只有这一条生产路径能够决定：
+
+- fresh Turn admission、requestId 幂等与 session blocker；
+- Turn/ModelCall 的持久推进；
+- cancel intent、terminal settlement 与 parked settlement；
+- NEEDS_REVIEW 的人工核查、旧 Turn 关闭与 successor-Turn continuation 准入；
+- startup recovery、INTERRUPTED 终局与 RecoverySummary 事实投影；
+- durable runtime snapshot 与当前 Turn 的预算/用量记账。
+
+TurnEngine 同时拥有 durable lifecycle 与 process-local AgentLoop driver；ChatService 只保留 UI、draft/composer、Goal/queue application projection seam，不再持有 worker/startGate/terminal/review settlement。Room 是 durable truth；Job、observation Flow、cancel signal、startGate 都是 Engine 管理的可丢进程内执行句柄。
+
+生产 fresh Turn 必须从 TurnAdmission 进入。GoalRunCoordinator 与 RoomTurnRoundStore.start 可以作为准入事务的内部协作者，其他生产入口不得直接调用它们创建 Turn。Core TurnRoundCoordinator 只拥有运行投影，构造它不产生持久准入或授权。
+
+### 1.1 Core 与宿主边界（2026-10-01）
+
+唯一模型/工具循环位于 `core:agent/AgentLoop`。`AgentLoopHost` 只装配 Provider、持久日志、输入交付、计时和显示端口；不运行另一条决策循环。Core 不依赖 App 资源、Room Entity 或 UI。工具执行网关接收中立的调用与归属，消息编码独立；原 Dispatcher、审批、UNKNOWN 与调用顺序不变。
+
+“唯一”约束实现和权威路径，不是全局单运行实例。HXA-287 要求各运行的状态、上下文、取消、模型配置和结果按显式 session/turn 身份隔离；不能以全局 activeTurn 或 UI 当前会话代替归属。原同会话准入、唯一活跃 ModelCall 和具体不可重入资源限制继续适用。未来子 Agent 复用同一实现，其父子拓扑、执行身份和取消/结果传播由协调层按独立任务设计，不借父 ToolCall 身份绕过准入；本轮用两个普通会话验证隔离，不接线子 Agent。
+
+终态通过 `AgentTurnStore` 的领域命令进入原 Room 事务。写入 assistant、Turn、ModelCall 与 GoalRun 前校验 session/Turn/ModelCall 归属、预期 phase/step 和唯一活跃 ModelCall；返回 Applied、AlreadyApplied、Conflict 或 Unavailable。重复提交返回原持久结果，冲突不追加正文；数据库错误传播，不能被包装为成功。用户持久取消优先于迟到成功。
+
+首个 ModelCall 与 step=1、后续 ModelCall 与递增 step 同事务发布，不能等下一次流开始才更新步骤。Steer 与最终回答仍在原父事务线性化。Core 仅持有进程内投影，持久状态、外部副作用和物理执行所有权不迁入另一份内存事实。
+
+### 1.2 应用入口、表现与执行资源边界（2026-10-11）
+
+`AgentRuntime` 的 submit/cancel/observe 是稳定职责边界，当前 `AppAgentRuntime` 直接调用 `application/agent` 的提交与停止命令，并读取同一 Engine runtime view。它不持有执行状态，也不意味着完整 Harness 已成为独立 Server。Core Loop 的可替换端口、完整 Turn 宿主、实际 Tool Runtime 是不同范围；`core:storage` 是 Android/Room 基础设施，不能因目录名将其视为纯 JVM 领域层。
+
+应用服务提供业务命令、只读状态和结构化恢复目标，页面解释导航。HXA-274 直接替换所涉 `recoveryModelsNavigation` / `recoveryPermissionsNavigation` 服务回调：恢复原因、目标类型和必要归属以数据表达，用户点击后由当前 UI 导航；无订阅、旋转、重复订阅、切换会话不自动触发跳转或执行。保留 HXA-271 已交付的原因说明和显式设置行为，不以结构调整重做系统授权。就绪与恢复目标的内容归 [ADR-CONNECTORS-003](../connectors/003-ownership-and-installation.md)，本节约束其应用/表现依赖。
+
+[HXA-287](../../completion-records/HXA-287.md) 的应用命令收窄与完整 Turn 领域宿主中立化 A/B/C 已于 2026-10-24 交付并完成有界验收，PRoot 安装事实／展示资源分离于 2026-10-26 收尾；验证范围见任务及[生命周期记录](../../evidence/development/harness-stage1-lifecycle-2026-10-24.md)。不将已有薄端口/唯一 Engine 单独当作整体完成证据，也不重新登记已交付迁移为待办。按 2026-10-24 目标分层可直接重组当前类、接口、模块及全部调用者，不兼容旧内部入口。复用 SessionDirectory、ComposerInputState、TaskDashboardProjection、SessionCatalog；统一入口不再回调宽 ChatService，领域协调不依赖 Android、Room Entity 或 UI 类型。应用/工具服务与持久/恢复共同设计，按完整路径切换，避免两次提取半个宿主。不以空壳化、类行数或模块数量验收，不预建 CLI、远程服务或第二个 Engine。
+
+沿 [HXA-286](../../completion-records/HXA-286.md#共同契约与退出条件)与现行 ADR/实现区分 Turn/call/Job/长期 ExecutionResource/artifact 身份及归属，调用返回/物理退出/输出收尽/结果落盘、cancel requested/confirmed、迟到事实、重启 reconcile 和清理责任。TurnEngine 与调用建档仍创建原 turnId/toolCallId，Job/资源由实际执行 owner 管理，领域持久端口保存这些事实及引用；不在语义尚未明确时固定数据库接口。
+
+2026-10-24 接续改为既有唯一 Engine 上的应用命令/批次投影小片：287-A 收窄提交/停止，287-B 分开持久命令与展示；完整中立宿主由 287-C 实施并分别验证 Core/Room；消除 Engine 对 App/具体 Room 的依赖，保持唯一生命周期/事务/恢复语义而非保留现类，不为结构迁移制造第二 Engine。286 内容快照与 293-A 协同，288 仅改有证据的执行接缝，不再等待两套核心重建后共同接线。每个改动仍验证开始前、效果后提交前、提交后通知前三个窗口，fake ports 不代替真实 Room/执行证据，294 汇总而不推迟首次正确性验证。
+
+区分四类所有权：TurnEngine 管整轮 live driver 与持久生命周期；ToolScheduler 管调度/观察槽位；Executor/Runtime 管实际执行容量及原执行身份；插件/宿主管共享资源引用。完成观察等待可释放 worker，Turn 终态、UI detach 或取消信号都不能证明 executor 已退出。HXA-277 的原生资源句柄消费现有 ExecutionOwnership / Runtime 退出与对账事实，不复制执行状态或替代原取消协议。权限准入始终归原 Dispatcher；就绪投影和资源引用不授予执行能力。
+
+本节恢复导航与原生资源接线为 accepted，HXA-274/277 已完成各自有界实施与验收；HXA-287 的 A/B/C 及 PRoot 展示资源分离已交付，HXA-288 仍为已交付基线上的局部候选，范围分别按当前任务与矩阵记录；不得把两者概括为全未实施或全完成。按单一目标迁移当前调用者并删除旧内部 adapter、双写和双注册；Android/Room/Runtime 的真实基础设施适配保留。领域持久端口表达原子命令，不透出通用 DAO 或事务 lambda；Steer/最终答复、首 ModelCall/step、GoalRun/Turn 事务不可拆散。Room 是唯一生产持久事实，内存宿主只做测试。同一组完整 Turn 断言分别验证纯 JVM 宿主和真实 Room，必须保留幂等、取消、UNKNOWN、原调用身份及重建恢复。
+
+HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶段边界。持久提交是结果权威，后置通知失败不能撤销或重复提交终态；慢回调和外部代码不得在 Room 事务、准入锁内执行。未来 hooks 按 [工具契约](../tools/001-descriptor-contract.md)接入，不能直接拥有 Turn 状态或恢复调度权。
+
+本次接缝重组必须在最小纵切即区分开始屏障前中断、外部效果后落盘前中断和提交后通知失败。当前版本重启沿 第 12 节 按原身份 reconcile，未知效果不盲重放，旧 Turn 不复活；cancel confirmed 不取代真实退出或改变 effect truth，迟到旧 generation 不覆盖新运行。来源/内容版本、授权投影、不可变模型输入和调用结果配对随首片验证，检索/摘要策略后置到 293。
+
+### 2. 每个 Turn 保存 immutable execution snapshot
+
+从 schema v30 起，新 Turn 与 `turn_runtime_records` 在同一 Room transaction 创建。记录至少保存：
+
+- providerId、modelId、providerSnapshot；
+- Agent mode、chatToolsEnabled、reasoning；
+- 实际获准的 TurnBudgets 与 GoalBudgets；
+- 当前 Turn 执行期间需要持久记账的 model-call/token/tool-round usage。
+
+配置字段创建后不可改；usage checkpoint 只能单调推进并使用 CAS，stale owner 不能退款或重复消费。Goal Turn 存的是 Goal clamp 后的 effective budget。
+
+**进程死亡后不使用这些 checkpoint 复活旧 Turn。** 旧 Turn 的 runtime record 保留为审计、诊断和用量事实；successor Turn 重新经过 admission，创建新的 runtime snapshot 和新的 Turn budget。Goal 的累计预算/用量继续跨 Run 计算，不因 crash 或新 Turn 退款。
+
+当前开发库按单一基线设计，不要求读取 v29 等旧开发版本，也不为旧 review-resume 入口保留 receipt/checkpoint 兼容字段。当前版本若缺少必要 runtime record，按损坏/不完整事实处理，不从当前 Settings 猜造原执行配置；successor Turn 必须创建自己的 snapshot。仍服务当前原子命令、去重和恢复的字段按真实调用保留，与旧版本兼容无关。
+### Decision history — 2026-10-02：执行稳定性与业务结果验收分离
+
+所有者明确取消以业务结果冲突为依据的全局执行互斥。终端/后台任务保留原身份与未知副作用记录，但不据此阻挡无关调用；同文件、同网络 origin、写/代码类别均不自动构成调度屏障。权限、原调用身份、短事务一致性、引擎和物理容量仍归 Harness；业务产物最终是否正确由用户和 LLM 验收。生产接线与测试归 [HXA-238](../../development/tasks/HXA-238.md)，不将这次裁决当成设备验证。
+
+### 3. ToolCall batch 与模型历史按原调用顺序结算
+
+一次模型响应中的 ToolCalls 是一个 batch。每个 call 独立持久化状态与结果；读写与代码调用均可在物理容量内并发，不因潜在用户文件/业务结果冲突全局串行。仅非重入引擎、原执行控制、数据库/内容存储提交和实际资源容量维持必要同步。模型历史按原模型 call sequence 回填，不按完成时间回填；需要前项结果的调用由模型在后续 batch 发出。
+
+模型产生 TOOL_CALLS 后，整个 batch 必须先 durable settle。只有所有 call 的 outcome 都可确定时，才能追加该批 TOOL_RESULT 并创建下一 ModelCall。
+
+重复 tool identity 在执行前拒绝。外部副作用不放进 Room transaction，事务失败不意味着外部 effect 回滚，也不能据此自动 replay。
+
+### HXA-232：自动核查与明确结束（2026-09-30）
+
+发生 NEEDS_REVIEW/非用户停止的 INTERRUPTED 后，Harness 自动查询原订阅/PRoot 执行器，并以 `auto-recovery:<parent>` 持久请求身份最多创建一个只读核查 Turn。核查不能升级模式、修改配置、提交写操作、复用旧执行或递归创建核查后继。准入要求原前驱仍是会话最后一个 Turn，Provider/模型快照未漂移；用户 Stop/pause、撤权、模型不可用和额度不足均不被绕过。崩溃发生在持久 claim 与 admission 之间时明确结束，不无限重试。
+
+核查结束关闭旧 attempt，保留原 ToolCall/result/review 与外部执行所有权。无法证明的副作用继续 UNKNOWN；不自动写 ACKNOWLEDGED_UNKNOWN，不把只读核查回复算作原任务成功。模型或授权不可用时持久化可见的结束通知，不能伪造模型已作判断。下面保留的人工 review 服务是可选的显式事实操作，不再是自动核查或结束 attempt 的前提；旧未知效果事实继续可见；普通新用户任务仍经正常权限，不因历史 UNKNOWN 全会话拒绝写入。自动核查自身仍限只读，不借此扩大自动执行授权。
+
+中断提示归原任务而非整个会话：原任务与核查后继各自结算生命周期，但只按原任务身份保存一条类型化通知，重启不重复生成。展示从当前原任务事实判定普通中断、结果待确认或核查未完成；正常用户停止不显示此警告，核查后继不另占提示。通知内联在原任务最后一条可见回复（无回复时为原问题）下，不追加到后续消息，也不设置持续会话横幅。查看详情绑定原任务并只读，不触发收取或重试。历史未确认事实仍提供给模型以避免重放；不得指示所有新请求停工或在无关回复中反复警告。
+
+队列 NEEDS_ATTENTION 的可恢复原因自动重新校验原内容、附件、配置和授权身份；有效时恢复投递，不能验证或再次失败时进入 FAILED，保留原输入并显示结束通知。每个输入有持久恢复 claim，不能无限重试。未消费 Steer 仅在原目标已结束后可尝试迁入 Queue，配置验证不能跳过。用户 Stop/pause 停泊的输入不自动发送；新的用户输入仍走原显式准入。
+
+### Decision history — 2026-09-30：审查修复的输入与观察边界
+
+所有者授权同时核实并修复完整审查报告及补充问题。反问的自定义文本仍按界面声明优先于选项；已送达或待投递答案不重复提交，撤回/明确投递失败允许新尝试并保留旧记录。会话分支只复制反问历史，不重新激活原问题、审批或执行。答案状态变化通过持久输入投影通知 UI。
+
+原 Runtime 的 RUNNING、已成功可收集、明确终态和查询失败分别处理。自动观察有界，失败后有冷却与显式重开后的重新观察；观察完成不等于任务成功，任何重新观察不得重发原命令。只读核查可获得有界、凭据过滤、明确标记为不可信数据的原输出摘录；不足的证据保留 UNKNOWN。用户停止与总预算约束不变。
+
+### 4. UNKNOWN 是 effect uncertainty，不是普通失败
+
+只有系统无法证明外部 effect“已发生”或“未发生”时才进入 UNKNOWN 语义。
+
+- ToolCall live UNKNOWN -> NEEDS_REVIEW；
+- process death 时 RUNNING ToolCall -> INTERRUPTED；
+- process death 时 PENDING / AWAITING_APPROVAL -> CANCELLED + interrupted-before-execution result；
+- COMPLETED/FAILED/DENIED/CANCELLED 保留原 executor 事实。
+
+Turn 的恢复语义改为“**旧 attempt 关闭，不复活旧 Turn**”：
+
+```text
+live UNKNOWN: RUNNING_TOOL / CANCELLING -> NEEDS_REVIEW
+review complete: NEEDS_REVIEW -> INTERRUPTED (or explicit CANCELLED discard)
+process death: any other nonterminal Turn -> INTERRUPTED
+INTERRUPTED: execution-terminal; never -> BUILDING_CONTEXT / WAITING_MODEL
+```
+
+`NEEDS_REVIEW` 表示旧 Turn 的执行已经停止、但 effect truth 仍需用户/系统核查；它不是可以恢复运行的 phase。`INTERRUPTED` 是一次 Turn execution attempt 的终局结果。再次进程死亡不得改变这些事实。
+
+Stop、Goal deadline 或 approval cancellation 与 UNKNOWN 同时发生时，UNKNOWN 优先，不能被 clean cancellation 或 FAILED/INTERNAL 覆盖。
+
+### 5. 人工 review 是不可变事实，不改写 executor state
+
+`tool_call_reviews` 是 ToolCall 的不可变人工核查事实：
+
+- CONFIRMED_APPLIED；
+- CONFIRMED_NOT_APPLIED；
+- ACKNOWLEDGED_UNKNOWN。
+
+相同 decision 重驱幂等返回 first-writer durable row；不同 decision 返回稳定冲突。review 不能授权能力、扩大 scope、改写 ToolCall state 或把 ToolResult 伪造成成功/失败。原 ToolCall / ToolResult 永远保留 executor 当时的事实。
+
+review **只解决/记录 effect truth，不恢复旧 Turn**：
+
+- 全部 uncertain call 为 CONFIRMED_APPLIED / CONFIRMED_NOT_APPLIED：旧 Turn 从 NEEDS_REVIEW 关闭为 INTERRUPTED，记录稳定 review-resolved reason；
+- 任一 ACKNOWLEDGED_UNKNOWN：旧 Turn 同样关闭，保留“用户已接受仍未知”的事实；
+- 显式放弃旧 attempt 可以进入 CANCELLED，但不能把未知 effect 改写成“未发生”。
+
+CONFIRMED_NOT_APPLIED 只表示用户确认原 effect 没发生；后续模型若要执行同类动作，必须在 successor Turn 产生**新的 ToolCall**并重新经过正常 policy/approval。
+
+### 6. 中断后的 continuation 使用 successor Turn
+
+Process death、live UNKNOWN review 或用户显式继续后，Helix 不重新打开旧 Turn。用户点击“继续上次任务”或发送新的用户消息时，创建新的 successor Turn。
+
+successor admission 必须：
+
+1. 记录稳定的 predecessor/recovery-from Turn identity（专用字段或等价 durable fact，不能只靠 UI label）；
+2. 重新经过 request receipt、DurableSessionGate、Provider/model/run-control snapshot 与 fresh Turn budget；
+3. 构建有界、模型可见的 `RecoverySummary`，至少包含 predecessor、已完成事实、未完成/中断事实、uncertain effects、review decisions、相关 Artifact/check；
+4. 以新的 ModelCall 从当前 durable world 开始，不 backfill 成旧 ModelCall 的继续帧；
+5. 原 ToolCall 永不自动 replay；同类动作必须是新的 ToolCall。
+
+模型负责根据 RecoverySummary 和当前文件/测试/外部状态判断“还差什么”；Harness 不恢复旧 model step/tool round 来替模型决定工作流。
+
+#### 未决 effect 不冻结整个 Session
+
+历史 NEEDS_REVIEW / INTERRUPTED 本身不再阻止创建 successor Turn。若仍存在未解决 effect：
+
+- 模型请求、历史检查和 read-only/inspection 工具可以继续；
+- side-effecting ToolCall 在 effect review/state verification 完成前 fail closed；首版可以保守阻止该 successor Turn 的 side-effecting tool，而不是试图猜 effect overlap；
+- ACKNOWLEDGED_UNKNOWN 允许用户继续，但可能重复原未知 effect 的新 ToolCall不能复用旧 approval/receipt，必须重新经过显式策略/审批；后续可在有可靠 effect-footprint 证据后细化为 overlap gate。
+
+这保证 Session 可继续理解/检查当前世界，同时不会因为“开了新 Turn”就盲重放危险副作用。
+
+### 7. Goal 是长期 intent，GoalRun 是一次执行 attempt
+
+Goal 可以跨多个 Turn/Run 持久存在，但 crash/review 后不恢复 same open GoalRun。当前 Run 随旧 Turn 结束为 interrupted/blocked outcome；用户显式继续或合法的后继准入创建新的 GoalRun/Turn。
+
+- runCount 按新 Run 增加；
+- 已消费 Goal 累计 usage 不退款；
+- successor Turn 获得新的 Turn budget，再受剩余 Goal budget clamp；
+- review decision 成为新 Run 的 RecoverySummary 事实，不触发 `BLOCKED -> RUNNING` 的 same-run 特例；
+- Goal 有 unresolved effect 时可保持 BLOCKED；核查完成后进入可重新准入的 PAUSED/READY 语义，再由新的 Run 继续。
+
+### 8. session durable gate 与输入交付
+
+没有 live Job 不等于可以绕过 Engine，但 gate 的职责是防止**多个 live owner**，不是永远冻结存在历史中断记录的 Session。
+
+- exact clientRequestId dedup 在 blocker 前处理；原 accepted request 重驱返回原 Turn；
+- 真正 live 的 nonterminal Turn 继续阻止第二 live Turn；
+- INTERRUPTED 是旧 attempt 的终局，不阻止 successor admission；
+- NEEDS_REVIEW 不阻止 successor Turn/模型检查，但 effect gate 按 第 6 节 阻止危险 side effect；
+- 新会话普通发送默认 Queue；用户可将本会话发送方式持久设置为立即发送。该设置仅作用于后续新输入：发送时有可接收的 live Turn 则冻结其身份为 Steer，否则正常 Queue 准入。Steer 仍只在目标 Turn 的合法协调点进入；
+- 未消费 Queue 在输入框上方直接展示，正常完成后按原顺序消费。用户可对单项点击“立即发送”，重验证原配置、附件和当前 live Turn 后以 revision CAS 转为 Steer；保留原输入身份和内容，不能复制重提、默默绑定新 Turn 或释放 Stop 停泊项。失败保留原队列，消费后不再可编辑/转向。界面观察 Room 投递变化，不依赖最终回复或轮询。
+- process recovery 不自动消费 Queue，也不自动启动 successor Turn。恢复必须来自用户“继续”/新消息，或未来另行接受的明确自动激活契约。
+
+Queue、Goal continuation、revise、regenerate、Share/Voice 等 successor 最终都必须重新经过 TurnEngine admission，不能只看 process-local Job map。
+### 9. REVISE 与 REGENERATE
+
+当前用户消息的“编辑”是独立可信手动命令：只更新所选 USER/TEXT 的当前正文引用和搜索投影，同一事务保留旧正文证据、失效旧摘要，并记录受影响历史回复范围。保留原消息/Turn/工具身份、后续回复、附件与原请求快照；不创建分支、不自动发送、不重新执行。按原内容引用 CAS，活动任务、待发送输入或未决提交期间拒绝保存；普通 composer 草稿独立。模型回复仍可显式创建分支，分支重映射历史编辑标记。未知/损坏标记不伪装“当前回复”。
+
+此前 REVISE 的显式任务准入与持久请求结算保持原有所有权；它不再是用户消息“编辑”按钮的交互。
+
+REGENERATE 必须显式携带 session、target assistant identity/version 与 clientRequestId。在同一 Room transaction 内：
+
+1. re-read 并校验 target；
+2. 校验 request fingerprint；
+3. 处理 duplicate/conflict；
+4. 创建 replacement Turn/runtime snapshot/首个 ModelCall；
+5. 标记旧 answer superseded；
+6. commit 后才启动 live loop。
+
+transaction 失败时旧 answer 保持可见；不得先隐藏旧 answer 再尝试 submit。
+
+### 10. receipt 与幂等
+
+创建 Turn 的 SEND/REVISE/REGENERATE 使用 `TurnEntity.clientRequestId + inputFingerprint` 作为 durable accepted receipt。fingerprint 覆盖 intent、session、target identity/version、规范化输入身份和必要 immutable configuration identity。
+
+- same requestId + same fingerprint -> 返回原实体；
+- same requestId + different fingerprint -> REQUEST_ID_CONFLICT。
+
+QUEUE/STEER 使用 SessionInputEntity.inputId。Tool effect review 使用独立 immutable review fact；successor Turn 使用自己的 submit receipt，不需要为 same-Turn next ModelCall 维护 review-resume receipt。InteractionReceiptEntity 只属于模型结构化提问，不复用。
+
+### 11. cancellation 与 terminal settlement
+
+TurnEngine 是 cancel 与 terminal 的唯一 durable 入口。
+
+live Turn 先 durable 写 CANCELLING/输入停泊，再通知 process-local driver cancel。NEEDS_REVIEW 的“放弃/接受未知”通过 review/abandon command 关闭旧 attempt，不用普通 cancel 伪造 effect truth；INTERRUPTED 已是 execution-terminal，不再提供 resume/discard 两种互斥解释。
+
+terminal settlement 原子提交最终 assistant、Turn terminal、当前 ModelCall terminal 和当前 GoalRun settlement。ChatService 只消费 settlement 结果更新 UI/frame/reminder/scheduling，不再次补写 durable terminal。
+
+### 12. process-death recovery
+
+startup recovery 只从 TurnEngine 进入并只读取 Room fact，不 replay 外部动作。
+
+- terminal：不动；
+- NEEDS_REVIEW：保持 review-pending、execution-stopped；
+- 其他 nonterminal Turn：转 INTERRUPTED execution-terminal；
+- RUNNING ModelCall：转 INTERRUPTED；
+- 同一 Turn 的多个 RUNNING ToolCall 全部成为独立 uncertain identity；
+- PENDING / AWAITING_APPROVAL ToolCall 确定性取消为 interrupted-before-execution；
+- recovery 重复执行不产生新外部调用、不创建 successor Turn。
+
+恢复完成后，Engine 只暴露“存在可继续的中断工作/未决 effect”事实。用户后续点击继续或发送新消息时才创建 successor Turn，并通过 RecoverySummary 让模型检查当前世界。旧 review transaction、旧 ModelCall identity、old Turn budget checkpoint 不用于恢复原 Turn。
+### 13. ExecutionOwnership 与 timeout
+
+Deadline Expired、Executor Exited、Effect Settled/Isolated 是不同事件。coroutine timeout/cancel 不能释放仍执行中的 effect ownership。
+
+ordinary executor 的 permit 在实际 executor return 后才释放；retained PRoot/PTY owner 只有在明确 no-start proof 或 terminal reconciliation 后释放。超时后 executor 若仍运行，所占物理容量及该具体不可重入引擎/控制通道继续保留；同文件、同 origin、写/代码类别不自动阻断无关工作。插件引用释放继续遵循 第 1.2 节 与各 Runtime 的真实退出事实。
+
+### 14. Observation
+
+Room 是 terminal/interrupted、review、receipt、runtime snapshot、successor relation 的权威。内存流可以提供 token/progress 增量，但 Activity recreate、晚订阅、process restart 必须可以只从 Room 读取：
+
+- Turn terminal / NEEDS_REVIEW / INTERRUPTED；
+- predecessor/successor continuation identity；
+- unresolved/reviewed ToolCalls；
+- Queue/Steer disposition；
+- Goal state / Run outcome；
+- submit/review receipt。
+
+UI 不直接访问 DAO。
+
+### 15. Tool presentation 不是 execution authority
+
+HXA-229 的 per-call `ToolCallPresentation.modelIntent` 仅描述模型意图。`__helix_intent` 是 model-facing schema 的可选 reserved field；业务 schema 占用该 key 时 fail closed。在 Harness 的 Tool batch 入口一次性提取、sanitize、strip，随后 history 与执行共用 stripped arguments；单调用入口使用同一边界。
+
+Dispatcher、MCP、Skill、effect classifier、approval binding 和 argsHash 只消费业务参数。`tool_calls.argsJson` 保存 stripped canonical args，`modelIntent` 单独持久化；Provider history 不重放 presentation metadata。缺失、非法、secret-like、控制字符、超长或明显结果/权限声明的 intent 回退 `ToolPurpose`，不拒绝原本合法的业务调用。Export 仍经过正文 redaction/sanitizer。
+
+UI 默认优先展示有效 intent，无 intent 时展示 ToolPurpose，并保留 Harness 状态与耗时；工具名称、完整 intent、请求参数、结果预览、调用标识和诊断入口收进详情。待审批卡保持可见。status、result、approval、UNKNOWN/NEEDS_REVIEW 始终来自 Harness；展开保留原参数、结果与 call identity。不增加 Activity grouping 或额外 LLM 结果总结。自然语言过滤是有界防护，不是语义真实性证明；通过过滤的文本仍不获得执行或授权权威。
+
+Mobile Use输入动作的模型可见结果采用`status=DISPATCHED`、`effectStatus=UNVERIFIED`，只确认派发/平台动作调用完成，不能证明目标接受触摸或用户任务完成；后续由模型通过新观察或直接业务事实核验。此处UNVERIFIED不是执行器丢失回执的UNKNOWN，不改变ToolCall完成、取消、NEEDS_REVIEW或恢复状态。平台未提供拒绝回执时，不从节点缺失/页面不变伪造敏感过滤原因；Helix自身明确的敏感目标拒绝仍是执行前失败。仅变更Mobile Use工具输出契约与版本，保留历史结果，不修改核心状态枚举、Room或自动重放策略。
+
+### 16. 当前输入与静默会话缓存
+
+- 用户模式、预算、推理选项修改与后续发送按调用顺序进入应用层队列，再使用既有 submission gate。发送不能越过先前未完成的配置写入；调用方取消等待回执不取消服务已接受的动作。队列仅负责进程内顺序，正式输入与运行配置仍以 Room 为准，启动时继续重验证会话、活动 Turn、权限与配置，不能放宽绑定校验来掩盖竞争。
+- 输入框以用户当前编辑为准，每个会话保留一份独立的最新输入。缓存没有历史版本合并、expectedRevision 冲突或人工保存步骤；旧页面延迟写入不能覆盖之后的编辑，旧接收回执不能删除下一条输入。
+- 不展示“草稿已保存/正在保存/未保存”及重试保存控件。普通输入和最新消息编辑均不以缓存成功作为发送门槛；缺失/损坏缓存不冻结普通文本输入。附件不可用、模型未就绪、真正的消息接收失败仍显示与原因对应的信息。
+- 缓存采用应用私有、不参与备份的 `composer-input` 文件目录；会话 ID 哈希命名，单会话一个当前 JSON，经串行写入和同目录原子替换。文本、附件引用、修订目标和输入交付选择只保存当前快照，不进入模型历史、不保留缓存版本链。缓存写失败保留进程内输入并允许正常提交。
+- 点击发送直接冻结当前文本/附件/请求身份，经现有附件、出网和 Turn/Queue admission。正式输入、消息、接收回执及审批仍由 Room 持久化；缓存不能替代重复提交核查。收到 Accepted/Enqueued 后清除该请求及更旧的缓存，保留更新输入。未接收、等待确认、取消确认不清输入。
+- 非空新会话保留最小会话元数据，便于返回并找到对应输入；这不是将输入正文写回草稿表。清空输入、接受消息或显式删除会话后清理其当前文件。文件缓存仍属于磁盘写入，但不属于需要长期保存的业务记录。
+- 所有者于 2026-09-29 追加要求清理废弃表：当前开发期 Room v1 baseline 移除 `composer_drafts`、对应 DAO/Room Entity 与注册入口，不再保留结构兼容。文件输入使用独立 `ComposerInputSnapshot` / `ComposerInputCache`，不是 Room aggregate；不引入旧库/文件双写。所有者随后明确授权开发期覆盖升级遇到 schema identity 不兼容时直接删库重建，文件保留；不把更新源码说成设备数据已经清空。正式消息、队列、回执和仍在使用的 CUSTOM 权限编辑表保留。
+
+### 17. 会话查询与管理
+
+会话保存历史，Turn 拥有执行生命周期，插件/终端资源另有原 owner。用户 UI、模型工具、通知/浮窗通过宿主应用命令和窄查询协作；模型入口仍走原 Dispatcher，不能直接调用 DAO 或借当前打开的页面选择目标。Mobile Use 不拥有宿主会话管理，执行服务不决定历史检索/上下文选择。
+
+HXA-295 A 先交付当前会话 `session.status/history/search/read/rename`：身份来自原工具调用，正文仅含本会话有效 USER/ASSISTANT 文本与用户已分享的不可变引用，排除系统提示、已替代消息和工具轨迹。压缩不等于删除原文；仍保留的历史可按需读取。读取必须有界、验证内容身份、报告剩余/不可读范围，不能将摘要或历史“成功”升级为新的执行事实。用户显式选择的会话引用采用轻量、固定版本的只读清单：发送时捕获可见 USER/ASSISTANT 消息截止、数量、大小及修订指纹，正文不注入首轮上下文。模型以当前会话中已接受的用户引用消息 ID/清单哈希调用同一 session.history/search/read；Dispatcher 原调用身份和持久绑定共同约束来源。每次读取前后校验源在该截止内的修订，追加不可穿透；编辑、删除或不可读时明确失败，不静默替换版本，不建立复杂历史版本库。读取分页、来源及游标可追溯，凭据内容拒绝外发；不开放未选择会话、源附件、权限或执行资源。Chat 工具关闭或模型不支持工具时明确提示，不能靠内联回退绕过选择。重命名是正常 LOCAL_MUTATION，仅更新当前 title，以旧标题和原活动 call 作原子条件；提交后的通知失败不改变已提交事实。现有用户创建/分支/归档/恢复继续沿原语义。
+
+已接受引用的只读范围在目标会话内保留，后续 Turn 可继续按需读取同一固定版本，无需每句话重选。工具调用仍校验当前活动 Turn/call 及原用户消息绑定；跨目标会话不可复用。原绑定消息删除或被修订替代后不再授权，来源删除/编辑导致不可用时须重选；已读取并发送的片段不能撤回。输入区移除只影响尚未发送的选择。
+
+HXA-295 B/C 在 HXA-286/287 契约和应用宿主上补齐受控跨会话查询、管理、创建与投递，当前尚未实现：
+
+- 用户显式授予的目标/操作范围分别约束查询、元数据变更和发消息；授权版本在查询、执行和发布边界校验。项目成员、同目录、知道 ID、引用快照或 FULL_ACCESS 本身不开放其他会话。
+- 创建只建立新身份，不隐式运行；原会话授权、审批 proof、Mobile Use frame/node 或运行句柄不复制。创建/投递采用持久 receipt；重复请求不重复建对象/执行，内容冲突明确拒绝。
+- 投递保留可信来源类型及源 session/Turn/call；模型转发不是目标用户输入，不能启用 Skill、修改授权或冒领审批。实际执行同时受目标当前授权和用户准许的委托范围约束。
+- Queue 与 Steer 共用原准入，Steer 绑定 `expectedTurnId`；目标结束/变化不能静默转向新运行。已结束任务的继续工作建立新 Turn，原终态和 UNKNOWN 不重写、不重放。
+- 受理、排队、进入上下文、实际运行与终态是不同回执；停止受理不等于实际退出。归档只组织会话，不停止/删除/撤权。子 Agent 拓扑、递归互唤和远程环境不是本能力的隐含部分。
+
+类型可在重构中直接调整，迁移同一行为路径时删除旧实现与重复入口，不为首版保留兼容壳。详细取舍见[本次研究](../../research/topics/session-management-2026-10-16.md)，实施与验收归[HXA-295](../../development/tasks/HXA-295.md)。
+
+### 18. 会话查询投影与执行来源
+
+会话目录按 `lastActivityAt, id` 排序；有效的用户/助手可见消息推进活动时间，旧历史分支复制保留原消息时间但不冒充新的对话活动。原始正文仍由 ContentStore 保存；Room 的 `message_search` 是可重建的查询投影，正文、大小写折叠文本与消息/内容身份在同一消息事务发布，修订过滤、分支复制、删除级联和标题变更保持一致。
+
+未命名会话持久化空标题，显示层提供本地化占位，草稿缓存/设置物化不把“新建会话”写成正式标题。普通输入首次受理时，在同一事务内仅初始化原 sessionId 的空标题及搜索投影；用户命名非空且优先，后续输入、恢复和重复回执不能覆盖已有标题。当前使用有界首条输入文本，不额外调用模型、不推测历史占位标题归属。标题与目录同时读写时由同一事务防止互相回写旧值。
+
+搜索返回有界结果与原文片段，不先截断待搜索会话/正文，也不把搜索投影用于模型上下文、授权或恢复。中文与任意字面子串采用 SQL `instr`，当前不是 FTS；投影增加磁盘占用，查询仍随被搜索文本增长。会话页面初始读取最近 100 条有效消息，按用户请求增加历史窗口；搜索定位读取命中附近窗口，支持回到最新。工具时间线在 SQL 限定候选数量，不能用页面窗口裁剪模型历史或任务结果。
+
+ModelCall 和 ToolCall 在原 Turn 内各有事务分配的 ordinal 与 createdAt；ModelCall 记录 settledAt 和已提交工具批次消息，ToolCall 显式记录来源 modelCallId/callIndex。外键约束来源同 Turn，唯一键禁止重复批次索引或序号；无模型来源的直接调用保留 null，不根据相邻行/rowid 猜测。拒绝、取消及错误调用也保留原来源，实际执行身份、原序回填和 UNKNOWN 不重放保持。
+
+GC 引用查询具有索引；目录按需遍历，仅每个候选的引用复核与删除持有正文发布协调锁，不能把整个目录遍历放入该锁。搜索投影不是额外的内容保留引用；会话删除时随消息删除，仍保留原隐私清理边界。
+
+## Decision history
+
+- **2026-10-29**：Owner 要求会话引用改为轻量标识与按需读取；复用原会话工具，采用固定截止与修订指纹校验，不自动注入摘要/近期正文，不新增向量库或跨会话执行授权。
+
+- 2026-10-28：按 Owner 要求将中断反馈绑定原任务：类型化通知持久去重，原回复内联展示、详情只读；核查后继不另占提示，不再阻断无关新请求或要求模型重复警告。原执行身份、UNKNOWN 事实、权限和不重放边界不变，实施与主机/设备边界见[修复记录](../../bug-fixes/2026-10-27-preview-state-and-plugin-import.md)。
+
+- 2026-10-24 阶段 B：Core TurnRoundCoordinator 直接实现 AgentTurnJournal，经 TurnRoundStore 调用原子持久命令，成功后推进唯一 BatchTurnRuntime；RoomTurnRoundStore 直接承接事务，删除旧 App coordinator 与 journal 转调层。工具业务持久/审批身份与可丢弃卡片、字符串和时间线投影分离；UI 缓存不参与审批授权，原 Room 身份/状态与 broker 校验继续生效。通用 CancelSignal 归 core:model，未改变执行后取消的 UNKNOWN 语义。完整 Engine/live driver 的宿主依赖仍由后续 C 收敛。
+
+- 2026-10-24 阶段 1：普通提交、队列交付和恢复检查汇入应用提交命令，停止汇入应用停止命令，均继续调用原 Engine/Room 准入。会话必须显式绑定，不回落到当前页面；准入重验归档与 Provider/model 绑定。拒绝是类型化事实，由 UI 映射文案，不能伪装已启动。此应用边界不代表完整 Turn 宿主已中立化，事务、执行身份、权限、取消及终态仍只有原权威。
+
+- 2026-10-24：按当前唯一 Engine/Runtime 端口、已交付 UI/原位/日志与残余 ChatService/批次投影调整规划顺序；保留完整中立宿主的未完成边界。未修改 durable/审批/UNKNOWN/取消/真实退出语义，不引入第二 writer 或业务恢复流程。
+
+- 2026-10-16（发布前恢复审查）：Owner 再确认架构取舍以当前合理性、未来能力集成及主流实践为准，不为旧开发库/旧内部接口留兼容约束；删除本 ADR 的旧 v29/review-resume 兼容要求。三个崩溃窗口是当前正确性与未来迁移均须验证的时点，不是自动延期的缺陷清单；当前故障注入及修复见[审查记录](../../evidence/development/crash-window-review-2026-10-16.md)。取消、授权、原调用事实和同版本恢复不作为兼容负担删除。
+
+- 2026-10-16（预览后共同接线）：Owner 要求优化既有重构/能力补齐文档。286 先固定原子领域命令需要的身份、幂等键和可恢复事实；287-A/288-A 分别通过后共同接最小真实 Room，包含读取及受控外部效果，覆盖开始前、效果后提交前、提交后通知前三个窗口。数据库事务不跨外部执行，Runtime journal 与 Room 按原身份分阶段对账；通知/查询投影不是第二账本。297 的来源/搜索/窗口、295 A 与 301 的运行证据作为现有基线，295 B/C 依赖相关命令切片而非整个宿主重构完成。仅明确现有目标的验收，不新增跨会话授权或实施结论。
+
+- 2026-10-16（存储查询与来源）：Owner 要求结合竞品直接优化且不兼容旧内部方案。HXA-297 接受活动排序、事务搜索投影、页面历史窗口、持久调用序号/来源及 GC 查询边界；仍以 Room/ContentStore 为权威，JSONL 归 ADR-AGENT-005。宿主重组继续由 287/288 接续，不借查询优化新增跨会话授权。
+
+- 2026-10-16（提示一致性）：Owner 要求当前完成局部契约问题。HXA-296 统一基础、模式、Goal、压缩、恢复与反问指导；澄清不能冒充审批，工具耗尽不能伪造 Goal 回执。压缩宿主指令使用 SYSTEM，历史保持数据，回填摘要不生成授权或执行事实；保留用户约束和最新纠正。
+
+- 2026-10-16：Owner 要求竞品调研、现在实现必要会话管理首版并加入后续重构，明确不兼容旧内部方案。接受当前会话/已分享快照的查询和条件标题变更；受控跨会话列表、创建与投递由 295 B/C 接续 286/287。保持历史/输入/执行、用户授权与模型内容分离，不自动启用子 Agent 或远程执行。
+
+- 2026-10-15（顺序复核落地）：将身份、完成、取消与恢复契约前置到 286；287 以完整 Turn 最小纵切验证 crash/reload、call/result 和无页面审批停止，基于同契约与 288 执行核心集成后扩展 Room/领域适配，避免先提服务再反复固定存储。仅更新文档任务，保持既有恢复和设备授权边界。
+
+- 2026-10-15（扩展性补充）：Owner 要求防止重构限制后续持久终端/子 Agent/hooks/LSP。明确单一实现可承载隔离运行，保留同会话准入；补执行/提交/通知阶段责任，由 HXA-287 验证现有反例，不预建子任务调度器。
+
+- 2026-10-15：Owner 要求按本次评审调整文档与任务。接受应用命令与完整 Turn 合并目标（HXA-287）、执行/产物接缝（HXA-288），取消“等待第二消费者”前提；保留单一 Loop/Engine、原子持久命令和真实 Room 适配。本轮未实施，不重做 274/277 或扩展远程部署。
+
+- 2026-10-14：Owner授权新一轮20分钟定向验证。针对已证实的动作后过早采样，set_text/scroll的可选观察复用AutomationWaiter：在原deadline内最多1秒、50ms轮询，完整页面内容/几何连续200ms稳定才ATTACHED；持续变化/不完整为UNSETTLED且不发布节点，原派发事实仍UNVERIFIED。暂停、撤权、取消或超时不发布早先快照；无动作重放或目标保护放宽。该短稳定窗不保证后续不变、不验证业务目标，浮窗恢复影响及真实收益仍须定向设备证据。工具版本5→6。
+
+- 2026-10-14：Owner追加综合优化Mobile Use闭环。输入/滚动的已知DISPATCHED回执可携带原调用授权内的新语义观察，最多32节点/12KiB节点载荷；观察失败、取消或过期保留原派发事实并明确缺少新观察，不把它改写成动作失败、VERIFIED或UNKNOWN，不延长权限、跨后端重放或隐式发起后续动作。旧token仍失效；附带观察提供新token供模型读取与独立判断。其他动作保持原流程。窗口状态/层级变化及未知目标保持保守；可识别非目标窗口的普通控件事件不使目标generation变化。新查询scrollable及工具版本、描述、Skill同步；设备效果须另验，不继承旧R6。
+
+- 2026-10-14：Owner要求消除Mobile Use手势完成被误解为任务成功。采纳输入派发与业务核验分层，动作输出改为DISPATCHED/UNVERIFIED并升级受影响工具版本；明确本地SENSITIVE_UI拒绝与系统不可见过滤的证据边界。不以缺少业务核验触发UNKNOWN，不新增自动验证任务引擎或跨后端重放。
+
+- 2026-10-13：Owner授权修正模型响应回填。一次工具响应的可见文字随原调用序列保存在同一TOOL_CALLS记录中（首项assistantText为响应元数据，不是调用参数）；工具前进度另存为TOOL_PROGRESS显示投影，模型历史及模型正文容量不重复消费该投影。原model-call关闭与两记录发布仍在同一事务，UI顺序/调用身份/失败、取消和UNKNOWN结算不变；没有实际调用的普通最终文字仍为TEXT，不从相邻记录猜测关联，也不根据操作承诺自动续跑或补做副作用。已有未关联记录按原事实读取，不补写关联或迁移。接受协议对应的逻辑消息完整性方向；模型完成率及其他服务需实际验证，不由此关闭历史失败。
+
+- 2026-10-11：HXA-274已实现同源原因/保存加载/请求资格投影与数据化恢复目标，删除服务持有页面导航回调；主机、API36和Qwen有界证据见[274记录](../../evidence/development/hxa274-plugin-readiness-2026-10-11.md)。不改变原Room准入、权限或重试身份；275及后续增量仍独立验收。
+
+- 2026-10-11：所有者要求将系统分层分析、优化建议与原HXA/ADR对齐。保留单一 Core Loop、Engine 生命周期和原 Dispatcher；HXA-274 承接恢复目标数据化与当前页面导航，HXA-277 承接四类 owner 的原生资源接线。复用 HXA-220/223/234/257/258 已交付边界，完整 Turn 宿主提取需实际消费者，不另建重构任务或兼容层。本次为文档决定，未实施或验证增量。
+
+- 2026-10-10：HXA-258把会话元数据、工作区绑定审计及模型默认/运行配置的原子写入收敛到SessionCatalog，共用原Room、clock、ID、SessionRunControlStore和工作区恢复对象。原用户动作排序、turnGate/submissionGate、输入身份、模型可选性和Dispatcher重验仍归应用调用者；协作者不授予权限、不改变live snapshot、不新增状态队列。Room事务失败不能被当作外部文件副作用回滚或成功回执；具体实现和验证以任务证据为准。
+
+- 2026-10-10：系统维护审查将会话目录检索、composer暂存输入及任务读投影迁入各自应用状态owner；历史页消费窄目录接口和用户动作回调。原ChatDraftStore、SessionActionQueue、附件准入锁和执行协调身份只保留一份；目录Job仅用于可取消只读扫描，不能代表Turn执行。旧扫描即使不合作取消，也须在发布边界核对取消状态。附件恢复按当前会话核对并复制快照，旧接收回执只消费对应ID、不丢新附件。Dashboard复用原turnGate/Job动作和Room查询，不能从展示状态准入、重放或结算执行。见HXA-257；此决定不宣布设备或性能通过。
+
+- 2026-10-05：所有者要求发送方式作为会话级持久默认值，独立于单条草稿与待发送消息，空闲时也可选择。设置变化不重写已有队列；单项立即发送、修改、删除仍在队列消息上操作。每次新发送重新冻结当时目标，已接收输入不自动改绑。
+
+- 2026-10-04：所有者要求可见消息队列与单项立即发送。复用 Queue/Steer 及安全衔接点，不中断工具、不新增第二执行器；当前会话入口合为单击直达，投递事实由持久输入变化驱动。
+- 2026-10-01：所有者授权 HXA-234 的 R2-A 等价迁移。实际 Loop、执行/消息端口与领域值进入纯 Core；终态增加 session/call/phase/step 的前置校验，修复新 ModelCall 与持久步骤发布错位。继续同一 Engine/Room 事务，主机与设备验收分别记账。
+- 2026-09-30：真实服务回归发现未建立 Turn 的输入重验证失败；修复异步模式/预算修改与发送之间的顺序缺口。增加统一动作顺序和即时发送反例，保持原 Turn admission owner、持久化及授权边界。
+- 2026-09-30：HXA-232 补齐持久去重的只读核查、原 Goal 预算绑定、队列有界重验证/FAILED 终态和可见恢复通知。自动结束不改写未知 effect，不要求人工核查后才能结束；原事实 review 接口仅作可选操作。主机证据与设备验收分开记录。
+
+- 2026-09-30：所有者授权结构化反问。`ask_user` 是会话元数据操作，立即返回 pending；选择项与自定义回答经用户点击后走正常输入准入，持久身份用于去重。问题可跳过，不替代工具审批、不授予能力。必要偏好/目标澄清与技术排障分开：技术恢复仍由 Harness/模型负责。问题待答时允许不依赖答案的工作，不推断用户同意。
+
+- 2026-09-29：所有者授权 HXA-232 自主恢复；明确 Harness/模型职责与仅授权审批需要人工的目标。首批空响应网络重试、局部额度续跑及无进展收尾不代表 UNKNOWN/进程重开恢复全部完成。
+
+- **2026-09-29（追加清理）**：所有者明确要求移除无用草稿表，撤销上一切片为已有安装临时保留 `composer_drafts` 结构的决定；新库 baseline 不包含该表，输入缓存完全使用无 Room 注解的数据类型。仅删除已证实废弃的结构，不将名字含 draft 的活跃权限数据当聊天缓存删除。
+
+- **2026-09-29**：按所有者反馈取消草稿保存状态UI与发送前保存门槛；采用按会话静默文件缓存和当前输入覆盖语义。正式发送回执、附件/出网授权与执行事实保持不变。
+
+- **2026-09-27**：HXA-229 冻结 per-call model intent presentation contract，统一 strip/history/persistence 边界；Harness 的执行、审批与副作用事实所有权不变。
+- **2026-10-01**：按所有者要求默认完整折叠工具详情，取消收起态的 intent 和结果预览；保留状态及待审批入口，不改变执行契约。
+
+- **2026-09-22**：建立 batch-aware Turn coordination、确定性 ToolCall 顺序和 durable settlement（原 ADR-AGENT-001）。
+- **2026-09-22**：统一普通发送 Queue、显式 Steer、统一 Stop 与 Goal 输入交付（当时单独记录为 Agent 008，现并入本文件）。
+- **2026-09-22**：接受最新用户消息会话内修订重发；更早编辑使用 fork（当时单独记录为 Agent 009，现并入本文件）。
+- **2026-09-25**：clean-slate Engine 复审后接受 TurnEngine single durable owner、NEEDS_REVIEW、人工 effect review、batch-aware recovery、runtime snapshot 与 ExecutionOwnership 边界（当时单独记录为 Agent 012，现并入本文件）。
+- **2026-09-25**：HXA-220 实施中进一步收敛 v30 `turn_runtime_records`、DurableSessionGate、Engine-owned cancel/park/terminal/recovery。
+- **2026-09-25**：结合 Codex/Claude/OpenCode/DeepSeek Harness 与移动端竞品复核，**废止 same-Turn/same-GoalRun crash resume 方向**；采用 old Turn execution-terminal + successor-Turn continuation + RecoverySummary。effect review、execution-start boundary、request idempotency 和 ExecutionOwnership 保留。
+- **2026-09-26**：项目尚未正式上线，R1-F 采用 clean-slate cutover：当前 `turn_runtime_records` 删除 same-Turn review receipt/old ModelCall identity；Turn 级 review 命令幂等独立到 immutable `turn_review_receipts`，逐 ToolCall effect truth 仍在 `tool_call_reviews`，不保留 `RESUMED/ABANDONED` production compatibility。
+- **2026-09-26**：E1-B4/B5/E2/E3 收敛完成：Engine-owned driver/observation 接管 AgentLoop 与 live Turn ownership；删除 `AgentTurnHost`、Chat-owned `TurnLiveFrames`、legacy serial Turn reducer；Turn-level `WAITING_APPROVAL` 删除，审批等待仅是 ToolCall durable fact。
+
+- 2026-11-01：Owner 授权参考 Mika 自动化优化。set_text/scroll 的可选观察在持续变化或源快照截断时保留最后一次成功、未暂停的有界快照，标记 UNSETTLED，允许模型读取其新 token；不再丢弃已取得的观察。调用取消、原 deadline 到期、拒绝或缺少快照仍不发布节点。短窗、派发事实 UNVERIFIED、授权路径、token 执行时核验及模型决策职责不变，不自动重试或推断业务成功。来源与差距见 [Mobile Use 调研](../../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md#mika-automation-review-2026-11-01)。内部版本不变。
+
 
 ## Alternatives considered
 
-一个异常代表整批结果会丢失审计事实；所有调用串行并不能替代正确身份和事务；以数据库回滚代表外部副作用回滚不成立。
-
+- 用 generic FAILED/INTERNAL 表示 UNKNOWN：会允许错误 retry，并丢失 effect uncertainty，拒绝。
+- process death 后自动 replay RUNNING ToolCall：外部 effect 可能已发生，拒绝。
+- PENDING 也视为 UNKNOWN：execution-start hook 已证明 executor 尚未进入，确定性取消。
+- review 后把原 ToolCall 改成 COMPLETED/FAILED：会篡改 executor fact，拒绝。
+- **same-Turn rehydrate / same-open-GoalRun resume**：曾实现并通过主机验证，但要求恢复旧 ModelCall、tool-round、budget checkpoint、review receipt 和 same-run 状态，复杂度高且与主流 Session-continuation Harness 不一致；现改为 successor Turn。
+- process death 后完全丢弃历史、只靠模型自由猜：会丢失 effect uncertainty 和可审计事实，拒绝；采用 RecoverySummary。
+- unresolved effect 阻塞整个 Session：安全但过重；改为允许 successor Turn/inspection、阻止 side-effecting call。
+- 只靠 process-local Job map 做 admission：process death 后失真，拒绝。
+- 用 audit JSON 作为执行事实源：audit 是诊断数据，不升级为生命周期 source of truth。
+- 一次性把 ChatService 全部搬进 Engine：扩大耦合与迁移风险，采用 durable authority → live registry → driver/observation 分阶段收敛。
+- 所有 ToolCall 强制串行：不能替代正确 identity/settlement/recovery，只损失安全读并发。
 ## Consequences
 
-同一主题使用一份有效契约，避免并行实现各自解释权限和生命周期。代价是实现、UI、数据与恢复需要一起验证；accepted 表示决定，不代表相关任务全部完成。
+TurnEngine 仍是唯一 durable owner，UNKNOWN、取消、恢复、Queue、Goal 和 review 不再由不同入口各自解释；但恢复模型从“复活 old Turn”简化为“关闭 old attempt + 新 Turn 继续”。
+
+`turn_runtime_records` 只保留 immutable execution config 与 live usage/audit checkpoint；same-Turn review receipt、next ModelCall rehydrate、old Turn budget restore 和 same-run Goal review 已从当前生产模型删除。Turn 级 review 命令幂等由独立 `turn_review_receipts` 承担，逐 ToolCall effect truth 由 `tool_call_reviews` 承担。新增成本是 successor/predecessor identity、RecoverySummary 和 unresolved-effect side-effect gate；这些事实比恢复旧 control state 更直接可解释。
+
+ChatService 已不再作为 live AgentLoop driver：Job registry、cancel/timer、AgentLoop execution 与 per-Turn observation 均由 Engine-owned seam 管理；ChatService 只消费 settlement/observation 更新 UI、reminder 与 queue scheduling。后续不得重新引入第二套 live/durable owner。
 
 ## Verification
 
-本次为现行决策整理，不新增功能通过结论。实现范围与实际命令结果以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
+Engine 生命周期与 live driver 的交付分别追溯 HXA-220/223，Core 迁移追溯 HXA-234，当前范围与后续边界以 status 为准。恢复模型至少覆盖：
 
+- process death 下多 RUNNING、RUNNING+PENDING/AWAITING_APPROVAL；
+- old Turn 只进入 NEEDS_REVIEW/INTERRUPTED/CANCELLED，不再转回 BUILDING_CONTEXT；
+- review 不改写原 ToolCall/ToolResult，也不创建 old Turn 的下一 ModelCall；
+- successor Turn 有 durable predecessor identity 和 bounded RecoverySummary；
+- successor 使用新 runtime snapshot / Turn budget，Goal 累计 usage 不退款；
+- unresolved effect 时模型/inspection 可继续、side-effecting ToolCall fail closed；
+- ACKNOWLEDGED_UNKNOWN 后重复危险 effect 不复用旧 approval/receipt；
+- exact submit dedup、Queue/Steer、regenerate 原子性保持；
+- timeout executor 未退出时 ownership 不释放；
+- late observer / Activity recreate 从 Room 重建中断/Review/Successor 事实；
+- 当前 schema 不再表达 old ModelCall review resume；历史 v30→v31 cutover 是既有交付记录，不作为新任务的旧库迁移要求。
+
+HXA-274 追加无页面订阅、旧恢复目标失效、重复状态消费和 UI 重建场景；导航仅由当前用户动作触发，原页面回调入口删除。HXA-277 追加观察已结束/Turn 已结算但 executor 未退出、多个消费者共享、旧实例迟到回调和清理失败，分别断言调度、执行与引用事实。复用既有 fixture，每项结果只覆盖实际范围，不继承旧任务通过结论。
+
+AI 代理执行 host tests、静态检查和 AndroidTest APK 编译；模拟器/真机验证仅在项目所有者对当前任务明确要求时执行。未要求时记 `not requested`，已要求但未完成时记 `pending`。
 ## Reconsider when
 
-产品所需能力超出本决定边界，或平台、依赖、资源和设备证据证明当前方案不可行时重新评审；普通实现修复不另造一套决策。
+如果 Provider/执行域提供真正可恢复的 server-side Turn identity、exactly-once effect ledger，或真实任务评估证明 successor Turn 明显劣于 same-Turn continuation，可重新评审恢复边界。跨设备/远端 worker 也需要重新评审 owner 和 recovery，但普通实现修复/内部类拆分不另建 Agent execution ADR。
 
 ## References
 
+- [2026-10-11 分层复核与优化承接](../../research/modules/01-architecture-and-execution-engine.md#9-2026-10-11-分层复核与优化承接)
+- [HXA-274：就绪与恢复投影](../../completion-records/HXA-274.md)、[HXA-277：原生资源](../../completion-records/HXA-277.md)
+- [Agent 主题入口](README.md)
+- [Goal 生命周期](../goal/001-lifecycle-and-completion.md)
+- [Runtime 执行域](../runtime/001-execution-domains.md)
+- [权限与审计](../permissions/README.md)
 - [实施状态](../../development/status.md)
-- [开发路线](../../development/roadmap.md)
-- [主题入口](README.md)
+- [HXA-220 交付记录](../../completion-records/HXA-220.md)
+
+- **2026-10-01（折叠标题调整）**：所有者要求折叠标题优先显示 intent，工具名仅在详情展示；无有效 intent 继续 ToolPurpose 回退，状态、耗时和待审批入口不受意图文本替代。
+
+## Decision history — 2026-10-12：Turn 终态与真实资源退出独立
+
+HXA-277 扩展原取消 fixture：Room 已结算 CANCELLED、等待 Future 已结束时，仍运行的 executor 保留原执行身份和资源引用；实际退出后另一消费者继续持有，最后引用才清理。没有新增状态机或取消协议，设备/主机范围见[277证据](../../evidence/development/hxa277-native-resource-lifetime-2026-10-12.md)。
+
+### 2026-10-17：自动会话标题与首条输入
+
+HXA-306 修复草稿缓存提前持久化占位标题造成的命名缺口。采用未命名事实与显示占位分离、输入受理事务内一次命名、手动标题优先；不新增模型请求或双重标题所有者。基于 Claude Code/OpenHands 的自动命名、非阻塞与回退方向，结合 Helix 任意 Provider 和原有受理持久边界，具体取舍见任务。
+
+- 2026-10-21：Owner 明确浅业务编排与必要服务保障并重，采用上述单次业务执行、适配层有界技术恢复和准确交付事实；[本轮主机验收](../../development/technical-recovery-closeout.md)不替代设备或真实服务验收。
+
+- 2026-10-21：Owner 授权结果/日志收尾。失败诊断复用 `tool_results` 与 ContentStore，保留未验证成功的区别；同会话受控补读不重执行。长输出投影与实际模型历史都保留原调用身份、副作用不确定性、关键失败和日志引用，日志视为不可信数据。实现与验收边界见[结果日志收尾](../../development/result-log-closeout.md)。
+
+- **2026-10-22**：Owner 要求用户消息仅编辑/复制，编辑不建分支、不自动重发。采用独立手动编辑命令与保留式正文证据，旧回复标记与派生摘要失效不改变原执行事实；UI/功能分层沿用现有应用服务，不新增引擎或存储框架。
+
+### 2026-10-24：完整生命周期与持久适配分开
+
+所有者授权不兼容旧内部接口和按职责重组目录。TurnEngine/driver/live owner、停止命令与 deadline/观察契约进入 `core:agent/runtime`；`turn` 定义闭合 lifecycle/round 命令。App infrastructure 以同一 Room 事务实现准入、停止、review、恢复和终态准备，插件或 UI 事实不能授予 scope。普通/Queue/inspection 使用同一 typed admission；删除 freshGuard/resolveGoal transaction callbacks 和旧 App engine/停止转发，不留双轨。
+
+模型执行异常与持久结算异常分离，提交失败不能再次把同 checkpoint 改写为 FAILED 或重跑模型。已提交终态的收尾失败保留原终态，队列单独以 TURN_RELEASE_FAILED 停泊；UNKNOWN 不被补成成功或自动重放。Goal edit/Steer/inspection 的持久收尾留在 Room，typed receipt 仅通知本地交接与显示；取消仍先写事实再 signal，真实 executor 退出/物理容量规则不变。实施与验证边界见[生命周期证据](../../evidence/development/harness-stage1-lifecycle-2026-10-24.md)。
+
+## Decision history — 2026-11-01：原任务脚本的工具 continuation
+
+Owner 授权脚本调用统一工具后，API36 合成验收发现后台软额度为 1 时，脚本等待子工具而子工具等待父调用槽，导致超时。沿用同一 ToolScheduler：只有宿主已核验原 session/Turn/toolCall 和执行期桥的单项 continuation，才能在原父调用仍被调度器保留时使用同一硬容量内的子调用准入。后台/低内存/温控软额度控制新的根调用；父、子分别计入现有硬上限与 ExecutionOwnership，原父进程仍驻留，不能声称它已退出或释放槽位。不可重入引擎冲突仍阻塞，未找到原在途父调用时按普通额度处理，后台 Job 已结束提交调用不保留虚构父槽。模型参数不能指定 continuation 身份，不新增 Agent 循环或直接 Dispatcher 旁路。
+
+排队取消用有界唤醒检查，以正常 Dispatcher/audit 结算已取消且未执行的调用，不等待所有占用槽退出；该取消事实在准入时固定，避免可变 signal 回退后无槽执行。没有 executor 开始的取消不消耗新的执行槽；已经执行的原槽和原引擎仍只在真实退出后释放。饱和嵌套不可无限悬挂，deadline/取消后不得迟到执行或自动重放；相关测试同时核验无关根调用未因子调用结算而提前获得父槽。
+
+## Decision history — 2026-11-01：显式人机交接与停止事实
+
+Owner 授权真实效果验收及使用闭环。接管仍通过原 Turn 的持久停止入口，Goal 接管保留暂停语义；用户决策以原 Turn 关联的审计元数据保存，不另建执行状态机。用户“处理好了，交回继续”是新的人类输入，经原会话提交、权限与调度准入创建新 Turn，重新观察当前状态，不复活旧 driver、节点或显示 token。原 Turn 未结算时不声称已交还；已有更新 Turn、重复点击或已消费决策不能从旧按钮继续。“我已全部完成”和“取消后续”分别保存明确用户决策，不调用模型或发起后续动作。交回准入失败/待确认不自动重放，沿用会话原确认入口或用户新输入。
+
+停止事实摘要只投影持久工具结果及执行审计：已验证工具效果、已记录但未核验业务结果、已派发或证据不足的未知效果、明确未启动和已登记输出产物分开。取消或异常不是回滚，缺少执行审计时不猜测为未启动；工具 verified 不是业务完成证明。摘要不新增停止后的模型请求。后台显示释放不等于把目标应用移动到主屏，用户手动处理与后台执行目标明确区分，交回后的新 Turn 仍遵循用户当前显示选择。没有引入 OCR 或固定业务流程。
+
+## Decision history — 2026-11-03：工具记录的折叠与常规状态文案
+
+Owner 反馈会话工具逐条刷屏及重复核验提示。展示层允许同一 Turn 中相邻、已完成且无待核查观察的调用跨 ModelCall 批次折叠；可见消息、审批、运行、失败和未知状态仍保留边界。展开维持原调用顺序、身份和详情，搜索可定位组内调用；分组不参与执行或业务验收。常规完成用图标及按需详情表达，不给每条调用附加通用业务核验说明；具体未知效果、错误和恢复操作继续明确呈现。全局 UI 文案原则归根 AGENTS.md，不以本节要求给所有页面增加说明。

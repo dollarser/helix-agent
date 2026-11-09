@@ -1,35 +1,149 @@
-# ADR-PROVIDER-001: 模型选择、元数据与连接验证
+# ADR-PROVIDER-001: Provider 分类、模型选择、元数据与连接验证
 
 Status: accepted
 Date: 2026-09-16
-HXA: HXA-166, HXA-190, HXA-191
+HXA: HXA-166, HXA-190, HXA-191, HXA-222
 Deciders: Project owner（当前有效决定；授权按需求合并重编，不新增功能接受范围）
+
+## Decision history — 2026-11-03：历史请求诊断与内置窗口发现
+
+Owner 要求定位旧会话持续失败，并保留服务器 400 的具体说明。HTTP 错误仍只读有界前缀，新增选取 `message/detail` 的脱敏 UTF-8 摘要（最多 768 字节）、错误类型/码和参数名，不保存完整响应或请求。摘要只进入可过期诊断详情；长期 Room 审计保留状态、结构化类型、参数与原调用身份，剔除自由文本摘要。服务端文字是不可信诊断数据，不是权限、工具指令或新的重试依据；默认会话界面不堆砌错误正文。旧请求当时丢失的文字不伪造补全。
+
+内置适配器不再固定返回“窗口未知”，通过原账号传输读取已允许的带输出模态过滤目录，只采用准确模型条目的合法数值元数据；不读未经允许的未过滤目录或猜测全局 `/get_server_info`。缺少窗口证据时，首次已登录请求尝试读取，失败/缺失按账号/地址/模型缓存一分钟，避免每个 token 或回填请求反复探测；取消保持有效。仅服务端实际窗口可收紧已有手动/默认窗口，不硬编码一个未经部署证实的 Qwen 上限；目录成员身份不赋予生成权限。
+
+## Decision history — 2026-11-08：缓存计量与协议边界
+
+保留服务端可选缓存读取/写入输入数到既有 ModelCall usage JSON，缺失或非法为未知而非 0。Anthropic 完整输入继续为普通输入、缓存读、缓存写之和，累计 usage 增量替换同名字段而非再次相加；OpenAI 输入总数已包含缓存部分，不能再加。缓存细分不扣减上下文或 Turn/Goal 的完整 token 计量，也不据此推测费用、后台实现或真实命中。
+
+缓存配置属于精确服务/协议/模型能力，不能由兼容 API 名称推断。Anthropic 的顶层/块级 `cache_control`、OpenAI 新旧模型的隐式缓存及 Responses 专用断点参数、自托管引擎自动前缀缓存分开处理。本轮不向任意兼容端点增加参数、不调用管理接口改服务端缓存配置、不升级留存期限；后续启用专用策略需核实模型支持、费用与数据留存影响。官方来源和实际验证见[长任务缓存验证](../../evidence/development/long-task-cache-2026-11-08.md)。
 
 ## Context
 
-用户需要按会话选择模型，并能区分账号可用、服务端声明与真实能力。模型目录和推理参数不能写死。
+用户需要按会话选择模型，并能区分账号可用、服务端声明与真实能力。模型目录和推理参数不能写死。Provider 可以来自用户配置的 API/自建服务、订阅/managed account，或设备内模型资产；这些是产品 provisioning 方式，不等于 transport 或数据 residence。执行位置、认证方式和产品来源都不应隐式决定它能否驱动完整 Agent loop。
 
 ## Decision
 
-- 用户在没有活动轮次或待确认发送时选择会话 Provider/model；草稿只改内存，首次发送才持久化。不修改其他会话或 Provider 默认值，不自动发送。历史消息保留，每轮保存实际目标快照，模型切换重置推理到默认。
-- 模型目录按 Provider/endpoint 和精确模型 ID 保存版本化公开元数据：推理选项、视觉、上下文窗口允许未知。未知不等于不支持，空推理列表表示不可选。不由模型名字猜能力、价格或固定维护服务端模型白名单。
+官方部署的账号、推理和语音基址集中于 App `OfficialServices`。账号 `/auth/*` 保持 accounts 主机；内置目录与对话从包含 `/v1` 的统一推理基址追加一次方法路径；语音 WS 从无 `/v1` 的统一 WS 基址派生。当前账号令牌目标只允许 accounts/api 两个 HTTPS 主机和精确官方 WS 路径，禁用旧语音域、重定向及旧域回退；用户自配 provider 不受本次部署变更影响。
+
+- 合法成功空目录表示当前没有候选，须清除旧目录候选并保留已选目标；查询失败与成功空目录分别保存。普通 API/订阅的空目录仍不能通过连接检查或触发额外生成。
+
+- HXA-307 增加 `BUNDLED_SERVICE` provisioning：项目提供的固定 HTTPS 云端服务，连接元数据仍为 Network + None（无用户自配 Key alias），请求鉴权改由应用账号会话注入 Bearer。地址固定，登录入口位于抽屉固定顶部、设置及对话选模；不把账号令牌写进 Provider 配置。仅允许固定 `GET /models` 和 `POST /chat/completions`，拒绝重定向、路径/端口/来源变化、调用方覆盖认证头；同时发送固定公开 ClientID 作为客户端标识（不能单独鉴权），不直连推理端口、不回退其他 Provider。
+- 内置服务不暴露地址、凭据或协议编辑；内置聊天模型直接在会话选择器按网关目录和明确用途启用，无需 API 管理勾选。成功目录缓存 30 分钟、失败 1 分钟，打开时仅过期才刷新，另有显式刷新与短暂防连点；查询单飞合并，取消不发布半份结果。失败保留已有目录，无历史则为空；目录不能证明推理授权、连通性或模型能力，不发送推理健康探测、不伪造连接通过。首个已知 Qwen3.8-27B 保留其项目声明能力，后续新 ID 不继承视觉/工具/思考强度支持；窗口仍未知。已知 Qwen3.8-27B 的思考档位按下述固定官方模板契约提供，不从目录成员关系推断。新草稿不自动选静态模型，已有明确选择、Session/Turn 目标不改写，错误仍由真实调用处理。
+- 内置服务的数据处理范围在项目文档说明；会话窗口不显示传输消息、上下文、工具结果或图片至服务器的提醒。未知留存/训练政策不作承诺。账号权限与额度由服务端管理，未取得配额接口前不猜测余额。401 显示登录/重新登录或账号权限错误，并与用户 API Key 错误区分，429 不猜测具体配额原因/重置时间，502/504 分别呈现服务故障/超时；可恢复的空模型请求最多自动重试五次；认证、确定性错误和部分流不自动重放，不自动切换付费模型。错误显示读取原调用快照身份，不使用后来改变的会话默认值。
+
+- Endpoint 分类只描述首跳连接地址，不能证明下游数据驻留或此前已按 host:port 授权。回环可能是转发器；UI 使用本机/局域网/公网/自定义地址等连接标签，不宣称数据不会离开设备。`ON_DEVICE_LOCAL` 仍表示直接设备内推理，连接标签不改变网络、工具或会话授权。
+
+- 2026-10-14 Owner明确将服务端日志关联限定为Debug且自定义API后端：App HTTP层只在宿主FLAG_DEBUGGABLE与自定义表单的显式来源标记同时满足时，读取已有LocalModelCallContext原Turn/model-call身份并发送`x-helix-turn-id`、`x-helix-model-call-id`，覆盖三个网络协议。仅HTTP头、不进入模型JSON/提示词、不是认证或执行授权；Release、官方表单、订阅、设备内模型及无Turn身份的目录/连接探测不发送。既有LineStore保存开发诊断资格与实际transport绑定，旧记录无标记不回填，不依据域名猜测。用户headers不能伪造宿主保留头，没有用户设置入口、Room schema、核心循环或协议适配器修改。
+
+- 2026-10-09 HXA-249：Chat Completions 在 wire 编码时聚合连续前导 SYSTEM 文本为一条同角色消息，以兼容已复现拒绝多 system 的模型服务。保留文本顺序、原历史/来源与观察数据标记，不移动后置 system、不改权限或工具绑定，不做失败后的协议回退/自动重试。仅编码投影，其他协议沿用其原契约。
+
+- 会话输入区只保留一个模型入口；弹窗内暂存模型与该待选模型的推理强度，点击行不提交或关闭。切换待选模型先将待选强度重置为默认，再显示该模型选项；只有“保存”把二者一次提交后关闭。“取消”、返回、外部关闭均丢弃；重开读取已保存值。目录刷新不替换待选目标，新候选已失效时禁止保存；真实会话/已保存模型或强度变化废弃旧编辑，重建只恢复同身份编辑。
+
+- Provider 管理首页按构建渠道提供入口：Standard/consumer 只有本地模型与 API / 自建服务；Advanced/developer 额外提供订阅账号。订阅受构建依赖、来源解析和适配器准入共同限制，不仅隐藏按钮；旧受管记录不删除但不能在 consumer 调用。配置页统一命名为“模型”，常驻分类直接切换相应来源，不再增加来源首页及重复标题。开发者包中的交互/权限模式不改变安装包渠道。
+- **按接入方式分类，不按付费方式分类。** Kimi Code、MiniMax Token Plan 等若使用 endpoint + API Key，属于 `USER_CONFIGURED`，两渠道均可接入；不登记为 managed subscription，不要求专用登录 Runtime。套餐 Key 与按量 Key 的适用范围由厂商决定，Helix 不自动切换计费来源。
+- 网络首次接入表单顺序为名称、接口协议、API 地址、API Key、高级选项（自定义 header 名称和值）、初始模型。API Key 始终显示且可留空，服务端认证失败由连接测试报告；编辑时留空保留已有密钥，不因模板非必填而删除。已有来源的接入设置不承载模型多选，候选使用统一模型管理。高级 header 仍受原有白名单约束，不能代替凭据存储。
+- 模型显示名称可选，留空使用服务端模型名称；显示名称按 Provider/model 保存，仅用于展示，不改变请求标识和能力证据。
+- 点击“添加模型”后可显式在线获取目录，在可编辑下拉框中选择或手输服务端模型名称。新建来源保存当前输入的一项模型，更多模型在模型管理页添加。发现使用当前表单和临时凭据，不能保存临时 Provider 或连接成功状态；用户配置的 HTTP endpoint 只显示非阻塞风险提示，不再单独确认；过期响应不得覆盖修改后的表单。用户选择持久保存，但不充当能力检测证据。
+- 自配 API、订阅与本地来源共用模型管理：完整目录、显式有序候选与精确模型证据分开；内置目录由网关维护且不暴露配置。新建会话优先继承当前会话的精确 Provider/model（包括明确未绑定）；没有当前会话时使用已保存的草稿选择，不从目录或其他来源隐式回退。该 UI 偏好不改变候选目录、现有 Session 或 Turn。空选择不回退全量，目录刷新不改变偏好。API/订阅可手动添加模型 ID；设备内只允许已安装资产。候选隐藏不删除文件、不退出账号、不改变现有 Session/Turn 的目标。
+- 订阅首页按管理登录、管理对话模型、检查账号连接排序；精确模型的基础生成测试、能力检测和上下文设置集中在模型详情，不在账号首页重复。模型名称与整行可勾选，只保留一个候选选择框。未接入完整目录的适配器明确范围，不能用单一模型回退伪装完整服务端目录；未返回上下文窗口时明确未知，估算值不能冒充官方上限。
+- 模型偏好和显示名称更新不废止已有连接/能力证据；真实接入配置和相关本地运行参数变化仍失效。能力检测绑定精确 provider/model 与配置生命周期，不先修改来源基础模型；检测 B 不外推 A 或其他模型的工具能力。
+
+- 用户在没有活动轮次或待确认发送时选择会话 Provider/model；草稿只改内存，首次发送才持久化。不修改其他会话或 Provider 默认值，不自动发送。历史消息保留，每轮保存实际目标快照。普通程序化切换继续重置到默认；选模弹窗保存显式选择的合法强度。
+- **Provider 分类采用正交维度，不使用一个 `API | SUBSCRIPTION | LOCAL` 枚举同时表达所有事实。** 产品 UI 可以提供 `API / Self-hosted`、`Subscription / Managed account`、`On-device` 三组，但底层至少分别记录 provisioning/ownership、transport、residence 与 auth source。
+- provisioning 表示“配置与凭据由谁管理”：当前目标值为 `USER_CONFIGURED`、`BUNDLED_SERVICE`、`MANAGED_ACCOUNT`、`ON_DEVICE_ASSET`；它决定编辑权和账号/资产管理入口，不直接决定网络位置。内置来源只提供对话选模，不提供用户配置卡片；数据处理范围保留在项目文档。
+- transport 表示“模型请求怎么送达”：`Network(protocol, endpoint)` 或 `OnDeviceLocal`。`MANAGED_ACCOUNT` 通常仍走 `Network`；`USER_CONFIGURED` 也可以指向 loopback、LAN 或公网。
+- auth source 与 transport/residence 正交：network Provider 可以无认证、使用 SecretStore alias，或由 managed account/token 提供认证。API key 是否存在不能用来判断 Provider 是否“线上/本地”。
+- **设备内本地模型是一等 Provider。** `ON_DEVICE_ASSET + OnDeviceLocal` 可以作为当前 Session/Turn 的主 `ModelProvider`，并在 capability 满足时直接驱动完整 Agent loop、工具调用与 Goal/Task 流程；摘要、标题、分类和纯聊天只是低风险验证/降级场景，不是架构上限。
+- Provider 的运行位置与 Agent 能力正交。network API、自建服务、managed subscription、on-device 都通过同一 `ModelRequest`/`ModelEvent` 和 capability 语义进入 AgentLoop；工具调用最终仍走统一 Dispatcher/Policy/Approval/Audit，设备内模型不因运行在本机而获得更高权限。
+- `OnDeviceLocal` 使用显式 `ON_DEVICE_LOCAL` residence，不伪造 loopback HTTP endpoint；它与现有 `ON_DEVICE_LOOPBACK` 严格区分。前者是不经过网络 endpoint 的直接本地 runtime，后者仍是 HTTP/其他 network transport 指向 127.0.0.1/::1。
+- **Ollama、SGLang、vLLM 属于自建 network Provider，而不是 `OnDeviceLocal`。** 只要 Helix 通过 endpoint 请求它们，就按规范 endpoint 计算 residence：loopback→`ON_DEVICE_LOOPBACK`，私网→`USER_AUTHORIZED_LAN`，公网/未知远端→相应 remote residence；不能按模板名、是否同一台设备部署或是否需要 key 猜测。
+- 完整 Agent loop 的可用性由真实 capability probe、模型元数据、上下文容量、结构化/工具调用能力和任务 eval 决定。能力不足时必须 fail closed 或做用户可见降级；不能仅因为模型是“本地模型/小模型”就禁止 `toolCalls=true`，也不能仅因为支持 grammar/JSON 就假定其规划能力足够。
+- 模型目录按 Provider transport identity 与精确模型 ID 保存版本化公开元数据：network identity 使用规范 endpoint；on-device 使用稳定非 URL 的本地 transport/asset identity。推理选项、视觉、上下文窗口允许未知。未知不等于不支持，空推理列表表示不可选。不由模型名字猜能力、价格或固定维护服务端模型白名单。
 - 推理选项使用有界 token 值；本地 OFF 表示不发送 effort，服务端 none 是独立选项。UI 与请求组装读取同一目录，发送前校验；无逐模型目录时，只能使用已有精确探测或用户可见配置，不外推到其他模型。
-- 具有真实认证目录的订阅适配器以认证目录请求成功且有效为账号连接成功；不选模型、不发生成、不用缓存冒充认证成功。401 最多一次刷新。无此能力的适配器仍做真实连接验证。
+- `MANAGED_ACCOUNT` 是 provisioning/auth 语义，不是第三种 transport。具有真实认证目录的订阅适配器以认证目录请求成功且有效为账号连接成功；不选模型、不发生成、不用缓存冒充认证成功。401 最多一次刷新。其实际模型请求仍由对应 network adapter/endpoint 执行，并遵守 network residence/egress 规则。无认证目录能力的适配器仍做真实连接验证。
 - 连接成功不证明生成、工具、视觉、推理或配额。能力检测是用户显式动作，使用合成工具/图片且不执行设备副作用；未测标未知，不因某档推理未测而否定全部连接。
 - 生成协议检查识别合法的推理/内容流事件，不能仅把可见 TextDelta 当唯一活性证据；仅成功建立网络连接也不能证明协议成功。
+- 基础生成测试保持一次无工具短请求，输出预算为 2048 tokens，为服务端默认推理留出空间。合法 `length` 结束但无内容记为 `OUTPUT_TOKEN_LIMIT`，不误报协议损坏，也不冒充生成通过；不隐式追加付费重试。
 - 协议需要函数名转换时使用请求内确定映射，历史和返回调用共用映射。未知名称不能进入 Dispatcher，内部工具身份、参数、调用 ID 和授权绑定不改名。
+
+### 选择回执、模型健康与账号生命周期
+
+- 模型候选保存不等于会话切换。用户点击保存才进入发送同序队列；对话框等待实际提交回执。保存比较原会话、原 Provider/model 和原强度，重校验忙碌及当前可选性。忙碌、会话/设置已变化、不可用或失败保持弹窗，不改活动 Turn；持久模型与显式推理强度在同一 Room 事务提交，其他运行设置取当前值保留。草稿仍只更新内存，在物化共用锁内一次比较并替换模型与强度，物化先获锁则拒绝保存，不返回虚假成功。保存中禁用重复提交，异步回执绑定原会话/编辑请求代次，不能关闭或污染新弹窗；取消不冒充已提交撤回。
+- 来源连接、精确模型基础生成、可选能力分开记账。基础模型 A 的普通生成错误不能使同来源 B 失效；认证/来源错误影响来源。订阅认证目录成功不产生基础生成成功证据；显式生成检测单独披露资源/额度使用。
+- Runtime 公开本地账号状态与随机登录 revision，不公开凭据或账号身份。新登录、退出和损坏使旧账号证据与在途探测失效；刷新保留登录 revision。旧凭据刷新不得复活退出、覆盖新登录或删除较新的成功轮换。暂时不可查询不等于已退出。
+- AgentLoop 以准入冻结的精确模型创建适配器，后续回填/压缩/继续使用同一目标。账号/接入状态变化不能静默换目标；本地校验不承诺撤回远端已经接受的请求。
+
+### On-device runtime baseline
+
+- `LocalModelProvider` 只依赖 framework-free `LocalInferenceRuntimePort`，复用现有 `ModelEvent`；主进程通过非导出的 `:model_runtime` 服务和 typed Binder 调用 JNI，llama.cpp 是 backend，不运行 HTTP server。
+- 首版 CPU、一个 loaded model、一个 active generation；资产只读 PFD handoff，主进程与服务分别验证 SHA-256/大小。模型及 generation handle 是进程本地 ownership，不是 durable Turn identity。
+- 大请求/结果通过文件描述符传输，各限 1 MiB；首版 native 完整生成后解析为 text/reasoning/tool/usage/terminal，再发出既有事件。此版本为有界缓冲输出，不承诺首 token 流式延迟。使用资产内置 chat template，不按模型名字猜格式；工具最终仍由 Harness 校验。
+- 取消必须得到 executor exit 或 Binder death 证明；仅收到请求/ACK 不释放 owner。强制终止后的请求返回 `LOCAL_CANCEL_TIMEOUT`，不能返回成功；进程死亡不重放旧 generation。
+- 默认 context 4096、2 threads、greedy decoding；现有上下文设置允许显式选择 1024–32768，实际不超过模型 metadata 上限。metadata/probe/generation 使用同一配置，不因查询 metadata 重置 context。首版不接受图片、非零 temperature 或自定义 stop sequences。模板自身 stop markers 和工具 grammar 由 backend 处理，grammar 不替代工具校验或保证答案正确。
+- 加载前使用当前可用内存、权重大小与 F16 KV 估算及保留空间检查资源预算，失败返回 `LOCAL_RUNTIME_OOM`，允许用户降低 context 重试，不静默缩小请求配置。估算不是跨架构/OEM 的容量保证，Binder death 仍须处理。输出预算耗尽返回 usage + `LOCAL_OUTPUT_LIMIT`，不执行截断的调用；能力探测对明确不支持图片的设备内 runtime 执行文本/工具阶段并保持 vision=false，不影响网络 Provider 的五阶段探测。
+- 模型不打包入 APK。显式 direct HTTPS URL + SHA-256 + 大小下载，Range 重试、临时文件校验及原子发布；每资产最多 8 GiB、总资产 12 GiB、最多 16 个，仅保留一个待续传文件。切换模型不自动删除此前下载；用户可先明确确认清理后再下载其他模型。清理只处理私有下载目录内已识别的普通残片文件及模型资产目录中的中断发布副本，与下载共用互斥锁并校验确认快照；忙碌或快照变化时保留文件并允许刷新重试。占用展示是已识别模型与下载残片的逻辑文件大小，不代表应用总占用。模型文件在开发期 Room baseline 重建后重新登记为未测试。
+- native source 固定 commit 与 archive SHA-256，许可证随 APK 携带；版本事实和设备验收边界写入 HXA-222 证据。共享 UID 的 private process 提供 crash/lifecycle 隔离，不构成凭据安全沙箱。
+
+自配置 Provider 的协议可由用户显式选择 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages，不由品牌模板锁定。协议变更使在线目录结果失效；保存与目录探测使用所选协议，保存后的能力与连接需按现有流程重新验证。订阅及本地模型不暴露无意义的 HTTP 协议切换。
 
 ## Alternatives considered
 
-不以目录第一项或名称猜廉价模型；不把认证成功显示成全部能力通过；不以修改全局 Provider 设置实现会话切换。
+不以目录第一项或名称猜廉价模型；不把认证成功显示成全部能力通过；不以修改全局 Provider 设置实现会话切换。不把本地模型限制为摘要/辅助调用，也不把 `127.0.0.1` 假 endpoint 当作正式 `OnDeviceLocal` 抽象。不采用 `ProviderKind = API | SUBSCRIPTION | LOCAL` 单枚举，因为它会把 provisioning、transport、residence 与 auth 四个不同问题压成一个维度，并错误地把 Ollama/SGLang/vLLM 或 managed subscription 分类成特殊 Agent 路径。
 
 ## Consequences
 
-同一主题使用一份有效契约，避免并行实现各自解释权限和生命周期。代价是实现、UI、数据与恢复需要一起验证；accepted 表示决定，不代表相关任务全部完成。
+同一主题使用一份有效契约。`ProviderConfig`/`ProviderDescriptor` 使用类型化 connection；Room v1 baseline 持久化 provisioning/transport/auth，非法组合 fail closed。设备内推理免于 network egress 提示，但随后工具效果不因此免于授权。实现和 host 编译不等于真实模型完整 Agent loop、性能、热或内存验收；accepted 始终只表示设计决定。
 
 ## Verification
 
-验证目录/认证失败、模型切换的并发拒绝、推理重置、目录变更、reasoning-only 流及请求名称映射；证据见实施状态和 Provider 对应任务，真实账号 smoke 单独启用。
+验证目录/认证失败、模型切换的并发拒绝、推理重置、目录变更、reasoning-only 流及请求名称映射；增加分类矩阵：同一 Ollama/SGLang/vLLM 模板的 loopback/LAN/public endpoint 必须得到不同 residence，但 transport 均为 Network；managed subscription 必须是 Network + ManagedAccount 而不是独立 transport；on-device 配置不得含 endpoint/protocol/secret。设备内 Provider 还需覆盖完整 Agent loop 的工具调用、长上下文、错误恢复、资源/热/内存、模型资产完整性和与 network Provider 的同任务 eval。真实账号或设备验证按各自显式授权执行。
+
+## Decision history
+
+- **2026-10-28**：Owner 授权统一推理域名直接切换，采用三基址与派生端点；移除独立官方 ASR/TTS 地址配置和旧语音令牌白名单。保留 2026-10-21 等历史阶段事实，当前契约以本 Decision 与[统一网关说明](../../development/cloud-speech-integration.md#当前统一网关owner-契约2026-10-28)为准。通过本地 mock 验证，不因此授权真实账号/音频/付费模型调用。
+
+- **2026-10-18（HXA-307）**：Owner 明确授权内置 Qwen3.8-27B 和 `X-Client-Id` 项目网关，采用免配置初始入口与普通 Provider 执行链路；保留用户自配来源、已有数据/选择与渠道能力。采用 [OpenCode 官方 FAQ](https://dev.opencode.ai/) 的内置/自配并存方式，不继承其免费模型数据政策。白名单是实时联调条件，不是本地实现条件；禁止借既有私有 API Key 绕过。实现与验证见 [HXA-307](../../development/tasks/HXA-307.md)。
+
+- 2026-10-14：Owner服务端代理支持request/SSE response ID关联，要求纯Debug且自定义API、不猜域名、允许三个协议。来源入口目前只在草稿保存templateId，执行配置没有历史入口；在已有开发状态存储记录明确创建/保存自定义表单的资格，绑定精确transport，缺失/变更即不发送；编辑先清资格、提交成功再记录，删除清理。沿[OpenAI请求ID调试实践](https://developers.openai.com/api/reference/overview/#debugging-requests)使用独立传输元数据，不改权限或借模板授权，不替换服务端request ID。核心/ModelRequest/协议岛保持；旧请求不能追补，真实代理关联需当轮模型验收，主机回归不计外部服务通过。
+
+- **2026-10-04**：按所有者要求，选模弹窗独立于已有 Provider 提供 API、本地模型及渠道允许的订阅配置入口，直接进入对应分类；空列表与搜索无结果仍能配置。模型页默认 API，保留当前分类并使用常驻分类切换，移除重复 Provider 标题及“返回模型来源”。来源切换不触发登录、下载或探测，返回沿用应用导航栈。
+
+- **2026-09-30（订阅渠道与 Key 分类）**：所有者指定 consumer 只保留 API/本地模型；developer 的账号订阅顺序为 Codex、Claude、Google Antigravity、GitHub Copilot、Grok (X Premium)。Key 型套餐仍使用普通 API 表单和模型管理，详见[新增接入证据](../../evidence/development/subscription-antigravity-2026-09-30.md)。
+
+- **2026-09-30 Provider 使用链路收口**：所有者要求完成使用链路、验证与候选提交，明确应用回执、三级健康、登录 revision 和实际适配器目标；不扩展为 Project Memory 或其他候选。实现及验证见[收口记录](../../evidence/development/provider-chain-closeout-2026-09-30.md)。
+
+- **2026-09-30 模型管理统一**：所有者要求参考主流竞品优化三类 Provider。采用目录/选择器可见性分离、共同模型管理、精确模型参数与检测、友好本地名称及隐藏不打断会话。候选偏好不是权限来源；来源认证和各 Runtime 生命周期保持独立。实现、官方参考与验证见[模型管理记录](../../evidence/development/provider-model-management-2026-09-30.md)。
+
+- 2026-09-30 Runtime 矩阵修复：设备内模型的 IO、取消控制和强退使用独立有界无队列通道；调用方超时不证明远端退出。尚未收到 generate 提交返回时，取消必须退役原进程，不能以过早的无 active 回执放行。原绑定死亡使旧 handle 失效，旧清理不得清除新绑定；拒绝请求也关闭 PFD。主机/设备证据分开记录于[故障矩阵](../../evidence/development/runtime-fault-matrix-2026-09-30.md)。
+
+- **2026-09-30 审查修复**：用户模型选择和发送共用有序准入。已授权的 `helix.settings.apply` 可以通过绑定当前工具调用的专用入口修改会话未来默认值；不能改当前 Turn 冻结参数，所有 backfill/视觉目标继续读取 runtime snapshot。普通 UI 模型选择仍要求空闲，不放开任意活动会话 SQL 更新。Provider 连接、能力与精确模型上下文探测使用独立 ticket；配置变更统一撤销旧 ticket，连接结果不能覆盖独立的新能力证据。
+
+- 2026-09-29：所有者要求自配置 Provider 支持协议选择，协议与厂商品牌解耦。
+
+- **2026-09-29**：所有者明确上述三级来源入口、可选 Key、配置字段顺序、模型发现多选及订阅操作一致性要求。
+
+- **2026-09-16**：接受会话级 Provider/model 选择、真实能力探测、认证与连接验证边界。
+- **2026-09-25**：明确设备内本地模型是一等 `ModelProvider`，允许直接驱动完整 Agent loop；模型运行位置不再被用作工具调用/Agent 能力限制，能力由 probe/eval/设备资源决定。
+- **2026-09-26**：将 Provider 分类收敛为 provisioning × transport × residence × auth 四个正交维度；产品 UI 仍可呈现 API/Self-hosted、Subscription、On-device 三组。明确 Ollama/SGLang/vLLM 始终属于 endpoint-based Network transport，loopback 不等于 `OnDeviceLocal`；managed subscription 也仍是 Network transport。
+
+- **2026-09-28**：落实已授权 HXA-222 private-process/JNI 部署，记录单模型 CPU、有界 PFD 缓冲输出、资产恢复与 cancel/exit 合同；真实模型设备验收独立保留。
+- **2026-09-28（资源收口）**：根据 API36 32K 被 LMK 终止、metadata 重置配置及输出截断的实测，采用可调有界 context、加载前内存检查、模板工具 grammar 与保留 usage 的输出上限错误；将运行时正确性与模型任务正确性分别验收。
+
+- **2026-09-28（空间管理）**：补充下载残片显式确认清理、互斥与过期确认保护，保留单个待续传文件边界，不删除共享目录或已安装模型。
+
+- **2026-09-28（发布残留）**：显式清理覆盖中断发布副本；确认绑定实例、发布 revision 与 metadata，发布中拒绝重入清理，已安装资产不纳入残留。
+
+## Decision history — 2026-10-02：HTTP 只提示与渠道一致性（HXA-242）
+
+所有者明确要求：自行配置的 API / 自建服务可使用 HTTP，风险告知不应成为额外授权或发送门槛。两渠道共用允许 HTTP 的 Android 网络配置；动态用户地址不能靠静态域名表枚举。移除 Provider 保存、发现、探测、聊天、Plan 与队列投递中的明文授权检查，以及旧确认框、绑定存储与查询 API；旧存储键不再读取，不因残留值阻塞请求。
+
+配置表单与来源信息提示连接未加密，可能披露消息、附件及 API Key，建议 HTTPS；不增加确认弹窗，也不在会话输入区常驻重复提示。HTTP 风险与工具授权、真实发送目标、模型选择、资源容量和结果真实性正交，其他检查不因该变更自动取消。保留默认系统 CA 与主机名校验，模型传输不自动跨 HTTP/HTTPS 协议重定向，不将 HTTPS 失败改为 HTTP 重试。订阅来源、模型下载与工具网络权限未因此获得新授权。
+
+HXA-242 当时的验收范围为主机测试、编译与实际 APK 静态配置核验；这条决定不冒充设备执行已通过。
+
+## Decision history — 2026-10-15：移除会话常驻 HTTP 提醒
+
+Owner 明确要求删除会话中重复出现的 HTTP 提醒。移除 Composer 的提示块及三套对应翻译，连接信息保留在 Provider 配置和来源页；HTTP 继续可直接使用，不新增确认、发送门槛或自动降级。本轮主机和最终 R8 两渠道 UI 的实际范围见[预览验收](../../evidence/development/v0.0.6-preview-acceptance-2026-10-15.md)。
 
 ## Reconsider when
 
@@ -37,6 +151,165 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## References
 
+- [Provider 设置实现与验证](../../evidence/development/provider-settings-2026-09-29.md)
+
 - [实施状态](../../development/status.md)
 - [开发路线](../../development/roadmap.md)
 - [主题入口](README.md)
+
+## Decision history — 2026-09-30：探测归属与实际模型
+
+历史审查修复保持现有配置契约：异步探测只能向开始时同一配置生命周期发布目录、窗口、能力与连接状态；修改/删除或更新探测会使旧结果失效。网络工作随调用方取消，已获准的短本地发布完成收尾。压缩与普通请求均按实际会话模型解析支持的推理强度，不能从默认模型能力推断另一模型支持 LOW。实现与验证边界见[审查收口](../../bug-fixes/2026-09-30-historical-correctness-audit.md)。
+
+- 2026-09-30：所有者要求合并会话模型与推理入口；保持模型切换落库后再配置对应推理强度，不改变 Provider 权限和默认模型。
+- 2026-09-30：真实 Antigravity 测试确认 16-token 探测返回空 `MAX_TOKENS`。基础生成测试预算调整为 2048，空额度结束独立分类，不扩大能力通过范围或自动追加请求。
+- 2026-09-30：所有者要求所有订阅统一收敛账号与模型入口，移除默认模型概念，新会话继承当前精确模型、无绑定则为空。替代此前可空默认模型的设计；上下文上限仅呈现服务实际元数据，不把固定估算当成官方值。
+- 2026-10-01：所有者要求移除模型管理及本地安装中的“用于当前会话”入口；模型管理只保存候选，实际选择统一在会话中完成。“模型与连接”提升为侧栏一级入口，排在 Work 上方；侧栏去掉 Recent 列表，保留当前会话与完整历史入口。
+
+- 2026-10-01：Antigravity 私有回放先验证原始协议记录的完整性及账号、模型、调用身份绑定，再保留签名并使用 Harness 持久化的 canonical business args 回填。Workspace 相对路径绑定与展示字段剥离由 Harness 负责；适配器不得用原始模型参数相等检查拒绝合法规范化，也不通过回填授予执行权限。
+
+- 2026-10-01（回放保留）：Antigravity 签名记录是 durable 会话依赖，不作为按条数淘汰的缓存。取消跨会话的 128 条清理；在未掌握所有会话、fork 和历史引用之前不得自动删除记录。单记录大小限制和原子发布保留；已被旧版本删除的签名无法凭空恢复。引用感知清理另行实现，不以自动删除有效历史换取空间。
+
+### 2026-10-05 模型配置表单与显示名称
+
+所有者要求统一基础字段样式与 API 地址命名，模型通过显式添加入口配置，支持可清空的展示别名，保持服务端标识与调用身份不变。
+
+### 2026-10-05 自定义服务入口
+
+所有者要求将 SGLang、vLLM、Ollama 与通用兼容入口合为“自定义服务”，优先展示，默认 Chat Completions、地址由用户填写、API Key 可选；接口协议仍可显式选择。不改变已保存来源的协议或地址，不包含 Ollama 原生协议适配。厂商模板保留预填便利。
+
+### 2026-10-05 可编辑模型下拉框
+
+所有者要求服务目录在模型输入框中下拉选择，不再作为表单下方的复选列表。手输与选择共用同一字段，输入筛选已有目录不发网络请求，网络获取保持显式触发。模型管理继续支持多项已添加模型，新建来源不再保留另一套隐式多选状态。
+
+## Decision history — 2026-10-06：会话内按需检测思考强度
+
+所有者要求思考强度与当前选中模型放在同一行，未检测时允许点击检测，不以灰色按钮混淆未知和不支持。选模提交前继续隐藏旧模型选项；模型身份变化销毁旧检测 UI，不把旧结果应用到新模型。检测只由用户点击触发，先刷新模型目录，优先采用该模型明确声明的 reasoningEfforts（空列表也属于明确声明）；缺少声明时复用现有精确模型能力检测及配置身份发布检查。检测中防止重复触发，失败或未确认时不提供新的强度选项，允许重试；不影响已有连接成功状态。
+
+该入口可能调用真实模型并消耗额度；仅打开选模页不探测。它不是新的逐档语义效力验证器：通用能力探测观察到 ReasoningDelta，只证明推理输出；无服务端档位声明时仍使用现有 Provider 推理选项合同，不能将其宣称为所有档位逐一验证通过。正常会话请求仍通过 ProviderService.resolveReasoning 校验当前所选模型。
+
+## Decision history — 2026-10-09：前导 system 编码兼容
+
+所有者授权按实际模型瓶颈继续优化并参考竞品。同一 Qwen 配置最小对照确认单 system 完成、双 system PROTOCOL；采用上述 Chat 编码聚合，固定 OpenCode 来源与边界见 HXA-249。接受实现方向不等于完整模型旅程通过，不从一次请求成功推导成本/质量收益。
+
+## Decision history — 2026-10-17：连接地址与数据驻留分开
+
+Owner 要求不再强调数据不出设备。移除回环和 LAN 标签中的驻留/已授权断言，只说明首跳地址类型；转发器的下游目的地不能由本机地址推断。UI 不追加常驻警告，认证、网络与工具策略维持明确边界。实现与验证见[路径与连接说明](../../evidence/development/path-presentation-2026-10-17.md)。
+
+## Decision history — 2026-10-18：内置动态目录与来源布局
+
+合法成功的空目录与查询失败分开：空目录移除缓存候选但保留用户已选目标，临时失败保留上次目录。普通 API/订阅的空目录仍不能通过连接检查或触发额外生成；该区分不扩大推理探测范围。
+
+Owner 将静态内置卡片/生成探测收敛为上述纯目录路径；目录结果、推理成败和精确能力分别表达。采用 [OpenCode 模型选择](https://opencode.ai/docs/models/)的统一选模入口思路与 [Material Compose Tabs](https://developer.android.com/develop/ui/compose/components/tabs)的同层导航，来源页面可横向滚动，聊天配置动作等宽单列，避免窄屏 2+1；不引入新的 UI 框架或模型回退。HXA-307 承接实现与验证。
+
+## Decision history — 2026-10-18：显式保存与 SGLang 思考契约
+
+Owner 要求选模后保留弹窗，模型与思考强度仅由“保存”共同生效；取消/返回不生效，并移除普通插件页的内部 revision。采用 [Material Dialog](https://developer.android.com/develop/ui/compose/components/dialog) 的确认/取消语义，复用现有发送有序准入、事务及草稿 owner，不新增并行设置事实。
+
+Owner 允许按最新开源 SGLang 检查，部署不支持时由 Owner 升级。官方 Qwen 仓库/模板是客户端根据模型名选择的已知适配参考，Owner 未确认实际部署的模型仓库或模板。本次核实 [SGLang v0.5.21](https://github.com/sgl-project/sglang/releases/tag/v0.5.21)；其 [ModelCard](https://github.com/sgl-project/sglang/blob/v0.5.21/python/sglang/srt/entrypoints/openai/protocol.py) 无思考档位枚举，[Chat 实现](https://github.com/sgl-project/sglang/blob/v0.5.21/python/sglang/srt/entrypoints/openai/serving_chat.py) 将 `reasoning_effort` 传入模板。请求 schema 接受参数不能证明某模型模板生效。
+
+[官方 Qwen3.8-27B 模板固定版本](https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/chat_template.jinja) 接受 `low/medium/xhigh`，默认 `xhigh`，直接 `high` 无效。Helix 为精确内置 ID 提供默认/低/中/高，高映射 `xhigh`；默认省略参数，不能称为关闭思考。模板提示不等于严格 token 预算或效果保证；未知新模型不继承。模板 CPU 渲染、请求编码与真实网关推理分别验收，白名单未确认时不宣称部署成功。
+
+竞品接口并不统一：[Codex App Server model/list](https://learn.chatgpt.com/docs/app-server#models) 返回受支持档位；[OpenRouter Models](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#discovering-per-model-reasoning-options) 可返回 `reasoning.supported_efforts/default_effort` 等元数据，[OpenCode variants](https://opencode.ai/docs/models/#variants) 采用 Provider/模型适配。Helix 采用精确可信声明优先、已核实固定契约补充的方式，不将 SGLang 通用 schema 或目录成功冒充能力检测，不在每次打开弹窗时推理探测。未来网关若提供模型档位声明，可接既有元数据机制；本次未扩展部署 API。
+
+## Decision history — 2026-10-18：会话移除内置传输提醒
+
+Owner 明确要求会话窗口不提示内置模型将消息、上下文等发送至服务器。移除空白会话 Composer 的专用说明及三份语言资源，数据处理范围继续在 README 中如实说明；不添加替代弹窗，不声明未知留存/训练政策。选模、实际发送目标、工具/敏感附件授权和失败处理契约保持。
+
+
+## Decision history — 2026-10-21：内置模型账号登录
+
+Owner 提供 AccountAuth.java 接口与测试账号，要求改为账号登录访问模型，并参考国内主流平台交互。采用 accounts.sunlingzhang.com 的 JSON 邮箱/密码登录、注册、旋转 refresh 与 logout，不创建 API Key；访问/刷新令牌使用现有 AndroidKeystoreSecretStore 原子加密记录，不保存密码或把令牌放进 Room、日志、UI saved state。账号服务超时30秒，刷新单飞；到期前30秒刷新，模型响应401仅在读取任何正文前允许一次刷新后重发，已开始的SSE/工具执行不重放。刷新结果不确定即清除本地会话，不自动重试消费过的刷新令牌。退出先阻断本机授权，再尝试远端撤销，迟到正文按原账号会话身份拒绝；目录按登录会话身份缓存，切换/退出不复用旧账号目录，既有 Session/Turn 模型目标不改写。
+
+令牌只通过显式端点和TLS验证发送到 accounts/api/asr/tts.sunlingzhang.com，禁止重定向、未知域、明文、额外端口及认证头覆盖。用户自配 API/订阅凭据和工具授权体系保持独立。官方语音可显式使用同一账号会话，旧公开ID设置不升级为账号令牌发送许可；新设置有版本标记。未知 WebSocket 消息协议仍不实现。
+
+参考实际查看的[阿里云账密入口](https://account.aliyun.com/login/login.htm)与[腾讯云邮箱登录](https://cloud.tencent.com/login)，采用清晰标题、突出主按钮、密码显隐和独立注册切换；保留 Helix 自有主题和图标，不复制第三方素材。手机表单支持邮箱键盘、下一步/完成、注册重复密码确认、提交期间禁用、退出确认及安全错误文案。服务未提供短信/第三方/找回密码契约或正式协议链接，不做无法使用的入口或虚构同意协议。具体实施与验证见[账号接入记录](../../development/account-login-integration.md)。
+
+- **2026-10-21（HXA-307账号标识补充）**：Owner要求登录后的模型请求仍携带原ClientID，并废弃单独ClientID及内置Key直接调用。内置目录与生成统一发送账号Bearer和固定客户端标识；无登录不联网，失败不降级为公开标识或嵌入Key，不影响用户显式配置的其他Provider。
+
+- **2026-10-21（移除旧入口）**：Owner进一步要求不兼容单独ClientID/内置Key直调。未登录不获取或复用内置目录、不允许内置模型选择与执行；已登录仍经账号Bearer加固定ClientID访问。未登录仅使用自行配置API、订阅或下载的本地模型。既有会话绑定保留，不成为免登录授权。
+
+- **2026-10-21（双头官方账号服务）**：已认证语音OpenAPI确认ClientID与账号Bearer；固定公开标识统一由AccountSession注入到账号登录/刷新/退出和已授权官方目标，模型与语音数据请求额外携带Bearer。语音复用仍由显式设置启用，令牌不发到自配HTTP；不提供管理员Key、仅ClientID或自动降级入口。
+
+## Decision history — 2026-10-21：账号入口与原生 UI 设计流程
+
+Owner 认可先用 HTML 交互原型确定界面，再以现有 Compose 实现。第一组范围为抽屉、账号、模型选择和返回会话；HTML 是设计参考，不作为应用运行页面，不引入 H5 框架或 JavaScript 权限桥。后续页面逐组设计与验收，不以此授权重写全部 UI。
+
+账号固定于抽屉顶部，设置固定于底部并通过现有有界底部面板呈现原有六类设置，权限模式独立保留。抽屉宽度为窗口的 88%、上限 360dp，改善账号与中文条目的空间。会话仍为主体；不增加底部导航或强制登录。未登录、已登录、需要重新登录、存储不可用分别呈现；无服务端已确认的展示资料时只显示“Helix 账号·已登录”，不使用内部身份或虚构头像、等级、额度。过期的 refresh 在恢复时失效；可刷新的 access 不显示已过期。模型连接故障不改变有效账号状态；需要重新登录的原因仅为当前进程提示，不作为持久授权事实。
+
+就地登录成功关闭账号面板，返回原模型选择器；失败保留表单与错误，取消只关闭账号面板。搜索词、未提交选择和会话草稿由原 owner 保留；账号变化不自动保存模型或发送消息。无账号仍可用自配 API、当前渠道支持的订阅及已安装本地模型。实现与验证范围见[账号接入记录](../../development/account-login-integration.md)，[HTML 原型](../../design/helix-account-navigation.html)仅用合成状态，不连接服务或存储凭据。
+
+- **2026-10-21（原型视觉还原）**：Owner指出实际安装界面与HTML参考差异。采用导航局部的14sp/12sp字体层次、16dp/24dp圆角、40dp头像、20dp线性图标和原型灰绿色表面，保留48dp最小触控与系统字体缩放；不改全应用主题、引入字体包或更换框架。M3 Expressive导航容器升级作为另行评估项，本次没有实施。验证和安装边界见同一账号接入记录。
+
+- 2026-10-21：Owner 报告历史会话引用已删除来源却被提示未测试。发送、计划执行、重试与出站确认重新校验持久 Provider 是否存在；FK 清空来源但保留 model 的历史绑定显示“来源已删除”，不解释为普通未选模型。来源修改导致证据失效时持久标记“配置已更新”，与从未测试、认证错误、网络错误和其他测试失败分开；重新测试不要求更换原模型。显示名/选择偏好变化保持既有有效绑定，新选择菜单是否隐藏某模型不构成其不可用证据。内置模型仅凭新鲜成功的账号目录判定退目录，失败或过期目录不撤销历史绑定；普通 API 目录仍为展示证据，不能把任意 HTTP 错误假定为模型不存在。会话页显示就地模型选择和来源设置入口，保留草稿，不自动切换 Provider/model。
+
+
+## Decision history — 2026-10-30：模型目录按用途分类
+
+Owner 要求不同厂商目录不得将嵌入模型混入对话候选。目录保留完整 ID 和服务声明用途（chat、embedding、rerank、image、audio、video、other）；用途与生成健康、视觉/工具/推理能力分开。标准 OpenAI 目录没有任务字段时保持 unknown，不按模型名、别名、端口或所属厂商猜测。明确非 chat 声明优先于既有选择与项目精确模型默认值；混合用途包含 chat 才可用于对话。
+
+- 未声明用途的条目仍在模型管理可见；勾选即用户明确确认用于对话，不伪造服务能力。已有手动模型选择保留该含义；仅刷新目录不会替用户勾选未知模型。内置已核实模型可按项目精确契约作为初始候选，其余未知模型通过同一管理入口确认。确认、排序、显示名、隐藏不产生生成成功证据，也不改写在途/历史目标。
+- 成功目录按精确 Provider/endpoint（内置另绑定账号身份）保存用途。字段缺失不能把先前明确的非 chat 降为可聊天；新的明确声明可替换旧任务，成功空目录清除目录条目。目录失败不发布半份分类，也不把全量 ID 当作 chat；保留的旧目录仍携带原分类。选择保存、发送准入和已绑定 Provider 每次推理入口重新读取用途，目录迟到刷新使明确非 chat 阻断后续调用。
+- 复用现有 OpenAI Chat/Responses 和本地适配器，不新增 Gemini/Cohere/Embedding 业务。可识别明确 capabilities/tasks/type/sub_type、Gemini supportedGenerationMethods、Cohere endpoints 的任务声明；这不等于支持其原生生成协议。只有 SiliconFlow 官方精确 HTTPS 模型地址使用文档化 sub_type 分类查询（chat/embedding/reranker），其他兼容服务不接收该扩展参数；不完整/失败的分类查询整体失败，不回退全量可聊天。目录支持 has_more/last_id → after_id 的有界游标分页，其他分页协议明确报错，不能静默把第一页冒充完整目录。
+- 目录查询不自动发送计费推理探测。用户显式连接/能力检测在已明确非 chat 时先停止；只对用户明确选择的未知用途模型执行原有检测。
+
+依据：[OpenAI 模型列表](https://developers.openai.com/api/reference/resources/models/methods/list)、[Gemini 模型方法](https://ai.google.dev/api/models)、[SiliconFlow 目录过滤](https://api-docs.siliconflow.cn/docs/api/models-get)、[Cohere 模型 endpoints](https://docs.cohere.com/reference/list-models)。原生厂商分页/线上账号与设备验证不由主机单测替代。
+
+
+## Decision history — 2026-10-30：内置目录直接启用
+
+Owner 要求内置账号模型登录后直接选择，减少额外 API 管理操作。内置来源不受候选勾选缓存影响，也不提供 API 候选管理入口；当前完整目录使用 `/v1/models?output_modalities=all`，仅 `architecture.output_modalities` 含 `text` 的条目自动进入会话候选，含 `embeddings` 的条目保留为嵌入用途，多用途可并存。内置不依赖 capabilities 字符串数组、模型名称或精确 Qwen 默认；缺字段保持 unknown，不因旧选择/缓存自动启用。第三方仍适配其真实用途字段并保留未知模型的明确确认入口。成功刷新替换内置用途；目录失败只保留同契约、同账号的上次结果并提示重试，成功空目录不复活旧候选。不新增推理探测。
+
+## Decision history — 2026-10-30：有界目录翻页与每模型端点
+
+目录翻页最多 32 页、1024 个去重模型；重复游标、缺失游标、任一页失败或超限整体失败，不发布部分目录。分页只向原请求地址附加编码游标，不跟随返回 URL。每模型 endpoints 可声明相对 API 路径或完整 HTTP(S) URL，客户端仅取路径映射用途，不调用这些 URL；共用 base_url 不构成模型能力。内置服务采用下述已上线输出模态契约；其他服务的每模型路由声明可用于用途识别，无需从名称猜测。ID-only 未知模型仍保持 unknown，不通过计费探测猜测。
+
+## Decision history — 2026-10-30：内置网关正式输出模态契约
+
+按 Owner 已上线契约，完整发现增加 `output_modalities=all`，分页保留此查询；以内置每模型 `architecture.output_modalities` 数组成员作为唯一用途依据，覆盖旧 capabilities 或精确模型默认。`text` 映射对话，`embeddings` 映射嵌入；未知模型不能由旧选择绕过发送校验。缓存身份包含真实目录地址，不读取旧查询的缓存。认证仍绑定原账号调用身份、固定服务主机和路径，只允许完整目录查询及编码 after_id；请求体、账号刷新和 `/v1/chat/completions` 不变。本项目尚无远程嵌入生成/选择业务，仅保留目录分类，不自动调用 `/v1/embeddings`。
+
+## Decision history — 2026-11-03：模型失败诊断与请求恢复
+
+Owner 要求保留足够定位故障的日志，并将可恢复模型请求额外重试五次。沿已有 session → Turn → ModelCall → ToolCall 身份和审计表，在 `model.failure` 保存传输阶段、HTTP 状态、响应类型、接收计数、耗时、服务请求标识 hash、结构化协议原因、已接收文本/工具片段及实际重试决定。HTTP 错误仅读取有界前缀并提取已知错误类别，不保存原正文、URL、请求头或异常消息；不可用、截断和读取失败明确记账。会话导出纳入失败与实际重试事件，不默认上传到遥测服务。
+
+取代此前内置服务“仅手动重试”的决定：内置与自定义网络推理复用同一空响应恢复入口，初次请求外最多重试五次，指数退避并采纳有界 Retry-After。认证、确定性请求/格式错误及已知配额耗尽不盲重试；缺失流终止可按暂时故障恢复。只有没有文本、reasoning 或工具片段的当前请求可透明重复；不重放此前工具、不回滚副作用、不切换协议/模型。运行时托管 Agent 不因日志改动获得整个执行重放能力，取消在等待期间仍有效。每个成功模型请求后恢复计数归零。会话终止提示标明模型请求阶段及实际重试次数，工具失败保持独立类型和调用身份。
+
+TLS/证书或 HTTP 协议/连接配置错误，以及账号切换、未登录、账号状态不可用，不归为可重试的通用 IOException。账号层用类型化本地状态错误保留身份边界；DNS、连接重置和超时仍可按空请求规则恢复。既有 401 的一次认证刷新属于账号传输层，不计作五次模型层退避；因此不能声称所有底层 HTTP 交换最多六次。
+
+上下文压缩仅保留“摘要无增益/摘要结构无效”的语义修正，不在统一网络重试耗尽后再叠加一轮暂时服务错误恢复。普通生成与摘要请求均只由同一个模型请求恢复入口计数，避免最多六次变为多层相乘。
+
+## Decision history — 2026-11-05：恢复后模型选择使用原始绑定事实
+
+Owner 报告覆盖安装后未登录时出现“来源已删除”，重新登录再选择模型又提示“模型或思考设置已变化”，并要求去除错误旁重复的模型入口。来源是否存在按持久配置判定，不将异步展示列表为空或来源暂不展示解释为已删除；未登录、真实删除、配置失效继续分别诊断，发送准入仍校验当前认证及来源身份。
+
+会话投影单独提供原始 providerId/modelId/reasoning 编辑快照，包含来源已删除后保留的 modelId；保存比较该快照，不再用可显示模型反推原始配置。真实并发修改、会话切换、运行中和不支持的思考强度继续拒绝旧保存，不自动改选来源、不迁移格式或清理草稿。错误文本保留，重复的“选择模型／模型设置”按钮删除；恢复使用输入区或会话设置中的既有模型选择器。正常覆盖更新应保留 Android 私有数据和 Keystore 凭据；账号过期、撤销或存储失败仍依既有认证契约处理，不能由错误文案推断覆盖安装删除了真实登录信息。
+
+
+## Decision history — 2026-11-05：未选模型的输入占位提示
+
+Owner 要求把“请选择模型再发送”放在输入文字的位置，移除输入框底部重复提醒。空输入且未选模型时使用该占位文案；已有文本继续显示原草稿，已选模型恢复正常输入占位。模型选择仍走现有输入区模型入口，首次使用的欢迎页快捷入口保留，不增加新按钮或自动弹窗。移除重复底部入口及其回调；普通发送的选模前置校验、程序化拒绝原因、本地命令资格和具体权限／错误的持续可见性不变。
+
+本次实现移除 Composer 的重复选模回调，调用方和原测试改走已有模型选择入口。最终源码通过完整双渠道 Debug 门禁及测试包构建；Helix_API_36／API36 保留数据更新后，18 项检查通过：占位与真实错误两项、输入交互五项、既有布局／状态十项、真实生产输入／选模取消一项。实际截图确认空输入显示占位、有文本不覆盖、底部没有重复提醒；未选模型发送拦截、草稿、附件状态、本地命令与持续错误仍保留。源码、安装包身份与逐项证据在 ignored `build/composer-model-placeholder-*`；前一技能阶段的真实模型验证有独立收据，本轮未额外运行模型生成，未声称它是在此输入占位候选上重跑。已恢复原安全 profile、草稿模型与会话启动目标，专用合成会话清理，未清数据、改目录授权、使用真机、提交、推送或发布；本次不含 Release／R8 和全语言／OEM 视觉验收。
+
+
+## Decision history — 2026-11-05：未选模型仅在发送时提醒
+
+Owner 随后明确取消常驻选模提示。输入区始终使用普通占位，不显示“请选择模型再发送”或底部提醒。有可发送内容且其他提交条件满足时，未选模型也可点击发送；点击后仅用短暂提示提醒选择模型，不创建 Turn、不改变草稿或附件、不自动弹出模型选择或新增入口。模型选择继续走现有输入区入口，首次配置快捷入口保留。带任务的模式命令在缺少模型时保留完整输入且不先切换模式；纯本地命令仍可执行。程序化提交继续拒绝未选模型，其他实际错误、权限和恢复信息保留原有可见性。此决定替代上一次输入占位方案，既有历史验证不作为本次实现验收。
+
+本次改动通过完整双渠道 Debug 门禁和 Developer 测试 APK 构建；Helix_API_36／API 36 保留数据覆盖安装后，19 项检查通过：输入占位／真实错误 2 项、交互 5 项、既有输入区状态 10 项、生产页面点击提醒与选模取消 1 项、真实提交服务拒绝未选模型且不消费草稿 1 项。截图确认普通占位和点击后的 Toast；缺少模型不创建 Turn 或用户消息，既有模型入口保留。原语言、草稿模型和启动目标已恢复／核对，专用页面测试会话清理；本轮未运行真实模型生成、真机、Release 或全语言视觉验收，未提交、推送或发布。源码和安装包绑定、原始输出保留于 ignored `build/model-send-reminder-*`。
+
+
+## Decision history — 2026-11-05：上下文窗口常驻会话
+
+Owner 要求上下文窗口在会话页持续可见，未发送消息、空输入或尚无 usage 时也保留既有紧凑环形入口；移除输入选项中的重复入口，不新增说明行。没有测量数据时显示“?”并提供可访问的未知状态说明，不伪造 0% 或模型窗口；已有实际占比、压力颜色、估算标记和详情继续读取同一 usage。点击环形入口查看详情；不改变上下文计量、模型选择、请求预算或压缩逻辑。
+
+本次实现通过完整双渠道 Debug 门禁和 Developer 测试 APK 构建；Helix_API_36／API 36 保留数据覆盖安装后，19 项检查通过：未知/实测用量与大字体 2 项、输入交互 5 项、既有输入区布局/状态 10 项、空输入及选项菜单生产页面 1 项、本地协议夹具驱动的普通会话及真实 Dispatcher 写入/产物回访 1 项。未知状态没有 0% 的进度语义；截图确认空会话“?”、实际输出后占比和选项菜单不含重复入口。源输入与安装包身份、原始输出和截图保留在 ignored `build/context-always-visible-*`。仅对 Developer/API36 做本轮设备验证，没有运行真实远端模型、真机、Release 或全语言/OEM 视觉验收；未提交、推送或发布。
+
+
+## Decision history — 2026-11-05：新会话零用量与紧凑菜单
+
+Owner 指出新会话应显示 0%，不能把未发起请求与缺失遥测混为未知。无 Turn 且无历史消息的持久会话及新建草稿明确显示零用量；已有历史、失败/待定请求、目标变化或缺少统计仍沿原规则保留未知，不由空 usage 伪造零。未发送输入不加入已用窗口统计。上下文入口继续常驻，输入选项不新增重复入口。
+
+添加菜单和会话管理复用的菜单行取消外层空隙，单行最小点击高度 48dp，使用 8dp 垂直内边距；说明内容按实际需要增高，保留大字体换行、滚动和至少 48dp 触控区域。添加菜单的“本会话能力”顺序为使用技能、选择插件、选择专家；移除该菜单重复的技能操作说明和未指定专家占位说明。分组位置不改变技能的一次调用或现有持久启用方式。插件选择按稳定宿主 ID 将 Browser、Mobile Use 置顶，其余维持原目录顺序，不改变选择、可用性、审批或权限。
+
+本次最终整合源码通过双渠道 Debug 全门禁与测试 APK 构建。Helix_API_36／API36 Developer 保留数据覆盖安装后 27 项通过：上下文状态/大字体 2、持久统计边界 2、菜单行密度/大字体 2、添加入口 4、真实菜单与原生插件前两项排序 1、既有输入区 10、输入交互 5、普通回复及真实 Dispatcher 产物场景 1。新草稿/空持久会话为 0%，导入历史及已有请求无统计仍未知；四张生产页面截图核对零值、分组、置顶和会话管理布局。插件排序依据实际安装记录 ID，列表项 UI 状态按同一 ID 绑定。原始输出、初轮失败及修复、源码/制品绑定均保留在 ignored `build/conversation-menu-*`；只读酷安诊断见现有 Mobile Use 研究主题。本轮没有真机、Release 或远端真实模型验收，未提交、推送或发布。

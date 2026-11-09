@@ -1,23 +1,24 @@
 package com.helix.app.provider
 
-import com.helix.app.chat.EgressDisclosure
 import com.helix.core.model.Clock
-import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.ProviderTransport
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.SecretAlias
 import com.helix.core.model.SystemClock
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.entity.ProviderConfigEntity
+import com.helix.core.storage.entity.transportIdentity
 import com.helix.core.storage.repository.ProviderConfigSpec
+import com.helix.feature.conversation.application.EgressDisclosure
 import com.helix.provider.api.CapabilityProbe
 import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ModelMetadata
 import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProbeOutcome
 import com.helix.provider.api.ProviderCapabilities
 import com.helix.provider.api.ProviderConfig
+import com.helix.provider.api.ProviderContextSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -39,20 +42,15 @@ import kotlinx.coroutines.withContext
  * - the secret: `SecretStore` (Android Keystore, put only when the user typed
  *   a key — never into Room/logs/SavedStateHandle, NFR-007);
  * - the connection-test outcome: [ProviderTestStatusStore] (app state);
- * - the cleartext host:port bindings: [CleartextBindingStore] (app state),
- *   created only by the user's explicit risk confirmation and pruned to the
- *   host:ports still referenced by persisted providers (revocable, never
- *   global).
  *
- * One class owns the whole provider surface (rows, create/edit/delete, the
- * connection test, the send-path gates) so the invariants ("no untested
- * provider is selectable", "bindings prune with the endpoints") stay together.
+ * User-configured HTTP endpoints carry a visible transport warning, not an extra
+ * authorization requirement. Provider identity, credentials, channel eligibility
+ * and model readiness retain their independent checks.
  */
 @Suppress("TooManyFunctions", "LongParameterList")
 class ProviderService(
     private val storage: HelixStorage,
     private val factory: ProviderFactory,
-    private val bindings: CleartextBindingStore,
     private val testStatus: ProviderTestStatusStore,
     private val probe: CapabilityProbe = CapabilityProbe(),
     private val clock: Clock = SystemClock(),
@@ -64,9 +62,141 @@ class ProviderService(
             com.helix.app.internal
                 .InMemoryLineStore(),
         ),
+    val localModels: com.helix.app.localmodel.LocalModelService? = null,
+    private val managedAccountsEnabled: Boolean = true,
+    private val debugCustomApis: DebugCustomApiStore =
+        DebugCustomApiStore(
+            com.helix.app.internal
+                .InMemoryLineStore(),
+        ),
 ) {
     private val _contextRevision = MutableStateFlow(0L)
+    private val accountSync = Mutex()
+    val sourceGroups: List<com.helix.core.model.ProviderProvisioningKind>
+        get() = ProviderChannelPolicy.groups(managedAccountsEnabled)
+
+    /** Local readiness handshake only; it never sends a generation request. */
+    suspend fun refreshManagedAccounts() =
+        withContext(Dispatchers.IO) {
+            accountSync.withLock {
+                if (!managedAccountsEnabled) return@withLock
+                val sources = storage.providerConfigs.list().filter { managed.isManaged(it.id) }
+                if (sources.isEmpty()) return@withLock
+                val observed =
+                    try {
+                        managed.accounts()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
+                sources.forEach { source ->
+                    val previous = testStatus.accounts.read(source.id)
+                    val next =
+                        observed[source.id]
+                            ?: ManagedAccountSnapshot(ManagedAccountSnapshot.State.UNAVAILABLE, previous.revision)
+                    if (next != previous) {
+                        probeGate.mutate(source.id) {
+                            if (next.invalidates(previous)) invalidateAccountEvidence(source)
+                            testStatus.accounts.save(source.id, next)
+                        }
+                    }
+                }
+                refreshNow()
+            }
+        }
+
+    /** Caller owns the provider mutation gate. Preferences and existing sessions are retained. */
+    private fun invalidateAccountEvidence(source: ProviderConfigEntity) {
+        rowUi(source).knownModels.forEach { model ->
+            val settings = contextSettingsStore.read(source.id, source.transportIdentity, model)
+            contextSettingsStore.write(source.id, source.transportIdentity, model, settings.copy(serverWindow = null))
+        }
+        testStatus.clear(source.id)
+        testStatus.modelMetadata.write(source.id, source.transportIdentity, emptyMap())
+        storage.providerConfigs.overwrite(
+            ProviderConfigSpec(
+                id = source.id,
+                displayName = source.displayName,
+                protocol = source.protocol?.let(ProviderProtocol::parse),
+                endpoint = source.endpoint,
+                model = source.model,
+                headersJson = source.headersJson,
+                secretAlias = source.secretAlias,
+                capabilitySnapshot = UNTESTED_PROVIDER_SNAPSHOT,
+                provisioningKind = source.provisioningKind,
+                transportKind = source.transportKind,
+                authKind = source.authKind,
+            ),
+        )
+    }
+
+    private suspend fun managedAccountFor(providerId: String): ManagedAccountSnapshot? {
+        if (!managed.isManaged(providerId)) return null
+        refreshManagedAccounts()
+        return testStatus.accounts.read(providerId)
+    }
+
+    suspend fun discoverModels(
+        draft: ProviderDraft,
+        apiKey: String?,
+        existingId: String?,
+    ): com.helix.provider.api.ModelCatalogResult =
+        withContext(Dispatchers.IO) {
+            val existing = existingId?.let { storedConfig(it) }
+            val key =
+                apiKey?.takeIf { it.isNotBlank() } ?: existing
+                    ?.takeIf { it.endpoint == draft.endpoint }
+                    ?.auth
+                    ?.let { it as? com.helix.core.model.ProviderAuth.Secret }
+                    ?.let { storage.secrets.get(it.alias) }
+            discoverDraftModels(factory, draft, key)
+        }
+
+    suspend fun saveSelectedModels(
+        id: String,
+        models: List<String>,
+    ) = saveModelSelection(id, ProviderModelSelection(models.distinct(), configured = true))
+
+    suspend fun saveModelSelection(
+        id: String,
+        selection: ProviderModelSelection,
+        expected: ProviderModelSelection? = null,
+    ) = withContext(Dispatchers.IO) {
+        probeGate.access {
+            val config = storedConfig(id)
+            require(!BuiltInModel.owns(id)) { "Built-in conversation models are enabled by the service directory" }
+            require(
+                selection.models.none {
+                    conversationProhibited(id, it, config.transport.cacheKey)
+                },
+            ) { "Model is not a conversation model" }
+            if (config.transport is ProviderTransport.OnDeviceLocal) {
+                require((selection.models + selection.customModels).all { it == config.model })
+            }
+            testStatus.selectedModels.save(id, selection, expected)
+            refreshNow()
+        }
+    }
+
+    /** Explicit directory fetch only; never generates or changes model choices. */
+    suspend fun refreshModelCatalog(id: String): com.helix.provider.api.ModelCatalogResult =
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) { modelCatalog.refresh(id) }
+
+    private val modelCatalog by lazy {
+        ProviderCatalogDiscovery(
+            factory,
+            probeGate,
+            ::storedConfig,
+            ::managedAccountFor,
+            builtInModels,
+            testStatus,
+            ::refreshNow,
+        )
+    }
+
     val contextRevision: StateFlow<Long> = _contextRevision.asStateFlow()
+    private val contextWindowProbes = java.util.concurrent.ConcurrentHashMap<List<String>, Long>()
 
     suspend fun contextSettings(
         providerId: String,
@@ -74,8 +204,19 @@ class ProviderService(
     ): ProviderContextSettings {
         val config = storedConfig(providerId)
         val selectedModel = model ?: config.model
-        val stored = contextSettingsStore.read(providerId, config.endpoint.full, selectedModel)
+        val stored = contextSettingsStore.read(providerId, config.transport.cacheKey, selectedModel)
         val detected = metadataFor(providerId, selectedModel)?.contextWindow
+        val missingWindow = stored.serverWindow == null && detected == null
+        val mayDiscover = BuiltInModel.owns(providerId) && testStatus.builtInCatalog.accountAvailable()
+        if (missingWindow && mayDiscover) {
+            val key = testStatus.builtInCatalog.identity() + listOf(config.transport.cacheKey, selectedModel)
+            val time = clock.now().toEpochMilli()
+            val previous = contextWindowProbes.putIfAbsent(key, time)
+            val due =
+                previous == null ||
+                    (time - previous >= 60_000 && contextWindowProbes.replace(key, previous, time))
+            if (due) return discoverContextWindow(providerId, selectedModel)
+        }
         return stored.withDetectedWindow(detected)
     }
 
@@ -83,14 +224,29 @@ class ProviderService(
         providerId: String,
         model: String,
         settings: ProviderContextSettings,
-    ) {
+    ) = probeGate.mutate(providerId) {
         val config = storedConfig(providerId)
-        val previous = contextSettingsStore.read(providerId, config.endpoint.full, model)
+        val local = config.transport is com.helix.core.model.ProviderTransport.OnDeviceLocal
+        if (local) {
+            require(settings.manualWindow == null || settings.manualWindow in 1024L..32768L)
+            testStatus.modelEvidence.verify(
+                providerId,
+                config.transport.cacheKey,
+                model,
+                ProviderModelVerification(clock.now().toEpochMilli()),
+            )
+            testStatus.modelMetadata.write(config.id, config.transport.cacheKey, emptyMap())
+        }
+        val previous = contextSettingsStore.read(providerId, config.transport.cacheKey, model)
         contextSettingsStore.write(
             providerId,
-            config.endpoint.full,
+            config.transport.cacheKey,
             model,
-            settings.copy(serverWindow = previous.serverWindow),
+            if (local) {
+                settings.copy(serverWindow = if (settings.manualWindow == null) 4096L else null)
+            } else {
+                settings.copy(serverWindow = previous.serverWindow)
+            },
         )
         _contextRevision.value++
         refresh()
@@ -100,14 +256,31 @@ class ProviderService(
         providerId: String,
         model: String,
     ): ProviderContextSettings =
-        withContext(workScope.coroutineContext) {
-            val config = storedConfig(providerId)
-            val previous = contextSettingsStore.read(providerId, config.endpoint.full, model)
-            val detected = factory.create(config).contextWindow(model)
-            val updated = previous.copy(serverWindow = detected)
-            contextSettingsStore.write(providerId, config.endpoint.full, model, updated)
-            _contextRevision.value++
-            updated
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            val account = managedAccountFor(providerId)
+            check(account == null || account.ready) { "Account is not ready" }
+            val (token, config) = probeGate.begin(providerId, "context:$model") { storedConfig(providerId) }
+            val detected = factory.create(config.copy(model = model)).contextWindow(model)
+            val sameAccount = managedAccountFor(providerId) == account
+            probeGate.publish(providerId, token) {
+                if (sameAccount &&
+                    storedConfig(providerId).copy(capabilitySnapshot = config.capabilitySnapshot) == config
+                ) {
+                    val previous = contextSettingsStore.read(providerId, config.transport.cacheKey, model)
+                    contextSettingsStore.write(
+                        providerId,
+                        config.transport.cacheKey,
+                        model,
+                        previous.copy(serverWindow = detected),
+                    )
+                    _contextRevision.value++
+                }
+            }
+            // Do not re-enter discovery if an optional metadata request took longer than the miss-cache interval.
+            val current = storedConfig(providerId)
+            contextSettingsStore
+                .read(providerId, current.transport.cacheKey, model)
+                .withDetectedWindow(metadataFor(providerId, model)?.contextWindow)
         }
 
     private val workScope = scope
@@ -124,9 +297,19 @@ class ProviderService(
     private val _networkOperations = MutableStateFlow(0)
     val networkOperations: StateFlow<Int> = _networkOperations.asStateFlow()
 
+    private val probeGate = ProviderProbeGate()
+    internal val builtInModels =
+        BuiltInModelDiscovery(
+            testStatus.builtInCatalog,
+            clock,
+            { factory.create(storedConfig(BuiltInModel.PROVIDER_ID)) },
+            ::refresh,
+        )
+
     private val connectionProbe =
         ProviderConnectionProbe(
             storage,
+            probeGate,
             factory,
             testStatus,
             probe,
@@ -135,16 +318,17 @@ class ProviderService(
             ::storedConfig,
             { providerId, model, detected ->
                 val config = storedConfig(providerId)
-                val previous = contextSettingsStore.read(providerId, config.endpoint.full, model)
+                val previous = contextSettingsStore.read(providerId, config.transport.cacheKey, model)
                 contextSettingsStore.write(
                     providerId,
-                    config.endpoint.full,
+                    config.transport.cacheKey,
                     model,
                     previous.copy(serverWindow = detected),
                 )
                 _contextRevision.value++
             },
             { _networkOperations.value += 1 },
+            ::managedAccountFor,
         )
 
     /**
@@ -153,7 +337,10 @@ class ProviderService(
      * never on the caller's (UI) thread.
      */
     fun refresh() {
-        workScope.launch { refreshNow() }
+        workScope.launch {
+            refreshManagedAccounts()
+            refreshNow()
+        }
     }
 
     /** The actual read; only ever run on the service's IO scope. */
@@ -161,7 +348,18 @@ class ProviderService(
     private fun refreshNow() {
         _rows.value =
             try {
-                storage.providerConfigs.list().map { entity -> rowUi(entity) }
+                storage.providerConfigs
+                    .list()
+                    .mapNotNull { entity ->
+                        if (!ProviderChannelPolicy.permits(entity.provisioningKind, managedAccountsEnabled)) {
+                            return@mapNotNull null
+                        }
+                        try {
+                            rowUi(entity)
+                        } catch (_: IllegalArgumentException) {
+                            null
+                        }
+                    }.sortedBy { ProviderChannelPolicy.rank(it.id, managed.providerIds) }
             } catch (e: IllegalArgumentException) {
                 // A corrupt provider row fails closed: it is not shown (it
                 // cannot be selected for chat), and the provider screen shows
@@ -171,19 +369,26 @@ class ProviderService(
     }
 
     /** One persisted provider as its UI row (a corrupt row throws IAE, fail-closed). */
-    private fun rowUi(entity: ProviderConfigEntity): ProviderRowUi =
-        providerRowUi(entity, statusFor(entity.id)).copy(
-            managedExternally = managed.isManaged(entity.id),
-            modelMetadata = testStatus.modelMetadata.read(entity.id, entity.endpoint),
+    private fun rowUi(entity: ProviderConfigEntity): ProviderRowUi {
+        val evidence = testStatus.modelEvidence.read(entity.id, entity.transportIdentity)
+        return providerRowUi(entity, statusFor(entity.id)).copy(
+            modelSelection = testStatus.selectedModels.selection(entity.id),
+            backendModels = evidence.catalog ?: (statusFor(entity.id) as? ConnectionTestStatus.Passed)?.modelIds,
+            modelVerifications = evidence.verifications,
+            modelGenerations = evidence.generations,
+            accountState = if (managed.isManaged(entity.id)) testStatus.accounts.read(entity.id) else null,
+            modelMetadata = testStatus.modelMetadata.read(entity.id, entity.transportIdentity),
+            assetSizeBytes = localModels?.assetSize(entity.model),
+            builtInCatalog = if (BuiltInModel.owns(entity.id)) builtInModels.current() else null,
         )
+    }
 
     /**
      * Persists a new provider from a composed [ProviderDraft].
      *
      * Rules (fail-closed, user-visible errors):
      * - a credential-required provider without a key is refused (FR-LLM-001);
-     * - a cleartext (http) provider is saved only when [cleartextConfirmed] —
-     *   the UI's explicit per-host:port risk confirmation (doc 10 section 2.5);
+     * - HTTP is the user's explicit endpoint choice; the UI warns without blocking;
      * - the typed key is stored in the Keystore under a fresh alias; the row
      *   stores the alias only (NFR-007).
      *
@@ -193,19 +398,15 @@ class ProviderService(
     suspend fun create(
         draft: ProviderDraft,
         apiKey: String?,
-        cleartextConfirmed: Boolean,
     ): String =
         withContext(workScope.coroutineContext) {
-            require(draft.cleartext == null || cleartextConfirmed) {
-                "cleartext http to ${draft.endpoint.origin} requires the explicit per-host:port confirmation"
-            }
             require(!draft.credentialRequired || !apiKey.isNullOrBlank()) {
                 "this provider requires an API key"
             }
             val id = idGenerator()
             val alias =
                 if (apiKey.isNullOrBlank()) {
-                    ProviderFactory.NO_KEY_ALIAS
+                    null
                 } else {
                     val generated = idGenerator()
                     storage.secrets.put(SecretAlias(generated), apiKey)
@@ -220,98 +421,162 @@ class ProviderService(
                     model = draft.model,
                     headersJson = draft.headersJson,
                     secretAlias = alias,
-                    capabilitySnapshot = UNTESTED_SNAPSHOT,
+                    authKind = if (alias == null) "NONE" else "SECRET",
+                    capabilitySnapshot = UNTESTED_PROVIDER_SNAPSHOT,
                 ),
             )
-            draft.cleartext?.let { bindings.authorize(it) }
+
+            debugCustomApis.record(id, draft)
             testStatus.clear(id)
+            // The model entered during API setup is an explicit initial choice, not the discovered directory.
+            testStatus.selectedModels.write(id, listOf(draft.model))
             refreshNow()
             id
         }
 
-    /**
-     * Edits an existing provider (endpoint/model/key). The cleartext rule
-     * re-applies to the NEW endpoint (a re-point to a different host:port is a
-     * new authorization: ADR-0005 "新 origin … 使旧授权失效"); the old
-     * host:port binding is pruned when no longer referenced.
-     */
+    /** Edits the user's provider; connection changes still invalidate old model evidence. */
     suspend fun update(
         providerId: String,
         draft: ProviderDraft,
         apiKey: String?,
-        cleartextConfirmed: Boolean,
     ) {
         withContext(workScope.coroutineContext) {
-            require(!managed.isManaged(providerId)) { "managed provider cannot be edited" }
-            require(draft.cleartext == null || cleartextConfirmed) {
-                "cleartext http to ${draft.endpoint.origin} requires the explicit per-host:port confirmation"
-            }
-            val existing = storage.providerConfigs.resolve(providerId)
-            val alias =
-                when {
-                    !draft.credentialRequired -> {
-                        if (existing.secretAlias != ProviderFactory.NO_KEY_ALIAS) {
-                            storage.secrets.delete(SecretAlias(existing.secretAlias))
+            probeGate.mutate(providerId) {
+                require(!managed.isManaged(providerId)) { "managed provider cannot be edited" }
+                require(!BuiltInModel.owns(providerId)) { "Bundled service cannot be edited" }
+                val existing = storage.providerConfigs.resolve(providerId)
+                require(existing.provisioningKind == "USER_CONFIGURED") { "Provider is not user-configured" }
+                val requiresRetest = providerConnectionChanged(configFrom(existing), draft, apiKey)
+                val alias =
+                    when {
+                        apiKey.isNullOrBlank() -> {
+                            existing.secretAlias
                         }
-                        ProviderFactory.NO_KEY_ALIAS
-                    }
 
-                    apiKey.isNullOrBlank() -> {
-                        existing.secretAlias
+                        // keep the stored key
+                        else -> {
+                            val updatedAlias =
+                                existing.secretAlias?.takeUnless { it == ProviderFactory.NO_KEY_ALIAS } ?: idGenerator()
+                            storage.secrets.put(SecretAlias(updatedAlias), apiKey)
+                            updatedAlias
+                        }
                     }
-
-                    // keep the stored key
-                    else -> {
-                        storage.secrets.put(SecretAlias(existing.secretAlias), apiKey)
-                        existing.secretAlias
-                    }
+                debugCustomApis.clear(providerId)
+                storage.providerConfigs.overwrite(
+                    ProviderConfigSpec(
+                        id = providerId,
+                        displayName = draft.displayName,
+                        protocol = draft.protocol,
+                        endpoint = draft.endpoint.full,
+                        model = draft.model,
+                        headersJson = draft.headersJson,
+                        secretAlias = alias,
+                        authKind = if (alias == null) "NONE" else "SECRET",
+                        capabilitySnapshot =
+                            if (requiresRetest) UNTESTED_PROVIDER_SNAPSHOT else existing.capabilitySnapshot,
+                    ),
+                )
+                debugCustomApis.record(providerId, draft)
+                if (requiresRetest) {
+                    testStatus.clear(providerId, configurationChanged = true)
+                    testStatus.modelMetadata.write(providerId, existing.transportIdentity, emptyMap())
                 }
-            storage.providerConfigs.overwrite(
-                ProviderConfigSpec(
-                    id = providerId,
-                    displayName = draft.displayName,
-                    protocol = draft.protocol,
-                    endpoint = draft.endpoint.full,
-                    model = draft.model,
-                    headersJson = draft.headersJson,
-                    secretAlias = alias,
-                    capabilitySnapshot = UNTESTED_SNAPSHOT,
-                ),
-            )
-            // Editing invalidates the previous test result (new endpoint/model):
-            // the provider must be re-tested before it is selectable again.
-            testStatus.clear(providerId)
-            draft.cleartext?.let { bindings.authorize(it) }
-            pruneBindingsToPersistedEndpoints()
-            refreshNow()
+
+                refreshNow()
+            }
         }
     }
 
     /** Deletes the provider (sessions keep their rows, providerId nulled by the FK). */
     suspend fun delete(providerId: String) {
         withContext(workScope.coroutineContext) {
-            require(!managed.isManaged(providerId)) { "managed provider cannot be deleted" }
-            val entity = storage.providerConfigs.resolve(providerId)
-            if (entity.secretAlias != ProviderFactory.NO_KEY_ALIAS) {
-                storage.secrets.delete(SecretAlias(entity.secretAlias))
+            probeGate.mutate(providerId) {
+                require(!managed.isManaged(providerId)) { "managed provider cannot be deleted" }
+                require(!BuiltInModel.owns(providerId)) { "Bundled service cannot be deleted" }
+                val entity = storage.providerConfigs.resolve(providerId)
+                if (entity.secretAlias != null && entity.secretAlias != ProviderFactory.NO_KEY_ALIAS) {
+                    storage.secrets.delete(SecretAlias(requireNotNull(entity.secretAlias)))
+                }
+                if (entity.provisioningKind == "ON_DEVICE_ASSET") localModels?.delete(entity.model)
+                storage.providerConfigs.delete(providerId)
+                debugCustomApis.clear(providerId)
+                testStatus.selectedModels.clear(providerId)
+                testStatus.clear(providerId)
+                refreshNow()
             }
-            storage.providerConfigs.delete(providerId)
-            testStatus.clear(providerId)
-            pruneBindingsToPersistedEndpoints()
-            refreshNow()
         }
     }
 
     /** Catalog discovery plus one short text reply; independent of optional capability detection. */
-    suspend fun runConnectionTest(providerId: String): ProbeOutcome =
-        withContext(workScope.coroutineContext) {
-            connectionProbe.run(providerId).also { refreshNow() }
+    suspend fun runConnectionTest(
+        providerId: String,
+        modelId: String? = null,
+        verifyGeneration: Boolean = false,
+    ): ProbeOutcome =
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            connectionProbe
+                .run(providerId, modelId = modelId, verifyGeneration = verifyGeneration)
+                .also { refreshNow() }
         }
 
     /** Explicit capability detection; failures never invalidate a passed connection. */
-    suspend fun runCapabilityTest(providerId: String): ProbeOutcome =
-        withContext(workScope.coroutineContext) {
-            connectionProbe.run(providerId, detectCapabilities = true).also { refreshNow() }
+    suspend fun runCapabilityTest(
+        providerId: String,
+        modelId: String? = null,
+    ): ProbeOutcome =
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            connectionProbe.run(providerId, detectCapabilities = true, modelId = modelId).also { refreshNow() }
+        }
+
+    suspend fun installCuratedLocalModel(
+        entryId: String,
+        source: com.helix.app.localmodel.LocalModelCatalogSource,
+        onProgress: (com.helix.app.localmodel.LocalModelTransferProgress) -> Unit = {},
+    ): com.helix.app.localmodel.LocalModelInstallResult =
+        installLocalModel(onProgress) { models, progress -> models.downloadCatalog(entryId, source, progress) }
+
+    suspend fun installManualLocalModel(
+        url: String,
+        hash: String,
+        size: Long,
+        name: String,
+        onProgress: (com.helix.app.localmodel.LocalModelTransferProgress) -> Unit = {},
+    ): com.helix.app.localmodel.LocalModelInstallResult =
+        installLocalModel(onProgress) { models, progress -> models.download(url, hash, size, name, progress) }
+
+    /** AndroidTest-only cleartext seam; completion still uses production install/probe orchestration. */
+    internal suspend fun installLocalModelForTest(
+        url: String,
+        hash: String,
+        size: Long,
+        name: String,
+        onProgress: (com.helix.app.localmodel.LocalModelTransferProgress) -> Unit = {},
+    ): com.helix.app.localmodel.LocalModelInstallResult =
+        installLocalModel(onProgress) { models, progress ->
+            models.downloadForTest(url, hash, size, name, progress)
+        }
+
+    private suspend fun installLocalModel(
+        onProgress: (com.helix.app.localmodel.LocalModelTransferProgress) -> Unit,
+        transfer: suspend (
+            com.helix.app.localmodel.LocalModelService,
+            (com.helix.app.localmodel.LocalModelTransferProgress) -> Unit,
+        ) -> String,
+    ): com.helix.app.localmodel.LocalModelInstallResult =
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            val models = requireNotNull(localModels) { "On-device models are unavailable" }
+            val modelId = transfer(models, onProgress)
+            refreshNow()
+            val connection = connectionProbe.run(modelId)
+            val capabilities =
+                if (connection is ProbeOutcome.Ok) {
+                    connectionProbe.run(modelId, detectCapabilities = true)
+                } else {
+                    null
+                }
+            refreshNow()
+            com.helix.app.localmodel
+                .LocalModelInstallResult(modelId, modelId, connection, capabilities)
         }
 
     /**
@@ -319,57 +584,88 @@ class ProviderService(
      * Runs on the service's IO scope (Room read).
      */
     suspend fun storedConfig(providerId: String): ProviderConfig =
-        withContext(workScope.coroutineContext) {
-            configFrom(storage.providerConfigs.resolve(providerId))
+        withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            val entity = storage.providerConfigs.resolve(providerId)
+            require(ProviderChannelPolicy.permits(entity.provisioningKind, managedAccountsEnabled)) {
+                "Managed subscriptions are not available in this channel"
+            }
+            configFrom(entity).also {
+                if (BuiltInModel.owns(providerId) || it.connection.provisioning ==
+                    com.helix.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
+                ) {
+                    BuiltInModel.validate(it)
+                }
+            }
         }
 
     suspend fun openManagedAccount(providerId: String): ManagedProviderAccountResult =
         withContext(workScope.coroutineContext) {
-            if (!managed.isManaged(providerId)) {
+            if (!managedAccountsEnabled || !managed.isManaged(providerId)) {
                 ManagedProviderAccountResult.NOT_SUPPORTED
             } else {
                 managed.openAccount(providerId)
             }
         }
 
-    /** Decodes one persisted row into its typed config (throws IAE on corruption). */
-    private fun configFrom(e: ProviderConfigEntity): ProviderConfig =
-        ProviderConfig.fromStorage(
-            e.id,
-            e.displayName,
-            e.protocol,
-            e.endpoint,
-            e.model,
-            e.headersJson,
-            e.secretAlias,
-            e.capabilitySnapshot,
-        )
-
-    /**
-     * The send-path cleartext gate (doc 10 section 2.5; HXA-027 boundary):
-     * https is always permitted; http requires the user-confirmed binding for
-     * the exact host:port. The UI calls this before dispatching a send; a
-     * false result is a user-visible block, never a silent attempt.
-     */
-    suspend fun isCleartextPermitted(providerId: String): Boolean {
-        val config = storedConfig(providerId)
-        return CleartextAuthorization.isPermitted(config.endpoint, bindings.all())
-    }
-
     /**
      * The model provider for a persisted config (chat service entry point).
      * Runs on the service's IO scope (Room read).
      */
-    suspend fun modelProviderFor(providerId: String): ModelProvider {
-        _networkOperations.value += 1
-        return factory.create(storedConfig(providerId))
+    suspend fun modelProviderFor(
+        providerId: String,
+        modelId: String? = null,
+    ): ModelProvider {
+        val account = managedAccountFor(providerId)
+        val stored = storedConfig(providerId)
+        val config = stored.copy(model = modelId ?: stored.model)
+        if (config.transport is ProviderTransport.Network) _networkOperations.value += 1
+        val provider = factory.create(config)
+        return BoundModelProvider(provider, config.model, conversationAllowed = {
+            !conversationProhibited(providerId, config.model, stored.transport.cacheKey)
+        }) {
+            val observed = managedAccountFor(providerId)
+            val current = storedConfig(providerId)
+            observed == account && (observed == null || observed.ready) && chatSelectable(providerId) &&
+                current.connection == stored.connection && current.headers == stored.headers
+        }
+    }
+
+    private fun conversationProhibited(
+        providerId: String,
+        model: String,
+        identity: String,
+    ): Boolean {
+        val purposes =
+            if (BuiltInModel.owns(providerId)) {
+                builtInModels.current().purposes[model].orEmpty()
+            } else {
+                testStatus.modelMetadata
+                    .read(providerId, identity)[model]
+                    ?.purposes
+                    .orEmpty()
+            }
+        return purposes.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in purposes
     }
 
     /** The test status of one provider (UI rows are rebuilt from this). */
     fun statusFor(providerId: String): ConnectionTestStatus = testStatus.statusFor(providerId)
 
-    /** True when the provider passed its connection test (chat-selectable). */
-    fun chatSelectable(providerId: String): Boolean = statusFor(providerId) is ConnectionTestStatus.Passed
+    internal val bindings by lazy {
+        ProviderBindingValidation(
+            storage,
+            testStatus,
+            { rows.value },
+            managed.isManaged,
+        ) { clock.now().toEpochMilli() }
+    }
+
+    /** Bundled contract permits attempting a request; it is not a successful connection test. */
+    fun chatSelectable(providerId: String): Boolean =
+        (BuiltInModel.owns(providerId) && testStatus.builtInCatalog.accountAvailable()) ||
+            (
+                !BuiltInModel.owns(providerId) && statusFor(providerId) is ConnectionTestStatus.Passed &&
+                    (!managed.isManaged(providerId) || testStatus.accounts.read(providerId).ready)
+            )
 
     /**
      * The egress-disclosure target for one provider (doc 10 section 2.6): the
@@ -381,32 +677,10 @@ class ProviderService(
         return EgressDisclosure.EgressTarget(
             providerId = config.id,
             providerName = config.displayName,
-            protocol = config.protocol,
-            origin = config.endpoint.origin,
+            protocol = (config.transport as? ProviderTransport.Network)?.protocol,
+            origin = (config.transport as? ProviderTransport.Network)?.endpoint?.origin.orEmpty(),
             residence = config.residence(),
         )
-    }
-
-    /**
-     * Revokes every cleartext binding no longer referenced by a persisted
-     * provider. A row with an unparseable endpoint is skipped (its binding,
-     * if any, is revoked — fail closed).
-     */
-    @Suppress("SwallowedException") // unparseable endpoint: skipping the row IS the fail-closed handling
-    private fun pruneBindingsToPersistedEndpoints() {
-        val referenced =
-            storage.providerConfigs
-                .list()
-                .mapNotNull { entity ->
-                    val endpoint =
-                        try {
-                            NormalizedEndpoint.parse(entity.endpoint)
-                        } catch (e: IllegalArgumentException) {
-                            return@mapNotNull null
-                        }
-                    CleartextAuthorization.requiredFor(endpoint)
-                }.toSet()
-        bindings.pruneTo(referenced)
     }
 
     /**
@@ -417,16 +691,23 @@ class ProviderService(
     @Suppress("SwallowedException") // an unparseable snapshot IS the null outcome (fail closed)
     suspend fun capabilitiesFor(providerId: String, model: String? = null): ProviderCapabilities? =
         runCatching {
+            if (!chatSelectable(providerId)) return@runCatching null
+            if (BuiltInModel.owns(providerId)) {
+                storedConfig(providerId)
+                return@runCatching BuiltInModel.capabilitiesFor(model ?: BuiltInModel.MODEL_ID)
+            }
             if (model == null) {
                 ProviderCapabilities.parse(storage.providerConfigs.resolve(providerId).capabilitySnapshot)
             } else {
-                withContext(workScope.coroutineContext) {
+                withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
                     val entity = storage.providerConfigs.resolve(providerId)
                     rowUi(entity)
                         .copy(capabilities = ProviderCapabilities.parse(entity.capabilitySnapshot))
                         .capabilitiesForModel(model)
                 }
             }
+        }.onFailure { failure ->
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
         }.getOrNull()
 
     fun metadataFor(
@@ -438,18 +719,18 @@ class ProviderService(
             ?.modelMetadata
             ?.get(model)
 
+    fun resolveReasoning(
+        providerId: String,
+        model: String,
+        preferred: ReasoningEffort,
+    ): ReasoningEffort = supportedReasoning(preferred, reasoningOptions(providerId, model))
+
     fun reasoningOptions(
         providerId: String,
         model: String,
     ): List<ReasoningEffort> {
-        val row = rows.value.firstOrNull { it.id == providerId && it.chatSelectable } ?: return emptyList()
-        val explicit = row.modelMetadata[model]?.reasoningEfforts
-        return when {
-            explicit != null && explicit.isNotEmpty() -> listOf(ReasoningEffort.OFF) + explicit
-            explicit != null -> emptyList()
-            model == row.model && row.capabilities?.reasoning == true -> ReasoningEffort.FALLBACK
-            else -> emptyList()
-        }
+        val row = rows.value.firstOrNull { it.id == providerId } ?: return emptyList()
+        return row.reasoningOptionsFor(model)
     }
 
     /**
@@ -463,47 +744,12 @@ class ProviderService(
         providerId: String,
         enabled: Boolean,
     ) {
-        require(!managed.isManaged(providerId)) { "managed provider capabilities cannot be overridden" }
-        val row = storage.providerConfigs.resolve(providerId)
-        val current =
-            runCatching { ProviderCapabilities.parse(row.capabilitySnapshot) }.getOrNull()
-                ?: ProviderCapabilities.parse(UNTESTED_SNAPSHOT)
-        val declared = current.copy(vision = enabled).withManualSource()
-        storage.providerConfigs.overwrite(
-            ProviderConfigSpec(
-                id = row.id,
-                displayName = row.displayName,
-                protocol = ProviderProtocol.parse(row.protocol),
-                endpoint = row.endpoint,
-                model = row.model,
-                headersJson = row.headersJson,
-                secretAlias = row.secretAlias,
-                capabilitySnapshot = ProviderCapabilities.toJsonString(declared),
-            ),
-        )
-        refresh()
-    }
-
-    private companion object {
-        /**
-         * The conservative all-false MANUAL snapshot stored for a provider that
-         * has not completed a connection test: nothing is claimed (doc 10
-         * section 2.4: rely on capability tests, never on product names), and
-         * the UI derives its "未测试" state from [ProviderTestStatusStore], not
-         * from this snapshot.
-         */
-        val UNTESTED_SNAPSHOT: String =
-            ProviderCapabilities.toJsonString(
-                ProviderCapabilities(
-                    streaming = false,
-                    toolCalls = false,
-                    parallelToolCalls = false,
-                    vision = false,
-                    reasoning = false,
-                    jsonSchemaOutput = false,
-                    maxContextTokens = null,
-                    source = CapabilitySource.MANUAL,
-                ),
-            )
+        probeGate.mutate(providerId) {
+            require(!managed.isManaged(providerId)) { "managed provider capabilities cannot be overridden" }
+            require(!BuiltInModel.owns(providerId)) { "Bundled service capabilities are project-declared" }
+            val row = storage.providerConfigs.resolve(providerId)
+            storeVisionDeclaration(storage, row, enabled, testStatus, clock.now().toEpochMilli())
+            refresh()
+        }
     }
 }

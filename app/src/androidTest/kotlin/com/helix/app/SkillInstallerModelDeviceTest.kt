@@ -3,13 +3,13 @@ package com.helix.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.app.eval.finishOwnedSkillModelRun
 import com.helix.app.provider.ProviderDraft
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
-import com.helix.provider.api.CleartextAuthorization
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -21,7 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.nio.file.Files
 
-/** Explicit opt-in real model test; approves only writing its newly owned draft manifest. */
+/** Explicit opt-in real model test; approves only its owned draft and exact installed snapshot. */
 class SkillInstallerModelDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
@@ -33,7 +33,7 @@ class SkillInstallerModelDeviceTest {
             val model = requireNotNull(arguments.getString("model"))
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val container = app.appContainer
-            val name = "install-model-${System.currentTimeMillis()}"
+            val name = "install-model-${java.util.UUID.randomUUID()}"
             val directory = app.filesDir.toPath().resolve("workspaces/app/work/skills/$name")
             Files.createDirectories(directory)
             val path = "scope:app:work/skills/$name"
@@ -46,39 +46,35 @@ class SkillInstallerModelDeviceTest {
                     model,
                     "{}",
                     false,
-                    CleartextAuthorization("10.0.2.2", 30008),
-                    emptyList(),
                 )
-            val provider = container.providerService.create(draft, null, cleartextConfirmed = true)
             val chat = container.chatService
-            val previous = chat.runControl.value
+            val previousSession = chat.screen.value.openSessionId
+            var provider: String? = null
+            var session: String? = null
             try {
-                check(container.providerService.runConnectionTest(provider) is com.helix.provider.api.ProbeOutcome.Ok)
-                val session = chat.createSession("Skill Creator evaluation", provider, model)
-                chat.openSession(session)
-                chat.setMode(AgentMode.ACT)
-                chat.setTurnBudgets(TurnBudgets(12, 10, 524288, 32768, 557056))
-                chat.send(
+                val ownedProvider = container.providerService.create(draft, null)
+                provider = ownedProvider
+                check(
+                    container.providerService.runConnectionTest(
+                        ownedProvider,
+                    ) is com.helix.provider.api.ProbeOutcome.Ok,
+                )
+                val ownedSession = chat.createSession("Skill Creator evaluation", ownedProvider, model)
+                session = ownedSession
+                val budgets = TurnBudgets(maxOutputTokens = 32768)
+                chat.openTestSessionControl(ownedSession, AgentMode.ACT, budgets)
+                chat.sendTestMessage(
+                    ownedSession,
                     "Create a useful Skill for summarizing a local text file. Use write to create $path/SKILL.md. " +
                         "Its YAML name must be $name, with description and Markdown instructions. The parent exists. " +
                         "Then call skills.preview on $path and fix any errors. " +
                         "Then call skills.install with the exact preview hash. " +
                         "After approval enable this snapshot and read it with skills.read.",
                 )
-                awaitCreatedDraft(container, session, path)
+                awaitCreatedDraft(container, ownedSession, path)
                 assertEquals(name, requireNotNull(container.skillAuthoringService).preview(path).name)
             } finally {
-                chat.stop()
-                chat.closeSession()
-                chat.setMode(previous.mode)
-                chat.setTurnBudgets(previous.budgets)
-                container.providerService.delete(provider)
-                container.skillRepository.list().filter { it.key.name == name }.forEach {
-                    container.skillRepository.removePermanentlyForPrivacy(it.key)
-                }
-                Files.walk(directory).use { paths ->
-                    paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
-                }
+                finishOwnedSkillModelRun(container, session, provider, directory, name, previousSession)
             }
         }
 
@@ -98,6 +94,17 @@ class SkillInstallerModelDeviceTest {
             "skills.install" -> {
                 target == path && args["expectedHash"]?.jsonPrimitive?.content ==
                     requireNotNull(container.skillAuthoringService).preview(path).snapshotHash
+            }
+
+            "skills.enable" -> {
+                val ownName = path.substringAfterLast('/')
+                val ownHash = requireNotNull(container.skillAuthoringService).preview(path).snapshotHash
+                container.skillRepository.list().any {
+                    it.key.name == ownName && it.key.snapshotHash == ownHash &&
+                        args["source"]?.jsonPrimitive?.content == it.key.source.name &&
+                        args["name"]?.jsonPrimitive?.content == it.key.name &&
+                        args["snapshotHash"]?.jsonPrimitive?.content == it.key.snapshotHash
+                }
             }
 
             else -> {

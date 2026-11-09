@@ -33,13 +33,11 @@ enum class GoalWakeReason {
  * Reducer state of a persistent Goal (modes doc section 6.1/6.2). Mirrors the documented
  * `Goal` value (id/objective/acceptanceCriteria/state/planId/budgets/nextCheckpoint) and adds
  * the lifetime accounting the reducer needs: runs, model/tool calls, tokens, durations,
- * retries. Consumed usage accumulates across wakes; the per-turn limits are derived from the
- * remaining goal budget by [GoalEffect.StartRun].
+ * usage. Consumed usage accumulates across wakes independently of request output limits.
  *
- * Process death parks a RUNNING goal in [GoalState.PAUSED] (durable park; resume requires an
- * explicit user continue with a real [GoalWakeReason]). The model reports semantic completion;
- * the host checks execution state. Budget exhaustion parks the goal in
- * BLOCKED (never COMPLETED); a wake failure exhausts [GoalBudgets.maxRetries] into FAILED.
+ * Process death parks a RUNNING goal in [GoalState.PAUSED]; continuing requires fresh admission.
+ * The model reports semantic completion and the host checks execution state. The host's durable
+ * automatic-round allowance can block continuation; abnormal wake failure never auto-retries.
  */
 data class Goal(
     val id: GoalId,
@@ -57,7 +55,6 @@ data class Goal(
     val totalTokens: Long = 0,
     val runTimeMillis: Long = 0,
     val currentWakeMillis: Long = 0,
-    val retries: Int = 0,
     val lastWakeReason: GoalWakeReason? = null,
     val error: HelixError? = null,
     val finishReason: String? = null,
@@ -77,30 +74,14 @@ data class Goal(
         require(totalTokens >= 0 && runTimeMillis >= 0 && currentWakeMillis >= 0) {
             "usage accounting must be >= 0"
         }
-        require(runCount >= 0 && retries >= 0) { "run/retry counters must be >= 0" }
+        require(runCount >= 0) { "run count must be >= 0" }
     }
 
     val isTerminal: Boolean
         get() = state.isTerminal
 
-    fun remainingModelCalls(): Int = budgets.maxModelCalls - modelCalls
-
-    fun remainingToolCalls(): Int = budgets.maxToolCalls - toolCalls
-
-    fun remainingTotalTokens(): Long = budgets.maxTotalTokens - totalTokens
-
-    /**
-     * Whether the remaining goal budget can still be materialized as a legal per-run
-     * [com.helix.core.model.TurnBudgets] (ADR-0004 item 1): at least one model call, one tool
-     * call and one token of headroom, plus lifetime and single-wake duration headroom.
-     *
-     * Single source of truth shared by the reducer's [GoalEvent.Continued] acceptance and the
-     * [GoalDriver] pre-flight, so the "can a run start?" and "should we attempt one?" layers
-     * never diverge.
-     */
-    fun hasRunBudgetHeadroom(): Boolean =
-        remainingModelCalls() >= 1 && remainingToolCalls() >= 1 && remainingTotalTokens() >= 1 &&
-            runTimeMillis < budgets.maxDurationMillis && budgets.maxWakeDurationMillis > 0
+    /** Resource counters remain telemetry; only the host's durable automatic-round count gates continuation. */
+    fun hasRunBudgetHeadroom(): Boolean = !isTerminal
 
     companion object {
         const val MAX_OBJECTIVE_LENGTH = 16_384

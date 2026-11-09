@@ -3,11 +3,11 @@ package com.helix.app.tool
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
+import com.helix.core.model.isReviewModeAdmitted
 import com.helix.core.policy.DataOrigin
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
@@ -28,6 +28,193 @@ import kotlin.time.Duration.Companion.seconds
  * the absence of a remote write.
  */
 class SessionToolEffectClassifierTest {
+    @Test fun skillImportKeepsExternalReadAndInstallationEffectsSeparate() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        for (name in listOf("skills.preview", "skills.install")) {
+            val tool = descriptor(name)
+            val local =
+                classifier
+                    .classify(
+                        request("""{"path":"scope:ws:project/.agents/skills/demo"}"""),
+                        tool,
+                    ).footprint
+            val external = classifier.classify(request("""{"path":"scope:other:demo"}"""), tool).footprint
+            assertEquals(setOf(OperationEffect.FILE_READ_WORKSPACE), local.effects)
+            assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), external.effects)
+            assertEquals(
+                if (name == "skills.install") setOf(OperationEffect.DEVICE_SYSTEM_MUTATION) else emptySet(),
+                external.undeterminedEffects,
+            )
+        }
+    }
+
+    @Test fun nativeSearchDoesNotGrantExternalScope() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        for (tool in listOf(
+            com.helix.tools.files.GlobTool
+                .descriptor(),
+            com.helix.tools.files.GrepTool
+                .descriptor(),
+        )) {
+            val local = classifier.classify(request("""{"path":"scope:ws:project/sub"}"""), tool)
+            val external = classifier.classify(request("""{"path":"scope:other:project"}"""), tool)
+            assertEquals(setOf(OperationEffect.FILE_READ_WORKSPACE), local.footprint.effects)
+            assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), external.footprint.effects)
+        }
+    }
+
+    @Test fun deviceFileHandoffRetainsBothScopedReadsAndDeviceAuthorization() {
+        val effects =
+            SessionToolEffectClassifier { "scope:ws:project" }
+                .classify(
+                    request("""{"paths":["scope:ws:project/image.png","scope:other:report.pdf"]}"""),
+                    DeviceFileTools.descriptor(false),
+                ).footprint
+        assertEquals(setOf(OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_READ_EXTERNAL), effects.effects)
+        assertEquals(setOf(OperationEffect.DEVICE_SYSTEM_MUTATION), effects.undeterminedEffects)
+        assertFalse(DeviceFileTools.descriptor(false).operationClass.isReviewModeAdmitted)
+    }
+
+    @Test fun sessionRenameIsARealMutationWhileHistoryRemainsReadOnly() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        val rename =
+            com.helix.app.chat.SessionToolDescriptors
+                .descriptor("session.rename")
+        assertEquals(
+            setOf(OperationEffect.DEVICE_SYSTEM_MUTATION),
+            classifier.classify(request("{}"), rename).footprint.effects,
+        )
+        assertFalse(rename.operationClass.isReviewModeAdmitted)
+        val read =
+            com.helix.app.chat.SessionToolDescriptors
+                .descriptor("session.read")
+        assertTrue(
+            classifier
+                .classify(request("{}"), read)
+                .footprint.effects
+                .isEmpty(),
+        )
+        assertTrue(read.operationClass.isReviewModeAdmitted)
+    }
+
+    @Test fun settingsMutationCannotBorrowMetadataOrReadOnlyAdmission() {
+        val tool =
+            com.helix.app.settings.HelixSettingsApplyTool
+                .descriptor()
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, tool.operationClass)
+        val effects =
+            SessionToolEffectClassifier { "scope:ws:project" }
+                .classify(request("""{"mode":"ACT"}"""), tool)
+        assertEquals(setOf(OperationEffect.DEVICE_SYSTEM_MUTATION), effects.footprint.effects)
+        assertFalse(tool.operationClass.isReviewModeAdmitted)
+    }
+
+    @Test fun androidSettingsOpeningIsKnownDeviceSystemMutation() {
+        val tool =
+            com.helix.tools.android.AndroidOpenSettingsTool
+                .descriptor()
+        val classification =
+            SessionToolEffectClassifier { "scope:ws:project" }
+                .classify(
+                    request("""{"action":"unknown_app_sources","packageName":"com.android.chrome"}"""),
+                    tool,
+                )
+        assertEquals(setOf(OperationEffect.DEVICE_SYSTEM_MUTATION), classification.footprint.effects)
+        assertTrue(classification.footprint.undeterminedEffects.isEmpty())
+    }
+
+    @Test fun imageReadingDoesNotBypassExternalFileClassification() {
+        val classifier = SessionToolEffectClassifier { "scope:ws-1:project" }
+        val imageTool =
+            com.helix.tools.files.ViewImageTool
+                .descriptor()
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_WORKSPACE),
+            classifier.classify(request("""{"path":"scope:ws-1:project/chart.png"}"""), imageTool).footprint.effects,
+        )
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_EXTERNAL),
+            classifier.classify(request("""{"path":"scope:ws-1:private/photo.png"}"""), imageTool).footprint.effects,
+        )
+    }
+
+    @Test fun documentReferencesResolveTheirOriginalSourceUnderTheCurrentSession() {
+        val resolver =
+            SessionToolEffectClassifier(
+                sessionWorkspace = { "scope:ws:project" },
+                documentSource = { session, ref ->
+                    if (session == "s" &&
+                        ref == "snapshot"
+                    ) {
+                        "scope:other:paper.docx"
+                    } else {
+                        null
+                    }
+                },
+                originalJobOutput = null,
+            )
+        val tool =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("read")
+        val bound = request("""{"documentRef":"snapshot"}""").copy(sessionId = "s")
+        assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), resolver.classify(bound, tool).footprint.effects)
+        val expired = resolver.classify(bound.copy(sessionId = "other"), tool).footprint
+        assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), expired.undeterminedEffects)
+        assertTrue(expired.effects.isEmpty())
+    }
+
+    @Test fun pdfReadingUsesTheFrozenSourceAndNeverClaimsWorkspacePrivilegeForExternalFiles() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        val tool =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("inspect")
+        assertEquals(ToolOperationClass.READ_ONLY, tool.operationClass)
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_WORKSPACE),
+            classifier.classify(request("""{"path":"scope:ws:project/paper.pdf"}"""), tool).footprint.effects,
+        )
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_EXTERNAL),
+            classifier.classify(request("""{"path":"scope:other:paper.pdf"}"""), tool).footprint.effects,
+        )
+    }
+
+    @Test fun memoryNeverBorrowsWorkspaceOrMetadataPrivileges() {
+        val classifier = SessionToolEffectClassifier { "scope:memory:global" }
+        com.helix.app.memory.MemoryTools.reads.forEach { name ->
+            assertEquals(
+                setOf(OperationEffect.FILE_READ_EXTERNAL),
+                classifier.classify(request("{}"), descriptor(name)).footprint.effects,
+            )
+        }
+        com.helix.app.memory.MemoryTools.writes.forEach { name ->
+            assertEquals(
+                setOf(OperationEffect.FILE_MUTATION_EXTERNAL),
+                classifier
+                    .classify(
+                        request("{}"),
+                        descriptor(name, ToolOperationClass.LOCAL_MUTATION),
+                    ).footprint.effects,
+            )
+        }
+    }
+
+    @Test fun subdirectoryBindingDoesNotTrustSiblingsOrTheWholeScope() {
+        val classifier = SessionToolEffectClassifier { "scope:ws-1:project" }
+        for (path in listOf("project/a.txt", "project", "project/sub/a.txt")) {
+            assertEquals(
+                setOf(OperationEffect.FILE_READ_WORKSPACE),
+                classifier.classify(request("""{"path":"scope:ws-1:$path"}"""), descriptor("read")).footprint.effects,
+            )
+        }
+        for (path in listOf("project-other/a.txt", "other/a.txt", ".")) {
+            assertEquals(
+                setOf(OperationEffect.FILE_READ_EXTERNAL),
+                classifier.classify(request("""{"path":"scope:ws-1:$path"}"""), descriptor("read")).footprint.effects,
+            )
+        }
+    }
+
     private val bound = SessionToolEffectClassifier { "ws-1" }
     private val unbound = SessionToolEffectClassifier { null }
 
@@ -41,6 +228,16 @@ class SessionToolEffectClassifierTest {
             OperationEffect.REMOTE_BUSINESS_MUTATION,
             OperationEffect.DEVICE_SYSTEM_MUTATION,
         )
+
+    @Test fun nativeJavascriptCannotBorrowTheOfflineEffectFootprint() {
+        val native =
+            bound.classify(
+                request("""{"access":"native","code":"return 1"}"""),
+                descriptor("code.javascript.run", ToolOperationClass.CODE_EXECUTION),
+            )
+        assertEquals(setOf(OperationEffect.COMMAND_EXECUTION), native.footprint.effects)
+        assertEquals(linuxUndetermined, native.footprint.undeterminedEffects)
+    }
 
     @Test
     fun theShellLaneDeterminesOnlyCommandExecutionAndFlagsRmRf() {
@@ -249,9 +446,11 @@ class SessionToolEffectClassifierTest {
 
     @Test
     fun httpFetchIsACleanNetworkRead() {
-        val c = bound.classify(request(), descriptor("http.fetch", ToolOperationClass.NETWORK))
-        assertEquals(emptySet<OperationEffect>(), c.footprint.effects)
-        assertTrue(c.footprint.undeterminedEffects.isEmpty())
+        for (name in listOf("http.fetch", "web_fetch")) {
+            val c = bound.classify(request(), descriptor(name, ToolOperationClass.NETWORK))
+            assertEquals(emptySet<OperationEffect>(), c.footprint.effects)
+            assertTrue(c.footprint.undeterminedEffects.isEmpty())
+        }
     }
 
     @Test
@@ -263,7 +462,7 @@ class SessionToolEffectClassifierTest {
     @Test
     fun privilegedAndUnknownToolsAreUndeterminedDeviceSystemMutation() {
         for (name in listOf("android.clipboard.write", "device.screenshot")) {
-            val c = bound.classify(request(), descriptor(name, ToolOperationClass.EXTERNAL_ACTION, RiskLevel.L1))
+            val c = bound.classify(request(), descriptor(name, ToolOperationClass.EXTERNAL_ACTION))
             assertEquals(setOf(OperationEffect.DEVICE_SYSTEM_MUTATION), c.footprint.undeterminedEffects)
             assertTrue(c.footprint.effects.isEmpty())
         }
@@ -321,7 +520,6 @@ class SessionToolEffectClassifierTest {
     private fun descriptor(
         name: String,
         operationClass: ToolOperationClass = ToolOperationClass.READ_ONLY,
-        baseRisk: RiskLevel = RiskLevel.L0,
         origin: ToolOrigin = ToolOrigin.BuiltInOrigin,
     ): ToolDescriptor =
         ToolDescriptor(
@@ -331,7 +529,6 @@ class SessionToolEffectClassifierTest {
             inputSchema = Json.parseToJsonElement("""{"type":"object"}""").jsonObject,
             outputSchema = Json.parseToJsonElement("""{"type":"object"}""").jsonObject,
             operationClass = operationClass,
-            baseRisk = baseRisk,
             timeout = 30.seconds,
             maxOutputBytes = 1024,
             requiredCapabilities = emptySet(),

@@ -1,7 +1,6 @@
 package com.helix.extensions.skills
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,7 +9,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
@@ -20,6 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.seconds
 
 @Suppress("TooManyFunctions")
@@ -27,19 +26,19 @@ object SkillTools {
     const val LIST = "skills.list"
     const val READ = "skills.read"
     const val READ_RESOURCE = "skills.read_resource"
+    const val SCRIPTS = "skills.scripts"
     const val ENABLE = "skills.enable"
     const val DISABLE = "skills.disable"
     const val REMOVE = "skills.remove"
 
     fun registerAll(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         repository: SkillRepository,
     ) {
         definitions(repository).forEach { definition ->
             val descriptor = definition.descriptor()
-            registry.register(descriptor)
-            implementations.register(descriptor, executor(definition))
+
+            registry.register(descriptor, executor(definition))
         }
     }
 
@@ -47,35 +46,38 @@ object SkillTools {
 
     private fun definitions(repository: SkillRepository?): List<Definition> =
         listOf(
+            scriptsDefinition(repository),
             Definition(
                 name = LIST,
                 description =
                     "List bounded Skill discovery metadata and enablement state; never loads " +
-                        "instructions or resources.",
+                        "instructions or resources. Uninstalled Workspace drafts are not listed. " +
+                        "The host supplies the current session; omit sessionId.",
                 inputSchema = schema(LIST_INPUT),
                 outputSchema = schema(LIST_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
-                risk = RiskLevel.L0,
                 idempotency = Idempotency.IDEMPOTENT,
             ) { call -> list(repository.required(), call) },
             Definition(
                 name = READ,
                 description =
                     "Read one enabled, hash-pinned Skill instruction document; Skill text never " +
-                        "grants authority.",
+                        "grants authority. Send source, name and snapshotHash; omit sessionId because " +
+                        "the host supplies the current session. Never guess a session ID or send an empty one.",
                 inputSchema = schema(KEY_INPUT),
                 outputSchema = schema(READ_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
-                risk = RiskLevel.L1,
                 idempotency = Idempotency.IDEMPOTENT,
             ) { call -> read(repository.required(), call) },
             Definition(
                 name = READ_RESOURCE,
-                description = "Read one bounded reference or asset from an enabled, hash-pinned Skill snapshot.",
+                description =
+                    "Read one bounded reference, asset or script from an enabled, hash-pinned Skill snapshot. " +
+                        "Use the exact Skill-root path, including references/, assets/ or scripts/. " +
+                        "The host supplies the current session; omit sessionId.",
                 inputSchema = schema(RESOURCE_INPUT),
                 outputSchema = schema(RESOURCE_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
-                risk = RiskLevel.L1,
                 idempotency = Idempotency.IDEMPOTENT,
             ) { call -> readResource(repository.required(), call) },
             enablementDefinition(ENABLE, enabled = true, repository),
@@ -88,10 +90,39 @@ object SkillTools {
                 inputSchema = schema(REMOVE_INPUT),
                 outputSchema = schema(REMOVE_OUTPUT),
                 operation = ToolOperationClass.LOCAL_MUTATION,
-                risk = RiskLevel.L2,
                 idempotency = Idempotency.NON_IDEMPOTENT,
             ) { call -> remove(repository.required(), call) },
         )
+
+    private fun scriptsDefinition(repository: SkillRepository?): Definition =
+        Definition(
+            name = SCRIPTS,
+            description =
+                "List scripts in an enabled, hash-pinned Skill snapshot. " +
+                    "Unknown files are data; dependencies are not yet probed. " +
+                    "Reading never runs scripts or grants permission.",
+            inputSchema = schema(KEY_INPUT),
+            outputSchema = buildJsonObject { put("type", "object") },
+            operation = ToolOperationClass.READ_ONLY,
+            idempotency = Idempotency.IDEMPOTENT,
+        ) { call ->
+            val items = repository.required().scripts(call.args.skillKey(), call.sessionId, call.turnId)
+            buildJsonObject {
+                put(
+                    "scripts",
+                    JsonArray(
+                        items.map { item ->
+                            buildJsonObject {
+                                put("path", item.relativePath)
+                                put("sha256", item.sha256)
+                                put("sizeBytes", item.sizeBytes)
+                                put("dependencyStatus", "not_probed")
+                            }
+                        },
+                    ),
+                )
+            }
+        }
 
     private fun enablementDefinition(
         name: String,
@@ -110,7 +141,6 @@ object SkillTools {
             inputSchema = schema(ENABLEMENT_INPUT),
             outputSchema = schema(ENABLEMENT_OUTPUT),
             operation = ToolOperationClass.LOCAL_MUTATION,
-            risk = RiskLevel.L1,
             idempotency = Idempotency.IDEMPOTENT,
         ) { call -> enable(repository.required(), call, enabled) }
 
@@ -132,10 +162,10 @@ object SkillTools {
         repository: SkillRepository,
         call: ExecutableToolCall,
     ): JsonObject {
-        val sessionId = call.args.optionalString("sessionId")
+        val sessionId = call.sessionId
         val offset = call.args.optionalInt("offset") ?: 0
         val limit = call.args.optionalInt("limit") ?: DEFAULT_LIST_LIMIT
-        val allItems = repository.list(sessionId)
+        val allItems = repository.listForModel(sessionId, call.turnId)
         val items = allItems.drop(offset).take(limit)
         val entries =
             items.map { item ->
@@ -160,7 +190,7 @@ object SkillTools {
         call: ExecutableToolCall,
     ): JsonObject {
         val key = call.args.skillKey()
-        val document = repository.read(key, call.args.optionalString("sessionId"))
+        val document = repository.read(key, call.sessionId, call.turnId)
         require(document.rawContent.toByteArray().size <= MAX_INSTRUCTION_BYTES) {
             "Skill instructions exceed activation limit"
         }
@@ -181,7 +211,8 @@ object SkillTools {
             repository.readResource(
                 call.args.skillKey(),
                 call.args.requiredString("path"),
-                call.args.optionalString("sessionId"),
+                call.sessionId,
+                call.turnId,
             )
         return buildJsonObject {
             put("path", JsonPrimitive(resource.relativePath))
@@ -199,7 +230,7 @@ object SkillTools {
     ): JsonObject {
         val key = call.args.skillKey()
         val scope = SkillEnablementScope.valueOf(call.args.requiredString("scope"))
-        repository.setEnabled(key, enabled, scope, call.args.optionalString("sessionId"))
+        repository.setEnabled(key, enabled, scope, call.sessionId)
         return buildJsonObject {
             put("name", JsonPrimitive(key.name))
             put("snapshotHash", JsonPrimitive(key.snapshotHash))
@@ -232,12 +263,12 @@ object SkillTools {
     private fun JsonObject.requiredString(key: String): String =
         get(key)?.jsonPrimitive?.content ?: throw IllegalArgumentException("Missing $key")
 
-    private fun JsonObject.optionalString(key: String): String? = get(key)?.jsonPrimitive?.content
-
     private fun JsonObject.optionalInt(key: String): Int? = get(key)?.jsonPrimitive?.content?.toInt()
 
     private fun SkillRepository?.required(): SkillRepository =
-        requireNotNull(this) { "A repository is required to execute Skill tools" }
+        requireNotNull(this) {
+            "A repository is required to execute Skill tools"
+        }
 
     private fun schema(raw: String): JsonObject = Json.parseToJsonElement(raw).jsonObject
 
@@ -247,7 +278,6 @@ object SkillTools {
         val inputSchema: JsonObject,
         val outputSchema: JsonObject,
         val operation: ToolOperationClass,
-        val risk: RiskLevel,
         val idempotency: Idempotency,
         val execute: (ExecutableToolCall) -> JsonObject,
     ) {
@@ -259,7 +289,6 @@ object SkillTools {
                 inputSchema = inputSchema,
                 outputSchema = outputSchema,
                 operationClass = operation,
-                baseRisk = risk,
                 timeout = 30.seconds,
                 maxOutputBytes = MAX_TOOL_OUTPUT_BYTES,
                 requiredCapabilities = emptySet(),
@@ -277,7 +306,8 @@ object SkillTools {
         """{
           "type":"object",
           "properties":{
-            "sessionId":{"type":"string","minLength":1,"maxLength":128},
+            "sessionId":{"type":"string","minLength":1,"maxLength":128,
+              "description":"Host binds the current caller. Omit this field; never guess or send an empty ID."},
             "offset":{"type":"integer","minimum":0,"maximum":1000000},
             "limit":{"type":"integer","minimum":1,"maximum":256}
           },
@@ -288,7 +318,8 @@ object SkillTools {
         "source":{"type":"string","enum":["BUILT_IN","USER_IMPORTED","PROJECT"]},
         "name":{"type":"string","minLength":1,"maxLength":64},
         "snapshotHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},
-        "sessionId":{"type":"string","minLength":1,"maxLength":128}
+        "sessionId":{"type":"string","minLength":1,"maxLength":128,
+          "description":"Host binds the current caller. Omit this field; never guess or send an empty ID."}
         """
     private const val KEY_INPUT =
         """{

@@ -5,13 +5,13 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -85,10 +85,8 @@ class FixedBrowserEvaluationDeviceTest {
                 model,
                 "{}",
                 false,
-                CleartextAuthorization("10.0.2.2", evaluationProviderPort()),
-                emptyList(),
             )
-        val id = container.providerService.create(draft, null, cleartextConfirmed = true)
+        val id = container.providerService.create(draft, null)
         val probe = container.providerService.runConnectionTest(id)
         check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
         return id
@@ -130,8 +128,8 @@ class FixedBrowserEvaluationDeviceTest {
         try {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(8, 6, 131072, 4096, 131072))
-            container.chatService.send(cells[4])
+            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
+            container.chatService.sendTestMessage(session, cells[4])
             awaitTurn(session, cells[0])
             saveResult(cells, session, context)
         } finally {
@@ -301,6 +299,7 @@ class FixedBrowserEvaluationDeviceTest {
                 put("datasetSha256", hash(File(directory, "fixed-evals.tsv").readBytes()))
                 put("promptSha256", hash(cells[4].toByteArray()))
                 put("fixtureContextSha256", hash(context.toByteArray()))
+                put("trajectoryMetrics", evaluationTrajectory(container, session))
                 put("turnState", turn.state)
                 put("errorCode", turn.errorCode)
                 put("elapsedMs", (turn.endedAt ?: System.currentTimeMillis()) - turn.startedAt)

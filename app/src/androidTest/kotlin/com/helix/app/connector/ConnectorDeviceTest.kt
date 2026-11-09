@@ -4,8 +4,10 @@ import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.HelixApplication
+import com.helix.app.plugin.PluginService
 import com.helix.core.model.SecretAlias
-import com.helix.extensions.skills.connector.ConnectorPackageReader
+import com.helix.extensions.plugin.PluginPackageReader
+import com.helix.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -21,7 +23,7 @@ import java.util.zip.ZipOutputStream
 class ConnectorDeviceTest {
     private val app get() = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
-    private val service get() = container.connectorService
+    private val service get() = container.pluginService
 
     @Test
     fun contentUriZipImportsWithoutNetworkThenReloadsAndUsesExistingSkillRepository() {
@@ -61,7 +63,7 @@ class ConnectorDeviceTest {
                         .contains("Read"),
                 )
                 val reloaded =
-                    ConnectorService(
+                    PluginService(
                         app,
                         container.storage,
                         container.mcpService,
@@ -82,7 +84,7 @@ class ConnectorDeviceTest {
     @Test
     fun removingOneBundlePreservesSharedSkillAndDeletesOnlyItsCredential() {
         val name = "shared-${UUID.randomUUID()}"
-        val reader = ConnectorPackageReader()
+        val reader = PluginPackageReader()
         val first = service.install(reader.parse(fixture(name)))
         val second =
             service.install(
@@ -110,7 +112,7 @@ class ConnectorDeviceTest {
         val before = service.list().size
         val data = fixture(name) + mapOf("skills/broken/SKILL.md" to "no frontmatter".toByteArray())
         assertThrows(IllegalArgumentException::class.java) {
-            service.install(ConnectorPackageReader().parse(data))
+            service.install(PluginPackageReader().parse(data))
         }
         assertEquals(before, service.list().size)
         assertFalse(container.skillRepository.list().any { it.key.name == name })
@@ -139,16 +141,12 @@ class ConnectorDeviceTest {
         val registry =
             com.helix.tools.framework
                 .ToolRegistry()
-        val implementations =
-            com.helix.tools.framework
-                .ToolImplementationRegistry()
         val mcp =
             com.helix.app.mcp.McpAppService(
                 com.helix.app.mcp
                     .McpStorageBridge(container.storage),
                 { com.helix.core.model.SafetyProfile.STANDARD },
                 registry,
-                implementations,
             )
         val config = mcp.registerDisabled("lifecycle-${UUID.randomUUID()}", "https://connector.invalid/mcp", null)
         // Synthetic metadata isolates activation lifecycle; this is not a connection-test result.
@@ -185,7 +183,7 @@ class ConnectorDeviceTest {
             )
         mcp.enable(snapshot, setOf("search"))
         val descriptor = registry.all().single()
-        val captured = implementations.resolve(descriptor.name, descriptor.version)
+        val captured = registry.executor(descriptor.name, descriptor.version)
         val call =
             com.helix.tools.framework.ExecutableToolCall(
                 "connector-lifecycle",
@@ -196,14 +194,14 @@ class ConnectorDeviceTest {
                 java.time.Instant
                     .now()
                     .plusSeconds(30),
-                com.helix.tools.framework.NoCancellation,
+                com.helix.core.model.NoCancellation,
             )
         try {
             mcp.enable(snapshot, setOf("search"))
             assertTrue(mcp.isActive(config.id.value))
             val replaced = captured.execute(call) as com.helix.tools.framework.ToolExecutorResult.Failed
             assertEquals("MCP tool failed: IllegalStateException", replaced.detail)
-            val current = implementations.resolve(descriptor.name, descriptor.version)
+            val current = registry.executor(descriptor.name, descriptor.version)
             mcp.disable(config.id.value)
             assertFalse(mcp.isActive(config.id.value))
             assertTrue(registry.all().isEmpty())

@@ -1,9 +1,11 @@
 package com.helix.app.provider
 
 import com.helix.app.R
+import com.helix.core.model.ProviderAuth
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.model.ProviderResidence
-import com.helix.core.model.ReasoningEffort
+import com.helix.core.model.ProviderTransport
 import com.helix.core.storage.entity.ProviderConfigEntity
 import com.helix.core.storage.repository.ProviderConfigRepository
 import com.helix.provider.api.CapabilitySource
@@ -21,7 +23,7 @@ import com.helix.provider.api.ProviderConfig
 data class ProviderRowUi(
     val id: String,
     val displayName: String,
-    val protocol: ProviderProtocol,
+    val protocol: ProviderProtocol?,
     val origin: String,
     val residence: ProviderResidence,
     val model: String,
@@ -37,19 +39,120 @@ data class ProviderRowUi(
      * [model] stays the persisted (user-chosen) model.
      */
     val backendModels: List<String>?,
-    val templateNotes: List<String>,
-    val managedExternally: Boolean = false,
+    val provisioning: ProviderProvisioningKind = ProviderProvisioningKind.USER_CONFIGURED,
     val modelMetadata: Map<String, ModelMetadata> = emptyMap(),
+    val assetSizeBytes: Long? = null,
+    val modelSelection: ProviderModelSelection = ProviderModelSelection(),
+    val modelVerifications: Map<String, ProviderModelVerification> = emptyMap(),
+    val modelGenerations: Map<String, ProviderModelVerification> = emptyMap(),
+    val accountState: ManagedAccountSnapshot? = null,
+    val builtInCatalog: BuiltInModelCatalog? = null,
 ) {
+    val bundled: Boolean get() = provisioning == ProviderProvisioningKind.BUNDLED_SERVICE
+    val managedExternally: Boolean get() = provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT
+    val visibleInModelPicker: Boolean get() =
+        if (bundled) {
+            builtInCatalog?.models?.isNotEmpty() == true
+        } else {
+            !managedExternally || accountState?.ready == true
+        }
+
+    /** Built-in declared chat is directly selectable; other sources honor explicit user choices. */
+    val conversationModels: List<String>
+        get() =
+            (
+                if (bundled) {
+                    builtInCatalog?.models.orEmpty()
+                } else {
+                    modelSelection.models
+                }
+            ).filter(::conversationEligible)
+
+    fun purposesFor(modelId: String): Set<com.helix.provider.api.ModelPurpose> =
+        if (bundled) builtInCatalog?.purposes?.get(modelId).orEmpty() else modelMetadata[modelId]?.purposes.orEmpty()
+
+    fun conversationProhibited(modelId: String): Boolean =
+        purposesFor(modelId).let { it.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in it }
+
+    fun conversationEligible(modelId: String): Boolean {
+        val purposes = purposesFor(modelId)
+        if (purposes.isNotEmpty()) return com.helix.provider.api.ModelPurpose.CHAT in purposes
+        return (!bundled && modelId in modelSelection.models) ||
+            (provisioning == ProviderProvisioningKind.ON_DEVICE_ASSET && modelId == model)
+    }
+
+    val builtInTaskDeclarationMissing: Boolean get() =
+        bundled &&
+            builtInCatalog?.models.orEmpty().any {
+                purposesFor(it).isEmpty()
+            }
+
+    val knownModels: List<String> get() =
+        (
+            builtInCatalog?.models.orEmpty() + backendModels.orEmpty() + modelSelection.customModels +
+                modelSelection.models +
+                model
+        ).distinct()
+
+    fun modelLabel(modelId: String): String =
+        modelSelection.displayNames[modelId]
+            ?: if (provisioning == ProviderProvisioningKind.ON_DEVICE_ASSET &&
+                modelId == model
+            ) {
+                displayName
+            } else {
+                modelId
+            }
+
     /**
-     * Selectable for a new session only when the connection test COMPLETED
-     * (HXA-028: "未完成连接测试不贬为'已可用'").
+     * New bundled selections come from the gateway directory. Existing bound requests
+     * retain their exact identity and may be explicitly attempted after a temporary service failure.
      */
     val chatSelectable: Boolean
-        get() = status is ConnectionTestStatus.Passed
+        get() =
+            if (bundled) {
+                builtInCatalog?.models?.isNotEmpty() == true
+            } else {
+                status is ConnectionTestStatus.Passed && (accountState == null || accountState.ready)
+            }
+
+    fun modelSelectable(modelId: String): Boolean =
+        if (!conversationEligible(modelId)) {
+            false
+        } else if (bundled) {
+            modelId in builtInCatalog?.models.orEmpty()
+        } else {
+            chatSelectable &&
+                modelGenerations[modelId]?.failure == null
+        }
 
     /** Resolve only this model's declared fields; a default-model probe does not prove other models. */
-    fun capabilitiesForModel(selectedModel: String): ProviderCapabilities? {
+    fun capabilitiesForModel(selectedModel: String): ProviderCapabilities? =
+        if (bundled) {
+            BuiltInModel.capabilitiesFor(selectedModel)
+        } else if (modelGenerations[selectedModel]?.failure != null) {
+            null
+        } else if (selectedModel in modelVerifications) {
+            modelVerifications[selectedModel]?.capabilities?.let { exact ->
+                exactWithMetadata(selectedModel, exact)
+            }
+        } else {
+            declaredCapabilities(selectedModel)
+        }
+
+    private fun exactWithMetadata(
+        selectedModel: String,
+        exact: ProviderCapabilities,
+    ): ProviderCapabilities {
+        val declared = modelMetadata[selectedModel]
+        return exact.copy(
+            vision = if (exact.source == CapabilitySource.MANUAL) exact.vision else declared?.vision ?: exact.vision,
+            reasoning = declared?.reasoningEfforts?.isNotEmpty() ?: exact.reasoning,
+            maxContextTokens = declared?.contextWindow ?: exact.maxContextTokens,
+        )
+    }
+
+    private fun declaredCapabilities(selectedModel: String): ProviderCapabilities? {
         val base = capabilities ?: return null
         val metadata = modelMetadata[selectedModel]
         val sameModel = selectedModel == model
@@ -135,18 +238,6 @@ data class CapabilityChip(
     val args: List<String> = emptyList(),
 )
 
-/** A capability chip set for the chat header (from the session's provider). */
-data class ProviderBadgeUi(
-    val displayName: String,
-    val model: String,
-    val origin: String,
-    val residence: ProviderResidence,
-    val chips: List<CapabilityChip>,
-    val reasoningSupported: Boolean = false,
-    val providerId: String? = null,
-    val reasoningEfforts: List<ReasoningEffort> = emptyList(),
-)
-
 /**
  * One persisted provider as its UI row (HXA-028; pure, unit-tested): a corrupt
  * row throws IAE (fail closed — the caller hides the row and the provider
@@ -167,19 +258,30 @@ internal fun providerRowUi(
             entity.headersJson,
             entity.secretAlias,
             entity.capabilitySnapshot,
+            entity.provisioningKind,
+            entity.transportKind,
+            entity.authKind,
         )
+    if (BuiltInModel.owns(config.id) || config.provisioning == ProviderProvisioningKind.BUNDLED_SERVICE) {
+        BuiltInModel.validate(config)
+    }
     return ProviderRowUi(
         id = entity.id,
         displayName = entity.displayName,
-        protocol = config.protocol,
-        origin = config.endpoint.origin,
+        protocol = (config.transport as? ProviderTransport.Network)?.protocol,
+        origin = (config.transport as? ProviderTransport.Network)?.endpoint?.origin.orEmpty(),
         residence = config.residence(),
         model = entity.model,
-        hasKey = entity.secretAlias != ProviderFactory.NO_KEY_ALIAS,
-        isCleartext = config.endpoint.scheme == "http",
+        hasKey = config.auth is ProviderAuth.Secret,
+        isCleartext = (config.transport as? ProviderTransport.Network)?.endpoint?.scheme == "http",
+        provisioning = config.provisioning,
         status = status,
-        capabilities = (status as? ConnectionTestStatus.Passed)?.capabilities,
+        capabilities =
+            if (config.provisioning == ProviderProvisioningKind.BUNDLED_SERVICE) {
+                BuiltInModel.capabilities
+            } else {
+                (status as? ConnectionTestStatus.Passed)?.capabilities
+            },
         backendModels = (status as? ConnectionTestStatus.Passed)?.modelIds,
-        templateNotes = emptyList(),
     )
 }

@@ -10,14 +10,24 @@ import android.os.Looper
 import android.os.Parcel
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Production libsu adapter. Merely constructing it does not inspect or request Root. */
 class LibsuRootAccess(
     context: Context,
+    serviceClass: Class<out HelixRootService> = HelixRootService::class.java,
 ) : RootOperationPort {
-    private val controller = RootAccessController(LibsuRootAccessDriver(context.applicationContext))
+    private val driver = LibsuRootAccessDriver(context.applicationContext, serviceClass)
+    private val controller = RootAccessController(driver)
+
+    /** Existing, explicitly granted connection only; never launches a shell or binds on demand. */
+    fun connectedBinder(): IBinder? =
+        driver.connectedBinder().takeIf {
+            controller.status() == RootAccessStatus(RootGrantState.GRANTED, RootServiceState.CONNECTED)
+        }
+
+    /** Passive observation only: does not request Root or start a service. */
+    val cachedAppGrant: Boolean? get() = controller.cachedAppGrant
 
     override fun status(): RootAccessStatus = controller.status()
 
@@ -30,6 +40,10 @@ class LibsuRootAccess(
     /** Must only be called from the explicit user-facing "Request Root" action. */
     fun requestRoot(): RootRequestStatus = controller.requestRoot()
 
+    fun requestAuthorization(): RootRequestStatus = controller.requestRoot(connect = false)
+
+    fun connectAuthorized(): RootRequestStatus = controller.connectAuthorized()
+
     fun disconnect() = controller.disconnect()
 
     internal fun rootServiceProcessIdForTest(): Int? = controller.rootServiceProcessIdForTest()
@@ -38,6 +52,7 @@ class LibsuRootAccess(
 @Suppress("TooManyFunctions") // one adapter owns the complete libsu/Binder lifecycle
 private class LibsuRootAccessDriver(
     private val context: Context,
+    private val serviceClass: Class<out HelixRootService>,
 ) : RootAccessDriver {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var connection: ServiceConnection? = null
@@ -48,6 +63,10 @@ private class LibsuRootAccessDriver(
     private var deathRecipient: IBinder.DeathRecipient? = null
 
     override fun cachedGrant(): Boolean? = Shell.isAppGrantedRoot()
+
+    fun connectedBinder(): IBinder? = serviceBinder?.takeIf { it.isBinderAlive }
+
+    override fun authorizedShellAvailable(): Boolean = Shell.getCachedShell()?.isRoot == true
 
     override fun requestRoot(onResult: (RootRequestOutcome) -> Unit) {
         val generation = requestGeneration.incrementAndGet()
@@ -62,14 +81,10 @@ private class LibsuRootAccessDriver(
                 } catch (_: RuntimeException) {
                     RootRequestOutcome.UNAVAILABLE
                 }
-            if (requestGeneration.get() != generation) {
-                closeCachedShell()
-            } else {
+            if (requestGeneration.get() == generation) {
                 mainHandler.post {
                     if (requestGeneration.get() == generation) {
                         onResult(outcome)
-                    } else {
-                        closeCachedShellAsync()
                     }
                 }
             }
@@ -88,7 +103,7 @@ private class LibsuRootAccessDriver(
             try {
                 // libsu removes connection entries after invoking callbacks. Always enqueue callbacks
                 // so our unbind cannot re-enter its ArrayMap iterator during service death.
-                RootService.bind(Intent(context, HelixRootService::class.java), { mainHandler.post(it) }, newConnection)
+                RootService.bind(Intent(context, serviceClass), { mainHandler.post(it) }, newConnection)
             } catch (_: RuntimeException) {
                 clearConnection()
                 onLost()
@@ -110,7 +125,6 @@ private class LibsuRootAccessDriver(
         requestGeneration.incrementAndGet()
         mainHandler.post {
             clearConnection()
-            closeCachedShellAsync()
         }
     }
 
@@ -126,18 +140,6 @@ private class LibsuRootAccessDriver(
         }
     }
 
-    private fun closeCachedShellAsync() {
-        Shell.EXECUTOR.execute(::closeCachedShell)
-    }
-
-    private fun closeCachedShell() {
-        try {
-            Shell.getCachedShell()?.close()
-        } catch (_: IOException) {
-            Unit
-        }
-    }
-
     private fun rootServiceConnection(
         onConnected: (processId: Int) -> Unit,
         onLost: () -> Unit,
@@ -149,7 +151,6 @@ private class LibsuRootAccessDriver(
             ) {
                 if (connection !== this) {
                     RootService.unbind(this)
-                    closeCachedShellAsync()
                     return
                 }
                 serviceBinder = binder

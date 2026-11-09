@@ -19,13 +19,9 @@ import com.helix.provider.openai.responses.ImageResolver as ResponsesImageResolv
  * INDEPENDENT adapters — there is no protocol fallback on failure
  * (doc 10 section 2.1; doc 02 section 6.2).
  *
- * Credential resolution: the Keystore-backed [CredentialLookup] reads the
- * secret at request time (never at UI construction, never into UI state —
- * NFR-007). For keyless providers (template `credentialRequired = false`,
- * e.g. local Ollama) the config stores [NO_KEY_ALIAS]; the lookup returns a
- * fixed non-secret placeholder for that alias. The adapters still send their
- * protocol auth header shape, and local servers ignore it (verified in the
- * HXA-027 Ollama smoke, which sent a bearer value the server ignored).
+ * Credential resolution occurs at request time. ProviderAuth.None does not perform
+ * credential lookup and sends no credential header. Managed accounts own their token
+ * resolution; on-device models use the additionalFactory seam without a WireClient.
  */
 class ProviderFactory(
     private val credentials: CredentialLookup,
@@ -38,34 +34,106 @@ class ProviderFactory(
      * fully initialized.
      */
     private val imageSource: () -> VisionImageSource,
+    private val debuggable: Boolean = false,
+    private val customApiForDebug: (ProviderConfig) -> Boolean = { false },
+    private val builtInWire: WireClient =
+        com.helix.app.account
+            .BuiltInAccountWire(null),
     private val additionalFactory: (ProviderConfig) -> ModelProvider? = { null },
 ) {
-    fun create(config: ProviderConfig): ModelProvider =
-        additionalFactory(config) ?: when (config.protocol) {
-            ProviderProtocol.OPENAI_RESPONSES -> OpenAiResponsesProvider(config, credentials, wire, responsesImages)
-            ProviderProtocol.OPENAI_CHAT_COMPLETIONS -> OpenAiChatProvider(config, credentials, wire, chatImages)
-            ProviderProtocol.ANTHROPIC_MESSAGES -> AnthropicProvider(config, credentials, wire, anthropicImages)
+    /** Draft catalog requests use a transient credential, never a saved provider or key. */
+    fun forDraft(credentials: CredentialLookup): ProviderFactory =
+        ProviderFactory(credentials, wire, imageSource, builtInWire = builtInWire)
+
+    fun create(config: ProviderConfig): ModelProvider {
+        if (BuiltInModel.owns(config.id) ||
+            config.provisioning == com.helix.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
+        ) {
+            return createBuiltIn(config)
         }
+        val managed = additionalFactory(config)
+        require(
+            config.connection.provisioning != com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT ||
+                managed != null,
+        ) { "No managed subscription adapter in this channel" }
+        val apiWire =
+            if (managed == null && debuggable &&
+                debugModelCorrelationEnabled(debuggable, config, customApiForDebug(config))
+            ) {
+                DebugModelCorrelationWireClient(wire)
+            } else {
+                wire
+            }
+        return managed ?: when (config.network.protocol) {
+            ProviderProtocol.OPENAI_RESPONSES -> {
+                OpenAiResponsesProvider(
+                    config,
+                    credentials,
+                    apiWire,
+                    responsesImages(config),
+                )
+            }
+
+            ProviderProtocol.OPENAI_CHAT_COMPLETIONS -> {
+                OpenAiChatProvider(
+                    config,
+                    credentials,
+                    apiWire,
+                    chatImages(config),
+                )
+            }
+
+            ProviderProtocol.ANTHROPIC_MESSAGES -> {
+                AnthropicProvider(config, credentials, apiWire, anthropicImages(config))
+            }
+        }
+    }
 
     // HXA-055: the three adapters keep their INDEPENDENT resolver types (no shared protocol
     // code by design); they all delegate to the single app-side [imageSource], which resolves
     // only session-message-bound, hash-verified artifacts and fails closed with a stable,
     // path-free IAE — the encoders propagate it and the turn fails with an actionable error.
-    private val chatImages =
+    private fun createBuiltIn(config: ProviderConfig): ModelProvider {
+        BuiltInModel.validate(config)
+        val accountWire = (builtInWire as? com.helix.app.account.BuiltInAccountWire)?.newInvocation() ?: builtInWire
+        val adapter = OpenAiChatProvider(config, credentials, accountWire, chatImages(config))
+        return BuiltInModelProvider(
+            adapter,
+            catalog = {
+                com.helix.provider.api.ModelCatalogDiscovery.fetch(
+                    accountWire,
+                    BuiltInModel.CATALOG_URL,
+                    emptyMap(),
+                    outputModalitiesOnly = true,
+                )
+            },
+            window = { model ->
+                com.helix.provider.api.ContextWindowDiscovery.read(
+                    accountWire,
+                    emptyMap(),
+                    BuiltInModel.CATALOG_URL,
+                    null,
+                    model,
+                )
+            },
+        )
+    }
+
+    private fun chatImages(config: ProviderConfig) =
         ChatImageResolver { image ->
-            val loaded = imageSource().load(image.ref)
+            val loaded = imageSource().load(image, config)
             ImagePayloads.chat(loaded)
         }
 
-    private val responsesImages =
+    private fun responsesImages(config: ProviderConfig) =
         ResponsesImageResolver { image ->
-            val loaded = imageSource().load(image.ref)
+            val loaded = imageSource().load(image, config)
             ImagePayloads.responses(loaded)
         }
 
-    private val anthropicImages =
+    private fun anthropicImages(config: ProviderConfig) =
         AnthropicImageResolver { image ->
-            val loaded = imageSource().load(image.ref)
+            val loaded = imageSource().load(image, config)
             ImagePayloads.anthropic(loaded)
         }
 

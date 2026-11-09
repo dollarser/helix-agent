@@ -11,7 +11,7 @@ import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
-import com.helix.provider.api.CleartextAuthorization
+import com.helix.feature.conversation.application.ChatService
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -24,16 +24,18 @@ import org.junit.runner.RunWith
 class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestHost() {
     @Test fun explicitStopClosesModelSocketAndGoalRun() = exercise(stop = true)
 
-    @Test fun wakeTimeLimitClosesModelSocketAndBlocksGoal() = exercise(stop = false)
+    @Test fun historicalWakeLimitDoesNotStopAnActiveModelSocket() = exercise(stop = true, crossOldLimit = true)
 
     @Test fun rotationKeepsTheOriginalRunningGoalAndModelSocket() = exercise(stop = true, rotate = true)
 
     @Test fun disconnectedModelStreamFailsOnceWithoutReplayingTheGoal() = exercise(stop = false, disconnect = true)
 
+    @Suppress("LongMethod") // One live SSE fixture owns setup, cancellation assertions and mandatory cleanup.
     private fun exercise(
         stop: Boolean,
         rotate: Boolean = false,
         disconnect: Boolean = false,
+        crossOldLimit: Boolean = false,
     ) = runBlocking {
         val container = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
         val chat = container.chatService
@@ -46,14 +48,15 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
                 chat.createGoal(
                     "Bound model cancellation",
                     listOf("Verified output"),
-                    GoalBudgets(3, 4, 100000, 60000, if (stop || disconnect) 30000 else 2000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             try {
                 chat.openSession(session)
                 await { chat.screen.value.openSessionId == session }
                 chat.setMode(AgentMode.GOAL)
                 // This fixture tests socket cancellation, not the size of the developer tool catalog.
-                chat.setTurnBudgets(TurnBudgets(3, 4, 32000, 128, 10000))
+                chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 128))
+                awaitGoalConfiguration(container, session)
                 server.holdChatStreams.set(true)
                 chat.continueGoal(goal, "Reply with a short plain text result.")
                 try {
@@ -64,6 +67,16 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
                             "turns=${container.storage.turns.listBySession(session).map { it.state to it.errorCode }}",
                         error,
                     )
+                }
+                if (crossOldLimit) {
+                    kotlinx.coroutines.delay(2500)
+                    assertEquals(
+                        "RUNNING",
+                        container.storage.goals
+                            .resolve(goal)
+                            .state,
+                    )
+                    assertTrue(!server.heldStreamDisconnected.get())
                 }
                 if (rotate) verifyGoalRotation(container, goal, session, server)
                 if (disconnect) requireNotNull(server.heldSocket.get()).close()
@@ -93,6 +106,17 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
         }
     }
 
+    private fun awaitGoalConfiguration(
+        container: com.helix.app.AppContainer,
+        session: String,
+    ) {
+        await {
+            container.storage.sessionRunControls.forSession(session)?.let {
+                it.mode == AgentMode.GOAL && it.budgets == TurnBudgets(maxOutputTokens = 128)
+            } == true
+        }
+    }
+
     private suspend fun createProvider(
         container: com.helix.app.AppContainer,
         port: Int,
@@ -101,7 +125,7 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
             .list()
             .filter {
                 it.displayName == "Goal cancellation fixture" && it.model == "fixture-model-a" &&
-                    it.endpoint.startsWith("http://127.0.0.1:") &&
+                    it.endpoint?.startsWith("http://127.0.0.1:") == true &&
                     it.secretAlias == com.helix.app.provider.ProviderFactory.NO_KEY_ALIAS
             }.forEach { container.providerService.delete(it.id) }
         val id =
@@ -114,11 +138,8 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         var passed = false
         try {
@@ -138,7 +159,13 @@ class GoalModelCancellationDeviceTest : com.helix.app.test.ForegroundDeviceTestH
     ) {
         val stored = storage.goals.resolve(goal)
         val run = storage.goalRuns.listByGoal(goal).single()
-        assertEquals(if (stop) "CANCELLED" else "BLOCKED", stored.state)
+        assertEquals(if (stop) "PAUSED" else "BLOCKED", stored.state)
+        if (stop) {
+            assertEquals("USER_PAUSED", run.outcome)
+            val turn = storage.turns.listBySession(session).single()
+            assertEquals("CANCELLED", turn.state)
+            assertTrue(turn.pauseRequestedAt != null)
+        }
         assertTrue(run.endedAt != null)
         if (!stop) assertTrue(requireNotNull(run.outcome).startsWith("BUDGET_EXHAUSTED("))
         assertEquals(1, stored.modelCalls)

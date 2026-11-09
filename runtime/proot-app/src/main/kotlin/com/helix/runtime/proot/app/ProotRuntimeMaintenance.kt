@@ -12,14 +12,16 @@ internal object ProotRuntimeMaintenance {
         action: () -> T,
     ): T {
         val sessions = PtySessionStore(File(context.filesDir, "terminal-sessions"))
-        check(sessions.records().none { it.stopProof == null }) { "Stop and reconcile the manual terminal first" }
+        if (sessions.records().any { it.stopProof == null }) throw ProotEnvironmentInUse()
         val runner = ProotJobRunner.get(context)
         val ticket = "maintenance-${UUID.randomUUID()}"
-        check(runner.reserveDetached(ticket)) { "Runtime execution is busy" }
+        if (!runner.reserveMaintenance(ticket)) throw ProotEnvironmentInUse()
         return try {
             action()
         } finally {
-            runner.releaseDetached(ticket)
+            runner.releaseMaintenance(ticket)
         }
     }
 }
+
+internal class ProotEnvironmentInUse : IllegalStateException()

@@ -7,15 +7,15 @@ import com.helix.app.HelixApplication
 import com.helix.app.approval.DispatchAuditRecord
 import com.helix.app.approval.StorageAuditSink
 import com.helix.core.model.AgentMode
+import com.helix.core.model.CancelSignal
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SystemClock
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.DataOrigin
-import com.helix.tools.framework.CancelSignal
-import com.helix.tools.framework.DispatchOutcomeCode
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolDispatchRequest
 import com.helix.tools.framework.ToolScheduler
 import kotlinx.serialization.json.Json
@@ -81,8 +81,8 @@ class PlanSubmitIntegrationDeviceTest {
                             put("description", JsonPrimitive("Read the storage spec"))
                         },
                         buildJsonObject {
-                            put("title", JsonPrimitive("Write the migration"))
-                            put("description", JsonPrimitive("Write MIGRATION_15_16"))
+                            put("title", JsonPrimitive("Update the schema"))
+                            put("description", JsonPrimitive("Update the storage schema"))
                         },
                     ),
                 ),
@@ -91,12 +91,12 @@ class PlanSubmitIntegrationDeviceTest {
                 "acceptanceCriteria",
                 JsonArray(
                     listOf(
-                        JsonPrimitive("rows survive a schema migration"),
-                        JsonPrimitive("no duplicate rows after the migration"),
+                        JsonPrimitive("stored rows remain valid"),
+                        JsonPrimitive("no duplicate rows after the update"),
                     ),
                 ),
             )
-            put("assumptions", JsonArray(listOf(JsonPrimitive("single writer during migration"))))
+            put("assumptions", JsonArray(listOf(JsonPrimitive("single writer during update"))))
             put("risks", JsonArray(listOf(JsonPrimitive("legacy paths may collide on the unique index"))))
         }
 
@@ -196,7 +196,7 @@ class PlanSubmitIntegrationDeviceTest {
                 .list()
                 .size
         val outcome =
-            container.chatService.dispatchToolCall(
+            container.toolExecution.dispatchToolCall(
                 callId,
                 turnId,
                 "plan.submit",
@@ -223,10 +223,10 @@ class PlanSubmitIntegrationDeviceTest {
         assertEquals("Migrate the storage layer", artifact.objective)
         assertEquals(2, artifact.steps.size)
         assertEquals(
-            listOf("rows survive a schema migration", "no duplicate rows after the migration"),
+            listOf("stored rows remain valid", "no duplicate rows after the update"),
             artifact.acceptanceCriteria,
         )
-        assertEquals(listOf("single writer during migration"), artifact.assumptions)
+        assertEquals(listOf("single writer during update"), artifact.assumptions)
         assertEquals(1, artifact.version)
 
         // Ownership + version + consistency: the tool-call row is COMPLETED as plan.submit v2
@@ -264,7 +264,7 @@ class PlanSubmitIntegrationDeviceTest {
                 .size
         // TurnRepository.resolve throws for a turn that never resolved — before any row exists.
         assertThrows(IllegalArgumentException::class.java) {
-            container.chatService.dispatchToolCall(
+            container.toolExecution.dispatchToolCall(
                 callId,
                 forgedTurn,
                 "plan.submit",
@@ -292,7 +292,7 @@ class PlanSubmitIntegrationDeviceTest {
                 .list()
                 .size
         val outcome =
-            container.chatService.dispatchToolCall(
+            container.toolExecution.dispatchToolCall(
                 callId,
                 turnId,
                 "plan.submit",

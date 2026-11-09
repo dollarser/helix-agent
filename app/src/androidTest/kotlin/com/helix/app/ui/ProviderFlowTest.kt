@@ -2,8 +2,8 @@ package com.helix.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -46,11 +46,12 @@ class ProviderFlowTest {
     @Test
     fun untestedAndFailedProvidersAreNotChatSelectable() {
         // --- create from the Ollama template (keyless), re-point to https ---
-        composeRule.navigateTo("settings")
+        composeRule.navigateTo("models")
+        composeRule.onNodeWithTag("provider-group-USER_CONFIGURED").performClick()
         composeRule.onNodeWithTag("provider-add").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("provider-template-picker").assertIsDisplayed()
-        composeRule.onNodeWithTag("provider-template-ollama").performClick()
+        composeRule.onNodeWithTag("provider-template-generic-openai").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("provider-form-dialog").assertIsDisplayed()
 
@@ -58,6 +59,7 @@ class ProviderFlowTest {
         composeRule.onNodeWithTag("provider-form-name").performTextInput(providerName)
         composeRule.onNodeWithTag("provider-form-endpoint").performTextClearance()
         composeRule.onNodeWithTag("provider-form-endpoint").performTextInput("https://127.0.0.1:9/v1")
+        composeRule.onNodeWithTag("provider-model-add-entry").performScrollTo().performClick()
         composeRule.onNodeWithTag("provider-form-model").performTextInput("probe-model")
         composeRule.onNodeWithTag("provider-form-save").performClick()
         composeRule.waitForIdle()
@@ -69,11 +71,12 @@ class ProviderFlowTest {
         composeRule.onNode(editableProviderTag("provider-status-untested")).performScrollTo().assertIsDisplayed()
         composeRule.onNode(editableProviderText("尚未通过连接测试")).performScrollTo().assertIsDisplayed()
 
-        // --- an untested provider must NOT appear in the new-session picker ---
-        assertAbsentFromModelPicker()
+        // Untested sources may display setup guidance, but must not be selectable.
+        assertNotSelectableFromModelPicker()
 
         // --- connection test against the unreachable endpoint: model-list failure ---
-        composeRule.navigateTo("settings")
+        composeRule.navigateTo("models")
+        composeRule.onNodeWithTag("provider-group-USER_CONFIGURED").performClick()
         composeRule.onNode(editableProviderTag("provider-test")).performScrollTo().performClick()
         composeRule.waitUntil(30_000) {
             composeRule.onAllNodes(editableProviderTag("provider-status-failed")).fetchSemanticsNodes().isNotEmpty()
@@ -84,12 +87,18 @@ class ProviderFlowTest {
         composeRule.onNode(editableProviderText("网络/TLS 连接失败")).assertIsDisplayed()
 
         // --- a FAILED provider is still not chat-selectable (only Passed is) ---
-        assertAbsentFromModelPicker()
+        assertNotSelectableFromModelPicker()
 
         // --- cleanup: the UI delete removes the row (and its secret/binding) ---
-        composeRule.navigateTo("settings")
+        composeRule.navigateTo("models")
+        composeRule.onNodeWithTag("provider-group-USER_CONFIGURED").performClick()
         composeRule.onNode(editableProviderTag("provider-delete")).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .container()
+                .providerService.rows.value
+                .none { it.displayName == providerName }
+        }
         composeRule.onNodeWithText(providerName).assertIsNotDisplayed()
         val rows =
             composeRule
@@ -101,18 +110,26 @@ class ProviderFlowTest {
         )
     }
 
-    private fun assertAbsentFromModelPicker() {
+    private fun assertNotSelectableFromModelPicker() {
         composeRule.navigateTo("sessions")
         composeRule.onNodeWithTag("chat-new-session").performClick()
         composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("chat-input").isDisplayed() }
         composeRule.onNodeWithTag("chat-model-menu").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onNode(isPopup()).isDisplayed() }
-        composeRule.onNodeWithText(providerName).assertIsNotDisplayed()
+        composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("chat-model-search").isDisplayed() }
+        composeRule.onNodeWithTag("chat-model-search").performTextInput(providerName)
         androidx.test.espresso.Espresso
-            .pressBack()
-        composeRule.waitUntil(10_000) { !composeRule.onNode(isPopup()).isDisplayed() }
-        composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("chat-back").isDisplayed() }
-        composeRule.onNodeWithTag("chat-back").performClick()
-        composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("chat-session-list").isDisplayed() }
+            .closeSoftKeyboard()
+        val row =
+            composeRule
+                .container()
+                .providerService.rows.value
+                .single { it.displayName == providerName }
+        // Unready sources may be visible with setup guidance, but must never be selectable.
+        row.conversationModels.forEach { model ->
+            composeRule.onNodeWithTag("chat-model-${row.id}-$model").assertIsNotEnabled()
+        }
+        assertTrue(!row.chatSelectable)
+        composeRule.onNodeWithTag("chat-model-picker-cancel").performClick()
+        composeRule.waitUntil(10_000) { !composeRule.onNodeWithTag("chat-model-search").isDisplayed() }
     }
 }

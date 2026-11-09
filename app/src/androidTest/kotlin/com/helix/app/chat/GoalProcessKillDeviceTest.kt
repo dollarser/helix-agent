@@ -7,8 +7,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.agent.GoalTimeBudget
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalContinuationDriver
+import com.helix.app.application.agent.GoalRoundAllowance
+import com.helix.app.application.agent.GoalRunCoordinator
+import com.helix.app.application.agent.GoalTurnStart
+import com.helix.app.infrastructure.agent.TurnRecovery
 import com.helix.app.recovery.GoalUsageReservations
-import com.helix.app.recovery.RecoveryCoordinatorApp
 import com.helix.core.agent.GoalWakeReason
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
@@ -28,7 +32,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class GoalProcessKillDeviceTest {
     @Test
-    fun repeatedProcessDeathDoesNotReplenishGoalBudget() {
+    fun repeatedProcessDeathPreservesUsageAndAutomaticRoundsWithoutReplaying() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val phase = InstrumentationRegistry.getArguments().getString("goal.kill.phase") ?: "control"
         require(phase in setOf("control", "prepare", "recover-prepare", "recover-final"))
@@ -80,7 +84,7 @@ class GoalProcessKillDeviceTest {
             coordinator(storage).create(
                 "Bound interrupted execution",
                 listOf("Verified result"),
-                GoalBudgets(5, 5, 1_000, 10_000, 10_000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         reserveRun(storage, goalId, "first")
         return goalId
@@ -123,11 +127,11 @@ class GoalProcessKillDeviceTest {
         runs: Int,
         wallTime: Long,
     ) {
-        val report = RecoveryCoordinatorApp(storage, clock(wallTime)).recover()
+        val report = TurnRecovery(storage, clock(wallTime)).recover()
         assertEquals(1, report.closedRuns.size)
         val goal = storage.goals.resolve(goalId)
-        // ADR-0039: exhaustion blocks continuation; interruption alone remains resumable.
-        assertEquals(if (runs == 2) "BLOCKED" else "PAUSED", goal.state)
+        assertEquals("PAUSED", goal.state)
+        assertEquals(runs, GoalRoundAllowance(storage).used(goalId))
         assertNull(storage.goalControls.find(goalId)?.pendingJson)
         assertEquals("Bound interrupted execution", goal.objective)
         assertTrue(!GoalContinuationDriver(storage).isArmed("session", goalId))
@@ -140,11 +144,12 @@ class GoalProcessKillDeviceTest {
             assertNotNull(it.endedAt)
             assertTrue(storage.goalUsageReservations.pendingForRun(it.id).isEmpty())
         }
-        assertTrue(RecoveryCoordinatorApp(storage, clock(wallTime)).recover().closedRuns.isEmpty())
+        assertTrue(TurnRecovery(storage, clock(wallTime)).recover().closedRuns.isEmpty())
         assertEquals(goal, storage.goals.resolve(goalId))
         if (runs == 2) {
-            assertNull(coordinator(storage).start(request(goalId, "forbidden-third")))
-            assertEquals(2, storage.turns.listBySession("session").size)
+            assertNotNull(coordinator(storage).start(request(goalId, "third")))
+            assertEquals(3, storage.turns.listBySession("session").size)
+            assertEquals(3, GoalRoundAllowance(storage).used(goalId))
         }
     }
 
@@ -167,9 +172,9 @@ class GoalProcessKillDeviceTest {
         turnId: String,
     ) = GoalTurnStart(
         goalId,
-        GoalWakeReason.USER_OPEN,
+        GoalWakeReason.FOREGROUND_CONTINUATION,
         TurnStartSpec("session", turnId, "message-$turnId", "snapshot", "run"),
-        TurnBudgets(5, 10, 800, 800, 5_000),
+        TurnBudgets(maxOutputTokens = 800),
     )
 
     private fun clock(millis: Long) =

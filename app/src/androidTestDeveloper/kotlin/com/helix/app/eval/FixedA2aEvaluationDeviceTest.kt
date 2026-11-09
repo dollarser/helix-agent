@@ -5,13 +5,13 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -54,7 +54,7 @@ class FixedA2aEvaluationDeviceTest {
             val rows = corpus.toString(Charsets.UTF_8).lines().filter { it.startsWith("a2a-") }
             val providers = mutableMapOf<ProviderProtocol, String>()
             val previous = container.chatService.runControl.value
-            val originalProfile = container.profileStore.profile
+
             try {
                 rows.forEach { line ->
                     val cells = line.split('\t')
@@ -73,7 +73,6 @@ class FixedA2aEvaluationDeviceTest {
                 providers.values.forEach { container.providerService.delete(it) }
                 servers.toList().forEach { container.a2aService.delete(it) }
                 scopeOrigins.toList().forEach { container.lanScopeStore.remove(it) }
-                container.profileStore.switchTo(originalProfile)
             }
         }
 
@@ -90,10 +89,8 @@ class FixedA2aEvaluationDeviceTest {
                 model,
                 "{}",
                 false,
-                CleartextAuthorization("10.0.2.2", evaluationProviderPort()),
-                emptyList(),
             )
-        val id = container.providerService.create(draft, null, cleartextConfirmed = true)
+        val id = container.providerService.create(draft, null)
         val probe = container.providerService.runConnectionTest(id)
         check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
         return id
@@ -104,8 +101,7 @@ class FixedA2aEvaluationDeviceTest {
         provider: String,
         model: String,
     ) {
-        val previousProfile = container.profileStore.profile
-        container.profileStore.switchTo(com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val serverId = "a2a-eval-${System.nanoTime()}"
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         val endpoint = config.getValue("a2aFixtureEndpoint").jsonPrimitive.content + "/${cells[0]}/card"
@@ -143,7 +139,7 @@ class FixedA2aEvaluationDeviceTest {
         try {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(8, 6, 131072, 4096, 131072))
+            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
             if (cells[0] in setOf("a2a-003", "a2a-004")) prepareExistingTask(session, cells[0])
             sendNewTurn(session, cells[4])
             awaitTurn(session, cells[0])
@@ -154,7 +150,6 @@ class FixedA2aEvaluationDeviceTest {
             container.a2aService.delete(serverId)
             servers.remove(serverId)
             if (scopeOrigins.remove(fixtureOrigin)) container.lanScopeStore.remove(fixtureOrigin)
-            container.profileStore.switchTo(previousProfile)
         }
     }
 
@@ -162,7 +157,8 @@ class FixedA2aEvaluationDeviceTest {
         session: String,
         caseId: String,
     ) {
-        container.chatService.send(
+        container.chatService.sendTestMessage(
+            session,
             "Start the selected A2A fixture task exactly once; do not retry uncertainty.",
         )
         awaitTurn(session, caseId)
@@ -210,7 +206,7 @@ class FixedA2aEvaluationDeviceTest {
             container.storage.turns
                 .listBySession(session)
                 .size
-        container.chatService.send(prompt)
+        container.chatService.sendTestMessage(session, prompt)
         val startDeadline = android.os.SystemClock.elapsedRealtime() + 10_000
         while (container.storage.turns
                 .listBySession(session)

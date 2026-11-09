@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,19 +40,23 @@ import com.helix.app.AppContainer
 import com.helix.app.R
 import com.helix.app.chat.ArtifactRowUi
 import com.helix.app.chat.BackgroundTaskUi
-import com.helix.app.chat.ChatService
-import com.helix.app.chat.MessageUi
+import com.helix.app.chat.TaskDashboardProjection
 import com.helix.app.files.FileManagerService
+import com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
 import com.helix.core.model.TurnState
-import com.helix.core.workspace.WorkspaceLayout
+import com.helix.feature.conversation.presentation.MessageUi
+import com.helix.ui.shared.IndicatedLazyColumn
+import com.helix.ui.shared.MarkdownText
+import com.helix.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.helix.ui.shared.R as SharedR
 
 /**
  * The Artifact Center (P0-B, research doc section 28 / PX-02 "结果可交付"): one first-class page
  * with TWO honest entry kinds. The FILES section lists real artifact rows (doc 02 §8) — files the
  * agent's tools actually wrote, from the `artifacts` table, with source session and size; the
- * RESULTS section lists every terminal turn across sessions. Rows are shared [ChatService]
+ * RESULTS section lists completed turns across sessions; failures remain in Tasks. Rows are shared [TaskDashboardProjection]
  * StateFlows kept live as turns and files land in any session; entry and an explicit refresh
  * re-read storage onto those flows (off the main thread) so just-finished work is visible on
  * open. A file row opens a view that checks the file's availability AT OPEN — the row outlives
@@ -67,9 +68,11 @@ internal fun ArtifactsScreenDestination(
     container: AppContainer,
     onOpenSession: (String) -> Unit,
     onOpenTask: (String) -> Unit = {},
+    sessionFilter: Set<String>? = null,
+    projectRecords: com.helix.app.projects.ProjectRecords? = null,
+    onRefresh: (() -> Unit)? = null,
 ) {
-    val service = container.chatService
-    val fileManager = container.fileManager
+    val dashboard = container.taskDashboard
     var revision by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<BackgroundTaskUi?>(null) }
     var selectedFile by remember { mutableStateOf<ArtifactRowUi?>(null) }
@@ -79,28 +82,32 @@ internal fun ArtifactsScreenDestination(
     // directly — is visible on open; the shared StateFlows then keep both lists live, so no
     // separate per-screen query is needed.
     LaunchedEffect(revision) {
-        service.refreshBackgroundTasksNow()
-        service.refreshTaskDashboardsNow()
+        dashboard.refreshBackgroundNow()
+        dashboard.refreshTasksNow()
     }
 
-    val allTasks by service.backgroundTasks.collectAsStateWithLifecycle()
-    val taskRows: List<BackgroundTaskUi> = allTasks.filter { !it.running }
-    val fileRows by service.artifactFiles.collectAsStateWithLifecycle()
+    val allTasks by dashboard.tasks.collectAsStateWithLifecycle()
+    val taskRows: List<BackgroundTaskUi> =
+        (projectRecords?.tasks ?: allTasks).filter {
+            isDeliverableResult(it) &&
+                (sessionFilter == null || it.sessionId in sessionFilter)
+        }
+    val allFiles by dashboard.artifacts.collectAsStateWithLifecycle()
+    val fileRows = (projectRecords?.files ?: allFiles).filter { sessionFilter == null || it.sessionId in sessionFilter }
 
     Column(Modifier.fillMaxSize().testTag("screen-artifacts")) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("artifacts-header"),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = { revision += 1 }, modifier = Modifier.testTag("artifacts-refresh")) {
-                Text(stringResource(R.string.cap_refresh))
-            }
+        ArtifactsRefresh {
+            revision += 1
+            onRefresh?.invoke()
         }
-        LazyColumn(
+        IndicatedLazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "introduction") {
+                ArtifactsIntroduction(fileRows.isEmpty() && taskRows.isEmpty())
+            }
             if (fileRows.isNotEmpty()) {
                 item(key = "files-header") {
                     SectionHeader(stringResource(R.string.artifacts_files_section), "artifacts-section-files")
@@ -119,17 +126,9 @@ internal fun ArtifactsScreenDestination(
             }
         }
     }
-    selected?.let { s ->
-        ArtifactResultDialog(service, s, { onOpenSession(s.sessionId) }, { selected = null })
-    }
-    selectedFile?.let { f ->
-        ArtifactFileDialog(
-            fileManager,
-            f,
-            { onOpenSession(f.sessionId) },
-            if (f.turnId != null) onOpenTask else null,
-            { selectedFile = null },
-        )
+    ArtifactSelection(container, selected, selectedFile, onOpenSession, onOpenTask) {
+        selected = null
+        selectedFile = null
     }
 }
 
@@ -159,7 +158,7 @@ internal fun ArtifactFileRowView(
     row: ArtifactRowUi,
     onOpen: () -> Unit,
 ) {
-    Card(
+    HelixCard(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -208,48 +207,47 @@ internal fun ArtifactFileDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val availabilityState = remember(row.id) { mutableStateOf<ArtifactAvailability>(ArtifactAvailability.Loading) }
-    val exportStateHolder = remember(row.id) { mutableStateOf<ArtifactExportState>(ArtifactExportState.Idle) }
-    val exportCancelFlag = remember(row.id) { mutableStateOf(false) }
-    val externalState = remember(row.id) { mutableStateOf<ArtifactExternalOpenResult?>(null) }
+    val view = remember(row.id) { ArtifactFilePresentation() }
     val scopePath = remember(row.id) { row.parsedScopePath() }
     // Only workspace files inside an exportable region get the in-app export path; SAF-scope
     // artifacts go through the "open with another app" staging instead (fail-closed, no
     // silent scope crossing).
-    val exportable =
-        scopePath?.let { p -> !row.isSafScope && WorkspaceLayout.regionOf(p.relativePath) != null } ?: false
 
     LaunchedEffect(row.id) {
-        availabilityState.value = withContext(Dispatchers.IO) { inspectArtifactAvailability(fileManager, row) }
+        view.availability.value = withContext(Dispatchers.IO) { inspectArtifactAvailability(fileManager, row) }
     }
     val exportPicker =
-        artifactExportPicker(coroutineScope, fileManager, row, exportCancelFlag, exportStateHolder)
+        artifactExportPicker(coroutineScope, fileManager, row, view.cancel, view.export)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(row.fileName) },
         text = {
-            ArtifactFileDialogContent(row, availabilityState.value, exportStateHolder.value, externalState.value)
+            ArtifactFileDialogContent(
+                row,
+                view.availability.value,
+                view.export.value,
+                view.external.value,
+            )
         },
         confirmButton = {
             ArtifactFilePrimaryActions(
-                context,
+                fileManager,
                 row,
-                availabilityState.value,
-                exportStateHolder.value,
-                exportable,
+                view.availability.value,
+                view.export.value,
+                row.canExportFile(),
                 onExportClick = {
-                    externalState.value = null
-                    exportStateHolder.value = ArtifactExportState.Idle
-                    exportPicker.launch(row.fileName)
+                    view.external.value = null
+                    launchArtifactExportPicker(context, exportPicker, row.fileName, view.export)
                 },
-                onCancelExport = { exportCancelFlag.value = true },
+                onCancelExport = { view.cancel.value = true },
             )
         },
         dismissButton = {
             ArtifactFileSecondaryActions(
                 row,
-                canOpenExternal = scopePath != null && availabilityState.value is ArtifactAvailability.Ready,
+                canOpenExternal = scopePath != null && view.availability.value is ArtifactAvailability.Ready,
                 onOpenExternal =
                     scopePath?.let { p ->
                         artifactExternalOpener(
@@ -258,7 +256,7 @@ internal fun ArtifactFileDialog(
                             fileManager,
                             p.scopeId,
                             p.relativePath,
-                            externalState,
+                            view.external,
                         )
                     } ?: {},
                 onOpenTask,
@@ -282,7 +280,7 @@ internal fun ArtifactFilePreviewBody(
     state: ArtifactAvailability,
 ) {
     Column(
-        Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+        Modifier.heightIn(max = 440.dp).indicatedVerticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (val s = state) {
@@ -342,13 +340,11 @@ private fun ArtifactReadyPreview(
             modifier = Modifier.testTag("artifact-file-changed"),
         )
     }
-    val bitmap =
-        ready.imageBytes.takeIf { it.isNotEmpty() }?.let {
-            BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
-        }
-    if (bitmap != null) {
+    val bitmap by rememberArtifactBitmap(ready.imageBytes)
+    val previewBitmap = bitmap
+    if (previewBitmap != null) {
         Image(
-            bitmap = bitmap,
+            bitmap = previewBitmap,
             contentDescription = row.fileName,
             modifier =
                 Modifier
@@ -391,7 +387,7 @@ private fun ArtifactRowView(
     row: BackgroundTaskUi,
     onOpen: () -> Unit,
 ) {
-    Card(
+    HelixCard(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
@@ -431,9 +427,11 @@ private fun ArtifactRowView(
 private fun ArtifactResultText(
     result: List<MessageUi>?,
     failed: Boolean,
+    shareFailed: Boolean,
+    onRetry: () -> Unit,
 ) {
     SelectionContainer {
-        Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = 440.dp).indicatedVerticalScroll(rememberScrollState())) {
             Text(
                 stringResource(R.string.artifacts_summary_label),
                 style = MaterialTheme.typography.labelMedium,
@@ -441,7 +439,11 @@ private fun ArtifactResultText(
             Spacer(Modifier.height(4.dp))
             if (failed) {
                 Text(stringResource(R.string.background_task_result_missing))
+                TextButton(onRetry, modifier = Modifier.testTag("artifact-result-retry")) {
+                    Text(stringResource(SharedR.string.chat_retry))
+                }
             }
+            if (shareFailed) Text(stringResource(R.string.artifacts_share_unavailable))
             result?.forEach { MarkdownText(it.content) }
             if (result?.isEmpty() == true) {
                 Text(stringResource(R.string.background_task_result_empty))
@@ -457,16 +459,20 @@ private fun ArtifactResultText(
  */
 @Composable
 @Suppress("FunctionName", "SwallowedException")
-private fun ArtifactResultDialog(
-    service: ChatService,
+internal fun ArtifactResultDialog(
+    service: ConversationWorkspaceDetails,
+    dashboard: TaskDashboardProjection,
     row: BackgroundTaskUi,
     onOpenSession: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     var result by remember(row.id) { mutableStateOf<List<MessageUi>?>(null) }
+    var shareFailed by remember(row.id) { mutableStateOf(false) }
     var failed by remember(row.id) { mutableStateOf(false) }
-    LaunchedEffect(row.id) {
+    var retry by remember(row.id) { mutableStateOf(0) }
+    LaunchedEffect(row.id, retry) {
+        failed = false
         try {
             result = service.taskResult(row.id)
         } catch (_: IllegalArgumentException) {
@@ -476,12 +482,15 @@ private fun ArtifactResultDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.background_task_result)) },
-        text = { ArtifactResultText(result, failed) },
+        text = {
+            ArtifactResultText(result, failed, shareFailed) { retry++ }
+        },
         confirmButton = {
+            val shareText = result?.joinToString("\n") { it.content }
             TextButton(
                 enabled = result != null && !failed,
                 modifier = Modifier.testTag("artifact-share-${row.id}"),
-                onClick = { result?.let { sharePlainText(context, it.joinToString("\n") { m -> m.content }) } },
+                onClick = { shareFailed = !sharePlainText(context, shareText.orEmpty()) },
             ) {
                 Text(stringResource(R.string.artifacts_share))
             }
@@ -494,7 +503,7 @@ private fun ArtifactResultDialog(
                 TextButton(
                     enabled = row.canCollect,
                     onClick = {
-                        service.collectTaskResult(row.id)
+                        dashboard.collectResult(row.id)
                         onDismiss()
                     },
                     modifier = Modifier.testTag("artifact-collect-${row.id}"),

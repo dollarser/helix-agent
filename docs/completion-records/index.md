@@ -111,6 +111,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-124 | [HXA-124 完成记录：Connector 可迁移能力包](HXA-124.md) |
 | HXA-127 | [HXA-127：大 catalog 渐进工具发现](HXA-127.md) |
 | HXA-128 | [HXA-128：CLI/stdio 可移植性 Spike](HXA-128.md) |
+| HXA-129 | [HXA-129：Connector 安全替换、安装归属与会话启停](HXA-129.md) |
 | HXA-130 | [HXA-130：Connector 签名索引与来源验证](HXA-130.md) |
 | HXA-131 | [HXA-131 完成记录](HXA-131.md) |
 | HXA-132 | [HXA-132 完成记录](HXA-132.md) |
@@ -176,8 +177,10 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-193 | [HXA-193：包内 Runtime 资产准备与覆盖升级验收](HXA-193.md) |
 | HXA-194 | [HXA-194：命令详情与现有结果导航](HXA-194.md) |
 | HXA-195 | [HXA-195：有界日志协议与实时输出](HXA-195.md) |
+| HXA-196 | [HXA-196：有租期的独立后台命令 Job](HXA-196.md) |
 | HXA-197 | [HXA-197：单个手动 PTY 终端](HXA-197.md) |
 | HXA-198 | [HXA-198：手动终端多会话与重连](HXA-198.md) |
+| HXA-199 | [HXA-199：终端专项集成与交付](HXA-199.md) |
 | HXA-200 | [HXA-200：三态审批偏好、审计与恢复验收](HXA-200.md) |
 | HXA-201 | [HXA-201：工具设置与审批卡](HXA-201.md) |
 | HXA-202 | [HXA-202：任务过程与跨页面操作导航](HXA-202.md) |
@@ -188,6 +191,87 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-207 | [HXA-207：现有扩展来源的添加到使用闭环](HXA-207.md) |
 | HXA-208 | [HXA-208：完整 Goal 工具与前后台连续运行](HXA-208.md) |
 | HXA-209 | [HXA-209：会话授权预设、工具禁用与自定义权限](HXA-209.md) |
+| HXA-210 | [HXA-210：独立会话工作目录与外部资源绑定](HXA-210.md) |
 | HXA-211 | [HXA-211：按会话导出 JSONL 执行记录](HXA-211.md) |
 | HXA-212 | [HXA-212：内置扩展市场与典型 Connector/Skill 目录](HXA-212.md) |
 | HXA-213 | [HXA-213：按消息创建会话分支](HXA-213.md) |
+| HXA-214 | [HXA-214：发送回执、草稿保留与停止一致性](HXA-214.md) |
+| HXA-215 | [HXA-215：最新用户消息在会话内修订重发](HXA-215.md) |
+| HXA-216 | [HXA-216：普通 Turn 与 Goal 统一排队和转向](HXA-216.md) |
+| HXA-217 | [HXA-217：轻量请求来源记录与 JSONL 可追踪性](HXA-217.md) |
+| HXA-218 | [HXA-218：会话工作台 UI 与交互重构](HXA-218.md) |
+| HXA-219 | [HXA-219：产物就地预览](HXA-219.md) |
+| HXA-220 | [HXA-220：Core Engine / TurnEngine 生命周期收敛](HXA-220.md) |
+| HXA-221 | [HXA-221：Pre-release Clean-slate Baseline Cleanup](HXA-221.md) |
+| HXA-222 | [HXA-222：设备内本地模型一等 Provider](HXA-222.md) |
+| HXA-223 | [HXA-223：Post-clean-slate Core Boundary Convergence](HXA-223.md) |
+| HXA-225 | [HXA-225：Agent 自主图片读取与工具视觉回填](HXA-225.md) |
+| HXA-226 | [HXA-226：UI / IA 第二轮收敛](HXA-226.md) |
+| HXA-227 | [HXA-227：统一轨迹级 Agent Eval 与失败归因](HXA-227.md) |
+| HXA-228 | [HXA-228：Conversation-first Shell 与 Session Context Control](HXA-228.md) |
+| HXA-229 | [HXA-229：Model-authored Agent Activity Presentation](HXA-229.md) |
+| HXA-230 | [HXA-230：Markdown-native Hierarchical Agent Memory](HXA-230.md) |
+| HXA-231 | [HXA-231：问题收口与原子工具绑定](HXA-231.md) |
+| HXA-233 | [HXA-233：订阅回放依赖生命周期](HXA-233.md) |
+| HXA-241 | [HXA-241：历史模拟器报告与当前主线缺陷复核](HXA-241.md) |
+| HXA-242 | [HXA-242：滚动可发现性、输入反馈与自动化启动体验](HXA-242.md) |
+| HXA-243 | [HXA-243：Mobile Use 全机授权与原生操作覆盖](HXA-243.md) |
+| HXA-244 | [HXA-244：会话级持久 Mobile Use 授权与应用选择](HXA-244.md) |
+| HXA-245 | [HXA-245：Mobile Use 插件悬浮交互首版](HXA-245.md) |
+| HXA-246 | [HXA-246：本机项目与工作组织](HXA-246.md) |
+| HXA-247 | [HXA-247：文件与会话双向交接](HXA-247.md) |
+| HXA-249 | [HXA-249：实际模型多 system 消息协议兼容](HXA-249.md) |
+| HXA-250 | [HXA-250：Mobile Use 完成任务后返回对话](HXA-250.md) |
+| HXA-251 | [HXA-251：重构余项本地补验与状态核对](HXA-251.md) |
+| HXA-252 | [HXA-252：通用工具发现提示与多任务对照](HXA-252.md) |
+| HXA-253 | [HXA-253：主机测试统一发现与漏测保护](HXA-253.md) |
+| HXA-254 | [HXA-254：项目会话实时读模型](HXA-254.md) |
+| HXA-255 | [HXA-255：权限页面外发规则应用接口](HXA-255.md) |
+| HXA-256 | [HXA-256：测试生命周期夹具迁移与生产桥清理](HXA-256.md) |
+| HXA-257 | [HXA-257：会话目录、输入与任务投影职责](HXA-257.md) |
+| HXA-258 | [HXA-258：会话元数据事务职责](HXA-258.md) |
+| HXA-259 | [HXA-259：项目与模型页面功能归属](HXA-259.md) |
+| HXA-260 | [HXA-260：历史入口与复杂边界维护](HXA-260.md) |
+| HXA-261 | [HXA-261：有界会话性能对照](HXA-261.md) |
+| HXA-262 | [HXA-262：页面迁移与真实模型连续压缩补验](HXA-262.md) |
+| HXA-263 | [HXA-263：自有设备测试日志完整采集](HXA-263.md) |
+| HXA-264 | [HXA-264：停止与恢复组合本地收尾](HXA-264.md) |
+| HXA-265 | [HXA-265：双渠道有界资源稳定性收尾](HXA-265.md) |
+| HXA-266 | [HXA-266：当前Goal契约与真实模型旅程收尾](HXA-266.md) |
+| HXA-267 | [HXA-267：门禁与历史调试脚本维护](HXA-267.md) |
+| HXA-268 | [HXA-268：历史版本脚本与日志退役](HXA-268.md) |
+| HXA-269 | [HXA-269：真机后台返回黑屏诊断、主线程阻塞修复与回归](HXA-269.md) |
+| HXA-270 | [HXA-270：Mobile Use 悬浮审批与等待状态](HXA-270.md) |
+| HXA-272 | [HXA-272：统一 Skill 内容贡献与原生插件独立激活](HXA-272.md) |
+| HXA-273 | [HXA-273：Skill 用户与模型调用资格及显式激活](HXA-273.md) |
+| HXA-274 | [HXA-274：插件就绪原因与配置生效状态统一投影](HXA-274.md) |
+| HXA-275 | [HXA-275：插件组件兼容诊断与可执行作者样例](HXA-275.md) |
+| HXA-276 | [HXA-276：Browser 原生插件贡献与统一选择入口](HXA-276.md) |
+| HXA-277 | [HXA-277：原生插件资源归属与停止释放契约](HXA-277.md) |
+| HXA-278 | [HXA-278：Skill 渐进装载与上下文失效一致性](HXA-278.md) |
+| HXA-279 | [HXA-279：UI 观察反馈与 Browser 标签发现及有界等待](HXA-279.md) |
+| HXA-280 | [HXA-280：工具发现与请求工作集优化](HXA-280.md) |
+| HXA-281 | [HXA-281：工具发现指导与外部插件市场复用](HXA-281.md) |
+| HXA-282 | [HXA-282：外部服务、市场恢复与连续 Agent 验收](HXA-282.md) |
+| HXA-284 | [HXA-284：统一文档阅读插件](HXA-284.md) |
+| HXA-285 | [HXA-285：引用历史与压缩快照一致性收尾](HXA-285.md) |
+| HXA-286 | [HXA-286：统一工具贡献与上下文接缝](HXA-286.md) |
+| HXA-287 | [HXA-287：应用命令与 Turn 接缝收敛](HXA-287.md) |
+| HXA-293 | [HXA-293：内容预算接缝与 Memory 选择实验](HXA-293.md) |
+| HXA-294 | [HXA-294：已交付切片的集成与恢复验收](HXA-294.md) |
+| HXA-296 | [HXA-296：系统提示一致性与文件读写契约收尾](HXA-296.md) |
+| HXA-297 | [HXA-297：会话存储、查询与执行来源优化](HXA-297.md) |
+| HXA-298 | [HXA-298：插件提示与统一管理体验](HXA-298.md) |
+| HXA-299 | [HXA-299：插件上下文诊断与可复用外部样本验收](HXA-299.md) |
+| HXA-300 | [HXA-300：插件导入预览、更新与完成引导](HXA-300.md) |
+| HXA-301 | [HXA-301：v0.0.6 最新工作区本地发布验收](HXA-301.md) |
+| HXA-302 | [HXA-302：插件、工作导航、终端与会话图片体验](HXA-302.md) |
+| HXA-303 | [HXA-303：有效预算契约、声明式工具发现与重构任务收敛](HXA-303.md) |
+| HXA-304 | [HXA-304：预览升级确认与重构前双渠道验收](HXA-304.md) |
+| HXA-305 | [HXA-305：内置 Linux 环境的默认可用与维护体验](HXA-305.md) |
+| HXA-306 | [HXA-306：手测反馈与日常交互收尾](HXA-306.md) |
+| HXA-308 | [HXA-308：分享到 Helix 与本机知识库第一阶段](HXA-308.md) |
+| HXA-311 | [HXA-311：三阶段收尾验收与回复朗读等待优化](HXA-311.md) |
+| HXA-312 | [HXA-312：本地知识库检索问答](HXA-312.md) |
+| HXA-313 | [HXA-313：确认式自然语言提醒](HXA-313.md) |
+| HXA-314 | [HXA-314：最小定时 Agent 生命周期](HXA-314.md) |

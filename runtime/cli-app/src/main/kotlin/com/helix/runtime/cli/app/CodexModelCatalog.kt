@@ -21,13 +21,18 @@ import java.util.concurrent.TimeUnit
 internal class CodexModelCatalog(
     private val vault: CliSubscriptionCredentialVault,
     private val oauth: CodexLoginController,
+    private val clientVersion: String = CodexClientVersionSettings.DEFAULT,
 ) {
     fun fetch(): CliModelCatalog {
         val client =
             OkHttpClient
                 .Builder()
-                .dns(BoundedDnsCache())
-                .callTimeout(15, TimeUnit.SECONDS)
+                .dns(
+                    okhttp3.Dns {
+                        com.helix.core.policy.network.NativeNetwork
+                            .resolve(it)
+                    },
+                ).callTimeout(15, TimeUnit.SECONDS)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .followRedirects(false)
@@ -58,7 +63,7 @@ internal class CodexModelCatalog(
         val request =
             Request
                 .Builder()
-                .url("${CodexSubscriptionSmoke.MODELS_URL}?client_version=${CodexSubscriptionSmoke.CLIENT_VERSION}")
+                .url(CodexClientVersionSettings.catalogUrl(clientVersion))
                 .header("Authorization", "Bearer ${session.accessToken}")
                 .header("chatgpt-account-id", requireNotNull(session.accountId))
                 .header("originator", "codex_cli_rs")

@@ -1,123 +1,183 @@
 package com.helix.app.automation
 
 import android.content.Context
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.helix.app.R
-import com.helix.core.model.SafetyProfile
 import com.helix.core.policy.UserScope
-import com.helix.tools.automation.AutomationPermissionCenter
-import com.helix.tools.automation.AutomationServiceState
-import com.helix.tools.automation.AutomationTools
-import com.helix.tools.automation.PermissionCenterAutomationToolPort
-import com.helix.tools.framework.ToolImplementationRegistry
-import com.helix.tools.framework.ToolRegistry
-import kotlinx.coroutines.delay
+import com.helix.extensions.mobileuse.MobileUsePlugin
+import com.helix.extensions.mobileuse.automation.AutomationPrivilegedBackend
+import com.helix.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
+import com.helix.extensions.mobileuse.config.MobileUseGrantStore
+import com.helix.extensions.plugin.PluginRegistry
 
-/** Developer-only permission center and user-controlled AutomationSession. */
+/** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
+@Suppress("TooManyFunctions") // One flavor-local Mobile Use composition/configuration adapter.
 internal object AutomationModule {
-    private var appContext: Context? = null
-    private var center: AutomationPermissionCenter? = null
+    @Volatile internal var computerAdbBackend: AutomationPrivilegedBackend? = null
 
-    @Synchronized
-    fun register(
-        context: Context,
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-    ) {
-        if (center != null) return
-        val permissionCenter = AutomationPermissionCenter(context.applicationContext)
-        AutomationTools(PermissionCenterAutomationToolPort(permissionCenter)).register(registry, implementations)
-        appContext = context.applicationContext
-        center = permissionCenter
+    fun isConfigurationResetRequired(error: Exception): Boolean =
+        error is com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable
+
+    fun previewConfiguration(context: Context): com.helix.app.maintenance.PreviewConfigurationAccess {
+        val lines =
+            com.helix.app.internal
+                .PrefsLineStore(context, "helix-mobile-use", synchronous = true)
+        val store = MobileUseGrantStore(lines::lines, { _, _ -> error("Read-only inspection") }, { null })
+        return com.helix.app.maintenance.PreviewConfigurationAccess(
+            { lines.lines(MobileUseGrantStore.CONFIG_KEY) },
+            {
+                try {
+                    store.globalConfiguration()
+                    true
+                } catch (
+                    _: com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable,
+                ) {
+                    false
+                }
+            },
+            {
+                lines.setLines(MobileUseGrantStore.CONFIG_KEY, emptyList())
+                lines.setLines(MobileUseGrantStore.EXECUTION_KEY, emptyList())
+            },
+        )
     }
 
-    fun scopeFor(toolName: String?): UserScope? =
-        if (toolName?.startsWith("ui.") == true) center?.activeSession()?.scope else null
+    private var appContext: Context? = null
+    private var runtime: MobileUsePlugin? = null
+    private var settingsStore: MobileUseGrantStore? = null
 
-    @Composable
-    @Suppress("FunctionName", "LongMethod", "ReturnCount")
-    fun Section(profile: SafetyProfile) {
-        if (profile != SafetyProfile.ADVANCED) return
-        val permissionCenter = center ?: return
-        val context = appContext ?: return
-        var serviceState by remember { mutableStateOf(permissionCenter.serviceState()) }
-        var packages by remember { mutableStateOf(permissionCenter.allowlistedPackages().sorted().joinToString(",")) }
-        var sessionActive by remember { mutableStateOf(permissionCenter.activeSession() != null) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                serviceState = permissionCenter.serviceState()
-                sessionActive = permissionCenter.activeSession() != null
-                delay(250)
+    private fun permissionCenter(context: Context) =
+        com.helix.extensions.mobileuse.automation.AutomationPermissionCenter(
+            context.applicationContext,
+            ShizukuAutomationBackend(context.applicationContext),
+            com.helix.extensions.mobileuse.automation.backend.RootAutomationBackend {
+                com.helix.tools.deviceaccess.DeviceAccess
+                    .root("mobile-use")
+            },
+            adb = { computerAdbBackend },
+        )
+
+    fun backgroundApplicationName(value: com.helix.feature.conversation.presentation.DisplayExecutionUi): String? {
+        val context = appContext
+        val name = value.lastObservedPackage
+        return if (context == null || name == null) {
+            null
+        } else {
+            try {
+                val info = context.packageManager.getApplicationInfo(name, 0)
+                context.packageManager
+                    .getApplicationLabel(info)
+                    .toString()
+                    .take(120)
+            } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                null
             }
         }
+    }
 
-        HorizontalDivider()
-        Column(modifier = Modifier.fillMaxWidth().testTag("settings-automation-section")) {
-            Text(stringResource(R.string.automation_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.automation_warning), style = MaterialTheme.typography.bodySmall)
-            Text(
-                stringResource(
-                    R.string.automation_state,
-                    serviceState.name,
-                    if (sessionActive) "ACTIVE" else "INACTIVE",
+    fun backgroundPreview(
+        value: com.helix.feature.conversation.presentation.DisplayExecutionUi,
+        width: Int,
+    ): android.graphics.Bitmap? =
+        runtime?.permissionCenter?.backgroundPreview(value.sessionId, value.turnId, value.generation, width)
+
+    private fun backgroundDefault(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 31 &&
+            com.helix.tools.deviceaccess.DeviceAccess
+                .shizukuReady() &&
+            com.helix.tools.deviceaccess.DeviceAccess
+                .shizukuGranted()
+
+    private fun createGrants(
+        read: (String) -> List<String>,
+        write: (String, List<String>) -> Unit,
+        selection: (String) -> String?,
+    ) = MobileUseGrantStore(read, write, selection, defaultBackground = ::backgroundDefault)
+
+    @Synchronized
+    @Suppress("LongParameterList") // composition root injects storage, selection, images and task services
+    fun register(
+        context: Context,
+        plugins: PluginRegistry,
+        images: com.helix.tools.framework.ToolImagePublication,
+        readConfiguration: (String) -> List<String>,
+        writeConfiguration: (String, List<String>) -> Unit,
+        selectionId: (String) -> String?,
+        conversationExists: (String) -> Boolean,
+        callActive: (String, String) -> Boolean = { _, _ -> false },
+        displayPresentation: (com.helix.feature.conversation.presentation.DisplayExecutionUi) -> Unit = {},
+        taskHost: com.helix.extensions.plugin.PluginTaskHost? = null,
+    ) {
+        com.helix.tools.deviceaccess.DeviceAccess
+            .configure(
+                context,
+                "mobile-use",
+                com.helix.extensions.mobileuse.automation.backend.RootAutomationService::class.java,
+                enabled = { plugins.hasPublishedTools(MobileUsePlugin.PLUGIN_ID) },
+            )
+        val grants = createGrants(readConfiguration, writeConfiguration, selectionId)
+        val plugin =
+            runtime
+                ?: MobileUsePlugin(
+                    context.applicationContext,
+                    images,
+                    permissionCenter(context),
+                    taskHost,
+                    callActive = callActive,
+                    overlayContext = {
+                        if (android.provider.Settings.canDrawOverlays(context)) {
+                            context.applicationContext
+                        } else {
+                            runtime?.permissionCenter?.accessibilityOverlayContext()
+                        }
+                    },
+                ) {
+                    plugins.hasPublishedTools(MobileUsePlugin.PLUGIN_ID)
+                }.also { runtime = it }
+        if (plugins.find(MobileUsePlugin.PLUGIN_ID) == null) plugins.register(plugin)
+        plugin.permissionCenter.displayPresentation = { event ->
+            displayPresentation(
+                com.helix.feature.conversation.presentation.DisplayExecutionUi(
+                    event.sessionId,
+                    event.turnId,
+                    com.helix.feature.conversation.presentation.DisplayExecutionState
+                        .valueOf(event.lifecycle.name),
+                    event.lastObservedPackage,
+                    event.generation,
                 ),
             )
-            OutlinedTextField(
-                value = packages,
-                onValueChange = { packages = it },
-                label = { Text(stringResource(R.string.automation_packages)) },
-                enabled = !sessionActive,
-                modifier = Modifier.fillMaxWidth().testTag("automation-packages"),
-            )
-            com.helix.app.ui.SettingsActions(modifier = Modifier.padding(top = 8.dp)) {
-                OutlinedButton(
-                    onClick = { context.startActivity(permissionCenter.accessibilitySettingsIntent()) },
-                    modifier = Modifier.testTag("automation-open-settings"),
-                ) { Text(stringResource(R.string.automation_open_settings)) }
-                Button(
-                    onClick = {
-                        val selected =
-                            packages
-                                .split(',')
-                                .map(String::trim)
-                                .filter(String::isNotEmpty)
-                                .toSet()
-                        permissionCenter.replaceAllowlist(selected)
-                        permissionCenter.startSession(selected)
-                        sessionActive = permissionCenter.activeSession() != null
-                    },
-                    enabled = serviceState == AutomationServiceState.CONNECTED && !sessionActive,
-                    modifier = Modifier.testTag("automation-start"),
-                ) { Text(stringResource(R.string.automation_start)) }
-                OutlinedButton(
-                    onClick = {
-                        permissionCenter.stopSession()
-                        sessionActive = false
-                    },
-                    enabled = sessionActive,
-                    modifier = Modifier.testTag("automation-stop"),
-                ) { Text(stringResource(R.string.automation_stop)) }
-            }
         }
+        plugin.permissionCenter.configureConversations(grants, conversationExists, plugin::isAvailable)
+        if (plugins.find(com.helix.extensions.chatreply.ChatReplyPlugin.PLUGIN_ID) == null) {
+            plugins.register(
+                com.helix.extensions.chatreply
+                    .ChatReplyPlugin(context.applicationContext),
+            )
+        }
+        appContext = context.applicationContext
+        settingsStore = grants
+    }
+
+    fun capabilityState(): com.helix.core.policy.GrantState =
+        if (runtime?.isAvailable() == true) {
+            com.helix.core.policy.GrantState.GRANTED
+        } else {
+            com.helix.core.policy.GrantState.UNAVAILABLE
+        }
+
+    fun scopeFor(
+        toolName: String?,
+        conversationId: String?,
+    ): UserScope? = runtime?.scopeFor(toolName, conversationId)
+
+    @Composable
+    @Suppress("FunctionName")
+    fun Settings(
+        onPermissions: () -> Unit,
+        onBack: () -> Unit = {},
+        onSaved: () -> Unit = {},
+    ) {
+        val context = appContext ?: return
+        val store = settingsStore ?: return
+        MobileUseSettings(context, store, onBack = onBack, onSaved = onSaved, onPermissions = onPermissions)
     }
 }

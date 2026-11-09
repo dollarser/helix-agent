@@ -1,6 +1,8 @@
 package com.helix.app.proot
 
 import com.helix.core.model.TurnState
+import com.helix.feature.conversation.presentation.ProotRecoveredFile
+import com.helix.feature.conversation.presentation.ProotRecoveredOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,6 +44,18 @@ class CommandResultProjectionTest {
     )
 
     @Test
+    fun failedCallUsesPersistedExitCodeWhenSummaryHasNoCode() {
+        val v =
+            view(
+                callState = "FAILED",
+                resultSummary = "execution failed",
+                resultContent = """{"state":"FAILED","exitCode":7,"stderr":"synthetic failure"}""",
+            )
+        assertEquals(CommandDetailState.FAILED, v.state)
+        assertEquals(7, v.exitCode)
+    }
+
+    @Test
     fun runningCallInLiveTurnProjectsToRunningWithStatusOnly() {
         val v = view(callState = "RUNNING", turnState = "RUNNING_TOOL", resultStatus = null)
         assertEquals(CommandDetailState.RUNNING, v.state)
@@ -51,11 +65,11 @@ class CommandResultProjectionTest {
     }
 
     @Test
-    fun parkedCallInInterruptedTurnIsStillRunning() {
-        // A NEEDS_REVIEW call while its turn is still INTERRUPTED has no settled outcome
-        // yet: the details page shows the running state, never a guessed failure.
+    fun parkedCallInInterruptedTurnProjectsUnknownNotRunning() {
+        // INTERRUPTED is execution-terminal. A NEEDS_REVIEW call without a result remains
+        // outcome-unknown, but must never be shown as still running.
         val v = view(callState = "NEEDS_REVIEW", turnState = "INTERRUPTED", resultStatus = null)
-        assertEquals(CommandDetailState.RUNNING, v.state)
+        assertEquals(CommandDetailState.UNKNOWN, v.state)
     }
 
     @Test

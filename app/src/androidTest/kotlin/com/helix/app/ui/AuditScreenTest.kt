@@ -7,21 +7,23 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
@@ -98,7 +100,6 @@ class AuditScreenTest {
                     outputSchema =
                         Json.parseToJsonElement("""{"type":"object"}""").let { it as JsonObject },
                     operationClass = ToolOperationClass.LOCAL_MUTATION,
-                    baseRisk = RiskLevel.L2,
                     timeout = 30.seconds,
                     maxOutputBytes = 4096L,
                     requiredCapabilities = emptySet(),
@@ -106,8 +107,8 @@ class AuditScreenTest {
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                     origin = ToolOrigin.BuiltInOrigin,
                 )
-            container.toolPipeline.registry.register(descriptor)
-            container.toolPipeline.implementations.register(
+
+            container.toolPipeline.registry.register(
                 descriptor,
                 object : ToolExecutor {
                     override fun execute(call: ExecutableToolCall): ToolExecutorResult =
@@ -153,7 +154,7 @@ class AuditScreenTest {
         // Seed: one denied dispatch of the audit tool with a marker in its arguments.
         seedDeniedDispatch("audit-call-${System.nanoTime()}")
 
-        composeRule.navigateTo("audit")
+        composeRule.navigateTo("settings/audit")
 
         // The first page load (unfiltered, on IO) must land: the seeded row is visible, and
         // the tool pick list is published in the SAME emit — so it is populated by now.
@@ -179,7 +180,19 @@ class AuditScreenTest {
         assertTrue("argument body leaked to the audit page", !pageText.contains(secretMarker))
         assertTrue("the row must show the stable code", pageText.contains("用户拒绝审批"))
         assertTrue("the row must show the tool name", pageText.contains(AUDIT_TOOL_NAME))
-        assertTrue("the row must show the dynamic risk", pageText.contains("L2（需逐次批准）"))
+        assertTrue("the row must show the operation", pageText.contains("本地修改"))
+
+        composeRule.onNodeWithTag("audit-history-keyword").performScrollTo().performTextInput(AUDIT_TOOL_NAME)
+        composeRule.waitForIdle()
+        assertTrue(awaitAuditRows().isNotEmpty())
+        composeRule.onNodeWithTag("audit-history-keyword").performTextReplacement(secretMarker)
+        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) {
+            !container.auditLogService.history.value.loading &&
+                container.auditLogService.records.value
+                    .isEmpty()
+        }
+        assertTrue("A raw argument must not match the keyword field", auditRows().isEmpty())
 
         // Clearing the filters restores the unfiltered page (the row is still there).
         composeRule.onNodeWithTag("audit-clear-filters").performClick()
@@ -257,7 +270,7 @@ class AuditScreenTest {
         val thread =
             Thread {
                 outcome[0] =
-                    container.chatService.dispatchToolCall(
+                    container.toolExecution.dispatchToolCall(
                         callId,
                         "audit-turn-1",
                         AUDIT_TOOL_NAME,

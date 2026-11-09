@@ -14,17 +14,13 @@ class StateMachinesTest {
             TurnState.WAITING_MODEL to TurnState.RECEIVING_MODEL,
             TurnState.WAITING_MODEL to TurnState.FAILED,
             TurnState.RECEIVING_MODEL to TurnState.BUILDING_CONTEXT,
-            TurnState.RECEIVING_MODEL to TurnState.WAITING_APPROVAL,
             TurnState.RECEIVING_MODEL to TurnState.RUNNING_TOOL,
             TurnState.RECEIVING_MODEL to TurnState.COMPLETED,
             TurnState.RECEIVING_MODEL to TurnState.FAILED,
-            TurnState.WAITING_APPROVAL to TurnState.RUNNING_TOOL,
-            TurnState.WAITING_APPROVAL to TurnState.RECORDING_TOOL_RESULT,
-            TurnState.WAITING_APPROVAL to TurnState.FAILED,
             TurnState.RUNNING_TOOL to TurnState.RECORDING_TOOL_RESULT,
+            TurnState.RUNNING_TOOL to TurnState.NEEDS_REVIEW,
             TurnState.RUNNING_TOOL to TurnState.FAILED,
             TurnState.RECORDING_TOOL_RESULT to TurnState.BUILDING_CONTEXT,
-            TurnState.RECORDING_TOOL_RESULT to TurnState.WAITING_APPROVAL,
             TurnState.RECORDING_TOOL_RESULT to TurnState.RUNNING_TOOL,
             TurnState.RECORDING_TOOL_RESULT to TurnState.FAILED,
             // Cancellation from any non-terminal state except CANCELLING and INTERRUPTED.
@@ -32,13 +28,12 @@ class StateMachinesTest {
             TurnState.BUILDING_CONTEXT to TurnState.CANCELLING,
             TurnState.WAITING_MODEL to TurnState.CANCELLING,
             TurnState.RECEIVING_MODEL to TurnState.CANCELLING,
-            TurnState.WAITING_APPROVAL to TurnState.CANCELLING,
             TurnState.RUNNING_TOOL to TurnState.CANCELLING,
             TurnState.RECORDING_TOOL_RESULT to TurnState.CANCELLING,
             TurnState.CANCELLING to TurnState.CANCELLED,
-            // Recovery paths for an interrupted turn.
-            TurnState.INTERRUPTED to TurnState.BUILDING_CONTEXT,
-            TurnState.INTERRUPTED to TurnState.CANCELLED,
+            TurnState.CANCELLING to TurnState.NEEDS_REVIEW,
+            TurnState.NEEDS_REVIEW to TurnState.INTERRUPTED,
+            TurnState.NEEDS_REVIEW to TurnState.CANCELLED,
         )
 
     @Test
@@ -56,7 +51,10 @@ class StateMachinesTest {
 
     @Test
     fun turnTerminalStatesHaveNoOutgoingTransitions() {
-        assertEquals(setOf(TurnState.COMPLETED, TurnState.FAILED, TurnState.CANCELLED), TurnState.TERMINAL)
+        assertEquals(
+            setOf(TurnState.INTERRUPTED, TurnState.COMPLETED, TurnState.FAILED, TurnState.CANCELLED),
+            TurnState.TERMINAL,
+        )
         for (state in TurnState.entries) {
             assertEquals("isTerminal flag for $state", state in TurnState.TERMINAL, state.isTerminal)
         }
@@ -65,7 +63,7 @@ class StateMachinesTest {
     @Test
     fun turnProcessDeathInterruptsOnlyNonTerminalStates() {
         for (state in TurnState.entries) {
-            val expected = !state.isTerminal && state != TurnState.INTERRUPTED
+            val expected = !state.isTerminal && state != TurnState.NEEDS_REVIEW
             assertEquals("process death from $state", expected, state.canBecomeInterruptedOnProcessDeath())
         }
     }
@@ -124,7 +122,7 @@ class StateMachinesTest {
     @Test
     fun toolCallProcessDeathOnlyParksInFlightCalls() {
         for (state in ToolCallState.entries) {
-            val expected = state == ToolCallState.PENDING || state == ToolCallState.RUNNING
+            val expected = state == ToolCallState.RUNNING
             assertEquals("toolCall process death from $state", expected, state.canBecomeInterruptedOnProcessDeath())
         }
     }
@@ -192,8 +190,12 @@ class StateMachinesTest {
             GoalState.RUNNING to GoalState.PAUSED,
             GoalState.RUNNING to GoalState.BLOCKED,
             GoalState.PAUSED to GoalState.BLOCKED,
+            GoalState.BLOCKED to GoalState.RUNNING,
             GoalState.BLOCKED to GoalState.PAUSED,
             GoalState.BLOCKED to GoalState.CANCELLED,
+            GoalState.BLOCKED to GoalState.FAILED,
+            GoalState.PAUSED to GoalState.FAILED,
+            GoalState.INPUT_REQUIRED to GoalState.FAILED,
             GoalState.RUNNING to GoalState.COMPLETED,
             GoalState.RUNNING to GoalState.FAILED,
             GoalState.RUNNING to GoalState.CANCELLED,

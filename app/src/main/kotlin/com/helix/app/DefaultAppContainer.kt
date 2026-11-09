@@ -14,36 +14,39 @@ import com.helix.app.audit.AuditLogService
 import com.helix.app.automation.AutomationModule
 import com.helix.app.capability.StorageCapabilityGrantRecorder
 import com.helix.app.capability.SystemCapabilityResolver
-import com.helix.app.chat.AttachmentStagingSupport
-import com.helix.app.chat.ChatService
+import com.helix.app.diagnostics.DiagnosticReportService
 import com.helix.app.diagnostics.ProcessEvidenceStore
 import com.helix.app.files.FileManagerService
 import com.helix.app.foreground.AndroidForegroundServiceLauncher
 import com.helix.app.foreground.DataSyncForegroundController
+import com.helix.app.infrastructure.chat.AttachmentStagingSupport
+import com.helix.app.infrastructure.conversation.LineConversationLaunchStore
 import com.helix.app.internal.PrefsLineStore
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.mcp.McpAppService
 import com.helix.app.mcp.McpStorageBridge
 import com.helix.app.privacy.PrivacyDeletionService
-import com.helix.app.profile.AdvancedProfileAvailability
-import com.helix.app.profile.PersistedSafetyProfileStore
+import com.helix.app.profile.ChannelCapabilities
+import com.helix.app.profile.ChannelSafetyProfileStore
 import com.helix.app.profile.SafetyProfileStore
 import com.helix.app.proot.ProotToolModule
 import com.helix.app.provider.ArtifactVisionImageSource
-import com.helix.app.provider.CleartextBindingStore
 import com.helix.app.provider.ManagedProviderHooks
 import com.helix.app.provider.ProviderFactory
 import com.helix.app.provider.ProviderService
 import com.helix.app.provider.ProviderTestStatusStore
 import com.helix.app.provider.SubscriptionProviderModule
+import com.helix.app.root.RootFileModule
 import com.helix.app.root.RootModule
 import com.helix.app.runcontrol.AndroidResourceGate
 import com.helix.app.runcontrol.PersistedRunControlStore
 import com.helix.app.runcontrol.PlatformDeviceResourceProbe
 import com.helix.app.runcontrol.RunControlStore
+import com.helix.app.storage.StorageUsageService
 import com.helix.app.tool.ApprovalCardSinkHolder
 import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.app.tool.ToolPipeline
+import com.helix.app.vision.ToolVisionConsent
 import com.helix.core.agent.AgentRuntime
 import com.helix.core.model.IdGenerator
 import com.helix.core.model.RandomIdGenerator
@@ -54,16 +57,19 @@ import com.helix.core.policy.LiveEgressRules
 import com.helix.core.policy.PolicyEngine
 import com.helix.core.policy.effectiveAvailability
 import com.helix.core.storage.HelixStorage
+import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.resolveFileScopePath
 import com.helix.extensions.a2a.A2aClients
+import com.helix.extensions.plugin.imageScopes
 import com.helix.extensions.skills.SkillImportService
 import com.helix.extensions.skills.SkillRepository
 import com.helix.extensions.skills.SkillTools
 import com.helix.feature.browser.BrowserController
 import com.helix.feature.browser.BrowserToolBridgeImpl
+import com.helix.feature.conversation.application.ChatService
 import com.helix.feature.files.AttachmentImporter
 import com.helix.feature.files.SafGrantStore
 import com.helix.feature.files.SafTreeScopeService
@@ -72,11 +78,9 @@ import com.helix.runtime.quickjs.JsExecutionClient
 import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
 import com.helix.tools.android.EgressPolicy
 import com.helix.tools.android.EgressPolicyProvider
-import com.helix.tools.browser.BrowserTools
 import com.helix.tools.framework.TimeNowTool
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDispatcher
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import com.helix.tools.framework.ToolScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -86,15 +90,31 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.nio.file.Path
 
+@Suppress("LargeClass") // Existing composition root; stateful runtime recovery is delegated, not duplicated here.
 internal class DefaultAppContainer(
     context: Context,
+    private val account: com.helix.app.account.AccountSession,
+    private val knowledge: com.helix.app.knowledge.KnowledgeService,
 ) : AppContainer {
     private val appContext: Context = context.applicationContext
     private val processEvidenceStore = ProcessEvidenceStore(context.applicationContext as Application)
-
-    override val shellRepository: ShellRepository = FakeShellRepository()
+    override val storageUsage = StorageUsageService(appContext)
+    override val diagnosticReport by lazy {
+        DiagnosticReportService(appContext as Application) { pluginRegistry.performance.json() }
+    }
 
     override val storage: HelixStorage = HelixStorage.create(context)
+
+    init {
+        com.helix.app.diagnostics.DiagnosticArchives.bindProtectedOwners {
+            storage.turns.diagnosticProtectedOwners()
+        }
+    }
+
+    override val egressRules by lazy {
+        com.helix.app.egress
+            .EgressRuleService(storage.highSensitivityRules)
+    }
     override val sessionExport =
         com.helix.app.export.SessionExportService(
             context,
@@ -106,21 +126,48 @@ internal class DefaultAppContainer(
         com.helix.tools.framework.ExecutionOwnership(
             com.helix.app.proot
                 .ExecutionOwnershipStore(java.io.File(appContext.filesDir, "execution-admission/owner")),
+            admissionAllowed = {
+                !com.helix.app.backup.ProfileReplacement
+                    .pending(appContext)
+            },
         )
 
     private val lineStore = PrefsLineStore(context, PREFS_NAME)
+    private val mobileUseLines = PrefsLineStore(context, "helix-mobile-use", synchronous = true)
 
     override val profileStore: SafetyProfileStore =
-        PersistedSafetyProfileStore(lineStore, AdvancedProfileAvailability.ADVANCED_AVAILABLE)
+        ChannelSafetyProfileStore(ChannelCapabilities.PROFILE)
 
     override val manualTerminal =
         com.helix.app.terminal.ManualTerminalModule.create(
             appContext,
             executionOwnership,
             profileStore,
+            directoryResolver = { reference ->
+                val path =
+                    if (reference.startsWith("scope:")) {
+                        FileScopePath.fromModelReference(reference)
+                    } else {
+                        // Drawer terminals own a stable directory independent of chat selection.
+                        val relative = FileScopePath("app", reference).relativePath
+                        FileScopePath("app", listOf("terminal", relative).filter(String::isNotEmpty).joinToString("/"))
+                    }
+                resolveFileScopePath(path, ScopeRootResolver(::resolveUserSelectedRoot)).toFile().also { target ->
+                    val supported = directWorkspaceRoots().map { it.toPath() }
+                    require(supported.any { target.canonicalFile.toPath().startsWith(it) }) {
+                        appContext.getString(com.helix.app.R.string.workspace_local_backend_unavailable)
+                    }
+                    if (!reference.startsWith("scope:")) check(target.isDirectory || target.mkdirs())
+                }
+            },
         )
 
-    override val runControlStore: RunControlStore = PersistedRunControlStore(lineStore)
+    @Suppress("SENSELESS_COMPARISON")
+    override val shellRepository: ShellRepository =
+        FakeShellRepository(terminalAvailable = manualTerminal != null)
+
+    override val runControlStore: RunControlStore =
+        PersistedRunControlStore(PrefsLineStore(context, PREFS_NAME, synchronous = true))
     override val lanScopeStore =
         com.helix.app.network.LanScopeStore(
             PrefsLineStore(context, "helix-lan-scopes", synchronous = true),
@@ -156,31 +203,55 @@ internal class DefaultAppContainer(
      * later in this container, so the source must never be materialized during container
      * construction — only at stream time, when a message actually carries an image.
      */
-    private val visionImageSource: ArtifactVisionImageSource by lazy {
-        ArtifactVisionImageSource(storage.artifacts, workspaceStore)
-    }
+    private val visionImageSource: ArtifactVisionImageSource get() = toolVision.imageSource
+
+    private val providerContextSettings =
+        com.helix.app.provider
+            .ProviderContextSettingsStore(lineStore)
+
+    private val debugCustomApis =
+        com.helix.app.provider.DebugCustomApiStore(
+            lineStore,
+            appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
+
+    private val localModels =
+        com.helix.app.localmodel
+            .LocalModelService(appContext, storage) { config ->
+                (providerContextSettings.read(config.id, config.transport.cacheKey, config.model).manualWindow ?: 4096L)
+                    .coerceIn(1024L, 32768L)
+                    .toInt()
+            }
 
     override val providerService: ProviderService =
         run {
+            com.helix.app.provider.BuiltInModelRegistration
+                .ensureRegistered(storage)
             SubscriptionProviderModule.ensureRegistered(storage)
             ProviderService(
                 storage = storage,
+                localModels = localModels,
+                managedAccountsEnabled = SubscriptionProviderModule.providerIds.isNotEmpty(),
                 factory =
-                    ProviderFactory(
+                    productionProviderFactory(
+                        appContext,
+                        account,
                         credentials,
-                        ProviderFactory.defaultWire(),
-                        { visionImageSource },
-                        { config -> SubscriptionProviderModule.create(appContext, config) { visionImageSource } },
-                    ),
-                bindings = CleartextBindingStore(lineStore),
-                testStatus = ProviderTestStatusStore(lineStore),
-                contextSettingsStore =
-                    com.helix.app.provider
-                        .ProviderContextSettingsStore(lineStore),
+                        localModels,
+                        debugCustomApis,
+                    ) { visionImageSource },
+                testStatus =
+                    ProviderTestStatusStore(lineStore) {
+                        account.identity
+                    },
+                debugCustomApis = debugCustomApis,
+                contextSettingsStore = providerContextSettings,
                 idGenerator = { idGenerator.next() },
                 managed =
                     ManagedProviderHooks(
+                        providerIds = SubscriptionProviderModule.providerIds,
                         isManaged = SubscriptionProviderModule::isManaged,
+                        accounts = { SubscriptionProviderModule.accountStates(appContext) },
                         probe = SubscriptionProviderModule::probe,
                         openAccount = { providerId ->
                             SubscriptionProviderModule.openAccount(appContext, providerId)
@@ -211,30 +282,84 @@ internal class DefaultAppContainer(
     /** App-lifetime scope that observes the chat screen to drive the dataSync foreground service. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    init {
+        com.helix.app.diagnostics.DiagnosticArchives.bindMaintenance {
+            sessionExport.cleanupExpiredLocalStaging()
+        }
+    }
+
     private val dataSyncLauncher = AndroidForegroundServiceLauncher(context.applicationContext)
 
     private val dataSyncController =
         DataSyncForegroundController(dataSyncLauncher) {
             chatService.stopContinuousGoals("FGS_START_REJECTED")
-            chatService.backgroundTasks.value.filter { it.running && it.goalId == null }.forEach {
+            taskDashboard.tasks.value.filter { it.running && it.goalId == null }.forEach {
                 chatService.stopTask(it.id, systemReason = "FGS_START_REJECTED")
             }
         }
 
-    private val toolRegistry: ToolRegistry = ToolRegistry()
-
-    private val toolImplementations: ToolImplementationRegistry = ToolImplementationRegistry()
+    private val toolRegistry: ToolRegistry =
+        ToolRegistry(
+            hostImplementationRevision = "${context.packageName}:${context.packageManager.getPackageInfo(
+                context.packageName,
+                0,
+            ).lastUpdateTime}",
+        )
 
     private val skillsRoot: Path = java.io.File(context.filesDir, "skills").toPath()
 
     override val skillImportService: SkillImportService =
         SkillImportService(skillsRoot.resolve("staging"))
 
+    private val pluginCatalog: com.helix.app.plugin.PluginCatalog =
+        com.helix.app.plugin
+            .PluginCatalog(storage) { plugin -> pluginRegistry.validateSelection(plugin) }
+
+    private val documentSnapshots by lazy {
+        com.helix.app.documents
+            .RoomDocumentSnapshots(storage, workspaceStore)
+    }
+
+    override val pluginRegistry: com.helix.extensions.plugin.PluginRegistry =
+        com.helix.extensions.plugin.PluginRegistry(
+            toolRegistry,
+            com.helix.app.plugin
+                .RoomNativePluginCatalog(pluginCatalog, setOf(com.helix.extensions.browser.BrowserPlugin.PLUGIN_ID)),
+            explicitlySelectedSkill = { key, session -> pluginCatalog.expertSkillSelected(key, session) },
+        )
+
     override val skillRepository: SkillRepository =
         SkillRepository(
             snapshotsRoot = skillsRoot.resolve("snapshots"),
             stateFile = skillsRoot.resolve("enablement.txt"),
             trashRoot = skillsRoot.resolve("trash"),
+            builtIns =
+                com.helix.app.skills
+                    .bundledSkills(context),
+            sourceAvailable = { key, session ->
+                pluginCatalog.skillAvailable(key, session) && pluginRegistry.skillAvailable(key, session)
+            },
+            contributedDocuments = pluginRegistry::skillDocuments,
+            expertEnablement = pluginCatalog::expertSkillSelected,
+            metadataLock = pluginCatalog.mutationLock,
+            userActivations = { session, turn ->
+                storage.sessionInputs.skillActivations(session, turn).map { activation ->
+                    com.helix.extensions.skills.UserSkillActivation(
+                        com.helix.extensions.skills.SkillKey(
+                            com.helix.extensions.skills.SkillSource
+                                .valueOf(activation.source),
+                            activation.name,
+                            activation.snapshotHash,
+                        ),
+                        activation.arguments,
+                    )
+                }
+            },
+            onIndependentInstall = { pluginCatalog.claim(it, independent = true) },
+            beforeRemove = { key ->
+                require(pluginCatalog.list().none { key in it.skills }) { "SKILL_REFERENCED_BY_CONNECTOR" }
+                pluginCatalog.releaseIndependent(key)
+            },
         )
 
     /**
@@ -249,7 +374,7 @@ internal class DefaultAppContainer(
                 .createDirectories(it)
         }
 
-    private val scopeRoots: ScopeRootResolver =
+    private val legacyScopeRoots: ScopeRootResolver =
         ScopeRootResolver { scopeId ->
             if (scopeId == APP_SCOPE_ID) {
                 appScopeRoot
@@ -264,8 +389,88 @@ internal class DefaultAppContainer(
             }
         }
 
+    /** Explicit UI selection; the existing Agent resolver and user permission rules stay independent. */
+    private fun resolveUserSelectedRoot(scopeId: String): Path =
+        if (com.helix.app.files.SharedStorageAccess
+                .isScope(scopeId)
+        ) {
+            com.helix.app.files
+                .SharedStorageAccess(appContext)
+                .resolveRoot(scopeId)
+        } else {
+            legacyScopeRoots.resolveRoot(scopeId)
+        }
+
+    private val sessionWorkspaces =
+        com.helix.app.chat.SessionWorkspaceService(
+            storage.workspaces,
+            legacyScopeRoots,
+            selectedRoots = ScopeRootResolver(::resolveUserSelectedRoot),
+        ) { path ->
+            com.helix.app.files
+                .SafManualFileBackend(
+                    context.contentResolver,
+                    featureFiles.grantStore,
+                    safTree,
+                    path.scopeId,
+                ).directoryIdentity(path.relativePath)
+        }
+
+    /** Dynamic OS grant and enabled-root check; scope resolution independently checks the selected resource. */
+    private fun directWorkspaceRoots(): List<java.io.File> =
+        listOf("app", "managed").map { java.io.File(appContext.filesDir.canonicalFile, "workspaces/$it") } +
+            AllFilesModule.allFilesSources().mapNotNull { AllFilesModule.resolveScopeRoot(it.scopeId)?.toFile() } +
+            com.helix.app.files.SharedStorageAccess(appContext).let {
+                it.directories().map { root -> root.path.toFile().canonicalFile }
+            }
+
+    private val scopeRoots = ScopeRootResolver(sessionWorkspaces::resolveRoot)
+
+    private fun documentBackend(scope: String): com.helix.core.workspace.WorkspaceFileBackend? {
+        val resource = storage.workspaces.find(scope)
+        if (!scope.startsWith("saf-") && resource?.backend != "SAF") return null
+        return com.helix.app.files.BoundDocumentBackend(scope, sessionWorkspaces::source) { sourceScope ->
+            com.helix.app.files.SafManualFileBackend(
+                appContext.contentResolver,
+                featureFiles.grantStore,
+                safTree,
+                sourceScope,
+            )
+        }
+    }
+
+    private fun workspaceWritable(scope: String): Boolean =
+        runCatching {
+            val resource = requireNotNull(storage.workspaces.find(scope))
+            if (resource.backend == "SAF") {
+                val source = sessionWorkspaces.source(FileScopePath(scope, ""))
+                com.helix.app.files
+                    .SafManualFileBackend(
+                        appContext.contentResolver,
+                        featureFiles.grantStore,
+                        safTree,
+                        source.scopeId,
+                    ).supportsMutation(source.relativePath)
+            } else {
+                java.nio.file.Files
+                    .isWritable(sessionWorkspaces.resolveRoot(scope))
+            }
+        }.getOrDefault(false)
+
+    private fun workspaceMetadata(scope: String): Path? =
+        if (storage.workspaces.find(scope) != null || scope.startsWith("saf-")) {
+            java.io.File(appContext.filesDir, "workspace-metadata/$scope").toPath()
+        } else {
+            null
+        }
+
     private val workspaceStore: WorkspaceArtifactStore =
-        WorkspaceArtifactStore(scopeRoots).also { it.ensureLayout(APP_SCOPE_ID) }
+        WorkspaceArtifactStore(
+            scopeRoots,
+            documentBackend = ::documentBackend,
+            metadataRoot = ::workspaceMetadata,
+            externalScope = { storage.workspaces.find(it)?.ownership == "EXTERNAL" },
+        ).also { it.ensureLayout(APP_SCOPE_ID) }
 
     override val skillAuthoringService =
         com.helix.app.skills.SkillAuthoringService(
@@ -283,10 +488,10 @@ internal class DefaultAppContainer(
         )
 
     override val connectorInstallationService =
-        com.helix.app.connector.ConnectorInstallationService(
+        com.helix.app.plugin.PluginInstallationService(
             workspaceStore,
             java.io.File(context.cacheDir, "connector-installation").toPath(),
-            { connectorService },
+            { pluginService },
         )
 
     /**
@@ -297,6 +502,14 @@ internal class DefaultAppContainer(
      * (never main) executor thread.
      */
     private val jsExecutionClient: JsExecutionClient = JsExecutionClient(context)
+    private val nativeRecovery by lazy {
+        com.helix.app.chat
+            .NativeJavascriptRecovery(executionOwnership, jsExecutionClient, appScope)
+    }
+    override val userQuestions by lazy {
+        com.helix.app.chat
+            .UserQuestionService(storage)
+    }
 
     /**
      * The persisted SAF tree grant registry (HXA-044/HXA-057): one shared [SafGrantStore] under the
@@ -304,7 +517,47 @@ internal class DefaultAppContainer(
      * tree scope service. The `content://` URIs it holds never reach the model (doc 10: 模型只看到
      * scopeId).
      */
-    private val fileServices = AppFileServices(context, scopeRoots, APP_SCOPE_ID, ::resolveLocalized)
+    private val fileServices =
+        AppFileServices(
+            context,
+            scopeRoots,
+            APP_SCOPE_ID,
+            appContext::resolveLocalized,
+            rootOperations = RootFileModule.create(context),
+            documentBackend = ::documentBackend,
+            metadataRoot = ::workspaceMetadata,
+            workspaceWritable = ::workspaceWritable,
+            sourceReference = sessionWorkspaces::source,
+            externalScope = { storage.workspaces.find(it)?.ownership == "EXTERNAL" },
+            workspaceCleanup = { scope ->
+                val cleanup = {
+                    com.helix.app.files.WorkspaceCleanupAdmission(executionOwnership).run {
+                        storage.workspaceCleanup.cleanup(scope) {
+                            val metadata = workspaceMetadata(scope)
+                            metadata != null &&
+                                java.nio.file.Files
+                                    .exists(metadata) &&
+                                java.nio.file.Files.walk(metadata).use { paths ->
+                                    paths.anyMatch { path ->
+                                        !java.nio.file.Files
+                                            .isDirectory(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                                    }
+                                }
+                        }
+                    }
+                }
+                val terminal = manualTerminal
+                if (terminal == null) {
+                    cleanup()
+                } else {
+                    terminal.withWorkspaceCleanup(storage.workspaces.managedDirectory(scope).toFile(), cleanup)
+                }
+            },
+            workspaceSources = {
+                com.helix.app.files
+                    .workspaceFileSources(storage, ::workspaceWritable)
+            },
+        )
     override val safTree: SafTreeScopeService get() = fileServices.safTree
     override val featureFiles: FeatureFiles get() = fileServices.featureFiles
     override val fileManager: FileManagerService get() = fileServices.fileManager
@@ -316,53 +569,138 @@ internal class DefaultAppContainer(
      */
     override val browser: BrowserController = BrowserController(context)
 
+    override val projects by lazy {
+        com.helix.app.projects
+            .ProjectService(storage, sessionWorkspaces::bind)
+    }
+
+    override val memory =
+        com.helix.app.memory
+            .createMemoryService(
+                context,
+                project = { sessionId ->
+                    storage.projects.forSession(sessionId)?.id?.let {
+                        com.helix.core.workspace.memory
+                            .ProjectMemoryScopeKey(it)
+                    }
+                },
+                projectForTool = { sessionId, turnId, toolCallId ->
+                    storage.projects.forTool(sessionId, turnId, toolCallId)?.id?.let {
+                        com.helix.core.workspace.memory
+                            .ProjectMemoryScopeKey(it)
+                    }
+                },
+            )
+
+    private val toolVision by lazy {
+        com.helix.app.vision.ToolVisionServices(
+            storage,
+            workspaceStore,
+            scopeRoots,
+            APP_SCOPE_ID,
+            java.io.File(context.cacheDir, "tool-image-preparation"),
+            appClock,
+            providerService,
+        ) { toolVisionConsent }
+    }
+
     init {
         // HXA-045: initialize the all-files module (developer flavor builds the roots registry;
         // consumer is a no-op). Runs before any tool can resolve an af- scope.
         AllFilesModule.init(context)
         // The first real tool (HXA-035): `time.now` — the canonical L0 no-approval path.
-        TimeNowTool.register(toolRegistry, toolImplementations, appClock)
+        TimeNowTool.register(toolRegistry, appClock)
+        com.helix.app.memory.MemoryTools
+            .register(toolRegistry, memory)
         com.helix.app.chat.ToolResultReadTool
-            .register(toolRegistry, toolImplementations, storage)
+            .register(toolRegistry, storage)
+        com.helix.app.chat.SessionTools
+            .register(toolRegistry, storage.sessionHistory) { chatService.refreshSessions() }
         com.helix.app.goal.GoalLifecycleTools
             .register(
                 toolRegistry,
-                toolImplementations,
                 executionOwnership::metadataExecutor,
-            ) { chatService.executeGoalTool(it) }
+            ) { conversation.goalRuntime.executeGoalTool(it) }
         com.helix.app.goal.GoalReportTool
-            .register(toolRegistry, toolImplementations, storage, executionOwnership::metadataExecutor)
+            .register(toolRegistry, storage, executionOwnership::metadataExecutor)
         // HX2-05: `plan.submit` — Plan mode's structured termination tool; persists the
         // versioned PlanArtifact REVIEW_REQUIRED through the same repository the review
         // loop (ChatService.planReview) drives.
         com.helix.app.plan.PlanTools
-            .register(toolRegistry, toolImplementations, storage.plans, {
+            .register(toolRegistry, storage.plans, {
                 idGenerator.next()
             }, executionOwnership::metadataExecutor)
         // HX2-07: `todo.write` — the model's working-memory ledger; read-only L0 echo whose
         // durable record is the dispatcher's own tool-call row (like `goal.report`).
         com.helix.app.todo.TodoWriteTool
-            .register(toolRegistry, toolImplementations, executionOwnership::metadataExecutor)
+            .register(toolRegistry, executionOwnership::metadataExecutor)
         // HXA-095: developer registers only the five high-level Root reads; consumer is a
         // flavor-local no-op and therefore has neither libsu classes nor Root descriptors.
-        RootModule.register(context, appClock, toolRegistry, toolImplementations)
+        RootModule.register(context, appClock, toolRegistry)
         // HXA-097: developer exposes the accepted snapshot/token/action contracts; consumer
         // remains a flavor-local no-op with no Accessibility tool descriptors.
-        AutomationModule.register(context, toolRegistry, toolImplementations)
+        AutomationModule.register(
+            context,
+            pluginRegistry,
+            toolVision.imagePublisher,
+            readConfiguration = mobileUseLines::lines,
+            writeConfiguration = mobileUseLines::setLines,
+            selectionId = { session -> pluginCatalog.selectionId(session, "mobile-use") },
+            taskHost =
+                com.helix.app.plugin
+                    .PluginTaskHostAdapter(
+                        context,
+                        { session, turn -> toolVisionConsent.hasPending(session, turn) },
+                        com.helix.app.plugin.PluginTaskAccess(
+                            task = { identity ->
+                                taskDashboard.tasks.value
+                                    .singleOrNull {
+                                        it.id == identity.turnId && it.sessionId == identity.conversationId
+                                    }?.let { task ->
+                                        com.helix.app.plugin.PluginTaskState(
+                                            task.state,
+                                            task.running,
+                                            if (task.running) chatService.nativeApprovals(task.id) else emptyList(),
+                                        )
+                                    }
+                            },
+                            conversationVisible = { chatService.conversationVisible },
+                            reviewApproval = { task, approval, approve ->
+                                chatService.reviewNativeApproval(task.conversationId, task.turnId, approval, approve)
+                            },
+                            requestStop = { task -> chatService.takeOverTask(task.conversationId, task.turnId) },
+                            openConversation = { task ->
+                                val exists = chatService.sessions.value.any { it.id == task.conversationId }
+                                if (exists) chatService.openSession(task.conversationId)
+                                exists
+                            },
+                        ),
+                    ),
+            conversationExists = { storage.sessions.find(it) != null },
+            callActive = { session, turn ->
+                storage.turns.find(turn)?.let { row ->
+                    val state =
+                        com.helix.core.model.TurnState.entries
+                            .singleOrNull { it.name == row.state }
+                    row.sessionId == session && row.pauseRequestedAt == null &&
+                        state != com.helix.core.model.TurnState.CANCELLING &&
+                        state?.canBecomeInterruptedOnProcessDeath() == true
+                } == true
+            },
+            displayPresentation = { chatService.publishDisplayExecution(it) },
+        )
         // HXA-076/097: Skill discovery/activation/resource/enablement/removal run through the same
         // Dispatcher/Policy/Approval/Audit pipeline. Built-ins are instruction-only; their text
         // and allowed-tools hints cannot register tools or grant authority.
-        SkillTools.registerAll(toolRegistry, toolImplementations, skillRepository)
+        SkillTools.registerAll(toolRegistry, skillRepository)
         com.helix.app.skills.SkillAuthoringTools
-            .register(toolRegistry, toolImplementations, skillAuthoringService)
+            .register(toolRegistry, skillAuthoringService)
         com.helix.app.skills.SkillInstallationTools.register(
             toolRegistry,
-            toolImplementations,
             skillInstallationService,
         )
-        com.helix.app.connector.ConnectorInstallationTools.register(
+        com.helix.app.plugin.PluginInstallationTools.register(
             toolRegistry,
-            toolImplementations,
             connectorInstallationService,
         )
         // Tool writes register their artifacts through the sink (doc 02 §8): the file is
@@ -370,17 +708,47 @@ internal class DefaultAppContainer(
         // writing session/turn — the same file-first contract as the A2A import path.
         AppWorkspaceTools.register(
             toolRegistry,
-            toolImplementations,
             workspaceStore,
-            ToolArtifactRegistrationSink(storage) { path ->
-                resolveFileScopePath(path, scopeRoots).toFile()
-            },
+            toolVision.artifactSink,
+        )
+        toolVision.registerTools(toolRegistry)
+        pluginRegistry.register(
+            com.helix.extensions.documents.DocumentsPlugin(
+                context,
+                documentSnapshots,
+                com.helix.app.documents
+                    .AndroidDocumentParser(context, documentSnapshots::file),
+                toolVision.imagePublisher,
+            ),
+        )
+        pluginRegistry.register(
+            com.helix.extensions.browser.BrowserPlugin(
+                context,
+                BrowserToolBridgeImpl(browser, workspaceStore, APP_SCOPE_ID),
+                toolVision.preparation,
+            ),
         )
         // HXA-053: the isolated QuickJS tool. Registered for BOTH consumer and developer
         // (ADR-0013: Standard is the complete product; QuickJS is APK-embedded, no native
         // download). L2 CODE_EXECUTION on the platform's single-concurrency QuickJS lane.
-        CodeJavascriptRunTool.register(toolRegistry, toolImplementations) { params, cancel ->
-            jsExecutionClient.execute(params, cancel)
+        val scriptBridge =
+            com.helix.app.runtimebridge.ScriptBridgeProvider(
+                context,
+                storage,
+                {
+                    parent,
+                    id,
+                    tool,
+                    args,
+                    cancel,
+                    ->
+                    toolExecution.dispatchScriptToolCall(parent, id, tool, args, cancel)
+                },
+                { job, pid, uid -> ProotToolModule.scriptJobPeer(context, job, pid, uid) },
+                { job -> ProotToolModule.scriptJobActive(context, job) },
+            )
+        registerSessionRuntimeTools(toolRegistry, jsExecutionClient, userQuestions, executionOwnership, scriptBridge) {
+            nativeRecovery.observe()
         }
         // HXA-085: the PRoot `code.linux.run` tool (developer flavor only; the consumer
         // no-op registers nothing). Registration does NO bind and starts NO process
@@ -389,36 +757,42 @@ internal class DefaultAppContainer(
         ProotToolModule.registerTools(
             context,
             toolRegistry,
-            toolImplementations,
             workspaceStore,
             storage,
             executionOwnership,
             { chatService },
+            scope = appScope,
+            resolveWorkspacePath = { path -> resolveFileScopePath(path, scopeRoots).toFile() },
+            allowedWorkspaceRoots = ::directWorkspaceRoots,
+            bridgeDecorator = {
+                com.helix.app.runtimebridge
+                    .ScriptToolBridgeExecutor(it, scriptBridge)
+            },
+            skills = skillRepository,
         )
-        // HXA-062: the browser.* tools (open/navigate/back/forward/reload/find/click/type/
-        // scroll/screenshot). The bridge runs the fixed, versioned scripts against the
-        // main-thread [browser] controller off the tool dispatcher's thread: node tokens are
-        // validated fail-closed against live state, and a click/type is PERFORMED only when BOTH
-        // the fixed script AND the host SensitiveFieldClassifier agree the field is normal.
-        BrowserTools.registerAll(
-            toolRegistry,
-            toolImplementations,
-            BrowserToolBridgeImpl(browser, workspaceStore, APP_SCOPE_ID),
-        )
+        com.helix.app.settings.HelixSettingsTool
+            .register(toolRegistry) { this }
+        com.helix.app.tool
+            .migrateBuiltInToolAvailability(storage)
         AppAndroidTools.register(
             context,
             toolRegistry,
-            toolImplementations,
             object : EgressPolicyProvider {
                 override fun current(): EgressPolicy = EgressPolicy(profileStore.profile, lanScopeStore.current())
             },
+            storage,
+        )
+        com.helix.app.tool.DeviceFileTools.register(
+            toolRegistry,
+            com.helix.app.tool
+                .DeviceFileHandoff(context, workspaceStore),
         )
     }
 
     /**
      * The broker publishes approval cards to the chat service. The holder breaks the
      * construction cycle (the broker is built before the chat service that renders its
-     * cards); the chat service installs the sink at the end of container construction.
+     * cards); application startup installs the sink after the full graph is constructed.
      */
     private val approvalCardSink: ApprovalCardSinkHolder = ApprovalCardSinkHolder()
 
@@ -450,8 +824,7 @@ internal class DefaultAppContainer(
             // visible on one surface and missed on another (ADR section 1.1).
             val sessionWorkspace: (String) -> String? = { sessionId ->
                 storage.sessions
-                    .list()
-                    .firstOrNull { it.id == sessionId }
+                    .find(sessionId)
                     ?.let { it.directoryRef ?: APP_SCOPE_ID }
             }
             val sessionPermissions =
@@ -459,9 +832,13 @@ internal class DefaultAppContainer(
                     storage.sessionPermissionConfigs,
                     storage.toolAvailability,
                     sessionWorkspace,
+                    pluginCatalog::sourceAvailable,
                 )
             val effectClassifier =
-                SessionToolEffectClassifier(sessionWorkspace) { sessionId, callId ->
+                SessionToolEffectClassifier(
+                    sessionWorkspace,
+                    documentSource = documentSnapshots::sourcePath,
+                ) { sessionId, callId ->
                     ProotToolModule.originalDetachedOutput(storage, sessionId, callId)
                 }
             val disabledToolFilter: (String, ToolDescriptor) -> Boolean = { sessionId, descriptor ->
@@ -470,7 +847,7 @@ internal class DefaultAppContainer(
                         descriptor.origin.canonicalOf(),
                         descriptor.name.value,
                         sessionId,
-                        sessionWorkspace(sessionId),
+                        null, // SessionPermissionService resolves the session workspace once.
                     )
                 effectiveAvailability(states.global, states.workspace, states.session) !=
                     ToolAvailabilityState.DISABLED
@@ -479,7 +856,6 @@ internal class DefaultAppContainer(
                 ToolDispatcher(
                     clock = appClock,
                     registry = toolRegistry,
-                    implementations = toolImplementations,
                     capabilityCenter = capabilityCenter,
                     policyEngine = PolicyEngine(appClock),
                     approvals = broker,
@@ -505,28 +881,28 @@ internal class DefaultAppContainer(
                     effectClassifier = effectClassifier,
                     executionOwnership = executionOwnership,
                 )
-            // The deterministic scheduler (roadmap HXA-037; doc 11 section 3): default total
-            // concurrency 2, hard cap 4 before real-device evidence. The resource gate is
-            // the constant default in this first version — low memory / background / thermal
-            // signals lower the allowance through this SAME seam in a later HXA (they can
-            // only lower it, never raise it, and never touch approvals or result order).
+            // CPU-sized admission within the existing four-worker pool; live background/memory/
+            // thermal facts reduce new admissions without changing approval or result ordering.
             val scheduler =
                 ToolScheduler(
                     clock = appClock,
                     dispatcher = dispatcher,
                     registry = toolRegistry,
+                    maxConcurrency = ToolScheduler.HARD_MAX_CONCURRENCY,
                     resourceGate = resourceGate::allowance,
                 )
             ToolPipeline(
                 toolRegistry,
-                toolImplementations,
                 dispatcher,
                 broker,
                 auditSink,
                 scheduler,
+                plugins = pluginRegistry,
                 disabledToolFilter = disabledToolFilter,
+                skills = skillRepository,
+                pluginReadiness = { session, turn -> pluginService.requestReadiness(session, turn) },
             ).also {
-                it.mcpDiscovery.register(toolImplementations)
+                it.mcpDiscovery.register(toolRegistry, executionOwnership::metadataExecutor)
             }
         }
 
@@ -550,16 +926,38 @@ internal class DefaultAppContainer(
             },
         )
 
+    override val turnEngine: com.helix.core.agent.runtime.TurnEngine by lazy {
+        com.helix.app.infrastructure.agent.createRoomTurnEngine(
+            storage = storage,
+            clock = appClock,
+            idGenerator = { idGenerator.next() },
+            beforeAdmission = {
+                check(
+                    !com.helix.app.backup.ProfileReplacement
+                        .pending(appContext),
+                ) { "RESTORE_RESTART_REQUIRED" }
+            },
+        )
+    }
+
+    override val toolEffectReviewService: com.helix.app.review.ToolEffectReviewService by lazy {
+        com.helix.app.review.ToolEffectReviewService(
+            storage = storage,
+            clock = appClock,
+            turnEngine = turnEngine,
+        )
+    }
+
     override val auditLogService: AuditLogService = AuditLogService(storage)
 
     override val mcpService: McpAppService =
         McpAppService(
             storage = McpStorageBridge(storage),
             prepareCredential = { config -> mcpOAuthCoordinator.prepareCredential(config) },
+            sourceAvailable = pluginCatalog::endpointAvailable,
             profile = { profileStore.profile },
             lanScopes = lanScopeStore::current,
             registry = toolRegistry,
-            implementations = toolImplementations,
         ).also { service ->
             toolPipeline.installMcpFactsProvider(service::dispatchFacts)
         }
@@ -582,22 +980,35 @@ internal class DefaultAppContainer(
             .McpOAuthCoordinator(storage.secrets, attemptStore, oauthClient, context.packageName)
     }
 
-    override val connectorService by lazy {
-        com.helix.app.connector
-            .ConnectorService(
-                context,
-                storage,
-                mcpService,
-                skillImportService,
-                skillRepository,
-                mcpOAuthCoordinator,
-            )
+    override val pluginService by lazy {
+        com.helix.app.plugin.PluginService(
+            context,
+            storage,
+            mcpService,
+            skillImportService,
+            skillRepository,
+            mcpOAuthCoordinator,
+            pluginCatalog,
+            nativeRegistry = pluginRegistry,
+            browserHostAvailable = browser::hostAvailable,
+            toolNames = {
+                toolRegistry
+                    .snapshot()
+                    .filter {
+                        it.descriptor.origin ==
+                            com.helix.tools.framework.ToolOrigin.BuiltInOrigin
+                    }.map { it.descriptor.name.value }
+                    .toSet()
+            },
+        )
     }
 
     override val marketplaceService by lazy {
         com.helix.app.marketplace.MarketplaceService(
-            connectorService,
+            pluginService,
             skillRepository,
+            com.helix.app.marketplace
+                .MarketplaceSourceStore(appContext.filesDir.toPath().resolve("marketplaces")),
         )
     }
 
@@ -605,7 +1016,6 @@ internal class DefaultAppContainer(
         A2aAppService(
             storage = A2aStorageBridge(storage),
             registry = toolRegistry,
-            implementations = toolImplementations,
             runner =
                 A2aTaskRunner(
                     storage = storage,
@@ -631,29 +1041,73 @@ internal class DefaultAppContainer(
             workspaceScopeId = APP_SCOPE_ID,
             sourceMetadata = featureFiles.metadataReader::metadata,
             resolveWorkspacePath = { scopePath -> resolveFileScopePath(scopePath, scopeRoots) },
+            openPreviewSource = featureFiles.sourceOpener::openStream,
         )
 
-    override val chatService: ChatService =
-        ChatService(
+    private val scheduledModelGuard =
+        com.helix.app.scheduled
+            .ScheduledModelRequestGuard()
+
+    override val scheduledAgents by lazy {
+        val ledger =
+            com.helix.core.storage.scheduled
+                .ScheduledAgentStore(appContext)
+        com.helix.app.scheduled.ScheduledAgentService(
+            ledger,
+            com.helix.app.scheduled.RuntimeScheduledAgentExecution(
+                storage,
+                providerService,
+                agentRuntime,
+                scheduledModelGuard,
+                chatService::stopScheduledTurn,
+                turnEngine,
+                toolPipeline,
+                ledger,
+            ),
+            com.helix.app.scheduled
+                .AndroidScheduledAgentWake(appContext),
+        )
+    }
+
+    private val conversation =
+        com.helix.app.composition.ConversationComposition(
+            scheduledModelGuard = scheduledModelGuard,
+            knowledgeReferences = knowledge.references,
+            knowledgeNotes = knowledge.noteService,
             storage = storage,
             providerService = providerService,
             profileStore = profileStore,
             runControlStore = runControlStore,
+            conversationLaunchStore = LineConversationLaunchStore(lineStore),
             lanScopes = lanScopeStore::current,
             clock = appClock,
             idGenerator = { idGenerator.next() },
+            turnEngine = turnEngine,
             toolPipeline = toolPipeline,
             attachmentStaging = attachmentStaging,
-            visionSessionBinder = visionImageSource::bindSession,
+            mobileScreenScope = { id ->
+                if (storage.sessions.find(id) != null) {
+                    pluginRegistry
+                        .imageScopes(
+                            id,
+                        ).filterIsInstance<com.helix.core.policy.AutomationSessionScope>()
+                        .singleOrNull()
+                } else {
+                    null
+                }
+            },
+            mobileScreenSources = mobileUseLines,
             // P1 (research doc section 8): the session workspace's project-instruction file
             // (AGENTS.md / CLAUDE.md / HELIX.md) becomes the goal prompt's PROJECT section; the
             // reader degrades to "" on any failure (no workspace / revoked scope / missing file).
-            projectInstructionsReader = { sessionId ->
+            bindSessionDirectory = sessionWorkspaces::bind,
+            memory = memory,
+            projectInstructionsReader = { directory ->
                 com.helix.app.chat
-                    .readProjectInstructionsText(storage, scopeRoots, sessionId)
+                    .readProjectInstructionsText(directory, workspaceStore::readWindow)
             },
             // HXA-069: chat user-visible texts are stable ids, localized per emit (see [resolveLocalized]).
-            strings = { resId, args -> resolveLocalized(resId, args) },
+            strings = { resId, args -> appContext.resolveLocalized(resId, args) },
             subscriptionResultRecovery = { turnId, modelCallId, localOnly ->
                 com.helix.app.provider.SubscriptionProviderModule
                     .recoverInterruptedResult(context, storage, turnId, modelCallId, localOnly)
@@ -671,30 +1125,17 @@ internal class DefaultAppContainer(
                         appClock,
                     ).reconcile(goalId)
             },
-        ).also {
-            // The broker (built above) publishes pending cards into the chat timeline.
-            approvalCardSink.sink = it::onApprovalCard
-            // HXA-066: keep the dataSync foreground service up only while a turn is actively
-            // moving data; it stops the moment the turn waits for the user (approval) or goes idle.
-            appScope.launch {
-                it.screen.collect { screen ->
-                    val turn = screen.activeTurn
-                    processEvidenceStore.checkpointTurn(turn?.id, turn?.id, turn?.state?.name)
-                }
-            }
-            appScope.launch {
-                it.foregroundTransportState.collect { state ->
-                    dataSyncController.onTurnState(state)
-                }
-            }
-        }
+        )
 
-    // The unified agent entry point (research doc section 34; HX2-01): the production turn path
-    // behind the core AgentRuntime contract.
-    // The SAME instance every in-app turn entry drives (HX2-01): the container re-exposes the
-    // runtime ChatService itself submits through, so the production entry point and the in-app
-    // producers never fork into two runtimes.
-    override val agentRuntime: AgentRuntime = chatService.agentRuntime
+    override val chatService: ChatService get() = conversation.chatService
+    override val conversationDetails get() = conversation.conversationDetails
+    override val conversationExperts get() = conversation.conversationExperts
+    override val taskDashboard get() = conversation.taskDashboard
+    override val toolExecution: com.helix.app.application.tools.ToolExecution get() = conversation.toolExecution
+    override val toolVisionConsent: ToolVisionConsent get() = conversation.toolVisionConsent
+
+    // Production, UI and background producers share the exact same runtime and Engine.
+    override val agentRuntime: AgentRuntime get() = conversation.agentRuntime
 
     override val privacyDeletionService: PrivacyDeletionService by lazy {
         PrivacyDeletionService(
@@ -706,6 +1147,10 @@ internal class DefaultAppContainer(
             a2a = a2aService,
             skills = skillRepository,
             chat = chatService,
+            cleanProviderEvidence = { after ->
+                com.helix.app.provider.SubscriptionProviderModule
+                    .cleanReplayEvidence(context, storage, after)
+            },
             cancelGoalReminder = { goalId ->
                 com.helix.app.goal.GoalReminderScheduler
                     .create(context)
@@ -714,24 +1159,81 @@ internal class DefaultAppContainer(
         )
     }
 
-    /**
-     * HXA-069: resolves a stable string-resource [resId] + already-localized [args] against the
-     * CHOSEN app language at emit time. The app-level [appContext] does not carry the chosen
-     * language (only the activity's wrapped context does), so a context is wrapped per emit from
-     * the stored choice. Emits are discrete (chat blocks/terminals/tool states, file ops), never
-     * per token — so the one-shot array spread is not a hot path.
-     */
-    @Suppress("SpreadOperator") // discrete string resolve; getString's vararg API has no array overload
-    private fun resolveLocalized(resId: Int, args: Array<out Any>): String {
-        val base = appContext
-        return AppLanguageStore
-            .wrapForLocale(
-                base,
-                AppLanguageStore.localeListFor(AppLanguageStore.stored(base)),
-            ).getString(resId, *args)
+    private val started =
+        java.util.concurrent.atomic
+            .AtomicBoolean(false)
+
+    /** Application-owned observers start once, after the complete graph has been constructed. */
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        val chat = chatService
+        approvalCardSink.sink = { approvalId, request ->
+            val (descriptor, task) = toolExecution.onApprovalCard(approvalId, request)
+            pluginRegistry.presentApproval(descriptor, task)
+        }
+        appScope.launch {
+            chat.screen.collect { screen ->
+                val turn = screen.activeTurn
+                processEvidenceStore.checkpointTurn(turn?.id, turn?.id, turn?.state?.name)
+            }
+        }
+        appScope.launch {
+            chat.foregroundTransportState.collect { state -> dataSyncController.onTurnState(state) }
+        }
+        conversation.start()
+        appScope.launch {
+            account.identityState.collect {
+                providerService.refresh()
+            }
+        }
+        appScope.launch(Dispatchers.IO) { pluginService.cleanupRetired() }
+        appScope.launch(Dispatchers.IO) {
+            runCatching { ProotToolModule.observeForegroundExecution(storage) }
+                .onFailure { android.util.Log.e("ProotRecovery", "Original execution remains unconfirmed") }
+        }
+        nativeRecovery.observe()
+        com.helix.app.provider
+            .startSubscriptionAcknowledgementRecovery(appContext, appScope)
     }
 
     private companion object {
         const val PREFS_NAME = "helix-ui"
     }
+}
+
+private fun productionProviderFactory(
+    context: Context,
+    account: com.helix.app.account.AccountSession,
+    credentials: com.helix.provider.api.CredentialLookup,
+    localModels: com.helix.app.localmodel.LocalModelService,
+    debugCustomApis: com.helix.app.provider.DebugCustomApiStore,
+    images: () -> com.helix.app.provider.VisionImageSource,
+) = ProviderFactory(
+    credentials,
+    ProviderFactory.defaultWire(),
+    images,
+    debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0,
+    customApiForDebug = debugCustomApis::enabled,
+    builtInWire =
+        com.helix.app.account
+            .BuiltInAccountWire(account),
+) { config ->
+    localModels.provider(config) ?: SubscriptionProviderModule.create(context, config, images)
+}
+
+/**
+ * HXA-069: resolves a stable string-resource [resId] + already-localized [args] against the
+ * CHOSEN app language at emit time. The app-level [appContext] does not carry the chosen
+ * language (only the activity's wrapped context does), so a context is wrapped per emit from
+ * the stored choice. Emits are discrete (chat blocks/terminals/tool states, file ops), never
+ * per token — so the one-shot array spread is not a hot path.
+ */
+@Suppress("SpreadOperator") // discrete string resolve; getString's vararg API has no array overload
+private fun Context.resolveLocalized(resId: Int, args: Array<out Any>): String {
+    val base = this
+    return AppLanguageStore
+        .wrapForLocale(
+            base,
+            AppLanguageStore.localeListFor(AppLanguageStore.stored(base)),
+        ).getString(resId, *args)
 }

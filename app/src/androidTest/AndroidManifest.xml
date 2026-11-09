@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <activity android:name="com.helix.app.test.KnowledgeSenderActivity" android:exported="true" />
+        <provider android:name="com.helix.app.test.KnowledgeFixtureProvider"
+            android:authorities="${applicationId}.knowledgefixture" android:exported="false"
+            android:grantUriPermissions="true" />
+        <activity android:name="com.helix.app.test.ShareReceiptActivity" android:exported="true" />
         <!-- HXA-058: the document fixtures for the file-manager import/export device tests.
              exported=true is REQUIRED and safe here: the app module's instrumentation runs in
              the APP process (com.helix.agent), while this provider belongs to the TEST package

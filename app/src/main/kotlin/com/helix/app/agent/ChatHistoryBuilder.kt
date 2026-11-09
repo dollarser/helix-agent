@@ -6,6 +6,7 @@ import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolName
+import com.helix.core.workspace.FileScopePath
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,7 +24,10 @@ import kotlinx.serialization.json.JsonPrimitive
  * - [KIND_TOOL_CALLS] (ASSISTANT): the model's tool-call step, persisted as a JSON
  *   array `[{"id","name","arguments"}]` where `arguments` is the model's raw
  *   argument JSON object string; mapped back to an assistant [ModelMessage] with
- *   [ModelMessage.toolCalls] in the ORIGINAL call sequence;
+ *   [ModelMessage.toolCalls] in the ORIGINAL call sequence. The first element may
+ *   carry assistantText from that same response; it is message text, never arguments;
+ * - [KIND_TOOL_PROGRESS]: a display copy of that response text, excluded from model
+ *   history because the canonical tool step already carries it;
  * - [KIND_TOOL_RESULT] (TOOL): one row per tool call, persisted as a JSON object
  *   `{"id","tool","status","summary"}`; mapped to a TOOL [ModelMessage] keyed by
  *   the call id (the vendor protocols key results by the call id — doc 02 5.3).
@@ -43,6 +47,9 @@ import kotlinx.serialization.json.JsonPrimitive
 object ChatHistoryBuilder {
     /** Plain text message (user or assistant). */
     const val KIND_TEXT = "TEXT"
+
+    /** Display copy of text already carried by the same response's canonical tool step. */
+    const val KIND_TOOL_PROGRESS = "TOOL_PROGRESS"
 
     /** An assistant step whose content is exactly its tool calls (JSON array). */
     const val KIND_TOOL_CALLS = "TOOL_CALLS"
@@ -70,21 +77,68 @@ object ChatHistoryBuilder {
      * The chat service uses this for model-bound request building (a corrupted
      * model-visible row must fail the turn closed, never truncate the context).
      */
-    fun toModelMessagesStrict(rows: List<PersistedRow>): List<ModelMessage> =
-        toModelMessagesInternal(rows, strict = true)
+    fun toModelMessagesStrict(
+        rows: List<PersistedRow>,
+        directory: FileScopePath? = null,
+        controlTurnId: String? = rows.lastOrNull { it.turnId != null }?.turnId,
+    ): List<ModelMessage> =
+        toModelMessagesInternal(rows, strict = true, directory = directory, controlTurnId = controlTurnId)
 
     private fun toModelMessagesInternal(
         rows: List<PersistedRow>,
         strict: Boolean,
+        directory: FileScopePath? = null,
+        controlTurnId: String? = rows.lastOrNull { it.turnId != null }?.turnId,
     ): List<ModelMessage> =
         rows.mapNotNull { row ->
             when (row.kind) {
-                ContextCompaction.KIND -> null
-                KIND_TOOL_CALLS -> assistantToolCallMessage(row, strict)
-                KIND_TOOL_RESULT -> toolResultMessage(row, strict)
-                else -> textMessage(row)
+                ContextCompaction.KIND -> {
+                    null
+                }
+
+                KIND_TOOL_PROGRESS -> {
+                    require(!strict || row.role == ModelRole.ASSISTANT.name) { "tool progress must be assistant text" }
+                    null
+                }
+
+                KIND_TOOL_CALLS -> {
+                    assistantToolCallMessage(row, strict, directory)
+                }
+
+                KIND_TOOL_RESULT -> {
+                    toolResultMessage(row, strict, directory)
+                }
+
+                "user_question", "user_question_dismissed", "user_question_history" -> {
+                    null
+                }
+
+                "loop_exhausted" -> {
+                    if (currentControlNotice(row, controlTurnId)) {
+                        ModelMessage(ModelRole.SYSTEM, ToolLoopPrompts.EXHAUSTED)
+                    } else {
+                        null
+                    }
+                }
+
+                "loop_warning" -> {
+                    if (currentControlNotice(row, controlTurnId)) {
+                        ModelMessage(ModelRole.SYSTEM, ToolLoopPrompts.WARNING)
+                    } else {
+                        null
+                    }
+                }
+
+                else -> {
+                    textMessage(row)
+                }
             }
         }
+
+    private fun currentControlNotice(
+        row: PersistedRow,
+        controlTurnId: String?,
+    ): Boolean = row.role == ModelRole.SYSTEM.name && row.turnId == controlTurnId
 
     private fun textMessage(row: PersistedRow): ModelMessage? {
         val text = row.content?.takeIf { it.isNotBlank() } ?: return null
@@ -103,9 +157,10 @@ object ChatHistoryBuilder {
     private fun assistantToolCallMessage(
         row: PersistedRow,
         strict: Boolean,
+        directory: FileScopePath?,
     ): ModelMessage? {
         if (row.role != ModelRole.ASSISTANT.name) return null
-        return row.content?.let { content -> parseToolCallsStep(content, strict) } ?: null
+        return row.content?.let { content -> parseToolCallsStep(content, strict, directory) }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -114,15 +169,20 @@ object ChatHistoryBuilder {
     private fun parseToolCallsStep(
         content: String,
         strict: Boolean,
+        directory: FileScopePath?,
     ): ModelMessage? =
         try {
             val parsed = Json.parseToJsonElement(content)
             val array = parsed as? JsonArray ?: failStrict("a tool-call step row must be an array")
-            val calls = array.map { parseToolCallElement(it) }
+            val calls =
+                array.map {
+                    val call = parseToolCallElement(it)
+                    call.copy(argumentsJson = FileHistoryPaths.project(call.name.value, call.argumentsJson, directory))
+                }
             require(calls.isNotEmpty()) { "a tool-call step must carry at least one call" }
             ModelMessage(
                 role = ModelRole.ASSISTANT,
-                text = "",
+                text = AssistantToolResponseContent.text(array),
                 toolCalls = calls,
             )
         } catch (e: IllegalArgumentException) {
@@ -152,20 +212,27 @@ object ChatHistoryBuilder {
     fun rowsForTurn(
         rows: List<PersistedRow>,
         retryTurnId: String?,
+        continuationTurnId: String? = null,
     ): List<PersistedRow> {
         if (retryTurnId == null) return rows
         val rest = rows.filter { it.turnId != retryTurnId }
         val retried = rows.firstOrNull { it.turnId == retryTurnId && it.role == ModelRole.USER.name }
-        return if (retried == null) rest else rest + retried
+        return if (retried == null) {
+            rest
+        } else {
+            val continuation = continuationTurnId?.let { id -> rest.indexOfFirst { it.turnId == id } } ?: -1
+            if (continuation >= 0) rest.take(continuation) + retried + rest.drop(continuation) else rest + retried
+        }
     }
 
     /** Parses the persisted `{"id","tool","status","summary"}` object into a TOOL message. */
     private fun toolResultMessage(
         row: PersistedRow,
         strict: Boolean,
+        directory: FileScopePath?,
     ): ModelMessage? {
         if (row.role != ModelRole.TOOL.name) return null
-        return row.content?.let { content -> parseToolResult(content, strict) } ?: null
+        return row.content?.let { content -> parseToolResult(content, strict, directory) }
     }
 }
 
@@ -175,8 +242,7 @@ private fun parseToolCallElement(element: JsonElement): AssistantToolCall {
     return AssistantToolCall(
         ToolCallId(obj.requiredField("id")),
         ToolName(obj.requiredField("name")),
-        // Match dispatch normalization for no-argument calls, including legacy rows.
-        // Keep the call/result pair and its denial; never replay or erase the outcome.
+        // Match dispatch normalization for no-argument calls from current provider adapters.
         obj.requiredField("arguments").ifBlank { "{}" },
     )
 }
@@ -198,17 +264,20 @@ private fun failStrict(
 private fun parseToolResult(
     content: String,
     strict: Boolean,
+    directory: FileScopePath?,
 ): ModelMessage? =
     try {
         val parsed = Json.parseToJsonElement(content)
         val obj = parsed as? JsonObject ?: failStrict("a tool-result row must be an object")
         val id = obj.requiredField("id")
         val tool = obj.requiredField("tool")
-        val status = (obj["status"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "UNKNOWN"
-        val summary = (obj["summary"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-        // The persisted envelope carries the settled outcome. New successful rows retain
-        // the Dispatcher-bounded payload; legacy rows may contain only the short preview.
-        val text = "[$status] $summary".trim()
+        val status = obj.requiredField("status")
+        val original = obj.requiredField("summary")
+        val summary =
+            if (status == "SUCCEEDED") FileHistoryPaths.project(tool, original, directory, result = true) else original
+        // The persisted envelope carries the settled outcome and the Dispatcher-bounded summary.
+        val delivery = JsonObject(obj.filterKeys { it in TOOL_DELIVERY_FIELDS })
+        val text = ("[$status] $summary" + if (delivery.isEmpty()) "" else "\nDelivery facts: $delivery").trim()
         require(text.isNotBlank()) { "a tool result row needs a status or summary" }
         ModelMessage(
             role = ModelRole.TOOL,
@@ -224,3 +293,15 @@ private fun parseToolResult(
         if (strict) failStrict("malformed tool-result row", e)
         null
     }
+
+// Keep platform delivery facts in the actual model message, not just the persisted UI envelope.
+private val TOOL_DELIVERY_FIELDS =
+    setOf(
+        "callRef",
+        "logRef",
+        "logReadTool",
+        "sideEffectFree",
+        "requiresReview",
+        "executorPayloadTruncated",
+        "executorOutputHash",
+    )

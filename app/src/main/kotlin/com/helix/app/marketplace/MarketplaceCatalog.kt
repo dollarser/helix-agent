@@ -46,7 +46,7 @@ object MarketplaceCatalog {
                       "name": "github-connector",
                       "mcpServers": {
                         "github": {
-                          "url": "https://mcp.github.com/mcp",
+                          "url": "https://api.githubcopilot.com/mcp/",
                           "headers": {
                             "Authorization": "Bearer placeholder"
                           }
@@ -62,7 +62,7 @@ object MarketplaceCatalog {
                 summaryRes = R.string.marketplace_item_linear_summary,
                 descriptionRes = R.string.marketplace_item_linear_desc,
                 author = "Linear / MCP",
-                authRequirement = MarketplaceAuthRequirement.API_KEY,
+                authRequirement = MarketplaceAuthRequirement.OAUTH,
                 authHintRes = R.string.marketplace_item_linear_auth_hint,
                 tags = listOf("linear", "issues", "tasks", "management"),
                 targetConnectorName = "linear-connector",
@@ -82,22 +82,24 @@ object MarketplaceCatalog {
                     """.trimIndent(),
             ),
             MarketplaceItem(
-                id = "web-research",
-                nameRes = R.string.marketplace_item_web_research_name,
-                type = MarketplaceItemType.MCP,
-                summaryRes = R.string.marketplace_item_web_research_summary,
-                descriptionRes = R.string.marketplace_item_web_research_desc,
-                author = "Helix Community",
-                authRequirement = MarketplaceAuthRequirement.NONE,
-                tags = listOf("web", "fetch", "search", "http"),
-                targetConnectorName = "web-fetch-connector",
+                id = "notion-workspace",
+                nameRes = R.string.marketplace_item_notion_name,
+                type = MarketplaceItemType.CONNECTOR,
+                summaryRes = R.string.marketplace_item_notion_summary,
+                descriptionRes = R.string.marketplace_item_notion_desc,
+                author = "Notion",
+                authRequirement = MarketplaceAuthRequirement.OAUTH,
+                authHintRes = R.string.marketplace_item_notion_auth_hint,
+                tags = listOf("notion", "notes", "pages", "oauth", "mcp"),
+                targetConnectorName = "notion-connector",
                 payload =
                     """
                     {
-                      "name": "web-fetch-connector",
+                      "name": "notion-connector",
                       "mcpServers": {
-                        "web-fetch": {
-                          "url": "https://mcp.fetch.helix.local/mcp"
+                        "notion": {
+                          "url": "https://mcp.notion.com/mcp",
+                          "headers": {"Authorization": "Bearer placeholder"}
                         }
                       }
                     }
@@ -168,7 +170,7 @@ object MarketplaceCatalog {
                 summaryRes = R.string.marketplace_item_gitlab_summary,
                 descriptionRes = R.string.marketplace_item_gitlab_desc,
                 author = "GitLab / MCP",
-                authRequirement = MarketplaceAuthRequirement.BEARER_TOKEN,
+                authRequirement = MarketplaceAuthRequirement.OAUTH,
                 authHintRes = R.string.marketplace_item_gitlab_auth_hint,
                 tags = listOf("gitlab", "git", "issues", "code", "mcp"),
                 targetConnectorName = "gitlab-connector",

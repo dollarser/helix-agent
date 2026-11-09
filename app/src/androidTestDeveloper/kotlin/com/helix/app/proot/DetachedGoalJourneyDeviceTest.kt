@@ -46,9 +46,9 @@ class DetachedGoalJourneyDeviceTest {
                     )
                     f.originalResult()
                     val job = DetachedJobDashboard.read(f.storage).single { it.sessionId == f.session }
-                    f.container.chatService.performBackgroundJobAction(job, BackgroundJobAction.COLLECT)
+                    f.container.taskDashboard.performBackgroundJobAction(job, BackgroundJobAction.COLLECT)
                     compose.waitUntil(30_000) {
-                        val action = f.container.chatService.backgroundJobAction.value
+                        val action = f.container.taskDashboard.jobActionState.value
                         action?.callId == job.callId && !action.busy
                     }
                     assertManualSettlement(f, run.id)
@@ -62,7 +62,7 @@ class DetachedGoalJourneyDeviceTest {
         f: DetachedGoalFixture,
         runId: String,
     ) {
-        val action = f.container.chatService.backgroundJobAction.value
+        val action = f.container.taskDashboard.jobActionState.value
         assertEquals(BackgroundJobActionOutcome.SETTLED, action?.outcome)
         assertEquals(
             "PAUSED",
@@ -94,7 +94,7 @@ class DetachedGoalJourneyDeviceTest {
                 .size,
         )
         assertEquals(
-            2,
+            3,
             f.storage.toolCalls
                 .listByTurn(f.turn)
                 .size,
@@ -139,7 +139,7 @@ class DetachedGoalJourneyDeviceTest {
                     assertTrue(requireNotNull(lease.chargedMillis) in 1..60_000)
                     assertEquals("goal-result", f.output.readText())
                     val calls = f.storage.toolCalls.listByTurn(f.turn)
-                    assertEquals(4, calls.size)
+                    assertEquals(6, calls.size)
                     val reports = calls.filter { it.name == "goal.report" }.map { it.state }
                     assertEquals(listOf("FAILED", "COMPLETED"), reports)
                     assertTrue(calls.filter { it.name != "goal.report" }.all { it.state == "COMPLETED" })

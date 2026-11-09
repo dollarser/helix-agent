@@ -2,13 +2,13 @@ package com.helix.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,8 +34,10 @@ import com.helix.app.R
 import com.helix.app.approval.ApprovalUiMapper
 import com.helix.app.approval.AuditLogFilter
 import com.helix.app.audit.AuditLogService
-import com.helix.app.chat.SessionRowUi
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.ToolOperationClass
+import com.helix.feature.conversation.presentation.SessionRowUi
+import com.helix.ui.shared.indicatedVerticalScroll
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * The audit log page (roadmap HXA-036; doc 01 section 7): tool-dispatch audit records
@@ -42,49 +45,70 @@ import com.helix.core.model.RiskLevel
  *
  * The page renders [com.helix.app.audit.AuditLogService] output — already parsed through
  * the payload allowlist into [com.helix.app.approval.DispatchAuditRecord] (no bodies
- * exist in the type to render). Filters narrow the newest bounded page in memory; the
- * service never loads the whole table (security doc section 10).
+ * exist in the type to render). Bounded batches can continue through all history;
+ * the service never loads the whole table at once.
  */
 @Composable
-@Suppress("FunctionName")
+@Suppress("FunctionName", "LongMethod") // One declarative filter form with a single scoped request.
 fun AuditScreen(
     service: AuditLogService,
     sessions: List<SessionRowUi>,
+    diagnostics: com.helix.app.diagnostics.DiagnosticReportService? = null,
+    onReadiness: (() -> Unit)? = null,
+    onCapabilities: (() -> Unit)? = null,
+    onOpenCommand: (String, String) -> Unit = { _, _ -> },
 ) {
-    var sessionId by remember { mutableStateOf<String?>(null) }
-    var toolName by remember { mutableStateOf<String?>(null) }
-    var risk by remember { mutableStateOf<RiskLevel?>(null) }
-    var fromDay by remember { mutableStateOf("") }
-    var toDay by remember { mutableStateOf("") }
+    var outputSearch by remember { mutableStateOf(false) }
+    if (outputSearch) CommandOutputSearchDialog(service, onOpenCommand) { outputSearch = false }
+    var sessionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var toolName by rememberSaveable { mutableStateOf<String?>(null) }
+    var operationClass by rememberSaveable { mutableStateOf<ToolOperationClass?>(null) }
+    var fromDay by rememberSaveable { mutableStateOf("") }
+    var toDay by rememberSaveable { mutableStateOf("") }
+    var keyword by rememberSaveable { mutableStateOf("") }
 
     val filter =
-        remember(sessionId, toolName, risk, fromDay, toDay) {
-            AuditLogFilter.fromUi(sessionId, toolName, risk, fromDay, toDay)
+        remember(sessionId, toolName, operationClass, fromDay, toDay, keyword) {
+            AuditLogFilter.fromUi(sessionId, toolName, operationClass, fromDay, toDay, keyword)
         }
     // Pushes the filter to the service: it reloads the bounded page off the main thread
     // and republishes the StateFlows below (Room reads in composition crash).
     LaunchedEffect(filter) { service.setFilter(filter) }
     val records by service.records.collectAsStateWithLifecycle()
     val tools by service.toolNames.collectAsStateWithLifecycle()
+    val history by service.history.collectAsStateWithLifecycle()
 
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .indicatedVerticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .testTag("screen-audit"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        TroubleshootingSection(diagnostics, onReadiness, onCapabilities)
+        OutlinedButton({ outputSearch = true }, Modifier.testTag("command-output-search")) {
+            Text(stringResource(R.string.command_output_search))
+        }
         AuditLogHeader()
-        AuditSessionToolRiskFilters(
+        OutlinedTextField(
+            keyword,
+            { keyword = it.take(256) },
+            label = { Text(stringResource(R.string.audit_search_label)) },
+            placeholder = { Text(stringResource(R.string.audit_search_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("audit-history-keyword"),
+        )
+        AuditSessionToolOperationFilters(
             sessions,
             tools,
             sessionId,
             onSession = { sessionId = it },
             toolName,
             onTool = { toolName = it },
-            risk,
-            onRisk = { risk = it },
+            operationClass,
+            onOperation = { operationClass = it },
         )
         AuditDateFilters(
             fromDay = fromDay,
@@ -96,41 +120,70 @@ fun AuditScreen(
             onClear = {
                 sessionId = null
                 toolName = null
-                risk = null
+                operationClass = null
                 fromDay = ""
                 toDay = ""
+                keyword = ""
             },
         )
 
-        // The filters apply to the loaded newest [AuditLogService.PAGE_LIMIT] rows only
-        // (the documented bounded-page tradeoff; older records are never loaded here).
-        Text(
-            auditCountText(records.size),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        AuditHistoryControls(history, service)
 
-        Column(modifier = Modifier.testTag("audit-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            records.forEach { record ->
-                AuditRow(record)
-            }
-        }
+        AuditRecords(records)
     }
 }
 
-/** The page count with the bounded-page caveat: "no records" must not read as "the whole
- * audit history is empty" — the filters act on the loaded newest page only. */
 @Composable
-private fun auditCountText(size: Int): String =
-    if (size == 0) {
-        stringResource(R.string.audit_count_empty, AuditLogService.PAGE_LIMIT)
-    } else {
-        stringResource(R.string.audit_count_total, size, AuditLogService.PAGE_LIMIT)
+@Suppress("FunctionName")
+private fun AuditRecords(records: List<com.helix.app.approval.DispatchAuditRecord>) {
+    Column(modifier = Modifier.testTag("audit-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        records.forEach { record -> AuditRow(record) }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun AuditHistoryControls(
+    status: com.helix.app.audit.AuditHistoryStatus,
+    service: AuditLogService,
+) {
+    when {
+        status.loading -> {
+            Text(stringResource(R.string.audit_search_loading))
+        }
+
+        status.failed -> {
+            Text(stringResource(R.string.audit_search_failed))
+        }
+
+        else -> {
+            Text(stringResource(R.string.audit_search_progress, status.page.records.size, status.page.scanned))
+            Text(
+                stringResource(
+                    if (status.page.exhausted) R.string.audit_search_end else R.string.audit_search_remaining,
+                ),
+            )
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(
+            service::nextPage,
+            enabled = !status.loading && !status.failed && status.page.next != null,
+            modifier = Modifier.testTag("audit-history-next"),
+        ) { Text(stringResource(R.string.audit_search_more)) }
+        TextButton(
+            service::retry,
+            enabled = !status.loading,
+            modifier = Modifier.testTag("audit-history-restart"),
+        ) { Text(stringResource(R.string.audit_search_restart)) }
+    }
+}
 
 /** The page title + the redaction note (what this page may and may not show). */
 @Composable
 @Suppress("FunctionName")
 private fun AuditLogHeader() {
+    Text(stringResource(R.string.settings_operation_records), style = MaterialTheme.typography.titleMedium)
     Text(
         stringResource(R.string.audit_redaction_note),
         style = MaterialTheme.typography.bodyMedium,
@@ -150,15 +203,15 @@ private fun AuditClearFiltersButton(onClear: () -> Unit) {
 /** The 会话 / 工具 / 风险 pickers (roadmap HXA-036: the page filters by 会话、工具、风险、日期). */
 @Composable
 @Suppress("FunctionName", "LongParameterList") // one value+setter pair per pickable filter
-private fun AuditSessionToolRiskFilters(
+private fun AuditSessionToolOperationFilters(
     sessions: List<SessionRowUi>,
     tools: List<String>,
     sessionId: String?,
     onSession: (String?) -> Unit,
     toolName: String?,
     onTool: (String?) -> Unit,
-    risk: RiskLevel?,
-    onRisk: (RiskLevel?) -> Unit,
+    operationClass: ToolOperationClass?,
+    onOperation: (ToolOperationClass?) -> Unit,
 ) {
     SettingsActions {
         FilterSelect(
@@ -178,15 +231,15 @@ private fun AuditSessionToolRiskFilters(
             onSelect = onTool,
         )
         FilterSelect(
-            tag = "audit-filter-risk",
-            label = stringResource(R.string.approval_risk),
-            placeholder = stringResource(R.string.audit_all_risks),
+            tag = "audit-filter-operationClass",
+            label = stringResource(ConversationR.string.approval_operation),
+            placeholder = stringResource(R.string.audit_all_operations),
             options =
-                RiskLevel.entries.map {
-                    it.name to stringResource(ApprovalUiMapper.riskLabel(it))
+                ToolOperationClass.entries.map {
+                    it.name to stringResource(ApprovalUiMapper.operationLabel(it))
                 },
-            selected = risk?.name,
-            onSelect = { onRisk(it?.let { name -> RiskLevel.valueOf(name) }) },
+            selected = operationClass?.name,
+            onSelect = { onOperation(it?.let { name -> ToolOperationClass.valueOf(name) }) },
         )
     }
 }
@@ -302,8 +355,8 @@ private fun auditLines(record: com.helix.app.approval.DispatchAuditRecord): List
     val code =
         record.code?.let { stringResource(ApprovalUiMapper.codeLabel(it)) }
             ?: stringResource(R.string.audit_unknown_code)
-    val risk =
-        record.risk?.let { stringResource(ApprovalUiMapper.riskLabel(it)) }
+    val operationClass =
+        record.operationClass?.let { stringResource(ApprovalUiMapper.operationLabel(it)) }
             ?: stringResource(R.string.audit_unknown)
     val source =
         record.decisionSource?.let { stringResource(ApprovalUiMapper.sourceLabel(it)) }
@@ -315,7 +368,7 @@ private fun auditLines(record: com.helix.app.approval.DispatchAuditRecord): List
                 code,
                 record.toolName ?: "?",
                 record.toolVersion ?: "?",
-                risk,
+                operationClass,
             ),
         )
         add(

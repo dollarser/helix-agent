@@ -19,7 +19,6 @@ import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.TurnState
 import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -42,12 +41,12 @@ class ProductFileJourneyDeviceTest {
         )
 
     @Test
-    fun workspacePresetCompletesTheSameFileTaskWithoutApprovalCards() =
-        journey(SessionPermissionMode.WORKSPACE, "workspacePresetCompletesTheSameFileTaskWithoutApprovalCards")
+    fun workspaceTrustedCompletesTheSameFileTaskWithoutApprovalCards() =
+        journey(SessionPermissionMode.WORKSPACE_TRUSTED, "workspaceTrustedCompletesTheSameFileTaskWithoutApprovalCards")
 
     @Test
-    fun readOnlyPresetApprovesTheMutationOnceThenOpensItsArtifact() =
-        journey(SessionPermissionMode.READ_ONLY, "readOnlyPresetApprovesTheMutationOnceThenOpensItsArtifact")
+    fun approvalRequiredApprovesTheMutationOnceThenOpensItsArtifact() =
+        journey(SessionPermissionMode.APPROVAL_REQUIRED, "approvalRequiredApprovesTheMutationOnceThenOpensItsArtifact")
 
     @Test
     fun customWorkspaceCopyCompletesTheFileTaskWithoutApprovalCards() =
@@ -61,18 +60,23 @@ class ProductFileJourneyDeviceTest {
             val chat = container.chatService
             val previous = chat.runControl.value
             val relative = "output/product-${UUID.randomUUID()}.txt"
-            val file = File(compose.activity.filesDir, "workspaces/app/$relative")
-            check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
-            file.writeText("source material\n")
             ScriptedTaskModelServer().use { server ->
                 server.start()
                 val provider = createProvider(container, server.port)
                 val session = chat.createSession("Product file journey", provider, ScriptedTaskModelServer.MODEL_ID)
+                val binding = requireNotNull(container.storage.workspaces.binding(session))
+                val file =
+                    container.storage.workspaces
+                        .managedDirectory(binding.workspaceId)
+                        .resolve(relative)
+                        .toFile()
+                check(file.parentFile!!.isDirectory || file.parentFile!!.mkdirs())
+                file.writeText("source material\n")
                 try {
                     val config =
                         if (mode == SessionPermissionMode.CUSTOM) {
                             SessionPermissionConfig.custom(
-                                SessionPermissionConfig.copyPreset(SessionPermissionMode.WORKSPACE),
+                                SessionPermissionConfig.copyPreset(SessionPermissionMode.WORKSPACE_TRUSTED),
                             )
                         } else {
                             SessionPermissionConfig.of(mode)
@@ -86,7 +90,13 @@ class ProductFileJourneyDeviceTest {
                     chat.openSession(session)
                     chat.setMode(AgentMode.ACT)
                     chat.setChatToolsEnabled(true)
-                    val path = "scope:app:$relative"
+                    compose.waitUntil(10_000) {
+                        chat.screen.value.openSessionId == session &&
+                            container.storage.sessionRunControls.forSession(session)?.let {
+                                it.mode == AgentMode.ACT && it.chatToolsEnabled
+                            } == true
+                    }
+                    val path = "scope:${binding.workspaceId}:$relative"
                     server.arm(
                         listOf(
                             ScriptedTaskModelServer.Step("read") { JSONObject().put("path", path).toString() },
@@ -111,7 +121,7 @@ class ProductFileJourneyDeviceTest {
                     steps++
                     compose.onNodeWithTag("chat-send").performClick()
                     steps++
-                    if (mode == SessionPermissionMode.READ_ONLY) {
+                    if (mode == SessionPermissionMode.APPROVAL_REQUIRED) {
                         compose.waitUntil(30000) {
                             container.storage.turns
                                 .listBySession(session)
@@ -154,7 +164,7 @@ class ProductFileJourneyDeviceTest {
                     val approvals = calls.count { container.storage.approvals.byToolCall(it.id) != null }
                     assertEquals(
                         "Unexpected repeated or missing approval card",
-                        if (mode == SessionPermissionMode.READ_ONLY) 1 else 0,
+                        if (mode == SessionPermissionMode.APPROVAL_REQUIRED) 1 else 0,
                         approvals,
                     )
                     assertEquals("source material\nreviewed result\n", file.readText())
@@ -169,12 +179,8 @@ class ProductFileJourneyDeviceTest {
                         container.storage.artifacts
                             .listByTurn(turn.id)
                             .single { it.relativePath == path }
-                    compose.onNodeWithTag("open-navigation").performClick()
-                    steps++
-                    compose.waitForIdle()
-                    compose.onNodeWithTag("navigation-artifacts").performClick()
-                    steps++
-                    compose.waitForIdle()
+                    compose.navigateTo("artifacts")
+                    steps += 2
                     compose.waitUntil(10000) {
                         compose.onAllNodesWithTag("artifact-file-row-${artifact.id}").fetchSemanticsNodes().isNotEmpty()
                     }
@@ -212,8 +218,15 @@ class ProductFileJourneyDeviceTest {
                             ).toString(),
                     )
                 } finally {
-                    chat.stop()
+                    container.storage.turns
+                        .listBySession(session)
+                        .forEach { chat.stopTurn(it.id) }
                     compose.waitUntil(10000) { !chat.screen.value.isSending }
+                    compose.waitUntil(10000) {
+                        container.storage.turns
+                            .listBySession(session)
+                            .all { TurnState.valueOf(it.state).isTerminal }
+                    }
                     chat.closeSession()
                     chat.setMode(previous.mode)
                     chat.setChatToolsEnabled(previous.chatToolsEnabled)
@@ -239,11 +252,8 @@ class ProductFileJourneyDeviceTest {
                     ScriptedTaskModelServer.MODEL_ID,
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         assertTrue(container.providerService.runConnectionTest(id) is ProbeOutcome.Ok)
         return id

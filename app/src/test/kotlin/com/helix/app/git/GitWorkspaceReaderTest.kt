@@ -18,6 +18,14 @@ import java.io.File
 class GitWorkspaceReaderTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test
+    fun `corrupt repository returns failure without exposing exception details`() {
+        val root = tmp.newFolder("private-repository")
+        initRepo(root).close()
+        File(root, ".git/index").writeBytes(byteArrayOf(1, 2, 3, 4))
+        assertEquals(GitWorkspaceResult.Error, GitWorkspaceReader(root).readStatus())
+    }
+
     /** Init a repo at [dir] with an initial commit of a.txt ("one") and b.txt ("B"). */
     private fun initRepo(dir: File): Git {
         val git = Git.init().setDirectory(dir).call()
@@ -162,12 +170,12 @@ class GitWorkspaceReaderTest {
     }
 
     @Test
-    fun `diffFor falls back to the staged diff when the worktree is clean`() {
+    fun `diffFor explicitly reads the staged area when the worktree is clean`() {
         val root = tmp.newFolder("ws")
         val git = initRepo(root)
         File(root, "a.txt").writeText("one\nstaged-line\n")
         git.add().addFilepattern("a.txt").call()
-        val diff = GitWorkspaceReader(root).diffFor("a.txt")
+        val diff = GitWorkspaceReader(root).diffFor("a.txt", GitChangeArea.STAGED)
         assertTrue(diff.contains("+staged-line"))
     }
 

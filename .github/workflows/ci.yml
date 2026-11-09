@@ -10,6 +10,7 @@ on:
         default: full
         required: true
   pull_request:
+    branches: [main]
   push:
     branches: [main]
 
@@ -18,8 +19,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'routine' }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   source:
@@ -50,18 +51,11 @@ jobs:
         run: ./scripts/ci-run-gate.sh --source
       - name: Check change-range whitespace
         env:
+          CI_BASE: ${{ steps.plan.outputs.base }}
           PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          if [ -n "$GITHUB_BASE_REF" ]; then
-            base="$(git merge-base "origin/$GITHUB_BASE_REF" HEAD)"
-          elif [ -n "$PUSH_BEFORE" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
-            base="$PUSH_BEFORE"
-          else
-            base="$(git hash-object -t tree /dev/null)"
-          fi
-          git diff --check "$base" HEAD
+        run: python3 scripts/ci/plan.py --check-whitespace
       - name: Save source diagnostics
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ci-source-${{ github.sha }}
@@ -101,7 +95,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libarchive-tools
-          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
       - name: Build and verify locked runtime assets
         env:
           HELIX_RUNTIME_DOWNLOAD_CACHE: ${{ runner.temp }}/helix-runtime-downloads
@@ -118,6 +112,7 @@ jobs:
         with:
           name: locked-runtime-inputs
           retention-days: 1
+          compression-level: 0
           if-no-files-found: error
           path: |
             runtime/proot-app/src/main/assets/runtime/proot
@@ -126,12 +121,8 @@ jobs:
   android:
     needs: [source, runtime-assets]
     if: needs.source.outputs.scope != 'source'
-    runs-on: macos-15
-    # Overlap analysis and packaging within the selected verification scope.
-    strategy:
-      fail-fast: false
-      matrix:
-        gate: [analysis, tests-build]
+    runs-on: ubuntu-24.04
+    # One workspace shares configuration, compiled outputs and Gradle task caches.
     timeout-minutes: 60
 
     steps:
@@ -158,17 +149,16 @@ jobs:
         # cmdline-tools;latest keeps `cmdline-tools/latest/bin/apkanalyzer` available for
         # verify-variant-boundaries.sh on a cold runner.
         run: |
-          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" \
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" \
             "cmdline-tools;latest" "ndk;28.2.13676358" "cmake;3.31.6"
           "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version
           test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
 
       - name: Install repository validation tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           if ! command -v rg >/dev/null 2>&1; then
-            brew install ripgrep
+            sudo apt-get update
+            sudo apt-get install --yes ripgrep
           fi
           rg --version
 
@@ -178,67 +168,83 @@ jobs:
           name: locked-runtime-inputs
           path: runtime/proot-app/src/main/assets/runtime
 
-      - name: Verify runtime inputs before building APKs
-        run: ./gradlew :app:verifyDeveloperRuntimeAssets
-
-      - name: Run ${{ matrix.gate }} gate
+      - name: Restore prepared speech inputs
+        id: speech
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: speech-${{ runner.os }}-${{ runner.arch }}-ndk28.2.13676358-cmake3.31.6-${{ hashFiles('config/asr/**', 'config/tts/**', 'scripts/build-asr-assets.py', 'scripts/build-tts-assets.py', 'scripts/prepare-asr-download-assets.py', 'scripts/ci/fetch_locked_asset.py') }}
+          path: |
+            build/asr/manifest.json
+            build/asr/asr-only.aar
+            build/asr/assets
+            build/asr/test-assets
+            build/asr-download/manifest.json
+            build/asr-download/assets
+            build/asr-download/test-assets
+            build/tts/manifest.json
+            build/tts/speech.aar
+            build/tts/assets
+            build/tts/test-assets
+      - name: Prepare locked speech inputs once
+        if: steps.speech.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/build-asr-assets.py
+          python3 scripts/prepare-asr-download-assets.py
+          python3 scripts/build-tts-assets.py
+      - name: Verify prepared speech inputs, including cache hits
+        run: |
+          python3 scripts/prepare-vad-assets.py
+          python3 scripts/build-asr-assets.py --verify
+          python3 scripts/prepare-asr-download-assets.py --verify
+          python3 scripts/build-tts-assets.py --verify
+      - name: Save verified speech inputs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.speech.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.speech.outputs.cache-primary-key }}
+          path: |
+            build/asr/manifest.json
+            build/asr/asr-only.aar
+            build/asr/assets
+            build/asr/test-assets
+            build/asr-download/manifest.json
+            build/asr-download/assets
+            build/asr-download/test-assets
+            build/tts/manifest.json
+            build/tts/speech.aar
+            build/tts/assets
+            build/tts/test-assets
+      - name: Run selected Android gate
         env:
           CI_SCOPE: ${{ needs.source.outputs.scope }}
-          CI_GATE: ${{ matrix.gate }}
         run: |
           case "$CI_SCOPE" in
-            debug) ./scripts/ci-run-gate.sh "--debug-$CI_GATE" ;;
-            full) ./scripts/ci-run-gate.sh "--$CI_GATE" ;;
+            debug)
+              ./scripts/ci-run-gate.sh --debug-build-analysis
+              ;;
+            full) ./scripts/ci-run-gate.sh --build ;;
             *) exit 2 ;;
           esac
-
-      - name: Upload debug APKs
-        if: matrix.gate == 'tests-build'
-        # Debug-signed build artifacts for installation (development use, not for
-        # distribution). retention-days: 1 keeps storage in the free 2 GB tier
-        # across routine runs. Uploaded right after the
-        # build so the APKs survive even if a later gate step fails. The bundle
-        # contains one direct-distribution main-app candidate (developer), one
-        # restricted-channel boundary artifact (consumer). Runtime libraries are
-        # linked into developer and are not additional installable applications.
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1 (node24)
-        with:
-          name: helix-apks-${{ github.sha }}
-          retention-days: 1
-          path: |
-            app/build/outputs/apk/consumer/debug/app-consumer-debug.apk
-            app/build/outputs/apk/developer/debug/app-developer-debug.apk
-
-      - name: Describe debug APK roles
-        if: matrix.gate == 'tests-build'
-        run: |
-          printf '%s\n' \
-            '## Debug APK artifact roles' \
-            '' \
-            '| APK | Role |' \
-            '| --- | --- |' \
-            '| `app-developer-debug.apk` | Current direct-distribution Helix main-app candidate; defaults to Standard |' \
-            '| `app-consumer-debug.apk` | Restricted-channel/variant-boundary artifact; not the default user download |' \
-            '> Subscriptions and PRoot are built into developer; there are no companion APKs.' \
-            '' \
-            '> Debug-signed development artifacts only; not release evidence.' \
-            >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify APK boundaries
-        if: matrix.gate == 'tests-build'
-        env:
-          CI_SCOPE: ${{ needs.source.outputs.scope }}
-        run: |
           ./scripts/ci-run-gate.sh --artifacts
           if [ "$CI_SCOPE" = full ]; then
             ./scripts/ci-run-gate.sh --release-artifacts
           fi
 
-      - name: Save gate diagnostics
-        if: always()
+      # Small task profiles are useful on successful runs too; no APK/test-data upload.
+      - name: Save Gradle performance profiles
+        if: success()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-${{ matrix.gate }}-${{ github.sha }}
+          name: ci-profiles-${{ github.sha }}
+          retention-days: 1
+          if-no-files-found: error
+          path: build/reports/profile/
+
+      - name: Save gate diagnostics
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ci-android-${{ github.sha }}
           retention-days: 1
           if-no-files-found: ignore
           path: |
@@ -246,6 +252,7 @@ jobs:
             **/build/test-results/**/*.xml
             **/build/reports/lint-results*.xml
             build/reports/detekt/
+            build/reports/profile/
 
   # Preserve the required check; only the planned source-only skips are accepted.
   verify:

@@ -4,12 +4,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import com.helix.app.MainActivity
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -41,44 +42,78 @@ class SessionDraftDeviceTest {
                             "fixture-model-a",
                             "{}",
                             false,
-                            CleartextAuthorization("127.0.0.1", server.port),
-                            emptyList(),
                         ),
                         null,
-                        cleartextConfirmed = true,
                     )
                 try {
                     check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
                     val before = storage.sessions.list().size
                     chat.newSessionDraft()
                     compose.waitUntil(10_000) { chat.screen.value.isDraft }
+                    // Suspend the conversation surface while inspecting the service's closed state.
+                    compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
                     chat.closeSession()
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId == null }
                     assertEquals(before, storage.sessions.list().size)
                     chat.newSessionDraft()
+                    compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
                     compose.waitUntil(10_000) { chat.screen.value.isDraft }
                     chat.bindProviderToSession(provider, "fixture-model-a")
-                    chat.setSessionDirectory("scope:app:work")
-                    compose.waitUntil(10_000) { chat.screen.value.directoryRef == "scope:app:work" }
+                    val owned =
+                        storage.workspaces.defaultDirectory(
+                            requireNotNull(chat.screen.value.openSessionId),
+                            1,
+                        )
+                    val ownedScope =
+                        com.helix.core.workspace.FileScopePath
+                            .fromModelReference(owned)
+                            .scopeId
+                    java.nio.file.Files.createDirectories(
+                        storage.workspaces.managedDirectory(ownedScope).resolve("work"),
+                    )
+                    chat.setSessionDirectory("scope:$ownedScope:work").await()
+                    compose.waitUntil(10_000) {
+                        chat.screen.value.directoryRef
+                            ?.startsWith("scope:ws-") == true
+                    }
+                    val directory = requireNotNull(chat.screen.value.directoryRef)
+                    val workspace =
+                        com.helix.core.workspace.FileScopePath
+                            .fromModelReference(directory)
+                            .scopeId
+                    assertEquals(ownedScope, workspace)
+                    assertEquals("scope:$ownedScope:work", directory)
                     val id = requireNotNull(chat.screen.value.openSessionId)
-                    chat.send("First question about a project")
-                    chat.send("Must not create another turn")
+                    val submission =
+                        com.helix.feature.conversation.input.ChatSubmission(
+                            id,
+                            0,
+                            java.util.UUID
+                                .randomUUID()
+                                .toString(),
+                            "First question about a project",
+                        )
+                    val first = chat.sendSubmission(submission)
+                    val duplicate = chat.sendSubmission(submission)
+                    assertEquals(first.await().outcome, duplicate.await().outcome)
                     compose.waitUntil(20_000) { storage.sessions.list().any { it.id == id } }
                     assertEquals(before + 1, storage.sessions.list().size)
-                    assertEquals("First question about", storage.sessions.resolve(id).title)
+                    // This input fits the existing 48-code-point title contract.
+                    assertEquals("First question about a project", storage.sessions.resolve(id).title)
                     compose.waitUntil(20_000) {
                         chat.screen.value.activeTurn
                             ?.state
                             ?.isTerminal == true
                     }
-                    compose.onNodeWithTag("chat-title").performClick()
+                    compose.onNodeWithTag("chat-conversation-details").performClick()
+                    compose.onNodeWithTag("session-rename-open").performClick()
                     compose.onNodeWithTag("session-title").performTextReplacement("Renamed")
                     compose.onNodeWithTag("session-rename-save").performClick()
                     compose.waitUntil(10_000) { storage.sessions.resolve(id).title == "Renamed" }
                     chat.closeSession()
                     chat.openSession(id)
                     compose.waitUntil(10_000) { chat.screen.value.sessionTitle == "Renamed" }
-                    assertEquals("scope:app:work", chat.screen.value.directoryRef)
+                    assertEquals(directory, chat.screen.value.directoryRef)
                     assertEquals(1, storage.turns.listBySession(id).size)
                 } finally {
                     chat.stop()

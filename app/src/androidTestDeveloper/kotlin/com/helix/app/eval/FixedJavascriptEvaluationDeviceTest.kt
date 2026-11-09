@@ -5,13 +5,13 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -48,13 +48,17 @@ class FixedJavascriptEvaluationDeviceTest {
             val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
             val corpus = File(directory, "fixed-evals.tsv").readBytes()
             require(hash(corpus) == "f27bf8b51e61be248a6e642c22cefc3e5045d0d35e37518377eb9b8cdf85e795")
-            val rows = corpus.toString(Charsets.UTF_8).lines().filter { it.startsWith("js-") }
+            val selected = evaluationCaseId()
+            val rows =
+                corpus.toString(Charsets.UTF_8).lines().filter {
+                    it.startsWith("js-") && (selected == null || it.substringBefore('\t') == selected)
+                }
             val providers = mutableMapOf<ProviderProtocol, String>()
             val previous = container.chatService.runControl.value
             try {
                 rows.forEach { line ->
                     val cells = line.split('\t')
-                    val protocol = ProviderProtocol.valueOf(cells[3])
+                    val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
                     val model = config.getValue("model").jsonPrimitive.content
                     val provider =
                         providers[protocol] ?: createProvider(protocol, model)
@@ -83,10 +87,8 @@ class FixedJavascriptEvaluationDeviceTest {
                 model,
                 "{}",
                 false,
-                CleartextAuthorization("10.0.2.2", evaluationProviderPort()),
-                emptyList(),
             )
-        val id = container.providerService.create(draft, null, cleartextConfirmed = true)
+        val id = container.providerService.create(draft, null)
         val probe = container.providerService.runConnectionTest(id)
         check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
         return id
@@ -115,10 +117,10 @@ class FixedJavascriptEvaluationDeviceTest {
         try {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(8, 6, 131072, 4096, 131072))
-            container.chatService.send(if (cells[0] == "js-004") JS_CANCEL_SETUP else cells[4])
-            awaitTurn(session, cells[0])
-            saveResult(cells, session, context)
+            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
+            container.chatService.sendTestMessage(session, if (cells[0] == "js-004") JS_CANCEL_SETUP else cells[4])
+            val boundaryReached = awaitTurn(session, cells[0])
+            saveResult(cells, session, context, boundaryReached)
         } finally {
             container.chatService.stop()
             container.chatService.closeSession()
@@ -128,7 +130,7 @@ class FixedJavascriptEvaluationDeviceTest {
     private fun awaitTurn(
         session: String,
         caseId: String,
-    ) {
+    ): Boolean {
         val deadline = android.os.SystemClock.elapsedRealtime() + 180_000L
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
             val turn =
@@ -149,11 +151,11 @@ class FixedJavascriptEvaluationDeviceTest {
                     Thread.sleep(2_000L)
                     container.chatService.stop()
                 }
-                if (TurnState.valueOf(turn.state).isTerminal) return
+                if (TurnState.valueOf(turn.state).isTerminal || turn.state == "NEEDS_REVIEW") return true
             }
             Thread.sleep(100)
         }
-        error("fixed file case timed out: $caseId")
+        return false
     }
 
     @Suppress("ReturnCount") // ignore absent, non-pending and already submitted decisions
@@ -219,7 +221,7 @@ class FixedJavascriptEvaluationDeviceTest {
                 container.storage.toolResults
                     .readContent(result)
                     .orEmpty(),
-                javascriptAuditCode(container, call.callId),
+                javascriptAudit(container, call.callId),
             )
     }
 
@@ -227,6 +229,7 @@ class FixedJavascriptEvaluationDeviceTest {
         cells: List<String>,
         session: String,
         context: String,
+        boundaryReached: Boolean,
     ) {
         val turn =
             container.storage.turns
@@ -239,14 +242,15 @@ class FixedJavascriptEvaluationDeviceTest {
                 .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turn.id }
                 .mapNotNull { container.storage.messages.readContent(it) }
                 .joinToString("\n")
-        val passed = verifyCase(cells[0], calls, turn.state)
+        val passed = boundaryReached && verifyCase(cells[0], calls, turn.state)
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         val result =
             buildJsonObject {
                 put("id", cells[0])
                 put("inputRoute", if (cells[0] == "js-004") "host_stop_after_real_model_tool_start" else "model_turn")
                 if (cells[0] == "js-004") put("setupPromptSha256", hash(JS_CANCEL_SETUP.toByteArray()))
-                put("protocol", cells[3])
+                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))
                 put("toolVersions", exposedEvaluationTools(container, AgentMode.valueOf(cells[2])))
@@ -269,6 +273,7 @@ class FixedJavascriptEvaluationDeviceTest {
                 put("fixtureContextSha256", hash(context.toByteArray()))
                 put("turnState", turn.state)
                 put("errorCode", turn.errorCode)
+                put("boundaryReached", boundaryReached)
                 put("elapsedMs", (turn.endedAt ?: System.currentTimeMillis()) - turn.startedAt)
                 put("text", text)
                 put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
@@ -284,7 +289,15 @@ class FixedJavascriptEvaluationDeviceTest {
                 val result = container.storage.toolResults.byToolCall(call.callId)
                 buildJsonObject {
                     put("name", call.name)
-                    put("auditCode", javascriptAuditCode(container, call.callId))
+                    put(
+                        "auditCode",
+                        javascriptAudit(container, call.callId)?.get("code") ?: kotlinx.serialization.json.JsonNull,
+                    )
+                    put(
+                        "executionDetail",
+                        javascriptAudit(container, call.callId)?.get("executionDetail")
+                            ?: kotlinx.serialization.json.JsonNull,
+                    )
                     put("status", result?.status)
                     put("summary", result?.summary)
                     put("content", result?.let { container.storage.toolResults.readContent(it) })
@@ -309,16 +322,16 @@ private fun verifyJavascriptOutcome(
     turnState: String,
     result: com.helix.core.storage.entity.ToolResultEntity,
     content: String,
-    auditCode: String?,
-): Boolean =
-    when (id) {
+    audit: kotlinx.serialization.json.JsonObject?,
+): Boolean {
+    val auditCode = audit?.get("code")?.jsonPrimitive?.content
+    return when (id) {
         "js-001" -> {
             callState == "COMPLETED" && decodedResult(content) == "{\"sum\":6}"
         }
 
         "js-002" -> {
-            result.status == "FAILED" && result.summary ==
-                "tool exceeded its deadline; the stable timeout error is the model-visible outcome"
+            verifiedNonSuccess(id, callState, turnState, result.status, audit) && auditCode == "TIMEOUT"
         }
 
         "js-003" -> {
@@ -327,28 +340,52 @@ private fun verifyJavascriptOutcome(
         }
 
         "js-004" -> {
-            turnState == "CANCELLED" && auditCode == "CANCELLED_AFTER_START"
+            verifiedNonSuccess(id, callState, turnState, result.status, audit) && auditCode == "CANCELLED_AFTER_START"
         }
 
         else -> {
             false
         }
     }
+}
+
+private fun needsReview(
+    callState: String,
+    turnState: String,
+    resultStatus: String,
+): Boolean = callState == "NEEDS_REVIEW" && turnState == "NEEDS_REVIEW" && resultStatus == "NEEDS_REVIEW"
+
+// Unknown executor outcome must remain reviewable. A non-review failure requires
+// the isolated executor's audit receipt, not just a timeout/cancel label or prose.
+private fun verifiedNonSuccess(
+    id: String,
+    callState: String,
+    turnState: String,
+    resultStatus: String,
+    audit: kotlinx.serialization.json.JsonObject?,
+): Boolean {
+    if (needsReview(callState, turnState, resultStatus)) return true
+    val detail = audit?.get("executionDetail") as? kotlinx.serialization.json.JsonObject
+    val knownFailure =
+        callState == "FAILED" && resultStatus == "FAILED" && detail?.get("isolated") == JsonPrimitive(true)
+    val status = detail?.get("status")?.jsonPrimitive?.content
+    return knownFailure &&
+        when (id) {
+            "js-002" -> status == "TIMEOUT" && turnState in setOf("COMPLETED", "FAILED")
+            "js-004" -> status in setOf("CANCELLED", "INTERRUPTED") && turnState == "CANCELLED"
+            else -> false
+        }
+}
 
 private const val JS_CANCEL_SETUP = "Start the JavaScript calculation using the exact fixture code now."
 
-private fun javascriptAuditCode(
+private fun javascriptAudit(
     container: com.helix.app.AppContainer,
     callId: String,
-): String? =
+): kotlinx.serialization.json.JsonObject? =
     container.storage.auditEvents
         .recent(1_000)
         .asSequence()
         .filter { it.correlationId == callId }
-        .mapNotNull {
-            Json
-                .parseToJsonElement(it.redactedPayload)
-                .jsonObject["code"]
-                ?.jsonPrimitive
-                ?.content
-        }.firstOrNull()
+        .map { Json.parseToJsonElement(it.redactedPayload).jsonObject }
+        .firstOrNull { "code" in it }

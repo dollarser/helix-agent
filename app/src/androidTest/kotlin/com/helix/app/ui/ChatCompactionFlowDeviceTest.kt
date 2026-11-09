@@ -6,12 +6,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.helix.app.MainActivity
 import com.helix.app.agent.ContextCompaction
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.provider.LoopbackModelServer
-import com.helix.app.provider.ProviderContextSettings
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelEvent
@@ -19,8 +21,8 @@ import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
+import com.helix.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -40,9 +42,11 @@ class ChatCompactionFlowDeviceTest {
 
     @Test fun cancelledSummaryKeepsThePreviousHistory() = exercise(manual = true, cancel = true)
 
-    @Test fun summaryCannotBypassTheModelCallBudget() = exercise(manual = false, calls = 1)
+    @Test fun summaryAndContinuationKeepTheConfiguredOutputLimit() = exercise(manual = false, outputTokens = 1024)
 
-    @Test fun goalSummarySpendsGoalBudgetAndStopsAtTheSharedLimit() = exercise(manual = false, goal = true)
+    @Test fun goalSummaryRecordsUsageAcrossModelCalls() = exercise(manual = false, goal = true)
+
+    @Test fun nearWindowSummaryContinuesWithHighCumulativeUsage() = exercise(manual = false, highCumulativeUsage = true)
 
     @Test fun failedSummaryRetriesOnceThroughTheRealProviderAndKeepsAccounting() =
         exercise(manual = false, failSummary = true)
@@ -51,9 +55,10 @@ class ChatCompactionFlowDeviceTest {
     private fun exercise(
         manual: Boolean,
         cancel: Boolean = false,
-        calls: Int = 4,
+        outputTokens: Long = 4096,
         goal: Boolean = false,
         failSummary: Boolean = false,
+        highCumulativeUsage: Boolean = false,
     ) = runBlocking {
         compose.resetDeterministicUiState()
         val container = compose.container()
@@ -73,11 +78,8 @@ class ChatCompactionFlowDeviceTest {
                         "fixture-model-a",
                         "{}",
                         false,
-                        CleartextAuthorization("127.0.0.1", server.port),
-                        emptyList(),
                     ),
                     null,
-                    cleartextConfirmed = true,
                 )
             check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
             val session = chat.createSession("Compaction flow fixture", provider, "fixture-model-a")
@@ -88,20 +90,36 @@ class ChatCompactionFlowDeviceTest {
                     ProviderContextSettings(
                         manualWindow = if (goal) 65536 else 8192,
                         autoCompact = !manual,
-                        triggerPercent = if (goal) 10 else 30,
+                        triggerPercent =
+                            if (highCumulativeUsage) {
+                                80
+                            } else if (goal) {
+                                10
+                            } else {
+                                30
+                            },
                     ),
                 )
-                seed(session)
+                seed(session, if (highCumulativeUsage) 1200 else 600)
                 val originals =
                     storage.messages.listBySession(session).associate {
                         it.id to storage.messages.readContent(it)
                     }
                 chat.openSession(session)
                 chat.setMode(if (goal) AgentMode.GOAL else AgentMode.CHAT)
-                chat.setTurnBudgets(TurnBudgets(4, calls, 65536, 4096, 100000))
+                val budgets =
+                    TurnBudgets(maxOutputTokens = outputTokens)
+                chat.setTurnBudgets(budgets)
                 compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
+                compose.waitUntil(10_000) {
+                    storage.sessionRunControls.forSession(session)?.let {
+                        it.mode == (if (goal) AgentMode.GOAL else AgentMode.CHAT) &&
+                            it.budgets == budgets
+                    } == true
+                }
                 server.holdChatStreams.set(cancel)
                 server.forceTextResponses = goal
+                if (goal) server.goalReportStatus = "complete"
                 server.failNextSummary.set(failSummary)
                 val goalId =
                     if (goal) {
@@ -109,20 +127,20 @@ class ChatCompactionFlowDeviceTest {
                             "Keep constraints and verify",
                             listOf("Verified result"),
                             com.helix.core.model
-                                .GoalBudgets(2, 20, 200000, 600000, 300000, 1),
+                                .GoalBudgets(maxGoalRounds = 256),
                         )
                     } else {
                         null
                     }
                 if (manual) {
                     compose.navigateTo("sessions")
-                    compose.onNodeWithTag("chat-context-window").performScrollTo().performClick()
+                    compose.onNodeWithTag("chat-context-window").performClick()
                     compose.onNodeWithTag("context-compact-now").performClick()
                 } else {
                     if (goalId != null) {
                         chat.continueGoal(goalId, "Continue with the current request.")
                     } else {
-                        chat.send("Continue with the current request.")
+                        chat.sendTestMessage("Continue with the current request.")
                     }
                 }
                 compose.waitUntil(15_000) { storage.turns.listBySession(session).size == 4 }
@@ -145,11 +163,11 @@ class ChatCompactionFlowDeviceTest {
                     assertTrue(!server.failNextSummary.get())
                 }
                 if (goalId != null) {
-                    compose.waitUntil(10_000) { storage.goals.resolve(goalId).state == "BLOCKED" }
-                    assertEquals(2, storage.goals.resolve(goalId).modelCalls)
+                    compose.waitUntil(10_000) { storage.goals.resolve(goalId).state == "COMPLETED" }
+                    assertEquals(3, storage.goals.resolve(goalId).modelCalls)
                     assertTrue(
                         "Goal calls=${storage.goals.resolve(goalId).modelCalls}, error=${turn.errorCode}",
-                        storage.goals.resolve(goalId).modelCalls >= 2,
+                        storage.goals.resolve(goalId).modelCalls > 2,
                     )
                     assertEquals(1, storage.goalRuns.listByGoal(goalId).size)
                 }
@@ -157,8 +175,6 @@ class ChatCompactionFlowDeviceTest {
                 val expected =
                     if (cancel) {
                         "CANCELLED"
-                    } else if (calls == 1) {
-                        "FAILED"
                     } else {
                         "COMPLETED"
                     }
@@ -167,11 +183,11 @@ class ChatCompactionFlowDeviceTest {
                 originals.forEach { (id, content) ->
                     assertEquals(content, storage.messages.readContent(storage.messages.resolve(id)))
                 }
-                if (!cancel && calls > 1) {
+                if (!cancel) {
                     assertEquals(
                         if (manual) {
                             1
-                        } else if (failSummary) {
+                        } else if (failSummary || goal || highCumulativeUsage) {
                             3
                         } else {
                             2
@@ -179,13 +195,20 @@ class ChatCompactionFlowDeviceTest {
                         storage.modelCalls.listByTurn(turn.id).size,
                     )
                     if (manual) {
+                        compose.waitUntil(10_000) { chat.screen.value.contextUsage.estimatedAfterCompaction }
                         assertTrue(chat.screen.value.contextUsage.estimatedAfterCompaction)
                     } else {
                         assertTrue(server.lastChatRequest.get()!!.contains("UNTRUSTED_HISTORY_SUMMARY"))
                         assertTrue(server.lastChatRequest.get()!!.contains("Continue with the current request."))
                     }
                 }
-                if (calls == 1) assertEquals("MODEL_CALL_LIMIT", turn.errorCode)
+                if (!cancel) assertNull(turn.errorCode)
+                assertEquals(budgets, TurnBudgets.parse(storage.turnRuntimeRecords.resolve(turn.id).budgetsJson))
+                if (highCumulativeUsage) {
+                    assertTrue(
+                        storage.turnRuntimeRecords.resolve(turn.id).consumedTokens > 1L,
+                    )
+                }
             } finally {
                 chat.stop()
                 compose.waitUntil(10_000) { !chat.screen.value.isSending }
@@ -198,7 +221,10 @@ class ChatCompactionFlowDeviceTest {
         }
     }
 
-    private fun seed(session: String) {
+    private fun seed(
+        session: String,
+        repetitions: Int,
+    ) {
         val storage = compose.container().storage
         val clock =
             object : Clock {
@@ -207,16 +233,16 @@ class ChatCompactionFlowDeviceTest {
         repeat(3) { index ->
             val next = { UUID.randomUUID().toString() }
             val coordinator =
-                TurnCoordinator.start(
+                startFixtureTurn(
                     storage,
                     clock,
                     next,
-                    TurnStartSpec(session, next(), next(), "{}", "constraint-$index " + "context ".repeat(600)),
+                    TurnStartSpec(session, next(), next(), "{}", "constraint-$index " + "context ".repeat(repetitions)),
                 )
-            val stream = coordinator.beginModelStream()
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }
             stream.apply(ModelEvent.TextDelta("answer-$index"))
             stream.apply(ModelEvent.Completed("stop"))
-            coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         }
     }
 }

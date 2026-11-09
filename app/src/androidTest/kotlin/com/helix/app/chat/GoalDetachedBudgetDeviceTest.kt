@@ -3,9 +3,13 @@ package com.helix.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.agent.GoalDetachedBudget
+import com.helix.app.agent.GoalLeaseControl
 import com.helix.app.agent.GoalTimeBudget
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalRunCoordinator
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.runtime.GoalDeadlineControl
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.TurnBudgets
@@ -56,8 +60,9 @@ class GoalDetachedBudgetDeviceTest {
             f.now = 800
             f.timer.finish()
             f.live = false
-            f.storage.turns.updateState(f.storage.turns.resolve("turn"), TurnState.CANCELLING, 0, null, null)
-            f.storage.turns.updateState(f.storage.turns.resolve("turn"), TurnState.CANCELLED, 0, 2_000, null)
+            val original = f.storage.turns.resolve("turn")
+            val cancelling = f.storage.turns.updateState(original, TurnState.CANCELLING, original.stepCount, null, null)
+            f.storage.turns.updateState(cancelling, TurnState.CANCELLED, cancelling.stepCount, 2_000, null)
             f.now = 1_000
             f.bridge.reject("session", "turn", "execution")
             assertEquals(900L, f.used())
@@ -83,6 +88,16 @@ class GoalDetachedBudgetDeviceTest {
                     .pendingForRun(f.runId)
                     .isEmpty(),
             )
+        }
+
+    @Test fun deadlineWithoutLeaseCapabilityCannotStartUnbudgetedDetachedWork() =
+        Fixture().use { f ->
+            assertTrue(f.timer.start())
+            val held = f.storage.goalUsageReservations.pendingForRun(f.runId)
+            f.deadlineOnly = true
+            assertEquals(0L, f.bridge.prepare("session", "turn", "execution", 8000L))
+            assertEquals(held, f.storage.goalUsageReservations.pendingForRun(f.runId))
+            assertEquals(0L, f.used())
         }
 
     @Test fun foreignSessionCannotAllocateOrReleaseTheOriginalGoalLease() =
@@ -179,8 +194,9 @@ class GoalDetachedBudgetDeviceTest {
             )
             f.timer.finish()
             f.live = false
-            f.storage.turns.updateState(f.storage.turns.resolve("turn"), TurnState.CANCELLING, 0, null, null)
-            f.storage.turns.updateState(f.storage.turns.resolve("turn"), TurnState.CANCELLED, 0, 2_000, null)
+            val original = f.storage.turns.resolve("turn")
+            val cancelling = f.storage.turns.updateState(original, TurnState.CANCELLING, original.stepCount, null, null)
+            f.storage.turns.updateState(cancelling, TurnState.CANCELLED, cancelling.stepCount, 2_000, null)
             f.bridge.settle("session", "turn", "execution", 800)
             assertNotNull(
                 f.storage.goalRuns
@@ -251,6 +267,15 @@ class GoalDetachedBudgetDeviceTest {
         val storage = HelixStorage.open(context, name, content)
         var now = 100L
         var live = true
+        var deadlineOnly = false
+        private val deadline: GoalDeadlineControl =
+            object : GoalDeadlineControl {
+                override fun expiredCode(): String? = null
+
+                override fun checkActive() = Unit
+
+                override fun remainingExecutionMillis(): Long = Long.MAX_VALUE
+            }
         private val clock =
             object : Clock {
                 override fun now(): Instant = Instant.ofEpochMilli(2_000)
@@ -263,7 +288,7 @@ class GoalDetachedBudgetDeviceTest {
         init {
             storage.sessions.create("session", "Detached goal", null, null, 1_000)
             val coordinator = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
-            goalId = coordinator.create("Result", listOf("Verified"), GoalBudgets(5, 5, 1_000, 60_000, 10_000, 0))
+            goalId = coordinator.create("Result", listOf("Verified"), GoalBudgets(maxGoalRounds = 256))
             runId =
                 requireNotNull(
                     coordinator.start(
@@ -271,7 +296,7 @@ class GoalDetachedBudgetDeviceTest {
                             goalId,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("session", "turn", "model", "snapshot", "run"),
-                            TurnBudgets(5, 5, 800, 800, 5_000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 ).runId
@@ -280,7 +305,7 @@ class GoalDetachedBudgetDeviceTest {
                 GoalDetachedBudget(
                     storage,
                     clock,
-                    { if (live) timer else null },
+                    { if (!live) null else (if (deadlineOnly) deadline else timer) as? GoalLeaseControl },
                     { UUID.randomUUID().toString() },
                     { now },
                 )

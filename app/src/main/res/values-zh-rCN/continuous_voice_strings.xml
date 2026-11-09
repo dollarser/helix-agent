@@ -1,0 +1,4 @@
+<resources>
+    <string name="voice_continuous_slow">识别跟不上录音，已停止；已完成的草稿保留。</string>
+    <string name="voice_continuous_limit">本次转写已达上限，已完成的草稿保留。</string>
+</resources>

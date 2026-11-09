@@ -1,71 +1,16 @@
 package com.helix.app.chat
 
-import com.helix.app.runcontrol.BudgetStopReasons
-import com.helix.app.ui.RecoveryFacts
-import com.helix.app.ui.RecoverySummary
-import com.helix.app.ui.ToolCallFact
-import com.helix.app.ui.recoverySummary
+import com.helix.core.agent.BudgetStopReasons
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.entity.TurnEntity
-
-/**
- * HXA-204 slice 2: one settled turn's recovery panel as rendered in the chat conversation.
- * [summary] is slice 1's read-only projection of persisted facts; [retryAllowed] marks the
- * single turn that owns the new-call retry admission so the retry identity (testTag
- * `chat-retry`) stays unique across panels; [goalId]/[goalObjective] carry the bound Goal's
- * own continue identity (CONTINUE_GOAL is only offered when the Goal's own admission holds).
- */
-data class TurnRecoveryPanelUi(
-    val turnId: String,
-    val turnState: String,
-    val summary: RecoverySummary,
-    val retryAllowed: Boolean,
-    val goalId: String?,
-    val goalObjective: String?,
-)
-
-/** One turn's recovery facts plus its bound Goal identity, as gathered by [loadTurnRecoverySources]. */
-internal data class TurnRecoverySource(
-    val turnId: String,
-    val goalId: String?,
-    val goalObjective: String?,
-    val facts: RecoveryFacts,
-    /**
-     * A later COMPLETED turn in the session has moved the conversation past this failure;
-     * the existing `chat-retry` visibility rule keeps the retry button hidden in that case
-     * (later CANCELLED / INTERRUPTED turns do NOT supersede).
-     */
-    val supersededByCompleted: Boolean = false,
-)
-
-/**
- * Pure: maps [sources] to the panels the UI renders, keyed by turn id. A turn gets a panel
- * only when its projected summary is blocked; the retry operation belongs to the single
- * admitted [retryTargetTurnId] — and only while that failure has not been superseded by a
- * later successful result (the existing `chat-retry` visibility rule), never duplicated
- * across panels.
- */
-internal fun recoveryPanelsFor(
-    sources: List<TurnRecoverySource>,
-    retryTargetTurnId: String?,
-): Map<String, TurnRecoveryPanelUi> =
-    sources
-        .mapNotNull { source ->
-            val summary = recoverySummary(source.facts)
-            if (!summary.blocked) return@mapNotNull null
-            TurnRecoveryPanelUi(
-                turnId = source.turnId,
-                turnState = source.facts.turnState,
-                summary = summary,
-                retryAllowed =
-                    retryTargetTurnId != null &&
-                        retryTargetTurnId == source.turnId &&
-                        !source.supersededByCompleted,
-                goalId = source.goalId,
-                goalObjective = source.goalObjective,
-            )
-        }.associateBy { it.turnId }
+import com.helix.feature.conversation.application.recovery.TurnRecoveryActions
+import com.helix.feature.conversation.presentation.GoalSummaryUi
+import com.helix.feature.conversation.presentation.RecoveryFacts
+import com.helix.feature.conversation.presentation.RecoverySummary
+import com.helix.feature.conversation.presentation.ToolCallFact
+import com.helix.feature.conversation.presentation.TurnRecoverySource
+import com.helix.feature.conversation.presentation.recoverySummary
 
 /**
  * Reads the last [limit] settled turns of the session — plus [includeTurnId] when it is a
@@ -98,23 +43,15 @@ private fun readTurnRecoverySources(
     limit: Int,
     includeTurnId: String?,
 ): List<TurnRecoverySource> {
-    val allTurns = storage.turns.listBySession(sessionId)
-    val settled =
-        allTurns.filter { turn ->
-            turn.state in
-                setOf(
-                    TurnState.FAILED.name,
-                    TurnState.INTERRUPTED.name,
-                    TurnState.CANCELLED.name,
-                )
+    val states = setOf(TurnState.FAILED, TurnState.INTERRUPTED, TurnState.CANCELLED)
+    val settled = storage.turns.recentByStates(sessionId, states, limit)
+    val extra =
+        includeTurnId?.let(storage.turns::find)?.takeIf {
+            it.sessionId == sessionId && it.state in states.map(TurnState::name)
         }
-    val extra = includeTurnId?.let { id -> settled.firstOrNull { it.id == id } }
-    val window = (settled.takeLast(limit) + listOfNotNull(extra)).distinctBy { it.id }
-    // A later successful result moves the conversation past an earlier failure: the retry
-    // button follows the existing visibility rule and hides then; later CANCELLED /
-    // INTERRUPTED turns do NOT supersede.
-    val lastCompletedIndex = allTurns.indexOfLast { it.state == TurnState.COMPLETED.name }
-    val turnIndexById = allTurns.withIndex().associate { (i, t) -> t.id to i }
+    val window = (settled + listOfNotNull(extra)).distinctBy { it.id }
+    // Preserve startedAt/rowid ordering, including ties, without materializing session history.
+    // Later CANCELLED / INTERRUPTED turns do not supersede an earlier failure.
     // One Goal query per refresh, shared by every bound turn in the window.
     val goals =
         if (window.any { storage.goalTurnBindings.byTurn(it.id) != null }) {
@@ -127,7 +64,7 @@ private fun readTurnRecoverySources(
             storage,
             turn,
             goals,
-            (turnIndexById[turn.id] ?: -1) < lastCompletedIndex,
+            storage.turns.hasLaterCompleted(turn.id),
         )
     }
 }
@@ -144,7 +81,7 @@ private fun recoverySourceFor(
     // Pre-filter before the O(session) eligibility scan: only budget-code FAILED turns pay it.
     val budgetEligible =
         turn.state == TurnState.FAILED.name &&
-            turn.errorCode in BudgetStopReasons.turn &&
+            turn.errorCode in BudgetStopReasons.continuable &&
             BudgetContinuation.eligible(storage, turn)
     return TurnRecoverySource(
         turnId = turn.id,
@@ -157,7 +94,14 @@ private fun recoverySourceFor(
                 toolCalls =
                     storage.toolCalls
                         .listByTurn(turn.id)
-                        .map { call -> ToolCallFact(call.callId, call.name, call.state) },
+                        .map { call ->
+                            ToolCallFact(
+                                callId = call.callId,
+                                toolName = call.name,
+                                state = call.state,
+                                reviewDecision = storage.toolCallReviews.findByToolCallId(call.id)?.decision,
+                            )
+                        },
                 userPaused = turn.pauseRequestedAt != null,
                 goalBound = binding != null,
                 goalState = goal?.status?.state,
@@ -166,5 +110,11 @@ private fun recoverySourceFor(
                 artifactIds = storage.artifacts.listByTurn(turn.id).map { it.id },
             ),
         supersededByCompleted = supersededByCompleted,
+        stopFacts =
+            if (turn.state == TurnState.CANCELLED.name || turn.pauseRequestedAt != null) {
+                loadStopFacts(storage, turn.id)
+            } else {
+                null
+            },
     )
 }

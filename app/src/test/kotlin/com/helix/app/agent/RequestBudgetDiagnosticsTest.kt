@@ -1,6 +1,12 @@
 package com.helix.app.agent
 
-import com.helix.app.runcontrol.TurnBudgetBounds
+import com.helix.core.agent.ModelCallUsage
+import com.helix.core.agent.ModelInputEstimate
+import com.helix.core.agent.ModelStreamState
+import com.helix.core.agent.RequestBudgetDiagnostics
+import com.helix.core.agent.TurnBudgetBounds
+import com.helix.core.agent.TurnBudgetTracker
+import com.helix.core.agent.TurnContextRequest
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ReasoningEffort
@@ -16,7 +22,7 @@ import org.junit.Test
 
 class RequestBudgetDiagnosticsTest {
     private val context =
-        ChatContextRequest(
+        TurnContextRequest(
             "model",
             listOf(
                 ModelMessage(ModelRole.SYSTEM, "private instructions"),
@@ -32,7 +38,7 @@ class RequestBudgetDiagnosticsTest {
         val estimate = ModelInputEstimate.of(request)
         assertEquals(context.inputTokens(), estimate.total)
         assertTrue(estimate.instructions > 0 && estimate.history > 0)
-        val exact = TurnBudgets(1, 1, estimate.total, 10, estimate.total + 10)
+        val exact = TurnBudgets(maxOutputTokens = 10)
         val tracker = TurnBudgetTracker(exact)
         assertEquals(10L, tracker.prepareCall(request).request?.maxOutputTokens)
         val json = RequestBudgetDiagnostics.request(context, exact, 200_000, tracker)
@@ -46,19 +52,19 @@ class RequestBudgetDiagnosticsTest {
                 .getValue("input")
                 .jsonPrimitive.long,
         )
-        val smaller = TurnBudgetTracker(exact.copy(maxInputTokens = estimate.total - 1))
-        assertEquals(TurnBudgetTracker.BeginDecision.INPUT_LIMIT, smaller.prepareCall(request).decision)
-        assertEquals(0, smaller.consumedCalls)
+        val smaller = TurnBudgetTracker(exact.copy(maxOutputTokens = 1))
+        assertEquals(TurnBudgetTracker.BeginDecision.ALLOWED, smaller.prepareCall(request).decision)
+        assertEquals(1, smaller.consumedCalls)
     }
 
     @Test fun actualLimitDimensionsStayDistinctAndUsageNeverWraps() {
         val request = context.modelRequest()
         for ((usage, code) in listOf(
-            (100L to 1L) to "INPUT_TOKEN_LIMIT",
+            (100L to 1L) to null,
             (1L to 11L) to "OUTPUT_TOKEN_LIMIT",
-            (Long.MAX_VALUE to 1L) to "TURN_TOTAL_TOKEN_LIMIT",
+            (Long.MAX_VALUE to 1L) to null,
         )) {
-            val tracker = TurnBudgetTracker(TurnBudgets(1, 1, 80, 10, 1000))
+            val tracker = TurnBudgetTracker(TurnBudgets(maxOutputTokens = 10))
             val stream =
                 ModelStreamState().also {
                     it.apply(
@@ -66,7 +72,7 @@ class RequestBudgetDiagnosticsTest {
                             .Usage(usage.first, usage.second),
                     )
                 }
-            assertFalse(tracker.finishCall("call", request, stream))
+            assertEquals(code == null, tracker.finishCall("call", request, stream))
             assertEquals(code, tracker.lastFailureCode)
             assertTrue(tracker.consumedTokens > 0)
         }

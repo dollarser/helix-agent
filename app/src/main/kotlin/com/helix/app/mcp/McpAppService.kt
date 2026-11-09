@@ -12,19 +12,54 @@ import com.helix.extensions.mcp.McpSsrfEndpointGate
 import com.helix.extensions.mcp.McpToolDispatchFacts
 import com.helix.extensions.mcp.McpToolRuntime
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
+@Suppress("TooManyFunctions") // MCP lifecycle facade includes live-call cleanup coordination
 class McpAppService(
     private val storage: McpStorageBridge,
     private val profile: () -> SafetyProfile,
     private val registry: ToolRegistry,
-    private val implementations: ToolImplementationRegistry,
     lanScopes: () -> Set<com.helix.core.policy.NetworkOriginScope> = { emptySet() },
     private val prepareCredential: suspend (McpServerConfig) -> Unit = {},
+    private val sourceAvailable: (String, String?) -> Boolean = { _, _ -> true },
 ) {
+    private val callGate = Any()
+    private val liveCalls = mutableMapOf<String, Int>()
+
+    fun cleanupIfIdle(
+        serverId: String,
+        cleanup: () -> Unit,
+    ): Boolean =
+        synchronized(callGate) {
+            if (liveCalls.getOrDefault(serverId, 0) != 0) {
+                false
+            } else {
+                cleanup()
+                true
+            }
+        }
+
+    private fun <T> withLiveCall(
+        serverId: String,
+        admitted: () -> Unit,
+        block: () -> T,
+    ): T {
+        synchronized(callGate) {
+            admitted()
+            liveCalls[serverId] = liveCalls.getOrDefault(serverId, 0) + 1
+        }
+        try {
+            return block()
+        } finally {
+            synchronized(callGate) {
+                val remaining = liveCalls.getValue(serverId) - 1
+                if (remaining == 0) liveCalls.remove(serverId) else liveCalls[serverId] = remaining
+            }
+        }
+    }
+
     private val endpointGate = McpSsrfEndpointGate(profile, lanScopes)
     private val handshake = McpHandshakeService(storage.credentials(), endpointGate, "Helix", "1")
     private val runtime = McpToolRuntime(storage.credentials(), endpointGate, "Helix", "1", prepareCredential)
@@ -32,6 +67,15 @@ class McpAppService(
     private val trackers = ConcurrentHashMap<String, McpSessionCheckpointTracker>()
     private val pendingSummaries = ConcurrentHashMap<String, PendingSend>()
     private val sentBySession = ConcurrentHashMap<String, ArrayDeque<McpSessionSendSummary>>()
+
+    private fun requireSource(
+        serverId: String,
+        sessionId: String?,
+    ) {
+        if (!sourceAvailable(serverId, sessionId)) {
+            throw java.util.concurrent.CancellationException("CONNECTOR_SESSION_DISABLED")
+        }
+    }
 
     fun registerDisabled(
         id: String,
@@ -46,63 +90,79 @@ class McpAppService(
     }
 
     /** User action after reviewing the test snapshot and exact tool selection. */
-    @Suppress("TooGenericExceptionCaught") // any failed registration must roll persisted enablement back closed
     fun enable(
         snapshot: McpHandshakeSnapshot,
         toolNames: Set<String>,
     ) {
         val available = snapshot.metadata.tools.associateBy { it.name }
-        require(toolNames.isNotEmpty()) { "at least one MCP tool must be selected" }
+        require(toolNames.isNotEmpty() || snapshot.metadata.capabilities.resources) {
+            "select a tool or use a Resources-capable server"
+        }
         require(toolNames.all { it in available }) { "MCP tool selection contains an unknown tool" }
         val enabledConfig = storage.load(snapshot.serverId.value).copy(enabled = true)
         val selected = toolNames.sorted().map { McpToolSchemaAdapter.adapt(available.getValue(it)) }
         lateinit var bridge: McpDynamicToolBridge
-        val baseCaller =
-            runtime.caller(enabledConfig) { call ->
-                check(activeBridges[snapshot.serverId.value] === bridge) { "MCP_SERVER_DISABLED_OR_REPLACED" }
-                pendingSummaries.remove(call.toolCallId)?.let { pending ->
-                    recordSent(pending.sessionId, pending.summary)
-                }
-            }
+        val onSend: (com.helix.tools.framework.ExecutableToolCall) -> Unit = { call ->
+            check(activeBridges[snapshot.serverId.value] === bridge) { "MCP_SERVER_DISABLED_OR_REPLACED" }
+            requireSource(snapshot.serverId.value, call.sessionId)
+            pendingSummaries.remove(call.toolCallId)?.let { pending -> recordSent(pending.sessionId, pending.summary) }
+        }
+        val baseCaller = runtime.caller(enabledConfig, onSend = onSend)
+        val resourceCaller = runtime.caller(enabledConfig, resourceOperation = true, onSend = onSend)
         bridge =
             McpDynamicToolBridge(
                 config = enabledConfig,
                 identity = snapshot.identity,
                 metadata = selected,
-                caller =
-                    com.helix.extensions.mcp.McpToolCaller { call, name ->
-                        check(activeBridges[snapshot.serverId.value] === bridge) { "MCP_SERVER_DISABLED_OR_REPLACED" }
-                        baseCaller.call(call, name)
+                resourceCaller =
+                    if (snapshot.metadata.capabilities.resources) {
+                        guardedCaller(snapshot.serverId.value, { bridge }, resourceCaller)
+                    } else {
+                        null
                     },
+                caller = guardedCaller(snapshot.serverId.value, { bridge }, baseCaller),
             )
-        storage.persistHandshake(snapshot)
-        storage.setEnabledTools(snapshot.serverId.value, toolNames)
-        storage.setServerEnabled(snapshot.serverId.value, true)
-        try {
-            bridge.register(registry, implementations)
-            activeBridges[snapshot.serverId.value] = bridge
-        } catch (failure: Throwable) {
-            storage.setServerEnabled(snapshot.serverId.value, false)
-            storage.setEnabledTools(snapshot.serverId.value, emptySet())
-            throw failure
+        synchronized(callGate) {
+            bridge.register(registry) {
+                storage.enableSnapshot(snapshot, toolNames)
+                activeBridges[snapshot.serverId.value] = bridge
+            }
         }
+    }
+
+    private fun guardedCaller(
+        serverId: String,
+        bridge: () -> McpDynamicToolBridge,
+        caller: com.helix.extensions.mcp.McpToolCaller,
+    ) = com.helix.extensions.mcp.McpToolCaller { call, name ->
+        withLiveCall(serverId, admitted = {
+            requireSource(serverId, call.sessionId)
+            check(activeBridges[serverId] === bridge()) { "MCP_SERVER_DISABLED_OR_REPLACED" }
+        }) { caller.call(call, name) }
     }
 
     fun isActive(serverId: String): Boolean = activeBridges.containsKey(serverId)
 
+    /** A loaded bridge is not proof that subsequently saved configuration is in effect. */
+    fun configurationLoaded(serverId: String): Boolean =
+        activeBridges[serverId]?.matchesConfiguration(storage.load(serverId)) == true
+
+    fun loadedServerIdentity(serverId: String) = activeBridges[serverId]?.serverIdentity()
+
     fun disable(serverId: String) {
-        activeBridges.remove(serverId)
-        storage.setServerEnabled(serverId, false)
-        storage.setEnabledTools(serverId, emptySet())
-        registry.replaceMcpServer(serverId, emptyList())
-        implementations.replaceMcpServer(serverId, emptyList())
+        synchronized(callGate) {
+            registry.replaceMcpServer(serverId, emptyList()) {
+                storage.disable(serverId)
+                activeBridges.remove(serverId)
+            }
+        }
     }
 
     fun delete(serverId: String) {
         disable(serverId)
         trackers.keys.removeIf { it.endsWith(":$serverId") }
-        pendingSummaries.clear()
-        sentBySession.clear()
+        pendingSummaries.entries.removeIf { it.value.summary.serverId.value == serverId }
+        // Bounded historical disclosure summaries survive uninstall, including other servers' sends.
         storage.delete(serverId)
     }
 

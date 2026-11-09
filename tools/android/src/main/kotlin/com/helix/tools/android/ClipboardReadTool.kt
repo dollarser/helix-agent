@@ -3,7 +3,6 @@
 package com.helix.tools.android
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -12,7 +11,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
 
 object ClipboardReadTool {
-    const val NAME: String = "clipboard.read"
+    const val NAME: String = "device.clipboard_read"
 
     const val VERSION: Int = 1
 
@@ -64,7 +62,6 @@ object ClipboardReadTool {
                     required = listOf("status", "text", "length", "truncated", "reason"),
                 ),
             operationClass = ToolOperationClass.EXTERNAL_ACTION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 16_384,
             requiredCapabilities = emptySet(),
@@ -99,11 +96,10 @@ object ClipboardReadTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         bridge: AndroidSystemBridge,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
+
+        registry.register(d, executor(bridge))
     }
 }

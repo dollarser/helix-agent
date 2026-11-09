@@ -14,7 +14,20 @@ import subprocess
 from pathlib import Path
 
 root = Path(os.environ["HELIX_PROJECT_ROOT"]).resolve()
-markdown_files = sorted([*root.glob("*.md"), *(root / "docs").rglob("*.md")])
+# The Git inventory covers maintained docs wherever they live, including reviews,
+# evals, module READMEs and script guides, plus new maintained documents before
+# staging. --cached includes staged additions; --others --exclude-standard omits
+# ignored local archives/build outputs. Read the worktree, not staged blobs, so
+# edits after staging cannot hide broken links. Deleted tracked files are checked
+# by their remaining inbound links instead; staged files are not counted twice.
+document_paths = subprocess.run(
+    ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"], cwd=root,
+    check=True, capture_output=True,
+).stdout.decode("utf-8").split("\0")
+markdown_files = sorted(
+    root / relative for relative in set(document_paths)
+    if relative and (root / relative).is_file()
+)
 link_pattern = re.compile(r"(?<!!)\[[^]]*]\(([^)]+)\)")
 errors: list[str] = []
 index_check = subprocess.run([sys.executable, str(root / "scripts/generate-completion-index.py"), "--check"], capture_output=True, text=True)
@@ -46,7 +59,7 @@ required_doc_entries = (
     "development/verification-matrix.md",
     "security/testing-and-release.md",
     "references/open-source-projects.md",
-    "history/documentation-review.md",
+    "evidence/development/documentation-review-history-2026-09-02.md",
 )
 for relative_path in required_doc_entries:
     required_path = root / "docs" / relative_path
@@ -63,6 +76,7 @@ if unexpected_top_level_docs:
     )
 
 
+relative_links = []
 for path in markdown_files:
     text = path.read_text(encoding="utf-8")
     for raw_target in link_pattern.findall(text):
@@ -72,15 +86,26 @@ for path in markdown_files:
         if target.startswith("/"):
             fail(path, f"uses an absolute repository link: {raw_target}")
             continue
-        resolved = (path.parent / target).resolve()
-        if resolved.is_relative_to(root):
-            ignored = subprocess.run(["git", "check-ignore", "-q", "--", str(resolved)], cwd=root)
-            if ignored.returncode == 0:
-                fail(path, f"links to an ignored local artifact; use a plain code path: {raw_target}")
-            elif ignored.returncode != 1:
-                fail(path, f"could not verify git ignore state: {raw_target}")
-        if not resolved.exists():
-            fail(path, f"has an unresolved relative link: {raw_target}")
+        relative_links.append((path, raw_target, (path.parent / target).resolve()))
+
+# Check ignore state once, with NUL-delimited paths (including spaces), rather than
+# spawning Git for every link in the maintained documentation inventory.
+repository_targets = sorted({str(resolved) for _, _, resolved in relative_links
+                             if resolved.is_relative_to(root)})
+ignored_paths = set()
+if repository_targets:
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-z", "--stdin"], cwd=root,
+        input="\0".join(repository_targets).encode("utf-8") + b"\0", capture_output=True,
+    )
+    if ignored.returncode not in (0, 1):
+        errors.append("could not verify git ignore state for documentation links")
+    ignored_paths = set(ignored.stdout.decode("utf-8").split("\0"))
+for path, raw_target, resolved in relative_links:
+    if str(resolved) in ignored_paths:
+        fail(path, f"links to an ignored local artifact; use a plain code path: {raw_target}")
+    if not resolved.exists():
+        fail(path, f"has an unresolved relative link: {raw_target}")
 
 roadmap_path = root / "docs" / "development" / "roadmap.md"
 matrix_path = root / "docs" / "development" / "verification-matrix.md"
@@ -104,12 +129,10 @@ for task_path in task_dir.glob("HXA-*.md"):
         fail(task_path, "task title does not match filename")
 
 required_status_sections = (
-    "Completed",
-    "In progress",
-    "Next task",
-    "Blocked",
-    "Current interfaces",
-    "Known limitations",
+    "当前能力与唯一说明入口",
+    "最新验收及未通过项",
+    "仍开放与未启动",
+    "查阅方式",
 )
 status_path = root / "docs" / "development" / "status.md"
 status = status_path.read_text(encoding="utf-8")
@@ -117,70 +140,13 @@ for section in required_status_sections:
     if len(re.findall(rf"^## {re.escape(section)}$", status, re.MULTILINE)) != 1:
         fail(status_path, f"requires exactly one '## {section}' section")
 
-# Completion-record contract: the compact milestone table in Completed declares inclusive
-# HXA ranges (for example "| M3 | HXA-030～038：… |"). Every declared task must have
-# evidence (M0: the combined completion-records/M0.md; M1+: one file per HXA), every M1+
-# record must contain a 决策记录 section, and no M1+ record may silently disappear from
-# the status summary. Keep accepting the legacy per-HXA bullet form while old branches migrate.
-completed_match = re.search(r"^## Completed\n(.*?)(?=^## )", status, re.MULTILINE | re.DOTALL)
-completed_section = completed_match.group(1) if completed_match else ""
-# M(\d+[A-Za-z]?) accepts lettered sub-milestones (M5A/M5B, roadmap §9A/§9B) in addition to the
-# plain numeric milestones; the letter suffix is cosmetic to the record contract (one record per
-# HXA either way).
-completed_entries = re.findall(r"^\s*[-*]\s*M(\d+[A-Za-z]?) / (HXA-\d{3}) 已完成", completed_section, re.MULTILINE)
-for milestone, start, end in re.findall(
-    r"^\|\s*M(\d+[A-Za-z]?)\s*\|\s*HXA-(\d{3})～(?:HXA-)?(\d{3})\b",
-    completed_section,
-    re.MULTILINE,
-):
-    if int(start) > int(end):
-        fail(status_path, f"M{milestone} has a reversed completed range: HXA-{start}～{end}")
-        continue
-    completed_entries.extend(
-        (milestone, f"HXA-{task_number:03d}")
-        for task_number in range(int(start), int(end) + 1)
-    )
-
-if "[完成记录索引](../completion-records/index.md)" in completed_section:
-    index = (root / "docs/completion-records/index.md").read_text(encoding="utf-8")
-    completed_entries.extend(("record", task_id) for task_id in re.findall(r"^\| (HXA-\d{3}) \|", index, re.MULTILINE))
-
-if not completed_entries:
-    fail(status_path, "Completed has neither milestone ranges nor legacy per-HXA bullets (gate would be vacuous)")
-
-listed_task_ids: set[str] = set()
-for milestone, task_id in completed_entries:
-    if task_id in listed_task_ids:
-        fail(status_path, f"Completed lists {task_id} more than once")
-        continue
-    listed_task_ids.add(task_id)
-    if milestone == "0":
-        record = root / "docs" / "completion-records" / "M0.md"
-    else:
-        record = root / "docs" / "completion-records" / f"{task_id}.md"
-    if not record.is_file():
-        fail(status_path, f"'M{milestone} / {task_id} 已完成' has no completion record: {record.relative_to(root)}")
-        continue
-    if milestone != "0" and "决策记录：" not in record.read_text(encoding="utf-8"):
+# The generated completion index is the inventory; status links it instead of duplicating
+# every completed task. Keep evidence/decision requirements for every record.
+if "[完成记录索引](../completion-records/index.md)" not in status:
+    fail(status_path, "must link the authoritative completion-record index")
+for record in (root / "docs/completion-records").glob("HXA-*.md"):
+    if "决策记录：" not in record.read_text(encoding="utf-8"):
         fail(record, "missing the '决策记录：' section required by completion-records/README.md")
-
-record_task_ids = {
-    path.stem
-    for path in (root / "docs" / "completion-records").glob("HXA-*.md")
-}
-listed_record_task_ids = {
-    task_id
-    for milestone, task_id in completed_entries
-    if milestone != "0"
-}
-if listed_record_task_ids != record_task_ids:
-    missing_from_status = sorted(record_task_ids - listed_record_task_ids)
-    missing_records = sorted(listed_record_task_ids - record_task_ids)
-    fail(
-        status_path,
-        "completion-record index mismatch; "
-        f"missing_from_status={missing_from_status}, missing_records={missing_records}",
-    )
 
 # Bug-fix records are durable defect decisions, not free-form review logs. Their filename,
 # lifecycle metadata, HXA ownership, and section order are mechanical so a "fixed" record
@@ -276,10 +242,10 @@ for path in sorted(postmortem_dir.glob("*.md")):
 guide_path = root / "docs" / "development" / "implementation-guide.md"
 guide = guide_path.read_text(encoding="utf-8")
 for required_text in (
-    "docs/development/status.md",
-    "已有完成记录的 HXA 不得重复实现",
+    "(status.md)",
+    "已完成 HXA 不重复实施",
     "只有用户明确要求建立持久 Goal 时才创建",
-    "verification matrix",
+    "(verification-matrix.md)",
 ):
     if required_text not in guide:
         fail(guide_path, f"missing implementation-guide contract text: {required_text}")

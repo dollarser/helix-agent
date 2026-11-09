@@ -1,6 +1,5 @@
 package com.helix.app.agent
 
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.goal.goalModelReport
 import com.helix.app.goal.toRuntimeGoal
 import com.helix.app.goal.toStoredGoal
@@ -55,7 +54,11 @@ internal class GoalRunSettlement(
                 null
             }
         val (event, outcome) =
-            if (report?.status == "complete") {
+            if (com.helix.app.infrastructure.agent.AutomaticRecoveryPolicy
+                    .isInspection(turn)
+            ) {
+                inspectionFinished(goal.correlationId)
+            } else if (report?.status == "complete") {
                 GoalEvent.CompleteRequested to "MODEL_COMPLETED"
             } else if (report?.status == "blocked") {
                 GoalEvent.Blocked to "BLOCKED(MODEL_REPORTED)"
@@ -66,12 +69,7 @@ internal class GoalRunSettlement(
             }
         val next = GoalReducer.reduce(goal, event)
         check(!next.ignored) { "Goal settlement was not applicable" }
-        val settledOutcome =
-            if (next.state.state == GoalState.BLOCKED && !outcome.startsWith("BLOCKED(")) {
-                "BUDGET_EXHAUSTED(remainingBudget)"
-            } else {
-                outcome
-            }
+        val settledOutcome = settledOutcome(next.state.state, outcome)
         storage.goals.updateGoal(next.state.toStoredGoal())
         recordReport(goal, report)
         storage.goalRuns.finish(
@@ -93,6 +91,16 @@ internal class GoalRunSettlement(
         )
     }
 
+    private fun settledOutcome(
+        state: GoalState,
+        outcome: String,
+    ): String =
+        if (state == GoalState.BLOCKED && !outcome.startsWith("BLOCKED(")) {
+            "BUDGET_EXHAUSTED(remainingBudget)"
+        } else {
+            outcome
+        }
+
     private fun recordReport(
         goal: com.helix.core.agent.Goal,
         report: com.helix.app.goal.GoalModelReport?,
@@ -109,45 +117,68 @@ internal class GoalRunSettlement(
         }
     }
 
-    private fun decision(
-        correlationId: com.helix.core.model.CorrelationId,
-        state: TurnState,
-        errorCode: String?,
-        uncertain: Boolean,
-    ): Pair<GoalEvent, String> =
-        when {
-            uncertain -> {
-                GoalEvent.Blocked to "BLOCKED(NEEDS_REVIEW)"
+    internal companion object {
+        private fun inspectionFinished(correlationId: com.helix.core.model.CorrelationId): Pair<GoalEvent, String> =
+            GoalEvent.WakeFailed(
+                HelixError(
+                    ErrorCode.EXECUTION,
+                    "Recovery inspection ended; original effects retained",
+                    false,
+                    emptyMap(),
+                    correlationId,
+                ),
+            ) to "RECOVERY_INSPECTION_FINISHED"
+
+        fun decision(
+            correlationId: com.helix.core.model.CorrelationId,
+            state: TurnState,
+            errorCode: String?,
+            uncertain: Boolean,
+        ): Pair<GoalEvent, String> =
+            when {
+                uncertain -> {
+                    GoalEvent.Blocked to "BLOCKED(NEEDS_REVIEW)"
+                }
+
+                state == TurnState.CANCELLED -> {
+                    GoalEvent.Cancelled to "CANCELLED"
+                }
+
+                state == TurnState.COMPLETED -> {
+                    GoalEvent.RunFinished to "RUN_FINISHED"
+                }
+
+                errorCode in com.helix.core.agent.BudgetStopReasons.capacity -> {
+                    GoalEvent.Blocked to "BLOCKED(CONTEXT_WINDOW_LIMIT)"
+                }
+
+                errorCode == "GOAL_TIME_WINDOW_EXPIRED" -> {
+                    GoalEvent.RunFinished to "INTERRUPTED"
+                }
+
+                errorCode == "TOOL_LOOP_NO_PROGRESS" -> {
+                    GoalEvent.WakeFailed(
+                        HelixError(
+                            ErrorCode.EXECUTION,
+                            "No progress after strategy warning",
+                            false,
+                            emptyMap(),
+                            correlationId,
+                        ),
+                    ) to "FAILED(TOOL_LOOP_NO_PROGRESS)"
+                }
+
+                errorCode in TURN_LIMITS -> {
+                    GoalEvent.RunFinished to "RUN_FINISHED"
+                }
+
+                else -> {
+                    GoalEvent.WakeFailed(
+                        HelixError(ErrorCode.EXECUTION, "Goal turn failed", false, emptyMap(), correlationId),
+                    ) to "FAILED"
+                }
             }
 
-            state == TurnState.CANCELLED -> {
-                GoalEvent.Cancelled to "CANCELLED"
-            }
-
-            state == TurnState.COMPLETED -> {
-                GoalEvent.RunFinished to "RUN_FINISHED"
-            }
-
-            errorCode in com.helix.app.runcontrol.BudgetStopReasons.capacity -> {
-                GoalEvent.Blocked to "BLOCKED(CONTEXT_WINDOW_LIMIT)"
-            }
-
-            errorCode == "GOAL_TIME_WINDOW_EXPIRED" -> {
-                GoalEvent.RunFinished to "INTERRUPTED"
-            }
-
-            errorCode in TURN_LIMITS -> {
-                GoalEvent.RunFinished to "RUN_FINISHED"
-            }
-
-            else -> {
-                GoalEvent.WakeFailed(
-                    HelixError(ErrorCode.EXECUTION, "Goal turn failed", false, emptyMap(), correlationId),
-                ) to "FAILED"
-            }
-        }
-
-    private companion object {
-        val TURN_LIMITS = com.helix.app.runcontrol.BudgetStopReasons.turn + "GOAL_BUDGET_LIMIT"
+        private val TURN_LIMITS = com.helix.core.agent.BudgetStopReasons.turn + "GOAL_BUDGET_LIMIT"
     }
 }

@@ -1,13 +1,17 @@
 package com.helix.app.chat
 
-import com.helix.app.R
 import com.helix.core.model.AttachmentCategory
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.ProviderResidence
 import com.helix.core.model.TextAttachmentKind
-import com.helix.feature.files.AttachmentMaterialization
-import com.helix.feature.files.AttachmentSendDecision
-import com.helix.feature.files.SnapshotKind
+import com.helix.core.model.attachment.AttachmentMaterialization
+import com.helix.core.model.attachment.AttachmentSendDecision
+import com.helix.core.model.attachment.SnapshotKind
+import com.helix.core.model.input.ConversationReferenceKind
+import com.helix.core.model.input.ConversationReferenceSnapshotInput
+import com.helix.feature.conversation.R
+import com.helix.feature.conversation.application.EgressDisclosure
+import com.helix.feature.conversation.application.attachment.AttachmentSendAdmission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +26,28 @@ import org.junit.Test
  * attachment projection the caller binds to the turn.
  */
 class AttachmentSendAdmissionTest {
+    @Test fun knowledgeMetadataRequiresConfirmationAndScansTitles() {
+        val reference =
+            com.helix.core.model.input.KnowledgeReference(
+                "NOTE",
+                "synthetic",
+                "Synthetic note",
+                "a".repeat(64),
+                20,
+            )
+
+        fun admission(text: String) =
+            AttachmentSendAdmission.admit(
+                AttachmentSendDecision.Ready(emptyList()),
+                "",
+                target,
+                strings,
+                knowledge = listOf(reference.copy(title = text)),
+            ) as AttachmentSendAdmission.Outcome.Egress
+        assertTrue(admission("Safe text").decision is EgressDisclosure.Decision.Confirm)
+        assertTrue(admission("key is sk-abcdefghijklmnopq").decision is EgressDisclosure.Decision.Rejected)
+    }
+
     private val target =
         EgressDisclosure.EgressTarget(
             providerId = "prov_1",
@@ -89,6 +115,69 @@ class AttachmentSendAdmissionTest {
         val outcome = AttachmentSendAdmission.admit(gate, "", target, strings)
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
         assertTrue(egress.decision is EgressDisclosure.Decision.Confirm)
+    }
+
+    @Test
+    fun aFrozenConversationReferenceWithBlankTextStillForcesPerSendConfirmation() {
+        val reference =
+            ConversationReferenceSnapshotInput(
+                sourceSessionId = "source",
+                sourceSessionTitle = "Source",
+                selectionKind = ConversationReferenceKind.HISTORY,
+                sourceMessageIds = listOf("message"),
+                content =
+                    com.helix.core.model.input
+                        .ConversationReferenceManifest(
+                            1,
+                            "a".repeat(64),
+                            1,
+                            42,
+                        ).encode(),
+            )
+        val outcome =
+            AttachmentSendAdmission.admit(
+                AttachmentSendDecision.Ready(emptyList()),
+                "",
+                target,
+                strings,
+                reference,
+            )
+        val egress = outcome as AttachmentSendAdmission.Outcome.Egress
+        val confirm = egress.decision as EgressDisclosure.Decision.Confirm
+        assertTrue(
+            confirm.summary.categories.contains(
+                EgressDisclosure.DataCategory.HIGH_SENSITIVE_CONVERSATION_REFERENCE,
+            ),
+        )
+    }
+
+    @Test
+    fun aCredentialInsideReferenceMetadataIsRejected() {
+        val reference =
+            ConversationReferenceSnapshotInput(
+                sourceSessionId = "source",
+                sourceSessionTitle = "key is sk-abcdefghijklmnopq",
+                selectionKind = ConversationReferenceKind.HISTORY,
+                sourceMessageIds = listOf("message"),
+                content =
+                    com.helix.core.model.input
+                        .ConversationReferenceManifest(
+                            1,
+                            "a".repeat(64),
+                            1,
+                            42,
+                        ).encode(),
+            )
+        val outcome =
+            AttachmentSendAdmission.admit(
+                AttachmentSendDecision.Ready(emptyList()),
+                "",
+                target,
+                strings,
+                reference,
+            )
+        val egress = outcome as AttachmentSendAdmission.Outcome.Egress
+        assertTrue(egress.decision is EgressDisclosure.Decision.Rejected)
     }
 
     @Test

@@ -128,7 +128,7 @@ object RootFsInstaller {
                     extractedBytes = extraction.extractedBytes,
                 )
             } finally {
-                InstallState.deleteRecursivelyQuietly(partial)
+                RuntimeTreeDeletion.remove(partial)
             }
         } catch (e: Exception) {
             return InstallOutcome.Failure(stage, e.message ?: e::class.java.simpleName)
@@ -151,7 +151,7 @@ object RootFsInstaller {
                 ?: throw IOException("lock has no alpine-rootfs component")
         val digest = MessageDigest.getInstance("SHA-256")
         val feed = TeeDigestStream(request.rootfsArchiveStream(), digest)
-        val extraction = TarStream.extract(feed, dest)
+        val extraction = feed.use { TarStream.extract(it, dest) }
         val actualSha =
             digest
                 .digest()
@@ -228,7 +228,7 @@ object RootFsInstaller {
         val target = File(root, installId)
         if (target.exists()) throw IOException("version directory already exists: $installId")
         if (!staging.renameTo(target)) throw IOException("cannot promote version directory: $installId")
-        InstallState.deleteRecursivelyQuietly(partial)
+        RuntimeTreeDeletion.remove(partial)
     }
 }
 

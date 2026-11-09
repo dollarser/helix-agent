@@ -4,7 +4,6 @@ import com.helix.core.agent.TaskItem
 import com.helix.core.agent.TaskItemState
 import com.helix.core.agent.TaskLedger
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -13,7 +12,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
@@ -75,7 +73,6 @@ internal object TodoWriteTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         decorate: (ToolExecutor) -> ToolExecutor = { it },
     ) {
         val descriptor =
@@ -95,7 +92,6 @@ internal object TodoWriteTool {
                 inputSchema = schema,
                 outputSchema = schema,
                 operationClass = ToolOperationClass.METADATA,
-                baseRisk = RiskLevel.L0,
                 timeout = 5.seconds,
                 maxOutputBytes = 32768,
                 requiredCapabilities = emptySet(),
@@ -103,8 +99,8 @@ internal object TodoWriteTool {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        registry.register(descriptor)
-        implementations.register(
+
+        registry.register(
             descriptor,
             decorate(
                 object : ToolExecutor {

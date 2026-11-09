@@ -22,15 +22,11 @@ data class GoalStep(
  *
  * Design decisions (recorded in the HXA-013 completion record; the ADR-0039/0040 evolution is
  * noted inline):
- * - A run (created by an admitted `Continued`) contains wakes. A wake ends by: normal Turn
- *   completion (`RunFinished` -> PAUSED, then ADR-0053 may admit an activated successor), budget exhaustion
- *   (`WakeUsageReported` -> BLOCKED with `BudgetExhausted(limit)`; ADR-0039: a missing budget
- *   is a blocker that must be resolved, not a plain park), input need (-> INPUT_REQUIRED), or
- *   failure (`WakeFailed`: retry within budget stays RUNNING, otherwise FAILED).
- * - `WakeFailed`: a retryable failure consumes one of `maxRetries` and keeps the goal RUNNING
- *   with a `RetryWake` effect; a non-retryable failure, or retry exhaustion, fails the goal.
- *   (The `GoalState` machine has no RUNNING -> RUNNING edge, so retries are wake-level: the
- *   goal state stays RUNNING while the coordinator re-tries the wake.)
+ * - A run (created by an admitted `Continued`) contains wakes. Normal Turn completion parks
+ *   the Goal (`RunFinished` -> PAUSED); the coordinator may admit another automatic round.
+ *   Usage reports only update accounting. Round admission is owned by the coordinator.
+ * - `WakeFailed` fails the Goal without scheduling an automatic retry, even if the underlying
+ *   error is retryable. Input requests and unresolved dependencies remain explicit states.
  * - BLOCKED (ADR-0039) is a durable state that cannot be Continued directly: the recorded
  *   dependency is resolved first (`BlockerResolved` -> PAUSED, then an admitted `Continued`
  *   starts the run).
@@ -53,6 +49,14 @@ object GoalReducer {
         event: GoalEvent,
     ): GoalStep =
         when (event) {
+            GoalEvent.RecoveryInspection -> {
+                onContinued(state, GoalEvent.Continued(GoalWakeReason.FOREGROUND_CONTINUATION), recovery = true)
+            }
+
+            is GoalEvent.RecoveryEnded -> {
+                onRecoveryEnded(state, event)
+            }
+
             is GoalEvent.Ready -> {
                 onReady(state, event)
             }
@@ -79,6 +83,10 @@ object GoalReducer {
 
             GoalEvent.BlockerResolved -> {
                 onBlockerResolved(state)
+            }
+
+            GoalEvent.ReviewResolved -> {
+                onReviewResolved(state)
             }
 
             is GoalEvent.CheckpointScheduled -> {
@@ -138,11 +146,14 @@ object GoalReducer {
     private fun onContinued(
         state: Goal,
         event: GoalEvent.Continued,
+        recovery: Boolean = false,
     ): GoalStep {
-        // A parked goal whose lifetime budget is exhausted stays parked: continuing it is
-        // ignored (not failed) until the user extends the budget with BudgetsUpdated.
+        // A blocked Goal needs explicit blocker resolution; recovery inspection may still enter it.
         val resumable =
-            state.state in setOf(GoalState.READY, GoalState.PAUSED, GoalState.INPUT_REQUIRED) && state.canStartRun()
+            (
+                state.state in setOf(GoalState.READY, GoalState.PAUSED, GoalState.INPUT_REQUIRED) ||
+                    (recovery && state.state == GoalState.BLOCKED)
+            ) && state.canStartRun()
         if (!resumable) return GoalStep.unchanged(state)
         val next =
             state.copy(
@@ -155,9 +166,6 @@ object GoalReducer {
             GoalEffect.StartRun(
                 wakeReason = event.wakeReason,
                 runNumber = next.runCount,
-                remainingModelCalls = next.remainingModelCalls(),
-                remainingToolCalls = next.remainingToolCalls(),
-                remainingTotalTokens = next.remainingTotalTokens(),
                 planHash = state.planHash,
             )
         return step(state, next, listOf(start))
@@ -176,13 +184,7 @@ object GoalReducer {
                 runTimeMillis = state.runTimeMillis + event.wakeDurationMillis,
                 currentWakeMillis = state.currentWakeMillis + event.wakeDurationMillis,
             )
-        val exhausted = firstExhaustedLimit(next)
-        return if (exhausted != null) {
-            val parked = next.copy(state = GoalState.BLOCKED, currentWakeMillis = 0L)
-            step(next, parked, listOf(GoalEffect.BudgetExhausted(exhausted)))
-        } else {
-            step(state, next)
-        }
+        return step(state, next)
     }
 
     private fun onWakeFailed(
@@ -190,14 +192,31 @@ object GoalReducer {
         event: GoalEvent.WakeFailed,
     ): GoalStep {
         if (state.state != GoalState.RUNNING) return GoalStep.unchanged(state)
-        val retryable = event.error.retryable && state.retries + 1 <= state.budgets.maxRetries
-        return if (retryable) {
-            val next = state.copy(retries = state.retries + 1, currentWakeMillis = 0L)
-            step(state, next, listOf(GoalEffect.RetryWake(next.retries)))
-        } else {
-            val next = state.copy(state = GoalState.FAILED, error = event.error, currentWakeMillis = 0L)
-            step(state, next, listOf(GoalEffect.GoalFailed(event.error)))
+        val next =
+            state.copy(
+                state = GoalState.FAILED,
+                error = event.error,
+                currentWakeMillis = 0L,
+                nextCheckpoint = null,
+            )
+        return step(state, next, listOf(GoalEffect.GoalFailed(event.error), GoalEffect.ReminderCancelled))
+    }
+
+    private fun onRecoveryEnded(
+        state: Goal,
+        event: GoalEvent.RecoveryEnded,
+    ): GoalStep {
+        if (state.state !in setOf(GoalState.RUNNING, GoalState.PAUSED, GoalState.BLOCKED, GoalState.INPUT_REQUIRED)) {
+            return GoalStep.unchanged(state)
         }
+        val next =
+            state.copy(
+                state = GoalState.FAILED,
+                error = event.error,
+                currentWakeMillis = 0L,
+                nextCheckpoint = null,
+            )
+        return step(state, next, listOf(GoalEffect.GoalFailed(event.error), GoalEffect.ReminderCancelled))
     }
 
     private fun onBlocked(state: Goal): GoalStep =
@@ -214,6 +233,13 @@ object GoalReducer {
     private fun onBlockerResolved(state: Goal): GoalStep =
         if (state.state == GoalState.BLOCKED && state.canStartRun()) {
             step(state, state.copy(state = GoalState.PAUSED))
+        } else {
+            GoalStep.unchanged(state)
+        }
+
+    private fun onReviewResolved(state: Goal): GoalStep =
+        if (state.state == GoalState.BLOCKED && state.canStartRun()) {
+            step(state, state.copy(state = GoalState.PAUSED, currentWakeMillis = 0L))
         } else {
             GoalStep.unchanged(state)
         }
@@ -267,18 +293,8 @@ object GoalReducer {
         event: GoalEvent.BudgetsUpdated,
     ): GoalStep {
         val budgets = event.budgets
-        // A budget below already-consumed usage would make the StartRun remainders negative
-        // (illegal TurnBudgets) and park or fail the goal on the next wake; extending is the
-        // only meaningful update, so a reduction below usage in ANY of the six dimensions —
-        // including maxRetries vs state.retries — is ignored.
         val acceptable =
-            (state.state in setOf(GoalState.READY, GoalState.PAUSED, GoalState.INPUT_REQUIRED, GoalState.BLOCKED)) &&
-                budgets.maxModelCalls >= state.modelCalls &&
-                budgets.maxToolCalls >= state.toolCalls &&
-                budgets.maxTotalTokens >= state.totalTokens &&
-                budgets.maxDurationMillis >= state.runTimeMillis &&
-                budgets.maxWakeDurationMillis >= state.currentWakeMillis &&
-                budgets.maxRetries >= state.retries
+            state.state in setOf(GoalState.READY, GoalState.PAUSED, GoalState.INPUT_REQUIRED, GoalState.BLOCKED)
         if (!acceptable) return GoalStep.unchanged(state)
         return step(state, state.copy(budgets = budgets))
     }
@@ -308,23 +324,8 @@ object GoalReducer {
         return step(state, next, listOf(GoalEffect.GoalCancelled, GoalEffect.ReminderCancelled))
     }
 
-    /**
-     * A new run can start only while the remaining goal budget can be materialized as a
-     * legal [com.helix.core.model.TurnBudgets] by the coordinator (ADR-0004 item 1). Delegates
-     * to [Goal.hasRunBudgetHeadroom] so the reducer and the [GoalDriver] share one rule.
-     */
+    /** Share the reducer's terminal gate; the host separately admits durable automatic rounds. */
     private fun Goal.canStartRun(): Boolean = hasRunBudgetHeadroom()
-
-    /** First goal-lifetime budget that `goal` exceeds, in a fixed check order, or null. */
-    private fun firstExhaustedLimit(goal: Goal): String? =
-        when {
-            goal.modelCalls > goal.budgets.maxModelCalls -> "maxModelCalls"
-            goal.toolCalls > goal.budgets.maxToolCalls -> "maxToolCalls"
-            goal.totalTokens > goal.budgets.maxTotalTokens -> "maxTotalTokens"
-            goal.currentWakeMillis > goal.budgets.maxWakeDurationMillis -> "maxWakeDurationMillis"
-            goal.runTimeMillis > goal.budgets.maxDurationMillis -> "maxDurationMillis"
-            else -> null
-        }
 
     /** Records the step, enforcing the GoalState transition rules and state invariants. */
     private fun step(

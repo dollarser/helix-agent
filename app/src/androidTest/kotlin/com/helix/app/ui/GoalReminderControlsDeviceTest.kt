@@ -17,12 +17,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
 import com.helix.app.HelixApplication
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.chat.GoalRunCoordinator
-import com.helix.app.chat.GoalTurnStart
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.app.goal.GoalReminderPayload
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
@@ -112,10 +113,12 @@ class GoalReminderControlsDeviceTest {
             compose.onNodeWithTag("goal-editor-close").performClick()
             assertEquals(before, container.storage.goals.resolve(id))
             openBudgetEditor(id)
-            listOf("5", "9", "2000", "120", "20", "1").forEachIndexed { index, value ->
+            listOf("5").forEachIndexed { index, value ->
                 compose.onNodeWithTag("goal-budget-$index").performScrollTo().performTextReplacement(value)
             }
-            val expected = GoalBudgets(5, 9, 2000, 120000, 20000, 1)
+            val expected =
+                com.helix.core.agent.GoalBudgetDefaults.VALUE
+                    .copy(maxGoalRounds = 5)
             compose.onNodeWithTag("goal-save").performClick()
             compose.waitUntil(10_000) {
                 container.storage.goals
@@ -284,12 +287,12 @@ class GoalReminderControlsDeviceTest {
         val storage = app.appContainer.storage
         val clock = SystemClock()
         storage.sessions.create(sessionId, "Reminder UI fixture", null, null, clock.now().toEpochMilli())
-        val coordinator = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+        val coordinator = FixtureGoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
         val id =
             coordinator.create(
                 "Reminder UI fixture",
                 listOf("Verified result"),
-                GoalBudgets(2, 4, 1000, 60000, 10000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         val started =
             requireNotNull(
@@ -298,12 +301,12 @@ class GoalReminderControlsDeviceTest {
                         id,
                         GoalWakeReason.USER_OPEN,
                         TurnStartSpec(sessionId, "turn-$sessionId", "model-$sessionId", "snapshot", "run"),
-                        TurnBudgets(2, 4, 500, 500, 10000),
+                        TurnBudgets(maxOutputTokens = 500),
                     ),
                 ),
             )
-        started.coordinator.beginModelStream()
-        started.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+        kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
+        started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         return id
     }
 }

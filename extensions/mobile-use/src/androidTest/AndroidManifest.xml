@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <application>
+        <activity android:name="com.helix.extensions.mobileuse.OverlayFixtureActivity"
+            android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <activity
+            android:name="com.helix.extensions.mobileuse.automation.AutomationFixtureActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:label="Helix M9 fixture"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <receiver
+            android:name="com.helix.extensions.mobileuse.automation.AutomationTestControlReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -5,10 +5,12 @@ import com.helix.app.MainActivity
 import com.helix.app.foreground.DataSyncForegroundService
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.CleartextAuthorization
+import com.helix.feature.conversation.input.ChatSubmission
+import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,7 +48,7 @@ class GoalLifecycleFlowDeviceTest {
             fixture(AgentMode.ACT, createWithTool = true, background = false)
         }
 
-    @Test fun humanMessagePreemptsWithoutResettingGoalOrBudget() =
+    @Test fun humanMessageSteersWithoutResettingGoalOrBudget() =
         runBlocking {
             fixture(AgentMode.GOAL, createWithTool = false, background = false, steer = true)
         }
@@ -59,6 +61,7 @@ class GoalLifecycleFlowDeviceTest {
         background: Boolean,
         steer: Boolean = false,
     ) {
+        compose.waitForIdle()
         compose.resetDeterministicUiState()
         val container = compose.container()
         val chat = container.chatService
@@ -75,11 +78,8 @@ class GoalLifecycleFlowDeviceTest {
                         "fixture-model-a",
                         "{}",
                         false,
-                        CleartextAuthorization("127.0.0.1", server.port),
-                        emptyList(),
                     ),
                     null,
-                    cleartextConfirmed = true,
                 )
             var session: String? = null
             val release = CountDownLatch(if (background || steer) 1 else 0)
@@ -111,9 +111,16 @@ class GoalLifecycleFlowDeviceTest {
                 // may intentionally persist a tiny token limit.
                 chat.setTurnBudgets(
                     com.helix.core.model
-                        .TurnBudgets(16, 16, 65536, 4096, 100000),
+                        .TurnBudgets(maxOutputTokens = 4096),
                 )
-                chat.send("Please create a goal and answer 2 + 2.")
+                await {
+                    container.storage.sessionRunControls.forSession(session)?.let {
+                        it.mode == mode && it.budgets ==
+                            com.helix.core.model
+                                .TurnBudgets(maxOutputTokens = 4096)
+                    } == true
+                }
+                chat.sendTestMessage("Please create a goal and answer 2 + 2.")
                 await { DataSyncForegroundService.runningInstance.get() != null }
                 val firstService = DataSyncForegroundService.runningInstance.get()
                 if (background) {
@@ -123,13 +130,33 @@ class GoalLifecycleFlowDeviceTest {
                 }
                 if (steer) {
                     await { steps.get() == 1 }
-                    chat.send("Please keep the existing goal and answer now.")
-                    await {
+                    val turn =
                         container.storage.turns
                             .listBySession(session)
-                            .first()
-                            .pauseRequestedAt != null
-                    }
+                            .single()
+                    val input =
+                        ChatSubmission(
+                            session,
+                            0,
+                            java.util.UUID
+                                .randomUUID()
+                                .toString(),
+                            "Please keep the existing goal and answer now.",
+                            delivery = com.helix.core.model.input.SessionInputDelivery.STEER,
+                            expectedTurnId = turn.id,
+                        )
+                    assertTrue(
+                        chat
+                            .sendSubmission(
+                                input,
+                            ).await()
+                            .outcome is ChatSubmissionOutcome.Enqueued,
+                    )
+                    org.junit.Assert.assertNull(
+                        container.storage.turns
+                            .resolve(turn.id)
+                            .pauseRequestedAt,
+                    )
                 }
                 release.countDown()
                 val ownedSession = session
@@ -145,10 +172,15 @@ class GoalLifecycleFlowDeviceTest {
                         .bySession(session)
                         .single()
                 val runs = container.storage.goalRuns.listByGoal(control.goalId)
-                assertEquals(if (createWithTool) 1 else 2, runs.size)
+                assertEquals(if (createWithTool || steer) 1 else 2, runs.size)
                 assertEquals("MODEL_COMPLETED", runs.last().outcome)
                 if (steer) {
-                    assertEquals("USER_PAUSED", runs.first().outcome)
+                    assertEquals(
+                        1,
+                        container.storage.turns
+                            .listBySession(session)
+                            .size,
+                    )
                     assertTrue(runs.first().modelCalls > 0)
                     assertEquals(
                         runs.sumOf { it.modelCalls },
@@ -167,9 +199,9 @@ class GoalLifecycleFlowDeviceTest {
                     container.storage.turns.listBySession(session).flatMap {
                         container.storage.toolCalls.listByTurn(it.id)
                     }
-                assertTrue(calls.any { it.name == "get_goal" && it.state == "COMPLETED" })
-                assertTrue(calls.any { it.name == "update_goal" && it.state == "COMPLETED" })
-                if (createWithTool) assertTrue(calls.any { it.name == "create_goal" && it.state == "COMPLETED" })
+                assertTrue(calls.any { it.name == "goal.get" && it.state == "COMPLETED" })
+                assertTrue(calls.any { it.name == "goal.update" && it.state == "COMPLETED" })
+                if (createWithTool) assertTrue(calls.any { it.name == "goal.create" && it.state == "COMPLETED" })
                 if (background) {
                     assertNotNull(firstService)
                     services.drop(1).forEach { assertSame("FGS must bridge the round boundary", firstService, it) }
@@ -179,7 +211,10 @@ class GoalLifecycleFlowDeviceTest {
             } finally {
                 release.countDown()
                 chat.stopContinuousGoals()
-                await { chat.backgroundTasks.value.none { it.sessionId == session && it.running } }
+                await {
+                    container.taskDashboard.tasks.value
+                        .none { it.sessionId == session && it.running }
+                }
                 chat.closeSession()
                 chat.setMode(previous.mode)
                 chat.setTurnBudgets(previous.budgets)
@@ -192,7 +227,7 @@ class GoalLifecycleFlowDeviceTest {
     private fun response(step: Int, request: String, create: Boolean): String {
         if (create && step == 0) {
             return tool(
-                "create_goal",
+                "goal.create",
                 buildJsonObject {
                     put("objective", "Answer 2 + 2")
                     put("user_request", "Please create a goal and answer 2 + 2.")
@@ -204,7 +239,7 @@ class GoalLifecycleFlowDeviceTest {
         val roundStep = if (create) step - 2 else step
         return when (roundStep % 3) {
             0 -> {
-                tool("get_goal", buildJsonObject {}, step)
+                tool("goal.get", buildJsonObject {}, step)
             }
 
             1 -> {
@@ -223,7 +258,7 @@ class GoalLifecycleFlowDeviceTest {
                 val result = Json.parseToJsonElement(content.removePrefix("[SUCCEEDED] ")).jsonObject
                 val goal = findGoal(result)
                 tool(
-                    "update_goal",
+                    "goal.update",
                     buildJsonObject {
                         put("id", goal.getValue("id"))
                         put("expected_revision", goal.getValue("revision"))

@@ -2,24 +2,30 @@ package com.helix.app.privacy
 
 import com.helix.app.APP_SCOPE_ID
 import com.helix.app.a2a.A2aAppService
-import com.helix.app.chat.ChatService
 import com.helix.app.goal.GoalDeletionCoordinator
 import com.helix.app.mcp.McpAppService
 import com.helix.app.provider.ProviderService
 import com.helix.app.root.RootModule
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
+import com.helix.core.storage.content.StorageGarbageCollector
+import com.helix.core.storage.content.StorageGcResult
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.extensions.skills.SkillKey
 import com.helix.extensions.skills.SkillRepository
 import com.helix.feature.browser.BrowserController
+import com.helix.feature.conversation.application.ChatService
 
 data class DeletionResult(
     val subject: String,
     val deletedItems: Int,
+    val providerEvidence: ProviderEvidenceCleanup = ProviderEvidenceCleanup(),
 )
 
-/** User-action-only irreversible deletion facade; it is never registered as a model Tool. */
+/**
+ * User-action-only deletion facade; never registered as a model Tool. One explicit action per
+ * domain delegates to its real owner rather than introducing another lifecycle framework.
+ */
+@Suppress("LongParameterList", "TooManyFunctions")
 class PrivacyDeletionService(
     private val storage: HelixStorage,
     private val workspace: WorkspaceArtifactStore,
@@ -30,16 +36,20 @@ class PrivacyDeletionService(
     private val skills: SkillRepository,
     private val chat: ChatService,
     private val cancelGoalReminder: (String) -> Unit,
+    private val cleanProviderEvidence: (String?) -> ProviderEvidenceCleanup = { ProviderEvidenceCleanup() },
 ) {
     fun deleteSession(sessionId: String): DeletionResult {
         chat.preparePermanentDeletion(sessionId)
         storage.goalControls.bySession(sessionId).forEach { cancelGoalReminder(it.goalId) }
         val manifest = storage.deleteSessionPermanently(sessionId)
-        manifest.unreferencedWorkspacePaths.forEach { relativePath ->
-            workspace.deletePermanentlyForPrivacy(FileScopePath.fromModelReference(relativePath))
-        }
-        return DeletionResult("session:$sessionId", 1 + manifest.deletedContentBodies)
+        // Session deletion removes its records, never an external resource or a shared workspace.
+        // User files remain until an explicit workspace cleanup can account for all references/jobs.
+
+        return DeletionResult("session:$sessionId", 1 + manifest.deletedContentBodies, cleanReplayEvidence())
     }
+
+    /** Explicit local cleanup/retry, never a model tool or a passive Runtime startup. */
+    fun cleanReplayEvidence(after: String? = null): ProviderEvidenceCleanup = cleanProviderEvidence(after)
 
     suspend fun deleteProvider(providerId: String): DeletionResult {
         providers.delete(providerId)
@@ -83,4 +93,7 @@ class PrivacyDeletionService(
         RootModule.closeSession()
         return DeletionResult("root-session", 1)
     }
+
+    fun cleanOrphanFiles(gracePeriodMillis: Long = StorageGarbageCollector.DEFAULT_GRACE_PERIOD_MS): StorageGcResult =
+        storage.collectGarbage(gracePeriodMillis)
 }

@@ -1,6 +1,7 @@
 package com.helix.app.chat
 
 import com.helix.app.agent.ContextCompaction
+import com.helix.app.infrastructure.conversation.RoomConversationWorkspace
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.MessageAttachmentRepository
 import kotlinx.serialization.json.buildJsonArray
@@ -11,6 +12,7 @@ import java.util.UUID
 /** Runs in one Room transaction. No tool dispatch, Provider call, Goal or approval is copied. */
 internal class SessionFork(
     private val storage: HelixStorage,
+    private val validateDirectory: (String) -> String = { it },
 ) {
     fun create(
         sourceSessionId: String,
@@ -22,9 +24,9 @@ internal class SessionFork(
     ) {
         storage.withTransaction {
             checkActive()
-            val source = storage.sessions.resolve(sourceSessionId)
             val plan = SessionForkPlan.prepare(storage, sourceSessionId, messageId, checkActive)
-            storage.sessions.create(newSessionId, title, source.providerId, source.modelId, now)
+            createSharedSession(sourceSessionId, newSessionId, title, now)
+            copyConnectors(sourceSessionId, newSessionId)
             val identities = plan.rows.associate { it.id to UUID.randomUUID().toString() }
             val sequences = mutableMapOf<Long, Long>()
             val artifacts = mutableMapOf<String, String>()
@@ -34,7 +36,9 @@ internal class SessionFork(
                     if (row.id == plan.checkpointId) copyCheckpoint(plan, newSessionId, identities, sequences)
                     continue
                 }
-                val copied = storage.messages.copyHistory(row, identities.getValue(row.id), newSessionId)
+                // Copy questions as inert history, never as new answer requests in the branch.
+                val history = row.copy(kind = UserQuestionService.forkKind(row.kind))
+                val copied = storage.messages.copyHistory(history, identities.getValue(row.id), newSessionId)
                 sequences[row.sequence] = copied.sequence
                 storage.messageAttachments.bind(
                     copied.id,
@@ -52,6 +56,7 @@ internal class SessionFork(
                     },
                 )
             }
+            MessageEditHistory.copyToBranch(storage, sourceSessionId, newSessionId, sequences)
             storage.messages.append(
                 UUID.randomUUID().toString(),
                 newSessionId,
@@ -75,6 +80,35 @@ internal class SessionFork(
         }
     }
 
+    private fun createSharedSession(
+        sourceSessionId: String,
+        newSessionId: String,
+        title: String,
+        now: Long,
+    ) {
+        val source = storage.sessions.resolve(sourceSessionId)
+        val recovery = RoomConversationWorkspace(storage, validateDirectory)
+        val directory = recovery.sharedDirectory(sourceSessionId)
+        storage.sessions.create(newSessionId, title, source.providerId, source.modelId, now, directoryRef = directory)
+        storage.projects.forSession(sourceSessionId)?.takeIf { it.archivedAt == null }?.let {
+            storage.projects.assign(newSessionId, it.id)
+        }
+        if (directory == null) recovery.record(newSessionId, now)
+    }
+
+    private fun copyConnectors(
+        sourceSessionId: String,
+        newSessionId: String,
+    ) {
+        storage.connectors.clearSession(newSessionId)
+        storage.connectors.selected(sourceSessionId).forEach { connectorId ->
+            storage.connectors.select(
+                com.helix.core.storage.entity
+                    .SessionConnectorEntity(newSessionId, connectorId),
+            )
+        }
+    }
+
     private fun origin(
         sourceSessionId: String,
         messageId: String,
@@ -82,7 +116,6 @@ internal class SessionFork(
         identities: Map<String, String>,
     ): String =
         buildJsonObject {
-            put("formatVersion", 1)
             put("sourceSessionId", sourceSessionId)
             put("requestedMessageId", messageId)
             put("boundaryMessageId", plan.boundaryId)

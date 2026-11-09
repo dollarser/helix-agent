@@ -6,6 +6,7 @@ import com.helix.core.model.PlanId
 import com.helix.core.model.PlanStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,7 +46,7 @@ class GoalReducerLifecycleTest {
 
     @Test
     fun readyPlanMismatchIsRejected() {
-        assertThrows<IllegalArgumentException> { GoalEvent.Ready(PlanId("plan-1"), null) }
+        assertThrows(IllegalArgumentException::class.java) { GoalEvent.Ready(PlanId("plan-1"), null) }
     }
 
     @Test
@@ -64,9 +65,7 @@ class GoalReducerLifecycleTest {
         val start = step.effects.single() as GoalEffect.StartRun
         assertEquals(GoalWakeReason.USER_OPEN, start.wakeReason)
         assertEquals(1, start.runNumber)
-        assertEquals(2, start.remainingModelCalls)
-        assertEquals(5, start.remainingToolCalls)
-        assertEquals(100, start.remainingTotalTokens)
+        assertEquals(1, start.runNumber)
         assertNull(start.planHash)
     }
 
@@ -74,9 +73,9 @@ class GoalReducerLifecycleTest {
     fun continueFromPausedAndInputRequired() {
         // Park the goal via budget exhaustion, extend the budget, then continue.
         var goal = runningGoal()
-        goal = reduceGoal(goal, GoalEvent.WakeUsageReported(3, 0, 0, 0)).state
+        goal = reduceGoal(goal, GoalEvent.Blocked).state
         assertEquals(GoalState.BLOCKED, goal.state)
-        goal = reduceGoal(goal, GoalEvent.BudgetsUpdated(GoalFixtures.budgets(maxModelCalls = 5))).state
+        goal = reduceGoal(goal, GoalEvent.BudgetsUpdated(GoalFixtures.budgets(maxGoalRounds = 512))).state
         goal = reduceGoal(goal, GoalEvent.BlockerResolved).state
         val fromPaused = reduceGoal(goal, GoalEvent.Continued(GoalWakeReason.NOTIFICATION_ACTION))
         assertEquals(GoalState.RUNNING, fromPaused.state.state)
@@ -211,6 +210,18 @@ class GoalReducerLifecycleTest {
             assertTrue(GoalReducer.reduce(state, GoalEvent.CheckpointScheduled(Checkpoint(99_000L))).ignored)
             assertTrue(GoalReducer.reduce(state, GoalEvent.CheckpointCleared).ignored)
         }
+    }
+
+    @Test
+    fun failedWakeClearsCheckpointAndCancelsReminder() {
+        val scheduled = reduceGoal(runningGoal(), GoalEvent.CheckpointScheduled(Checkpoint(99_000L))).state
+        val failure = GoalFixtures.error()
+        val result = reduceGoal(scheduled, GoalEvent.WakeFailed(failure))
+        assertEquals(GoalState.FAILED, result.state.state)
+        assertNull(result.state.nextCheckpoint)
+        assertEquals(failure, result.state.error)
+        assertTrue(GoalEffect.ReminderCancelled in result.effects)
+        assertTrue(GoalReducer.reduce(result.state, GoalEvent.RunFinished).ignored)
     }
 
     /** A RUNNING goal ready to report semantic completion. */

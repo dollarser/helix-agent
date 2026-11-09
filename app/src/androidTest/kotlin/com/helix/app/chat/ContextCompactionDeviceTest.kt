@@ -2,19 +2,22 @@ package com.helix.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.app.agent.ChatContextRequest
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.ContextCompaction
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.provider.ProviderContextSettings
-import com.helix.app.runcontrol.RunControlConfig
+import com.helix.app.test.completeResponseOrContinueFixture
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.RunControlConfig
+import com.helix.core.agent.TurnContextRequest
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.provider.api.ProviderContextSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,11 +38,68 @@ class ContextCompactionDeviceTest {
         RunControlConfig(
             com.helix.core.model.AgentMode.CHAT,
             false,
-            com.helix.app.runcontrol.TurnBudgetBounds.DEFAULT,
+            com.helix.core.agent.TurnBudgetBounds.DEFAULT,
         )
     private var sequence = 0
 
     private fun next() = "context-${sequence++}"
+
+    @Test fun manualNoGainCompletesWithoutCheckpointOrHistoryReplacement() {
+        withStorage { storage ->
+            val coordinator = seed(storage)
+            val originals = storage.messages.listBySession("s").associate { it.id to storage.messages.readContent(it) }
+            val plan =
+                requireNotNull(
+                    ContextCompaction.plan(
+                        storage,
+                        "s",
+                        request(storage),
+                        control,
+                        ProviderContextSettings(),
+                        true,
+                        coordinator.id,
+                    ),
+                ).copy(originalInputTokens = 32)
+            val round =
+                com.helix.app.agent.contextCompactionRound(
+                    storage,
+                    "s",
+                    coordinator.id,
+                    control,
+                    ProviderContextSettings(),
+                    true,
+                )
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
+            stream.apply(ModelEvent.TextDelta("No useful reduction is possible."))
+            stream.apply(ModelEvent.Usage(872, 971))
+            stream.apply(ModelEvent.Completed("stop"))
+            val result =
+                kotlinx.coroutines.runBlocking {
+                    round.finish(
+                        plan,
+                        stream,
+                        stream.terminal(false),
+                        coordinator,
+                        next(),
+                        "Compacted",
+                        "Unchanged",
+                    )
+                }
+            assertEquals(TurnState.COMPLETED, result?.state)
+            coordinator.settleFixtureTerminal(requireNotNull(result))
+            assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
+            originals.forEach { (id, text) ->
+                assertEquals(text, storage.messages.readContent(storage.messages.resolve(id)))
+            }
+            val call = storage.modelCalls.listByTurn(coordinator.id).single()
+            assertEquals("COMPLETED", call.state)
+            assertTrue(
+                com.helix.app.agent.ChatContextProjection
+                    .isSummary(storage, call.id),
+            )
+            assertEquals("Unchanged", storage.messages.readContent(storage.messages.listBySession("s").last()))
+        }
+    }
 
     @Test fun completedSummaryPreservesHistoryAndSurvivesReopen() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -63,11 +123,11 @@ class ContextCompactionDeviceTest {
                         coordinator.id,
                     ),
                 )
-            val stream = coordinator.beginModelStream(compacting = true)
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
             stream.apply(ModelEvent.TextDelta("Keep the original constraints and unresolved work."))
             stream.apply(ModelEvent.Completed("stop"))
-            coordinator.commitCompaction(plan, null)
-            coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null) }
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             val checkpoint =
                 requireNotNull(
                     ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")),
@@ -111,9 +171,14 @@ class ContextCompactionDeviceTest {
                     ),
                 )
             val before = storage.messages.listBySession("s").size
-            coordinator.beginModelStream(compacting = true).apply(ModelEvent.TextDelta("unfinished summary"))
-            assertThrows(IllegalArgumentException::class.java) { coordinator.commitCompaction(plan, null) }
-            coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            kotlinx.coroutines
+                .runBlocking {
+                    coordinator.beginModelStream(compacting = true)
+                }.apply(ModelEvent.TextDelta("unfinished summary"))
+            assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null) }
+            }
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
             assertEquals(before, storage.messages.listBySession("s").size)
             assertEquals(
@@ -183,16 +248,16 @@ class ContextCompactionDeviceTest {
                         coordinator.id,
                     ),
                 )
-            val stream = coordinator.beginModelStream(compacting = true)
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
             stream.apply(ModelEvent.TextDelta("Concise earlier history."))
             stream.apply(ModelEvent.Completed("stop"))
-            coordinator.commitCompaction(plan, "next-call")
+            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, "next-call") }
             assertEquals(2, storage.modelCalls.listByTurn(coordinator.id).size)
             assertEquals(TurnState.WAITING_MODEL.name, storage.turns.resolve(coordinator.id).state)
-            val reply = coordinator.beginModelStream()
+            val reply = kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }
             reply.apply(ModelEvent.TextDelta("The requested answer."))
             reply.apply(ModelEvent.Completed("stop"))
-            coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("COMPLETED", storage.modelCalls.resolve("next-call").state)
             assertTrue(
                 storage.messages.listBySession("s").any {
@@ -217,14 +282,14 @@ class ContextCompactionDeviceTest {
                         coordinator.id,
                     ),
                 )
-            val stream = coordinator.beginModelStream(compacting = true)
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
             stream.apply(ModelEvent.TextDelta("Durable constraints."))
             stream.apply(ModelEvent.Completed("stop"))
-            coordinator.commitCompaction(plan, "pending-after-summary")
+            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, "pending-after-summary") }
             val checkpoint = ContextCompaction.checkpoint(storage, storage.messages.listBySession("s"))
             val recovery =
-                com.helix.app.recovery
-                    .RecoveryCoordinatorApp(storage, clock)
+                com.helix.app.infrastructure.agent
+                    .TurnRecovery(storage, clock)
             recovery.recover()
             assertEquals("INTERRUPTED", storage.turns.resolve(coordinator.id).state)
             assertEquals("INTERRUPTED", storage.modelCalls.resolve("pending-after-summary").state)
@@ -250,34 +315,94 @@ class ContextCompactionDeviceTest {
                         coordinator.id,
                     ),
                 )
-            val stream = coordinator.beginModelStream(compacting = true)
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
             stream.apply(ModelEvent.TextDelta("Incomplete notes."))
             stream.apply(ModelEvent.Refusal("Refused"))
             stream.apply(ModelEvent.Completed("stop"))
-            assertThrows(IllegalArgumentException::class.java) { coordinator.commitCompaction(plan, null) }
-            coordinator.terminalize(stream.terminal(false))
+            assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null) }
+            }
+            coordinator.settleFixtureTerminal(stream.terminal(false))
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
             assertEquals("REFUSAL", storage.turns.resolve(coordinator.id).errorCode)
         }
     }
 
-    private fun seed(storage: HelixStorage): TurnCoordinator {
+    @Test fun completedManualSummaryCanContinueWithAcceptedSteeringWithoutSavingSummaryAsChatText() {
+        withStorage { storage ->
+            val coordinator = seed(storage)
+            val plan =
+                requireNotNull(
+                    ContextCompaction.plan(
+                        storage,
+                        "s",
+                        request(storage),
+                        control,
+                        ProviderContextSettings(),
+                        true,
+                        coordinator.id,
+                    ),
+                )
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
+            stream.apply(ModelEvent.TextDelta("Compact continuity notes."))
+            stream.apply(ModelEvent.Completed("stop"))
+            val accepted =
+                storage.sessionInputs.accept(
+                    com.helix.core.model.input.SessionInputSpec(
+                        "manual-steer",
+                        "s",
+                        com.helix.core.model.input.SessionInputDelivery.STEER,
+                        coordinator.id,
+                        0,
+                        "Use the compacted context",
+                        emptyList(),
+                        com.helix.core.model.input
+                            .InputConfiguration("provider", "model", "ACT", "fingerprint"),
+                        2_000,
+                    ),
+                ) as com.helix.core.storage.repository.SessionInputAcceptResult.Accepted
+            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null, "Compacted") }
+            assertEquals(
+                com.helix.core.agent.ResponseInputBoundary.RECHECK,
+                coordinator.completeResponseOrContinueFixture(null, "after-manual"),
+            )
+            val draft =
+                com.helix.app.agent
+                    .TurnSteeringDraft(accepted.record, "Use the compacted context", emptyList())
+            assertEquals(
+                com.helix.core.agent.ResponseInputBoundary.CONTINUED,
+                coordinator.completeResponseOrContinueFixture(draft, "after-manual"),
+            )
+            assertEquals(TurnState.WAITING_MODEL, coordinator.snapshot().phase)
+            assertTrue(
+                storage.messages.listBySession("s").none {
+                    it.kind == "TEXT" && storage.messages.readContent(it) == "Compact continuity notes."
+                },
+            )
+            assertEquals(
+                "Use the compacted context",
+                storage.messages.readContent(storage.messages.listBySession("s").last()),
+            )
+        }
+    }
+
+    private fun seed(storage: HelixStorage): TurnRoundCoordinator {
         storage.sessions.create("s", "Compaction fixture", null, null, 1000)
         repeat(3) { index ->
             val old =
-                TurnCoordinator.start(
+                startFixtureTurn(
                     storage,
                     clock,
                     ::next,
                     TurnStartSpec("s", "old-$index", next(), "{}", "constraint-$index " + "context ".repeat(600)),
                 )
             seedToolPair(storage, "old-$index", index)
-            val stream = old.beginModelStream()
+            val stream = kotlinx.coroutines.runBlocking { old.beginModelStream() }
             stream.apply(ModelEvent.TextDelta("answer-$index"))
             stream.apply(ModelEvent.Completed("stop"))
-            old.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            old.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         }
-        return TurnCoordinator.start(
+        return startFixtureTurn(
             storage,
             clock,
             ::next,
@@ -309,7 +434,7 @@ class ContextCompactionDeviceTest {
     }
 
     private fun request(storage: HelixStorage) =
-        ChatContextRequest(
+        TurnContextRequest(
             "fixture",
             ChatHistoryBuilder.toModelMessagesStrict(
                 storage.messages.listBySession("s").map {

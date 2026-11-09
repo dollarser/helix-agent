@@ -79,7 +79,7 @@ public class ResponsesStreamDecoder : StreamDecoder {
     private var failureDetail: String? = null
 
     /** Diagnostic detail of the protocol failure (exception class / vendor field, no payload). */
-    public val failure: String?
+    public override val failure: String?
         get() = failureDetail
 
     /** Feed one raw HTTP body chunk; returns the internal events it produced. */
@@ -114,6 +114,7 @@ public class ResponsesStreamDecoder : StreamDecoder {
                 // No termination: the stream ended (or the connection dropped) before
                 // response.completed/failed/incomplete or an error event.
                 protocolFailed = true
+                failureDetail = "missing terminal"
                 out += ModelEvent.Error(ModelErrorCode.PROTOCOL, retryable = true)
             }
         }
@@ -418,14 +419,26 @@ public class ResponsesStreamDecoder : StreamDecoder {
         out += ModelEvent.Error(error, retryable)
     }
 
+    private fun usageCount(element: JsonElement?): Long? {
+        val value = element as? JsonPrimitive ?: return null
+        return value.longOrNull?.takeIf { !value.isString && it >= 0 }
+    }
+
     private fun emitUsage(
         response: JsonObject,
         out: MutableList<ModelEvent>,
     ) {
         val usage = response["usage"] as? JsonObject ?: return
-        val input = (usage["input_tokens"] as? JsonPrimitive)?.longOrNull
-        val output = (usage["output_tokens"] as? JsonPrimitive)?.longOrNull
-        out += ModelEvent.Usage(input, output)
+        val input = usageCount(usage["input_tokens"])
+        val output = usageCount(usage["output_tokens"])
+        val details = usage["input_tokens_details"] as? JsonObject
+        out +=
+            ModelEvent.Usage(
+                input,
+                output,
+                cachedInputTokens = usageCount(details?.get("cached_tokens")),
+                cacheCreationInputTokens = usageCount(details?.get("cache_write_tokens")),
+            )
     }
 
     private fun failProtocol(

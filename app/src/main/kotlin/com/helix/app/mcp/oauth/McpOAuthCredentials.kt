@@ -44,9 +44,13 @@ internal class McpOAuthCredentials(
     }
 
     @Synchronized
-    fun isCurrent(binding: OAuthBinding): Boolean =
-        secrets.contains(epochAlias(binding.serverId)) &&
-            secrets.get(epochAlias(binding.serverId)) == binding.generation
+    fun isCurrent(binding: OAuthBinding): Boolean = isGeneration(binding.serverId, binding.generation)
+
+    @Synchronized
+    fun isGeneration(
+        serverId: String,
+        generation: String,
+    ): Boolean = secrets.contains(epochAlias(serverId)) && secrets.get(epochAlias(serverId)) == generation
 
     @Synchronized
     fun save(
@@ -69,14 +73,26 @@ internal class McpOAuthCredentials(
         check(config.bearerSecretAlias == tokenAlias(id)) { "OAUTH_SERVER_BINDING_MISMATCH" }
         locks.getOrPut(id) { Mutex() }.withLock {
             val record = read(id)
-            check(record.binding.resource == config.endpoint.full) { "OAUTH_RESOURCE_CHANGED_RELOGIN_REQUIRED" }
+            check(
+                com.helix.core.model.NormalizedEndpoint
+                    .parse(record.binding.resource)
+                    .full == config.endpoint.full,
+            ) {
+                "OAUTH_RESOURCE_CHANGED_RELOGIN_REQUIRED"
+            }
             check(!record.refreshing) { "OAUTH_REFRESH_INTERRUPTED_RELOGIN_REQUIRED" }
             check(isCurrent(record.binding)) { "OAUTH_LOGIN_REPLACED" }
             if (record.tokens.isExpired()) {
                 val refresh = requireNotNull(record.tokens.refreshToken) { "OAUTH_EXPIRED_RELOGIN_REQUIRED" }
                 // Persist ambiguity before the network request. A crash/error never blindly replays rotation.
                 write(record.copy(refreshing = true))
-                val next = client.refreshToken(record.binding.tokenEndpoint, record.binding.clientId, refresh)
+                val next =
+                    client.refreshToken(
+                        record.binding.tokenEndpoint,
+                        record.binding.clientId,
+                        refresh,
+                        record.binding.resource,
+                    )
                 save(record.binding, next.copy(refreshToken = next.refreshToken ?: refresh))
             } else {
                 save(record.binding, record.tokens)

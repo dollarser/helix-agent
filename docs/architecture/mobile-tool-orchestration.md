@@ -1,7 +1,7 @@
 # Helix 手机端 Tool 编排架构
 
-文档状态：Baseline 1.4 补充规范
-基线日期：2026-09-03
+文档状态：Baseline 1.4 补充规范；并发契约沿 HXA-238，2026-10-19 按 Owner 容量评审更新
+基线日期：2026-09-03；容量取舍与验证见[本轮记录](../evidence/development/workspace-capacity-and-guidance-2026-10-19.md)
 
 ## 1. 目标
 
@@ -14,8 +14,8 @@ Helix 可以借鉴 Codex、DeepSeek Harness 等 Agent Harness 的编排思想，
 | 外部编排能力 | Helix 建议 | 手机端落法 | 任务 |
 | --- | --- | --- | --- |
 | 统一 approval → execution target → attempt → verify → audit 管道 | **首版采纳** | Dispatcher 唯一入口；target 在 approval hash 中，失败不回退到低隔离执行域 | HXA-035 |
-| 参数级并发安全分类、读并行/写屏障 | **首版采纳** | 由 Helix 根据规范化参数生成 effect footprint；模型/MCP/A2A/Skill annotation 不能自报安全 | HXA-037 |
-| 有界并发池、取消与按模型顺序回填 | **首版采纳** | 默认并发 2，构造期硬上限 4；QuickJS/PRoot/Root/UI 动作各自单并发；完成时间单独审计，模型上下文按 call sequence 提交 | HXA-037 |
+| 有界并发与实际引擎协调 | **已调整** | HXA-238 不以读写类别、用户文件或 origin 阻止执行；仅不可重入引擎与内部提交必要同步，元数据不授予权限 | HXA-037 / HXA-238 |
+| 有界并发池、取消与按模型顺序回填 | **采纳并更新** | App 健康前台按 CPU 最多四调用，后台/低内存/热压降一；PRoot Job/手动终端各最多四、共用六槽。Framework 默认值仍为二，实际退出前不释放；QuickJS 单例按资源协调，结果按 call sequence 提交 | HXA-037 / HXA-238；[容量决定](../adr/runtime/002-terminal-and-jobs.md) |
 | model-visible ⇔ persisted/logged、回放恢复 | **首版采纳** | 任何进入模型的 ToolResult、用户回答、委托结果和 compaction summary 都必须可由持久事件重建 | HXA-035/037/102 |
 | 分阶段 timing、decision source、correlation ID | **首版采纳** | 记录 queue/approval/execution/verification 时间和 Policy/User/Recovery 来源，不记录敏感正文 | HXA-035/037 |
 | 结构化用户提问与迟到 receipt 拒绝 | **采纳** | 问题绑定 turn/request/version；已取消、已回答或状态变化后的答复不生效；提问不代替审批 | HXA-036/037 |
@@ -26,10 +26,10 @@ Helix 可以借鉴 Codex、DeepSeek Harness 等 Agent Harness 的编排思想，
 | Workflow pipeline/parallel/phase | **只采纳声明式子集** | 若 Spike 成立，使用有版本 JSON DAG；节点仍经过 Dispatcher，不执行用户/模型提供的编排脚本 | HXA-105 / ADR-AGENT-004 |
 | 可执行 JS/Starlark Policy/Workflow DSL | **不采纳** | Policy 使用封闭类型和代码审查过的规则；Skill/模型不能安装策略代码 | — |
 | self-modification/Agent 自挂插件 | **不采纳** | 扩展只能由用户导入并验证的 MCP/A2A/Skill 提供，不能修改安全内核或 Tool Registry 所有权 | — |
-| sandbox escalation retry | **不照搬** | 不因失败扩大 Android 权限、scope、网络或切换到低隔离 target；target/参数变化生成新审批。只允许零副作用、同 envelope、同/更强隔离的有界技术重试 | HXA-035/037 |
+| sandbox escalation retry | **不照搬** | 不因失败扩大 Android 权限、scope、网络或切换到低隔离 target；target/参数变化生成新审批。业务工具单次执行；暂时连接故障在掌握发送边界的适配器内有界恢复 | HXA-035/037 |
 | deferred network approval（先连接/发送后补批） | **禁止** | DNS/连接/发送前完成 origin、数据类别、scope 和审批；网络失败不能变成授权 | HXA-033/035/066 |
 | 本地创建云端任务、轮询并 apply diff | **当前不采纳** | 属于 Remote Worker/云端执行与数据出境，需未来新执行目标、威胁模型和 ADR | — |
-| A2A 外部 Agent Client | **M7 已接受，未实现** | 用户配置 endpoint；Agent Card/Skill 固定快照；远端 Task 作为 NETWORK ToolCall，不继承本机批准/能力 | HXA-077～079 / ADR-A2A-001 |
+| A2A 外部 Agent Client | **Client-only 已交付** | 用户配置 endpoint；Agent Card/Skill 固定快照；远端 Task 作为 NETWORK ToolCall，不继承本机批准/能力；Server/webhook/远端直接 ToolCall 与递归 peer 编排仍不在当前范围 | HXA-077～079 / ADR-A2A-001 |
 | 跨会话 memories | **延后且默认关闭** | 必须用户可见、可删、按数据类别授权；Secret 与高敏原文不得自动沉淀 | future ADR |
 
 ## 3. 首版确定性 Tool Scheduler
@@ -41,24 +41,24 @@ Helix 可以借鉴 Codex、DeepSeek Harness 等 Agent Harness 的编排思想，
 ```kotlin
 data class EffectFootprint(
     val operationClass: ToolOperationClass,
-    val executionTargetId: ExecutionTargetId,
-    val scopeIds: Set<ScopeId>,
+    val executionTargetId: ExecutionTargetType,
+    val scopeIds: Set<String>,
     val resourceKeys: Set<String>,
     val originKeys: Set<String>,
-    val exclusive: Boolean,
+    val runtimeKeys: Set<String> = emptySet(),
 )
 ```
 
 `resourceKeys` 使用平台实现生成的稳定键，例如 Workspace canonical path、SAF document ID、browser tab/generation、Accessibility package/window、calendar/account、A2A agent/task 或 Runtime job lane。不能让模型、MCP/A2A annotation 或 Skill 的 `isConcurrencySafe=true` 直接决定并发。
 
-仅当两个调用都被证明为只读、effect footprint 不冲突、执行域允许并发且共享输出预算仍有余量时才能并行。任何未知 footprint、写入、删除、代码执行、Root、Accessibility 动作、同一浏览器 tab 动作或同一 Runtime lane 默认排他。多个写操作即使路径不同，首版也可保守串行；以后放宽需要竞争测试证据。
+HXA-238 按所有者裁决取消读写类别、同用户路径和同网络 origin 的全局屏障。`resourceKeys`/`originKeys` 保留描述用途，冲突判断只看不可重入引擎的 `runtimeKeys`；当前原生 QuickJS 单例携带 `engine:quickjs-native`，独立 JS 和普通 PRoot Job 不携带全局 lane 锁。存储短事务、原身份控制、权限/审批和物理容量仍有效。潜在业务结果冲突由用户与 LLM 验收；同一 batch 可以并发，需要先读到前项输出的依赖应由模型放在后续 batch，不由 Harness 推断业务依赖。
 
 ### 3.2 顺序与取消
 
 - 调度可以并行开始安全调用，但进入模型上下文的 ToolResult 必须按原始 `callId/sequence` 提交，避免完成速度改变推理历史。
 - 每次调用记录 `QUEUED → WAITING_APPROVAL → RUNNING → VERIFYING → terminal`；queue、审批等待、执行和验证耗时分开。
 - 用户取消后，未启动项得到持久 `CANCELLED_BEFORE_START` 结果；已启动项收到 cancel，并等待 terminal/unknown outcome 对账。不能直接丢弃行。
-- 一个并行项失败不自动取消已产生外部副作用的其他项；未启动的依赖项按 DAG/序列标为 `SKIPPED_DEPENDENCY`。
+- 一个并行项失败不自动取消其他项；当前普通 Tool batch 不新增 DAG 或自动推断业务依赖，模型在后续请求决定如何继续。
 - Scheduler 为每个调用保留独立 typed outcome 或异常原因；首个异常只用于 Turn 级传播，不能替其他槽位分类。无法证明未产生副作用的 contract throw 进入 `NEEDS_REVIEW`，同批或并发批次重复 `toolCallId` 在准入前失败关闭。
 - 内存压力、前后台切换或热限制可以降低并发到 1，但不能提高审批权限或改变结果顺序。
 
@@ -66,9 +66,13 @@ data class EffectFootprint(
 
 ### 3.3 Attempt 与重试
 
-一个 ToolCall 可有多个 `attemptId`，但重试必须有稳定理由和硬上限。以下任一变化都必须创建新 ToolCall/approval，不能复用旧批准：参数、scope、origin、数据类别、代码/命令、execution target、页面/UI token、Android 权限需求或副作用类别。
+一个业务 ToolCall 只调用一次 executor，审批证明消费一次，不再退款后重执行。失败、参数问题和已回传错误交给模型决定新的动作；新动作仍经过当前授权和权限管线，不意味着每次必弹卡。历史审计 attemptId 保留，不删除历史结果。
 
-只允许在确认前一 attempt 没有发生副作用时，对相同 envelope 做有限技术重试，例如 Binder 在接受 Job 前死亡、连接尚未发送请求、或换用同 target 内更严格的资源限制。不得从 QuickJS/PRoot 失败回退到主 App shell，不得因 sandbox/权限拒绝自动请求 Root、All-files、Accessibility、LAN 或更宽目录。
+运行保障放在能说明请求边界的适配器：直接推理的空响应、业务提交前的 MCP bootstrap、协议允许的只读结果重连。自有技术退避共用两次额外尝试、指数退避与 ±20% 抖动、十秒新重试准入窗口；MCP 继续受原调用截止时间约束，取消中断等待，清理另有一秒保留预算。十秒窗口不是普通模型生成的总时长限制；模型开始交付任何文本/推理/工具片段后不重新生成，不重复派发旧工具。底层业务 POST 禁隐式连接/503 follow-up 重放和默认重定向，不在多个层次嵌套重试业务动作。
+
+MCP bootstrap 重连并不证明远端初始化资源、凭据刷新等完全无副作用；只能确认尚未提交 tools/call。已提交且无回包的业务动作记录 UNKNOWN/需核查，尽可能查询原操作，服务没有查询契约时明确无法核实，不创建新远端操作冒充恢复。等待、attach、已保存结果补取仍使用原身份。
+
+任何参数、scope、origin、数据类别、代码/命令、execution target、页面/UI token、Android 权限或副作用类别变化均重新走正常调用授权。不从 QuickJS/PRoot 失败回退到主 App shell，不因 sandbox/权限拒绝自动请求 Root、All-files、Accessibility、LAN 或更宽目录。实现与验收见[技术恢复收尾](../development/technical-recovery-closeout.md)。
 
 ## 4. 持久事件与用户交互
 
@@ -85,7 +89,7 @@ data class EffectFootprint(
 - 仅 developer/Advanced 实验入口；Standard 保持单 Agent，避免普通用户承担额外费用、功耗和复杂度。
 - 最大深度 1、并发 child 2、每父 Turn 最多创建 4 个；模型调用、token、墙钟和 Tool 次数全部计入父 Goal/Turn 预算。
 - child 得到自包含任务与最小只读 context snapshot，或只继承父会话已完成且经过确定性截断的轮次；不继承 pending approval、Secret、UI token、Root/Automation session 或可写 capability。
-- child 只注册 `READ_ONLY` 且动态风险不高于 L1 的工具；不能请求/持有 Approval Proof，不能执行 L2/L3。需要变更时只返回 proposal，由父 Turn 重新构造 ToolCall 并走正常审批。
+- child 只注册 `READ_ONLY` 的工具；不能请求/持有 Approval Proof，不能执行写入或其他副作用。需要变更时只返回 proposal，由父 Turn 重新构造 ToolCall 并走正常审批。
 - 首版只有 parent → child 任务、parent → child cancel 和 child → parent structured result；不提供 peer-to-peer 消息、递归派生或后台无限续话。
 - Agent graph、状态、父子关系、预算占用和 completion result 持久化。完成消息带 source/trust/hash/evidence refs，不能把 child 自述当 verifier 证据。
 
@@ -110,4 +114,4 @@ ADR-AGENT-004 已接受架构约束；这部分生产实现须先明确独立 HX
 
 ## 8. 参考映射原则
 
-外部项目名称、源码位置和行为会变化，进入 HXA 时按 [开源参考 §5.11](../references/open-source-projects.md#511-主流-coding-agent--agent-harness-设计参考)重新核实。Helix 采纳的是可验证 invariant——确定性顺序、有界并发、单一安全管线、持久回放、预算与取消——不是复制其桌面权限、云端基础设施或插件模型。
+外部项目名称、源码位置和行为会变化，进入 HXA 时按 [开源参考 第 5.11 节](../references/open-source-projects.md#511-主流-coding-agent--agent-harness-设计参考)重新核实。Helix 采纳的是可验证 invariant——确定性顺序、有界并发、单一安全管线、持久回放、预算与取消——不是复制其桌面权限、云端基础设施或插件模型。

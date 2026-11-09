@@ -1,7 +1,6 @@
 package com.helix.tools.browser
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,9 +9,7 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
@@ -21,14 +18,15 @@ object BrowserScreenshotTool {
     const val NAME: String = "browser.screenshot"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
                 "Capture the current page of a browser tab as a PNG and save it to the Workspace. " +
                     "Returns the model-safe Workspace reference plus the file size and SHA-256 (never a " +
-                    "raw filesystem path).",
+                    "raw filesystem path). Pixels are also provided to a vision model " +
+                    "after validation and data disclosure.",
             inputSchema =
                 objectSchema(
                     properties =
@@ -49,20 +47,28 @@ object BrowserScreenshotTool {
                             put("sizeBytes", integerSchema("The PNG size in bytes.", 0, null))
                             put("sha256", stringSchema(64, "The lowercase hex SHA-256 of the saved PNG."))
                             put("reason", stringSchema(MAX_DETAIL_CHARS, "An explanatory note; empty on success."))
+                            put(
+                                "pixelsAttached",
+                                booleanSchema(
+                                    "Validated visual artifact prepared for image backfill; file alone is false.",
+                                ),
+                            )
                         },
-                    required = listOf("status", "reference", "sizeBytes", "sha256", "reason"),
+                    required = listOf("status", "reference", "sizeBytes", "sha256", "reason", "pixelsAttached"),
                 ),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L1,
             timeout = 45.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
-    fun executor(bridge: BrowserToolBridge): ToolExecutor =
+    fun executor(
+        bridge: BrowserToolBridge,
+        visualPreparation: com.helix.tools.framework.ToolVisualPreparation? = null,
+    ): ToolExecutor =
         object : ToolExecutor {
             @Suppress("ReturnCount")
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
@@ -75,6 +81,14 @@ object BrowserScreenshotTool {
                 val out = bridge.screenshot(tabId)
                 return when (out.status) {
                     ScreenshotStatus.SAVED -> {
+                        var note = out.reason
+                        val visual =
+                            try {
+                                visualPreparation?.prepare(call, out.reference, out.sha256)
+                            } catch (failure: com.helix.tools.framework.VisualPreparationException) {
+                                note = "Screenshot saved; pixels not delivered: ${failure.code}."
+                                null
+                            }
                         ToolExecutorResult.Completed(
                             output =
                                 buildJsonObject {
@@ -82,7 +96,8 @@ object BrowserScreenshotTool {
                                     put("reference", JsonPrimitive(out.reference))
                                     put("sizeBytes", JsonPrimitive(out.sizeBytes))
                                     put("sha256", JsonPrimitive(out.sha256))
-                                    put("reason", JsonPrimitive(bounded(out.reason)))
+                                    put("reason", JsonPrimitive(bounded(note)))
+                                    put("pixelsAttached", JsonPrimitive(visual != null))
                                 },
                             auditDetail =
                                 buildJsonObject {
@@ -91,6 +106,7 @@ object BrowserScreenshotTool {
                                     put("sizeBytes", JsonPrimitive(out.sizeBytes))
                                     put("sha256", JsonPrimitive(out.sha256))
                                 },
+                            visualArtifact = visual,
                         )
                     }
 
@@ -113,16 +129,6 @@ object BrowserScreenshotTool {
                 }
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }
 
 // ===========================================================================
@@ -133,7 +139,7 @@ object BrowserDownloadTool {
     const val VERSION: Int = 1
 
     @Suppress("LongMethod") // 8-field output schema: the download surface is wider than the sibling browser tools
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -204,13 +210,12 @@ object BrowserDownloadTool {
                         ),
                 ),
             operationClass = ToolOperationClass.NETWORK,
-            baseRisk = RiskLevel.L2,
             timeout = 120.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -282,14 +287,4 @@ object BrowserDownloadTool {
                 }
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }

@@ -1,0 +1,417 @@
+package com.helix.core.storage
+
+import android.content.Context
+import androidx.room.Room
+import com.helix.core.storage.content.ContentRef
+import com.helix.core.storage.content.ContentStore
+import com.helix.core.storage.content.FileContentStore
+import com.helix.core.storage.content.StorageGarbageCollector
+import com.helix.core.storage.content.StorageGcResult
+import com.helix.core.storage.export.SessionExportRepository
+import com.helix.core.storage.repository.A2aAgentRepository
+import com.helix.core.storage.repository.A2aCapabilityRepository
+import com.helix.core.storage.repository.A2aTaskRepository
+import com.helix.core.storage.repository.ApprovalRepository
+import com.helix.core.storage.repository.ArtifactRepository
+import com.helix.core.storage.repository.AuditEventRepository
+import com.helix.core.storage.repository.CapabilityGrantRepository
+import com.helix.core.storage.repository.ExecutionRepository
+import com.helix.core.storage.repository.ExecutionTargetRepository
+import com.helix.core.storage.repository.GoalRepository
+import com.helix.core.storage.repository.GoalRunRepository
+import com.helix.core.storage.repository.GoalTurnBindingRepository
+import com.helix.core.storage.repository.GoalUsageReservationRepository
+import com.helix.core.storage.repository.HighSensitivityRuleRepository
+import com.helix.core.storage.repository.InteractionReceiptRepository
+import com.helix.core.storage.repository.McpCapabilityRepository
+import com.helix.core.storage.repository.McpServerRepository
+import com.helix.core.storage.repository.MessageAttachmentRepository
+import com.helix.core.storage.repository.MessageReferenceSnapshotRepository
+import com.helix.core.storage.repository.MessageRepository
+import com.helix.core.storage.repository.ModelCallRepository
+import com.helix.core.storage.repository.PlanRepository
+import com.helix.core.storage.repository.ProviderConfigRepository
+import com.helix.core.storage.repository.RuntimeInstallRepository
+import com.helix.core.storage.repository.SessionExpertRepository
+import com.helix.core.storage.repository.SessionPermissionConfigRepository
+import com.helix.core.storage.repository.SessionRepository
+import com.helix.core.storage.repository.SessionRunControlRepository
+import com.helix.core.storage.repository.SessionSearchRepository
+import com.helix.core.storage.repository.SkillRepository
+import com.helix.core.storage.repository.SkillSnapshotRepository
+import com.helix.core.storage.repository.ToolAvailabilityRepository
+import com.helix.core.storage.repository.ToolCallRepository
+import com.helix.core.storage.repository.ToolCallReviewRepository
+import com.helix.core.storage.repository.ToolResultRepository
+import com.helix.core.storage.repository.TurnRepository
+import com.helix.core.storage.repository.TurnReviewReceiptRepository
+import com.helix.core.storage.repository.TurnRuntimeRecordRepository
+import java.io.File
+
+/**
+ * Composition root for local persistence (HXA-014). The UI never touches the DAOs directly
+ * (AGENTS.md); feature code receives a [HelixStorage] and works through its repositories.
+ *
+ * [withTransaction] runs [block] inside a single Room transaction — use it whenever a domain
+ * operation must pair writes, e.g. a turn/tool-call state update with its audit event
+ * (doc 9.2).
+ */
+class HelixStorage internal constructor(
+    internal val database: HelixDatabase,
+    val contentStore: ContentStore,
+    val secrets: SecretStore,
+    private val workspaceRoot: File =
+        File(requireNotNull((contentStore as? FileContentStore)?.root?.parentFile), "workspaces"),
+    private val composerDirectory: File =
+        File(requireNotNull((contentStore as? FileContentStore)?.root), "composer-input"),
+) {
+    val portableState by lazy {
+        com.helix.core.storage.backup
+            .PortableStateRepository(database, contentStore)
+    }
+
+    val experts by lazy {
+        com.helix.core.storage.repository
+            .ExpertLibraryRepository(database.expertDao())
+    }
+
+    val projects by lazy {
+        com.helix.core.storage.repository.ProjectRepository(
+            database.projectDao(),
+            ::withTransaction,
+            directoryAvailable = { ref -> workspaces.find(ref.scopeId)?.availability == "READY" },
+            audit = { id, type ->
+                auditEvents.append(
+                    java.util.UUID
+                        .randomUUID()
+                        .toString(),
+                    id,
+                    type,
+                    "USER",
+                    "{}",
+                    System.currentTimeMillis(),
+                )
+            },
+        )
+    }
+
+    val connectorMutationLock = Any()
+
+    val connectors by lazy { database.connectorDao() }
+
+    val workspaceCleanup by lazy {
+        com.helix.core.storage.repository.WorkspaceCleanupRepository(
+            database.workspaceDao(),
+            File(workspaceRoot, "managed").toPath(),
+            transaction = { block -> database.runInTransaction(block) },
+            directoryIdentity = WorkspaceNativeIdentity::witness,
+        )
+    }
+
+    val workspaces by lazy {
+        com.helix.core.storage.repository.WorkspaceRepository(
+            database.workspaceDao(),
+            File(workspaceRoot, "managed").toPath(),
+            transaction = { block -> database.runInTransaction(block) },
+            directoryIdentity = WorkspaceNativeIdentity::witness,
+        )
+    }
+
+    val sessions: SessionRepository by lazy {
+        SessionRepository(
+            database.sessionDao(),
+            ::withTransaction,
+            directoryForSession = { id, ref ->
+                if (ref == null) workspaces.defaultDirectory(id, System.currentTimeMillis()) else ref
+            },
+            bindWorkspace = workspaces::bind,
+        ) { id, timestamp ->
+            sessionPermissionConfigs.setForSession(id, sessionPermissionConfigs.appDefault(), timestamp)
+            connectors.snapshotDefaults(id)
+        }
+    }
+
+    /** Optional input cache: no DAO, foreign key, or database transaction. */
+    val composerDrafts by lazy {
+        com.helix.core.storage.input.ComposerInputCache(
+            composerDirectory,
+        )
+    }
+
+    val messages: MessageRepository by lazy {
+        MessageRepository(database.messageDao(), contentStore, database.sessionSearchDao(), ::withTransaction)
+    }
+    val sessionHistory by lazy {
+        com.helix.core.storage.repository
+            .SessionHistoryRepository(database.sessionHistoryDao(), contentStore)
+    }
+    val sessionInputs by lazy {
+        com.helix.core.storage.repository
+            .SessionInputRepository(database, contentStore)
+    }
+    val sessionExports: SessionExportRepository by lazy { SessionExportRepository(database, contentStore) }
+
+    /**
+     * Read-only search over the transactionally published text projection. Returned hits are bounded;
+     * the source history is not truncated. The caller runs it off the UI thread.
+     */
+    val sessionSearch: SessionSearchRepository by lazy {
+        SessionSearchRepository(database.sessionSearchDao())
+    }
+    val messageAttachments: MessageAttachmentRepository by lazy {
+        MessageAttachmentRepository(database.messageAttachmentDao())
+    }
+    val messageReferenceSnapshots: MessageReferenceSnapshotRepository by lazy {
+        MessageReferenceSnapshotRepository(database.messageReferenceSnapshotDao(), contentStore)
+    }
+    val turns: TurnRepository by lazy { TurnRepository(database.turnDao()) }
+    val turnRuntimeRecords: TurnRuntimeRecordRepository by lazy {
+        TurnRuntimeRecordRepository(database.turnRuntimeRecordDao())
+    }
+    val turnReviewReceipts: TurnReviewReceiptRepository by lazy {
+        TurnReviewReceiptRepository(database.turnReviewReceiptDao())
+    }
+    val modelCalls: ModelCallRepository by lazy { ModelCallRepository(database.modelCallDao(), ::withTransaction) }
+    val toolCalls: ToolCallRepository by lazy { ToolCallRepository(database.toolCallDao(), ::withTransaction) }
+    val toolResults: ToolResultRepository by lazy { ToolResultRepository(database.toolResultDao(), contentStore) }
+    val toolCallReviews: ToolCallReviewRepository by lazy {
+        ToolCallReviewRepository(
+            database.toolCallReviewDao(),
+            database.toolCallDao(),
+            database.turnDao(),
+        )
+    }
+    val approvals: ApprovalRepository by lazy { ApprovalRepository(database.approvalDao()) }
+
+    /**
+     * Session permission configurations (HXA-209, ADR-PERMISSIONS-001): the per-session
+     * compiled config rows, the app-default row and the per-session CUSTOM draft (the
+     * copied-then-edited snapshot that survives a preset switch). Written by the user
+     * application service; the dispatcher reads [SessionPermissionConfigRepository.forSession]
+     * / [SessionPermissionConfigRepository.appDefault].
+     */
+    val sessionPermissionConfigs: SessionPermissionConfigRepository by lazy {
+        SessionPermissionConfigRepository(
+            database.sessionPermissionConfigDao(),
+            database.sessionPermissionDefaultsDao(),
+            database.sessionPermissionDraftDao(),
+        )
+    }
+
+    val sessionRunControls: SessionRunControlRepository by lazy {
+        SessionRunControlRepository(database.sessionRunControlDao())
+    }
+
+    val sessionExperts: SessionExpertRepository by lazy {
+        SessionExpertRepository(database.sessionExpertDao())
+    }
+
+    /**
+     * Two-state tool availability per identity + scope (HXA-209, ADR-PERMISSIONS-001 section
+     * 1.1); the dispatcher and every exposure surface read through
+     * [ToolAvailabilityRepository.statesFor].
+     */
+    val toolAvailability: ToolAvailabilityRepository by lazy {
+        ToolAvailabilityRepository(database.toolAvailabilityDao())
+    }
+
+    val interactionReceipts: InteractionReceiptRepository by lazy {
+        InteractionReceiptRepository(database.interactionReceiptDao())
+    }
+    val executions: ExecutionRepository by lazy { ExecutionRepository(database.executionDao()) }
+    val documentSnapshots by lazy { database.documentSnapshotDao() }
+    val artifacts: ArtifactRepository by lazy {
+        ArtifactRepository(database.artifactDao()) { reference, write ->
+            database.runInTransaction {
+                if (reference.startsWith("scope:ws-")) {
+                    val scope =
+                        com.helix.core.workspace.FileScopePath
+                            .fromModelReference(reference)
+                            .scopeId
+                    require(database.workspaceDao().find(scope)?.availability == "READY") {
+                        "Workspace must be ready before artifact registration"
+                    }
+                }
+                write()
+            }
+        }
+    }
+    val auditEvents: AuditEventRepository by lazy { AuditEventRepository(database.auditEventDao()) }
+    val providerConfigs: ProviderConfigRepository by lazy {
+        ProviderConfigRepository(database.providerConfigDao())
+    }
+
+    val runtimeInstalls: RuntimeInstallRepository by lazy {
+        RuntimeInstallRepository(database.runtimeInstallDao())
+    }
+
+    val executionTargets: ExecutionTargetRepository by lazy {
+        ExecutionTargetRepository(database.executionTargetDao())
+    }
+
+    val capabilityGrants: CapabilityGrantRepository by lazy {
+        CapabilityGrantRepository(database.capabilityGrantDao())
+    }
+
+    val plans: PlanRepository by lazy {
+        val contentRoot = requireNotNull((contentStore as? FileContentStore)?.root)
+        PlanRepository(database.planDao(), File(contentRoot.parentFile, "${contentRoot.name}-plans").toPath())
+    }
+    val goals: GoalRepository by lazy { GoalRepository(database.goalDao()) }
+    val goalControls: com.helix.core.storage.dao.GoalControlDao by lazy { database.goalControlDao() }
+    val goalTurnBindings: GoalTurnBindingRepository by lazy { GoalTurnBindingRepository(database.goalTurnBindingDao()) }
+    val goalUsageReservations: GoalUsageReservationRepository by lazy {
+        GoalUsageReservationRepository(database.goalUsageReservationDao())
+    }
+    val goalRuns: GoalRunRepository by lazy { GoalRunRepository(database.goalRunDao()) }
+    val mcpServers: McpServerRepository by lazy { McpServerRepository(database.mcpServerDao()) }
+    val mcpCapabilities: McpCapabilityRepository by lazy {
+        McpCapabilityRepository(database.mcpCapabilityDao())
+    }
+
+    val skills: SkillRepository by lazy { SkillRepository(database.skillDao()) }
+    val skillSnapshots: SkillSnapshotRepository by lazy { SkillSnapshotRepository(database.skillSnapshotDao()) }
+
+    val highSensitivityRules: HighSensitivityRuleRepository by lazy {
+        HighSensitivityRuleRepository(database.highSensitivityRuleDao())
+    }
+
+    val a2aAgents: A2aAgentRepository by lazy { A2aAgentRepository(database.a2aAgentDao()) }
+    val a2aCapabilities: A2aCapabilityRepository by lazy {
+        A2aCapabilityRepository(database.a2aAgentDao(), database.a2aCapabilityDao())
+    }
+    val a2aTasks: A2aTaskRepository by lazy { A2aTaskRepository(database.a2aTaskDao()) }
+
+    fun withTransaction(block: () -> Unit) {
+        contentStore.withPublication { database.runInTransaction(Runnable { block() }) }
+    }
+
+    /** Closes the database; a later [open] over the same file sees exactly the committed rows. */
+    fun close() {
+        database.close()
+    }
+
+    /**
+     * Irreversible, user-confirmed privacy erase. Normal conversation removal remains archive.
+     * Room rows and unbound interaction/audit rows commit atomically; content-addressed bodies
+     * are removed afterwards only when no surviving row references the same hash. Workspace paths
+     * are returned to the app layer, which owns the scoped filesystem and deletes only paths no
+     * surviving artifact row references.
+     */
+    fun deleteSessionPermanently(sessionId: String): SessionDeletionManifest =
+        contentStore.withPublication {
+            require(sessionId.isNotBlank()) { "sessionId must not be blank" }
+            val messageRefs = database.messageDao().contentRefsBySession(sessionId)
+            val referenceRefs = database.messageReferenceSnapshotDao().contentRefsByTargetSession(sessionId)
+            val resultRefs = database.toolResultDao().contentRefsBySession(sessionId)
+            val inputRefs = database.sessionInputDao().contentRefsBySession(sessionId)
+            val documentRefs = documentSnapshots.contentRefsBySession(sessionId)
+            val artifactPaths = database.artifactDao().listBySession(sessionId).map { it.relativePath }
+            database.runInTransaction {
+                require(database.sessionDao().byId(sessionId) != null) { "session not found: $sessionId" }
+                goalControls.bySession(sessionId).forEach { control ->
+                    val goal = goals.resolve(control.goalId)
+                    check(goal.state != "RUNNING" && goalRuns.listOpenByGoal(goal.id).isEmpty())
+                    auditEvents.deleteByCorrelations(listOf(goal.correlationId, goal.id))
+                    goals.delete(goal.id)
+                    goal.planId?.takeIf { goals.countByPlan(it) == 0 }?.let(plans::delete)
+                }
+                database.interactionReceiptDao().deleteBySession(sessionId)
+                database.auditEventDao().deleteForSession(sessionId)
+                check(database.sessionDao().deletePermanently(sessionId) == 1) { "session deletion lost its target" }
+            }
+            val deletedBodies =
+                (messageRefs + referenceRefs + resultRefs + inputRefs + documentRefs).distinct().mapNotNull { encoded ->
+                    val stillReferenced =
+                        database.messageDao().countByContentRef(encoded) > 0 ||
+                            database.messageReferenceSnapshotDao().countByContentRef(encoded) > 0 ||
+                            database.toolResultDao().countByContentRef(encoded) > 0 ||
+                            database.sessionInputDao().countByContentRef(encoded) > 0 ||
+                            documentSnapshots.countByContentRef(encoded) > 0
+                    if (!stillReferenced && contentStore.delete(ContentRef.parse(encoded))) encoded else null
+                }
+            val unreferencedPaths =
+                artifactPaths.distinct().filter { path ->
+                    database.artifactDao().countByRelativePath(path) == 0
+                }
+            composerDrafts.removeSession(sessionId)
+            SessionDeletionManifest(sessionId, deletedBodies.size, unreferencedPaths)
+        }
+
+    /**
+     * Reclaims abandoned temporary write files and orphaned large content bodies that have
+     * no references in Room (e.g. after database pruning or aborted transactions).
+     */
+    fun collectGarbage(
+        gracePeriodMillis: Long = StorageGarbageCollector.DEFAULT_GRACE_PERIOD_MS,
+        now: Long = System.currentTimeMillis(),
+    ): StorageGcResult {
+        val root = (contentStore as? FileContentStore)?.root ?: return StorageGcResult(0, 0, 0L, 0)
+        return StorageGarbageCollector.collectGarbage(root, database, gracePeriodMillis, now)
+    }
+
+    companion object {
+        fun create(context: Context): HelixStorage {
+            val database = openDevelopmentDatabase(context, HelixDatabase.DATABASE_NAME)
+            val contentStore = FileContentStore(File(context.filesDir, CONTENT_DIR))
+            return HelixStorage(
+                database,
+                contentStore,
+                AndroidKeystoreSecretStore.create(context),
+                File(context.filesDir, "workspaces"),
+                File(context.noBackupFilesDir, "composer-input"),
+            )
+        }
+
+        /**
+         * Opens a database with an explicit name and content directory. Callers see [HelixStorage]
+         * only — the Room types stay inside this module (feature layers never touch them).
+         */
+        fun open(
+            context: Context,
+            databaseName: String,
+            contentDir: File,
+        ): HelixStorage {
+            val database = openDevelopmentDatabase(context, databaseName)
+            return HelixStorage(
+                database,
+                FileContentStore(contentDir),
+                AndroidKeystoreSecretStore.create(context),
+                File(contentDir.parentFile, "workspaces-$databaseName"),
+            )
+        }
+
+        private const val CONTENT_DIR = "helix-content"
+
+        /** Startup maintenance can inspect the same guard without opening a persistent Room instance. */
+        fun requireCurrentPreview(context: Context) =
+            PreviewDatabaseGate.requireCompatible(context, HelixDatabase.DATABASE_NAME)
+
+        /** Old previews stay untouched until the foreground startup warning is explicitly confirmed. */
+        internal fun openDevelopmentDatabase(
+            context: Context,
+            name: String,
+        ): HelixDatabase {
+            PreviewDatabaseGate.requireCompatible(context, name)
+            val database =
+                Room
+                    .databaseBuilder(context, HelixDatabase::class.java, name)
+                    .openHelperFactory(PreservingSQLiteOpenHelperFactory())
+                    .build()
+            var opened = false
+            try {
+                database.openHelper.writableDatabase
+                opened = true
+                return database
+            } finally {
+                if (!opened) database.close()
+            }
+        }
+    }
+}
+
+data class SessionDeletionManifest(
+    val sessionId: String,
+    val deletedContentBodies: Int,
+    val unreferencedWorkspacePaths: List<String>,
+)

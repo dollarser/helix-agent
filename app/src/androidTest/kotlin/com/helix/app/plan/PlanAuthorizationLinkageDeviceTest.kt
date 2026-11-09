@@ -4,24 +4,23 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.PlanArtifact
 import com.helix.core.model.PlanId
 import com.helix.core.model.PlanStep
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.SystemClock
 import com.helix.core.model.ToolAvailabilityScope
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
@@ -51,7 +50,7 @@ import kotlin.time.Duration.Companion.seconds
  *   the proof is the plan's APPROVED state + the PlanExecutionBinding + the audit trail, not a tool
  *   approval;
  * - a plan session under the FULL_ACCESS preset runs a mutation card-free (Succeeded, no card);
- * - a plan session under READ_ONLY still ASKs for a mutation (an approval card is created — the plan
+ * - a plan session under APPROVAL_REQUIRED still ASKs for a mutation (an approval card is created — the plan
  *   approval did not auto-allow it) and a denial stops it;
  * - a plan session with the tool DISABLED refuses it with TOOL_DISABLED even under FULL_ACCESS —
  *   the plan approval does not override the two-state availability.
@@ -145,12 +144,12 @@ class PlanAuthorizationLinkageDeviceTest {
     }
 
     @Test
-    fun aPlanSessionUnderReadOnlyStillAsksForAMutation() {
+    fun aPlanSessionUnderApprovalRequiredStillAsksForAMutation() {
         val executions = AtomicInteger()
         registerFreshTool(executions)
         approveAPlanInSession()
-        // READ_ONLY resolves the fixture's device mutation to ASK; the approved plan does not change it.
-        saveConfig(SessionPermissionMode.READ_ONLY, System.currentTimeMillis())
+        // APPROVAL_REQUIRED resolves the fixture's device mutation to ASK; the approved plan does not change it.
+        saveConfig(SessionPermissionMode.APPROVAL_REQUIRED, System.currentTimeMillis())
         val handle = dispatchOnThread("pa-call-ro-$run", "pa-turn-ro-$run")
         // An approval card IS created — the plan approval did not auto-allow the mutation.
         val approvalId = approvalIdOf("pa-call-ro-$run")
@@ -158,7 +157,7 @@ class PlanAuthorizationLinkageDeviceTest {
         val outcome = handle.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, outcome.code)
         assertEquals(
-            "READ_ONLY still ASKs a mutation even with an approved plan; a denial stops it",
+            "APPROVAL_REQUIRED still ASKs a mutation even with an approved plan; a denial stops it",
             0,
             executions.get(),
         )
@@ -275,7 +274,6 @@ class PlanAuthorizationLinkageDeviceTest {
                         ).let { it as JsonObject },
                 outputSchema = Json.parseToJsonElement("""{"type":"object"}""").let { it as JsonObject },
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -283,8 +281,8 @@ class PlanAuthorizationLinkageDeviceTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        container.toolPipeline.registry.register(descriptor)
-        container.toolPipeline.implementations.register(
+
+        container.toolPipeline.registry.register(
             descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
@@ -330,7 +328,7 @@ class PlanAuthorizationLinkageDeviceTest {
             Thread {
                 try {
                     outcome[0] =
-                        container.chatService.dispatchToolCall(
+                        container.toolExecution.dispatchToolCall(
                             toolCallId,
                             turnId,
                             PLAN_AUTH_TOOL_NAME,

@@ -9,9 +9,6 @@ package com.helix.core.model
  *        -> WAITING_MODEL
  *        -> FAILED                    (pre-call budget gate exhausted)
  *              -> RECEIVING_MODEL
- *                    -> WAITING_APPROVAL
- *                    |      -> RUNNING_TOOL          (approved)
- *                    |      -> RECORDING_TOOL_RESULT (rejected)
  *                    -> RUNNING_TOOL
  *                    -> COMPLETED
  *                    -> FAILED
@@ -22,17 +19,19 @@ package com.helix.core.model
  * A model response's tool calls are a batch: individual PENDING/AWAITING_APPROVAL/RUNNING/
  * terminal states live on ToolCall rows, while the Turn uses RUNNING_TOOL as the aggregate
  * batch phase. Safe reads may execute concurrently; every result is persisted in original
- * call sequence before BUILDING_CONTEXT. WAITING_APPROVAL remains for recovery compatibility
- * with pre-HXA-039 rows, not as the production batch coordinator's single-call queue.
+ * call sequence before BUILDING_CONTEXT. Approval waiting is therefore a ToolCall fact only.
  *
  * any non-terminal state -> CANCELLING -> CANCELLED
- * process death on any non-terminal state -> INTERRUPTED
- * INTERRUPTED -> BUILDING_CONTEXT (resume, after side-effect review) | CANCELLED (discard)
+ * live UNKNOWN: RUNNING_TOOL/CANCELLING -> NEEDS_REVIEW
+ * process death on an advancing non-terminal state -> INTERRUPTED
+ * NEEDS_REVIEW -> INTERRUPTED (review resolved or automatic inspection ended; effect facts retained)
+ *              | CANCELLED (explicit abandon)
+ * INTERRUPTED is execution-terminal; continuation always creates a successor Turn.
  * ```
  *
- * Terminal states are [COMPLETED], [FAILED] and [CANCELLED]. [INTERRUPTED] is recoverable but
- * the recovery coordinator (HXA-015) must check for ToolCalls with possibly unknown external
- * side effects before resuming; resuming here only encodes the state-space, not that policy.
+ * Terminal states are [COMPLETED], [FAILED], [CANCELLED] and [INTERRUPTED]. NEEDS_REVIEW is
+ * execution-stopped but remains non-terminal until review or automatic inspection ends the attempt.
+ * Ending an attempt never proves its unknown external effects were settled.
  */
 enum class TurnState(
     val isTerminal: Boolean,
@@ -41,11 +40,11 @@ enum class TurnState(
     BUILDING_CONTEXT(false),
     WAITING_MODEL(false),
     RECEIVING_MODEL(false),
-    WAITING_APPROVAL(false),
     RUNNING_TOOL(false),
     RECORDING_TOOL_RESULT(false),
     CANCELLING(false),
-    INTERRUPTED(false),
+    NEEDS_REVIEW(false),
+    INTERRUPTED(true),
     COMPLETED(true),
     FAILED(true),
     CANCELLED(true),
@@ -59,7 +58,7 @@ enum class TurnState(
     fun canTransitionTo(next: TurnState): Boolean =
         when {
             isTerminal -> false
-            next == CANCELLING -> this != CANCELLING && this != INTERRUPTED
+            next == CANCELLING -> this != CANCELLING && this !in setOf(NEEDS_REVIEW, INTERRUPTED)
             else -> next in outgoing
         }
 
@@ -67,7 +66,7 @@ enum class TurnState(
      * Process death (crash, kill, power loss) moves any non-terminal state to [INTERRUPTED].
      * A turn already [INTERRUPTED] stays [INTERRUPTED]; terminal states never change.
      */
-    fun canBecomeInterruptedOnProcessDeath(): Boolean = !isTerminal && this != INTERRUPTED
+    fun canBecomeInterruptedOnProcessDeath(): Boolean = !isTerminal && this !in setOf(NEEDS_REVIEW, INTERRUPTED)
 
     private val outgoing: Set<TurnState>
         get() =
@@ -80,25 +79,22 @@ enum class TurnState(
 
                 WAITING_MODEL -> setOf(RECEIVING_MODEL, FAILED)
 
-                RECEIVING_MODEL -> setOf(BUILDING_CONTEXT, WAITING_APPROVAL, RUNNING_TOOL, COMPLETED, FAILED)
+                RECEIVING_MODEL -> setOf(BUILDING_CONTEXT, RUNNING_TOOL, COMPLETED, FAILED)
 
-                WAITING_APPROVAL -> setOf(RUNNING_TOOL, RECORDING_TOOL_RESULT, FAILED)
+                RUNNING_TOOL -> setOf(RECORDING_TOOL_RESULT, NEEDS_REVIEW, FAILED)
 
-                RUNNING_TOOL -> setOf(RECORDING_TOOL_RESULT, FAILED)
+                RECORDING_TOOL_RESULT -> setOf(BUILDING_CONTEXT, RUNNING_TOOL, FAILED)
 
-                // WAITING_APPROVAL/RUNNING_TOOL remain compatibility edges for persisted
-                // pre-HXA-039 serial reducer state; the production batch coordinator does
-                // not take them for new turns.
-                RECORDING_TOOL_RESULT -> setOf(BUILDING_CONTEXT, WAITING_APPROVAL, RUNNING_TOOL, FAILED)
+                CANCELLING -> setOf(NEEDS_REVIEW, CANCELLED)
 
-                CANCELLING -> setOf(CANCELLED)
+                NEEDS_REVIEW -> setOf(INTERRUPTED, CANCELLED)
 
-                INTERRUPTED -> setOf(BUILDING_CONTEXT, CANCELLED)
+                INTERRUPTED -> emptySet()
 
                 COMPLETED, FAILED, CANCELLED -> emptySet()
             }
 
     companion object {
-        val TERMINAL: Set<TurnState> = setOf(COMPLETED, FAILED, CANCELLED)
+        val TERMINAL: Set<TurnState> = setOf(INTERRUPTED, COMPLETED, FAILED, CANCELLED)
     }
 }

@@ -3,7 +3,6 @@ package com.helix.app
 import com.helix.app.a2a.A2aAppService
 import com.helix.app.approval.SessionPermissionEditService
 import com.helix.app.audit.AuditLogService
-import com.helix.app.chat.ChatService
 import com.helix.app.files.FileManagerService
 import com.helix.app.mcp.McpAppService
 import com.helix.app.privacy.PrivacyDeletionService
@@ -15,9 +14,11 @@ import com.helix.core.agent.AgentRuntime
 import com.helix.core.policy.CapabilityCenter
 import com.helix.core.storage.HelixStorage
 import com.helix.core.workspace.WorkspaceArtifactStore
+import com.helix.extensions.plugin.PluginRegistry
 import com.helix.extensions.skills.SkillImportService
 import com.helix.extensions.skills.SkillRepository
 import com.helix.feature.browser.BrowserController
+import com.helix.feature.conversation.application.ChatService
 import com.helix.feature.files.SafGrantStore
 import com.helix.feature.files.SafTreeScopeService
 
@@ -38,6 +39,15 @@ internal const val APP_SCOPE_ID = "app"
  * section 16).
  */
 interface AppContainer {
+    val scheduledAgents: com.helix.app.scheduled.ScheduledAgentService? get() = null
+    val userQuestions: com.helix.app.chat.UserQuestionService? get() = null
+    val storageUsage: com.helix.app.storage.StorageUsageService? get() = null
+    val diagnosticReport: com.helix.app.diagnostics.DiagnosticReportService? get() = null
+
+    val projects: com.helix.app.projects.ProjectService? get() = null
+
+    val memory: com.helix.app.memory.MemoryService? get() = null
+
     val manualTerminal: com.helix.app.terminal.ManualTerminal?
         get() = null
 
@@ -48,6 +58,11 @@ interface AppContainer {
 
     val storage: HelixStorage
 
+    val egressRules: com.helix.app.egress.EgressRuleService
+        get() =
+            com.helix.app.egress
+                .EgressRuleService(storage.highSensitivityRules)
+
     val profileStore: SafetyProfileStore
     val lanScopeStore: com.helix.app.network.LanScopeStore
 
@@ -57,7 +72,15 @@ interface AppContainer {
 
     val providerService: ProviderService
 
+    val toolExecution: com.helix.app.application.tools.ToolExecution
+
     val chatService: ChatService
+
+    val conversationDetails: com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
+    val conversationExperts: com.helix.app.infrastructure.conversation.ConversationExperts
+    val taskDashboard: com.helix.app.chat.TaskDashboardProjection
+
+    val toolVisionConsent: com.helix.app.vision.ToolVisionConsent
 
     val sessionExport: com.helix.app.export.SessionExportService?
         get() = null
@@ -69,12 +92,16 @@ interface AppContainer {
      */
     val agentRuntime: AgentRuntime
 
+    /** Wave-1 durable lifecycle owner. UI still reaches turns through AgentRuntime/services. */
+    val turnEngine: com.helix.core.agent.runtime.TurnEngine?
+        get() = null
+
     val capabilityCenter: CapabilityCenter
 
     /**
-     * The tool pipeline (roadmap HXA-036): registered tool contracts + implementations,
+     * The tool pipeline (roadmap HXA-036): registered tool contracts + registry,
      * the dispatcher (doc 11 single entry point) and the storage-backed approval broker.
-     * The UI reaches it ONLY through the chat service — never the dispatcher or broker
+     * UI actions use conversation/application services, never the dispatcher or broker
      * directly (AGENTS: UI never touches the execution layer).
      */
     val toolPipeline: ToolPipeline
@@ -88,7 +115,10 @@ interface AppContainer {
      */
     val sessionPermissionEdit: SessionPermissionEditService
 
-    val connectorService: com.helix.app.connector.ConnectorService
+    val toolEffectReviewService: com.helix.app.review.ToolEffectReviewService?
+        get() = null
+
+    val pluginService: com.helix.app.plugin.PluginService
         get() = error("Connector service is unavailable in this container")
 
     val mcpService: McpAppService
@@ -97,7 +127,7 @@ interface AppContainer {
 
     val a2aService: A2aAppService
 
-    val connectorInstallationService: com.helix.app.connector.ConnectorInstallationService?
+    val connectorInstallationService: com.helix.app.plugin.PluginInstallationService?
         get() = null
 
     val skillInstallationService: com.helix.app.skills.SkillInstallationService?
@@ -112,6 +142,9 @@ interface AppContainer {
     val skillImportService: SkillImportService
 
     val skillRepository: SkillRepository
+
+    /** App-scoped registry of installed/bundled Plugin identities and host-native tool contributions. */
+    val pluginRegistry: PluginRegistry
 
     /** The audit log page's service (bounded, redacted records only). */
     val auditLogService: AuditLogService

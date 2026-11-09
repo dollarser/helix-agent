@@ -1,12 +1,11 @@
 package com.helix.tools.files
 
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolExecutorResult
@@ -129,12 +128,10 @@ class FilesMetaToolsTest {
         d: com.helix.tools.framework.ToolDescriptor,
         name: String,
         op: ToolOperationClass,
-        risk: RiskLevel,
     ) {
         assertEquals(name, d.name.value)
-        assertEquals(if (d.name.value == "files.mkdir") 2 else 1, d.version.value)
+        assertEquals(1, d.version.value)
         assertEquals(op, d.operationClass)
-        assertEquals(risk, d.baseRisk)
         assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
         assertEquals(ExecutionTargetType.LOCAL_ANDROID, d.executionTarget)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
@@ -146,7 +143,11 @@ class FilesMetaToolsTest {
 
     @Test
     fun statDescriptorIsAValidReadOnlyBuiltIn() {
-        assertDescriptor(FilesStatTool.descriptor(), "files.stat", ToolOperationClass.READ_ONLY, RiskLevel.L1)
+        assertDescriptor(
+            FilesStatTool.descriptor(),
+            "files.stat",
+            ToolOperationClass.READ_ONLY,
+        )
     }
 
     @Test
@@ -190,7 +191,11 @@ class FilesMetaToolsTest {
 
     @Test
     fun listDescriptorIsAValidReadOnlyBuiltIn() {
-        assertDescriptor(FilesListTool.descriptor(), "files.list", ToolOperationClass.READ_ONLY, RiskLevel.L1)
+        assertDescriptor(
+            FilesListTool.descriptor(),
+            "files.list",
+            ToolOperationClass.READ_ONLY,
+        )
     }
 
     @Test
@@ -229,77 +234,15 @@ class FilesMetaToolsTest {
         assertTrue(failed(onFile).contains("not a directory"))
     }
 
-    // ── files.search ────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun searchDescriptorIsAValidReadOnlyBuiltIn() {
-        assertDescriptor(FilesSearchTool.descriptor(), "files.search", ToolOperationClass.READ_ONLY, RiskLevel.L1)
-    }
-
-    @Test
-    fun searchFindsCaseInsensitiveNameMatchesRecursively() {
-        val root = root()
-        write(root, "work/note.txt", "x".toByteArray())
-        write(root, "output/report.TXT", "x".toByteArray())
-        write(root, "work/other.md", "x".toByteArray())
-        val args =
-            buildJsonObject {
-                put("path", JsonPrimitive(FileScopePath("ws", "").toModelReference()))
-                put("needle", JsonPrimitive("note"))
-            }
-        val out = json(run(root, "files.search", FilesSearchTool::executor, args))
-        val matches = out.getValue("matches").jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(listOf(FileScopePath("ws", "work/note.txt").toModelReference()), matches)
-        assertEquals(false, flag(out, "truncated"))
-    }
-
-    @Test
-    fun searchIsBoundedByMaxResultsAndFlagsTruncation() {
-        val root = root()
-        repeat(4) { i -> write(root, "work/hit$i.txt", "x".toByteArray()) }
-        val args =
-            buildJsonObject {
-                put("path", JsonPrimitive(FileScopePath("ws", "").toModelReference()))
-                put("needle", JsonPrimitive("hit"))
-                put("maxResults", JsonPrimitive(2))
-            }
-        val out = json(run(root, "files.search", FilesSearchTool::executor, args))
-        assertEquals(2, out.getValue("matches").jsonArray.size)
-        assertEquals(true, flag(out, "truncated"))
-    }
-
-    @Test
-    fun searchOfAMissingDirectoryOrBlankNeedleFailsClosed() {
-        val root = root()
-        val missing =
-            run(
-                root,
-                "files.search",
-                FilesSearchTool::executor,
-                buildJsonObject {
-                    put("path", JsonPrimitive(FileScopePath("ws", "work/nope").toModelReference()))
-                    put("needle", JsonPrimitive("x"))
-                },
-            )
-        assertTrue(failed(missing).contains("not a directory"))
-        val blank =
-            run(
-                root,
-                "files.search",
-                FilesSearchTool::executor,
-                buildJsonObject {
-                    put("path", JsonPrimitive(FileScopePath("ws", "").toModelReference()))
-                    put("needle", JsonPrimitive("  "))
-                },
-            )
-        assertTrue(failed(blank).contains("invalid"))
-    }
-
     // ── files.mkdir ─────────────────────────────────────────────────────────────────────
 
     @Test
     fun mkdirDescriptorIsAValidMutationBuiltIn() {
-        assertDescriptor(FilesMkdirTool.descriptor(), "files.mkdir", ToolOperationClass.LOCAL_MUTATION, RiskLevel.L2)
+        assertDescriptor(
+            FilesMkdirTool.descriptor(),
+            "files.mkdir",
+            ToolOperationClass.LOCAL_MUTATION,
+        )
     }
 
     @Test
@@ -355,11 +298,11 @@ class FilesMetaToolsTest {
         val searchArgs =
             buildJsonObject {
                 put("path", JsonPrimitive(path.toModelReference()))
-                put("needle", JsonPrimitive("x"))
+                put("pattern", JsonPrimitive("x"))
             }
         assertEquals(
             ToolExecutorResult.Cancelled,
-            run(root, "files.search", FilesSearchTool::executor, searchArgs, alreadyCancelled),
+            run(root, "glob", GlobTool::executor, searchArgs, alreadyCancelled),
         )
         assertEquals(
             ToolExecutorResult.Cancelled,
@@ -384,12 +327,12 @@ class FilesMetaToolsTest {
         val searchArgs =
             buildJsonObject {
                 put("path", JsonPrimitive(FileScopePath("ws", "").toModelReference()))
-                put("needle", JsonPrimitive("a"))
+                put("pattern", JsonPrimitive("a"))
             }
-        val searchOut = json(run(root, "files.search", FilesSearchTool::executor, searchArgs))
+        val searchOut = json(run(root, "glob", GlobTool::executor, searchArgs))
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(FilesSearchTool.descriptor().outputSchema, searchOut),
+            ToolSchemaValidator.validate(GlobTool.descriptor().outputSchema, searchOut),
         )
         val mkdirOut =
             json(run(root, "files.mkdir", FilesMkdirTool::executor, pathArgs(FileScopePath("ws", "work/newdir"))))

@@ -1,6 +1,5 @@
 package com.helix.app.ui
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,12 +7,14 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -21,10 +22,12 @@ import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.app.chat.ArtifactRowUi
 import com.helix.app.files.FileManagerService
+import com.helix.ui.shared.launchExternalUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.helix.feature.conversation.R as ConversationR
 
 // HXA-203: the artifact file dialog's delivery actions, split out of ArtifactsScreen.kt
 // (same package): the system "create document" picker, the outcome texts and the
@@ -60,6 +63,7 @@ internal fun ArtifactFileDialogContent(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ArtifactFilePreviewBody(row, state)
+        ArtifactLocateAction(row, state)
         ArtifactActionOutcomes(row, exportState, external)
     }
 }
@@ -147,12 +151,12 @@ private fun externalOpenOutcomeRes(result: ArtifactExternalOpenResult): Int =
 /**
  * The dialog's primary actions: Export (workspace files in an exportable region only, via
  * the system "create document" picker; the outcome is the pipeline's, not the click's) with
- * a cancel during the run, plus Share (text preview only).
+ * a cancel during the run, plus separate file and preview-text sharing.
  */
 @Composable
 @Suppress("FunctionName")
 internal fun ArtifactFilePrimaryActions(
-    context: Context,
+    fileManager: FileManagerService,
     row: ArtifactRowUi,
     state: ArtifactAvailability,
     exportState: ArtifactExportState,
@@ -160,7 +164,16 @@ internal fun ArtifactFilePrimaryActions(
     onExportClick: () -> Unit,
     onCancelExport: () -> Unit,
 ) {
-    Row {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shareFailed = remember(row.id) { mutableStateOf(false) }
+    FlowRow {
+        row.parsedScopePath()?.let { FileShareAction(fileManager, it, state is ArtifactAvailability.Ready) }
+        if (shareFailed.value) {
+            Text(
+                stringResource(R.string.artifacts_share_unavailable),
+                modifier = Modifier.testTag("artifact-share-error"),
+            )
+        }
         if (exportable) {
             TextButton(
                 enabled = exportState !is ArtifactExportState.Running,
@@ -190,9 +203,9 @@ internal fun ArtifactFilePrimaryActions(
         TextButton(
             enabled = shareText != null,
             modifier = Modifier.testTag("artifact-file-share-${row.id}"),
-            onClick = { sharePlainText(context, shareText!!) },
+            onClick = { shareFailed.value = !sharePlainText(context, shareText!!) },
         ) {
-            Text(stringResource(R.string.artifacts_share))
+            Text(stringResource(R.string.files_share_preview_text))
         }
     }
 }
@@ -212,7 +225,7 @@ internal fun ArtifactFileSecondaryActions(
     onOpenSession: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Row {
+    FlowRow {
         if (canOpenExternal) {
             TextButton(
                 modifier = Modifier.testTag("artifact-file-open-external-${row.id}"),
@@ -238,20 +251,40 @@ internal fun ArtifactFileSecondaryActions(
     }
 }
 
-/** A plain-text ACTION_SEND chooser; no share target in a fixture stays put (fail closed). */
-@Suppress("SwallowedException")
+/** Opens the system chooser; true means launched, never that another app received the text. */
 internal fun sharePlainText(
     context: Context,
     text: String,
-) {
+): Boolean {
     val intent =
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-    try {
-        context.startActivity(Intent.createChooser(intent, null))
-    } catch (_: ActivityNotFoundException) {
-        // No share target resolves in the fixture: staying on the page is the correct outcome.
+    return launchExternalUi { context.startActivity(Intent.createChooser(intent, null)) }
+}
+
+internal fun launchArtifactExportPicker(
+    context: Context,
+    picker: ActivityResultLauncher<String>,
+    name: String,
+    state: MutableState<ArtifactExportState>,
+) {
+    state.value = ArtifactExportState.Idle
+    if (!launchExternalUi { picker.launch(name) }) {
+        state.value = ArtifactExportState.Failed(context.getString(ConversationR.string.chat_picker_unavailable))
     }
 }
+
+internal class ArtifactFilePresentation {
+    val availability = mutableStateOf<ArtifactAvailability>(ArtifactAvailability.Loading)
+    val export = mutableStateOf<ArtifactExportState>(ArtifactExportState.Idle)
+    val cancel = mutableStateOf(false)
+    val external = mutableStateOf<ArtifactExternalOpenResult?>(null)
+}
+
+internal fun ArtifactRowUi.canExportFile(): Boolean =
+    parsedScopePath()?.let {
+        !isSafScope && com.helix.core.workspace.WorkspaceLayout
+            .regionOf(it.relativePath) != null
+    } ?: false

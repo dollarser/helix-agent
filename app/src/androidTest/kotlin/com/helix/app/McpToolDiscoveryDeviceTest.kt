@@ -1,11 +1,11 @@
 package com.helix.app
 
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.core.model.AgentMode
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,6 +16,15 @@ class McpToolDiscoveryDeviceTest {
     @Suppress("LongMethod") // One production dispatcher flow and guaranteed registry cleanup.
     fun searchExposesOnlyMatchingEnabledSchemasAndDisableDropsThem() {
         val container = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
+        InstrumentationRegistry.getArguments().getString("discoveryPreviousFixture")?.let { previous ->
+            require(previous.startsWith("catalog-"))
+            val owned = requireNotNull(container.storage.sessions.find(previous))
+            require(owned.title == "Catalog test" && owned.providerId == null && owned.modelId == null)
+            val turns = container.storage.turns.listBySession(previous)
+            require(turns.all { it.state == "CREATED" })
+            require(turns.flatMap { container.storage.toolCalls.listByTurn(it.id) }.all { it.name == "tools.search" })
+            container.storage.deleteSessionPermanently(previous)
+        }
         val pipeline = container.toolPipeline
         val search = requireNotNull(pipeline.resolveLatest("tools.search"))
         val server = "discoveryfixture"
@@ -31,14 +40,24 @@ class McpToolDiscoveryDeviceTest {
                     name = ToolName("mcp.$server.tool_$index"),
                     description = "catalog operation $index",
                     operationClass = ToolOperationClass.NETWORK,
-                    baseRisk = RiskLevel.L1,
                     origin = ToolOrigin.McpOrigin(server, "2025-03-26", "a".repeat(64)),
                 )
             }
-        pipeline.registry.replaceMcpServer(server, catalog)
+        pipeline.registry.replaceMcpServer(
+            server,
+            catalog.map {
+                com.helix.tools.framework.ToolBinding(
+                    it,
+                    object : com.helix.tools.framework.ToolExecutor {
+                        override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
+                            com.helix.tools.framework.ToolExecutorResult.Cancelled
+                    },
+                )
+            },
+        )
         try {
             val result =
-                chat.dispatchToolCall(
+                container.toolExecution.dispatchToolCall(
                     turn,
                     turn,
                     "tools.search",
@@ -57,6 +76,7 @@ class McpToolDiscoveryDeviceTest {
             pipeline.registry.replaceMcpServer(server, emptyList())
             pipeline.endTurn(turn)
             chat.closeSession()
+            container.storage.deleteSessionPermanently(session)
         }
     }
 }

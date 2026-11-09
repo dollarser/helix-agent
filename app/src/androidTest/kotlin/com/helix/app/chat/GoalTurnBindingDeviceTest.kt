@@ -3,8 +3,9 @@ package com.helix.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.infrastructure.agent.RoomTurnRoundStore
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.GoalState
@@ -83,7 +84,7 @@ class GoalTurnBindingDeviceTest {
         session: String,
         turn: String,
         run: String? = "run",
-    ) = TurnCoordinator.start(
+    ) = RoomTurnRoundStore.start(
         storage,
         object : Clock {
             override fun now(): Instant = Instant.ofEpochMilli(2_000)
@@ -99,7 +100,7 @@ class GoalTurnBindingDeviceTest {
                 id = "goal",
                 objective = "Verify durable association",
                 criteria = emptyList(),
-                budgets = GoalBudgets(10, 20, 100_000, 600_000, 60_000, 0),
+                budgets = GoalBudgets(maxGoalRounds = 256),
                 state = GoalState.RUNNING.name,
                 planId = null,
                 planHash = null,
@@ -111,7 +112,6 @@ class GoalTurnBindingDeviceTest {
                 totalTokens = 0,
                 runTimeMillis = 0,
                 currentWakeMillis = 0,
-                retries = 0,
                 lastWakeReason = "USER_OPEN",
                 error = null,
                 finishReason = null,

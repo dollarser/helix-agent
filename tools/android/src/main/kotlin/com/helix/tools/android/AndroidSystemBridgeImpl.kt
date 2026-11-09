@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Process
+import android.provider.Settings
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -15,7 +16,7 @@ import java.net.URISyntaxException
  * builds the real Android `Intent`s, drives the real system `ClipboardManager`, and enforces the
  * security controls the port's KDoc promises:
  *
- * - [openUri] only OPENS an http/https URL in the OS handler (`android.open_uri` 只打开). The scheme
+ * - [openUri] only OPENS an http/https URL in the OS handler (`device.open_url` 只打开). The scheme
  *   gate ([isHttpUrl]) runs BEFORE any intent is built, so a non-http(s) URL never reaches the
  *   launcher; a launch failure is a stable [OpenUriStatus.NO_HANDLER] / [OpenUriStatus.ERROR], never
  *   a fake success.
@@ -48,6 +49,31 @@ class AndroidSystemBridgeImpl(
             LaunchResult.LAUNCHED -> OpenUriOutcome(OpenUriStatus.OPENED, url, "")
             LaunchResult.NO_HANDLER -> OpenUriOutcome(OpenUriStatus.NO_HANDLER, url, "no app to open")
             LaunchResult.ERROR -> OpenUriOutcome(OpenUriStatus.ERROR, url, "launch failed")
+        }
+    }
+
+    override fun openSettings(
+        target: AndroidSettingsTarget,
+        packageName: String,
+    ): OpenSettingsOutcome {
+        val action =
+            when (target) {
+                AndroidSettingsTarget.UNKNOWN_APP_SOURCES -> Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
+                AndroidSettingsTarget.APP_DETAILS -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+            }
+        val intent = Intent(action, Uri.parse("package:$packageName"))
+        return when (launcher.launch(intent)) {
+            LaunchResult.LAUNCHED -> {
+                OpenSettingsOutcome(OpenSettingsStatus.OPENED, target, packageName, "")
+            }
+
+            LaunchResult.NO_HANDLER -> {
+                OpenSettingsOutcome(OpenSettingsStatus.NO_HANDLER, target, packageName, "settings page unavailable")
+            }
+
+            LaunchResult.ERROR -> {
+                OpenSettingsOutcome(OpenSettingsStatus.ERROR, target, packageName, "settings launch failed")
+            }
         }
     }
 
@@ -98,7 +124,7 @@ class AndroidSystemBridgeImpl(
             }
         val chooser = Intent.createChooser(send, null)
         return when (launcher.launch(chooser)) {
-            LaunchResult.LAUNCHED -> ShareOutcome(ShareStatus.SHARED, "")
+            LaunchResult.LAUNCHED -> ShareOutcome(ShareStatus.CHOOSER_OPENED, "")
             LaunchResult.NO_HANDLER -> ShareOutcome(ShareStatus.NO_HANDLER, "no app to share to")
             LaunchResult.ERROR -> ShareOutcome(ShareStatus.ERROR, "share failed")
         }

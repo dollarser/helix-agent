@@ -1,0 +1,208 @@
+package com.helix.app.knowledge
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.helix.core.storage.knowledge.CollectedSource
+import com.helix.core.storage.knowledge.KnowledgeStore
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.UUID
+
+internal const val MAX_KNOWLEDGE_TEXT = 200_000
+private const val MAX_FILE_BYTES = 16 * 1024 * 1024
+private const val MAX_FILES = 8
+private val originalExtensions =
+    mapOf(
+        "text/plain" to "txt",
+        "text/html" to "html",
+        "application/pdf" to "pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+        "image/png" to "png",
+        "image/jpeg" to "jpg",
+        "image/gif" to "gif",
+        "image/webp" to "webp",
+    )
+
+internal fun knowledgeOriginal(
+    store: KnowledgeStore,
+    item: CollectedSource,
+    index: Int,
+): com.helix.core.storage.content.DocumentStorage.File {
+    require(item.id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
+    val files = JSONArray(item.filesJson)
+    require(files.length() <= MAX_FILES && index in 0 until files.length())
+    val reference = files.getJSONObject(index).getString("reference")
+    require(!reference.startsWith("unavailable:backup:")) { "KNOWLEDGE_ORIGINAL_NOT_IN_BACKUP" }
+    require(reference in store.documents.references("originals/${item.id}")) { "Original is outside this source" }
+    return store.documents.read(reference, MAX_FILE_BYTES)
+}
+
+internal class KnowledgeImporter(
+    private val context: Context,
+    private val store: KnowledgeStore,
+) {
+    data class Result(
+        val item: CollectedSource,
+        val newlyCaptured: Boolean,
+    )
+
+    @Suppress("TooGenericExceptionCaught") // Persist an explicit incomplete result for failed materialization.
+    suspend fun import(intent: Intent, source: String): Result {
+        require(intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE))
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val uris = sharedUris(intent)
+        require(text.length <= MAX_KNOWLEDGE_TEXT)
+        require(uris.size <= MAX_FILES && (text.isNotBlank() || uris.isNotEmpty()))
+        val item = newItem(intent, text, source)
+        var current = store.insert(item)
+        var newlyCaptured = false
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(text.toByteArray())
+            val files = JSONArray()
+            val useFileTitle = text.isBlank() && intent.getStringExtra(Intent.EXTRA_SUBJECT).isNullOrBlank()
+            uris.forEachIndexed { index, uri ->
+                files.put(copyFile(intent, uri, item.id, index, digest))
+                val title = if (useFileTitle) files.getJSONObject(0).getString("name").take(100) else current.title
+                current = current.copy(filesJson = files.toString(), title = title)
+                current = store.save(current)
+            }
+            val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
+            current = finalizeImport(current, fingerprint)
+            if (current.id == item.id) {
+                check(current.rawText == item.rawText && current.sourceUrl == item.sourceUrl)
+                newlyCaptured = true
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            current = current.copy(state = "INCOMPLETE", detail = "import-interrupted")
+            current = store.save(current)
+        }
+        return Result(current, newlyCaptured)
+    }
+
+    private fun newItem(
+        intent: Intent,
+        text: String,
+        source: String,
+    ): CollectedSource {
+        val title =
+            intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(160)?.ifBlank { null }
+                ?: text.lineSequence().firstOrNull { it.isNotBlank() }?.take(100) ?: "Shared files"
+        return CollectedSource(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            receivedAt = System.currentTimeMillis(),
+            source = source.take(200),
+            sourceUrl = Regex("https?://[^\\s<>]+").find(text)?.value.orEmpty(),
+            rawText = text,
+        )
+    }
+
+    private suspend fun finalizeImport(
+        item: CollectedSource,
+        fingerprint: String,
+    ): CollectedSource {
+        val previous = store.duplicate(fingerprint)
+        return if (previous != null && matchesIncoming(previous, item, fingerprint)) {
+            store.remove(item.id)
+            store.documents.references("originals/${item.id}").forEach { reference ->
+                store.documents.delete(store.documents.read(reference, MAX_FILE_BYTES))
+            }
+            previous
+        } else {
+            store.save(item.copy(state = "QUEUED", fingerprint = fingerprint))
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // An invalid optional dedup candidate cannot discard a fresh user import.
+    private fun matchesIncoming(previous: CollectedSource, incoming: CollectedSource, fingerprint: String): Boolean {
+        if (previous.rawText != incoming.rawText || previous.sourceUrl != incoming.sourceUrl) return false
+        return try {
+            val files = JSONArray(previous.filesJson)
+            require(files.length() == JSONArray(incoming.filesJson).length())
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(previous.rawText.toByteArray())
+            for (index in 0 until files.length()) {
+                val bytes = knowledgeOriginal(store, previous, index).bytes
+                digest.update(MessageDigest.getInstance("SHA-256").digest(bytes))
+            }
+            digest.digest().joinToString("") { "%02x".format(it) } == fingerprint
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun copyFile(
+        intent: Intent,
+        uri: Uri,
+        id: String,
+        index: Int,
+        digest: MessageDigest,
+    ): JSONObject {
+        require(uri.scheme == "content")
+        // External callers cannot enlist our UID to read our own ungranted FileProvider paths.
+        require(uri.authority?.substringAfterLast('@') != "${context.packageName}.fileprovider")
+        val name =
+            context.contentResolver
+                .query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { if (it.moveToFirst()) it.getString(0)?.take(200) else null } ?: "Shared file ${index + 1}"
+        val mime = context.contentResolver.getType(uri) ?: intent.type ?: "application/octet-stream"
+        val part = java.io.ByteArrayOutputStream()
+        val fileDigest = MessageDigest.getInstance("SHA-256")
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            copyBounded(input, part, fileDigest)
+        }
+        val stored = "$index.${originalExtensions[mime] ?: "bin"}"
+        val published = store.documents.save("originals/$id", stored, part.toByteArray(), mimeType = mime)
+        digest.update(fileDigest.digest())
+        return JSONObject()
+            .put("name", name)
+            .put("mime", mime)
+            .put("reference", published.reference)
+            .put("sha256", published.hash)
+            .put("size", published.bytes.size)
+    }
+
+    private fun copyBounded(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        digest: MessageDigest,
+    ) {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= MAX_FILE_BYTES) { "file-too-large" }
+            output.write(buffer, 0, count)
+            digest.update(buffer, 0, count)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedUris(intent: Intent): List<Uri> {
+        val streams =
+            if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            } else {
+                listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            }
+        val clip = intent.clipData
+        val clips = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip?.getItemAt(it)?.uri }
+        return (streams + clips).distinct()
+    }
+}

@@ -1,13 +1,16 @@
 package com.helix.tools.framework
 
 import com.helix.core.model.AgentMode
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.Capability
 import com.helix.core.model.Clock
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderId
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -57,7 +60,7 @@ import kotlin.time.Duration.Companion.seconds
 class ToolDispatcherTest {
     private lateinit var clock: FakeClock
     private lateinit var registry: ToolRegistry
-    private lateinit var impls: ToolImplementationRegistry
+
     private lateinit var broker: ScriptedBroker
     private lateinit var sink: RecordingSink
     private lateinit var dispatcher: ToolDispatcher
@@ -67,11 +70,114 @@ class ToolDispatcherTest {
     fun setUp() {
         clock = FakeClock(Instant.parse("2026-01-01T00:00:00Z"))
         registry = ToolRegistry()
-        impls = ToolImplementationRegistry()
+
         val center = CapabilityCenter(RecordingResolver(usableCaps, clock))
         broker = ScriptedBroker()
         sink = RecordingSink()
-        dispatcher = ToolDispatcher(clock, registry, impls, center, PolicyEngine(clock), broker, sink)
+        dispatcher = ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink)
+    }
+
+    @Test fun executorReceivesTheOriginalConversationAndApprovedScopeIdentity() {
+        val d = descriptor(operationClass = ToolOperationClass.READ_ONLY)
+        val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        registry.register(d, executor)
+        val original = request(d.name, d.version, emptyArgs(), scope = WorkspaceScope("original"))
+        val result = dispatcher.dispatch(original)
+        assertTrue(result is ToolDispatchOutcome.Succeeded)
+        val call = executor.calls.single()
+        assertEquals(original.sessionId, call.sessionId)
+        assertEquals(original.turnId, call.turnId)
+        assertEquals(original.scope!!.toScopeRef(), call.authorizationScopeRef)
+    }
+
+    @Test fun replacementWhileApprovalWaitsCannotExecuteEitherImplementation() {
+        val d = descriptor()
+        var ran = 0
+        registry.register(
+            d,
+            CaptureExecutor {
+                ran++
+                ToolExecutorResult.Completed(emptyObject())
+            },
+            "old",
+        )
+        val exposed = registry.resolveBinding(d.name, d.version).ref
+        broker.acquireHook = { approval ->
+            registry.replaceOwner(
+                exposed.owner,
+                listOf(
+                    ToolBinding(
+                        d,
+                        CaptureExecutor {
+                            ran++
+                            ToolExecutorResult.Completed(emptyObject())
+                        },
+                        "new",
+                    ),
+                ),
+            )
+            broker.script(ApprovalAcquisition.Approved(ApprovalProof(approval.binding.hash, approval.binding.hash)))
+        }
+        val result = dispatcher.dispatch(request(d.name, d.version, emptyArgs()).copy(bindingRef = exposed))
+        assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, (result as ToolDispatchOutcome.Denied).code)
+        assertEquals(0, ran)
+        assertTrue(broker.consumeCalls.isEmpty())
+    }
+
+    @Test fun unrelatedBindingPublicationDuringApprovalDoesNotInvalidateTheRequest() {
+        val d = descriptor()
+        var ran = 0
+        registry.register(
+            d,
+            CaptureExecutor {
+                ran++
+                ToolExecutorResult.Completed(emptyObject())
+            },
+        )
+        val exposed = registry.resolveBinding(d.name, d.version).ref
+        broker.acquireHook = { approval ->
+            registry.register(
+                descriptor(name = "unrelated"),
+                CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
+            )
+            broker.script(ApprovalAcquisition.Approved(ApprovalProof(approval.binding.hash, approval.binding.hash)))
+        }
+        val result = dispatcher.dispatch(request(d.name, d.version, emptyArgs()).copy(bindingRef = exposed))
+        assertTrue(result is ToolDispatchOutcome.Succeeded)
+        assertEquals(1, ran)
+        assertEquals(1, broker.consumeCalls.size)
+    }
+
+    @Test fun durableProofConsumptionDoesNotHoldTheRegistryLock() {
+        val d = descriptor()
+        var ran = 0
+        registry.register(
+            d,
+            CaptureExecutor {
+                ran++
+                ToolExecutorResult.Completed(emptyObject())
+            },
+        )
+        val old = registry.resolveBinding(d.name, d.version)
+        broker.script(ApprovalAcquisition.Approved(ApprovalProof("approved", "a".repeat(64))))
+        broker.consumeHook = {
+            val pool =
+                java.util.concurrent.Executors
+                    .newSingleThreadExecutor()
+            try {
+                pool
+                    .submit {
+                        registry.replaceOwner(old.ref.owner, emptyList())
+                        registry.snapshot()
+                    }.get(2, java.util.concurrent.TimeUnit.SECONDS)
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+        assertTrue(dispatcher.dispatch(request(d.name, d.version, emptyArgs())) is ToolDispatchOutcome.Succeeded)
+        assertEquals(1, ran)
+        assertEquals(1, broker.consumeCalls.size)
+        assertNull(registry.resolveBinding(old.ref))
     }
 
     // ------------------------------------------------------------------ validate stage
@@ -99,12 +205,13 @@ class ToolDispatcherTest {
     }
 
     @Test
-    fun contractWithoutImplementationIsRejectedClosed() {
+    fun rejectedBindingBatchNeverExposesAPartialContract() {
         val d = descriptor()
-        registry.register(d)
+        val binding = ToolBinding(d, CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) })
+        assertThrows(IllegalArgumentException::class.java) { registry.registerBatch(listOf(binding, binding)) }
         val outcome = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()))
         val denied = outcome as ToolDispatchOutcome.Denied
-        assertEquals(DispatchOutcomeCode.NO_IMPLEMENTATION, denied.code)
+        assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, denied.code)
         assertEquals(DecisionSource.FRAMEWORK, sink.events.single().decisionSource)
     }
 
@@ -137,7 +244,7 @@ class ToolDispatcherTest {
     @Test
     fun l0ReadOnlyRunsWithoutApproval() {
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         val outcome = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()))
@@ -168,7 +275,6 @@ class ToolDispatcherTest {
         registerTool(
             descriptor(
                 operationClass = ToolOperationClass.READ_ONLY,
-                baseRisk = RiskLevel.L0,
                 requiredCapabilities = setOf(Capability.NOTIFICATION_READ),
             ),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
@@ -180,7 +286,7 @@ class ToolDispatcherTest {
     @Test
     fun planModeDeniesAMutatingCallByOperationClass() {
         registerTool(
-            descriptor(operationClass = ToolOperationClass.LOCAL_MUTATION, baseRisk = RiskLevel.L1),
+            descriptor(operationClass = ToolOperationClass.LOCAL_MUTATION),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         val outcome = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs(), mode = AgentMode.PLAN))
@@ -191,7 +297,7 @@ class ToolDispatcherTest {
     @Test
     fun chatAndPlanModeCeilingsAreRecheckedInsideTheDispatcher() {
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L2),
+            descriptor(operationClass = ToolOperationClass.LOCAL_MUTATION),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         val chatDisabled = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs(), mode = AgentMode.CHAT))
@@ -265,7 +371,6 @@ class ToolDispatcherTest {
             ToolDispatcher(
                 clock,
                 registry,
-                impls,
                 center,
                 PolicyEngine(clock),
                 broker,
@@ -426,6 +531,27 @@ class ToolDispatcherTest {
     }
 
     @Test
+    fun executorConfirmedSideEffectFreeTimeoutDoesNotRequireReview() {
+        broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
+        registerTool(
+            descriptor(),
+            CaptureExecutor {
+                ToolExecutorResult.TimedOutWithEffectTruth(
+                    "isolated timeout",
+                    sideEffectFree = true,
+                    requiresReview = false,
+                )
+            },
+        )
+        val failed =
+            dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs())) as ToolDispatchOutcome.ExecutionFailed
+        assertEquals(DispatchOutcomeCode.TIMEOUT, failed.code)
+        assertTrue(failed.sideEffectFree)
+        assertFalse(failed.requiresReview)
+        assertEquals("isolated timeout", failed.detail)
+    }
+
+    @Test
     fun runtimeBudgetIsSampledAfterApprovalAndPersistenceBeforeReachingTheExecutor() {
         broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
         val executor = CaptureExecutor { ToolExecutorResult.TimedOut }
@@ -564,6 +690,27 @@ class ToolDispatcherTest {
         assertEquals(DispatchOutcomeCode.CANCELLED_AFTER_START, failed.code)
         assertTrue(failed.requiresReview)
         assertFalse(failed.sideEffectFree)
+    }
+
+    @Test
+    fun executorConfirmedSideEffectFreeCancellationDoesNotRequireReview() {
+        broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
+        registerTool(
+            descriptor(),
+            CaptureExecutor {
+                ToolExecutorResult.CancelledWithEffectTruth(
+                    "isolated cancellation",
+                    sideEffectFree = true,
+                    requiresReview = false,
+                )
+            },
+        )
+        val failed =
+            dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs())) as ToolDispatchOutcome.ExecutionFailed
+        assertEquals(DispatchOutcomeCode.CANCELLED_AFTER_START, failed.code)
+        assertTrue(failed.sideEffectFree)
+        assertFalse(failed.requiresReview)
+        assertEquals("isolated cancellation", failed.detail)
     }
 
     @Test
@@ -740,14 +887,13 @@ class ToolDispatcherTest {
             ToolDispatcher(
                 clock,
                 registry,
-                impls,
                 CapabilityCenter(RecordingResolver(usableCaps, clock)),
                 PolicyEngine(clock),
                 broker,
                 failing,
             )
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         try {
@@ -806,7 +952,7 @@ class ToolDispatcherTest {
         // A security-field-only variant (same name/version/schema) is a different binding:
         // the schema hash is unchanged, the contract hash is not — so a stale approval
         // minted for `d` hashes to a different binding than the variant's.
-        val variant = d.copy(baseRisk = RiskLevel.L3)
+        val variant = d.copy(operationClass = ToolOperationClass.PRIVILEGED)
         assertTrue("schema unchanged", variant.schemaHash.hex == d.schemaHash.hex)
         assertTrue("contract changed", variant.contractHash.hex != d.contractHash.hex)
     }
@@ -815,7 +961,7 @@ class ToolDispatcherTest {
 
     @Test
     fun timeNowRunsTheNoApprovalPathEndToEnd() {
-        TimeNowTool.register(registry, impls, clock)
+        TimeNowTool.register(registry, clock)
         val outcome = dispatcher.dispatch(request(tool(TimeNowTool.NAME), version(TimeNowTool.VERSION), emptyArgs()))
         val succeeded = outcome as ToolDispatchOutcome.Succeeded
         assertEquals(0, broker.acquireCalls.size)
@@ -835,7 +981,7 @@ class ToolDispatcherTest {
 
     @Test
     fun timeNowRejectsNonEmptyArgumentsAtTheValidateStage() {
-        TimeNowTool.register(registry, impls, clock)
+        TimeNowTool.register(registry, clock)
         val outcome =
             dispatcher.dispatch(
                 request(tool(TimeNowTool.NAME), version(TimeNowTool.VERSION), json("""{"tz":"utc"}""")),
@@ -845,47 +991,49 @@ class ToolDispatcherTest {
         assertEquals(0, broker.acquireCalls.size)
     }
 
-    // ------------------------------------------------- HXA-037 bounded technical retry
+    // ------------------------------------------------- Single business execution and truthful failures
 
     @Test
-    fun sideEffectFreeFailureIsRetriedOnceWithAttemptMetadata() {
+    fun confirmedNoEffectFailureIsReturnedWithoutRepeatingTheAction() {
         var attempts = 0
-        val executor =
+        registerTool(
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     attempts++
-                    return if (attempts == 1) {
-                        ToolExecutorResult.Failed("companion binder dropped", sideEffectFree = true)
-                    } else {
-                        ToolExecutorResult.Completed(emptyObject())
-                    }
+                    return ToolExecutorResult.Failed("temporary connection failure", sideEffectFree = true)
                 }
-            }
-        registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
-            executor,
+            },
         )
-        val outcome =
-            dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2),
-            )
-        assertTrue(outcome is ToolDispatchOutcome.Succeeded)
-        assertEquals("the retry is bounded to one extra attempt", 2, attempts)
-        // Two durable audit rows: one per attempt, same correlation, attemptId 1 then 2.
-        assertEquals(2, sink.events.size)
-        assertEquals("call-1", sink.events[0].correlationId)
-        assertEquals("call-1", sink.events[1].correlationId)
-        assertEquals(1, sink.events[0].attemptId)
-        assertEquals(2, sink.events[1].attemptId)
-        assertEquals(DispatchOutcomeCode.TOOL_FAILED, sink.events[0].code)
-        assertEquals(DispatchOutcomeCode.SUCCESS, sink.events[1].code)
+        val outcome = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()))
+        assertTrue(outcome is ToolDispatchOutcome.ExecutionFailed)
+        assertEquals(1, attempts)
+        assertEquals(1, sink.events.size)
     }
 
     @Test
-    fun anUnconfirmedFailureIsTerminalEvenWithRetryBudget() {
+    fun nonIdempotentToolIsNotRetriedEvenWhenFailureReportsNoEffects() {
         var attempts = 0
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY).copy(idempotency = Idempotency.NON_IDEMPOTENT),
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    attempts++
+                    return ToolExecutorResult.Failed("not started", sideEffectFree = true)
+                }
+            },
+        )
+        val outcome = dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()))
+        assertTrue(outcome is ToolDispatchOutcome.ExecutionFailed)
+        assertEquals(1, attempts)
+        assertEquals(1, sink.events.size)
+    }
+
+    @Test
+    fun anUnconfirmedFailureIsTerminal() {
+        var attempts = 0
+        registerTool(
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     attempts++
@@ -895,7 +1043,7 @@ class ToolDispatcherTest {
         )
         val outcome =
             dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2),
+                request(tool("fake"), version(1), emptyArgs()),
             )
         val failed = outcome as ToolDispatchOutcome.ExecutionFailed
         assertEquals(DispatchOutcomeCode.TOOL_FAILED, failed.code)
@@ -905,124 +1053,9 @@ class ToolDispatcherTest {
     }
 
     @Test
-    fun theRetryReusesTheReMintedProofWithoutRePresentingTheCard() {
-        val proof = proofFor("call-1")
-        val reminted = ApprovalProof("call-1", "f".repeat(64))
-        // Two approvals scripted: the card is presented once, and a SECOND presentation
-        // would pop this Approved — the "exactly one card" assertion would then be lying.
-        broker.script(ApprovalAcquisition.Approved(proof), ApprovalAcquisition.Approved(proof))
-        broker.reMintResult = reminted
-        var attempts = 0
-        registerTool(
-            descriptor(),
-            object : ToolExecutor {
-                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                    attempts++
-                    return if (attempts == 1) {
-                        ToolExecutorResult.Failed("lane dropped", sideEffectFree = true)
-                    } else {
-                        ToolExecutorResult.Completed(emptyObject())
-                    }
-                }
-            },
-        )
-        val outcome =
-            dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2),
-            )
-        assertTrue(outcome is ToolDispatchOutcome.Succeeded)
-        assertEquals(2, attempts)
-        // The card was presented EXACTLY ONCE; the retry rode the re-minted proof of the
-        // SAME typed APPROVED record.
-        assertEquals(1, broker.acquireCalls.size)
-        assertEquals(listOf(proof, reminted), broker.consumeCalls)
-        assertEquals(listOf(proof), broker.reMintCalls)
-        assertEquals(2, sink.events.size)
-        // Both attempts audited under the SAME presented binding (the re-mint rides the
-        // same record — its proof hash is the record's binding hash, not a new binding).
-        val binding =
-            broker.acquireCalls
-                .single()
-                .binding.hash
-        assertEquals(binding, sink.events[0].bindingHash)
-        assertEquals(binding, sink.events[1].bindingHash)
-    }
-
-    @Test
-    fun anUnMintableReMintEndsTheRetryWithTheOriginalFailure() {
-        val proof = proofFor("call-1")
-        // Two approvals scripted: the card is presented once (the retry must ride the
-        // re-mint path, never a second card — a second presentation would pop this one).
-        broker.script(ApprovalAcquisition.Approved(proof), ApprovalAcquisition.Approved(proof))
-        broker.reMintReturnsNull = true
-        var attempts = 0
-        registerTool(
-            descriptor(),
-            object : ToolExecutor {
-                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                    attempts++
-                    return ToolExecutorResult.Failed("dropped", sideEffectFree = true)
-                }
-            },
-        )
-        val outcome =
-            dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2),
-            )
-        val failed = outcome as ToolDispatchOutcome.ExecutionFailed
-        assertEquals(DispatchOutcomeCode.TOOL_FAILED, failed.code)
-        // reMint returned null (the record can no longer mint): NO second attempt ran.
-        assertEquals(1, attempts)
-        assertEquals(listOf(proof), broker.reMintCalls)
-        assertEquals(1, sink.events.size)
-        assertEquals(1, sink.events.single().attemptId)
-    }
-
-    @Test
-    fun theReMintGuardIsOneTimePerBinding() {
-        // First dispatch spends the fake's one-time reMint for this binding (it fails at
-        // attempt 2's budget edge: attempt 1 re-mints, attempt 2 fails terminally).
-        val proof = proofFor("call-1")
-        // Two approvals scripted: exactly one card per dispatch.
-        broker.script(ApprovalAcquisition.Approved(proof), ApprovalAcquisition.Approved(proof))
-        broker.reMintResult = ApprovalProof("call-1", "f".repeat(64))
-        var attempts = 0
-        registerTool(
-            descriptor(),
-            object : ToolExecutor {
-                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                    attempts++
-                    return ToolExecutorResult.Failed("dropped", sideEffectFree = true)
-                }
-            },
-        )
-        dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2))
-        assertEquals("attempt 1 + its single retry", 2, attempts)
-        assertEquals(1, broker.reMintCalls.size)
-        // Second dispatch, same binding: the reMint guard is already spent → the retry
-        // stops with the original attempt-1 failure (a double refund is impossible).
-        // Two approvals scripted: exactly one card per dispatch (a second presentation
-        // would pop the spare and mask a re-presentation bug).
-        broker.script(
-            ApprovalAcquisition.Approved(proofFor("call-2")),
-            ApprovalAcquisition.Approved(proofFor("call-2")),
-        )
-        val outcome2 =
-            dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs(), toolCallId = "call-2").copy(maxAttempts = 2),
-            )
-        val failed2 = outcome2 as ToolDispatchOutcome.ExecutionFailed
-        assertEquals(DispatchOutcomeCode.TOOL_FAILED, failed2.code)
-        assertEquals("the spent guard must stop the retry before attempt 2", 3, attempts)
-        assertEquals(2, broker.reMintCalls.size)
-        assertEquals("call-2", sink.events.last().correlationId)
-        assertEquals(1, sink.events.last().attemptId)
-    }
-
-    @Test
     fun anUnexpectedThrowSettlesTheAttemptAuditBeforePropagating() {
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult = error("companion binder crashed")
             },
@@ -1031,7 +1064,7 @@ class ToolDispatcherTest {
         // slot), BUT the attempt still gets its exactly-one audit row first.
         val thrown =
             assertThrows(IllegalStateException::class.java) {
-                dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2))
+                dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()))
             }
         assertTrue(thrown.message?.contains("companion binder crashed") == true)
         val event = sink.events.single()
@@ -1130,69 +1163,9 @@ class ToolDispatcherTest {
     }
 
     @Test
-    fun aRevokedCapabilityStopsTheLiveRetry() {
-        usableCaps += Capability.NOTIFICATION_READ
-        var attempts = 0
-        registerTool(
-            descriptor(
-                operationClass = ToolOperationClass.READ_ONLY,
-                baseRisk = RiskLevel.L0,
-                requiredCapabilities = setOf(Capability.NOTIFICATION_READ),
-            ),
-            object : ToolExecutor {
-                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                    attempts++
-                    usableCaps.clear()
-                    return ToolExecutorResult.Failed("flaky", sideEffectFree = true)
-                }
-            },
-        )
-        val outcome =
-            dispatcher.dispatch(
-                request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2),
-            )
-        // The retry re-runs the LIVE capability check: the grant was revoked during the
-        // first attempt, so attempt 2 is a policy denial, not an execution.
-        val denied = outcome as ToolDispatchOutcome.Denied
-        assertEquals(DispatchOutcomeCode.POLICY_DENIED, denied.code)
-        assertEquals(1, attempts)
-        assertEquals(2, sink.events.size)
-        assertEquals(DispatchOutcomeCode.TOOL_FAILED, sink.events[0].code)
-        assertEquals(DispatchOutcomeCode.POLICY_DENIED, sink.events[1].code)
-        assertEquals(2, sink.events[1].attemptId)
-    }
-
-    @Test
-    fun maxAttemptsAboveTheHardCapIsRejected() {
-        registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
-            CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
-        )
-        assertThrows(IllegalArgumentException::class.java) {
-            ToolDispatchRequest(
-                toolCallId = "call-1",
-                turnId = "turn-1",
-                sessionId = "session-1",
-                toolName = tool("fake"),
-                toolVersion = version(1),
-                args = emptyArgs(),
-                mode = AgentMode.ACT,
-                profile = SafetyProfile.STANDARD,
-                executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-                dataOrigin = DataOrigin.WORKSPACE,
-                scope = null,
-                uiToken = "ui:t",
-                maxAttempts = 3,
-            )
-        }
-        request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 2)
-        request(tool("fake"), version(1), emptyArgs()).copy(maxAttempts = 1)
-    }
-
-    @Test
     fun aQueuedCallKeepsItsQueuedStampInEveryAttemptAuditRow() {
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         // queuedAt is the ENQUEUE time: it must not lie in the future of the dispatch.
@@ -1235,7 +1208,7 @@ class ToolDispatcherTest {
         val req = request(tool("fake"), version(1), emptyArgs()).copy(onExecutionStarting = { starts++ })
         assertTrue(dispatcher.dispatch(req) is ToolDispatchOutcome.Denied)
         registerTool(
-            descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0),
+            descriptor(operationClass = ToolOperationClass.READ_ONLY),
             CaptureExecutor { error("cancelled call must not execute") },
         )
         val cancelled =
@@ -1252,7 +1225,7 @@ class ToolDispatcherTest {
     @Test
     fun executionPersistenceFailurePreventsEffectsAndIsAudited() {
         val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
-        registerTool(descriptor(operationClass = ToolOperationClass.READ_ONLY, baseRisk = RiskLevel.L0), executor)
+        registerTool(descriptor(operationClass = ToolOperationClass.READ_ONLY), executor)
         val req =
             request(tool("fake"), version(1), emptyArgs()).copy(
                 onExecutionStarting = { error("storage unavailable") },
@@ -1282,7 +1255,6 @@ class ToolDispatcherTest {
         name: String = "fake",
         version: Int = 1,
         operationClass: ToolOperationClass = ToolOperationClass.LOCAL_MUTATION,
-        baseRisk: RiskLevel = RiskLevel.L2,
         inputSchema: JsonObject = json("""{"type":"object"}"""),
         outputSchema: JsonObject = json("""{"type":"object"}"""),
         requiredCapabilities: Set<Capability> = emptySet(),
@@ -1296,7 +1268,6 @@ class ToolDispatcherTest {
             inputSchema = inputSchema,
             outputSchema = outputSchema,
             operationClass = operationClass,
-            baseRisk = baseRisk,
             timeout = timeout,
             maxOutputBytes = maxOutputBytes,
             requiredCapabilities = requiredCapabilities,
@@ -1309,8 +1280,7 @@ class ToolDispatcherTest {
         d: ToolDescriptor,
         executor: ToolExecutor,
     ) {
-        registry.register(d)
-        impls.register(d, executor)
+        registry.register(d, executor)
     }
 
     // One parameter per request fact the tests exercise.
@@ -1375,18 +1345,13 @@ class ToolDispatcherTest {
         val scripted = ArrayDeque<ApprovalAcquisition>()
         val acquireCalls = mutableListOf<ApprovalRequest>()
         val consumeCalls = mutableListOf<ApprovalProof>()
-        val reMintCalls = mutableListOf<ApprovalProof>()
-        var reMintResult: ApprovalProof? = null
 
         /** When it returns non-null, acquire throws that (the broker's cancel exception). */
         var acquireThrows: (ApprovalRequest) -> Throwable? = { null }
 
         /** Runs right before a scripted acquisition is returned — a deterministic race seam. */
         var acquireHook: (ApprovalRequest) -> Unit = {}
-
-        /** Forces the un-mintable path (the record's window elapsed in the meantime). */
-        var reMintReturnsNull = false
-        private val reminted = mutableSetOf<String>()
+        var consumeHook: () -> Unit = {}
 
         fun script(vararg acquisitions: ApprovalAcquisition) {
             scripted.addAll(acquisitions)
@@ -1401,16 +1366,8 @@ class ToolDispatcherTest {
         }
 
         override fun consume(proof: ApprovalProof) {
+            consumeHook()
             consumeCalls += proof
-        }
-
-        /** One-time per binding: a second re-mint of the same binding fails (the storage guard's twin). */
-        @Suppress("ReturnCount") // each guard is a distinct terminal path of the fake's contract
-        override fun reMint(proof: ApprovalProof): ApprovalProof? {
-            reMintCalls += proof
-            if (reMintReturnsNull) return null
-            if (!reminted.add(proof.bindingHash)) return null
-            return reMintResult ?: proof
         }
     }
 

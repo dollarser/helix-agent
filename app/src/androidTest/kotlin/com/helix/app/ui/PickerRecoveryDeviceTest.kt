@@ -1,0 +1,154 @@
+package com.helix.app.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
+import com.helix.core.agent.RunControlConfig
+import com.helix.core.agent.TurnBudgetBounds
+import com.helix.core.model.AgentMode
+import com.helix.feature.conversation.presentation.ChatScreen
+import com.helix.feature.conversation.presentation.ChatScreenState
+import com.helix.feature.conversation.presentation.ConversationIntents
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class PickerRecoveryDeviceTest {
+    @get:Rule val compose = createComposeRule()
+    private var request = 0
+    private var selectedTypes = emptyList<String>()
+    private var launchFailure: RuntimeException? = null
+    private val registry =
+        object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(
+                code: Int,
+                contract: ActivityResultContract<I, O>,
+                input: I,
+                options: ActivityOptionsCompat?,
+            ) {
+                request = code
+                if (input is Array<*>) selectedTypes = input.filterIsInstance<String>()
+                launchFailure?.let { throw it }
+            }
+        }
+    private val owner =
+        object : ActivityResultRegistryOwner {
+            override val activityResultRegistry: ActivityResultRegistry = registry
+        }
+
+    @Suppress("LongMethod") // One result-registry restoration and cross-session rejection journey.
+    @Test
+    fun mergedImageAndFilePickerSurvivesRecreationButNeverCrossesSessions() {
+        val session = mutableStateOf("first")
+        val text = mutableStateOf("draft")
+        val attachments = mutableListOf<String>()
+        var sends = 0
+        val restore = StateRestorationTester(compose)
+        restore.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                MaterialTheme {
+                    ChatScreen(
+                        ChatScreenState(
+                            emptyList(),
+                            session.value,
+                            null,
+                            emptyList(),
+                            emptyList(),
+                            null,
+                            null,
+                            null,
+                            null,
+                        ),
+                        RunControlConfig(AgentMode.ACT, false, TurnBudgetBounds.DEFAULT),
+                        text.value,
+                        { text.value = it },
+                        emptyList(),
+                        ConversationIntents(
+                            onSend = { sends++ },
+                            onStop = {},
+                            onDismissBlocked = {},
+                            onApproveApproval = {},
+                            onDenyApproval = {},
+                            onStageAttachment = { attachments += it },
+                            onRemoveAttachment = {},
+                            onSetMode = {},
+                        ),
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("chat-voice").performClick()
+        compose.onNodeWithTag("voice-input-modes-sheet").assertIsDisplayed()
+        assertEquals(0, request)
+        compose.onNodeWithTag("voice-input-modes-close").performClick()
+        compose.runOnIdle { assertEquals("draft", text.value) }
+        pickFile()
+        compose.runOnIdle { registry.dispatchResult(request, Activity.RESULT_CANCELED, null) }
+        compose.runOnIdle { assertEquals(0, attachments.size) }
+        launchFailure = android.content.ActivityNotFoundException()
+        pickFile()
+        compose.onNodeWithTag("chat-voice-notice").assertExists()
+        compose.runOnIdle {
+            registry.dispatchResult(request, Activity.RESULT_OK, Intent().setData(Uri.parse("content://fixture/stale")))
+            assertEquals(0, attachments.size)
+            assertEquals("draft", text.value)
+        }
+        launchFailure = SecurityException()
+        pickFile()
+        compose.onNodeWithTag("chat-voice-notice").assertExists()
+        launchFailure = null
+        pickFile()
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle {
+            registry.dispatchResult(request, Activity.RESULT_OK, Intent().setData(Uri.parse("content://fixture/first")))
+        }
+        compose.runOnIdle {
+            assertEquals(listOf("content://fixture/first"), attachments)
+            assertEquals(listOf("*/*"), selectedTypes)
+        }
+        pickFile()
+        compose.runOnIdle { session.value = "third" }
+        compose.runOnIdle {
+            registry.dispatchResult(request, Activity.RESULT_OK, Intent().setData(Uri.parse("content://fixture/other")))
+        }
+        compose.runOnIdle { assertEquals(1, attachments.size) }
+        pickFile()
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle {
+            registry.dispatchResult(
+                request,
+                Activity.RESULT_OK,
+                Intent().setData(Uri.parse("content://fixture/image.png")),
+            )
+        }
+        compose.runOnIdle { assertEquals(2, attachments.size) }
+        val previousRequest = request
+        compose.onNodeWithTag("chat-add").performClick()
+        compose.onNodeWithTag("composer-add-camera").performClick()
+        compose.waitUntil(10_000) { request != previousRequest }
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { registry.dispatchResult(request, Activity.RESULT_OK, Intent()) }
+        compose.runOnIdle {
+            assertEquals(3, attachments.size)
+            assertEquals(0, sends)
+        }
+    }
+
+    private fun pickFile() {
+        compose.onNodeWithTag("chat-add").performClick()
+        compose.onNodeWithTag("composer-add-file").performClick()
+    }
+}

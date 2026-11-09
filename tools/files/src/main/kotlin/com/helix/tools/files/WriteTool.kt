@@ -1,7 +1,6 @@
 package com.helix.tools.files
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -19,7 +18,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -46,7 +44,7 @@ import kotlin.time.Duration.Companion.seconds
  * reported sanitized — the raw exception text (which may carry real paths) never reaches the
  * model or the batch caller.
  *
- * Contract: L2 base risk (a per-call-approval mutation), LOCAL_MUTATION operation class, idempotent
+ * Contract: LOCAL_MUTATION operation class, idempotent
  * (re-writing identical content has no additional effect), LOCAL_ANDROID, built-in origin, no
  * required capabilities (workspace writes need no OS permission). Ordinary workspace root files
  * are writable; `.helix/` internals remain protected.
@@ -55,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 object WriteTool {
     const val NAME: String = "write"
 
-    const val VERSION: Int = 3
+    const val VERSION: Int = 1
 
     private val SHA256_HEX = Regex("[0-9a-f]{64}")
 
@@ -74,11 +72,15 @@ object WriteTool {
             version = ToolVersion(VERSION),
             description =
                 "Atomically write UTF-8 content to a workspace file by model reference; " +
-                    "existing files require overwrite=true.",
+                    "existing files require overwrite=true. The parent directory must already exist: " +
+                    "use files.mkdir first when creating a new output directory " +
+                    "(discover it with tools.search if needed). Writes persist after task failure/cancellation; " +
+                    "the result is a receipt, not a backup. If undo is requested, first copy the original " +
+                    "with files.copy, verify its sha256, then overwrite using that expectedSha256. " +
+                    "Restore only explicitly, checking the current file hash to avoid replacing newer changes.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 8 * 1024,
             requiredCapabilities = emptySet(),
@@ -120,8 +122,9 @@ object WriteTool {
                         stringSchema(
                             maxLength = 64,
                             description =
-                                "Optional: omit or leave empty for a new file. A nonempty value must be the " +
-                                    "64-hex hash returned by read; missing or changed files fail. Never invent it.",
+                                "Optional: omit for a new file. For guarded replacement, read with " +
+                                    "includeSha256=true and use its 64-hex full-file SHA-256. " +
+                                    "Missing or changed files fail; an empty value disables the version check.",
                         ),
                     )
                 },
@@ -139,6 +142,13 @@ object WriteTool {
                     put("path", stringSchema(maxLength = 512, description = null))
                     put("sizeBytes", integerSchema())
                     put("sha256", stringSchema(maxLength = 64, description = null))
+                    put(
+                        "previousSha256",
+                        stringSchema(
+                            maxLength = 64,
+                            description = "Previous content verified at publish; absent for unguarded writes.",
+                        ),
+                    )
                     put("encoding", stringSchema(maxLength = 16, description = null))
                     put("mimeType", stringSchema(maxLength = 64, description = null))
                     put("overwritten", booleanSchema())
@@ -194,7 +204,7 @@ object WriteTool {
                 val suppliedHash = (call.args["expectedSha256"] as? JsonPrimitive)?.content
                 if (!suppliedHash.isNullOrBlank() && !SHA256_HEX.matches(suppliedHash)) {
                     return ToolExecutorResult.Failed(
-                        "invalid expectedSha256: use the 64-hex hash returned by read; omit it for a new file. " +
+                        "invalid expectedSha256: use a verified 64-hex full-file hash; omit it for a new file. " +
                             "Never invent a hash.",
                         sideEffectFree = true,
                     )
@@ -210,8 +220,13 @@ object WriteTool {
                     val preflight = writePreflight(store, parsed)
                     val ok =
                         when (preflight) {
-                            is WritePreflight.Reject -> return ToolExecutorResult.Failed(preflight.message)
-                            is WritePreflight.Ok -> preflight
+                            is WritePreflight.Reject -> {
+                                return ToolExecutorResult.Failed(preflight.message, sideEffectFree = true)
+                            }
+
+                            is WritePreflight.Ok -> {
+                                preflight
+                            }
                         }
                     val expected = parsed.expectedSha256
                     val outcome =
@@ -222,12 +237,9 @@ object WriteTool {
                             expected,
                             call,
                         )
-                    ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists))
+                    ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists, expected))
                 } catch (e: PreconditionHashMismatch) {
-                    ToolExecutorResult.Failed(
-                        "expectedSha256 precondition failed (hash mismatch): file is missing or changed since read; " +
-                            "re-read it and retry with a fresh expectedSha256",
-                    )
+                    ToolExecutorResult.Failed(fileVersionConflict(parsed.path.toModelReference(), e))
                 } catch (e: WorkspaceQuota.QuotaExceeded) {
                     ToolExecutorResult.Failed("workspace quota exceeded; the write was not performed")
                 } catch (e: SymlinkInPath) {
@@ -269,6 +281,11 @@ object WriteTool {
         val st = store.stat(parsed.path)
         val reject =
             when {
+                !store.stat(parsed.path.parent).isDirectory -> {
+                    "destination parent directory does not exist: create it with files.mkdir first, " +
+                        "or choose a file in an existing directory"
+                }
+
                 st.isDirectory -> {
                     "destination is a directory, not a file: ${parsed.path.toModelReference()}"
                 }
@@ -299,13 +316,12 @@ object WriteTool {
     /** Registers both the contract and the implementation in the given registries. */
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         store: WorkspaceArtifactStore,
         artifactSink: WorkspaceArtifactStore.ArtifactSink? = null,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(store, artifactSink))
+
+        registry.register(d, executor(store, artifactSink))
     }
 
     /** A parsed `write` argument set, or null when any required field is missing or malformed. */
@@ -353,11 +369,13 @@ object WriteTool {
         path: FileScopePath,
         outcome: WriteOutcome,
         overwritten: Boolean,
+        previousSha256: String?,
     ): JsonObject =
         buildJsonObject {
             put("path", JsonPrimitive(path.toModelReference()))
             put("sizeBytes", JsonPrimitive(outcome.record.sizeBytes))
             put("sha256", JsonPrimitive(outcome.record.sha256))
+            previousSha256?.let { put("previousSha256", JsonPrimitive(it)) }
             put("encoding", JsonPrimitive(outcome.probe.encoding.name))
             put("mimeType", JsonPrimitive(outcome.record.mediaType))
             put("overwritten", JsonPrimitive(overwritten))

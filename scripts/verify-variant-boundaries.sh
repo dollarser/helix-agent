@@ -15,6 +15,37 @@ readonly developer_apk="$project_root/app/build/outputs/apk/developer/debug/app-
 readonly sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 readonly apkanalyzer_bin="$sdk_root/cmdline-tools/latest/bin/apkanalyzer"
 
+readonly helper_provider="com.helix.app.automation.adb.AdbHelperProvider"
+if [[ "${1:-}" == "--helper-release-boundary" ]]; then
+    python3 - "$apkanalyzer_bin" "$project_root" <<'PYTHON'
+import subprocess, sys, xml.etree.ElementTree as ET
+from pathlib import Path
+analyzer, root = sys.argv[1:]
+android = "{http://schemas.android.com/apk/res/android}"
+provider = "com.helix.app.automation.adb.AdbHelperProvider"
+main = "com.helix.app.automation.adb.AdbHelperMain"
+for channel in ("consumer", "developer"):
+    apk = Path(root) / f"app/build/outputs/apk/{channel}/release/app-{channel}-release-unsigned.apk"
+    manifest = ET.fromstring(subprocess.check_output([analyzer, "manifest", "print", str(apk)], text=True))
+    app = manifest.find("application")
+    assert app is not None and app.get(android + "debuggable", "false") == "false"
+    entries = [p for p in app.findall("provider") if p.get(android + "name") == provider]
+    if channel == "consumer":
+        assert not entries, "Standard must not expose an unavailable Advanced backend"
+    else:
+        assert len(entries) == 1
+        entry = entries[0]
+        assert entry.get(android + "authorities") == "com.helix.agent.developer.adb-helper"
+        assert entry.get(android + "exported") == "true"
+        assert entry.get(android + "permission") == "android.permission.INTERACT_ACROSS_USERS_FULL"
+        subprocess.run([analyzer, "dex", "code", "--class", main, "--method", "main([Ljava/lang/String;)V", str(apk)],
+                       check=True, stdout=subprocess.DEVNULL)
+print("Advanced non-debuggable helper entry and protected Provider verified; Standard excluded.")
+PYTHON
+    exit 0
+fi
+[[ "$#" == 0 ]] || { printf 'Usage: %s [--helper-release-boundary]\n' "$0" >&2; exit 2; }
+
 for required_file in "$consumer_apk" "$developer_apk" "$apkanalyzer_bin"; do
     if [[ ! -e "$required_file" ]]; then
         printf 'Missing required artifact: %s\n' "$required_file" >&2
@@ -35,6 +66,7 @@ assert_application_id() {
 
 assert_application_id "$consumer_apk" "com.helix.agent"
 assert_application_id "$developer_apk" "com.helix.agent.developer"
+python3 "$project_root/scripts/prepare-asr-download-assets.py" --apk "$consumer_apk" --apk "$developer_apk"
 
 readonly developer_markers=(
     HELIX_DEVELOPER_ONLY_APP
@@ -62,6 +94,11 @@ developer_strings="$(
     } | strings
 )"
 
+if grep -Fq "$helper_provider" <<<"$consumer_strings" || ! grep -Fq "$helper_provider" <<<"$developer_strings"; then
+    printf 'Computer helper provider must exist only in Advanced.\n' >&2
+    exit 1
+fi
+
 for marker in "${developer_markers[@]}"; do
     if grep -Fq "$marker" <<<"$consumer_strings"; then
         printf 'Consumer APK contains developer-only marker: %s\n' "$marker" >&2
@@ -85,7 +122,8 @@ developer_dependencies="$("$project_root/gradlew" -q :app:dependencies --configu
 
 readonly developer_projects=(
     feature:files-allfiles
-    tools:automation
+    tools:device-access
+    extensions:mobile-use
     tools:root
     runtime:proot-client
     runtime:cli-client

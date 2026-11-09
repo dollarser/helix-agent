@@ -35,6 +35,9 @@ enum class PromptSource {
     /** The user's direct request for this step; project files cannot override it. */
     USER_REQUEST,
 
+    /** Durable user-owned Session configuration such as the selected Expert profile. */
+    USER_CONFIGURATION,
+
     /** A project instruction loaded from a selected scope; path/hash/version are recorded. */
     WORKSPACE_INSTRUCTION,
 
@@ -70,7 +73,9 @@ val PromptSource.trust: TrustLevel
         when (this) {
             PromptSource.BUILTIN_TEMPLATE -> TrustLevel.SYSTEM
 
-            PromptSource.USER_REQUEST -> TrustLevel.USER
+            PromptSource.USER_REQUEST,
+            PromptSource.USER_CONFIGURATION,
+            -> TrustLevel.USER
 
             PromptSource.WORKSPACE_INSTRUCTION -> TrustLevel.PROJECT
 
@@ -92,6 +97,13 @@ data class PromptSection(
     val order: Int,
     val scope: PromptScope,
     val source: PromptSource,
+    val emptyReason: PromptOmissionReason = PromptOmissionReason.EMPTY,
+    val retention: PromptContentRetention = PromptContentRetention.REQUIRED,
+    val priority: Int = 0,
+    val identity: PromptContentIdentity? = null,
+    val readReference: PromptContentReadReference? = null,
+    /** Exact wire framing, e.g. a summary instruction, may intentionally end with whitespace. */
+    val verbatim: Boolean = false,
     val provider: () -> String,
 ) {
     init {
@@ -108,6 +120,14 @@ data class PromptSection(
     }
 }
 
+/** Host-defined diagnostics only. These reasons do not grant or change any capability. */
+enum class PromptOmissionReason {
+    EMPTY,
+    FILE_TOOLS_UNAVAILABLE,
+    NOT_PLAN_MODE,
+    CONTENT_BUDGET,
+}
+
 /**
  * A [PromptSection]'s resolved form for one assembly (research doc section 4.4 "consistent
  * snapshot"): the exact content shipped for this step, its provenance, its trust, and a
@@ -122,6 +142,11 @@ data class ResolvedPromptSection(
     val trust: TrustLevel,
     val content: String,
     val contentHash: String,
+    val omissionReason: PromptOmissionReason? = null,
+    val retention: PromptContentRetention = PromptContentRetention.REQUIRED,
+    val priority: Int = 0,
+    val identity: PromptContentIdentity? = null,
+    val readReference: PromptContentReadReference? = null,
 )
 
 /**
@@ -137,6 +162,7 @@ data class PromptSnapshot(
     val sections: List<ResolvedPromptSection>,
     val content: String,
     val fingerprint: String,
+    val omittedSections: List<ResolvedPromptSection> = emptyList(),
 ) {
     /**
      * The system prompt as model messages: one SYSTEM message carrying [content], or none when
@@ -181,22 +207,25 @@ class PromptRegistry {
      * fingerprint of its exact content — the request's consistent, auditable snapshot (research
      * doc section 4.4). Blank providers are omitted, exactly as [assemble] omits them.
      */
-    fun resolve(): List<ResolvedPromptSection> =
-        orderedSections().mapNotNull { section ->
-            val content = section.provider().trim()
-            if (content.isEmpty()) {
-                null
-            } else {
-                ResolvedPromptSection(
-                    name = section.name,
-                    order = section.order,
-                    scope = section.scope,
-                    source = section.source,
-                    trust = section.trust,
-                    content = content,
-                    contentHash = sha256Hex(content),
-                )
-            }
+    fun resolve(): List<ResolvedPromptSection> = resolveAll().filter { it.omissionReason == null }
+
+    private fun resolveAll(): List<ResolvedPromptSection> =
+        orderedSections().map { section ->
+            val content = section.provider().let { if (section.verbatim) it else it.trim() }
+            ResolvedPromptSection(
+                name = section.name,
+                order = section.order,
+                scope = section.scope,
+                source = section.source,
+                trust = section.trust,
+                content = content,
+                contentHash = sha256Hex(content),
+                omissionReason = section.emptyReason.takeIf { content.isBlank() },
+                retention = section.retention,
+                priority = section.priority,
+                identity = section.identity,
+                readReference = section.readReference,
+            )
         }
 
     /**
@@ -207,9 +236,8 @@ class PromptRegistry {
      * request persist alongside the request (research doc section 4.4).
      */
     fun resolveAndAssemble(): PromptSnapshot {
-        val resolved = resolve()
-        val content = resolved.joinToString(separator = "\n\n") { it.content }
-        return PromptSnapshot(resolved, content, sha256Hex(content))
+        val (resolved, omitted) = resolveAll().partition { it.omissionReason == null }
+        return assemblePromptSnapshot(resolved, omitted)
     }
 
     /**
@@ -217,10 +245,26 @@ class PromptRegistry {
      * Returns an empty string when nothing is non-blank.
      */
     fun assemble(): String = resolveAndAssemble().content
-
-    private fun sha256Hex(content: String): String =
-        MessageDigest
-            .getInstance("SHA-256")
-            .digest(content.toByteArray())
-            .joinToString("") { "%02x".format(it) }
 }
+
+/** Reassemble only selected whole sections; omitted bodies remain transient candidates for reprojection. */
+internal fun assemblePromptSnapshot(
+    included: List<ResolvedPromptSection>,
+    omitted: List<ResolvedPromptSection>,
+): PromptSnapshot {
+    val ordered = included.sortedWith(compareBy({ it.order }, { it.name }))
+    val content = ordered.joinToString("\n\n") { it.content }
+    return PromptSnapshot(
+        ordered,
+        content,
+        sha256Hex(content),
+        omitted.sortedWith(compareBy({ it.order }, { it.name })),
+    )
+}
+
+private fun sha256Hex(content: String): String =
+    MessageDigest
+        .getInstance(
+            "SHA-256",
+        ).digest(content.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }

@@ -12,7 +12,6 @@ import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -21,6 +20,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.util.Properties
+import com.helix.feature.conversation.R as ConversationR
 
 /** Dedicated host fixture owns the remote request while this process is killed. */
 class JavascriptProcessKillDeviceTest {
@@ -78,14 +78,14 @@ class JavascriptProcessKillDeviceTest {
             chat.createGoal(
                 "Interrupted JavaScript",
                 listOf("Verified remote result"),
-                GoalBudgets(3, 4, 100000, 120000, 60000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         facts.setProperty("goal", goal)
         save(facts)
         chat.openSession(session)
         await { chat.screen.value.openSessionId == session }
         chat.setMode(AgentMode.GOAL)
-        chat.setTurnBudgets(TurnBudgets(3, 4, 10000, 512, 10000))
+        chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
         chat.continueGoal(goal, "JS_KILL_TOOL=${facts.getProperty("tool")} Run the exact synthetic loop once.")
         awaitRunning(facts)
         val run =
@@ -111,7 +111,7 @@ class JavascriptProcessKillDeviceTest {
         port: Int,
         facts: Properties,
     ) {
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(
@@ -122,11 +122,8 @@ class JavascriptProcessKillDeviceTest {
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("10.0.2.2", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         facts.setProperty("provider", provider)
         save(facts)
@@ -167,30 +164,34 @@ class JavascriptProcessKillDeviceTest {
     }
 
     private fun recover(facts: Properties) {
+        if (!awaitingApproval) {
+            recoverExecution(facts)
+            return
+        }
         val storage = container.storage
         val id = facts.getProperty("goal")
-        await { storage.goals.resolve(id).state == "PAUSED" }
+        await { storage.turns.resolve(facts.getProperty("turn")).state == "INTERRUPTED" }
         val goal = storage.goals.resolve(id)
-        val run = storage.goalRuns.listByGoal(id).single()
-        val turn = storage.turns.listBySession(facts.getProperty("session")).single()
+        val run = storage.goalRuns.listByGoal(id).minBy { it.startedAt }
+        val turn = storage.turns.resolve(facts.getProperty("turn"))
         val call = storage.toolCalls.listByTurn(turn.id).single()
         assertEquals(facts.getProperty("turn"), turn.id)
         assertEquals(facts.getProperty("call"), call.callId)
         assertEquals("INTERRUPTED", turn.state)
-        assertEquals(if (awaitingApproval) "AWAITING_APPROVAL" else "INTERRUPTED", call.state)
+        assertEquals(if (awaitingApproval) "CANCELLED" else "INTERRUPTED", call.state)
         val recoveryAudit =
             storage.auditEvents
                 .listByCorrelation(turn.sessionId)
                 .single { it.type == "recovery.turn_interrupted" }
-        val uncertain = if (awaitingApproval) "null" else "\"${call.callId}\""
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCall\":$uncertain"))
+        val uncertain = if (awaitingApproval) "" else "\"${call.callId}\""
+        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
         assertEquals("INTERRUPTED", run.outcome)
         assertTrue(run.endedAt != null)
         val approval = requireNotNull(storage.approvals.byToolCall(call.callId))
         assertEquals(if (awaitingApproval) null else "APPROVED", approval.decision)
         assertEquals(!awaitingApproval, approval.consumedAt != null)
         if (awaitingApproval) {
-            assertEquals(null, storage.toolResults.byToolCall(call.callId))
+            assertEquals("CANCELLED", storage.toolResults.byToolCall(call.callId)?.status)
             container.chatService.openSession(turn.sessionId)
             await {
                 container.chatService.screen.value.toolTimeline
@@ -199,16 +200,58 @@ class JavascriptProcessKillDeviceTest {
             val row =
                 container.chatService.screen.value.toolTimeline
                     .single { it.callId == call.callId }
-            assertEquals(app.getString(R.string.tool_state_interrupted), row.stateLabel)
+            assertEquals(app.getString(ConversationR.string.tool_state_cancelled), row.stateLabel)
             assertEquals(null, row.card)
         }
-        assertEquals(1, goal.modelCalls)
-        assertEquals(facts.getProperty("tokens").toLong(), goal.totalTokens)
+        assertEquals(1, run.modelCalls)
+        assertEquals(facts.getProperty("tokens").toLong(), run.tokens)
         assertTrue(goal.runTimeMillis >= facts.getProperty("millis").toLong())
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
         Thread.sleep(2000)
-        assertEquals(goal, storage.goals.resolve(id))
+        assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
+        com.helix.app.test
+            .assertReadOnlyRecoverySuccessors(storage, turn)
         assertEquals(call, storage.toolCalls.listByTurn(turn.id).single())
+    }
+
+    private fun recoverExecution(facts: Properties) {
+        val storage = container.storage
+        val session = facts.getProperty("session")
+        val goalId = facts.getProperty("goal")
+        container.chatService.openSession(session)
+        await {
+            storage.goals.resolve(goalId).state == "FAILED" &&
+                storage.auditEvents.listByCorrelation(session).any {
+                    it.id == "recovery-ended:${facts.getProperty("turn")}"
+                }
+        }
+        val parent = storage.turns.resolve(facts.getProperty("turn"))
+        assertEquals("INTERRUPTED", parent.state)
+        val call = storage.toolCalls.listByTurn(parent.id).single()
+        assertEquals(facts.getProperty("call"), call.callId)
+        assertTrue(call.state in setOf("INTERRUPTED", "NEEDS_REVIEW"))
+        val turns = storage.turns.listBySession(session)
+        val inspection = turns.single { it.recoveryFromTurnId == parent.id }
+        assertEquals("auto-recovery:${parent.id}", inspection.clientRequestId)
+        assertEquals("COMPLETED", inspection.state)
+        assertTrue(storage.toolCalls.listByTurn(inspection.id).isEmpty())
+        assertEquals(2, turns.size)
+        val approval = requireNotNull(storage.approvals.byToolCall(call.callId))
+        assertEquals("APPROVED", approval.decision)
+        assertTrue(approval.consumedAt != null)
+        assertEquals(2, storage.goals.resolve(goalId).modelCalls)
+        val audit = storage.auditEvents.listByCorrelation(session)
+        assertTrue(audit.any { it.type == "recovery.turn_interrupted" && it.redactedPayload.contains(call.callId) })
+        assertEquals(1, audit.count { it.id == "recovery-ended:${parent.id}" })
+        Thread.sleep(1000)
+        assertEquals(turns, storage.turns.listBySession(session))
+        val durableCall = storage.toolCalls.listByTurn(parent.id).single()
+        assertTrue(durableCall.state in setOf("INTERRUPTED", "NEEDS_REVIEW"))
+        assertEquals(call.copy(state = durableCall.state), durableCall)
+        storage.toolResults.byToolCall(call.id)?.let {
+            assertEquals("UNKNOWN", it.status)
+            assertTrue(!it.verified)
+        }
     }
 
     private fun verifyDeniedRecovery(
@@ -257,7 +300,6 @@ class JavascriptProcessKillDeviceTest {
         facts.getProperty("goal")?.let { container.privacyDeletionService.deleteGoal(it) }
         facts.getProperty("session")?.let { container.storage.sessions.archive(it, System.currentTimeMillis()) }
         facts.getProperty("provider")?.let { container.providerService.delete(it) }
-        container.profileStore.switchTo(SafetyProfile.valueOf(facts.getProperty("profile")))
         check(marker.delete())
     }
 

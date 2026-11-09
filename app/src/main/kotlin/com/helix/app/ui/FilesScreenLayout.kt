@@ -1,6 +1,5 @@
 package com.helix.app.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,15 +23,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
+import com.helix.ui.shared.IndicatedLazyColumn
+import com.helix.ui.shared.indicatedHorizontalScroll
+import com.helix.ui.shared.indicatedVerticalScroll
+import com.helix.feature.conversation.R as ConversationR
+import com.helix.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
 internal fun FilesScreenLayout(
     state: FilesScreenState,
     actions: FilesScreenActions,
-    onPermissions: () -> Unit,
+    onPermissions: (String) -> Unit,
     openTerminal: ((String) -> Unit)? = null,
 ) {
+    if (state.workspacesOpen) {
+        FilesWorkspaces(state)
+        return
+    }
     if (state.homeOpen) {
         FilesHome(state, actions, onPermissions)
         return
@@ -46,9 +53,14 @@ internal fun FilesScreenLayout(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 FilesLocationBar(state, actions)
-                if (selectedScopeId == "app" && !trashOpen && openTerminal != null) {
+                val terminalSource =
+                    selectedScopeId == "app" || selectedScopeId.startsWith("af-") ||
+                        com.helix.app.files.SharedStorageAccess
+                            .isScope(selectedScopeId) ||
+                        sources.any { it.scopeId == selectedScopeId && it.workspaceBackend == "PATH" }
+                if (terminalSource && !trashOpen && openTerminal != null) {
                     TextButton(onClick = {
-                        openTerminal(currentPath.ifBlank { "." })
+                        openTerminal("scope:$selectedScopeId:${currentPath.ifBlank { "." }}")
                     }, modifier = Modifier.testTag("files-open-terminal")) {
                         Text(str(R.string.terminal_open))
                     }
@@ -67,7 +79,7 @@ internal fun FilesScreenLayout(
                             onClick = { cancelFlag.set(true) },
                             modifier = Modifier.testTag("files-batch-cancel"),
                         ) {
-                            Text(str(R.string.common_cancel))
+                            Text(str(SharedR.string.common_cancel))
                         }
                     }
                 }
@@ -106,7 +118,7 @@ internal fun FilesScreenLayout(
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     if (trashOpen) {
                         Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxSize().indicatedVerticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
@@ -115,7 +127,7 @@ internal fun FilesScreenLayout(
                             ) {
                                 Text(str(R.string.files_trash_title), style = MaterialTheme.typography.titleMedium)
                                 TextButton(
-                                    onClick = { trashOpen = false },
+                                    onClick = { state.goBack() },
                                     modifier = Modifier.testTag("files-trash-back"),
                                 ) {
                                     Text(str(R.string.files_back))
@@ -164,11 +176,12 @@ internal fun FilesScreenLayout(
                             modifier = Modifier.testTag("files-empty"),
                         )
                     } else if (viewMode == ViewMode.LIST) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        com.helix.ui.shared.IndicatedLazyColumn(
+                            modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            visible.forEach { entry ->
+                            items(visible.size, key = { visible[it].relativePath }) { index ->
+                                val entry = visible[index]
                                 FileRow(
                                     entry,
                                     selected.contains(entry.relativePath),
@@ -185,7 +198,7 @@ internal fun FilesScreenLayout(
                             contentPadding = PaddingValues(4.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(visible) { entry ->
+                            items(visible, key = { it.relativePath }) { entry ->
                                 GridFileItem(
                                     entry,
                                     selected.contains(entry.relativePath),
@@ -201,7 +214,7 @@ internal fun FilesScreenLayout(
                 // 多选 action bar.
                 if (selected.isNotEmpty() && !trashOpen && canMutate) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.indicatedHorizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -223,7 +236,7 @@ internal fun FilesScreenLayout(
                             onClick = { copyMove = CopyMoveTarget(move = false, selectedRels) },
                             modifier = Modifier.testTag("files-batch-copy"),
                         ) {
-                            Text(str(R.string.files_copy))
+                            Text(str(ConversationR.string.files_copy))
                         }
                         TextButton(
                             onClick = { copyMove = CopyMoveTarget(move = true, selectedRels) },

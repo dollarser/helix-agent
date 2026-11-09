@@ -1,7 +1,7 @@
 package com.helix.runtime.quickjs.tool
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolOperationClass
 import com.helix.runtime.quickjs.JsCancellation
 import com.helix.runtime.quickjs.JsExecuteParams
@@ -11,7 +11,6 @@ import com.helix.runtime.quickjs.JsExecutionStatus
 import com.helix.runtime.quickjs.JsHash
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
@@ -101,7 +100,6 @@ class CodeJavascriptRunToolTest {
         assertEquals("code.javascript.run", d.name.value)
         assertEquals(1, d.version.value)
         assertEquals(ToolOperationClass.CODE_EXECUTION, d.operationClass)
-        assertEquals(RiskLevel.L2, d.baseRisk)
         assertEquals(ExecutionTargetType.LOCAL_QUICKJS, d.executionTarget)
         assertEquals(Idempotency.NON_IDEMPOTENT, d.idempotency)
         assertTrue("a JS run needs no OS capability gate", d.requiredCapabilities.isEmpty())
@@ -117,7 +115,7 @@ class CodeJavascriptRunToolTest {
         val props = CodeJavascriptRunTool.descriptor().inputSchema["properties"]?.jsonObject
         assertNotNull("input schema must declare properties", props)
         // ONLY the model-visible business inputs — NO limit/timeout/memory/source/output param.
-        assertEquals(setOf("code", "input"), props!!.keys)
+        assertEquals(setOf("access", "code", "input", "toolBridge"), props!!.keys)
         val codeSchema = props["code"]?.jsonObject
         assertEquals("string", codeSchema?.get("type")?.jsonPrimitive?.content)
         // The code is bounded; `input` is the optional JSON value (a type union, no size param).
@@ -133,6 +131,35 @@ class CodeJavascriptRunToolTest {
                 ?.jsonPrimitive
                 ?.booleanOrNull,
         )
+    }
+
+    @Test
+    fun nativeModeHasAppReachAndNeverClaimsFailedExecutionWasEffectFree() {
+        val args = JsonObject(successArgs() + ("access" to JsonPrimitive("native")))
+        for (status in listOf(JsExecutionStatus.TIMEOUT, JsExecutionStatus.CANCELLED)) {
+            val runner = CapturingExecutor(jsResult(status))
+            val result = CodeJavascriptRunTool.executor(runner).execute(call(args))
+            assertTrue(runner.lastParams!!.nativeAccess)
+            when (result) {
+                is ToolExecutorResult.TimedOutWithEffectTruth -> {
+                    assertFalse(result.sideEffectFree)
+                    assertTrue(result.requiresReview)
+                }
+
+                is ToolExecutorResult.CancelledWithEffectTruth -> {
+                    assertFalse(result.sideEffectFree)
+                    assertTrue(result.requiresReview)
+                }
+
+                else -> {
+                    error("Expected effect-aware stop")
+                }
+            }
+        }
+        for (status in listOf(JsExecutionStatus.JS_ERROR, JsExecutionStatus.OOM, JsExecutionStatus.OUTPUT_LIMIT)) {
+            val result = CodeJavascriptRunTool.executor(CapturingExecutor(jsResult(status))).execute(call(args))
+            assertFalse((result as ToolExecutorResult.Failed).sideEffectFree)
+        }
     }
 
     // ---------------------------------------------------------------- executor: limits are fixed
@@ -204,13 +231,19 @@ class CodeJavascriptRunToolTest {
     @Test
     fun timeoutMapsToDispatcherTimeout() {
         val executor = CodeJavascriptRunTool.executor(CapturingExecutor(jsResult(JsExecutionStatus.TIMEOUT)))
-        assertTrue(executor.execute(call(successArgs())) is ToolExecutorResult.TimedOut)
+        val result = executor.execute(call(successArgs())) as ToolExecutorResult.TimedOutWithEffectTruth
+        assertTrue(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+        assertEquals("TIMEOUT", result.auditDetail!!["status"]?.jsonPrimitive?.content)
     }
 
     @Test
     fun cancelledMapsToDispatcherCancelled() {
         val executor = CodeJavascriptRunTool.executor(CapturingExecutor(jsResult(JsExecutionStatus.CANCELLED)))
-        assertTrue(executor.execute(call(successArgs())) is ToolExecutorResult.Cancelled)
+        val result = executor.execute(call(successArgs())) as ToolExecutorResult.CancelledWithEffectTruth
+        assertTrue(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+        assertEquals("CANCELLED", result.auditDetail!!["status"]?.jsonPrimitive?.content)
     }
 
     @Test
@@ -226,11 +259,13 @@ class CodeJavascriptRunToolTest {
         val request =
             call(successArgs()).copy(
                 cancel =
-                    object : com.helix.tools.framework.CancelSignal {
+                    object : com.helix.core.model.CancelSignal {
                         override fun isCancelled(): Boolean = cancelled.get()
                     },
             )
-        assertTrue(CodeJavascriptRunTool.executor(runner).execute(request) is ToolExecutorResult.Cancelled)
+        assertTrue(
+            CodeJavascriptRunTool.executor(runner).execute(request) is ToolExecutorResult.CancelledWithEffectTruth,
+        )
     }
 
     @Test
@@ -301,7 +336,15 @@ class CodeJavascriptRunToolTest {
 
     @Test
     fun codeExecutionToolIsExcludedFromTheReadOnlyPlanView() {
-        val registry = ToolRegistry().also { it.register(CodeJavascriptRunTool.descriptor()) }
+        val registry =
+            ToolRegistry().also {
+                it.register(
+                    CodeJavascriptRunTool.descriptor(),
+                    object : com.helix.tools.framework.ToolExecutor {
+                        override fun execute(call: ExecutableToolCall) = ToolExecutorResult.Cancelled
+                    },
+                )
+            }
         val planView = registry.visibleFor(setOf(ToolOperationClass.READ_ONLY))
         assertTrue(
             "a CODE_EXECUTION tool must never appear in the Plan (READ_ONLY) tool table",

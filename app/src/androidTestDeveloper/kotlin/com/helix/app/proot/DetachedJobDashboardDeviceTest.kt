@@ -10,13 +10,15 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.chat.BackgroundTaskQuery
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
 import com.helix.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.helix.app.ui.navigateTo
 import com.helix.app.ui.resetDeterministicUiState
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnState
@@ -94,7 +96,7 @@ class DetachedJobDashboardDeviceTest {
         compose.resetDeterministicUiState()
         compose.navigateTo("tasks")
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            context.appContainer.chatService.backgroundJobs.value
+            context.appContainer.taskDashboard.jobs.value
                 .any { it.callId == id }
         }
         compose.onNodeWithTag("screen-tasks").performScrollToNode(hasTestTag("tasks-job-detail-$id"))
@@ -163,16 +165,17 @@ class DetachedJobDashboardDeviceTest {
     ): String {
         val id = UUID.randomUUID().toString()
         storage.sessions.create(id, "Background fixture", null, null, 1)
-        TurnCoordinator
-            .start(
-                storage,
-                SystemClock(),
-                { UUID.randomUUID().toString() },
-                TurnStartSpec(id, id, "$id-model", "fixture", "Job projection"),
-            ).apply {
+        startFixtureTurn(
+            storage,
+            SystemClock(),
+            { UUID.randomUUID().toString() },
+            TurnStartSpec(id, id, "$id-model", "fixture", "Job projection"),
+        ).apply {
+            kotlinx.coroutines.runBlocking {
                 beginModelStream().apply(ModelEvent.TextDelta("Turn complete"))
-                terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
             }
+            settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+        }
         storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", """{"script":"sleep 30"}""", "COMPLETED")
         storage.auditEvents.append(
             "proot-job-$id",

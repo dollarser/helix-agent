@@ -29,11 +29,10 @@ internal fun StoredGoal.toRuntimeGoal(): Goal =
         totalTokens = totalTokens,
         runTimeMillis = runTimeMillis,
         currentWakeMillis = currentWakeMillis,
-        retries = retries,
         lastWakeReason = lastWakeReason?.let(GoalWakeReason::valueOf),
         error = error,
-        // Legacy ledger rows also carry a pause label here. The durable run outcome retains it;
-        // the domain reserves finishReason for terminal goals (ADR-0004).
+        // Stored Goal rows may carry a non-terminal blocker/pause label for UI/audit. The runtime
+        // domain reserves finishReason for terminal Goal states; per-run outcome remains durable.
         finishReason = finishReason.takeIf { GoalState.valueOf(state).isTerminal },
     )
 
@@ -54,7 +53,6 @@ internal fun Goal.toStoredGoal(): StoredGoal =
         totalTokens = totalTokens,
         runTimeMillis = runTimeMillis,
         currentWakeMillis = currentWakeMillis,
-        retries = retries,
         lastWakeReason = lastWakeReason?.name,
         error = error,
         finishReason = finishReason,

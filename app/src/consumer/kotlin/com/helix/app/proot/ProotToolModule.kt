@@ -1,17 +1,19 @@
 package com.helix.app.proot
 
 import android.content.Context
+import com.helix.app.application.runtime.ProotInstallationStatus
 import com.helix.app.readiness.RuntimeReadiness
 import com.helix.core.model.SafetyProfile
 import com.helix.core.storage.HelixStorage
 import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.framework.ToolImplementationRegistry
+import com.helix.feature.conversation.presentation.ProotRecoveredOutput
+import com.helix.feature.conversation.presentation.ProotRecoveryReport
 import com.helix.tools.framework.ToolRegistry
 
 /**
  * The PRoot capability module (HXA-085): the CONSUMER flavor's side of the per-variant
  * [ProotToolModule] seam (same FQN as the developer implementation, exactly like
- * [com.helix.app.profile.AdvancedProfileAvailability]).
+ * [com.helix.app.profile.ChannelCapabilities]).
  *
  * The consumer channel ships NO PRoot capability (ADR-0013/ADR-0005: the PRoot/CLI
  * companion is a developer/Advanced capability; the consumer Play build has no PRoot
@@ -20,7 +22,27 @@ import com.helix.tools.framework.ToolRegistry
  */
 @Suppress("TooManyFunctions") // flavor-seam parity with the developer module (HXA-085/087 surfaces)
 internal object ProotToolModule {
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant")
+    fun scriptJobActive(
+        context: Context,
+        job: String,
+    ): Boolean = false
+
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant")
+    fun scriptJobPeer(
+        context: Context,
+        job: String,
+        pid: Int,
+        uid: Int,
+    ): Boolean = false
+
     const val AVAILABLE: Boolean = false
+
+    @Suppress("UnusedParameter")
+    fun observeForegroundExecution(storage: HelixStorage) = Unit
+
+    @Suppress("UnusedParameter")
+    fun recoverForegroundExecution(storage: HelixStorage) = Unit
 
     @Suppress("UnusedParameter")
     fun observeCommandLog(binding: CommandJobBindingFacts) = kotlinx.coroutines.flow.emptyFlow<CommandLiveOutput>()
@@ -60,11 +82,15 @@ internal object ProotToolModule {
     fun registerTools(
         context: Context,
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         workspaceStore: WorkspaceArtifactStore,
         storage: HelixStorage,
         ownership: com.helix.tools.framework.ExecutionOwnership,
-        chat: () -> com.helix.app.chat.ChatService,
+        chat: () -> com.helix.feature.conversation.application.ChatService,
+        scope: kotlinx.coroutines.CoroutineScope? = null,
+        resolveWorkspacePath: (com.helix.core.workspace.FileScopePath) -> java.io.File = { error("Unavailable") },
+        allowedWorkspaceRoots: () -> List<java.io.File> = { emptyList() },
+        bridgeDecorator: (com.helix.tools.framework.ToolExecutor) -> com.helix.tools.framework.ToolExecutor = { it },
+        skills: com.helix.extensions.skills.SkillRepository? = null,
     ) {
         // No-op: the consumer build ships no PRoot capability.
     }
@@ -85,33 +111,11 @@ internal object ProotToolModule {
     fun verifyNow(nowEpochMs: Long = System.currentTimeMillis()): Nothing =
         error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
 
-    /** Unreachable in the consumer build. */
-    fun openRepair(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
+    @Suppress("FunctionOnlyReturningConstant") // Channel contract: Linux maintenance is unavailable.
+    fun openEnvironment(): Boolean = false
 
-    /** Unreachable in the consumer build. */
-    fun verifyNowNote(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
+    fun installationStatus(): ProotInstallationStatus = ProotInstallationStatus.NOT_AVAILABLE
 
-    /** Unreachable in the consumer build. */
-    fun removeRuntimeNote(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
-
-    /** Unreachable in the consumer build. */
-    fun openLegalPage(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
-
-    /** Unreachable in the consumer build. */
-    fun removeRuntime(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
-
-    /** Unreachable in the consumer build. */
-    fun rebaseline(): Nothing = error("ProotToolModule is not available in the consumer build (ADR-0005/0013)")
-
-    /** Unreachable in the consumer build. */
-    @Suppress("FunctionOnlyReturningConstant")
-    fun verifyStatusLabel(): String = "unavailable"
-
-    /**
-     * Flavor-neutral runtime readiness (HXA-205): the consumer build ships no PRoot capability,
-     * so the readiness view reports it honestly unavailable (and never offers a LINUX goal).
-     */
-    @Suppress("FunctionOnlyReturningConstant")
     fun runtimeReadiness(): RuntimeReadiness = RuntimeReadiness.NOT_AVAILABLE
 
     /** The profile the Advanced section of the settings UI is rendered under (never binds). */

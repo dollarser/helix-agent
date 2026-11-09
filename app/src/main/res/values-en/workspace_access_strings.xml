@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="workspace_direct_observed">Original directory opened. When Linux Runtime is available and authorized, it maps to /workspace without a working copy.</string>
+  <string name="workspace_saf_observed">Directory opened in place through the document API. No POSIX path; this is not a Git mount.</string>
+  <string name="workspace_write_hint">The source advertises write access. Each operation still checks provider capabilities and live permission; user files were not modified.</string>
+  <string name="workspace_cli_explicit_copy">CLI requires an explicit working copy for this source; selecting it does not copy or synchronize files.</string>
+  <string name="workspace_permission_action">Manage local file access</string>
+  <string name="workspace_use_real_path">Use verified direct path</string>
+  <string name="workspace_private_build_help">Source stays in place. Executable/symlink dependencies and output may use private runtime storage. Linux provides HELIX_BUILD_DIR; choose output explicitly without changing the project automatically.</string>
+<string name="workspace_storage_permission_needed">Local storage permission is not granted; private folders and SAF remain available.</string>
+</resources>

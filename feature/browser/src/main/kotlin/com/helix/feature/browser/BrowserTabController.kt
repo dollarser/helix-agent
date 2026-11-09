@@ -1,5 +1,6 @@
 package com.helix.feature.browser
 
+import com.helix.feature.browser.storage.BrowserSession
 import java.util.UUID
 
 /**
@@ -30,6 +31,8 @@ class BrowserTabController(
     data class State(
         val tabs: List<BrowserTab> = emptyList(),
         val selectedId: String? = null,
+        val isHomeVisible: Boolean = true,
+        val isClosed: Boolean = false,
     ) {
         val selectedTab: BrowserTab?
             get() = tabs.firstOrNull { it.id == selectedId }
@@ -76,14 +79,39 @@ class BrowserTabController(
     // ---------------------------------------------------------------- commands
 
     /** Expected UI capacity refusal, without creating a tab or throwing. */
-    fun tryNewTab(): String? = if (state.tabs.size < maxTabs) newTab() else null
+    fun tryNewTab(
+        isIncognito: Boolean = false,
+        originSessionId: String? = null,
+    ): String? = if (state.tabs.size < maxTabs) newTab(isIncognito, originSessionId) else null
 
-    /** Creates a blank tab, selects it, and returns its id. Fails at [maxTabs]. */
-    fun newTab(): String {
+    /** Manual tabs select themselves; task tabs preserve an existing user selection. */
+    fun newTab(
+        isIncognito: Boolean = false,
+        originSessionId: String? = null,
+    ): String {
         check(state.tabs.size < maxTabs) { "tab limit reached: $maxTabs" }
         val id = newTabId()
-        state = state.copy(tabs = state.tabs + BrowserTab(id), selectedId = id)
+        state =
+            state.copy(
+                tabs = state.tabs + BrowserTab(id, isIncognito = isIncognito, originSessionId = originSessionId),
+                selectedId = if (originSessionId == null || state.selectedId == null) id else state.selectedId,
+                isHomeVisible = if (originSessionId == null) true else state.isHomeVisible,
+            )
         return id
+    }
+
+    /** Closes all open tabs. */
+    fun closeAllTabs(): List<TabCommand.Destroy> {
+        val destroys = state.tabs.map { TabCommand.Destroy(it.id) }
+        state = State(isClosed = state.isClosed)
+        return destroys
+    }
+
+    fun setDesktopMode(
+        id: String,
+        enabled: Boolean,
+    ) {
+        replaceTab(id) { it.copy(isDesktopMode = enabled) }
     }
 
     /** Closes the tab; selection moves to the neighbor (or null when it was the last). */
@@ -98,13 +126,65 @@ class BrowserTabController(
                 index < tabs.size -> tabs[index].id
                 else -> tabs[index - 1].id
             }
-        state = state.copy(tabs = tabs, selectedId = selected)
+        val selectedTab = tabs.firstOrNull { it.id == selected }
+        state =
+            state.copy(
+                tabs = tabs,
+                selectedId = selected,
+                isHomeVisible =
+                    if (state.selectedId == id) {
+                        selectedTab == null || (selectedTab.url == ABOUT_BLANK && selectedTab.error == null)
+                    } else {
+                        state.isHomeVisible
+                    },
+            )
         return TabCommand.Destroy(id)
     }
 
     fun select(id: String) {
         check(id in state.tabs.map { it.id }) { "unknown tab: $id" }
-        state = state.copy(selectedId = id)
+        val tab = requireTab(id)
+        state = state.copy(selectedId = id, isHomeVisible = tab.url == ABOUT_BLANK && tab.error == null)
+    }
+
+    fun showHome() {
+        state = state.copy(isHomeVisible = true)
+    }
+
+    fun showSelectedPage() {
+        state = state.copy(isHomeVisible = false)
+    }
+
+    fun openBrowser() {
+        state = state.copy(isClosed = false)
+    }
+
+    fun closeBrowser() {
+        state = state.copy(tabs = state.tabs.filter { !it.isIncognito && it.originSessionId == null })
+        state =
+            state.copy(
+                selectedId =
+                    state.selectedId?.takeIf { id -> state.tabs.any { it.id == id } } ?: state.tabs.firstOrNull()?.id,
+                isHomeVisible = true,
+                isClosed = true,
+            )
+        releasePages()
+    }
+
+    fun restoreSession(session: BrowserSession) {
+        check(state.tabs.isEmpty()) { "Browser session must load before accepting new tabs" }
+        require(session.tabs.size <= maxTabs)
+        val restored =
+            session.tabs.map { saved ->
+                BrowserTab(
+                    newTabId(),
+                    url = saved.url,
+                    title = saved.title,
+                    isDesktopMode = saved.desktopMode,
+                    stopped = true,
+                )
+            }
+        state = State(restored, restored.getOrNull(session.selectedIndex)?.id, isClosed = session.isClosed)
     }
 
     /**
@@ -120,6 +200,7 @@ class BrowserTabController(
             is BrowserUrlDecision.Allowed -> {
                 val url = decision.url
                 replaceTab(id) { it.copy(url = url, title = null, error = null, isLoading = true, stopped = false) }
+                if (state.selectedId == id) state = state.copy(isHomeVisible = url == ABOUT_BLANK)
                 TabCommand.Load(id, url)
             }
 
@@ -127,6 +208,7 @@ class BrowserTabController(
                 replaceTab(id) {
                     it.copy(error = PolicyBlockedError(rawUrl, decision.reason), isLoading = false, title = null)
                 }
+                if (state.selectedId == id) state = state.copy(isHomeVisible = false)
                 null
             }
         }
@@ -169,6 +251,8 @@ class BrowserTabController(
                     state.tabs.map {
                         it.copy(
                             isLoading = false,
+                            error = null,
+                            progress = 0,
                             canGoBack = false,
                             canGoForward = false,
                             navigationGeneration = it.navigationGeneration + 1,
@@ -184,7 +268,18 @@ class BrowserTabController(
         id: String,
         url: String,
     ) {
-        replaceTab(id) { it.copy(url = url, title = null, error = null, isLoading = true, stopped = false) }
+        replaceTab(
+            id,
+        ) { it.copy(url = url, title = null, error = null, isLoading = true, stopped = false, progress = 10) }
+    }
+
+    fun onProgressChanged(
+        id: String,
+        progress: Int,
+    ) {
+        val tab = state.tabs.firstOrNull { it.id == id } ?: return
+        if (tab.error != null) return
+        replaceTab(id) { it.copy(progress = progress, isLoading = progress in 1..99) }
     }
 
     /**
@@ -207,6 +302,7 @@ class BrowserTabController(
                 url = url,
                 title = title,
                 isLoading = false,
+                progress = 100,
                 error = null,
                 stopped = false,
                 canGoBack = canGoBack,
@@ -227,6 +323,8 @@ class BrowserTabController(
         failingUrl: String?,
     ) {
         val kind = BrowserErrorMapping.map(netError, clientError)
+        // WebView has no distinct client ERROR_ABORTED; stopLoading may finish with ERROR_UNKNOWN.
+        if (requireTab(id).stopped && kind == BrowserErrorKind.UNKNOWN) return
         if (kind == null) {
             // Zero codes / aborted load: clear the loading state (and the stop marker — this
             // callback is a real platform transition, not the user pressing stop).
@@ -238,8 +336,7 @@ class BrowserTabController(
     }
 
     /**
-     * Codeless main-frame failure (the modern `onReceivedError` callback carries no numeric
-     * code): surfaces an UNKNOWN error page unless a typed [onMainFrameError] already set one,
+     * Codeless host failure: surfaces an UNKNOWN error page unless a typed [onMainFrameError] already set one,
      * or the tab was stopped by the user — the codeless callback cannot tell an aborted load
      * from a real failure, and [BrowserTab.stopped] is the only marker of the former. It must
      * NOT be gated on [BrowserTab.isLoading]: the legacy callback may clear it (with a

@@ -2,14 +2,15 @@ package com.helix.app.ui
 
 import com.helix.app.R
 import com.helix.app.chat.BackgroundTaskUi
-import com.helix.app.chat.GoalStatusUi
-import com.helix.app.chat.GoalSummaryUi
-import com.helix.app.chat.GoalUsageUi
 import com.helix.app.chat.PlanRowUi
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.TurnState
+import com.helix.feature.conversation.presentation.GoalStatusUi
+import com.helix.feature.conversation.presentation.GoalSummaryUi
+import com.helix.feature.conversation.presentation.GoalUsageUi
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-202 slice 1: the Tasks dashboard buckets are a pure projection of the persisted
@@ -28,7 +29,7 @@ class TasksDashboardProjectionTest {
 
     @Test
     fun waitingApprovalTurnProjectsToNeedsYouWithApprovalLabel() {
-        val rows = rows(task(state = TurnState.WAITING_APPROVAL))
+        val rows = rows(task(state = TurnState.RUNNING_TOOL, awaitingApproval = true))
         val row = turnRow(rows)
         assertEquals(TasksBucket.NEEDS_YOU, row.bucket)
         assertEquals(R.string.tasks_state_awaiting_approval, row.statusRes)
@@ -87,7 +88,7 @@ class TasksDashboardProjectionTest {
         val rows = rows(task(state = TurnState.INTERRUPTED))
         val row = turnRow(rows)
         assertEquals(TasksBucket.NEEDS_YOU, row.bucket)
-        assertEquals(R.string.tasks_state_needs_review, row.statusRes)
+        assertEquals(ConversationR.string.tasks_state_needs_review, row.statusRes)
     }
 
     @Test
@@ -122,7 +123,7 @@ class TasksDashboardProjectionTest {
     fun runningGoalWithHiddenWaitingApprovalTurnSurfacesTheApprovalWait() {
         val rows =
             rows(
-                task(state = TurnState.WAITING_APPROVAL, goalId = "goal-1"),
+                task(state = TurnState.RUNNING_TOOL, goalId = "goal-1", awaitingApproval = true),
                 goals = listOf(goal(state = "RUNNING")),
             )
         assertEquals(1, rows.size)
@@ -136,7 +137,7 @@ class TasksDashboardProjectionTest {
         val rows = rows(task(), goals = listOf(goal(state = "RUNNING", hasUnresolvedCalls = true)))
         val row = goalRow(rows)
         assertEquals(TasksBucket.NEEDS_YOU, row.bucket)
-        assertEquals(R.string.tasks_state_needs_review, row.statusRes)
+        assertEquals(ConversationR.string.tasks_state_needs_review, row.statusRes)
     }
 
     @Test
@@ -222,7 +223,6 @@ class TasksDashboardProjectionTest {
     @Test
     fun taskStateLabelCoversCancellingWithoutChangingDialogApprovalLabel() {
         assertEquals(R.string.tasks_state_cancelling, taskStateLabel(TurnState.CANCELLING))
-        assertEquals(R.string.goal_state_input, taskStateLabel(TurnState.WAITING_APPROVAL))
         assertEquals(R.string.goal_state_running, taskStateLabel(TurnState.WAITING_MODEL))
     }
 
@@ -276,6 +276,7 @@ class TasksDashboardProjectionTest {
         state: TurnState = TurnState.RUNNING_TOOL,
         goalId: String? = null,
         pauseRequested: Boolean = false,
+        awaitingApproval: Boolean = false,
         outcome: String? = null,
     ): BackgroundTaskUi =
         BackgroundTaskUi(
@@ -286,6 +287,7 @@ class TasksDashboardProjectionTest {
             goalId = goalId,
             collected = false,
             pauseRequested = pauseRequested,
+            awaitingApproval = awaitingApproval,
             outcome = outcome,
         )
 
@@ -300,14 +302,7 @@ class TasksDashboardProjectionTest {
             status = GoalStatusUi(state = state, outcome = null),
             criteria = emptyList(),
             budgets =
-                GoalBudgets(
-                    maxModelCalls = 1,
-                    maxToolCalls = 1,
-                    maxTotalTokens = 0,
-                    maxDurationMillis = 0,
-                    maxWakeDurationMillis = 0,
-                    maxRetries = 0,
-                ),
+                GoalBudgets(maxGoalRounds = 256),
             usage = GoalUsageUi(0, 0, 0, 0),
             canContinue = false,
             hasUnresolvedCalls = hasUnresolvedCalls,

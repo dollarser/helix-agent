@@ -4,12 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,28 +20,37 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
-import com.helix.app.chat.ChatService
+import com.helix.app.chat.TaskDashboardProjection
+import com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.presentation.TaskLedgerCard
+import com.helix.ui.shared.IndicatedLazyColumn
+import com.helix.feature.conversation.R as ConversationR
 
 /** Viewing and collecting are explicit UI actions, never model input or a replay. */
 @Composable
 @Suppress("FunctionName", "LongMethod")
 internal fun BackgroundTaskDialog(
     service: ChatService,
+    dashboard: TaskDashboardProjection,
+    details: ConversationWorkspaceDetails,
+    sessionId: String?,
     onDismiss: () -> Unit,
 ) {
-    val tasks by service.backgroundTasks.collectAsStateWithLifecycle()
-    var tab by remember { mutableStateOf(0) }
-    var result by remember { mutableStateOf<String?>(null) }
+    val tasks by dashboard.tasks.collectAsStateWithLifecycle()
+    LaunchedEffect(sessionId) { dashboard.refreshBackgroundNow() }
+    var tab by remember(sessionId) { mutableStateOf(0) }
+    var result by remember(sessionId) { mutableStateOf<String?>(null) }
     if (result != null) {
-        TaskResultDialog(service, requireNotNull(result)) { result = null }
+        TaskResultDialog(details, dashboard, requireNotNull(result)) { result = null }
         return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.background_tasks)) },
+        title = { Text(stringResource(ConversationR.string.background_tasks)) },
         text = {
             Column {
-                Text(stringResource(R.string.background_tasks_hint))
+                SessionTaskProgress(service, sessionId)
                 Row {
                     listOf(
                         R.string.background_tasks_active,
@@ -53,9 +62,18 @@ internal fun BackgroundTaskDialog(
                         }
                     }
                 }
-                val visible = tasks.filter { if (tab == 0) it.running else !it.running && it.collected == (tab == 2) }
+                val visible =
+                    sessionTasks(tasks, sessionId).filter {
+                        if (tab ==
+                            0
+                        ) {
+                            it.running
+                        } else {
+                            !it.running && it.collected == (tab == 2)
+                        }
+                    }
                 if (visible.isEmpty()) Text(stringResource(R.string.background_tasks_empty))
-                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IndicatedLazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(visible, key = { it.id }) { task ->
                         Column(Modifier.testTag("task-${task.id}")) {
                             Text(task.title)
@@ -112,4 +130,14 @@ internal fun BackgroundTaskDialog(
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.goal_close)) } },
     )
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun SessionTaskProgress(
+    service: ChatService,
+    sessionId: String?,
+) {
+    val screen by service.screen.collectAsStateWithLifecycle()
+    if (sessionId != null && screen.openSessionId == sessionId) TaskLedgerCard(screen.taskLedger, sessionId)
 }

@@ -21,14 +21,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
-import com.helix.app.chat.ChatService
-import com.helix.app.plan.PlanReview
-import com.helix.core.model.GoalBudgets
-import com.helix.core.storage.repository.PlanLifecycleState
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.application.goals.PlanReview
+import com.helix.feature.conversation.application.goals.PlanReviewState
 import kotlinx.coroutines.launch
-
-/** Same default run budgets as the goal-creation panel (GoalDialog) — plan execution creates a goal. */
-private val PLAN_EXECUTION_BUDGETS = GoalBudgets(32, 64, 100_000, 600_000, 300_000, 0)
 
 /**
  * The plan review surface (P0-B, doc section 12): shows the structured plan artifact
@@ -113,11 +109,11 @@ private fun PlanReviewSections(plan: PlanReview) {
 private fun PlanReviewActions(
     service: ChatService,
     planId: String,
-    state: PlanLifecycleState,
+    state: PlanReviewState,
     onDone: () -> Unit,
 ) {
     var busy by remember { mutableStateOf(false) }
-    if (state != PlanLifecycleState.READY) return
+    if (state != PlanReviewState.READY) return
     val scope = rememberCoroutineScope()
     Row {
         TextButton(
@@ -127,7 +123,7 @@ private fun PlanReviewActions(
                     val executed =
                         runCatching {
                             val binding = service.approvePlan(planId)
-                            service.executeApprovedPlan(binding, PLAN_EXECUTION_BUDGETS)
+                            service.executeApprovedPlan(binding, service.runControl.value.goalBudgets)
                         }.getOrNull()
                     busy = false
                     if (executed != null) onDone()

@@ -44,16 +44,12 @@ class TasksDashboardDeviceTest {
                 )
             }
 
-            // The drawer now offers the two new destinations.
-            compose.onNodeWithTag("open-navigation").performClick()
-            compose.waitForIdle()
-            compose.onNodeWithTag("navigation-tasks").assertExists()
-            compose.onNodeWithTag("navigation-capabilities").assertExists()
-
+            // Tasks remains a primary Work destination; use the shared production-IA helper so
+            // the collapsed Work group is expanded before asserting the destination is reachable.
             compose.navigateTo("tasks")
             compose.onNodeWithTag("screen-tasks").assertExists()
             compose.waitUntil(10_000) {
-                container.chatService.planDashboard.value
+                container.taskDashboard.plans.value
                     .any { it.id == planId }
             }
             compose.onNodeWithTag("screen-tasks").performScrollToNode(hasTestTag("tasks-bucket-needs_you"))
@@ -108,12 +104,10 @@ class TasksDashboardDeviceTest {
                 )
             }
 
-            compose.onNodeWithTag("open-navigation").performClick()
-            compose.waitForIdle()
             compose.navigateTo("tasks")
             compose.onNodeWithTag("screen-tasks").assertExists()
             compose.waitUntil(10_000) {
-                container.chatService.planDashboard.value
+                container.taskDashboard.plans.value
                     .any { it.id == planId }
             }
             compose.onNodeWithTag("screen-tasks").performScrollToNode(hasTestTag("tasks-plan-$planId"))

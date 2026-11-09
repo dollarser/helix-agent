@@ -9,6 +9,135 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 class SkillRepositoryTest {
+    @Test fun expertEnablementIsSessionScopedAndCannotOverrideSourceOrExplicitSessionDisable() {
+        val roots = roots()
+        var linked = true
+        var available = true
+        val repository =
+            SkillRepository(
+                roots.snapshots,
+                roots.state,
+                roots.trash,
+                sourceAvailable = { _, _ -> available },
+                expertEnablement = { key, session -> linked && session == "a" && key.name == "repo-inspection" },
+            )
+        val key = repository.list().single { it.key.name == "repo-inspection" }.key
+        repository.setEnabled(key, false, SkillEnablementScope.GLOBAL)
+        assertFalse(repository.list().single { it.key == key }.enabled)
+        assertTrue(repository.list("a").single { it.key == key }.enabled)
+        assertFalse(repository.list("b").single { it.key == key }.enabled)
+        assertTrue(repository.read(key, "a").body.isNotBlank())
+        repository.setEnabled(key, false, SkillEnablementScope.SESSION, "a")
+        assertThrows(IllegalArgumentException::class.java) { repository.read(key, "a") }
+        repository.setEnabled(key, true, SkillEnablementScope.SESSION, "a")
+        linked = false
+        assertTrue(repository.list("a").single { it.key == key }.enabled)
+        available = false
+        assertThrows(IllegalArgumentException::class.java) { repository.read(key, "a") }
+    }
+
+    @Test fun nativeReferenceReadsUseTheSameSnapshotEligibilityAndBounds() {
+        val root = Files.createTempDirectory("native-references")
+        val manifest = "---\nname: guide\ndescription: Guide\n---\nShort entry"
+        val inputs = linkedMapOf("references/guide.txt" to "参考")
+        val loader = SkillLoader()
+        val document = loader.loadBuiltIn(manifest, "guide", inputs)
+        inputs["references/guide.txt"] = "mutated caller"
+        var documents = listOf(document)
+        var available = true
+        val repository =
+            SkillRepository(
+                root.resolve("snapshots"),
+                root.resolve("state"),
+                root.resolve("trash"),
+                builtIns = emptyList(),
+                resourceLimitBytes = 6,
+                sourceAvailable = { _, _ -> available },
+                contributedDocuments = { documents },
+            )
+        val key = repository.list("s").single().key
+        val resource = repository.readResource(key, "references/guide.txt", "s")
+        assertEquals("参考", resource.content)
+        assertEquals(6L, resource.sizeBytes)
+        assertEquals("utf-8", resource.encoding)
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "../guide.txt", "s") }
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "scripts/run", "s") }
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "references/missing", "s") }
+        available = false
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "references/guide.txt", "s") }
+        available = true
+        repository.setEnabled(key, false, SkillEnablementScope.SESSION, "s")
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "references/guide.txt", "s") }
+        documents = listOf(loader.loadBuiltIn(manifest, "guide", mapOf("references/guide.txt" to "changed")))
+        val changed = repository.list("s").single().key
+        assertTrue(changed.snapshotHash != key.snapshotHash)
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "references/guide.txt", "s") }
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { repository.readResource(changed, "references/guide.txt", "s") }
+        documents = emptyList()
+        assertTrue(repository.list("s").isEmpty())
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { repository.readResource(changed, "references/guide.txt", "s") }
+    }
+
+    @Test fun nativeReferenceIdentityMatchesTheFilesystemSnapshotAndRejectsUnsafeNames() {
+        val root = Files.createTempDirectory("native-reference-identity")
+        val manifest = "---\nname: guide\ndescription: Guide\n---\nShort entry"
+        val directory = root.resolve("guide")
+        Files.createDirectories(directory.resolve("references"))
+        Files.writeString(directory.resolve("SKILL.md"), manifest)
+        Files.writeString(directory.resolve("references/guide.txt"), "reference")
+        val loader = SkillLoader()
+        val document = loader.loadBuiltIn(manifest, "guide", mapOf("references/guide.txt" to "reference"))
+        assertEquals(
+            SkillSnapshotInspector(SkillImportLimits(), loader)
+                .inspect(directory, SkillSource.BUILT_IN)
+                .snapshotHash,
+            document.catalogEntry.contentHash,
+        )
+        listOf("/references/a", "references/../a", "references/a\\b", "scripts/../a", "references//a").forEach { path ->
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { loader.loadBuiltIn(manifest, "guide", mapOf(path to "x")) }
+        }
+    }
+
+    @Test fun changedHostContentInvalidatesOldKeyWithoutOverwritingSameNameContent() {
+        val root = Files.createTempDirectory("host-skill-revisions")
+        val loader = SkillLoader()
+
+        fun document(body: String) = loader.loadBuiltIn("---\nname: guide\ndescription: Guide\n---\n$body", "guide")
+        var documents = listOf(document("first"), document("other owner"))
+        val repository =
+            SkillRepository(
+                root.resolve("snapshots"),
+                root.resolve("state"),
+                root.resolve("trash"),
+                builtIns = emptyList(),
+                contributedDocuments = { documents },
+            )
+        val old = repository.list("s").map { it.key }
+        assertEquals(2, old.size)
+        assertEquals(2, old.map { it.snapshotHash }.distinct().size)
+        documents = listOf(document("replacement"))
+        assertThrows(IllegalArgumentException::class.java) { repository.read(old.first(), "s") }
+        assertEquals("replacement", repository.read(repository.list("s").single().key, "s").body.trim())
+    }
+
+    @Test fun disabledSkillCanBeInspectedButCannotBeReadForExecution() {
+        val root =
+            java.nio.file.Files
+                .createTempDirectory("inspect-skill")
+        val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
+        val key = repository.list().first().key
+        repository.setEnabled(key, false, SkillEnablementScope.GLOBAL)
+        assertTrue(repository.inspect(key).rawContent.contains("name: ${key.name}"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { repository.read(key) }
+        assertTrue(!repository.list().single { it.key == key }.enabled)
+    }
+
     @Test
     fun `built-ins default globally enabled and session override does not change global state`() {
         val roots = roots()
@@ -25,6 +154,26 @@ class SkillRepositoryTest {
     }
 
     @Test
+    fun `session disable blocks reading but does not isolate discovery metadata`() {
+        val roots = roots()
+        val source = importedSource(roots.root)
+        val sentinel = "SYNTHETIC_PRIVATE_CATALOG_SENTINEL"
+        val manifest = source.resolve("SKILL.md")
+        Files.writeString(manifest, Files.readString(manifest).replace("Imported test skill.", sentinel))
+        val importer = SkillImportService(roots.staging)
+        val snapshot = importer.commit(importer.stageDirectory(source), roots.snapshots)
+        val repository = repository(roots)
+        val key = repository.registerSnapshot(snapshot)
+        repository.setEnabled(key, false, SkillEnablementScope.SESSION, "synthetic-session")
+
+        // Enablement is execution control, not a private-context isolation boundary.
+        val discovered = repository.listForModel("synthetic-session", null).single { it.key == key }
+        assertFalse(discovered.enabled)
+        assertEquals(sentinel, discovered.description)
+        assertThrows(IllegalArgumentException::class.java) { repository.read(key, "synthetic-session") }
+    }
+
+    @Test
     fun `global enablement persists across repository recreation`() {
         val roots = roots()
         val repository = repository(roots)
@@ -34,6 +183,20 @@ class SkillRepositoryTest {
         val recreated = repository(roots)
 
         assertFalse(recreated.list().single { it.key == key }.enabled)
+    }
+
+    @Test
+    fun `session enablement persists across repository recreation without changing global state`() {
+        val roots = roots()
+        val repository = repository(roots)
+        val key = repository.list().single { it.key.name == "repo-inspection" }.key
+        repository.setEnabled(key, false, SkillEnablementScope.SESSION, "session-a")
+
+        val recreated = repository(roots)
+
+        assertFalse(recreated.list("session-a").single { it.key == key }.enabled)
+        assertTrue(recreated.list("session-b").single { it.key == key }.enabled)
+        assertTrue(recreated.list().single { it.key == key }.enabled)
     }
 
     @Test
@@ -57,7 +220,14 @@ class SkillRepositoryTest {
         val asset = repository.readResource(key, "assets/blob.bin", "session")
         assertEquals("base64", asset.encoding)
 
-        listOf("../outside", "/absolute", "scripts/run.js", "references/link/escape")
+        val script = repository.readResource(key, "scripts/run.js", "session")
+        assertTrue(script.content.contains("must not auto-run"))
+        assertEquals(listOf("scripts/run.js"), repository.scripts(key, "session", null).map { it.relativePath })
+        assertEquals(key.snapshotHash, repository.scriptSnapshot(key, "session", null).snapshotHash)
+        write(snapshot.directory, "scripts/run.js", "changed".toByteArray())
+        assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "session", null) }
+        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "scripts/run.js", "session") }
+        listOf("../outside", "/absolute", "scripts/../run.js", "references/link/escape")
             .forEach { path ->
                 assertThrows(IllegalArgumentException::class.java) {
                     repository.readResource(key, path, "session")

@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,31 +29,98 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.helix.app.R
 import com.helix.app.mcp.oauth.McpOAuthResult
+import com.helix.app.plugin.InstalledEndpoint
+import com.helix.app.plugin.InstalledPlugin
+import com.helix.app.plugin.PluginImportError
+import com.helix.app.plugin.PluginImportFailure
+import com.helix.app.plugin.PluginImportResult
+import com.helix.app.plugin.PluginImportReview
+import com.helix.app.plugin.PluginImportTargetPicker
+import com.helix.app.plugin.PluginPackagePreview
+import com.helix.app.plugin.PluginService
+import com.helix.app.ui.SettingsCheckbox
 import com.helix.app.ui.rememberImportActionState
 import com.helix.extensions.mcp.McpHandshakeSnapshot
 import com.helix.extensions.mcp.oauth.McpOAuthVendor
 import com.helix.extensions.mcp.oauth.mcpOAuthVendor
-import com.helix.extensions.skills.connector.ConnectorPackage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.helix.ui.shared.R as SharedR
 
 @Composable
-// Shared import action state preserves cancellation.
-@Suppress("FunctionName", "LongMethod", "ThrowsCount", "CyclomaticComplexMethod")
-fun ConnectorSection(service: ConnectorService) {
+// Shared import action state preserves cancellation; settings/permission destinations remain explicit UI callbacks.
+@Suppress("FunctionName", "LongMethod", "ThrowsCount", "CyclomaticComplexMethod", "LongParameterList")
+fun ConnectorSection(
+    service: PluginService,
+    showImport: Boolean = true,
+    showInstalled: Boolean = true,
+    showIntroduction: Boolean = true,
+    onUse: ((String?) -> Unit)? = null,
+    query: String = "",
+    onlyPluginId: String? = null,
+    configurePluginId: String? = null,
+    onConfigurationShown: () -> Unit = {},
+    onInstalled: () -> Unit = {},
+    onConfigureImported: ((String) -> Unit)? = null,
+    onPluginSettings: () -> Unit = {},
+    onSystemPermissions: () -> Unit = onPluginSettings,
+    importFiles: com.helix.app.files.FileManagerService? = null,
+    filePicker: com.helix.app.ui.FileSelectionContent? = null,
+    showEmptyState: Boolean = true,
+    onSearchResult: ((Boolean?) -> Unit)? = null,
+) {
     val action = rememberImportActionState()
-    var jsonDraft by remember { mutableStateOf("") }
-    var showPaste by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<ConnectorPackage?>(null) }
-    var records by remember { mutableStateOf<List<InstalledConnector>>(emptyList()) }
+    var jsonDraft by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf("") }
+    var showPaste by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf(false) }
+    var replaceTarget by remember { mutableStateOf<InstalledPlugin?>(null) }
+    var preview by remember { mutableStateOf<PluginImportReview?>(null) }
+    var importFailure by remember { mutableStateOf<PluginImportFailure?>(null) }
+    var records by remember { mutableStateOf<List<InstalledPlugin>>(emptyList()) }
     var loadFailed by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    var searchContents by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var revision by remember { mutableStateOf(0) }
-    LaunchedEffect(revision) {
+    var installed by remember { mutableStateOf<InstalledPlugin?>(null) }
+    var browsing by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf(false) }
+    if (browsing && filePicker != null && importFiles != null) {
+        filePicker({ path ->
+            browsing = false
+            action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+                preview = null
+                installed = null
+                preview =
+                    withContext(Dispatchers.IO) {
+                        PluginImportReview.capture(
+                            service.previewFile(importFiles, path) { job?.isCancelled == true },
+                            service.list(),
+                            replaceTarget,
+                        )
+                    }
+            }
+        }, { browsing = false })
+    }
+    LaunchedEffect(service, revision) {
         loadFailed = false
         try {
             records = withContext(Dispatchers.IO) { service.list() }
+            searchContents =
+                withContext(Dispatchers.IO) {
+                    records.associate { record ->
+                        record.id to
+                            record.native
+                                ?.let {
+                                    service.bundledSkillContents(it.pluginId).map { skill -> skill.catalogEntry.name } +
+                                        service.bundledToolDescriptions(it.pluginId).map { tool -> tool.first }
+                                }.orEmpty()
+                    }
+                }
+            loaded = true
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -62,27 +130,61 @@ fun ConnectorSection(service: ConnectorService) {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                action.launch {
+                action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                    val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
                     preview = null
-                    preview = withContext(Dispatchers.IO) { service.preview(uri) }
+                    installed = null
+                    preview =
+                        withContext(Dispatchers.IO) {
+                            PluginImportReview.capture(
+                                service.preview(uri) { job?.isCancelled == true },
+                                service.list(),
+                                replaceTarget,
+                            )
+                        }
                 }
             }
         }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.connector_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.connector_intro))
-        OutlinedButton(
-            onClick = { picker.launch(arrayOf("application/zip", "application/json", "application/octet-stream")) },
-            enabled = !action.busy,
-            modifier = Modifier.testTag("connector-import"),
-        ) {
-            Text(stringResource(R.string.connector_import))
+        if (showIntroduction) {
+            Text(
+                stringResource(R.string.connector_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
-        OutlinedButton(
-            enabled = !action.busy,
-            modifier = Modifier.testTag("connector-paste"),
-            onClick = { showPaste = !showPaste },
-        ) { Text(stringResource(R.string.connector_paste)) }
+        if (showImport) {
+            if (showIntroduction) Text(stringResource(R.string.connector_intro))
+            if (filePicker != null && importFiles != null) {
+                OutlinedButton(
+                    {
+                        replaceTarget = null
+                        browsing = true
+                    },
+                    enabled = !action.busy,
+                    modifier = Modifier.testTag("connector-import-local"),
+                ) {
+                    Text(stringResource(R.string.files_import_builtin))
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    replaceTarget = null
+                    picker.launch(arrayOf("application/zip", "application/json", "application/octet-stream"))
+                },
+                enabled = !action.busy,
+                modifier = Modifier.testTag("connector-import"),
+            ) {
+                Text(stringResource(R.string.files_import_system))
+            }
+            OutlinedButton(
+                enabled = !action.busy,
+                modifier = Modifier.testTag("connector-paste"),
+                onClick = {
+                    replaceTarget = null
+                    showPaste = !showPaste
+                },
+            ) { Text(stringResource(R.string.connector_paste)) }
+        }
         if (showPaste) {
             Text(stringResource(R.string.connector_paste_hint))
             OutlinedTextField(
@@ -100,82 +202,221 @@ fun ConnectorSection(service: ConnectorService) {
                 enabled = !action.busy && jsonDraft.isNotBlank(),
                 modifier = Modifier.testTag("connector-json-preview"),
                 onClick = {
-                    action.launch {
-                        preview = withContext(Dispatchers.IO) { service.previewJson(jsonDraft) }
+                    action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                        preview = null
+                        installed = null
+                        preview =
+                            withContext(Dispatchers.IO) {
+                                PluginImportReview.capture(service.previewJson(jsonDraft), service.list())
+                            }
                     }
                 },
             ) { Text(stringResource(R.string.skill_creator_preview)) }
         }
-        if (loadFailed || action.failed) {
-            Text(stringResource(R.string.connector_failed), color = MaterialTheme.colorScheme.error)
+        if (loadFailed) {
+            Text(
+                stringResource(R.string.plugin_settings_read_failed),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
-        preview?.let { bundle ->
-            Text("${bundle.name} · ${bundle.source}")
-            Text(bundle.contentHash, style = MaterialTheme.typography.bodySmall)
-            bundle.endpoints.forEach { Text("${it.name}: ${it.url}") }
-            bundle.skills.forEach { skill ->
-                var expanded by remember(bundle.contentHash, skill.directory) { mutableStateOf(false) }
-                OutlinedButton(onClick = { expanded = !expanded }) {
-                    Text("Skill: ${skill.directory} (${skill.files.size})")
+        if (action.failed) PluginImportError(importFailure)
+        if (service.cleanupPending) {
+            Text(stringResource(R.string.connector_cleanup_pending))
+            OutlinedButton(onClick = {
+                action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                    withContext(Dispatchers.IO) { service.cleanupRetired() }
+                    revision++
                 }
-                if (expanded) {
-                    skill.files.toSortedMap().forEach { (path, bytes) ->
-                        Text("$path · ${bytes.size} B", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(
-                        skill.files["SKILL.md"]
-                            ?.toString(Charsets.UTF_8)
-                            .orEmpty()
-                            .take(8192),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-            if (bundle.skills.isNotEmpty()) Text(stringResource(R.string.connector_skill_review))
-            bundle.diagnostics.forEach { Text(diagnosticText(it), style = MaterialTheme.typography.bodySmall) }
+            }, enabled = !action.busy) { Text(stringResource(R.string.connector_cleanup_retry)) }
+        }
+        preview?.let { review ->
+            PluginImportTargetPicker(review, action.busy) { preview = it }
+            PluginPackagePreview(review.bundle, review.update)
             OutlinedButton(
-                enabled = !action.busy && (bundle.endpoints.isNotEmpty() || bundle.skills.isNotEmpty()),
+                enabled =
+                    !action.busy && !review.needsChoice &&
+                        (review.bundle.endpoints.isNotEmpty() || review.bundle.skills.isNotEmpty()),
                 onClick = {
-                    action.launch {
-                        withContext(Dispatchers.IO) { service.install(bundle) }
+                    action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                        installed =
+                            withContext(Dispatchers.IO) {
+                                val job = coroutineContext[kotlinx.coroutines.Job]
+                                service.install(
+                                    review.bundle,
+                                    review.identity,
+                                    review.target?.revision,
+                                    cancelled = { job?.isActive == false },
+                                )
+                            }
+                        replaceTarget = null
                         preview = null
                         jsonDraft = ""
                         showPaste = false
                         revision++
+                        onInstalled()
                     }
                 },
                 modifier = Modifier.testTag("connector-install"),
-            ) { Text(stringResource(R.string.connector_install)) }
+            ) {
+                Text(
+                    stringResource(
+                        if (review.alreadyInstalled) {
+                            R.string.plugin_import_reuse
+                        } else {
+                            if (review.target != null) {
+                                R.string.plugin_import_update
+                            } else {
+                                R.string.connector_install
+                            }
+                        },
+                    ),
+                )
+            }
             OutlinedButton(
-                onClick = { preview = null },
+                onClick = {
+                    preview = null
+                    replaceTarget = null
+                },
                 enabled = !action.busy,
-            ) { Text(stringResource(R.string.common_cancel)) }
+            ) { Text(stringResource(SharedR.string.common_cancel)) }
         }
-        records.forEach { record ->
-            HorizontalDivider()
-            Text(record.name, style = MaterialTheme.typography.titleSmall)
-            Text("${record.source} · ${record.hash.take(12)}", style = MaterialTheme.typography.bodySmall)
-            record.diagnostics.forEach { Text(diagnosticText(it), style = MaterialTheme.typography.bodySmall) }
-            record.endpoints.forEach { endpoint -> EndpointRow(service, endpoint) }
-            record.skills.forEach { key ->
-                var enabled by remember(key, revision) { mutableStateOf(service.skillEnabled(key)) }
-                Row {
-                    Checkbox(checked = enabled, enabled = !action.busy, onCheckedChange = { value ->
-                        action.launch {
-                            withContext(Dispatchers.IO) { service.setSkillEnabled(key, value) }
-                            enabled = value
+        installed?.let { PluginImportResult(it, onUse, onConfigureImported) }
+        val localizedNames =
+            records.associate {
+                it.id to
+                    com.helix.app.plugin
+                        .pluginLabel(it.native?.pluginId ?: it.name)
+            }
+        val visible =
+            records.filter {
+                showInstalled && (onlyPluginId == null || it.id == onlyPluginId) &&
+                    com.helix.app.plugin
+                        .matchesPluginQuery(
+                            it,
+                            query,
+                            searchContents[it.id].orEmpty() + localizedNames[it.id].orEmpty(),
+                        )
+            }
+        LaunchedEffect(query, visible, loaded, loadFailed) {
+            onSearchResult?.invoke(visible.isNotEmpty().takeIf { loaded && !loadFailed })
+        }
+        if (showEmptyState && showInstalled && loaded) {
+            if (visible.isEmpty() && !loadFailed) {
+                Text(stringResource(if (query.isBlank()) R.string.plugins_empty else R.string.plugins_no_matches))
+            }
+        }
+        visible.forEach { record ->
+            androidx.compose.runtime.key(record.id) {
+                val usePlugin =
+                    onUse?.let { use ->
+                        { use(record.id) }
+                    }
+                com.helix.app.plugin.PluginManagementCard(
+                    record,
+                    service,
+                    com.helix.app.plugin.PluginManagementActions(
+                        usePlugin,
+                        onPluginSettings,
+                        { revision++ },
+                        onSystemPermissions,
+                        onConfigurationShown,
+                        revision,
+                    ),
+                    configurationRequested = configurePluginId == record.id,
+                    configuration = {
+                        record.endpoints.forEach { endpoint ->
+                            androidx.compose.runtime.key(record.enabled) {
+                                EndpointRow(service, endpoint) { revision++ }
+                            }
                         }
-                    })
-                    Text("Skill: ${key.name}")
+                    },
+                    details = {
+                        if (record.native == null) {
+                            OutlinedButton(enabled = !action.busy, onClick = {
+                                replaceTarget = record
+                                if (filePicker != null && importFiles != null) {
+                                    browsing = true
+                                } else {
+                                    picker.launch(
+                                        arrayOf("application/zip", "application/json", "application/octet-stream"),
+                                    )
+                                }
+                            }, modifier = Modifier.testTag("connector-update-${record.id}")) {
+                                Text(stringResource(R.string.connector_update_target, record.name))
+                            }
+                            var confirmRemoval by remember(record.id) { mutableStateOf(false) }
+                            OutlinedButton(
+                                enabled = !action.busy,
+                                onClick = { confirmRemoval = true },
+                                modifier = Modifier.testTag("plugin-remove-${record.id}"),
+                            ) { Text(stringResource(R.string.connector_remove)) }
+                            if (confirmRemoval) {
+                                androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { confirmRemoval = false },
+                                    title = { Text(stringResource(R.string.plugin_remove_title, record.name)) },
+                                    text = { Text(stringResource(R.string.connector_remove_note)) },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmRemoval = false
+                                            action.launch(
+                                                onFailure = { importFailure = PluginImportFailure.from(it) },
+                                            ) {
+                                                withContext(Dispatchers.IO) { service.remove(record) }
+                                                revision++
+                                            }
+                                        }, modifier = Modifier.testTag("plugin-remove-confirm-${record.id}")) {
+                                            Text(stringResource(R.string.connector_remove))
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { confirmRemoval = false }) {
+                                            Text(stringResource(SharedR.string.common_cancel))
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.plugin_contents_skills, record.skills.size))
+                    record.skills.forEach { key ->
+                        var enabled by remember(service, key) { mutableStateOf<Boolean?>(null) }
+                        var reading by remember(service, key) { mutableStateOf(true) }
+                        @Suppress("TooGenericExceptionCaught") // Read errors stay visible; cancellation propagates.
+                        LaunchedEffect(service, key, revision) {
+                            reading = true
+                            try {
+                                enabled = withContext(Dispatchers.IO) { service.skillEnabled(key) }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                importFailure = PluginImportFailure.from(error)
+                            } finally {
+                                reading = false
+                            }
+                        }
+                        Row {
+                            SettingsCheckbox(
+                                checked = enabled,
+                                enabled = !action.busy && !reading,
+                                modifier = Modifier.testTag("plugin-skill-enabled-${key.name}"),
+                                onCheckedChange = { value ->
+                                    action.launch(onFailure = { importFailure = PluginImportFailure.from(it) }) {
+                                        withContext(Dispatchers.IO) { service.setSkillEnabled(key, value) }
+                                        enabled = value
+                                    }
+                                },
+                            )
+                            var expanded by remember(key) { mutableStateOf(false) }
+                            Column {
+                                TextButton({ expanded = !expanded }) { Text("Skill: ${key.name}") }
+                                if (expanded) PluginSkillPreview(service, key)
+                            }
+                        }
+                    }
+                    record.endpoints.forEach { endpoint -> KnownEndpointTools(service, endpoint) }
                 }
             }
-            Text(stringResource(R.string.connector_remove_note), style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = !action.busy, onClick = {
-                action.launch {
-                    withContext(Dispatchers.IO) { service.remove(record) }
-                    revision++
-                }
-            }) { Text(stringResource(R.string.connector_remove)) }
         }
     }
 }
@@ -183,11 +424,12 @@ fun ConnectorSection(service: ConnectorService) {
 private enum class EndpointAuthMode { BEARER, OAUTH }
 
 @Composable
-// Independent UI event callbacks preserve cancellation.
-@Suppress("FunctionName", "LongMethod", "ThrowsCount", "CyclomaticComplexMethod")
-private fun EndpointRow(
-    service: ConnectorService,
+// UI boundary maps service failures to fixed, credential-free categories and preserves cancellation.
+@Suppress("FunctionName", "LongMethod", "ThrowsCount", "CyclomaticComplexMethod", "TooGenericExceptionCaught")
+internal fun EndpointRow(
+    service: PluginService,
     endpoint: InstalledEndpoint,
+    onChanged: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var authMode by remember(endpoint.id) {
@@ -202,23 +444,25 @@ private fun EndpointRow(
     var selection by remember(endpoint.id) { mutableStateOf(emptySet<String>()) }
     var active by remember(endpoint.id) { mutableStateOf(service.enabled(endpoint)) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failureMessage by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(endpoint.id) {
         service.oauthCoordinator?.events?.collect { result ->
-            if (result is McpOAuthResult.Success && result.serverId == endpoint.id) {
+            if (result is McpOAuthResult.Success && result.serverId == endpoint.id &&
+                authMode == EndpointAuthMode.OAUTH
+            ) {
                 hasOAuth = true
                 oauthError = null
                 busy = true
-                failed = false
+                failureMessage = null
                 snapshot = null
                 selection = emptySet()
                 try {
                     snapshot = withContext(Dispatchers.IO) { service.testOAuth(endpoint) }
                 } catch (cancel: CancellationException) {
                     throw cancel
-                } catch (_: Exception) {
-                    failed = true
+                } catch (error: Exception) {
+                    failureMessage = connectorConnectionFailureMessage(error, oauthAuthorized = true)
                 } finally {
                     active = service.enabled(endpoint)
                     busy = false
@@ -229,7 +473,7 @@ private fun EndpointRow(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.testTag("plugin-connection-${endpoint.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("${endpoint.endpoint.name}: ${endpoint.endpoint.url}")
         Text(stringResource(if (active) R.string.connector_active else R.string.connector_inactive))
 
@@ -237,16 +481,20 @@ private fun EndpointRow(
             OutlinedButton(
                 enabled = authMode != EndpointAuthMode.BEARER && !busy,
                 onClick = {
-                    service.cancelOAuth(endpoint)
-                    service.disable(endpoint)
                     authMode = EndpointAuthMode.BEARER
+                    failureMessage = null
+                    snapshot = null
+                    selection = emptySet()
+                    oauthError = null
                 },
+                modifier = Modifier.testTag("connector-auth-bearer-${endpoint.id}"),
             ) {
                 Text(stringResource(R.string.connector_auth_mode_bearer))
             }
             OutlinedButton(
                 enabled = authMode != EndpointAuthMode.OAUTH && !busy,
                 onClick = { authMode = EndpointAuthMode.OAUTH },
+                modifier = Modifier.testTag("connector-auth-oauth-${endpoint.id}"),
             ) {
                 Text(stringResource(R.string.connector_auth_mode_oauth))
             }
@@ -269,6 +517,7 @@ private fun EndpointRow(
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 label = { Text(bearerLabel) },
+                modifier = Modifier.testTag("connector-bearer-input-${endpoint.id}"),
             )
             if (isGitHub) {
                 Text(
@@ -279,7 +528,7 @@ private fun EndpointRow(
             OutlinedButton(enabled = !busy, onClick = {
                 scope.launch {
                     busy = true
-                    failed = false
+                    failureMessage = null
                     snapshot = null
                     selection = emptySet()
                     val credential = bearer
@@ -288,8 +537,8 @@ private fun EndpointRow(
                         snapshot = withContext(Dispatchers.IO) { service.test(endpoint, credential) }
                     } catch (cancel: CancellationException) {
                         throw cancel
-                    } catch (_: Exception) {
-                        failed = true
+                    } catch (error: Exception) {
+                        failureMessage = connectorConnectionFailureMessage(error, oauthAuthorized = false)
                     } finally {
                         active = service.enabled(endpoint)
                         busy = false
@@ -306,15 +555,15 @@ private fun EndpointRow(
                 onTestOAuth = {
                     scope.launch {
                         busy = true
-                        failed = false
+                        failureMessage = null
                         snapshot = null
                         selection = emptySet()
                         try {
                             snapshot = withContext(Dispatchers.IO) { service.testOAuth(endpoint) }
                         } catch (cancel: CancellationException) {
                             throw cancel
-                        } catch (_: Exception) {
-                            failed = true
+                        } catch (error: Exception) {
+                            failureMessage = connectorConnectionFailureMessage(error, oauthAuthorized = true)
                         } finally {
                             active = service.enabled(endpoint)
                             busy = false
@@ -329,33 +578,52 @@ private fun EndpointRow(
             Text(it, color = MaterialTheme.colorScheme.error)
         }
         snapshot?.let { result ->
-            result.metadata.tools.forEach { tool ->
-                Row {
-                    Checkbox(
-                        checked = tool.name in selection,
-                        enabled = !busy,
-                        onCheckedChange = { checked ->
-                            selection =
-                                if (checked) selection + tool.name else selection - tool.name
-                        },
-                    )
-                    Column {
-                        Text(tool.name)
-                        Text(tool.schemaHash.take(12), style = MaterialTheme.typography.bodySmall)
+            var toolsExpanded by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = {
+                selection =
+                    result.metadata.tools
+                        .map { it.name }
+                        .toSet()
+            }) { Text(stringResource(R.string.extensions_select_tools)) }
+            OutlinedButton(onClick = { toolsExpanded = !toolsExpanded }) {
+                Text(stringResource(R.string.extensions_tool_details))
+            }
+            if (toolsExpanded) {
+                result.metadata.tools.forEach { tool ->
+                    Row {
+                        Checkbox(
+                            checked = tool.name in selection,
+                            enabled = !busy,
+                            onCheckedChange = { checked ->
+                                selection =
+                                    if (checked) selection + tool.name else selection - tool.name
+                            },
+                        )
+                        Column {
+                            Text(tool.name)
+                            Text(tool.schemaHash.take(12), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
-            OutlinedButton(enabled = !busy && selection.isNotEmpty(), onClick = {
+            val canEnable = selection.isNotEmpty() || result.metadata.capabilities.resources
+            OutlinedButton(enabled = !busy && canEnable, onClick = {
                 scope.launch {
                     busy = true
                     try {
                         withContext(Dispatchers.IO) { service.enable(endpoint, result, selection) }
                         active = service.enabled(endpoint)
                         snapshot = null
+                        onChanged()
                     } catch (cancel: CancellationException) {
                         throw cancel
-                    } catch (_: Exception) {
-                        failed = true
+                    } catch (error: Exception) {
+                        failureMessage =
+                            connectorConnectionFailureMessage(
+                                error,
+                                oauthAuthorized =
+                                    authMode == EndpointAuthMode.OAUTH,
+                            )
                     } finally {
                         busy = false
                     }
@@ -369,16 +637,17 @@ private fun EndpointRow(
                         withContext(Dispatchers.IO) { service.disable(endpoint) }
                         active = false
                         snapshot = null
+                        onChanged()
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
-                        failed = true
+                        failureMessage = R.string.connector_connection_failed
                     }
                 }
             }) { Text(stringResource(R.string.connector_disable)) }
         }
-        if (failed) {
-            Text(stringResource(R.string.connector_connection_failed), color = MaterialTheme.colorScheme.error)
+        failureMessage?.let { message ->
+            Text(stringResource(message), color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -386,7 +655,7 @@ private fun EndpointRow(
 @Composable
 @Suppress("FunctionName", "LongMethod", "TooGenericExceptionCaught", "CyclomaticComplexMethod", "ThrowsCount")
 private fun OAuthAuthSection(
-    service: ConnectorService,
+    service: PluginService,
     endpoint: InstalledEndpoint,
     hasOAuth: Boolean,
     busy: Boolean,
@@ -405,18 +674,62 @@ private fun OAuthAuthSection(
         when {
             isSlack -> "channels:read,users:read,chat:write"
             isGitHub -> "repo,read:user"
+            endpoint.endpoint.url == "https://mcp.linear.app/mcp" -> "read"
             else -> ""
         }
     val defaultRedirect = service.oauthRedirectUri
-    var clientId by remember(endpoint.id) { mutableStateOf(defaultClientId) }
+    var clientId by remember(endpoint.id, endpoint.endpoint.url) { mutableStateOf(defaultClientId) }
     var scopeText by remember(endpoint.id) { mutableStateOf(defaultScope) }
     var redirectUri by remember(endpoint.id) { mutableStateOf(defaultRedirect) }
     var connecting by remember(endpoint.id) { mutableStateOf(false) }
+    var clientSetupBusy by remember(endpoint.id, endpoint.endpoint.url) { mutableStateOf(false) }
     var deviceCodeResp by remember(endpoint.id) {
         mutableStateOf<com.helix.extensions.mcp.oauth.McpDeviceCodeResponse?>(null)
     }
     var devicePolling by remember(endpoint.id) { mutableStateOf(false) }
     var pollingJob by remember(endpoint.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var preparationJob by remember(endpoint.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val cancelFailure = stringResource(R.string.connector_connection_failed)
+
+    fun cancelAuthorization() {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { service.cancelOAuth(endpoint) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                onError(cancelFailure)
+            }
+        }
+    }
+
+    var advanced by remember(endpoint.id, endpoint.endpoint.url) { mutableStateOf(false) }
+    var connectRequest by remember(endpoint.id, endpoint.endpoint.url) { mutableStateOf(0) }
+
+    fun connect(id: String) {
+        connectRequest = 0
+        connecting = true
+        preparationJob =
+            scope.launch {
+                onError(null)
+                try {
+                    val prepared =
+                        withContext(Dispatchers.IO) {
+                            service.prepareOAuth(endpoint, id, scopeText, redirectUri)
+                        }
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, prepared.authUri.toUri()).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (e: Exception) {
+                    connecting = false
+                    onError(e.message)
+                }
+            }
+    }
 
     val revokedMessage = stringResource(R.string.connector_oauth_revoked)
     val localClearMessage = stringResource(R.string.connector_oauth_local_cleared)
@@ -461,7 +774,7 @@ private fun OAuthAuthSection(
             resp = deviceCodeResp!!,
             devicePolling = devicePolling,
             onCancel = {
-                service.cancelOAuth(endpoint)
+                cancelAuthorization()
                 pollingJob?.cancel()
                 pollingJob = null
                 devicePolling = false
@@ -469,91 +782,107 @@ private fun OAuthAuthSection(
             },
         )
     } else {
-        OutlinedTextField(
-            value = clientId,
-            onValueChange = { clientId = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.connector_oauth_client_id)) },
-        )
-        OutlinedTextField(
-            value = scopeText,
-            onValueChange = { scopeText = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.connector_oauth_scope)) },
-        )
-        if (!isGitHub) {
+        OAuthAdvancedOptions(
+            enabled = !busy && !connecting && !devicePolling && !clientSetupBusy,
+            expanded = advanced,
+            onExpanded = { advanced = it },
+        ) {
             OutlinedTextField(
-                value = redirectUri,
-                onValueChange = { redirectUri = it },
+                value = clientId,
+                onValueChange = {
+                    connectRequest = 0
+                    clientId = it
+                },
+                enabled = !busy && !connecting && !devicePolling && !clientSetupBusy,
                 singleLine = true,
-                label = { Text(stringResource(R.string.connector_oauth_redirect)) },
+                label = { Text(stringResource(R.string.connector_oauth_client_id)) },
+            )
+            OutlinedTextField(
+                value = scopeText,
+                onValueChange = {
+                    connectRequest = 0
+                    scopeText = it
+                },
+                enabled = !busy && !connecting && !devicePolling && !clientSetupBusy,
+                singleLine = true,
+                label = { Text(stringResource(R.string.connector_oauth_scope)) },
+            )
+            if (!isGitHub) {
+                OutlinedTextField(
+                    value = redirectUri,
+                    onValueChange = {
+                        connectRequest = 0
+                        redirectUri = it
+                    },
+                    enabled = !busy && !connecting && !devicePolling && !clientSetupBusy,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.connector_oauth_redirect)) },
+                )
+            }
+        }
+        androidx.compose.runtime.key(endpoint.id, endpoint.endpoint.url, redirectUri) {
+            OAuthClientSetupSection(
+                service.clientSetup,
+                endpoint,
+                redirectUri,
+                busy || connecting || devicePolling,
+                onClientId = {
+                    clientId = it
+                    if (it.isBlank()) connectRequest = 0
+                },
+                onError = onError,
+                connection = OAuthSetupConnection(connectRequest, advanced, { clientSetupBusy = it }) { connect(it) },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (isGitHub) {
                 OutlinedButton(
-                    enabled = !busy && !devicePolling && clientId.isNotBlank(),
+                    enabled = !busy && !connecting && !devicePolling && !clientSetupBusy && clientId.isNotBlank(),
                     onClick = {
-                        scope.launch {
-                            onError(null)
-                            devicePolling = true
-                            try {
-                                val resp =
-                                    withContext(Dispatchers.IO) {
-                                        service.requestDeviceCode(endpoint, clientId, scopeText)
-                                    }
-                                deviceCodeResp = resp
-                                pollingJob =
-                                    scope.launch {
-                                        pollDeviceTokenUntilFinished(
-                                            service = service,
-                                            endpoint = endpoint,
-                                            resp = resp,
-                                            onSuccess = {
-                                                deviceCodeResp = null
-                                                devicePolling = false
-                                            },
-                                            onError = {
-                                                onError(it)
-                                                devicePolling = false
-                                            },
-                                        )
-                                    }
-                            } catch (cancel: CancellationException) {
-                                throw cancel
-                            } catch (e: Exception) {
-                                devicePolling = false
-                                onError(e.message)
+                        devicePolling = true
+                        preparationJob =
+                            scope.launch {
+                                onError(null)
+                                try {
+                                    val resp =
+                                        withContext(Dispatchers.IO) {
+                                            service.requestDeviceCode(endpoint, clientId, scopeText)
+                                        }
+                                    deviceCodeResp = resp
+                                    pollingJob =
+                                        scope.launch {
+                                            pollDeviceTokenUntilFinished(
+                                                service = service,
+                                                endpoint = endpoint,
+                                                resp = resp,
+                                                onSuccess = {
+                                                    deviceCodeResp = null
+                                                    devicePolling = false
+                                                },
+                                                onError = {
+                                                    onError(it)
+                                                    devicePolling = false
+                                                },
+                                            )
+                                        }
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (e: Exception) {
+                                    devicePolling = false
+                                    onError(e.message)
+                                }
                             }
-                        }
                     },
                 ) {
                     Text(stringResource(R.string.connector_device_flow))
                 }
             }
             OutlinedButton(
-                enabled = !busy && clientId.isNotBlank() && (isGitHub || redirectUri.isNotBlank()),
+                enabled =
+                    !busy && !connecting && !devicePolling && !clientSetupBusy &&
+                        (isGitHub || redirectUri.isNotBlank()),
                 onClick = {
-                    scope.launch {
-                        connecting = true
-                        onError(null)
-                        try {
-                            val prepared =
-                                withContext(Dispatchers.IO) {
-                                    service.prepareOAuth(endpoint, clientId, scopeText, redirectUri)
-                                }
-                            val intent =
-                                Intent(Intent.ACTION_VIEW, prepared.authUri.toUri()).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                            context.startActivity(intent)
-                        } catch (cancel: CancellationException) {
-                            throw cancel
-                        } catch (e: Exception) {
-                            connecting = false
-                            onError(e.message)
-                        }
-                    }
+                    if (clientId.isBlank()) connectRequest++ else connect(clientId)
                 },
             ) {
                 Text(
@@ -567,35 +896,21 @@ private fun OAuthAuthSection(
                 )
             }
         }
-        if (connecting) {
+        if (connecting || devicePolling) {
             OutlinedButton(onClick = {
-                service.cancelOAuth(endpoint)
+                cancelAuthorization()
+                preparationJob?.cancel()
+                preparationJob = null
+                devicePolling = false
                 connecting = false
-            }) { Text(stringResource(R.string.common_cancel)) }
+                connectRequest = 0
+            }) { Text(stringResource(SharedR.string.common_cancel)) }
             Text(
                 stringResource(R.string.connector_oauth_connecting),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     }
-}
-
-@Composable
-private fun diagnosticText(code: String): String {
-    val resource =
-        when {
-            code.startsWith("SKILL_METADATA_") -> R.string.connector_diag_metadata
-            code.startsWith("SKILL_REQUIRES_") -> R.string.connector_diag_dependency
-            code.startsWith("QWENWORK_") -> R.string.connector_diag_snapshot
-            code.startsWith("UNRECOGNIZED_MCP_") -> R.string.connector_diag_config
-            code.startsWith("AUTH_") -> R.string.connector_diag_auth
-            code.startsWith("STDIO_") -> R.string.connector_diag_stdio
-            code.startsWith("HOST_APP_") -> R.string.connector_diag_host
-            code.startsWith("ENDPOINT_") -> R.string.connector_diag_endpoint
-            code.startsWith("TOML_") -> R.string.connector_diag_toml
-            else -> R.string.connector_diag_unsupported
-        }
-    return stringResource(resource, code)
 }
 
 @Composable
@@ -631,7 +946,7 @@ private fun GitHubDeviceCodeCard(
                 Text(stringResource(R.string.connector_device_open))
             }
             OutlinedButton(onClick = onCancel) {
-                Text(stringResource(R.string.common_cancel))
+                Text(stringResource(SharedR.string.common_cancel))
             }
         }
         if (devicePolling) {
@@ -642,7 +957,7 @@ private fun GitHubDeviceCodeCard(
 
 @Suppress("TooGenericExceptionCaught")
 private suspend fun pollDeviceTokenUntilFinished(
-    service: ConnectorService,
+    service: PluginService,
     endpoint: InstalledEndpoint,
     resp: com.helix.extensions.mcp.oauth.McpDeviceCodeResponse,
     onSuccess: suspend () -> Unit,
@@ -686,4 +1001,50 @@ private suspend fun pollDeviceTokenUntilFinished(
         }
     }
     if (!finished) onError("OAUTH_DEVICE_EXPIRED")
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun PluginSkillPreview(
+    service: PluginService,
+    key: com.helix.extensions.skills.SkillKey,
+) {
+    var content by remember(key) { mutableStateOf<String?>(null) }
+    var failed by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(service, key) {
+        try {
+            content = withContext(Dispatchers.IO) { service.inspectSkill(key) }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: RuntimeException) {
+            failed = true
+        }
+    }
+    if (failed) Text(stringResource(R.string.connector_failed))
+    content?.let { Text(it) }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun KnownEndpointTools(
+    service: PluginService,
+    endpoint: InstalledEndpoint,
+) {
+    var names by remember(endpoint.id) { mutableStateOf<List<String>?>(null) }
+    var failed by remember(endpoint.id) { mutableStateOf(false) }
+    LaunchedEffect(service, endpoint.id) {
+        try {
+            names = withContext(Dispatchers.IO) { service.knownToolNames(endpoint) }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: RuntimeException) {
+            failed = true
+        }
+    }
+    if (failed) Text(stringResource(R.string.connector_failed))
+    names?.let { tools ->
+        Text(stringResource(R.string.plugin_contents_tools, tools.size))
+        if (tools.isEmpty()) Text(stringResource(R.string.connector_session_setup))
+        tools.forEach { Text(it) }
+    }
 }

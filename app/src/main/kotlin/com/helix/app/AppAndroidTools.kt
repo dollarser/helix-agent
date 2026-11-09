@@ -9,27 +9,26 @@ import com.helix.tools.android.HttpFetchBridgeImpl
 import com.helix.tools.android.HttpFetchTools
 import com.helix.tools.android.NotificationsBridgeImpl
 import com.helix.tools.android.NotificationsCalendarTools
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 
 internal object AppAndroidTools {
     fun register(
         context: Context,
         toolRegistry: ToolRegistry,
-        toolImplementations: ToolImplementationRegistry,
         egressPolicy: EgressPolicyProvider,
+        storage: com.helix.core.storage.HelixStorage,
     ) {
-        // HXA-064: the android.open_uri / clipboard.read / clipboard.write / android.share tools.
+        com.helix.app.tool.DevicePageTool
+            .register(toolRegistry)
+        // HXA-064+: Android URI/settings + clipboard/share tools.
         // The production port (AndroidSystemBridgeImpl) is Context-backed: it builds the real
         // Intent / ClipboardManager calls and gates clipboard read/write on visible-foreground.
-        // All four are L2 EXTERNAL_ACTION, so the L2 approval card previews the FULL arguments
-        // (e.g. the share text) before the user approves — that IS "分享输入先预览" (doc 02 §5.4).
+        // External actions use the ordinary dispatcher/policy path; opening Settings never toggles it itself.
         AndroidSystemTools.registerAll(
             toolRegistry,
-            toolImplementations,
             AndroidSystemBridgeImpl(context),
         )
-        // HXA-065: the notifications.query / calendar.prepare_event / calendar.commit_event tools.
+        // HXA-065: the device.notifications_query / device.prepare_calendar_event / device.create_calendar_event tools.
         // The production ports are Context-backed: NotificationsBridgeImpl reads the live snapshot
         // held by the (manifest-declared) NotificationListenerService and gates the whole query on the
         // user enabling "Notification access"; CalendarBridgeImpl holds in-memory drafts (prepare
@@ -38,9 +37,31 @@ internal object AppAndroidTools {
         // permission is off (doc 09 §11 / overview.md §11).
         NotificationsCalendarTools.registerAll(
             toolRegistry,
-            toolImplementations,
             NotificationsBridgeImpl(context),
             CalendarBridgeImpl(context),
+        )
+        com.helix.app.knowledge.KnowledgeReadTools.register(
+            toolRegistry,
+            com.helix.app.knowledge.KnowledgeToolBackend(
+                storage.sessionHistory,
+                storage.sessionInputs::get,
+                (context.applicationContext as HelixApplication).knowledge.agentAccess,
+            ),
+        )
+        val reminders = (context.applicationContext as HelixApplication).reminders
+        com.helix.app.reminder.DeviceReminderTools.register(
+            toolRegistry,
+            object : com.helix.app.reminder.DeviceReminderTools.Backend {
+                override suspend fun list() = reminders.list()
+
+                override suspend fun save(reminder: com.helix.core.storage.reminder.LocalReminder) =
+                    requireNotNull(reminders.get(reminders.save(reminder)))
+
+                override suspend fun cancel(
+                    id: String,
+                    revision: Long,
+                ) = reminders.cancelRevision(id, revision)
+            },
         )
         // HXA-066: the http.fetch tool — a bounded GET/HEAD over the raw-socket transport
         // (HttpFetchBridgeImpl) that enforces the connection-time SSRF / URL-Policy: it resolves
@@ -52,10 +73,11 @@ internal object AppAndroidTools {
         // at every connection/redirect; Advanced alone never creates one.
         HttpFetchTools.registerAll(
             toolRegistry,
-            toolImplementations,
             HttpFetchBridgeImpl(
                 egressPolicy,
             ),
         )
+        com.helix.tools.android.WebFetchTool
+            .register(toolRegistry, egressPolicy)
     }
 }

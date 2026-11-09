@@ -7,6 +7,7 @@ import com.helix.provider.api.StreamDecoder
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,6 +62,8 @@ import kotlinx.serialization.json.longOrNull
  */
 @Suppress("TooManyFunctions", "ReturnCount")
 public class ChatCompletionsStreamDecoder : StreamDecoder {
+    public override var protocolEnded: Boolean = false
+        private set
     private val reader = ChatSseReader()
 
     // Known, recorded trade-off (M3 closeout review): the vendor CHUNK parser is lenient
@@ -81,16 +84,16 @@ public class ChatCompletionsStreamDecoder : StreamDecoder {
     private var failureDetail: String? = null
 
     /** Diagnostic detail of the protocol failure (exception class / vendor field, no payload). */
-    public val failure: String?
+    public override val failure: String?
         get() = failureDetail
 
     /** Feed one raw HTTP body chunk; returns the internal events it produced. */
     public override fun feed(chunk: ByteArray): List<ModelEvent> {
-        if (protocolFailed) return emptyList()
+        if (protocolFailed || protocolEnded) return emptyList()
         val out = ArrayList<ModelEvent>()
         for (payload in reader.feed(chunk)) {
             handle(payload, out)
-            if (protocolFailed) break
+            if (protocolFailed || protocolEnded) break
         }
         if (reader.isFailed && !protocolFailed) failProtocol(out, "sse: ${reader.failure}")
         return out
@@ -111,6 +114,7 @@ public class ChatCompletionsStreamDecoder : StreamDecoder {
             // any finish chunk — possibly after a bare [DONE]. Connection-level
             // failure: a retry may succeed.
             protocolFailed = true
+            failureDetail = "missing terminal"
             out += ModelEvent.Error(ModelErrorCode.PROTOCOL, retryable = true)
         }
         return out
@@ -120,7 +124,11 @@ public class ChatCompletionsStreamDecoder : StreamDecoder {
         payload: String,
         out: MutableList<ModelEvent>,
     ) {
-        if (payload == DONE_TOKEN) return // vendor stream terminator, not an event
+        if (protocolEnded) return
+        if (payload == DONE_TOKEN) {
+            protocolEnded = true
+            return // finish() still rejects a bare DONE with no terminal event.
+        }
         if (protocolFailed) return
         try {
             mapPayload(payload, out)
@@ -346,14 +354,20 @@ public class ChatCompletionsStreamDecoder : StreamDecoder {
         startedIds.clear()
     }
 
+    private fun usageCount(element: JsonElement?): Long? {
+        val value = element as? JsonPrimitive ?: return null
+        return value.longOrNull?.takeIf { !value.isString && it >= 0 }
+    }
+
     private fun handleUsage(
         chunk: JsonObject,
         out: MutableList<ModelEvent>,
     ) {
         val usage = chunk["usage"] as? JsonObject ?: return
-        val input = (usage["prompt_tokens"] as? JsonPrimitive)?.longOrNull
-        val output = (usage["completion_tokens"] as? JsonPrimitive)?.longOrNull
-        out += ModelEvent.Usage(input, output)
+        val input = usageCount(usage["prompt_tokens"])
+        val output = usageCount(usage["completion_tokens"])
+        val cached = usageCount((usage["prompt_tokens_details"] as? JsonObject)?.get("cached_tokens"))
+        out += ModelEvent.Usage(input, output, cachedInputTokens = cached)
     }
 
     private fun failProtocol(

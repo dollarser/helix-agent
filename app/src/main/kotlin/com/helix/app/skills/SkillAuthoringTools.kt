@@ -1,7 +1,6 @@
 package com.helix.app.skills
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,7 +9,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
@@ -25,18 +23,18 @@ import kotlin.time.Duration.Companion.seconds
 internal object SkillAuthoringTools {
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         service: SkillAuthoringService,
     ) {
         val descriptor =
             ToolDescriptor(
                 name = ToolName("skills.preview"),
                 version = ToolVersion(1),
-                description = "Validate a Workspace Skill directory or ZIP and return its hash and file manifest.",
+                description =
+                    "Validate an authored or imported Workspace Skill directory/ZIP. " +
+                        "Return its hash and file manifest for skills.install; does not install or enable.",
                 inputSchema = Json.parseToJsonElement(INPUT).jsonObject,
                 outputSchema = Json.parseToJsonElement(OUTPUT).jsonObject,
                 operationClass = ToolOperationClass.READ_ONLY,
-                baseRisk = RiskLevel.L1,
                 timeout = 30.seconds,
                 maxOutputBytes = 256L * 1024,
                 requiredCapabilities = emptySet(),
@@ -44,8 +42,8 @@ internal object SkillAuthoringTools {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        registry.register(descriptor)
-        implementations.register(
+
+        registry.register(
             descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult =
@@ -80,6 +78,19 @@ internal object SkillAuthoringTools {
                         )
                     } catch (failure: com.helix.extensions.skills.InvalidSkillException) {
                         ToolExecutorResult.Failed("SKILL_PREVIEW_FAILED: ${failure.message.orEmpty().take(512)}")
+                    } catch (failure: com.helix.extensions.skills.InvalidSkillImportException) {
+                        if (call.cancel.isCancelled()) {
+                            ToolExecutorResult.Cancelled
+                        } else {
+                            val validation = failure.cause as? com.helix.extensions.skills.InvalidSkillException
+                            ToolExecutorResult.Failed(
+                                "SKILL_PREVIEW_FAILED: " +
+                                    (
+                                        validation?.message?.take(512)
+                                            ?: "check source path, archive layout and byte limits"
+                                    ),
+                            )
+                        }
                     } catch (_: Exception) {
                         if (call.cancel.isCancelled()) {
                             ToolExecutorResult.Cancelled

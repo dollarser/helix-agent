@@ -1,7 +1,6 @@
 package com.helix.tools.files
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -16,7 +15,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -30,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 object FilesDeleteTool {
     const val NAME: String = "files.delete"
 
-    const val VERSION: Int = 2
+    const val VERSION: Int = 1
 
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
@@ -42,7 +40,6 @@ object FilesDeleteTool {
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
@@ -140,6 +137,11 @@ object FilesDeleteTool {
                     ToolExecutorResult.Failed("path rejected: ${e.message}")
                 } catch (e: ScopeNotAvailable) {
                     ToolExecutorResult.Failed("scope not available: ${e.message}")
+                } catch (e: com.helix.core.workspace.WorkspaceMutationUncertain) {
+                    ToolExecutorResult.Failed(
+                        "Deletion requires review; a verified private backup is retained",
+                        requiresReview = true,
+                    )
                 } catch (e: IOException) {
                     ToolExecutorResult.Failed("workspace I/O failure; the file was not moved to trash")
                 }
@@ -148,11 +150,10 @@ object FilesDeleteTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         store: WorkspaceArtifactStore,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(store))
+
+        registry.register(d, executor(store))
     }
 }

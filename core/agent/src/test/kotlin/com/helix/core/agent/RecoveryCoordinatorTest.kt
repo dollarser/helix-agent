@@ -1,15 +1,13 @@
 package com.helix.core.agent
 
-import com.helix.core.model.ErrorCode
 import com.helix.core.model.GoalId
 import com.helix.core.model.GoalState
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
 import com.helix.core.model.TurnId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.helix.core.model.TurnState as Phase
@@ -40,11 +38,6 @@ class RecoveryCoordinatorTest {
 
     private fun toolId(name: String) = ToolCallId(name)
 
-    private fun pending(
-        id: ToolCallId,
-        state: ToolCallState,
-    ): PendingToolCall = PendingToolCall(id, ToolName("write"), ToolVersion(1), false, null, state)
-
     // ---------------------------------------------------------------- turn decisions
 
     @Test
@@ -56,10 +49,8 @@ class RecoveryCoordinatorTest {
 
     @Test
     fun `the plan never parks calls under a terminal turn`() {
-        // A PENDING row under a CANCELLED turn is a stale artifact (older versions persisted
-        // queued calls without giving them a terminal state): parking it would fabricate an
-        // "uncertain side effect" that does not exist. The same row under an INTERRUPTED turn
-        // is genuinely in flight and is still parked.
+        // PENDING rows under any terminal parent (including INTERRUPTED) are repaired by the
+        // app/storage terminal-child reconciliation pass, not by the active-turn recovery plan.
         val turns =
             listOf(
                 persistedTurn(turn(1), Phase.CANCELLED, "c1" to ToolCallState.PENDING),
@@ -67,7 +58,8 @@ class RecoveryCoordinatorTest {
             )
         val plan = RecoveryCoordinator.plan(turns, emptyList())
         assertTrue(plan.interruptedTurns.isEmpty())
-        assertEquals(listOf(ToolCallParking(turn(2), toolId("c2"))), plan.parkedToolCalls)
+        assertTrue(plan.cancelledToolCalls.isEmpty())
+        assertTrue(plan.parkedToolCalls.isEmpty())
     }
 
     @Test
@@ -82,7 +74,7 @@ class RecoveryCoordinatorTest {
     @Test
     fun `a waiting model turn parks without an uncertain call`() {
         assertEquals(
-            TurnRecovery.Interrupt(turn(1), null),
+            TurnRecovery.Interrupt(turn(1), emptyList()),
             RecoveryCoordinator.recoveryForTurn(persistedTurn(turn(1), Phase.WAITING_MODEL)),
         )
     }
@@ -98,7 +90,7 @@ class RecoveryCoordinatorTest {
                     "c2" to ToolCallState.PENDING,
                 ),
             )
-        assertEquals(TurnRecovery.Interrupt(turn(1), toolId("c1")), decision)
+        assertEquals(TurnRecovery.Interrupt(turn(1), listOf(toolId("c1"))), decision)
     }
 
     @Test
@@ -107,16 +99,16 @@ class RecoveryCoordinatorTest {
             RecoveryCoordinator.recoveryForTurn(
                 persistedTurn(turn(1), Phase.CANCELLING, "c1" to ToolCallState.RUNNING),
             )
-        assertEquals(TurnRecovery.Interrupt(turn(1), toolId("c1")), decision)
+        assertEquals(TurnRecovery.Interrupt(turn(1), listOf(toolId("c1"))), decision)
     }
 
     @Test
     fun `a call still awaiting approval never executed and is not uncertain`() {
         val decision =
             RecoveryCoordinator.recoveryForTurn(
-                persistedTurn(turn(1), Phase.WAITING_APPROVAL, "c1" to ToolCallState.AWAITING_APPROVAL),
+                persistedTurn(turn(1), Phase.RUNNING_TOOL, "c1" to ToolCallState.AWAITING_APPROVAL),
             )
-        assertEquals(TurnRecovery.Interrupt(turn(1), null), decision)
+        assertEquals(TurnRecovery.Interrupt(turn(1), emptyList()), decision)
     }
 
     @Test
@@ -128,26 +120,38 @@ class RecoveryCoordinatorTest {
                 "c1" to ToolCallState.COMPLETED,
                 "c2" to ToolCallState.PENDING,
             )
-        assertEquals(TurnRecovery.Interrupt(turn(1), null), RecoveryCoordinator.recoveryForTurn(turnState))
+        assertEquals(TurnRecovery.Interrupt(turn(1), emptyList()), RecoveryCoordinator.recoveryForTurn(turnState))
         val plan = RecoveryCoordinator.plan(listOf(turnState), emptyList())
-        assertEquals(listOf(ToolCallParking(turn(1), toolId("c2"))), plan.parkedToolCalls)
+        assertEquals(listOf(ToolCallParking(turn(1), toolId("c2"))), plan.cancelledToolCalls)
+        assertTrue(plan.parkedToolCalls.isEmpty())
     }
 
     @Test
-    fun `two running calls are a corrupt input`() {
-        assertThrows<IllegalArgumentException>("serial execution allows one RUNNING call") {
+    fun `multiple running calls are all uncertain in a parallel batch`() {
+        val persisted =
             persistedTurn(
                 turn(1),
                 Phase.RUNNING_TOOL,
                 "c1" to ToolCallState.RUNNING,
                 "c2" to ToolCallState.RUNNING,
             )
-        }
+        assertEquals(
+            TurnRecovery.Interrupt(turn(1), listOf(toolId("c1"), toolId("c2"))),
+            RecoveryCoordinator.recoveryForTurn(persisted),
+        )
+        val plan = RecoveryCoordinator.plan(listOf(persisted), emptyList())
+        assertEquals(
+            listOf(
+                ToolCallParking(turn(1), toolId("c1")),
+                ToolCallParking(turn(1), toolId("c2")),
+            ),
+            plan.parkedToolCalls,
+        )
     }
 
     @Test
     fun `duplicate tool call ids are a corrupt input`() {
-        assertThrows<IllegalArgumentException>("unique call ids") {
+        assertThrows(IllegalArgumentException::class.java) {
             persistedTurn(
                 turn(1),
                 Phase.WAITING_MODEL,
@@ -160,11 +164,14 @@ class RecoveryCoordinatorTest {
     // ---------------------------------------------------------------- tool call decisions
 
     @Test
-    fun `only in-flight calls are parked`() {
-        assertEquals(
-            ToolCallRecovery.ParkInterrupted,
-            RecoveryCoordinator.recoveryForToolCall(persistedCall("c1", ToolCallState.PENDING)),
-        )
+    fun `not-started calls are cancelled and only execution-started calls are parked`() {
+        for (state in listOf(ToolCallState.PENDING, ToolCallState.AWAITING_APPROVAL)) {
+            assertEquals(
+                state.name,
+                ToolCallRecovery.CancelNotStarted,
+                RecoveryCoordinator.recoveryForToolCall(persistedCall("c1", state)),
+            )
+        }
         assertEquals(
             ToolCallRecovery.ParkInterrupted,
             RecoveryCoordinator.recoveryForToolCall(persistedCall("c1", ToolCallState.RUNNING)),
@@ -175,7 +182,6 @@ class RecoveryCoordinatorTest {
     fun `durable call states are kept`() {
         val durable =
             listOf(
-                ToolCallState.AWAITING_APPROVAL,
                 ToolCallState.NEEDS_REVIEW,
                 ToolCallState.INTERRUPTED,
                 ToolCallState.COMPLETED,
@@ -231,18 +237,13 @@ class RecoveryCoordinatorTest {
         val plan = RecoveryCoordinator.plan(turns, goals)
         assertEquals(
             listOf(
-                TurnRecovery.Interrupt(turn(1), toolId("a")),
-                TurnRecovery.Interrupt(turn(2), null),
+                TurnRecovery.Interrupt(turn(1), listOf(toolId("a"))),
+                TurnRecovery.Interrupt(turn(2), emptyList()),
             ),
             plan.interruptedTurns,
         )
-        assertEquals(
-            listOf(
-                ToolCallParking(turn(1), toolId("a")),
-                ToolCallParking(turn(1), toolId("b")),
-            ),
-            plan.parkedToolCalls,
-        )
+        assertEquals(listOf(ToolCallParking(turn(1), toolId("b"))), plan.cancelledToolCalls)
+        assertEquals(listOf(ToolCallParking(turn(1), toolId("a"))), plan.parkedToolCalls)
         assertEquals(listOf(GoalRecovery.Park(GoalId("goal-b"))), plan.parkedGoals)
         assertFalse(plan.isEmpty)
     }
@@ -255,14 +256,6 @@ class RecoveryCoordinatorTest {
     // ---------------------------------------------------------------- gates
 
     @Test
-    fun `the resume gate requires interrupted phase and a resolved uncertain call`() {
-        assertTrue(RecoveryCoordinator.canResumeTurn(Phase.INTERRUPTED, hasUncertainToolCall = false))
-        assertFalse(RecoveryCoordinator.canResumeTurn(Phase.INTERRUPTED, hasUncertainToolCall = true))
-        assertFalse(RecoveryCoordinator.canResumeTurn(Phase.RUNNING_TOOL, hasUncertainToolCall = false))
-        assertFalse(RecoveryCoordinator.canResumeTurn(Phase.COMPLETED, hasUncertainToolCall = false))
-    }
-
-    @Test
     fun `the wake gate only accepts parked or ready goals`() {
         assertTrue(RecoveryCoordinator.wakeAllowed(GoalState.READY))
         assertTrue(RecoveryCoordinator.wakeAllowed(GoalState.PAUSED))
@@ -272,99 +265,6 @@ class RecoveryCoordinatorTest {
         assertFalse(RecoveryCoordinator.wakeAllowed(GoalState.COMPLETED))
         assertFalse(RecoveryCoordinator.wakeAllowed(GoalState.FAILED))
         assertFalse(RecoveryCoordinator.wakeAllowed(GoalState.CANCELLED))
-    }
-
-    // ---------------------------------------------------------------- cross-check with the reducers
-
-    @Test
-    fun `the coordinator agrees with the turn reducer across process death`() {
-        // Dying in RUNNING_TOOL: the reducer marks the executing call uncertain, and so does
-        // the coordinator from the persisted rows.
-        val preDeath =
-            TurnState(
-                sessionId = Fixtures.session,
-                turnId = Fixtures.turn,
-                correlationId = Fixtures.correlation,
-                phase = Phase.RUNNING_TOOL,
-                budgets = Fixtures.budgets(),
-                pendingCalls =
-                    listOf(
-                        pending(toolId("c1"), ToolCallState.RUNNING),
-                        pending(toolId("c2"), ToolCallState.PENDING),
-                    ),
-            )
-        val reduced = TurnReducer.afterProcessDeath(preDeath)
-        val persisted =
-            persistedTurn(
-                Fixtures.turn,
-                Phase.RUNNING_TOOL,
-                "c1" to ToolCallState.RUNNING,
-                "c2" to ToolCallState.PENDING,
-            )
-        assertEquals(Phase.INTERRUPTED, reduced.phase)
-        assertEquals(
-            TurnRecovery.Interrupt(Fixtures.turn, reduced.uncertainToolCallId),
-            RecoveryCoordinator.recoveryForTurn(persisted),
-        )
-
-        // Dying in WAITING_APPROVAL: the call never executed; both layers see no uncertainty.
-        val awaiting =
-            TurnState(
-                sessionId = Fixtures.session,
-                turnId = Fixtures.turn,
-                correlationId = Fixtures.correlation,
-                phase = Phase.WAITING_APPROVAL,
-                budgets = Fixtures.budgets(),
-                pendingCalls = listOf(pending(toolId("c1"), ToolCallState.AWAITING_APPROVAL)),
-            )
-        val reducedAwaiting = TurnReducer.afterProcessDeath(awaiting)
-        val persistedAwaiting =
-            persistedTurn(Fixtures.turn, Phase.WAITING_APPROVAL, "c1" to ToolCallState.AWAITING_APPROVAL)
-        assertEquals(null, reducedAwaiting.uncertainToolCallId)
-        assertEquals(
-            TurnRecovery.Interrupt(Fixtures.turn, reducedAwaiting.uncertainToolCallId),
-            RecoveryCoordinator.recoveryForTurn(persistedAwaiting),
-        )
-    }
-
-    @Test
-    fun `resuming never replays a call and gates on the uncertain one`() {
-        // The coordinator recovered a turn whose executing call c1 is uncertain; c2 was queued
-        // and never executed. The runtime state reconstructed from the persisted facts must
-        // not be resumable until c1 is resolved.
-        val recovered =
-            TurnState(
-                sessionId = Fixtures.session,
-                turnId = Fixtures.turn,
-                correlationId = Fixtures.correlation,
-                phase = Phase.INTERRUPTED,
-                budgets = Fixtures.budgets(),
-                pendingCalls = listOf(pending(toolId("c2"), ToolCallState.PENDING)),
-                uncertainToolCallId = toolId("c1"),
-            )
-        assertFalse(RecoveryCoordinator.canResumeTurn(recovered.phase, hasUncertainToolCall = true))
-
-        val ignored = TurnReducer.reduce(recovered, TurnEvent.Lifecycle.TurnResumed)
-        assertTrue(ignored.ignored)
-
-        val resolved =
-            TurnReducer.reduce(recovered, TurnEvent.Lifecycle.UncertainToolCallResolved(ToolOutcome.TimedOut))
-        assertFalse(resolved.ignored)
-        assertEquals(null, resolved.state.uncertainToolCallId)
-
-        // Now the user resumes: the turn rebuilds context, c2 is recorded as failed-interrupted
-        // (never re-executed), and the only effect is context building — no tool or model work.
-        val resumed = TurnReducer.reduce(resolved.state, TurnEvent.Lifecycle.TurnResumed)
-        assertFalse(resumed.ignored)
-        assertEquals(Phase.BUILDING_CONTEXT, resumed.state.phase)
-        // c1 (the resolved uncertain call, outcome TimedOut from the review above) plus c2.
-        assertEquals(2, resumed.state.recordedOutcomes.size)
-        val c1Outcome = resumed.state.recordedOutcomes.single { it.toolCallId == toolId("c1") }
-        assertEquals(ToolOutcome.TimedOut, c1Outcome.outcome)
-        val c2Outcome = resumed.state.recordedOutcomes.single { it.toolCallId == toolId("c2") }
-        val failed = c2Outcome.outcome as ToolOutcome.Failed
-        assertEquals(ErrorCode.INTERRUPTED, failed.error.code)
-        assertEquals(listOf<TurnEffect>(TurnEffect.BuildContext), resumed.effects)
     }
 
     @Test

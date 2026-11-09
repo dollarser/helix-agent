@@ -7,17 +7,41 @@ plugins {
 
 apply(from = rootProject.file("config/jgit/reject-insecure-tls.gradle.kts"))
 
+// A device-specific distribution keeps the ordinary multi-ABI debug/test workflow intact.
+val distributionAbi = providers.gradleProperty("helix.abi").orNull
+val isolatedRoomValidation = providers.gradleProperty("helix.isolatedRoomValidation").orNull == "true"
+require(!isolatedRoomValidation || providers.gradleProperty("helix.asrValidation").orNull == "true") {
+    "Isolated Room tests require the separate validation application ID"
+}
+require(distributionAbi == null || distributionAbi in setOf("arm64-v8a", "x86_64")) {
+    "helix.abi must be arm64-v8a or x86_64"
+}
+
 android {
     namespace = "com.helix.app"
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild.cmake {
+        path = file("src/main/cpp/CMakeLists.txt")
+        buildStagingDirectory = file("build/cxx")
+        version = "3.31.6"
+    }
 
     defaultConfig {
         applicationId = "com.helix.agent"
+        manifestPlaceholders["helixApplicationLabel"] = "@string/app_name"
         minSdk = 29
+        ndk { abiFilters += distributionAbi?.let(::listOf) ?: listOf("arm64-v8a", "x86_64") }
+        externalNativeBuild.cmake { abiFilters("arm64-v8a", "x86_64") }
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
-        testInstrumentationRunner = "com.helix.app.HelixAndroidJUnitRunner"
+        versionName = "0.0.10"
+        testInstrumentationRunner =
+            if (isolatedRoomValidation) {
+                "com.helix.app.HelixIsolatedRoomTestRunner"
+            } else {
+                "com.helix.app.HelixAndroidJUnitRunner"
+            }
     }
 
     flavorDimensions += "distribution"
@@ -32,12 +56,16 @@ android {
     }
 
     buildTypes {
+        // Owner-authorized device checks can coexist with user installations and their data.
+        debug {
+            if (providers.gradleProperty("helix.asrValidation").orNull == "true") {
+                applicationIdSuffix = ".asrvalidation"
+                manifestPlaceholders["helixApplicationLabel"] = "Helix 验证"
+            }
+        }
         release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
-            )
+            optimization { enable = true }
+            proguardFiles("asr-rules.pro")
         }
     }
 
@@ -49,9 +77,11 @@ android {
 
     buildFeatures {
         compose = true
+        aidl = true
     }
 
     lint {
+        ignoreTestSources = true
         abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
@@ -61,6 +91,25 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*")
     }
+
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("build/asr-download/assets"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("build/tts/assets"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("build/vad/assets"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("build/asr/test-assets"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("build/asr-download/test-assets"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("build/tts/test-assets"))
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("infrastructure/storage/src/androidTest/assets"))
+    if (providers.gradleProperty("helix.asrBenchmark").orNull == "true") {
+        require(providers.gradleProperty("helix.asrValidation").orNull == "true")
+        sourceSets
+            .getByName(
+                "androidTest",
+            ).kotlin
+            .srcDir(rootProject.file("scripts/experiments/asr-benchmark/android/src"))
+    }
+
+    // RootFS has its own bounded XZ stream; a second ZIP compression layer adds no value.
+    androidResources { noCompress += "xz" }
 
     bundle {
         // HXA-069: in-app language switching (AppLanguageStore) ships all locales in the base APK;
@@ -73,18 +122,21 @@ android {
 }
 
 dependencies {
+    implementation(files(rootProject.file("build/tts/speech.aar")))
     "developerImplementation"(project(":runtime:terminal-renderer"))
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     implementation(project(":core:model"))
     implementation(project(":core:agent"))
     implementation(project(":core:policy"))
     // HXA-015: the recovery coordinator pairs core:agent decisions with storage writes.
-    implementation(project(":core:storage"))
+    implementation(project(":infrastructure:storage"))
     implementation(project(":feature:files"))
+    implementation(project(":feature:conversation"))
+    implementation(project(":ui:shared"))
     // HXA-060: the minimal hardened WebView browser (tabs / URL policy / downloads UI).
     implementation(project(":feature:browser"))
-    // HXA-062: the browser.* tool descriptors / executors live in :tools:browser; :app calls
-    // BrowserTools.registerAll directly (same direct-dep pattern as :tools:files). A distinct
+    // HXA-276: Browser native contribution reuses descriptors / executors in :tools:browser.
+    // App composition injects the existing host bridge through :extensions:browser. A distinct
     // :tools:browser group (root build.gradle.kts) keeps it from colliding with :feature:browser.
     implementation(project(":tools:browser"))
     // HXA-064: the android.open_uri / clipboard.read / clipboard.write / android.share tools.
@@ -103,6 +155,9 @@ dependencies {
     // HXA-071: client-only MCP configuration/handshake and the storage bridge. SDK/Ktor
     // types remain behind :extensions:mcp's Helix-owned facade.
     implementation(project(":extensions:mcp"))
+    implementation(project(":extensions:plugin"))
+    implementation(project(":extensions:browser"))
+    implementation(project(":extensions:documents"))
     // HXA-078: client-only A2A configuration and Agent Card discovery/snapshot. The transport
     // remains behind :extensions:a2a's Helix-owned facade; dynamic tools arrive in HXA-079.
     implementation(project(":extensions:a2a"))
@@ -127,8 +182,12 @@ dependencies {
     implementation(project(":provider:catalog"))
 
     add("developerImplementation", project(":feature:files-allfiles"))
-    add("developerImplementation", project(":tools:automation"))
+    add("developerImplementation", project(":tools:device-access"))
+    add("developerImplementation", project(":extensions:mobile-use"))
+    add("developerImplementation", project(":extensions:chat-reply"))
     add("developerImplementation", project(":tools:root"))
+    add("developerImplementation", libs.shizuku.api)
+    add("developerImplementation", libs.shizuku.provider)
     add("developerImplementation", project(":runtime:proot-client"))
     // HXA-083: the supervisor's public API exposes the shared cross-APK protocol types
     // (availability, cause, connection results); the developer flavor declares the
@@ -155,6 +214,18 @@ dependencies {
     // workspace repo. Pure JVM; works in both flavors with no PRoot runtime required.
 
     testImplementation(libs.junit4)
+    testImplementation(testFixtures(project(":core:agent")))
+    // Reuse the locked transport in deterministic OAuth interceptor tests; not a production dependency.
+    testImplementation(libs.okhttp.wire)
+    testImplementation(libs.mockwebserver)
+    if (providers.gradleProperty("helix.asrBenchmark").orNull == "true") {
+        androidTestImplementation(files(rootProject.file("build/asr/benchmark/downloads/vosk.aar")))
+        androidTestImplementation(files(rootProject.file("build/asr/benchmark/downloads/jna.aar")))
+        val moonRuntime = providers.gradleProperty("helix.asrBenchmarkMoonRuntime").orNull == "true"
+        val moonArtifact =
+            if (moonRuntime) "build/asr/benchmark/downloads/moonshine.aar" else "build/asr/benchmark/moonshine-test.aar"
+        androidTestImplementation(files(rootProject.file(moonArtifact)))
+    }
     androidTestImplementation(libs.androidx.test.core.ktx)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.junit)
@@ -197,6 +268,10 @@ androidComponents {
     onVariants(selector().withFlavor("distribution" to "developer")) { variant ->
         variant.packaging.jniLibs.useLegacyPackaging
             .set(true)
+        // Preserve the already-stripped, hash-bound CLI payload only in Advanced.
+        variant.packaging.jniLibs.keepDebugSymbols.addAll(
+            setOf("**/libav*.so", "**/libsw*.so", "**/libhelix_ffmpeg.so", "**/libhelix_ffprobe.so"),
+        )
     }
 }
 
@@ -249,4 +324,41 @@ val verifyDeveloperRuntimeAssets =
     }
 tasks.matching { it.name.startsWith("preDeveloper") && it.name.endsWith("Build") }.configureEach {
     dependsOn(verifyDeveloperRuntimeAssets)
+}
+
+val verifyAsrAssets by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Verify prepared ASR-only JNI, offline model and license inputs without network or devices."
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/build-asr-assets.py", "--verify")
+}
+tasks.named("preBuild") { dependsOn(verifyAsrAssets) }
+val verifyAsrDownloadAssets by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/prepare-asr-download-assets.py", "--verify")
+}
+tasks.named("preBuild") { dependsOn(verifyAsrDownloadAssets) }
+val verifyTtsAssets by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/build-tts-assets.py", "--verify")
+}
+tasks.named("preBuild") { dependsOn(verifyTtsAssets) }
+val verifyVadAssets by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/prepare-vad-assets.py", "--verify")
+}
+tasks.named("preBuild") { dependsOn(verifyVadAssets) }
+
+// Manual-terminal reclamation uses the same native fd-relative operations in host fixtures and Android.
+tasks.withType<Test>().configureEach {
+    if (name.contains("Developer")) {
+        dependsOn(":runtime:proot-core:buildStateNativeTest")
+        val extension = if (System.getProperty("os.name").startsWith("Mac")) "dylib" else "so"
+        systemProperty(
+            "helix.pty.state.library",
+            project(
+                ":runtime:proot-core",
+            ).layout.buildDirectory.file("native-test/libpty_state.$extension").get().asFile.absolutePath,
+        )
+    }
 }

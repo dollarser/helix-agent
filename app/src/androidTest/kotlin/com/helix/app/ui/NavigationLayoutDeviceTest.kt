@@ -21,7 +21,8 @@ class NavigationLayoutDeviceTest {
         compose.resetDeterministicUiState()
         try {
             prepareChatLayoutLanguage(compose)
-            compose.navigateTo("settings")
+            compose.navigateTo("models")
+            compose.onNodeWithTag("provider-group-USER_CONFIGURED").performClick()
             compose
                 .onNodeWithTag("provider-add")
                 .performScrollTo()
@@ -30,7 +31,7 @@ class NavigationLayoutDeviceTest {
             compose.waitForIdle()
             captureChatLayout(compose.activity, "provider-picker")
             compose
-                .onNodeWithTag("provider-template-ollama")
+                .onNodeWithTag("provider-template-generic-openai")
                 .performScrollTo()
                 .assertIsDisplayed()
                 .performClick()
@@ -38,10 +39,11 @@ class NavigationLayoutDeviceTest {
             compose.onNodeWithTag("provider-template-guidance").assertTextEquals(
                 compose.activity.getString(
                     R.string.provider_template_note,
-                    compose.activity.getString(R.string.provider_note_ollama),
+                    compose.activity.getString(R.string.provider_note_generic),
                 ),
             )
             captureChatLayout(compose.activity, "provider-form")
+            compose.onNodeWithTag("provider-model-add-entry").performScrollTo().performClick()
             compose.onNodeWithTag("provider-form-model").performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("provider-form-cancel").assertIsDisplayed().performClick()
             compose.waitForIdle()
@@ -49,8 +51,11 @@ class NavigationLayoutDeviceTest {
             verifyFiles()
             visit("browser", "browser-url-field")
             listOf("browser-clear-cookies", "browser-clear-cache", "browser-clear-history").forEach {
-                assertWithin("browser", it)
+                compose.onNodeWithTag(it).assertDoesNotExist()
             }
+            compose.onNodeWithTag("browser-menu").performClick()
+            compose.onNodeWithTag("browser-clear-history").performScrollTo().performClick()
+            compose.onNodeWithTag("browser-clear-cancel").assertIsDisplayed().performClick()
             visit("sessions", "chat-new-session")
         } finally {
             prepareChatLayoutLanguage(compose, restore = true)

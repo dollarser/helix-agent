@@ -11,6 +11,14 @@ import com.helix.core.model.Sha256
  * rejected, never guessed at).
  */
 sealed interface GoalEvent {
+    /** Trusted host only: a read-only successor inspects an interrupted/unknown attempt within the same ledger. */
+    data object RecoveryInspection : GoalEvent
+
+    /** Trusted host closes an interrupted run without starting work or erasing its effect evidence. */
+    data class RecoveryEnded(
+        val error: HelixError,
+    ) : GoalEvent
+
     /**
      * User finalized the draft. Optionally attaches the plan the goal was created from; when
      * present, the plan's hash is recorded so later runs can reference the exact plan version
@@ -59,15 +67,8 @@ sealed interface GoalEvent {
         }
     }
 
-    /**
-     * The wake's run failed. Retryable failures consume [com.helix.core.model.GoalBudgets.maxRetries]
-     * and the goal stays RUNNING (a new wake of the same run); otherwise the goal fails.
-     *
-     * Documented choice (matches [GoalReducer.afterProcessDeath]): a failed wake carries no
-     * duration — `currentWakeMillis` is reset without crediting `runTimeMillis`, so a
-     * repeatedly failing wake loop cannot exhaust the goal-lifetime duration budget. The
-     * usage of a wake that *did* run is reported by [WakeUsageReported] before the terminal
-     * event.
+    /** The wake failed. Retryability is reported, never an instruction to replay or auto-continue.
+     * Usage already reported through [WakeUsageReported] remains accounted independently.
      */
     data class WakeFailed(
         val error: HelixError,
@@ -77,8 +78,6 @@ sealed interface GoalEvent {
      * The wake's Turn ended normally without completing the goal or exhausting a budget.
      * The goal parks in PAUSED when budget remains; exhausted budget yields BLOCKED. An
      * explicit user continue (USER_OPEN or the checkpoint notification) starts the next wake.
-     * A retry (retryable WakeFailed within budget) does not park: it is a new wake of the
-     * same run.
      */
     data object RunFinished : GoalEvent
 
@@ -87,6 +86,9 @@ sealed interface GoalEvent {
 
     /** Host rechecked the dependency after an explicit user repair action. */
     data object BlockerResolved : GoalEvent
+
+    /** External-effect review resolved the blocker; the old GoalRun stays closed. */
+    data object ReviewResolved : GoalEvent
 
     /** Sets the goal's next checkpoint and asks the coordinator to schedule its reminder. */
     data class CheckpointScheduled(

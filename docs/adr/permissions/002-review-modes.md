@@ -11,11 +11,15 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Decision
 
-Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩大用户文件或外部业务副作用。只读操作还要满足该模式的工具曝光及动态风险边界；工具名称或第三方 readOnlyHint 不能作为只读证明。
+Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩大用户文件或外部业务副作用。只读操作还要满足该模式的可信操作分类、能力与数据边界；工具名称或第三方 readOnlyHint 不能作为只读证明。
 
 允许闭合代码白名单中的内置 METADATA 操作维护当前会话/Turn 的计划、Todo 或运行元数据；以可信来源、操作类别和当前绑定判定，不允许任意工具宣称 METADATA。用户文件、外部网络业务写入、安装和执行不借此豁免。
 
+内置 `settings.inspect` 只查询当前会话配置、可选模型与平台能力，归 READ_ONLY；不接受 action/page/配置写入参数。`settings.apply` 是正常授权的 LOCAL_MUTATION，仅改变后续输入默认值，不能改变当前 Turn、授予权限或切换安全 profile。页面导航统一由 `device.open_page` 请求，不借设置工具创建临时提案/确认弹窗。独立短工具名不因形式统一而强制增加命名空间。
+
 计划审阅固定计划版本与执行绑定，不一次性批准计划中所有工具。Act/Goal 执行仍由当前会话授权和精确审批决定。普通研究可以直接文本结束，不强制创建计划表单。
+
+新建会话默认 Act，既有会话保持已保存模式；Act 不代替能力授予或工具审批。会话模式通过 `/chat`、`/plan`、`/act`、`/goal` 输入命令切换，选择候选只编辑草稿，点击发送后才执行会话绑定的模式更新；运行中的 Turn 不改模式。取消独立模式选择器，模式命令不作为模型消息发送。
 
 ## Alternatives considered
 
@@ -38,3 +42,16 @@ Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩�
 - [实施状态](../../development/status.md)
 - [开发路线](../../development/roadmap.md)
 - [主题入口](README.md)
+
+## Decision history
+
+- 2026-09-28：owner 授权取消 L0–L3 分级。Chat/Plan 按可信 READ_ONLY 与闭合 METADATA 分类准入，不再追加等级阈值；第三方注解仍不能取得只读或元数据豁免。
+
+- 2026-09-29：所有者授权 Helix 配置入口与能力诊断；模型只提出建议，应用界面确认才执行，不扩大工具权限或当前 Turn 能力。
+
+- 2026-09-29：所有者要求新会话默认 Act，模式切换统一到显式发送的斜杠命令；既有权限边界不变。
+
+
+## Decision history — 2026-10-21：设置职责拆分
+
+Owner 授权整理工具命名、参数和描述，并明确离散工具可以保留短名。移除旧设置提案与重复弹窗，查看、修改、页面导航分别使用 `settings.inspect`、`settings.apply`、`device.open_page`；修改继续正常授权，不增加 Plan/Chat 的写入能力。详见 [工具契约整理](../../development/tool-contracts.md)。

@@ -42,6 +42,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from instrumentation_junit import require_passed
 
 # Per-workload identity: the app process to sample independently, the instrumentation component, and
 # the single test method that runs the soak. `test_pkg` is derived from the component's package part.
@@ -56,6 +57,11 @@ WORKLOADS = {
         "component": "com.helix.feature.browser.test/androidx.test.runner.AndroidJUnitRunner",
         "test": "com.helix.feature.browser.webview.WebViewResourceLifecycleDeviceTest#continuousResourceSoak",
     },
+    "mobile-model": {
+        "measure_pkg": "com.helix.agent.developer",
+        "component": "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner",
+        "test": "com.helix.app.diagnostics.ContinuousMobileModelResourceDeviceTest#continuousMobileModelResourceSoak",
+    },
 }
 
 # master-plan:56 -- 15m pilot -> 2h precheck -> same-process 24h.
@@ -68,8 +74,63 @@ GATES = {"FD": 8, "thread": 16, "PSS": 96 * 1024}
 SAMPLING_INTERVAL = 30      # host app-process sampling tick (seconds)
 WATCHDOG_GAP_MAX = 90       # host suspended / sampling gap -> INFRA_INTERRUPTED
 TIMEOUT_SLACK = 180         # instrumentation must finish within duration + slack
-CASES_PER_CYCLE = 7         # the fixture asserts runCount == 7 per cycle (no skip)
 BASELINE_WARMUP_CYCLES = 1  # the fixture runs one runCycle() before the measured loop
+
+
+def workload_identity(workload, flavor="consumer"):
+    """Resolve explicit channel identity without changing shared workload definitions."""
+    if flavor not in ("consumer", "developer"):
+        raise ValueError("unknown app flavor")
+    if workload == "browser" and flavor != "consumer":
+        raise ValueError("browser is an independent library fixture, not a Developer app")
+    if workload == "mobile-model" and flavor != "developer":
+        raise ValueError("mobile-model is an explicit live Developer fixture")
+    identity = dict(WORKLOADS[workload])
+    if workload == "app" and flavor == "developer":
+        identity["measure_pkg"] = "com.helix.agent.developer"
+        identity["component"] = "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
+    return identity
+
+
+def instrument_arguments(values):
+    """Only live model profile inputs; never let caller arguments replace fixture or resource gates."""
+    allowed = {"pluginSkillPort", "pluginSkillModel"}
+    result, seen = [], set()
+    for value in values:
+        key, separator, item = value.partition("=")
+        if not separator or key not in allowed or key in seen or not item:
+            raise ValueError("invalid or duplicate live model instrumentation argument")
+        if key == "pluginSkillPort" and (not item.isdigit() or not 1 <= int(item) <= 65535):
+            raise ValueError("invalid live model port")
+        if key == "pluginSkillModel" and not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", item):
+            raise ValueError("invalid live model identifier")
+        seen.add(key)
+        result.extend(["-e", key, item])
+    return result
+
+
+def validate_device_serial(serial, physical=False):
+    emulator = re.fullmatch(r"emulator-\d+", serial) is not None
+    if physical:
+        if emulator or not re.fullmatch(r"[A-Za-z0-9_.:-]+", serial):
+            raise ValueError("--physical-device requires an explicit physical serial")
+    elif not emulator:
+        raise ValueError("physical validation requires explicit --physical-device")
+
+
+def launch_detached(argv, output):
+    """A separate session with closed terminal descriptors survives the initiating CLI's exit."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.with_suffix('.launcher.log').open('xb') as log:
+        child = subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), *[a for a in argv if a != '--detach'],
+             '--detached-worker'], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            start_new_session=True, close_fds=True,
+        )
+    owner = {"pid": child.pid, "state": "STARTING", "output": str(output.resolve()),
+             "startUtc": time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    output.with_suffix('.owner.json').write_text(json.dumps(owner, indent=2))
+    return owner
 
 
 def classify(ev):
@@ -106,6 +167,8 @@ def classify(ev):
         return ("FAIL_FUNCTIONAL",
                 "am-instrument stream is not 'OK (1 test)'",
                 "test did not report success")
+    if not ev.get('instVerified'):
+        return ('INCONCLUSIVE', 'missing exact unskipped method completion', 'instrumentation evidence incomplete')
 
     # Stream is green: the fixture's own per-cycle log is the authoritative process evidence.
     pids = ev.get("fixturePids") or ev.get("hostPids") or set()
@@ -118,6 +181,13 @@ def classify(ev):
                 "no process-id evidence (HelixSoak pid= and pidof both empty); cannot confirm "
                 "same-process for this soak",
                 "single-process evidence missing")
+
+    if ev.get("fixturePids") and ev.get("hostPids") and ev["fixturePids"] != ev["hostPids"]:
+        return ("FAIL_FUNCTIONAL", "host/fixture process identities disagree", "process attribution mismatch")
+    if not ev.get("testRunnerFinished"):
+        return ("INCONCLUSIVE", "missing successful TestRunner completion", "completion evidence missing")
+    if ev.get("fixtureElapsedMs") is None or ev["fixtureElapsedMs"] < ev["seconds"] * 1000:
+        return ("INCONCLUSIVE", "fixture measured duration is missing or too short", "device duration incomplete")
 
     if ev.get("elapsedSec") is not None and ev.get("seconds") is not None \
             and ev["elapsedSec"] < ev["seconds"]:
@@ -149,7 +219,7 @@ def classify(ev):
 class Soak:
     def __init__(self, args):
         self.args = args
-        self.wl = WORKLOADS[args.workload]
+        self.wl = workload_identity(args.workload, getattr(args, "flavor", "consumer"))
         self.test_pkg = self.wl["component"].split("/", 1)[0]
         self.base = [args.adb, "-s", args.serial]
         self.out = args.output
@@ -198,9 +268,15 @@ class Soak:
 
     def build_identity(self):
         api = self.shell("getprop", "ro.build.version.sdk").strip()
+        physical = getattr(self.args, "physical_device", False)
+        if physical and self.shell("getprop", "ro.kernel.qemu").strip() == "1":
+            raise ValueError("requested physical target reports an emulator")
         ident = {
             "preset": self.args.preset, "runId": self.args.run_id, "serial": self.args.serial,
-            "workload": self.args.workload, "seconds": self.seconds,
+            "workload": self.args.workload, "flavor": getattr(self.args, "flavor", "consumer"),
+            "seconds": self.seconds,
+            "liveModelArguments": getattr(self.args, "instrument_arg", []),
+            "deviceKind": "physical" if physical else "emulator",
             "avd": self.shell_ok("getprop", "ro.boot.qemu.avd_name"),
             "api": api,
             "release": self.shell("getprop", "ro.build.version.release").strip(),
@@ -259,6 +335,11 @@ class Soak:
         else:
             raw = self.shell_ok("dumpsys", "meminfo", self.wl["measure_pkg"])
         if raw:
+            snapshots = self.out / 'meminfo'
+            snapshots.mkdir(exist_ok=True)
+            snapshot = snapshots / f'{len(self.samples):06d}.txt'
+            snapshot.write_text(raw)
+            rec['meminfoRef'] = str(snapshot.relative_to(self.out))
             pss = self.parse_pss(raw)
             rec["appPssKb"] = pss
             rec["ok"] = pss is not None
@@ -276,23 +357,36 @@ class Soak:
     def scan_logcat(self):
         res = {"fixturePids": set(), "cycles": None, "fixturePeakFd": None,
                "fixturePeakThreads": None, "fixturePeakPssKb": None, "nHelixSoak": 0,
-               "testRunnerFinished": False, "failureMsgs": []}
+               "testRunnerFinished": False, "failureMsgs": [], "nestedCaseCounts": [], "fixtureElapsedMs": None,
+               "invalidUtf8Lines": 0, "invalidUtf8FixtureLines": 0}
         path = self.out / "logcat.log"
         if not path.exists():
             return res
-        cycle_re = re.compile(r"pid=(\d+) cycles=(\d+) elapsedMs=\d+ fd=(\d+) threads=(\d+) pssKb=(\d+)")
-        with path.open() as f:
-            for line in f:
+        cycle_re = re.compile(r"pid=(\d+) cycles=(\d+) elapsedMs=(\d+) fd=(\d+) threads=(\d+) pssKb=(\d+)")
+        with path.open('rb') as f:
+            for raw in f:
+                try:
+                    line = raw.decode('utf-8')
+                except UnicodeDecodeError:
+                    res['invalidUtf8Lines'] += 1
+                    if any(marker in raw for marker in (b'HelixSoak:', b'HelixSoakCases:', b'TestRunner:')):
+                        res['invalidUtf8FixtureLines'] += 1
+                    line = raw.decode('utf-8', errors='replace')
                 if "HelixSoak:" in line:
                     m = cycle_re.search(line)
                     if m:
                         res["nHelixSoak"] += 1
                         res["fixturePids"].add(int(m.group(1)))
                         res["cycles"] = int(m.group(2))
-                        res["fixturePeakFd"] = max(res["fixturePeakFd"] or 0, int(m.group(3)))
-                        res["fixturePeakThreads"] = max(res["fixturePeakThreads"] or 0, int(m.group(4)))
-                        res["fixturePeakPssKb"] = max(res["fixturePeakPssKb"] or 0, int(m.group(5)))
-                elif "TestRunner:" in line and re.search(r"run finished:\s*1 tests,\s*0 failed", line):
+                        res["fixtureElapsedMs"] = int(m.group(3))
+                        res["fixturePeakFd"] = max(res["fixturePeakFd"] or 0, int(m.group(4)))
+                        res["fixturePeakThreads"] = max(res["fixturePeakThreads"] or 0, int(m.group(5)))
+                        res["fixturePeakPssKb"] = max(res["fixturePeakPssKb"] or 0, int(m.group(6)))
+                elif "HelixSoakCases:" in line:
+                    match = re.search(r"pid=(\d+) cases=(\d+)", line)
+                    if match:
+                        res["nestedCaseCounts"].append(int(match.group(2)))
+                elif "TestRunner:" in line and re.search(r"run finished:\s*[1-9]\d* tests,\s*0 failed,\s*0 ignored", line):
                     res["testRunnerFinished"] = True
                 elif "FAILURES!!!" in line or "AssertionError" in line or "drift:" in line:
                     if len(res["failureMsgs"]) < 20:
@@ -316,6 +410,7 @@ class Soak:
                          "-e", "class", self.wl["test"],
                          "-e", "helix.soak.seconds", str(self.seconds),
                          "-e", "helix.soak.observe", str(self.observe).lower(),
+                         *instrument_arguments(getattr(getattr(self, "args", None), "instrument_arg", [])),
                          self.wl["component"]],
             stdout=inst_fh, stderr=subprocess.STDOUT)
 
@@ -361,21 +456,41 @@ class Soak:
                 cat_fh.close()
             except Exception:
                 pass
-            self.finalize(elapsed, infra, (self.out / "instrumentation.log"))
-        return 0
+            result_code = self.finalize(elapsed, infra, (self.out / "instrumentation.log"))
+        return result_code
 
     # ---- §5.4 forensics-first finalize -------------------------------------
     def finalize(self, elapsed, infra, inst_path):
+        try:
+            return self._finalize(elapsed, infra, inst_path)
+        except Exception as error:
+            # Report processing failure separately from a device resource/functional failure.
+            result = {**self.identity, 'state': 'INCONCLUSIVE', 'attribution': 'report finalization',
+                      'note': 'finalization failed; inspect preserved device evidence',
+                      'finalizationError': type(error).__name__, 'elapsedSeconds': round(elapsed, 1),
+                      'endUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+            (self.out / 'result.json').write_text(json.dumps(result, indent=2))
+            print(json.dumps(result))
+            return 1
+
+    def _finalize(self, elapsed, infra, inst_path):
         inst_stream = ""
         try:
             inst_stream = inst_path.read_text()
         except Exception:
             inst_stream = ""
         lc = self.scan_logcat()
+        try:
+            methods = require_passed(inst_stream)
+            expected = tuple(self.wl['test'].split('#'))
+            inst_verified = set(methods) == {expected}
+        except ValueError:
+            inst_verified = False
         ev = {
             "cancelled": self.cancelled,
             "infraError": infra,
             "instStream": inst_stream,
+            "instVerified": inst_verified,
             "seconds": self.seconds,
             "elapsedSec": round(elapsed, 1),
             "preset": self.args.preset,
@@ -388,17 +503,27 @@ class Soak:
                 "failed": sum(1 for s in self.samples if not s["ok"]),
             },
             "testRunnerFinished": lc["testRunnerFinished"],
+            "fixtureElapsedMs": lc.get("fixtureElapsedMs"),
         }
         state, note, attribution = classify(ev)
+        if lc.get('invalidUtf8FixtureLines', 0) and state == 'PASS':
+            state, note, attribution = ('INCONCLUSIVE', 'fixture log contains invalid UTF-8',
+                                        'fixture evidence corruption')
         eff_pids = lc["fixturePids"] or self.host_pids
+        # Count only completed, observed app cycles; never estimate from a fixed suite size.
+        # the independent browser loop does not run the app's nested JUnit suite.
+        app_cycles = self.args.workload == "app"
+        case_counts = lc.get("nestedCaseCounts", []) if app_cycles else []
+        warmup_cycles = BASELINE_WARMUP_CYCLES if app_cycles and case_counts else 0
         result = {
             **self.identity,
             "state": state, "note": note, "attribution": attribution,
             "elapsedSeconds": round(elapsed, 1),
+            "fixtureElapsedMs": lc.get("fixtureElapsedMs"),
             "cycles": lc["cycles"],
-            "baselineWarmupCycles": BASELINE_WARMUP_CYCLES,
-            "casesPerCycle": CASES_PER_CYCLE,
-            "totalNestedCases": ((lc["cycles"] or 0) + BASELINE_WARMUP_CYCLES) * CASES_PER_CYCLE,
+            "baselineWarmupCycles": warmup_cycles,
+            "casesPerCycle": case_counts[0] if case_counts and len(set(case_counts)) == 1 else None,
+            "totalNestedCases": sum(case_counts) if app_cycles and (case_counts or lc["cycles"] is None) else None,
             "singlePid": len(eff_pids) == 1,
             "fixturePids": sorted(lc["fixturePids"]),
             "hostPids": sorted(self.host_pids),
@@ -411,6 +536,8 @@ class Soak:
             "testRunnerFinished": lc["testRunnerFinished"],
             "sampling": ev["sampling"],
             "failureMsgs": lc["failureMsgs"],
+            "logDecoding": {"invalidUtf8Lines": lc.get('invalidUtf8Lines', 0),
+                            "invalidUtf8FixtureLines": lc.get('invalidUtf8FixtureLines', 0)},
             "endUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         (self.out / "result.json").write_text(json.dumps(result, indent=2))
@@ -421,8 +548,14 @@ class Soak:
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("serial", help="dedicated emulator serial (emulator-NNNN)")
-    parser.add_argument("--workload", choices=["app", "browser"], default="app")
+    parser.add_argument("serial", help="explicit owned emulator or owner-authorized physical serial")
+    parser.add_argument("--physical-device", action="store_true",
+                        help="explicit current owner-authorized physical validation; never inferred from connectivity")
+    parser.add_argument("--detach", action="store_true", help="start an independent background session")
+    parser.add_argument("--detached-worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--workload", choices=list(WORKLOADS), default="app")
+    parser.add_argument("--instrument-arg", action="append", default=[])
+    parser.add_argument("--flavor", choices=["consumer", "developer"], default="consumer")
     parser.add_argument("--preset", choices=list(PRESETS), default="pilot",
                         help="pilot=900s / precheck=7200s / p24h=86400s (default pilot)")
     parser.add_argument("--seconds", type=int, default=None,
@@ -439,15 +572,32 @@ def main():
         / "platform-tools/adb"))
     args = parser.parse_args()
 
-    if not re.fullmatch(r"emulator-\d+", args.serial):
-        parser.error("requires an explicit dedicated emulator serial (emulator-NNNN)")
+    try:
+        validate_device_serial(args.serial, args.physical_device)
+        instrument_arguments(args.instrument_arg)
+        workload_identity(args.workload, args.flavor)
+    except ValueError as error:
+        parser.error(str(error))
     if args.observe_breaches and args.workload != "app":
         parser.error("--observe-breaches is available only for the app workload")
+    if args.workload == "browser" and args.flavor != "consumer":
+        parser.error("browser is an independent library fixture, not a Developer app")
     seconds = args.seconds if args.seconds is not None else PRESETS[args.preset]
+    if args.workload == "mobile-model" and seconds > 7200:
+        parser.error("mobile-model is bounded to a maximum of two hours")
     if not 60 <= seconds <= 86400:
         parser.error("--seconds must be in 60..86400")
     if args.output.exists():
         parser.error(f"output dir already exists: {args.output} (a prior attempt lives here)")
+    if args.detach:
+        print(json.dumps(launch_detached(sys.argv[1:], args.output)))
+        return 0
+    if args.detached_worker:
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        keeper = shutil.which('caffeinate')
+        if keeper:
+            subprocess.Popen([keeper, '-i', '-w', str(os.getpid())],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     args.seconds = seconds
     if not args.run_id:
         args.run_id = f"ev03-{args.workload}-{args.preset}-{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"

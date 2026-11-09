@@ -7,11 +7,11 @@ import com.helix.app.MainActivity
 import com.helix.app.foreground.DataSyncForegroundService
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,11 +49,8 @@ class BackgroundTaskFlowDeviceTest {
                                 "fixture-model-a",
                                 "{}",
                                 false,
-                                CleartextAuthorization("127.0.0.1", server.port),
-                                emptyList(),
                             ),
                             null,
-                            cleartextConfirmed = true,
                         )
                     check(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                     server.forceTextResponses = true
@@ -67,11 +64,8 @@ class BackgroundTaskFlowDeviceTest {
                                 "fixture-model-a",
                                 "{}",
                                 false,
-                                CleartextAuthorization("127.0.0.1", secondServer.port),
-                                emptyList(),
                             ),
                             null,
-                            cleartextConfirmed = true,
                         )
                     check(container.providerService.runConnectionTest(secondProvider) is ProbeOutcome.Ok)
                     secondServer.forceTextResponses = true
@@ -87,17 +81,24 @@ class BackgroundTaskFlowDeviceTest {
                                 chat.createGoal(
                                     "Fixture",
                                     listOf("Evidence"),
-                                    GoalBudgets(10, 10, 100000, 600000, 300000, 0),
+                                    GoalBudgets(maxGoalRounds = 256),
                                 )
                             } else {
                                 null
                             }
-                        if (goalId == null) chat.send("First input") else chat.continueGoal(goalId, "First input")
+                        if (goalId == null) {
+                            chat.sendTestMessage("First input")
+                        } else {
+                            chat.continueGoal(goalId, "First input")
+                        }
                         compose.waitUntil(
                             10000,
-                        ) { chat.backgroundTasks.value.any { it.sessionId == first && it.running } }
+                        ) {
+                            container.taskDashboard.tasks.value
+                                .any { it.sessionId == first && it.running }
+                        }
                         val firstTurn =
-                            chat.backgroundTasks.value
+                            container.taskDashboard.tasks.value
                                 .first { it.sessionId == first }
                                 .id
                         // Give the held request time to enter the fixture before subsequent requests are released.
@@ -106,9 +107,16 @@ class BackgroundTaskFlowDeviceTest {
                         compose.waitUntil(
                             10000,
                         ) { chat.screen.value.openSessionId == second && !chat.screen.value.isSending }
-                        assertTrue(chat.backgroundTasks.value.any { it.id == firstTurn && it.running })
+                        assertTrue(
+                            container.taskDashboard.tasks.value
+                                .any { it.id == firstTurn && it.running },
+                        )
                         compose.waitUntil(10000) { DataSyncForegroundService.runningInstance.get() != null }
                         if (goalId != null) {
+                            // Conversation task controls only list the selected conversation.
+                            chat.openSession(first)
+                            compose.waitUntil(10000) { chat.screen.value.openSessionId == first }
+                            compose.onNodeWithTag("chat-conversation-details").performClick()
                             compose.onNodeWithTag("background-tasks-open").performClick()
                             compose.onNodeWithTag("task-pause-$firstTurn").performClick()
                             compose.waitUntil(10000) { storage.goals.resolve(goalId).state == "PAUSED" }
@@ -121,7 +129,7 @@ class BackgroundTaskFlowDeviceTest {
                             )
                             assertEquals(1, storage.goalRuns.listByGoal(goalId).size)
                         } else {
-                            chat.send("Second input")
+                            chat.sendTestMessage("Second input")
                             compose.waitUntil(10000) {
                                 storage.turns
                                     .listBySession(second)
@@ -129,12 +137,17 @@ class BackgroundTaskFlowDeviceTest {
                                     ?.state == "COMPLETED"
                             }
                             assertEquals(second, chat.screen.value.openSessionId)
-                            assertTrue(chat.backgroundTasks.value.any { it.id == firstTurn && it.running })
+                            assertTrue(
+                                container.taskDashboard.tasks.value
+                                    .any { it.id == firstTurn && it.running },
+                            )
                             val done = storage.turns.listBySession(second).last()
                             // Turn persistence precedes the asynchronous task-list projection.
                             compose.waitUntil(10000) {
-                                chat.backgroundTasks.value.any { it.id == done.id && !it.running }
+                                container.taskDashboard.tasks.value
+                                    .any { it.id == done.id && !it.running }
                             }
+                            compose.onNodeWithTag("chat-conversation-details").performClick()
                             compose.onNodeWithTag("background-tasks-open").performClick()
                             compose.onNodeWithTag("task-tab-1").performClick()
                             compose.onNodeWithTag("task-result-${done.id}").performClick()
@@ -149,9 +162,9 @@ class BackgroundTaskFlowDeviceTest {
                             chat.openSession(first)
                             compose.waitUntil(10000) { chat.screen.value.openSessionId == first }
                             server.holdChatStreams.set(true)
-                            chat.send("Third input")
+                            chat.sendTestMessage("Third input")
                             compose.waitUntil(10000) {
-                                chat.backgroundTasks.value.any {
+                                container.taskDashboard.tasks.value.any {
                                     it.sessionId == first && it.id != firstTurn &&
                                         it.running
                                 }
@@ -165,11 +178,14 @@ class BackgroundTaskFlowDeviceTest {
                             )
                         }
                     } finally {
-                        chat.backgroundTasks.value
+                        container.taskDashboard.tasks.value
                             .filter { it.sessionId in setOf(first, second) && it.running }
                             .forEach { chat.stopTask(it.id) }
                         compose.waitUntil(10000) {
-                            chat.backgroundTasks.value.none { it.sessionId in setOf(first, second) && it.running }
+                            container.taskDashboard.tasks.value.none {
+                                it.sessionId in setOf(first, second) &&
+                                    it.running
+                            }
                         }
                         chat.closeSession()
                         chat.setMode(previous.mode)

@@ -2,7 +2,6 @@ package com.helix.extensions.mcp
 
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.McpServerId
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.DataSensitivity
@@ -15,7 +14,6 @@ import com.helix.tools.framework.McpToolSpec
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
@@ -31,7 +29,7 @@ import java.security.MessageDigest
 import kotlin.time.Duration.Companion.seconds
 
 fun interface McpToolCaller {
-    /** Executes only after Dispatcher policy/approval; implementations must honor deadline/cancel. */
+    /** Executes only after Dispatcher policy/approval; registry must honor deadline/cancel. */
     fun call(
         call: ExecutableToolCall,
         serverToolName: String,
@@ -98,32 +96,64 @@ class McpDynamicToolBridge(
     private val identity: McpServerIdentity,
     metadata: List<McpToolMetadata>,
     caller: McpToolCaller,
+    resourceCaller: McpToolCaller? = null,
 ) {
     init {
         require(config.enabled) { "MCP tools can only be registered from a user-enabled server" }
+    }
+
+    private val allMetadata = metadata + if (resourceCaller != null) McpResourceTools.metadata() else emptyList()
+
+    init {
+        require(allMetadata.map { it.name }.distinct().size == allMetadata.size) {
+            "Remote tool conflicts with host resource tool name"
+        }
     }
 
     private val source =
         McpToolSource(
             serverId = config.id.value,
             protocolVersion = identity.negotiatedProtocolVersion,
-            specs = metadata.map { tool -> tool.toSpec() },
+            specs = allMetadata.map { tool -> tool.toSpec() },
         )
     private val descriptors = source.load()
     private val executors =
-        descriptors.zip(metadata).associate { (descriptor, tool) ->
-            descriptor to McpToolExecutor(tool.name, caller)
+        descriptors.zip(allMetadata).associate { (descriptor, tool) ->
+            descriptor to
+                McpToolExecutor(
+                    tool.name,
+                    if (resourceCaller != null && tool.name in McpResourceTools.names) resourceCaller else caller,
+                )
         }
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
+        beforePublish: () -> Unit = {},
     ) {
-        registry.replaceMcpServer(config.id.value, descriptors)
-        implementations.replaceMcpServer(config.id.value, executors.entries.map { it.key to it.value })
+        registry.replaceMcpServer(
+            config.id.value,
+            executors.map { (descriptor, executor) ->
+                com.helix.tools.framework.ToolBinding(
+                    descriptor,
+                    executor,
+                    MessageDigest
+                        .getInstance(
+                            "SHA-256",
+                        ).digest((config.endpoint.full + "\n" + descriptor.contractHash.hex).toByteArray())
+                        .joinToString("") {
+                            "%02x".format(it)
+                        },
+                )
+            },
+            beforePublish = beforePublish,
+        )
     }
 
     fun descriptors(): List<ToolDescriptor> = descriptors
+
+    fun matchesConfiguration(current: McpServerConfig): Boolean = config == current
+
+    fun serverIdentity(): McpServerIdentity = identity
 
     fun dispatchFacts(
         descriptor: ToolDescriptor,
@@ -165,7 +195,6 @@ class McpDynamicToolBridge(
             inputSchema = inputSchema,
             outputSchema = MCP_RESULT_SCHEMA,
             operationClass = ToolOperationClass.NETWORK,
-            baseRisk = RiskLevel.L1,
             timeout = 60.seconds,
             maxOutputBytes = 2L * 1024 * 1024,
             requiredCapabilities = emptySet(),
@@ -194,26 +223,13 @@ private class McpToolExecutor(
                                 put("mcpServerResultError", result.isError)
                                 put("mcpResultBlocks", result.blocks.size)
                                 put("mcpStructuredResult", result.structuredContent != null)
+                                put("mcpConnectionAttempts", result.connectionAttempts)
+                                put("mcpConnectionClosed", result.connectionClosed)
                             },
                     )
                 },
                 onFailure = { failure ->
-                    when (failure) {
-                        is TimeoutCancellationException -> {
-                            ToolExecutorResult.TimedOut
-                        }
-
-                        is CancellationException -> {
-                            ToolExecutorResult.Cancelled
-                        }
-
-                        else -> {
-                            ToolExecutorResult.Failed(
-                                detail = "MCP tool failed: ${failure::class.simpleName}",
-                                sideEffectFree = false,
-                            )
-                        }
-                    }
+                    mcpFailure(call, failure)
                 },
             )
     }
@@ -222,6 +238,8 @@ private class McpToolExecutor(
 private fun McpToolResult.toJson(): JsonObject =
     buildJsonObject {
         put("isError", isError)
+        put("connectionAttempts", connectionAttempts)
+        put("connectionClosed", connectionClosed)
         put("blocks", buildJsonArray { blocks.forEach { add(it.toJson()) } })
         structuredContent?.let { put("structuredContent", it) }
     }
@@ -285,6 +303,15 @@ private val MCP_RESULT_SCHEMA =
             "properties",
             buildJsonObject {
                 put("isError", buildJsonObject { put("type", "boolean") })
+                put("connectionClosed", buildJsonObject { put("type", "boolean") })
+                put(
+                    "connectionAttempts",
+                    buildJsonObject {
+                        put("type", "integer")
+                        put("minimum", 1)
+                        put("maximum", 3)
+                    },
+                )
                 put(
                     "blocks",
                     buildJsonObject {
@@ -316,3 +343,46 @@ private val MCP_RESULT_SCHEMA =
         )
         put("additionalProperties", false)
     }
+
+private fun mcpFailure(
+    call: ExecutableToolCall,
+    failure: Throwable,
+): ToolExecutorResult {
+    val facts = failure as? McpCallProgress
+    val sent = facts?.requestSent ?: true
+    // NOT_SENT describes tools/call only: credential refresh or bootstrap may already have effects.
+    val state = if (sent) "UNKNOWN" else "NOT_SENT"
+    val guidance = if (sent) "Inspect remote effects; cancellation is not rollback" else "No tool request submitted"
+    val cause = failure.cause ?: failure
+    val resourceFailure =
+        (cause as? McpResourceException)
+            ?.reason
+            ?.name
+            ?.let { "; resourceFailure=$it" }
+            .orEmpty()
+    val detail =
+        "MCP request=$state; originalCallId=${call.toolCallId}; " +
+            "connectionAttempts=${facts?.connectionAttempts ?: 1}; " +
+            "cause=${cause::class.simpleName}$resourceFailure; $guidance"
+    val audit =
+        buildJsonObject {
+            put("requestSent", sent)
+            put("connectionAttempts", facts?.connectionAttempts ?: 1)
+        }
+    val timedOut =
+        failure is TimeoutCancellationException ||
+            (failure is McpCallCancellation && failure.deadlineExceeded)
+    return when {
+        timedOut -> {
+            ToolExecutorResult.TimedOutWithEffectTruth(detail, false, sent, audit)
+        }
+
+        failure is CancellationException || failure is InterruptedException -> {
+            ToolExecutorResult.CancelledWithEffectTruth(detail, false, sent, audit)
+        }
+
+        else -> {
+            ToolExecutorResult.Failed(detail, sideEffectFree = false, requiresReview = sent, auditDetail = audit)
+        }
+    }
+}

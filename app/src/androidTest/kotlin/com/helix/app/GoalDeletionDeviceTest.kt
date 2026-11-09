@@ -9,16 +9,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.chat.GoalRunCoordinator
-import com.helix.app.chat.GoalTurnStart
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.app.goal.GoalDeletionCoordinator
 import com.helix.app.goal.GoalReminderPayload
 import com.helix.app.goal.GoalReminderReconciler
 import com.helix.app.goal.GoalReminderScheduler
+import com.helix.app.test.FixtureGoalRunCoordinator
 import com.helix.app.test.ForegroundDeviceTestHost
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
@@ -36,7 +37,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class GoalDeletionDeviceTest : ForegroundDeviceTestHost() {
     private val clock = SystemClock()
-    private val budgets = GoalBudgets(2, 4, 1000, 60000, 10000, 0)
+    private val budgets = GoalBudgets(maxGoalRounds = 256)
 
     @Test
     fun productionDeletionRemovesQueuedAndPostedReminders() {
@@ -104,7 +105,7 @@ class GoalDeletionDeviceTest : ForegroundDeviceTestHost() {
                             id,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("session", "turn", "model", "snapshot", "run"),
-                            TurnBudgets(2, 4, 500, 500, 10000),
+                            TurnBudgets(maxOutputTokens = 500),
                         ),
                     ),
                 )
@@ -120,8 +121,8 @@ class GoalDeletionDeviceTest : ForegroundDeviceTestHost() {
             assertEquals(0, cancellations)
             assertNull(storage.goalRuns.resolve(started.runId).endedAt)
             storage.goals.updateGoal(before)
-            started.coordinator.beginModelStream()
-            started.coordinator.terminalize(
+            kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
+            started.coordinator.settleFixtureTerminal(
                 ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null),
             )
             deletion.delete(id)
@@ -153,7 +154,10 @@ class GoalDeletionDeviceTest : ForegroundDeviceTestHost() {
         }
     }
 
-    private fun coordinator(storage: HelixStorage) = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+    private fun coordinator(storage: HelixStorage) =
+        FixtureGoalRunCoordinator(storage, clock) {
+            UUID.randomUUID().toString()
+        }
 
     private fun withStorage(block: (HelixStorage) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()

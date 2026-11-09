@@ -4,6 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProviderHeadersTest {
+    @Test fun correlationHeadersCannotBeConfiguredByUsers() {
+        listOf("X-Helix-Turn-Id", "X-Helix-Model-Call-Id").forEach { name ->
+            assertThrows<IllegalArgumentException>("caller must not replace execution identity") {
+                ProviderHeaders.parse("""{"$name":"another-call"}""")
+            }
+            assertThrows<IllegalArgumentException>("Release must not enable tracing through custom headers") {
+                ProviderHeaders.parse("""{"$name":"auto"}""")
+            }
+        }
+    }
+
     @Test
     fun emptyObjectParsesToEmptyMap() {
         assertEquals(emptyMap<String, String>(), ProviderHeaders.parse("{}"))
@@ -111,6 +122,23 @@ class ProviderHeadersTest {
         cases.forEach { raw ->
             assertThrows<IllegalArgumentException>("headers parsed but must be rejected: $raw") {
                 ProviderHeaders.parse(raw)
+            }
+        }
+    }
+
+    @Test
+    fun headerNamesFollowHttpTokenCharacterSet() {
+        val punctuation = "!#$%&'*+-.^_`|~"
+        for (code in 0..127) {
+            val character = code.toChar()
+            val name = "x-${character}z"
+            val encoded = ProviderHeaders.toStorageString(mapOf(name to "value"))
+            if (character.isLetterOrDigit() || character in punctuation) {
+                assertEquals(mapOf(name.lowercase() to "value"), ProviderHeaders.parse(encoded))
+            } else {
+                assertThrows<IllegalArgumentException>("invalid header character accepted: $code") {
+                    ProviderHeaders.parse(encoded)
+                }
             }
         }
     }

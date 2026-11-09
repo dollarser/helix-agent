@@ -2,6 +2,9 @@ package com.helix.app.terminal
 
 /** Application-only manual surface. No model tool registration and no passive Runtime binding. */
 interface ManualTerminal {
+    /** Nominal live capacity only; retained history never gates creation. Runtime applies current pressure. */
+    val maxSessions: Int get() = 2
+
     data class State(
         val sessionId: String,
         val phase: String,
@@ -9,6 +12,7 @@ interface ManualTerminal {
         val stopReason: String?,
         val exitStatus: Int?,
         val canSettle: Boolean,
+        val displayNumber: Long? = null,
     )
 
     data class Output(
@@ -33,7 +37,18 @@ interface ManualTerminal {
 
     suspend fun settle(sessionId: String? = null)
 
+    /** Reclaim only proven-ended manual state after views have detached; never stop a process. */
+    suspend fun reclaim() = Unit
+
     suspend fun attach(sessionId: String? = null): Connection
+
+    /** Fence terminal starts while verifying retained terminal workspaces before explicit deletion. */
+    fun withWorkspaceCleanup(
+        workspace: java.io.File,
+        cleanup: () -> Unit,
+    ) {
+        error("Terminal workspace cleanup protection is unavailable")
+    }
 
     interface Connection {
         val isWriter: Boolean get() = true

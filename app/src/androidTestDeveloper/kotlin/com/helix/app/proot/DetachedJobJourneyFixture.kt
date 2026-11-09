@@ -7,6 +7,7 @@ import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.DataOrigin
@@ -14,8 +15,8 @@ import com.helix.core.policy.SessionPermissionConfig
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolDispatchRequest
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -32,19 +33,24 @@ internal class DetachedJobJourneyFixture(
     val job = BackgroundJobUi(id, id, id, "Tasks Job $id", CommandDetailState.SUBMITTED, true)
     private val profile = container.profileStore.profile
 
-    fun start(script: String) {
+    fun start(
+        script: String,
+        prepareArguments: (JsonObject) -> JsonObject = { it },
+    ) {
         ensureInstalledRuntime(app)
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
         storage.sessions.create(id, job.title, null, null, System.currentTimeMillis())
         permission(SessionPermissionMode.FULL_ACCESS)
         storage.turns.start(id, id, System.currentTimeMillis())
         val args =
-            buildJsonObject {
-                put("script", script)
-                put("output", "scope:app:output/$id")
-                put("leaseSeconds", 60)
-            }
+            prepareArguments(
+                buildJsonObject {
+                    put("script", script)
+                    put("output", "scope:app:output/$id")
+                    put("leaseSeconds", 60)
+                },
+            )
         storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", args.toString(), "RUNNING")
         val outcome =
             container.toolPipeline.dispatcher.dispatch(
@@ -73,7 +79,8 @@ internal class DetachedJobJourneyFixture(
     fun denyOutput() {
         storage.sessionPermissionConfigs.setForSession(
             id,
-            SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_MUTATION_WORKSPACE to OperationRule.DENY)),
+            // This fixture has no selected session workspace; scope:app is an external target.
+            SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_MUTATION_EXTERNAL to OperationRule.DENY)),
             System.currentTimeMillis(),
         )
     }
@@ -102,7 +109,6 @@ internal class DetachedJobJourneyFixture(
                     BackgroundJobActionOutcome.SETTLED,
             )
         } finally {
-            container.profileStore.switchTo(profile)
             storage.sessions.archive(id, System.currentTimeMillis())
             output.deleteRecursively()
         }

@@ -22,12 +22,17 @@ PRoot 侧组件（proot/loader/libtalloc/libandroid-shmem）的许可证文本�
 - **最终存档**：构建产物经 `scripts/deterministic_tar.py` 重打包（条目按路径排序、
   uid/gid=0、固定 mtime=2026-01-01 UTC、GNU 格式），得到一个字节级可复现的 **原始
   tar**（`alpine-minirootfs-3.22.5-aarch64.tar`）。**锁定对象是这个原始 tar**：它的
-  SHA-256 与大小记录于 `runtime-lock.json`，设备端安装器（HXA-082）安装前对实际读到的
-  字节重算比对。之所以锁定原始 tar 而非 gzip 包，是因为 Android Gradle 在打包 APK 时
-  自动展开 `.gz` 资源，设备从 APK 资产读到的正是原始 tar 字节；锁定"设备真正读到的
-  字节"才能保证校验闭环。gzip -9 mtime=0 的 `.tar.gz` 仍作为可复现构建产物生成，其
-  SHA-256 仅记录于构建日志，不是锁定值。
+  SHA-256 与大小记录于 `runtime-lock.json`。APK 构建将其编码为单流 `.tar.xz`，不再
+  携带原始 tar；设备安装器有界解码后对原始字节重算比对，通过后才激活安装。
+  存储压缩不改变已锁定的软件包、文件内容或安装身份。构建端也验证压缩往返一致性；
+  gzip `.tar.gz` 仍可作为上游构建产物生成，但不是 APK 中的格式或锁定值。
 - 存档内含 `/lib/apk/db/installed`（apk 数据库，含每包签名校验和），供离线审计。
+
+## APK 解码器
+
+Android 安装器使用 [XZ for Java](https://tukaani.org/xz/java.html)（`org.tukaani:xz:1.12`，
+0BSD）读取压缩资产，版本与完整性校验由 Gradle 依赖锁定。它位于 Android Runtime
+模块中，不替换下表的 Alpine `xz-libs`，也不在主应用进程执行用户代码。
 
 ## 已安装包清单（53 个，版本 + 许可证）
 
@@ -89,13 +94,15 @@ PRoot 侧组件（proot/loader/libtalloc/libandroid-shmem）的许可证文本�
 
 ## 许可证义务
 
-- 上述二进制包均为 **Alpine 官方仓库的未修改再分发**（`.apk` 原样安装，未重编译、未改包）。
-  对应源码按 Alpine 惯例在 aports 仓库可得：
-  <https://gitlab.alpinelinux.org/alpine/aports>（`main/<包名>` 或 `community/<包名>`）。
-- GPL 家族包（bash、readline、git、busybox、apk-tools、gdbm、musl-utils、xz-libs、libgcc、
-  libstdc++ 等）随本存档分发时附带本说明与上表（许可证对应关系）；应要求提供对应源码时，
-  指向 aports 对应包目录（含上游 tarball 与 Alpine 补丁）即满足 GPL 第 6 条的源码提供义务。
-  本产品不修改这些包，故不产生"衍生作品"的额外义务。
+- 上述二进制包为 **Alpine 官方仓库的未修改再分发**（`.apk` 原样安装，未重编译、未改包）。
+  未修改不免除源码和许可证的再分发要求，也不能仅用可变的仓库首页代替精确对应源码。
+- [Helix v0.0.6 发布页](https://github.com/dollarser/helix-agent/releases/tag/v0.0.6)
+  同时提供 `alpine-corresponding-source.tar.gz` 与 `alpine-source-manifest.json`：根据存档内
+  apk 数据库的包名、版本、origin 和 commit，保存 53 个包对应的 38 组 aports 配方、
+  本地补丁/构建材料和上游源码；外部输入逐项与原 APKBUILD 的 SHA-512 校验值比对。
+  `alpine-release` 仅由已归档配方生成文本，无外部源码压缩包。归档不执行配方，也不声称重编译得到相同二进制。
+- GPL/LGPL/MPL 等组件保留各自许可及对应源码；下载位置、校验值与精确 aports 路径见该清单，
+  并在发布页提供许可证材料。该源码附件补齐应用分发材料，不覆盖既有 runtime 资产 Release。
 - `blessing`（sqlite-libs）：SQLite 处于公共领域，"blessing" 为其官方许可标记。
 - `ICU`（icu-libs/icu-data-en）：ICU 许可证（MIT 变体），文本见 ICU 官方
   <https://www.unicode.org/copyright.html>。
@@ -106,5 +113,7 @@ PRoot 侧组件（proot/loader/libtalloc/libandroid-shmem）的许可证文本�
 
 ## 运行边界
 
-该 RootFS 仅在 PRoot 用户态根内运行（HXA-084），作业内网络默认关闭（禁止网络包安装）；
-`apk` 数据库仅用于离线审计与包清单展示，不是安装通道。
+该 RootFS 随 Advanced APK 内置，首次获准使用时按需展开，在非导出的 `:proot` 私有进程中运行。
+PRoot 共享应用 UID 与网络权限，不提供恶意代码隔离或禁网保证。环境内的软件安装仍须属于
+用户授权的任务；更新或重装内置环境不会自动合并自行安装的软件。上面的包表描述打包基线，
+不代表用户后续修改后的环境清单。

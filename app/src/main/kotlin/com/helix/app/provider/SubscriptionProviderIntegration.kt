@@ -5,9 +5,13 @@ import com.helix.core.storage.HelixStorage
 import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProbeOutcome
 import com.helix.provider.api.ProviderConfig
+import com.helix.provider.api.SubscriptionRecoveredOutput
+import com.helix.provider.api.SubscriptionRecoveryStatus
 
 /** Shared variant contract; Consumer supplies no registration, client, probe override or account UI. */
 internal interface SubscriptionProviderIntegration {
+    val providerIds: List<String> get() = emptyList()
+
     fun recoverInterruptedResult(
         context: Context,
         storage: HelixStorage,
@@ -24,6 +28,14 @@ internal interface SubscriptionProviderIntegration {
         stop: Boolean,
     ): SubscriptionRecoveryStatus = SubscriptionRecoveryStatus.UNKNOWN
 
+    fun cleanReplayEvidence(
+        context: Context,
+        storage: HelixStorage,
+        after: String?,
+    ): com.helix.app.privacy.ProviderEvidenceCleanup =
+        com.helix.app.privacy
+            .ProviderEvidenceCleanup()
+
     fun ensureRegistered(storage: HelixStorage)
 
     fun create(
@@ -33,6 +45,8 @@ internal interface SubscriptionProviderIntegration {
     ): ModelProvider?
 
     fun isManaged(providerId: String): Boolean
+
+    suspend fun accountStates(context: Context): Map<String, ManagedAccountSnapshot> = emptyMap()
 
     suspend fun probe(
         config: ProviderConfig,

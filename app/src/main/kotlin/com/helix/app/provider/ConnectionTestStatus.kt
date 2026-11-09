@@ -3,6 +3,7 @@ package com.helix.app.provider
 import com.helix.app.R
 import com.helix.core.model.ModelErrorCode
 import com.helix.provider.api.ProviderCapabilities
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * The persisted, user-visible connection-test state of one provider (HXA-028).
@@ -10,7 +11,8 @@ import com.helix.provider.api.ProviderCapabilities
  * The three-way distinction is a task contract: a provider whose connection
  * test has not completed (or was overridden manually) must NOT be displayed as
  * "available" — only [State.Passed] (a completed [com.helix.provider.api.CapabilityProbe]
- * run) marks a provider usable for chat. [State.Failed] carries the probe
+ * run) is connection evidence. Project-provided services may be selectable by an explicit
+ * bundled contract while remaining untested; selection does not manufacture evidence. [State.Failed] carries the probe
  * phase that failed so the UI can show WHERE the test stopped (FR-LLM-004:
  * distinguish network/TLS/auth, model list, text stream and tool call) with a
  * SAFE label — never a raw exception message (doc 02 section 13).
@@ -20,7 +22,7 @@ import com.helix.provider.api.ProviderCapabilities
  * them to the current locale, so this model stays pure-JVM-testable with no Context.
  */
 sealed interface ConnectionTestStatus {
-    /** No completed test yet — the provider cannot be selected for chat. */
+    /** No completed test yet; independent of an explicit bundled-service selection contract. */
     data object Untested : ConnectionTestStatus
 
     /**
@@ -61,14 +63,35 @@ object ConnectionTestMapping {
      */
     fun codeLabel(code: ModelErrorCode): Int =
         when (code) {
-            ModelErrorCode.TRANSPORT -> R.string.conn_error_transport
-            ModelErrorCode.TIMEOUT -> R.string.conn_error_timeout
-            ModelErrorCode.AUTH -> R.string.conn_error_auth
-            ModelErrorCode.RATE_LIMITED -> R.string.conn_error_rate_limited
-            ModelErrorCode.SERVER_ERROR -> R.string.conn_error_server
-            ModelErrorCode.HTTP_ERROR -> R.string.conn_error_http
-            ModelErrorCode.PROTOCOL -> R.string.conn_error_protocol
-            ModelErrorCode.CONTENT_FILTER -> R.string.conn_error_content_filter
+            ModelErrorCode.TRANSPORT -> ConversationR.string.conn_error_transport
+
+            ModelErrorCode.TIMEOUT -> ConversationR.string.conn_error_timeout
+
+            ModelErrorCode.AUTH -> ConversationR.string.conn_error_auth
+
+            ModelErrorCode.RATE_LIMITED -> ConversationR.string.conn_error_rate_limited
+
+            ModelErrorCode.SERVER_ERROR -> ConversationR.string.conn_error_server
+
+            ModelErrorCode.HTTP_ERROR -> ConversationR.string.conn_error_http
+
+            ModelErrorCode.PROTOCOL -> ConversationR.string.conn_error_protocol
+
+            ModelErrorCode.IMAGE_RESELECT_REQUIRED -> ConversationR.string.image_reselect_required
+
+            ModelErrorCode.CONTENT_FILTER -> ConversationR.string.conn_error_content_filter
+
+            ModelErrorCode.OUTPUT_TOKEN_LIMIT -> ConversationR.string.conn_error_output_token_limit
+
+            ModelErrorCode.MODEL_LOAD_FAILED,
+            ModelErrorCode.MODEL_ASSET_INVALID,
+            ModelErrorCode.LOCAL_RUNTIME_CRASHED,
+            ModelErrorCode.LOCAL_RUNTIME_OOM,
+            ModelErrorCode.LOCAL_GENERATION_FAILED,
+            ModelErrorCode.LOCAL_CANCEL_TIMEOUT,
+            -> ConversationR.string.conn_error_local_runtime
+
+            ModelErrorCode.LOCAL_OUTPUT_LIMIT -> ConversationR.string.conn_error_local_output_limit
         }
 
     /**

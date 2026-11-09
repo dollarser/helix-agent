@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -15,19 +16,25 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.R
-import com.helix.app.approval.ApprovalCardState
-import com.helix.app.approval.ApprovalCardUi
 import com.helix.app.language.AppLanguage
 import com.helix.app.language.AppLanguageStore
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.ToolOperationClass
+import com.helix.feature.conversation.presentation.ApprovalCard
+import com.helix.feature.conversation.presentation.ApprovalCardState
+import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.feature.conversation.presentation.ConversationIntents
+import com.helix.feature.conversation.presentation.ToolTimelineItem
+import com.helix.feature.conversation.presentation.ToolTimelineRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,7 +47,49 @@ class ApprovalLayoutDeviceTest {
 
     @Test fun chineseLongApprovalKeepsBothActionsReachable() = verify(AppLanguage.ZH_CN)
 
-    private fun verify(language: AppLanguage) {
+    @Test fun collapsedToolStillShowsPendingApprovalActions() = verify(AppLanguage.ZH_CN, inTimeline = true)
+
+    @Test fun chineseSettledApprovalDoesNotAskAgainOrClaimExecution() = verifySettled(AppLanguage.ZH_CN)
+
+    @Test fun englishSettledApprovalDoesNotAskAgainOrClaimExecution() = verifySettled(AppLanguage.EN)
+
+    private fun verifySettled(language: AppLanguage) {
+        val context =
+            AppLanguageStore.wrapForLocale(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                AppLanguageStore.localeListFor(language),
+            )
+        val state = mutableStateOf(ApprovalCardState.PENDING)
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides context) {
+                MaterialTheme { ApprovalCard(layoutApproval().copy(state = state.value), {}, {}) }
+            }
+        }
+        compose.onNodeWithTag("approval-approve-layout").assertIsDisplayed()
+        val settledStates =
+            listOf(
+                ApprovalCardState.APPROVED,
+                ApprovalCardState.DENIED,
+                ApprovalCardState.SUCCEEDED,
+                ApprovalCardState.FAILED,
+            )
+        for (settled in settledStates) {
+            compose.runOnIdle { state.value = settled }
+            compose.onNodeWithTag("approval-approve-layout").assertDoesNotExist()
+            compose.onNodeWithTag("approval-deny-layout").assertDoesNotExist()
+            compose
+                .onNodeWithText(if (language == AppLanguage.EN) "Allow this action?" else "允许此操作？", substring = true)
+                .assertDoesNotExist()
+            if (settled == ApprovalCardState.APPROVED) {
+                compose.onNodeWithText(if (language == AppLanguage.EN) "Approved" else "已批准").assertIsDisplayed()
+            }
+        }
+    }
+
+    private fun verify(
+        language: AppLanguage,
+        inTimeline: Boolean = false,
+    ) {
         val context =
             AppLanguageStore.wrapForLocale(
                 InstrumentationRegistry.getInstrumentation().targetContext,
@@ -62,11 +111,14 @@ class ApprovalLayoutDeviceTest {
                             .height(400.dp)
                             .verticalScroll(rememberScrollState())
                             .testTag("approval-viewport"),
-                    ) { ApprovalCard(card, { approved++ }, { denied++ }) }
+                    ) {
+                        ApprovalLayoutContent(card, inTimeline, { approved++ }, { denied++ })
+                    }
                 }
             }
         }
         compose.onNodeWithTag("approval-card-args").assertDoesNotExist()
+        if (inTimeline) verifyCollapsedTimeline({ approved }, { denied })
         compose.onNodeWithTag("approval-details-layout").performScrollTo().performClick()
         compose
             .onNodeWithTag(
@@ -87,6 +139,61 @@ class ApprovalLayoutDeviceTest {
             assertEquals(1, denied)
         }
     }
+
+    private fun verifyCollapsedTimeline(
+        approved: () -> Int,
+        denied: () -> Int,
+    ) {
+        compose.onNodeWithTag("tool-row-args-call").assertDoesNotExist()
+        compose.onNodeWithTag("tool-row-intent-detail-call").assertDoesNotExist()
+        compose
+            .onNodeWithTag("tool-row-state-call", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .onChild()
+            .assertTextContains("待审批")
+        repeat(2) { compose.onNodeWithTag("tool-details-call").performScrollTo().performClick() }
+        compose.onNodeWithTag("tool-row-args-call").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(0, approved())
+            assertEquals(0, denied())
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+@Suppress("FunctionName")
+private fun ApprovalLayoutContent(
+    card: ApprovalCardUi,
+    inTimeline: Boolean,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit,
+) {
+    if (inTimeline) {
+        ToolTimelineItem(
+            ToolTimelineRow(
+                "turn",
+                "call",
+                "write",
+                "{}",
+                "待审批",
+                null,
+                card,
+                modelIntent = "修改发布配置",
+            ),
+            ConversationIntents(
+                onSend = {},
+                onStop = {},
+                onDismissBlocked = {},
+                onApproveApproval = { onApprove() },
+                onDenyApproval = { onDeny() },
+                onStageAttachment = {},
+                onRemoveAttachment = {},
+                onSetMode = {},
+            ),
+        )
+    } else {
+        ApprovalCard(card, onApprove, onDeny)
+    }
 }
 
 private fun layoutApproval() =
@@ -95,15 +202,15 @@ private fun layoutApproval() =
         bindingHash = "a".repeat(64),
         toolName = "layout.fixture",
         sourceRef = "mcp:layout-fixture:2025-03-26:" + "ab".repeat(32),
-        baseRisk = RiskLevel.L2,
+        operationClass = ToolOperationClass.NETWORK,
         state = ApprovalCardState.PENDING,
         sourceRes = R.string.approval_source_mcp,
         sourceArgs = listOf("layout-fixture"),
         targetRes = R.string.approval_target_local_android,
         scope = "workspace:layout",
         arguments = "Long disclosed arguments 完整参数 ".repeat(24),
-        riskRes = R.string.approval_risk_l2,
-        riskArgs = emptyList(),
+        operationRes = R.string.operation_network,
+        operationArgs = emptyList(),
         profile = SafetyProfile.STANDARD,
         providerMcpId = "layout-fixture",
         networkOrigin = "https://example.com:443",

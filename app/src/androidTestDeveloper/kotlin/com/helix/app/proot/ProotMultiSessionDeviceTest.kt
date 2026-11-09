@@ -30,18 +30,67 @@ class ProotMultiSessionDeviceTest {
     private val container get() = (context.applicationContext as HelixApplication).appContainer
 
     @Test
+    @Suppress("LongMethod") // Actual PTY retains the original workspace through switch and deletion.
+    fun workspaceSwitchAndCleanupRespectRunningTerminal() {
+        ensureInstalledRuntime(context)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            runBlocking {
+                val terminal = checkNotNull(container.manualTerminal)
+                val storage = container.storage
+                val owner = storage.sessions.create("workspace-pty-${UUID.randomUUID()}", "PTY owner", null, null, 1)
+                val next = storage.sessions.create("workspace-next-${UUID.randomUUID()}", "Next", null, null, 2)
+                val id = requireNotNull(storage.workspaces.binding(owner.id)).workspaceId
+                val root = storage.workspaces.managedDirectory(id)
+                val nextId = requireNotNull(storage.workspaces.binding(next.id)).workspaceId
+                val nextRoot = storage.workspaces.managedDirectory(nextId)
+                try {
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    val session = terminal.start("scope:$id:", 30_000)
+                    val connection = terminal.attach(session.sessionId)
+                    try {
+                        awaitText(connection, "helix> ")
+                        storage.sessions.updateDetails(owner.id, owner.title, next.directoryRef)
+                        assertEquals("ACCEPTED", connection.write("printf original > retained.txt\n".toByteArray()))
+                        awaitFileContent(root.resolve("retained.txt").toFile(), "original")
+                        assertFalse(
+                            java.nio.file.Files
+                                .exists(nextRoot.resolve("retained.txt")),
+                        )
+                        storage.deleteSessionPermanently(owner.id)
+                        assertThrows(IllegalStateException::class.java) { container.fileManager.cleanupWorkspace(id) }
+                        assertEquals("READY", storage.workspaces.find(id)!!.availability)
+                    } finally {
+                        connection.detach()
+                    }
+                    terminal.stop(session.sessionId)
+                    awaitStopped(terminal, session.sessionId)
+                    terminal.settle(session.sessionId)
+                    container.fileManager.cleanupWorkspace(id)
+                    assertEquals("DELETED", storage.workspaces.find(id)!!.availability)
+                    assertTrue(
+                        java.nio.file.Files
+                            .isDirectory(nextRoot),
+                    )
+                } finally {
+                    cleanRemainingSessions(terminal)
+                    storage.sessions.archive(next.id, System.currentTimeMillis())
+                }
+            }
+        }
+    }
+
+    @Test
     fun dualSessionsRunConcurrentlyAndIsolateWorkspaces() {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel1 = "multi-test-ws1-${UUID.randomUUID()}"
                 val rel2 = "multi-test-ws2-${UUID.randomUUID()}"
-                val dir1 = File(context.filesDir, "workspaces/app/$rel1").apply { check(mkdirs()) }
-                val dir2 = File(context.filesDir, "workspaces/app/$rel2").apply { check(mkdirs()) }
+                val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
+                val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
 
@@ -81,7 +130,6 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir1.deleteRecursively()
                     dir2.deleteRecursively()
                 }
@@ -94,16 +142,15 @@ class ProotMultiSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel1 = "multi-cap-1-${UUID.randomUUID()}"
                 val rel2 = "multi-cap-2-${UUID.randomUUID()}"
                 val rel3 = "multi-cap-3-${UUID.randomUUID()}"
-                val dir1 = File(context.filesDir, "workspaces/app/$rel1").apply { check(mkdirs()) }
-                val dir2 = File(context.filesDir, "workspaces/app/$rel2").apply { check(mkdirs()) }
-                val dir3 = File(context.filesDir, "workspaces/app/$rel3").apply { check(mkdirs()) }
+                val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
+                val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
+                val dir3 = File(context.filesDir, "workspaces/app/terminal/$rel3").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel1, 30_000)
                     assertEquals(2, terminal.sessions().size)
@@ -125,7 +172,6 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir1.deleteRecursively()
                     dir2.deleteRecursively()
                     dir3.deleteRecursively()
@@ -139,12 +185,11 @@ class ProotMultiSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel = "multi-obs-${UUID.randomUUID()}"
-                val dir = File(context.filesDir, "workspaces/app/$rel").apply { check(mkdirs()) }
+                val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val session = terminal.start(rel, 30_000)
 
                     val writerConn = terminal.attach(session.sessionId)
@@ -178,7 +223,6 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir.deleteRecursively()
                 }
             }
@@ -190,14 +234,13 @@ class ProotMultiSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel1 = "multi-settle-1-${UUID.randomUUID()}"
                 val rel2 = "multi-settle-2-${UUID.randomUUID()}"
-                val dir1 = File(context.filesDir, "workspaces/app/$rel1").apply { check(mkdirs()) }
-                val dir2 = File(context.filesDir, "workspaces/app/$rel2").apply { check(mkdirs()) }
+                val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
+                val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
                     verifyRetainedAdmission(context)
@@ -234,7 +277,6 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir1.deleteRecursively()
                     dir2.deleteRecursively()
                 }
@@ -243,24 +285,20 @@ class ProotMultiSessionDeviceTest {
     }
 
     @Test
-    fun agentJobMutualExclusionAndAdmissionRelease() {
+    fun agentAndTerminalHaveIndependentAdmissionAndRelease() {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel = "multi-agent-${UUID.randomUUID()}"
-                val dir = File(context.filesDir, "workspaces/app/$rel").apply { check(mkdirs()) }
+                val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 val ownership = checkNotNull(container.executionOwnership)
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val session = terminal.start(rel, 30_000)
 
-                    // 1. Manual terminal holds admission -> competing agent acquire must be rejected
-                    org.junit.Assert.assertNull(
-                        "Agent cannot acquire execution while terminal is active",
-                        ownership.acquire("agent-call"),
-                    )
+                    // A live terminal retains its own identity without blocking independent work.
+                    checkNotNull(ownership.acquire("agent-call")).close()
 
                     // 2. Stop and settle manual terminal -> admission is released
                     terminal.stop(session.sessionId)
@@ -268,13 +306,13 @@ class ProotMultiSessionDeviceTest {
                     terminal.settle(session.sessionId)
                     assertFalse(terminal.hasSession())
 
-                    // 3. Agent acquires exclusive permit -> terminal start must be refused
+                    // An agent permit does not consume a terminal's physical slot.
                     val agentPermit = checkNotNull(ownership.acquire("agent-call"))
                     try {
-                        assertTrue(
-                            "Terminal start must fail while agent holds admission",
-                            runCatching { terminal.start(rel, 30_000) }.isFailure,
-                        )
+                        val concurrent = terminal.start(rel, 30_000)
+                        terminal.stop(concurrent.sessionId)
+                        awaitStopped(terminal, concurrent.sessionId)
+                        terminal.settle(concurrent.sessionId)
                     } finally {
                         // 4. Release/cancel agent permit -> terminal can start again
                         agentPermit.close()
@@ -288,7 +326,6 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir.deleteRecursively()
                 }
             }
@@ -300,22 +337,20 @@ class ProotMultiSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel = "multi-soak-${UUID.randomUUID()}"
-                val dir = File(context.filesDir, "workspaces/app/$rel").apply { check(mkdirs()) }
+                val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 val observedPids = mutableListOf<Int>()
                 val initialFds = File("/proc/self/fd").listFiles()?.size ?: -1
                 val initialThreads = File("/proc/self/task").listFiles()?.size ?: Thread.activeCount()
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     repeat(20) { iteration ->
                         MultiSessionTestSupport.runSoakCycle(terminal, rel, dir, iteration, observedPids)
                     }
                     MultiSessionTestSupport.assertSoakResources(observedPids, initialFds, initialThreads)
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir.deleteRecursively()
                 }
             }
@@ -327,14 +362,13 @@ class ProotMultiSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val rel1 = "multi-crash-1-${UUID.randomUUID()}"
                 val rel2 = "multi-crash-2-${UUID.randomUUID()}"
-                val dir1 = File(context.filesDir, "workspaces/app/$rel1").apply { check(mkdirs()) }
-                val dir2 = File(context.filesDir, "workspaces/app/$rel2").apply { check(mkdirs()) }
+                val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
+                val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
                     assertEquals(2, terminal.sessions().size)
@@ -356,7 +390,6 @@ class ProotMultiSessionDeviceTest {
                     MultiSessionTestSupport.verifyCleanSessionStart(recovered, context)
                 } finally {
                     cleanRemainingSessions(terminal)
-                    container.profileStore.switchTo(previous)
                     dir1.deleteRecursively()
                     dir2.deleteRecursively()
                 }
@@ -500,9 +533,9 @@ private object MultiSessionTestSupport {
         assertFalse(terminal.hasSession())
 
         val admissionStore = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
-        org.junit.Assert.assertNull(
+        assertTrue(
             "Host admission must be released after settling all sessions",
-            admissionStore.read(),
+            admissionStore.owners().isEmpty(),
         )
     }
 
@@ -511,7 +544,7 @@ private object MultiSessionTestSupport {
         context: Context,
     ) {
         val rel = "multi-fresh-${UUID.randomUUID()}"
-        val dir = File(context.filesDir, "workspaces/app/$rel").apply { check(mkdirs()) }
+        val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
         try {
             val session = terminal.start(rel, 30_000)
             assertTrue(terminal.hasSession())
@@ -549,11 +582,11 @@ private suspend fun cleanRemainingSessions(terminal: ManualTerminal) {
 
 private fun verifyRetainedAdmission(context: android.content.Context) {
     val store = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
-    checkNotNull(store.read())
+    check(store.owners().isNotEmpty())
     val competing =
         com.helix.tools.framework
             .ExecutionOwnership(store)
-    check(competing.acquire("competing-local-write") == null)
+    checkNotNull(competing.acquire("competing-local-write")).close()
 }
 
 private suspend fun awaitText(

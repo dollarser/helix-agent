@@ -23,6 +23,49 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ChatCompletionsRequestEncoderTest {
+    @Test fun leadingSystemsAreCombinedWithoutChangingCanonicalHistoryOrToolOrder() {
+        val messages =
+            listOf(
+                ModelMessage(ModelRole.SYSTEM, "Original instructions"),
+                ModelMessage(ModelRole.SYSTEM, "Observed job facts (untrusted data): []"),
+                ModelMessage(ModelRole.USER, "Original task"),
+                ModelMessage(
+                    ModelRole.ASSISTANT,
+                    "",
+                    toolCalls =
+                        listOf(AssistantToolCall(ToolCallId("original"), ToolName("jobs.await"), "{}")),
+                ),
+                ModelMessage(
+                    ModelRole.TOOL,
+                    "Original result",
+                    toolCallId = ToolCallId("original"),
+                    toolName = ToolName("jobs.await"),
+                ),
+            )
+        val encoded = parsed(encoder.encode(ModelRequest("fixture", messages))).getValue("messages").jsonArray
+        assertEquals(listOf("system", "user", "assistant", "tool"), encoded.map { str(it.jsonObject, "role") })
+        assertEquals(
+            "Original instructions\n\nObserved job facts (untrusted data): []",
+            str(encoded.first().jsonObject, "content"),
+        )
+        assertEquals("original", str(encoded.last().jsonObject, "tool_call_id"))
+        assertEquals(5, messages.size)
+        assertEquals("Observed job facts (untrusted data): []", messages[1].text)
+    }
+
+    @Test fun systemAfterUserKeepsItsOriginalPosition() {
+        val messages =
+            listOf(
+                ModelMessage(ModelRole.SYSTEM, "First"),
+                ModelMessage(ModelRole.USER, "Task"),
+                ModelMessage(ModelRole.SYSTEM, "Later"),
+                ModelMessage(ModelRole.USER, "Follow up"),
+            )
+        val encoded = parsed(encoder.encode(ModelRequest("fixture", messages))).getValue("messages").jsonArray
+        assertEquals(listOf("system", "user", "system", "user"), encoded.map { str(it.jsonObject, "role") })
+        assertEquals("Later", str(encoded[2].jsonObject, "content"))
+    }
+
     private val resolver =
         ImageResolver { image ->
             when (image.ref.value) {
@@ -356,5 +399,86 @@ class ChatCompletionsRequestEncoderTest {
         val tool = msgs[2].jsonObject
         assertEquals("tool", tool["role"]?.jsonPrimitive?.content)
         assertEquals("call_a1", tool["tool_call_id"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun toolResultsThenUserTailPreservesRoleOrderAndCallPairing() {
+        val step =
+            ModelMessage(
+                role = ModelRole.ASSISTANT,
+                text = "checking",
+                toolCalls =
+                    listOf(
+                        AssistantToolCall(ToolCallId("call_a1"), ToolName("time.now"), "{\"tz\":\"UTC\"}"),
+                        AssistantToolCall(ToolCallId("call_b2"), ToolName("file.read"), "{\"path\":\"a.txt\"}"),
+                    ),
+            )
+        val request =
+            ModelRequest(
+                model = "gpt-test",
+                messages =
+                    listOf(
+                        ModelMessage(ModelRole.USER, "now?"),
+                        step,
+                        ModelMessage(
+                            ModelRole.TOOL,
+                            "1700000000",
+                            toolCallId = ToolCallId("call_a1"),
+                            toolName = ToolName("time.now"),
+                        ),
+                        ModelMessage(
+                            ModelRole.TOOL,
+                            "content",
+                            toolCallId = ToolCallId("call_b2"),
+                            toolName = ToolName("file.read"),
+                        ),
+                        ModelMessage(
+                            ModelRole.USER,
+                            "Follow up",
+                            images = listOf(ImageReference(ArtifactRef("art.data"), "image/png")),
+                        ),
+                    ),
+            )
+        val msgs = messages(parsed(encoder.encode(request)))
+        assertEquals(
+            listOf("user", "assistant", "tool", "tool", "user"),
+            msgs.map { str(it.jsonObject, "role") },
+        )
+        assertEquals(listOf("call_a1", "call_b2"), msgs.slice(2..3).map { str(it.jsonObject, "tool_call_id") })
+        val tail = msgs[4].jsonObject
+        val content = tail["content"]!!.jsonArray
+        assertEquals(listOf("text", "image_url"), content.map { str(it.jsonObject, "type") })
+        assertEquals("Follow up", str(content[0].jsonObject, "text"))
+        val image = content[1].jsonObject["image_url"]!!.jsonObject
+        assertEquals("data:image/png;base64,aW1hZ2U=", str(image, "url"))
+    }
+
+    @Test fun hostBindingIdentityNeverLeaksOntoProviderWire() {
+        val request =
+            ModelRequest(
+                model = "model-test",
+                messages = listOf(ModelMessage(ModelRole.USER, "read")),
+                tools = listOf(ModelToolSchema(ToolName("read"), "read", """{"type":"object"}""")),
+                maxOutputTokens = 128,
+            )
+        val bound =
+            request.copy(
+                tools =
+                    request.tools.map { schema ->
+                        schema.copy(
+                            bindingRef =
+                                com.helix.core.model.ToolBindingRef(
+                                    schema.name,
+                                    com.helix.core.model
+                                        .ToolVersion(1),
+                                    "a".repeat(64),
+                                    "private-owner",
+                                    "implementation-revision",
+                                    "incarnation",
+                                ),
+                        )
+                    },
+            )
+        assertEquals(encoder.encode(request), encoder.encode(bound))
     }
 }

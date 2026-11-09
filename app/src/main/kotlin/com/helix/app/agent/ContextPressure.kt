@@ -1,6 +1,7 @@
 package com.helix.app.agent
 
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.transportIdentity
 
 /** Last real input is a conservative floor when local estimates miss provider/image overhead. */
 internal object ContextPressure {
@@ -12,16 +13,32 @@ internal object ContextPressure {
         model: String,
     ): Long {
         val turns = storage.turns.listBySession(sessionId)
-        val previousTurn = turns.lastOrNull { it.id != currentTurnId }
+        val currentIndex = turns.indexOfFirst { it.id == currentTurnId }
         val calls =
-            previousTurn?.let { storage.modelCalls.listByTurn(it.id) }.orEmpty() +
-                storage.modelCalls.listByTurn(currentTurnId)
+            turns
+                .take(if (currentIndex >= 0) currentIndex + 1 else turns.size)
+                .flatMap { storage.modelCalls.listByTurn(it.id) }
         val checkpoint = ContextHistory.checkpoint(storage, sessionId)
         val boundary = calls.indexOfFirst { it.id == checkpoint?.sourceCallId }
         val eligible = if (boundary >= 0) calls.drop(boundary + 1) else calls
-        val call = eligible.lastOrNull { it.state == "COMPLETED" && it.usage != null } ?: return 0
         val providerId = storage.sessions.resolve(sessionId).providerId ?: return 0
         val config = storage.providerConfigs.resolve(providerId)
-        return ChatContextProjection.inputFor(call.providerSnapshot, call.usage, config.endpoint, model) ?: 0
+        return lastMeasuredInput(eligible, config.transportIdentity, model) {
+            ChatContextProjection.isSummary(storage, it)
+        } ?: 0
     }
+
+    internal fun lastMeasuredInput(
+        calls: List<com.helix.core.storage.entity.ModelCallEntity>,
+        endpoint: String,
+        model: String,
+        summary: (String) -> Boolean,
+    ): Long? =
+        calls.asReversed().firstNotNullOfOrNull {
+            if (it.state == "COMPLETED" && !summary(it.id)) {
+                ChatContextProjection.inputFor(it.providerSnapshot, it.usage, endpoint, model)
+            } else {
+                null
+            }
+        }
 }

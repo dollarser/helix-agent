@@ -1,15 +1,18 @@
 package com.helix.tools.framework
 
 import com.helix.core.model.AgentMode
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.Capability
 import com.helix.core.model.Clock
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolAvailabilityStates
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -47,7 +50,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * HXA-037 acceptance (verification-matrix row `:tools:framework:test`): the deterministic
  * Tool Scheduler — bounded platform-decided parallelism from EffectFootprints, the
- * exclusive barrier (first version: non-read-only calls serialize), queue-order fairness,
+ * engine-scoped coordination, overlapping reads/writes, queue-order fairness,
  * the call-sequence back-fill barrier (results in original order, completion out of
  * order), the resource gate (lower-only), cancellation (an unstarted call ends in the
  * durable CANCELLED_BEFORE_START; one failing item never cancels the others) and the
@@ -56,7 +59,7 @@ import kotlin.time.Duration.Companion.seconds
 class ToolSchedulerTest {
     private lateinit var clock: FakeClock
     private lateinit var registry: ToolRegistry
-    private lateinit var impls: ToolImplementationRegistry
+
     private lateinit var broker: ScriptedBroker
     private lateinit var sink: RecordingSink
     private lateinit var dispatcher: ToolDispatcher
@@ -66,11 +69,11 @@ class ToolSchedulerTest {
     fun setUp() {
         clock = FakeClock(Instant.parse("2026-01-01T00:00:00Z"))
         registry = ToolRegistry()
-        impls = ToolImplementationRegistry()
+
         val center = CapabilityCenter(RecordingResolver(usableCaps, clock))
         broker = ScriptedBroker()
         sink = RecordingSink()
-        dispatcher = ToolDispatcher(clock, registry, impls, center, PolicyEngine(clock), broker, sink)
+        dispatcher = ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink)
     }
 
     /** An executor that holds its slot for [holdMillis] and returns the fixed payload. */
@@ -94,7 +97,6 @@ class ToolSchedulerTest {
     private fun register(
         name: String,
         operationClass: ToolOperationClass,
-        baseRisk: RiskLevel,
         executor: ToolExecutor,
     ) {
         val d =
@@ -105,7 +107,6 @@ class ToolSchedulerTest {
                 inputSchema = json("""{"type":"object"}"""),
                 outputSchema = json("""{"type":"object"}"""),
                 operationClass = operationClass,
-                baseRisk = baseRisk,
                 timeout = 30.seconds,
                 maxOutputBytes = 1024L,
                 requiredCapabilities = emptySet(),
@@ -113,8 +114,8 @@ class ToolSchedulerTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        registry.register(d)
-        impls.register(d, executor)
+
+        registry.register(d, executor)
     }
 
     private fun call(
@@ -140,6 +141,122 @@ class ToolSchedulerTest {
 
     // ------------------------------------------------------------------ back-fill barrier
 
+    @Test fun hostContinuationRetainsParentWhileSoftGateStillBlocksUnrelatedRoots() {
+        lateinit var scheduler: ToolScheduler
+        val childFinished = CountDownLatch(1)
+        val releaseParent = CountDownLatch(1)
+        val unrelated = AtomicInteger()
+        register(
+            "r.child",
+            ToolOperationClass.READ_ONLY,
+            TimingExecutor(0, json("{}"), AtomicInteger(), AtomicInteger()),
+        )
+        register(
+            "r.other",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    unrelated.incrementAndGet()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        register(
+            "r.parent",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    val child =
+                        scheduler.scheduleBatch(
+                            listOf(this@ToolSchedulerTest.call("child", "r.child")),
+                            call.toolCallId,
+                        )
+                    assertTrue(child.outcomes.single() is ToolDispatchOutcome.Succeeded)
+                    childFinished.countDown()
+                    check(releaseParent.await(5, TimeUnit.SECONDS))
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 4, resourceGate = { 1 })
+        val parent = CompletableFuture.supplyAsync { scheduler.scheduleBatch(listOf(call("parent", "r.parent"))) }
+        try {
+            assertTrue(childFinished.await(5, TimeUnit.SECONDS))
+            val other = CompletableFuture.supplyAsync { scheduler.scheduleBatch(listOf(call("other", "r.other"))) }
+            Thread.sleep(100)
+            assertEquals(0, unrelated.get())
+            releaseParent.countDown()
+            assertTrue(parent.get(5, TimeUnit.SECONDS).outcomes.single() is ToolDispatchOutcome.Succeeded)
+            assertTrue(other.get(5, TimeUnit.SECONDS).outcomes.single() is ToolDispatchOutcome.Succeeded)
+        } finally {
+            releaseParent.countDown()
+        }
+    }
+
+    @Test fun saturatedContinuationCancellationSettlesWithoutRunningOrReleasingAnyParent() {
+        val started = CountDownLatch(4)
+        val release = CountDownLatch(1)
+        val active = AtomicInteger()
+        val childEffects = AtomicInteger()
+        register(
+            "r.held",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    active.incrementAndGet()
+                    started.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    active.decrementAndGet()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        register(
+            "r.child",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    childEffects.incrementAndGet()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 4, resourceGate = { 4 })
+        val parents =
+            CompletableFuture.supplyAsync {
+                scheduler.scheduleBatch((1..4).map { call("held-$it", "r.held") })
+            }
+        val cancelled =
+            java.util.concurrent.atomic
+                .AtomicBoolean()
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val child =
+                CompletableFuture.supplyAsync {
+                    scheduler.scheduleBatch(
+                        listOf(
+                            call(
+                                "child",
+                                "r.child",
+                                cancel =
+                                    object : CancelSignal {
+                                        override fun isCancelled() = cancelled.get()
+                                    },
+                            ),
+                        ),
+                        "held-1",
+                    )
+                }
+            cancelled.set(true)
+            assertEquals(ToolDispatchOutcome.Cancelled, child.get(3, TimeUnit.SECONDS).outcomes.single())
+            assertEquals(4, active.get())
+            assertEquals(0, childEffects.get())
+        } finally {
+            release.countDown()
+            parents.get(5, TimeUnit.SECONDS)
+        }
+    }
+
     @Test
     fun resultsComeBackInCallOrderEvenWhenCompletionIsOutOfOrder() {
         // Hold call-1 until both later calls have recorded settlement, independent
@@ -151,7 +268,6 @@ class ToolSchedulerTest {
         register(
             "r.slow",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     assertTrue("later calls must settle", laterCallsSettled.await(10, TimeUnit.SECONDS))
@@ -162,13 +278,11 @@ class ToolSchedulerTest {
         register(
             "r.fast1",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(0, json("""{"i":2}"""), AtomicInteger(), AtomicInteger()),
         )
         register(
             "r.fast2",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(0, json("""{"i":3}"""), AtomicInteger(), AtomicInteger()),
         )
         val scheduler = ToolScheduler(clock, dispatcher, registry)
@@ -191,9 +305,9 @@ class ToolSchedulerTest {
     fun nonConflictingReadOnlyCallsOverlapAndTheCapBoundsThem() {
         val inFlight = AtomicInteger()
         val maxSeen = AtomicInteger()
-        register("r.a", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(120, json("{}"), inFlight, maxSeen))
-        register("r.b", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(120, json("{}"), inFlight, maxSeen))
-        register("r.c", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(120, json("{}"), inFlight, maxSeen))
+        register("r.a", ToolOperationClass.READ_ONLY, TimingExecutor(120, json("{}"), inFlight, maxSeen))
+        register("r.b", ToolOperationClass.READ_ONLY, TimingExecutor(120, json("{}"), inFlight, maxSeen))
+        register("r.c", ToolOperationClass.READ_ONLY, TimingExecutor(120, json("{}"), inFlight, maxSeen))
         val scheduler = ToolScheduler(clock, dispatcher, registry)
         val batch =
             scheduler.scheduleBatch(
@@ -206,34 +320,32 @@ class ToolSchedulerTest {
     }
 
     @Test
-    fun sharedResourceKeysSerializeReadOnlyCalls() {
+    fun sharedUserResourceKeysDoNotSerializeReadOnlyCalls() {
         val inFlight = AtomicInteger()
         val maxSeen = AtomicInteger()
-        register("r.f1", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
-        register("r.f2", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("r.f1", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("r.f2", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
         val extractor = ResourceKeyExtractor { _, _ -> setOf("file:a.txt") }
         val scheduler = ToolScheduler(clock, dispatcher, registry, resourceKeyExtractor = extractor)
         val batch = scheduler.scheduleBatch(listOf(call("call-1", "r.f1"), call("call-2", "r.f2")))
         assertNull(batch.error)
-        assertEquals("same resource key must serialize", 1, maxSeen.get())
+        assertEquals("user-file conflict is not a harness result lock", 2, maxSeen.get())
     }
 
     @Test
-    fun exclusiveCallsAreAFullBarrierEvenBelowTheCap() {
+    fun writesOverlapWithinCapacityWithoutChangingAuthorization() {
         val inFlight = AtomicInteger()
         val maxSeen = AtomicInteger()
         // One read + two writes: the writes are exclusive (first version: full barrier).
-        register("r.x", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(50, json("{}"), inFlight, maxSeen))
+        register("r.x", ToolOperationClass.READ_ONLY, TimingExecutor(50, json("{}"), inFlight, maxSeen))
         register(
             "w.y",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(50, json("{}"), inFlight, maxSeen),
         )
         register(
             "w.z",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(50, json("{}"), inFlight, maxSeen),
         )
         broker.script(
@@ -246,7 +358,7 @@ class ToolSchedulerTest {
                 listOf(call("call-r", "r.x"), call("call-w1", "w.y"), call("call-w2", "w.z")),
             )
         assertNull(batch.error)
-        assertEquals("exclusive calls never overlap", 1, maxSeen.get())
+        assertEquals("writes may overlap within physical capacity", 2, maxSeen.get())
     }
 
     @Test
@@ -260,7 +372,6 @@ class ToolSchedulerTest {
         register(
             "b.a",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(30, json("{}"), inFlight, maxSeen),
         )
         broker.script(
@@ -277,8 +388,7 @@ class ToolSchedulerTest {
         )
         // Two cards, with DIFFERENT binding hashes despite identical tool + args.
         assertEquals(2, broker.acquireCalls.size)
-        assertEquals("call-b1", broker.acquireCalls[0].binding.toolCallId)
-        assertEquals("call-b2", broker.acquireCalls[1].binding.toolCallId)
+        assertEquals(setOf("call-b1", "call-b2"), broker.acquireCalls.map { it.binding.toolCallId }.toSet())
         assertNotEquals(
             "identical tool + args in one batch are still distinct bindings",
             broker.acquireCalls[0].binding.hash,
@@ -294,67 +404,38 @@ class ToolSchedulerTest {
                 .toSet()
                 .size,
         )
-        assertTrue(broker.reMintCalls.isEmpty())
     }
 
     @Test
-    fun aBoundedRetryInABatchReusesTheProofWithoutReasking() {
-        // HXA-200 Gap 4 (exact per-call proof reuse, no re-ask): the HXA-037 bounded
-        // technical retry rides a REFUND, not a new question — inside a batch, a confirmed
-        // zero-side-effect failure of an approved call re-mints from the SAME record, so
-        // the confirmation surface is presented exactly once.
-        val inFlight = AtomicInteger()
-        val maxSeen = AtomicInteger()
+    fun failedBatchActionSpendsOneProofAndSettlesWithoutReplay() {
         val attempts = AtomicInteger()
         register(
-            "b.r2",
+            "b.once",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             object : ToolExecutor {
-                override fun execute(c: ExecutableToolCall): ToolExecutorResult =
-                    if (attempts.incrementAndGet() == 1) {
-                        ToolExecutorResult.Failed("transient failure", sideEffectFree = true)
-                    } else {
-                        ToolExecutorResult.Completed(json("{}"))
-                    }
+                override fun execute(c: ExecutableToolCall): ToolExecutorResult {
+                    attempts.incrementAndGet()
+                    return ToolExecutorResult.Failed("temporary failure", sideEffectFree = true)
+                }
             },
         )
-        broker.script(ApprovalAcquisition.Approved(ApprovalProof("call-r2", "3".repeat(64))))
+        broker.script(ApprovalAcquisition.Approved(ApprovalProof("call-once", "3".repeat(64))))
         val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 2)
-        val batch = scheduler.scheduleBatch(listOf(call("call-r2", "b.r2").copy(maxAttempts = 2)))
-        val settlement = batch.settlements.single()
-        assertTrue(
-            settlement is ToolScheduler.BatchSettlement.Outcome &&
-                settlement.outcome is ToolDispatchOutcome.Succeeded,
-        )
-        // No re-ask: exactly ONE card for both attempts; the retry rode the refund path.
+        val batch = scheduler.scheduleBatch(listOf(call("call-once", "b.once")))
+        val settled = batch.settlements.single() as ToolScheduler.BatchSettlement.Outcome
+        assertTrue(settled.outcome is ToolDispatchOutcome.ExecutionFailed)
+        assertEquals(1, attempts.get())
         assertEquals(1, broker.acquireCalls.size)
-        assertEquals(1, broker.reMintCalls.size)
-        // The proof is spent at each attempt's start: the first spend was refunded by the
-        // re-mint, the second spend is final.
-        assertEquals(2, broker.consumeCalls.size)
-        // One audit row per attempt (attemptId 1 and 2), and the retry's row carries the
-        // SAME binding hash as the attempt that minted the proof.
-        val events = sink.events.filter { it.correlationId == "call-r2" }
-        assertEquals(2, events.size)
-        assertEquals(listOf(1, 2), events.map { it.attemptId })
-        assertEquals(1, events.map { it.bindingHash }.toSet().size)
-        assertTrue(
-            events.all {
-                it.bindingHash ==
-                    broker.acquireCalls
-                        .single()
-                        .binding.hash
-            },
-        )
+        assertEquals(1, broker.consumeCalls.size)
+        assertEquals(1, sink.events.size)
     }
 
     @Test
-    fun quickJsLaneSerializesAcrossTools() {
+    fun isolatedQuickJsCallsOverlapWithinCapacity() {
         val inFlight = AtomicInteger()
         val maxSeen = AtomicInteger()
-        register("js.a", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
-        register("js.b", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("js.a", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("js.b", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
         val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 2)
         val batch =
             scheduler.scheduleBatch(
@@ -364,7 +445,7 @@ class ToolSchedulerTest {
                 ),
             )
         assertNull(batch.error)
-        assertEquals("same Runtime lane must serialize", 1, maxSeen.get())
+        assertEquals("isolated instances must not share a global lane", 2, maxSeen.get())
     }
 
     // ------------------------------------------------------------------ budget / gate / fairness
@@ -374,7 +455,6 @@ class ToolSchedulerTest {
         register(
             "r.a",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         assertThrows(IllegalArgumentException::class.java) {
@@ -387,8 +467,8 @@ class ToolSchedulerTest {
     fun resourceGateOnlyLowersAndNeverRaises() {
         val inFlight = AtomicInteger()
         val maxSeen = AtomicInteger()
-        register("g.a", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
-        register("g.b", ToolOperationClass.READ_ONLY, RiskLevel.L0, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("g.a", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
+        register("g.b", ToolOperationClass.READ_ONLY, TimingExecutor(60, json("{}"), inFlight, maxSeen))
         // Gate 1 with cap 2: effective 1 (the gate lowers).
         var gate = 1
         val lowering = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 2, resourceGate = { gate })
@@ -416,9 +496,9 @@ class ToolSchedulerTest {
                     return ToolExecutorResult.Completed(json("{}"))
                 }
             }
-        register("q.a", ToolOperationClass.READ_ONLY, RiskLevel.L0, recording)
-        register("q.b", ToolOperationClass.READ_ONLY, RiskLevel.L0, recording)
-        register("q.c", ToolOperationClass.READ_ONLY, RiskLevel.L0, recording)
+        register("q.a", ToolOperationClass.READ_ONLY, recording)
+        register("q.b", ToolOperationClass.READ_ONLY, recording)
+        register("q.c", ToolOperationClass.READ_ONLY, recording)
         val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 1)
         val batch =
             scheduler.scheduleBatch(
@@ -436,7 +516,6 @@ class ToolSchedulerTest {
         register(
             "c.slow",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     gate.countDown()
@@ -448,7 +527,6 @@ class ToolSchedulerTest {
         register(
             "c.fast",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         val cancel = ManualCancel()
@@ -502,7 +580,6 @@ class ToolSchedulerTest {
         register(
             "q.slow",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     gate.countDown()
@@ -514,7 +591,6 @@ class ToolSchedulerTest {
         register(
             "q.victim",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         val source = FlipConfigSource(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
@@ -557,7 +633,6 @@ class ToolSchedulerTest {
         register(
             "q.slow",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     gate.countDown()
@@ -569,7 +644,6 @@ class ToolSchedulerTest {
         register(
             "q.victim",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         val source = FlipConfigSource(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
@@ -588,7 +662,7 @@ class ToolSchedulerTest {
         // Policy alone would run the victim card-free; the flip FULL_ACCESS -> WORKSPACE
         // while it is queued must force exactly one card when it starts.
         assertTrue("the barrier call must start", gate.await(5, TimeUnit.SECONDS))
-        source.config = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE)
+        source.config = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED)
         val batch = batchFuture.join()
         assertNull(batch.error)
         assertTrue(batch.outcomes[0] is ToolDispatchOutcome.Succeeded)
@@ -605,7 +679,6 @@ class ToolSchedulerTest {
         register(
             "f.bad",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult = ToolExecutorResult.Failed("boom")
             },
@@ -613,7 +686,6 @@ class ToolSchedulerTest {
         register(
             "f.ok",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(60, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         val scheduler = ToolScheduler(clock, dispatcher, registry)
@@ -634,13 +706,11 @@ class ToolSchedulerTest {
         register(
             "t.a",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         register(
             "t.b",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
 
@@ -650,14 +720,11 @@ class ToolSchedulerTest {
             override fun consume(proof: ApprovalProof) {
                 Unit
             }
-
-            override fun reMint(proof: ApprovalProof): ApprovalProof? = null
         }
         val throwingDispatcher =
             ToolDispatcher(
                 clock,
                 registry,
-                impls,
                 CapabilityCenter(RecordingResolver(usableCaps, clock)),
                 PolicyEngine(clock),
                 ThrowingBroker(),
@@ -679,13 +746,11 @@ class ToolSchedulerTest {
         register(
             "t.first",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         register(
             "t.second",
             ToolOperationClass.LOCAL_MUTATION,
-            RiskLevel.L2,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
 
@@ -696,14 +761,11 @@ class ToolSchedulerTest {
             }
 
             override fun consume(proof: ApprovalProof) = Unit
-
-            override fun reMint(proof: ApprovalProof): ApprovalProof? = null
         }
         val throwingDispatcher =
             ToolDispatcher(
                 clock,
                 registry,
-                impls,
                 CapabilityCenter(RecordingResolver(usableCaps, clock)),
                 PolicyEngine(clock),
                 PerCallThrowingBroker(),
@@ -725,7 +787,6 @@ class ToolSchedulerTest {
         register(
             "t.read",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             TimingExecutor(1, json("{}"), AtomicInteger(), AtomicInteger()),
         )
         val scheduler = ToolScheduler(clock, dispatcher, registry)
@@ -745,6 +806,114 @@ class ToolSchedulerTest {
     private class SecondFailure : RuntimeException()
 
     // ------------------------------------------------------------------ cross-batch liveness
+
+    @Test
+    fun releaseDuringFailedAdmissionCannotBeLostBeforeWaitSubscription() {
+        register(
+            "r.wake",
+            ToolOperationClass.READ_ONLY,
+            TimingExecutor(0, json("{}"), AtomicInteger(), AtomicInteger()),
+        )
+        var armed = false
+        lateinit var scheduler: ToolScheduler
+        val release =
+            ToolScheduler::class.java.getDeclaredMethod("releaseSlot", String::class.java).apply {
+                isAccessible = true
+            }
+        scheduler =
+            ToolScheduler(clock, dispatcher, registry, maxConcurrency = 1, resourceGate = {
+                if (armed) {
+                    armed = false
+                    // Occupancy was evaluated before effectiveConcurrency. Release that slot
+                    // now: the admission still fails, precisely before wait subscription.
+                    release.invoke(scheduler, "held")
+                }
+                1
+            })
+        val claim =
+            ToolScheduler::class.java
+                .getDeclaredMethod(
+                    "tryClaimSlot",
+                    String::class.java,
+                    EffectFootprint::class.java,
+                    String::class.java,
+                ).apply { isAccessible = true }
+        val footprint =
+            EffectFootprint(
+                ToolOperationClass.READ_ONLY,
+                ExecutionTargetType.LOCAL_ANDROID,
+                emptySet(),
+                emptySet(),
+                emptySet(),
+                emptySet(),
+            )
+        assertEquals(true, claim.invoke(scheduler, "held", footprint, null))
+        armed = true
+        val result = CompletableFuture<ToolScheduler.BatchResult>()
+        val worker =
+            batchThread("release-window") {
+                result.complete(scheduler.scheduleBatch(listOf(call("wake", "r.wake"))))
+            }
+        try {
+            assertTrue(result.get(5, TimeUnit.SECONDS).outcomes.single() is ToolDispatchOutcome.Succeeded)
+        } finally {
+            release.invoke(scheduler, "held")
+            worker.join(5_000)
+        }
+    }
+
+    @Test
+    fun dependentReadInALaterBatchObservesCompletedWrite() {
+        val firstStarted = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val value = AtomicInteger()
+        val observed = AtomicInteger(-1)
+
+        fun executor(body: () -> Unit) =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    body()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            }
+        register(
+            "r.before",
+            ToolOperationClass.READ_ONLY,
+            executor {
+                firstStarted.countDown()
+                check(releaseFirst.await(5, TimeUnit.SECONDS))
+            },
+        )
+        register("w.change", ToolOperationClass.LOCAL_MUTATION, executor { value.set(42) })
+        register("r.after", ToolOperationClass.READ_ONLY, executor { observed.set(value.get()) })
+        broker.script(ApprovalAcquisition.Approved(ApprovalProof("write-proof", "1".repeat(64))))
+        val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 2)
+        val result = CompletableFuture<ToolScheduler.BatchResult>()
+        val worker =
+            batchThread("queued-write") {
+                result.complete(
+                    scheduler.scheduleBatch(
+                        listOf(
+                            call("before", "r.before"),
+                            call("write", "w.change"),
+                        ),
+                    ),
+                )
+            }
+        try {
+            assertTrue(firstStarted.await(5, TimeUnit.SECONDS))
+            releaseFirst.countDown()
+            val batch = result.get(5, TimeUnit.SECONDS)
+            assertNull(batch.firstError)
+            assertTrue(batch.outcomes.all { it is ToolDispatchOutcome.Succeeded })
+            val next = scheduler.scheduleBatch(listOf(call("after", "r.after")))
+            assertTrue(next.outcomes.single() is ToolDispatchOutcome.Succeeded)
+            assertEquals(42, observed.get())
+        } finally {
+            releaseFirst.countDown()
+            worker.join(5_000)
+        }
+    }
 
     @Test
     fun aBatchBlockedOnTheOnlySlotIsWokenByAnotherBatchsRelease() {
@@ -789,7 +958,7 @@ class ToolSchedulerTest {
     }
 
     @Test
-    fun aBatchBlockedOnAnExclusiveWriteIsWokenByAnotherBatchsRelease() {
+    fun independentBatchContinuesWhileAnotherWriteIsStillRunning() {
         val a1Started = CountDownLatch(1)
         val bGo = CountDownLatch(1)
         val hold = CountDownLatch(1)
@@ -812,9 +981,9 @@ class ToolSchedulerTest {
                 bResult.complete(scheduler.scheduleBatch(listOf(call("b-1", "w.z"))))
             }
         bGo.countDown()
-        Thread.sleep(150) // let B reach the admission wait
+        assertTrue(bResult.get(5, TimeUnit.SECONDS).outcomes.single() is ToolDispatchOutcome.Succeeded)
         synchronized(starts) {
-            assertEquals("only a-1 may run while it holds the exclusive lane", listOf("a-1"), starts.toList())
+            assertEquals("unrelated writes complete while a-1 is held", setOf("a-1", "a-2", "b-1"), starts.toSet())
         }
         hold.countDown()
         a.join(10_000)
@@ -856,7 +1025,6 @@ class ToolSchedulerTest {
         register(
             "x.a",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     synchronized(starts) { starts += call.toolCallId }
@@ -869,7 +1037,6 @@ class ToolSchedulerTest {
         register(
             "x.b",
             ToolOperationClass.READ_ONLY,
-            RiskLevel.L0,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     synchronized(starts) { starts += call.toolCallId }
@@ -896,9 +1063,9 @@ class ToolSchedulerTest {
                     return ToolExecutorResult.Completed(json("{}"))
                 }
             }
-        register("w.x", ToolOperationClass.LOCAL_MUTATION, RiskLevel.L2, recording)
-        register("w.y", ToolOperationClass.LOCAL_MUTATION, RiskLevel.L2, recording)
-        register("w.z", ToolOperationClass.LOCAL_MUTATION, RiskLevel.L2, recording)
+        register("w.x", ToolOperationClass.LOCAL_MUTATION, recording)
+        register("w.y", ToolOperationClass.LOCAL_MUTATION, recording)
+        register("w.z", ToolOperationClass.LOCAL_MUTATION, recording)
         broker.script(
             ApprovalAcquisition.Approved(ApprovalProof("a-1", "1".repeat(64))),
             ApprovalAcquisition.Approved(ApprovalProof("a-2", "2".repeat(64))),
@@ -928,14 +1095,14 @@ class ToolSchedulerTest {
 
     private class ScriptedBroker : ApprovalBroker {
         val scripted = ArrayDeque<ApprovalAcquisition>()
-        val acquireCalls = mutableListOf<ApprovalRequest>()
-        val consumeCalls = mutableListOf<ApprovalProof>()
-        val reMintCalls = mutableListOf<ApprovalProof>()
+        val acquireCalls = CopyOnWriteArrayList<ApprovalRequest>()
+        val consumeCalls = CopyOnWriteArrayList<ApprovalProof>()
 
         fun script(vararg acquisitions: ApprovalAcquisition) {
             scripted.addAll(acquisitions)
         }
 
+        @Synchronized
         override fun acquire(request: ApprovalRequest): ApprovalAcquisition {
             acquireCalls += request
             check(scripted.isNotEmpty()) { "scheduler test broker scripted empty" }
@@ -944,11 +1111,6 @@ class ToolSchedulerTest {
 
         override fun consume(proof: ApprovalProof) {
             consumeCalls += proof
-        }
-
-        override fun reMint(proof: ApprovalProof): ApprovalProof? {
-            reMintCalls += proof
-            return proof
         }
     }
 
@@ -998,7 +1160,6 @@ class ToolSchedulerTest {
         ToolDispatcher(
             clock,
             registry,
-            impls,
             CapabilityCenter(RecordingResolver(usableCaps, clock)),
             PolicyEngine(clock),
             broker,
@@ -1008,4 +1169,78 @@ class ToolSchedulerTest {
             toolAvailability = source,
             effectClassifier = FixedClassifier(),
         )
+
+    @Test fun queuedReadCannotSwitchToAReplacementWriteExecutor() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val executions = AtomicInteger()
+        register(
+            "blocking",
+            ToolOperationClass.LOCAL_MUTATION,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    started.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        register(
+            "queued",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    executions.incrementAndGet()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        broker.script(ApprovalAcquisition.Approved(ApprovalProof("first", "a".repeat(64))))
+        // Force an actual queue by physical capacity, not by the superseded write barrier.
+        val scheduler = ToolScheduler(clock, dispatcher, registry, maxConcurrency = 1)
+        val result =
+            CompletableFuture.supplyAsync {
+                scheduler.scheduleBatch(listOf(call("first", "blocking"), call("second", "queued")))
+            }
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val candidates =
+                registry.snapshot().map { registered ->
+                    if (registered.descriptor.name.value == "queued") {
+                        registered.binding.copy(
+                            descriptor = registered.descriptor.copy(operationClass = ToolOperationClass.LOCAL_MUTATION),
+                        )
+                    } else {
+                        registered.binding
+                    }
+                }
+            registry.replaceOwner(candidates.first().owner, candidates)
+        } finally {
+            release.countDown()
+        }
+        val batch = result.get(5, TimeUnit.SECONDS)
+        val outcome = (batch.settlements[1] as ToolScheduler.BatchSettlement.Outcome).outcome
+        assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, (outcome as ToolDispatchOutcome.Denied).code)
+        assertEquals(0, executions.get())
+        assertEquals(1, broker.acquireCalls.size)
+    }
+
+    @Test fun missingPinnedBindingCannotBecomeANewlyRegisteredTool() {
+        val executions = AtomicInteger()
+        val request = call("missing", "late").copy(bindingPinned = true)
+        register(
+            "late",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    executions.incrementAndGet()
+                    return ToolExecutorResult.Completed(json("{}"))
+                }
+            },
+        )
+        val result = ToolScheduler(clock, dispatcher, registry).scheduleBatch(listOf(request))
+        val outcome = (result.settlements.single() as ToolScheduler.BatchSettlement.Outcome).outcome
+        assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, (outcome as ToolDispatchOutcome.Denied).code)
+        assertEquals(0, executions.get())
+    }
 }

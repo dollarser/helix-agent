@@ -6,27 +6,39 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.HelixApplication
 import com.helix.app.agent.ChatHistoryBuilder
+import com.helix.app.application.agent.GoalRoundAllowance
+import com.helix.app.composition.ConversationComposition
+import com.helix.app.infrastructure.chat.AttachmentStagingSupport
 import com.helix.app.internal.InMemoryLineStore
 import com.helix.app.language.AppLanguage
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.profile.SafetyProfileStore
 import com.helix.app.provider.ArtifactVisionImageSource
-import com.helix.app.provider.CleartextBindingStore
 import com.helix.app.provider.ProviderFactory
 import com.helix.app.provider.ProviderService
 import com.helix.app.provider.ProviderTestStatusStore
+import com.helix.app.sendTestMessage
 import com.helix.app.test.ForegroundDeviceTestHost
+import com.helix.app.vision.BoundImageAccess
+import com.helix.app.vision.ToolVisionConsent
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnState
 import com.helix.core.model.VisionLimits
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.FileContentStore
+import com.helix.core.storage.entity.transportIdentity
 import com.helix.core.storage.repository.ProviderConfigSpec
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.application.attachment.AttachmentContext
+import com.helix.feature.conversation.input.ChatSubmission
+import com.helix.feature.conversation.input.ChatSubmissionOutcome
+import com.helix.feature.conversation.presentation.ChatImageRef
 import com.helix.feature.files.AttachmentImporter
 import com.helix.feature.files.SafImportPipeline
 import com.helix.feature.files.SafSourceMetadata
@@ -34,13 +46,17 @@ import com.helix.feature.files.SafSourceOpener
 import com.helix.provider.api.CapabilitySource
 import com.helix.provider.api.CredentialLookup
 import com.helix.provider.api.ProviderCapabilities
+import com.helix.tools.framework.ToolRegistry
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -53,6 +69,7 @@ import java.util.Base64
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-056: the fixture-based attachment E2E (roadmap §9A: "固定 fixture 完成纯文本与图片附件
@@ -89,12 +106,12 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            val goalId = fixtureGoal(fixture)
+            val goalId = fixtureGoal(fixture, maxGoalRounds = 1)
             fixture.wire.script(sseResponse(textAnswerStream("first")), sseResponse(textAnswerStream("second")))
             fixture.service.continueGoal(goalId, "First check")
-            // Explicit Continue activates the production driver. Both bounded rounds must
-            // settle without a second user action, and usage persists across their boundary.
-            await(fixture, "continuous Goal exhausts its two-round model budget") {
+            // One human wake plus one automatic round; cumulative usage is accounting,
+            // while the automatic round allowance bounds this scripted journey.
+            await(fixture, "continuous Goal exhausts its automatic round allowance") {
                 fixture.wire.callCount == 2 && turnIsTerminal(fixture) &&
                     fixture.storage.goals
                         .resolve(goalId)
@@ -123,8 +140,18 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 assertEquals(14L, run.tokens)
                 assertNotNull(run.endedAt)
             }
-            fixture.service.continueGoal(goalId, "No remaining calls")
-            await(fixture, "exhausted Goal refuses Continue") { fixture.service.screen.value.blockedReason != null }
+            assertEquals(1, GoalRoundAllowance(fixture.storage).used(goalId))
+            assertEquals(
+                "BLOCKED(round-limit)",
+                fixture.storage.goals
+                    .resolve(goalId)
+                    .finishReason,
+            )
+            fixture.service.continueGoal(goalId, "No remaining automatic rounds")
+            await(
+                fixture,
+                "round-exhausted Goal refuses Continue",
+            ) { fixture.service.screen.value.blockedReason != null }
             assertEquals(2, fixture.wire.callCount)
         } finally {
             settleAndClose(fixture)
@@ -185,9 +212,12 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            val goalId = fixtureGoal(fixture, maxModelCalls = 1)
+            val goalId = fixtureGoal(fixture, maxGoalRounds = 1)
             stageTextAttachment(fixture, "Synthetic Goal input")
-            fixture.wire.script(sseResponse(textAnswerStream("checked")))
+            fixture.wire.script(
+                sseResponse(textAnswerStream("checked")),
+                sseResponse(textAnswerStream("checked again")),
+            )
             fixture.service.continueGoal(goalId, "Check attachment")
             await(fixture, "Goal attachment disclosure") { fixture.service.screen.value.pendingDisclosure != null }
             assertTrue(
@@ -197,11 +227,14 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             )
             assertEquals(0, fixture.wire.callCount)
             fixture.service.confirmSend()
-            await(fixture, "confirmed Goal completes") { turnIsTerminal(fixture) }
-            val turn =
-                fixture.storage.turns
-                    .listBySession(SESSION_ID)
-                    .single()
+            await(fixture, "confirmed Goal settles both bounded rounds") {
+                turnIsTerminal(fixture) && fixture.storage.goals
+                    .resolve(goalId)
+                    .state == "BLOCKED"
+            }
+            val turns = fixture.storage.turns.listBySession(SESSION_ID)
+            assertEquals(2, turns.size)
+            val turn = turns.minBy { it.startedAt }
             val binding = requireNotNull(fixture.storage.goalTurnBindings.byTurn(turn.id))
             assertEquals(
                 goalId,
@@ -210,11 +243,21 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     .goalId,
             )
             assertEquals(
-                1,
+                2,
                 fixture.storage.goals
                     .resolve(goalId)
                     .modelCalls,
             )
+            turns.forEach {
+                val linked = requireNotNull(fixture.storage.goalTurnBindings.byTurn(it.id))
+                assertEquals(
+                    goalId,
+                    fixture.storage.goalRuns
+                        .resolve(linked.runId)
+                        .goalId,
+                )
+            }
+            assertEquals(2, fixture.wire.callCount)
         } finally {
             settleAndClose(fixture)
         }
@@ -231,7 +274,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             await(fixture, "Goal disclosure appears") { fixture.service.screen.value.pendingDisclosure != null }
             fixture.service.cancelPendingSend()
             fixture.wire.script(sseResponse(textAnswerStream("ordinary")))
-            fixture.service.send("Ordinary message")
+            fixture.service.sendTestMessage("Ordinary message")
             await(fixture, "ordinary disclosure appears") { fixture.service.screen.value.pendingDisclosure != null }
             fixture.service.confirmSend()
             await(fixture, "ordinary turn completes") { turnIsTerminal(fixture) }
@@ -258,19 +301,19 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
 
     private fun fixtureGoal(
         fixture: Fixture,
-        maxModelCalls: Int = 2,
+        maxGoalRounds: Int = 256,
     ): String =
         kotlinx.coroutines.runBlocking {
             fixture.service.createGoal(
                 "Check synthetic output",
                 listOf("Verified output"),
                 com.helix.core.model
-                    .GoalBudgets(maxModelCalls, 4, 100_000, 60_000, 10_000, 0),
+                    .GoalBudgets(maxGoalRounds = maxGoalRounds),
             )
         }
 
     @Test
-    fun goalModelCallExhaustionStopsBeforeExecutingReturnedTools() {
+    fun legacyGoalModelCallCountDoesNotPreventAuthorizedToolsOrUsageSettlement() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
@@ -280,29 +323,34 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         "One call",
                         listOf("Checked"),
                         com.helix.core.model
-                            .GoalBudgets(1, 4, 100_000, 60_000, 10_000, 0),
+                            .GoalBudgets(maxGoalRounds = 1),
                     )
                 }
-            fixture.wire.script(sseResponse(toolCallStream("not-executed", "\"time.now\"", "{}")))
-            fixture.service.continueGoal(goalId, "Check time")
-            await(fixture, "Goal model budget stops the turn") { turnIsTerminal(fixture) }
-            val turn =
-                fixture.storage.turns
-                    .listBySession(SESSION_ID)
-                    .single()
-            assertEquals("GOAL_BUDGET_LIMIT", turn.errorCode)
-            assertTrue(
-                fixture.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .isEmpty(),
+            fixture.wire.script(
+                sseResponse(toolCallStream("executed", "\"time.now\"", "{}")),
+                sseResponse(textAnswerStream("checked")),
+                sseResponse(textAnswerStream("continued")),
             )
+            fixture.service.continueGoal(goalId, "Check time")
+            await(fixture, "Goal reaches its automatic round boundary") {
+                turnIsTerminal(fixture) && fixture.storage.goals
+                    .resolve(goalId)
+                    .state == "BLOCKED"
+            }
+            val turns = fixture.storage.turns.listBySession(SESSION_ID)
+            assertEquals(2, turns.size)
+            turns.forEach { assertEquals(TurnState.COMPLETED.name, it.state) }
+            val call = turns.flatMap { fixture.storage.toolCalls.listByTurn(it.id) }.single()
+            assertEquals("COMPLETED", call.state)
+            assertNotNull(fixture.storage.toolResults.byToolCall(call.id))
+            assertGoalRoundAccounting(fixture, goalId, modelCalls = 3, toolCalls = 1)
             assertEquals(
                 1,
                 fixture.storage.goals
                     .resolve(goalId)
-                    .modelCalls,
+                    .budgets.maxGoalRounds,
             )
-            assertEquals(1, fixture.wire.callCount)
+            assertEquals(3, fixture.wire.callCount)
         } finally {
             settleAndClose(fixture)
         }
@@ -328,7 +376,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
-    fun goalToolBudgetSettlesEverySlotAndExecutesOnlyTheAdmittedCall() {
+    fun legacyGoalToolCountDoesNotDropBatchSlotsAndEveryResultSettles() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
@@ -338,24 +386,29 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         "Bound tools",
                         listOf("Checked"),
                         com.helix.core.model
-                            .GoalBudgets(3, 1, 100_000, 60_000, 10_000, 0),
+                            .GoalBudgets(maxGoalRounds = 1),
                     )
                 }
-            val extra =
-                "{\"id\":\"two\",\"index\":1,\"type\":\"function\"," +
-                    "\"function\":{\"name\":\"time.now\",\"arguments\":\"{}\"}},"
-            val stream =
-                toolCallStream("one", "\"time.now\"", "{}").replace(
-                    "\"tool_calls\":[",
-                    "\"tool_calls\":[" + extra,
-                )
-            fixture.wire.script(sseResponse(stream))
+            fixture.wire.script(
+                sseResponse(twoTimeCallStream()),
+                sseResponse(textAnswerStream("checked twice")),
+                sseResponse(textAnswerStream("continued")),
+            )
             fixture.service.continueGoal(goalId, "Check twice")
-            await(fixture, "tool budget settles the batch") { turnIsTerminal(fixture) }
+            await(fixture, "both batch slots settle before the automatic round boundary") {
+                turnIsTerminal(fixture) && fixture.storage.goals
+                    .resolve(goalId)
+                    .state == "BLOCKED"
+            }
+            val turns = fixture.storage.turns.listBySession(SESSION_ID)
+            assertEquals(2, turns.size)
+            turns.forEach { assertEquals(TurnState.COMPLETED.name, it.state) }
             val turn =
-                fixture.storage.turns
-                    .listBySession(SESSION_ID)
-                    .single()
+                turns.single {
+                    fixture.storage.toolCalls
+                        .listByTurn(it.id)
+                        .size == 2
+                }
             val calls =
                 fixture.storage.toolCalls
                     .listByTurn(turn.id)
@@ -363,30 +416,24 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             assertEquals(2, calls.size)
             val aliases = persistedToolAliases(fixture)
             assertEquals("COMPLETED", calls.getValue(aliases.getValue("one")).state)
-            assertEquals("FAILED", calls.getValue(aliases.getValue("two")).state)
+            assertEquals("COMPLETED", calls.getValue(aliases.getValue("two")).state)
             calls.values.forEach { assertNotNull(fixture.storage.toolResults.byToolCall(it.id)) }
+            assertGoalRoundAccounting(fixture, goalId, modelCalls = 3, toolCalls = 2)
             assertEquals(
                 1,
                 fixture.storage.goals
                     .resolve(goalId)
-                    .toolCalls,
+                    .budgets.maxGoalRounds,
             )
-            assertEquals(
-                "BUDGET_EXHAUSTED(maxToolCalls)",
-                fixture.storage.goalRuns
-                    .listByGoal(goalId)
-                    .single()
-                    .outcome,
-            )
-            assertEquals(1, fixture.wire.callCount)
-            assertEquals("GOAL_BUDGET_LIMIT", turn.errorCode)
+            assertEquals(3, fixture.wire.callCount)
+            assertNull(turn.errorCode)
         } finally {
             settleAndClose(fixture)
         }
     }
 
     @Test
-    fun goalWakeTimeBudgetStopsAStalledModelAndParksInsteadOfCancellingTheGoal() {
+    fun legacyGoalWakeDurationDoesNotStopTransportButUserStopSettlesUsage() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
@@ -396,41 +443,94 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         "Bound duration",
                         listOf("Checked"),
                         com.helix.core.model
-                            .GoalBudgets(3, 4, 100_000, 60_000, 2_000, 0),
+                            .GoalBudgets(maxGoalRounds = 256),
                     )
                 }
             fixture.wire.script(
                 stalledResponse("data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"waiting\"}}]}\n\n"),
             )
             fixture.service.continueGoal(goalId, "Wait for a result")
-            await(fixture, "Goal duration stops the stalled flow") { turnIsTerminal(fixture) }
+            await(fixture, "Goal enters its stalled model flow") {
+                fixture.wire.callCount == 1 && fixture.service.screen.value.isSending
+            }
+            android.os.SystemClock.sleep(2_300)
+            assertEquals(
+                TurnState.RECEIVING_MODEL.name,
+                fixture.storage.turns
+                    .listBySession(SESSION_ID)
+                    .single()
+                    .state,
+            )
+            assertEquals(
+                "RUNNING",
+                fixture.storage.goals
+                    .resolve(goalId)
+                    .state,
+            )
+            fixture.service.stop()
+            await(fixture, "explicit stop settles the model and reservations") { turnIsTerminal(fixture) }
             val turn =
                 fixture.storage.turns
                     .listBySession(SESSION_ID)
                     .single()
             val goal = fixture.storage.goals.resolve(goalId)
-            assertEquals("GOAL_BUDGET_LIMIT", turn.errorCode)
-            assertEquals("BLOCKED", goal.state)
+            assertEquals(TurnState.CANCELLED.name, turn.state)
+            assertNull(turn.errorCode)
+            assertEquals("PAUSED", goal.state)
             assertTrue(goal.runTimeMillis >= 2_000)
             assertEquals(1, goal.modelCalls)
             assertEquals(1, fixture.wire.callCount)
-            val run =
-                fixture.storage.goalRuns
-                    .listByGoal(goalId)
-                    .single()
-            assertEquals("BUDGET_EXHAUSTED(maxWakeDurationMillis)", run.outcome)
-            assertTrue(
-                fixture.storage.goalUsageReservations
-                    .pendingForRun(run.id)
-                    .isEmpty(),
-            )
+            assertStoppedGoalRun(fixture, goalId)
         } finally {
             settleAndClose(fixture)
         }
     }
 
+    private fun twoTimeCallStream(): String {
+        val extra =
+            "{\"id\":\"two\",\"index\":1,\"type\":\"function\"," +
+                "\"function\":{\"name\":\"time.now\",\"arguments\":\"{}\"}},"
+        return toolCallStream("one", "\"time.now\"", "{}").replace(
+            "\"tool_calls\":[",
+            "\"tool_calls\":[" + extra,
+        )
+    }
+
+    private fun assertGoalRoundAccounting(
+        fixture: Fixture,
+        goalId: String,
+        modelCalls: Int,
+        toolCalls: Int,
+    ) {
+        val goal = fixture.storage.goals.resolve(goalId)
+        assertEquals(modelCalls, goal.modelCalls)
+        assertEquals(toolCalls, goal.toolCalls)
+        assertEquals(1, GoalRoundAllowance(fixture.storage).used(goalId))
+        assertEquals("BLOCKED(round-limit)", goal.finishReason)
+        fixture.storage.goalRuns
+            .listByGoal(goalId)
+            .forEach { assertNotNull(it.endedAt) }
+    }
+
+    private fun assertStoppedGoalRun(
+        fixture: Fixture,
+        goalId: String,
+    ) {
+        val run =
+            fixture.storage.goalRuns
+                .listByGoal(goalId)
+                .single()
+        assertEquals("USER_PAUSED", run.outcome)
+        assertNotNull(run.endedAt)
+        assertTrue(
+            fixture.storage.goalUsageReservations
+                .pendingForRun(run.id)
+                .isEmpty(),
+        )
+    }
+
     @Test
-    fun remainingTokenBudgetBoundsTheActualWireRequest() {
+    fun requestOutputAllowanceIsIndependentOfCumulativeLegacyTokens() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
@@ -438,10 +538,15 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             fixture.service.setChatToolsEnabled(false)
             fixture.service.setTurnBudgets(
                 com.helix.core.model
-                    .TurnBudgets(2, 1, 20_000, 20_000, 20_000),
+                    .TurnBudgets(maxOutputTokens = 20_000),
             )
             fixture.wire.script(sseResponse(textAnswerStream("done")))
-            fixture.service.send("1234")
+            awaitBudget(
+                fixture,
+                com.helix.core.model
+                    .TurnBudgets(maxOutputTokens = 20_000),
+            )
+            fixture.service.sendTestMessage("1234")
             await(fixture, "bounded request completes") { turnIsTerminal(fixture) }
             assertEquals(1, fixture.wire.callCount)
             val body = org.json.JSONObject(fixture.wire.lastRequestBody)
@@ -457,9 +562,11 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 }
             val estimatedInput =
                 com.helix.core.agent.TokenEstimator
-                    .estimateTokens(inputBytes)
+                    .estimateTokens(inputBytes) +
+                    // ModelInputEstimate adds the conservative 16-token envelope per message.
+                    messages.length() * 16L
             assertTrue("system sections must count toward input", estimatedInput > 1)
-            assertEquals(20_000L - estimatedInput, body.getLong("max_tokens"))
+            assertEquals(20_000L, body.getLong("max_tokens"))
             assertEquals(
                 TurnState.COMPLETED.name,
                 fixture.storage.turns
@@ -473,7 +580,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
-    fun missingOutputHeadroomPreventsTheWireCall() {
+    fun outputLimitStopsOverlongResponseWithoutPretendingNoWireCall() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
@@ -481,17 +588,31 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             fixture.service.setChatToolsEnabled(false)
             fixture.service.setTurnBudgets(
                 com.helix.core.model
-                    .TurnBudgets(2, 1, 100, 1, 1),
+                    .TurnBudgets(maxOutputTokens = 1),
             )
-            fixture.service.send("1234")
-            await(fixture, "budget rejection terminalizes") { turnIsTerminal(fixture) }
-            assertEquals(0, fixture.wire.callCount)
+            awaitBudget(
+                fixture,
+                com.helix.core.model
+                    .TurnBudgets(maxOutputTokens = 1),
+            )
+            fixture.wire.script(sseResponse(textAnswerStream("done")))
+            fixture.service.sendTestMessage("1234")
+            await(fixture, "per-request output failure terminalizes") { turnIsTerminal(fixture) }
+            assertEquals(1, fixture.wire.callCount)
+            assertEquals(1L, org.json.JSONObject(fixture.wire.lastRequestBody).getLong("max_tokens"))
             assertEquals(
                 TurnState.FAILED.name,
                 fixture.storage.turns
                     .listBySession(SESSION_ID)
                     .single()
                     .state,
+            )
+            assertEquals(
+                "OUTPUT_TOKEN_LIMIT",
+                fixture.storage.turns
+                    .listBySession(SESSION_ID)
+                    .single()
+                    .errorCode,
             )
         } finally {
             settleAndClose(fixture)
@@ -530,7 +651,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             // rows. A plain send (no staging) launches directly — the disclosure is an
             // ATTACHMENT egress gate, not a per-message one.
             fixture.wire.script(sseResponse(textAnswerStream("第二条回复。")))
-            fixture.service.send("继续")
+            fixture.service.sendTestMessage("继续")
             await(fixture, "the second turn completes") { fixture.wire.callCount == 2 && turnIsTerminal(fixture) }
             assertTrue(
                 "the history request must re-carry the attachment block",
@@ -587,6 +708,89 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
+    fun localImagePreviewChecksBindingHashSessionAndRemovalWithoutSending() {
+        val fixture = newFixture(vision = true)
+        try {
+            stageImageAttachment(fixture)
+            val pending =
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+            assertTrue(pending.isImage)
+            val reference = ChatImageRef(SESSION_ID, null, pending.id)
+            val before = runBlocking { fixture.service.previewImage(reference) }
+            assertTrue(before != null)
+            assertEquals(0, fixture.wire.callCount)
+            fixture.wire.script(sseResponse(textAnswerStream("收到图片。")))
+            sendToDisclosure(fixture)
+            fixture.service.confirmSend()
+            await(fixture, "image completes") { turnIsTerminal(fixture) }
+            await(fixture, "history exposes bound image") {
+                fixture.service.screen.value.messages
+                    .any { it.images.isNotEmpty() }
+            }
+            val history =
+                fixture.service.screen.value.messages
+                    .first { it.images.isNotEmpty() }
+                    .images
+                    .single()
+            val after = runBlocking { fixture.service.previewImage(history.reference) }
+            org.junit.Assert.assertArrayEquals(before, after)
+            org.junit.Assert.assertNull(runBlocking { fixture.service.previewImage(reference) })
+            org.junit.Assert.assertNull(
+                runBlocking {
+                    fixture.service.previewImage(history.reference.copy(sessionId = "other"))
+                },
+            )
+            org.junit.Assert.assertNull(
+                runBlocking {
+                    fixture.service.previewImage(history.reference.copy(attachmentId = "unbound"))
+                },
+            )
+            val artifact = fixture.storage.artifacts.resolve(history.reference.attachmentId)
+            val file =
+                fixture.workspaceRoot.resolve(
+                    FileScopePath.fromModelReference(artifact.relativePath).relativePath,
+                )
+            file.appendText("tampered")
+            org.junit.Assert.assertNull(runBlocking { fixture.service.previewImage(history.reference) })
+            assertEquals(1, fixture.wire.callCount)
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
+    fun ephemeralDraftImageCanPreviewAndRemoveWithoutPersistingASession() {
+        val fixture = newFixture(vision = true)
+        try {
+            await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
+            val draftId = requireNotNull(fixture.service.newSessionDraft())
+            stageImageAttachment(fixture)
+            val pending =
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+            assertTrue(pending.isImage)
+            val reference = ChatImageRef(draftId, null, pending.id)
+            assertTrue(runBlocking { fixture.service.previewImage(reference) } != null)
+            assertEquals(0, fixture.wire.callCount)
+            assertEquals(
+                1,
+                fixture.storage.sessions
+                    .list()
+                    .size,
+            )
+            fixture.service.removePendingAttachment(pending.id)
+            await(fixture, "draft image removed") {
+                fixture.service.screen.value.pendingAttachments
+                    .isEmpty()
+            }
+            org.junit.Assert.assertNull(runBlocking { fixture.service.previewImage(reference) })
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
     fun imageAttachmentCarriesTheNormalizedPayloadAndHistoryReResolves() {
         val fixture = newFixture(vision = true)
         try {
@@ -629,7 +833,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             // the production image source (bindSession + registry + containment + magic +
             // budget) — the data URL travels again without re-staging.
             fixture.wire.script(sseResponse(textAnswerStream("第二条。")))
-            fixture.service.send("再看一遍")
+            fixture.service.sendTestMessage("再看一遍")
             await(fixture, "the second image turn completes") { fixture.wire.callCount == 2 && turnIsTerminal(fixture) }
             assertTrue(
                 "the history request must re-carry the image data URL",
@@ -641,11 +845,139 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
+    fun imageDraftRestoreReusesTheVerifiedNormalizedArtifactAcrossRepeatedRecovery() {
+        val fixture = newFixture(vision = true)
+        try {
+            stageImageAttachment(fixture)
+            val rawId =
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+                    .id
+            val before = fixture.storage.artifacts.listBySession(SESSION_ID)
+            val normalized = before.single { it.relativePath.contains("normalized.") }
+            val normalizedId = normalized.id
+            val normalizedFile =
+                fixture.workspaceRoot
+                    .toPath()
+                    .resolve(FileScopePath.fromModelReference(normalized.relativePath).relativePath)
+                    .toFile()
+            val normalizedHash = FileContentStore.sha256Hex(normalizedFile)
+
+            assertTrue(
+                "the first image draft recovery must succeed",
+                kotlinx.coroutines.runBlocking {
+                    fixture.service.restoreDraftAttachments(SESSION_ID, listOf(rawId)).isEmpty()
+                },
+            )
+            assertTrue(
+                "recovery must be idempotent",
+                kotlinx.coroutines.runBlocking {
+                    fixture.service.restoreDraftAttachments(SESSION_ID, listOf(rawId)).isEmpty()
+                },
+            )
+
+            val after = fixture.storage.artifacts.listBySession(SESSION_ID)
+            assertEquals(
+                "recovery must not register another normalized row",
+                before.map { it.id },
+                after.map { it.id },
+            )
+            assertEquals(normalizedId, after.single { it.relativePath.contains("normalized.") }.id)
+            assertEquals(normalizedHash, FileContentStore.sha256Hex(normalizedFile))
+            assertEquals(
+                rawId,
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+                    .id,
+            )
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
+    fun tamperedNormalizedArtifactFailsClosedWithoutOverwritingItsSnapshot() {
+        val fixture = newFixture(vision = true)
+        try {
+            stageImageAttachment(fixture)
+            val rawId =
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+                    .id
+            val normalized =
+                fixture.storage.artifacts.listBySession(SESSION_ID).single {
+                    it.relativePath.contains("normalized.")
+                }
+            val normalizedFile =
+                fixture.workspaceRoot
+                    .toPath()
+                    .resolve(FileScopePath.fromModelReference(normalized.relativePath).relativePath)
+                    .toFile()
+            normalizedFile.appendBytes(byteArrayOf(0, 1, 2))
+
+            assertTrue(
+                "raw draft recovery remains local even when normalized bytes are tampered",
+                kotlinx.coroutines.runBlocking {
+                    fixture.service.restoreDraftAttachments(SESSION_ID, listOf(rawId)).isEmpty()
+                },
+            )
+            fixture.service.sendTestMessage("不要发送被篡改的图片")
+            await(fixture, "tampered normalized image is blocked") {
+                fixture.service.screen.value.blockedReason != null
+            }
+            assertEquals("tampered image must not reach the wire", 0, fixture.wire.callCount)
+            assertEquals(
+                "the normalized artifact row must be preserved",
+                normalized.id,
+                fixture.storage.artifacts
+                    .listBySession(SESSION_ID)
+                    .single {
+                        it.relativePath.contains("normalized.")
+                    }.id,
+            )
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
+    fun imageDraftRestoreRejectsARequestForAnotherSession() {
+        val fixture = newFixture(vision = true)
+        try {
+            stageImageAttachment(fixture)
+            val rawId =
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+                    .id
+            val result =
+                kotlinx.coroutines.runBlocking {
+                    fixture.service.restoreDraftAttachments("another-session", listOf(rawId))
+                }
+            assertEquals(listOf(rawId), result)
+            assertEquals(
+                "cross-session recovery must not replace live staging",
+                rawId,
+                fixture.service.screen.value.pendingAttachments
+                    .single()
+                    .id,
+            )
+            assertEquals(
+                2,
+                fixture.storage.artifacts
+                    .listBySession(SESSION_ID)
+                    .size,
+            )
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
     fun imageSendIsBlockedWhenVisionIsNotConfirmed() {
         val fixture = newFixture(vision = false)
         try {
             stageImageAttachment(fixture)
-            fixture.service.send("看看这张图")
+            fixture.service.sendTestMessage("看看这张图")
             await(fixture, "the vision gate blocks before any disclosure") {
                 fixture.service.screen.value.blockedReason != null
             }
@@ -708,7 +1040,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             // The same image re-enters through a fresh import (the staging was consumed by
             // the first send) — the vision gate then blocks the attachment egress.
             stageImageAttachment(fixture)
-            fixture.service.send("再发一次")
+            fixture.service.sendTestMessage("再发一次")
             await(fixture, "the revoked vision blocks the second send") {
                 fixture.service.screen.value.blockedReason != null
             }
@@ -781,16 +1113,21 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     @Test
     fun toolBackfillKeepsContentBeyondTheTimelinePreview() {
         val fixture = newFixture(vision = false)
-        val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "backfill-${UUID.randomUUID()}.txt"
-        val file = File(context.filesDir, "workspaces/app/input/$name")
+        val binding = requireNotNull(fixture.storage.workspaces.binding(SESSION_ID))
+        val file =
+            fixture.storage.workspaces
+                .managedDirectory(binding.workspaceId)
+                .resolve(name)
+                .toFile()
+        val path = "scope:${binding.workspaceId}:$name"
         val tail = "VERIFIED_PAYLOAD_TAIL"
         try {
             file.parentFile!!.mkdirs()
             file.writeText("synthetic prefix ".repeat(100) + tail)
             stageTextAttachment(fixture, "Read the selected fixture file.\n")
             fixture.wire.script(
-                sseResponse(toolCallStream("call-long-result", "\"read\"", """{"path":"scope:app:input/$name"}""")),
+                sseResponse(toolCallStream("call-long-result", "\"read\"", """{"path":"$path"}""")),
                 sseResponse(textAnswerStream("Fixture read completed.")),
             )
             sendToDisclosure(fixture)
@@ -839,7 +1176,8 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
 
     @Test
     fun repeatedWireIdAcrossRejectedRoundsKeepsIndependentLocalResults() {
-        verifyRepeatedWireId("\"fixture.unregistered\"", "DENIED")
+        // Unknown/unexposed tools are framework failures, not user or recovery-policy denials.
+        verifyRepeatedWireId("\"fixture.unregistered\"", "FAILED")
     }
 
     @Test
@@ -848,8 +1186,84 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
-    fun legacySessionWithoutModelUsesProviderDefaultForEveryRound() {
-        verifyRepeatedWireId("\"time.now\"", "COMPLETED", sessionModel = null)
+    fun sessionWithoutModelPreservesAttachmentUntilExplicitSelectionAndSend() {
+        val fixture = newFixture(vision = false, sessionModel = null)
+        try {
+            stageTextAttachment(fixture, "keep attachment until explicit selection")
+            val attachments =
+                fixture.service.screen.value.pendingAttachments
+                    .map { it.id }
+            val request =
+                ChatSubmission(SESSION_ID, 0, UUID.randomUUID().toString(), "Send after selection", attachments)
+            val rejected =
+                runBlocking {
+                    fixture.service
+                        .sendSubmission(request)
+                        .await()
+                        .outcome
+                }
+            assertEquals(ChatSubmissionOutcome.Rejected("NO_MODEL_SELECTED"), rejected)
+            verifyUnselectedInputPreserved(fixture, attachments)
+
+            fixture.service.selectSessionModel(PROVIDER_ID, "model-e2e")
+            await(fixture, "explicit model selection is persisted") {
+                fixture.storage.sessions
+                    .resolve(SESSION_ID)
+                    .modelId == "model-e2e"
+            }
+            assertEquals(0, fixture.wire.callCount)
+            fixture.wire.script(
+                sseResponse(toolCallStream("explicit-model-tool", "\"time.now\"", "{}")),
+                sseResponse(textAnswerStream("Explicit selection completed.")),
+            )
+            val admitted =
+                runBlocking {
+                    fixture.service
+                        .sendSubmission(request)
+                        .await()
+                        .outcome
+                }
+            assertTrue(admitted is ChatSubmissionOutcome.PendingConfirmation)
+            runBlocking { fixture.service.confirmSubmission(request).await() }
+            await(fixture, "explicit send and backfill complete") {
+                fixture.wire.callCount == 2 &&
+                    turnIsTerminal(fixture)
+            }
+            fixture.wire.requests.forEach { assertEquals("model-e2e", org.json.JSONObject(it.body).getString("model")) }
+            assertEquals(
+                TurnState.COMPLETED.name,
+                fixture.storage.turns
+                    .listBySession(SESSION_ID)
+                    .single()
+                    .state,
+            )
+            assertEquals("Explicit selection completed.", fixture.assistantMessage())
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    private fun verifyUnselectedInputPreserved(
+        fixture: Fixture,
+        attachments: List<String>,
+    ) {
+        assertEquals(
+            attachments,
+            fixture.service.screen.value.pendingAttachments
+                .map { it.id },
+        )
+        assertNull(fixture.service.screen.value.pendingDisclosure)
+        assertTrue(
+            fixture.storage.turns
+                .listBySession(SESSION_ID)
+                .isEmpty(),
+        )
+        assertTrue(
+            fixture.storage.messages
+                .listBySession(SESSION_ID)
+                .isEmpty(),
+        )
+        assertEquals(0, fixture.wire.callCount)
     }
 
     private fun verifyRepeatedWireId(
@@ -884,10 +1298,16 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             assertEquals(2, calls.map { it.id }.toSet().size)
             calls.forEach { call ->
                 assertTrue(call.callId != "same-wire-id")
-                assertEquals(expectedState, call.state)
-                assertNotNull(fixture.storage.toolResults.byToolCall(call.callId))
+                val result = fixture.storage.toolResults.byToolCall(call.callId)
+                assertEquals("tool=${call.name}, result=$result, turn=${turn.errorCode}", expectedState, call.state)
+                assertNotNull(result)
+                if (expectedState == "FAILED") {
+                    assertEquals("FAILED", result?.status)
+                    assertTrue(requireNotNull(result).summary.isNotBlank())
+                }
                 assertTrue(!fixture.wire.lastRequestBody.contains(call.callId))
             }
+            verifyLiveToolLabels(fixture, calls.map { it.callId }.toSet(), expectedState)
             val messages =
                 kotlinx.serialization.json.Json
                     .parseToJsonElement(fixture.wire.lastRequestBody)
@@ -902,6 +1322,32 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             results.forEach { assertEquals("\"same-wire-id\"", it["tool_call_id"].toString()) }
         } finally {
             settleAndClose(fixture)
+        }
+    }
+
+    private fun verifyLiveToolLabels(
+        fixture: Fixture,
+        callIds: Set<String>,
+        expectedState: String,
+    ) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val zh = AppLanguageStore.wrapForLocale(context, AppLanguageStore.localeListFor(AppLanguage.ZH_CN))
+        val label =
+            zh.getString(
+                if (expectedState == "COMPLETED") {
+                    ConversationR.string.tool_state_completed
+                } else {
+                    ConversationR.string.tool_state_failed
+                },
+            )
+        await(fixture, "tool timeline contains the exact settled local calls") {
+            fixture.service.screen.value.toolTimeline
+                .map { it.callId }
+                .toSet() == callIds
+        }
+        fixture.service.screen.value.toolTimeline.forEach { row ->
+            assertEquals("Live label must agree with durable $expectedState for ${row.callId}", label, row.stateLabel)
+            assertNull("Settled tool must not retain an approval card", row.card)
         }
     }
 
@@ -985,7 +1431,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 fixture.storage.turns
                     .listBySession(SESSION_ID)
                     .size
-            fixture.service.send("重新发送")
+            fixture.service.sendTestMessage("重新发送")
             await(fixture, "the resend disclosure is shown") {
                 fixture.service.screen.value.pendingDisclosure != null
             }
@@ -1018,7 +1464,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
 
             // Simulated process death: the service scope dies (in-memory staging is gone)
             // and the storage connection closes — a killed process leaves committed state.
-            fixture.serviceScope.cancel()
+            stopFixtureScope(fixture.serviceScope)
             fixture.storage.close()
 
             // A fresh process over the SAME database file.
@@ -1110,7 +1556,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     .isNotEmpty()
             ) {
                 fixture.wire.script(sseResponse(textAnswerStream("不可达。")))
-                fixture.service.send("发送这张图")
+                fixture.service.sendTestMessage("发送这张图")
                 await(
                     fixture,
                     "the forged-header send is blocked",
@@ -1189,7 +1635,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             // The send consumed the staging; the duplicate send re-imports the SAME durable
             // file through a fresh picker import (the picker path is the only staging entry).
             stageTextAttachment(fixture, "e2e duplicate body\n")
-            fixture.service.send("重复发送")
+            fixture.service.sendTestMessage("重复发送")
             await(fixture, "the second disclosure") { fixture.service.screen.value.pendingDisclosure != null }
             fixture.service.confirmSend()
             await(fixture, "the second turn completes") {
@@ -1290,26 +1736,47 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         fixture: Fixture,
         storage: HelixStorage,
     ) {
-        val service2 =
-            buildService(
-                fixture.wire,
-                fixture.workspaceRoot,
-                fixture.suffix,
-                fixture.visionFlag,
-                storage,
-                CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val service2 =
+                buildService(
+                    fixture.wire,
+                    fixture.workspaceRoot,
+                    fixture.suffix,
+                    fixture.visionFlag,
+                    storage,
+                    scope,
+                )
+            service2.openSession(SESSION_ID)
+            val deadline = System.currentTimeMillis() + AWAIT_TIMEOUT_MILLIS
+            while (System.currentTimeMillis() < deadline && service2.screen.value.openSessionId != SESSION_ID) {
+                Thread.sleep(POLL_MILLIS)
+            }
+            assertEquals(SESSION_ID, service2.screen.value.openSessionId)
+            assertTrue(
+                "staging is process-local: nothing is pre-staged after a restart",
+                service2.screen.value.pendingAttachments
+                    .isEmpty(),
             )
-        service2.openSession(SESSION_ID)
-        val deadline = System.currentTimeMillis() + AWAIT_TIMEOUT_MILLIS
-        while (System.currentTimeMillis() < deadline && service2.screen.value.openSessionId != SESSION_ID) {
-            Thread.sleep(POLL_MILLIS)
+        } finally {
+            stopFixtureScope(scope)
         }
-        assertEquals(SESSION_ID, service2.screen.value.openSessionId)
-        assertTrue(
-            "staging is process-local: nothing is pre-staged after a restart",
-            service2.screen.value.pendingAttachments
-                .isEmpty(),
-        )
+    }
+
+    private fun stopFixtureScope(scope: CoroutineScope) =
+        runBlocking {
+            requireNotNull(scope.coroutineContext[Job]).cancelAndJoin()
+        }
+
+    private fun awaitBudget(
+        fixture: Fixture,
+        budgets: com.helix.core.model.TurnBudgets,
+    ) {
+        await(fixture, "session run control is durable") {
+            fixture.storage.sessionRunControls.forSession(SESSION_ID)?.let {
+                it.mode == com.helix.core.model.AgentMode.CHAT && !it.chatToolsEnabled && it.budgets == budgets
+            } == true
+        }
     }
 
     // --- fixtures ------------------------------------------------------------
@@ -1347,7 +1814,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         android.util.Log.e("E2E-STAGE-EXC", "fixture scope exception", e)
                     },
             )
-        val service = buildService(wire, workspaceRoot, suffix, vision, storage, serviceScope)
+        val service = buildService(wire, workspaceRoot, suffix, vision, storage, serviceScope, sessionModel)
         // One provider-bound session, opened — staging requires an open session (ADR-0014 §4:
         // attachments are always session-scoped).
         storage.sessions.create(SESSION_ID, "e2e session", PROVIDER_ID, sessionModel, System.currentTimeMillis())
@@ -1363,6 +1830,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         vision: Boolean,
         storage: HelixStorage,
         serviceScope: CoroutineScope,
+        sessionModel: String? = storage.sessions.find(SESSION_ID)?.modelId,
     ): ChatService {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val app = context.applicationContext as HelixApplication
@@ -1374,8 +1842,15 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val lineStore = InMemoryLineStore()
         val statusStore = ProviderTestStatusStore(lineStore)
         val workspaceStore = WorkspaceArtifactStore(ScopeRootResolver { _ -> workspaceRoot.toPath() })
-        val imageSource = ArtifactVisionImageSource(storage.artifacts, workspaceStore)
-        val providerService =
+        lateinit var providerService: ProviderService
+        val consent = ToolVisionConsent(storage.interactionReceipts, SystemClock())
+        val imageSource =
+            ArtifactVisionImageSource(storage.artifacts, workspaceStore) { image, destination ->
+                BoundImageAccess(storage, consent) { provider, model ->
+                    runBlocking { providerService.capabilitiesFor(provider, model)?.vision == true }
+                }.verify(image, destination)
+            }
+        providerService =
             ProviderService(
                 storage = storage,
                 factory =
@@ -1384,12 +1859,27 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         wire = wire.wireClient,
                         imageSource = { imageSource },
                     ),
-                bindings = CleartextBindingStore(lineStore),
                 testStatus = statusStore,
                 idGenerator = { "prov-$suffix" },
             )
         seedProvider(storage, statusStore, vision)
-        return ChatService(
+        val selected = sessionModel ?: "model-e2e"
+        // Publish the same persisted candidate through the real service so the selection UI sees it.
+        runBlocking { providerService.saveSelectedModels(PROVIDER_ID, listOf(selected)) }
+        if (selected != "model-e2e") {
+            // Synthetic exact-model evidence belongs only to this isolated fixture, not the default model.
+            val provider = storage.providerConfigs.resolve(PROVIDER_ID)
+            statusStore.modelEvidence.verify(
+                PROVIDER_ID,
+                provider.transportIdentity,
+                selected,
+                com.helix.app.provider.ProviderModelVerification(
+                    System.currentTimeMillis(),
+                    ProviderCapabilities.parse(provider.capabilitySnapshot),
+                ),
+            )
+        }
+        return ConversationComposition(
             storage = storage,
             providerService = providerService,
             profileStore = FixedStandardProfileStore,
@@ -1397,9 +1887,8 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             idGenerator = { "id-${UUID.randomUUID()}" },
             scope = serviceScope,
             attachmentStaging = stagingFor(workspaceRoot),
-            visionSessionBinder = imageSource::bindSession,
             strings = { resId, args -> zh.getString(resId, *args) },
-        )
+        ).also { it.start() }.chatService
     }
 
     /** Keep authorization, approval foreign keys and audit in the same fixture database. */
@@ -1408,6 +1897,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         storage: HelixStorage,
     ): com.helix.app.tool.ToolPipeline {
         val shared = app.appContainer.toolPipeline
+        val registry = fixtureImplementations(shared, storage)
         val clock =
             com.helix.core.model
                 .SystemClock()
@@ -1436,8 +1926,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val dispatcher =
             com.helix.tools.framework.ToolDispatcher(
                 clock = clock,
-                registry = shared.registry,
-                implementations = shared.implementations,
+                registry = registry,
                 capabilityCenter = app.appContainer.capabilityCenter,
                 policyEngine =
                     com.helix.core.policy
@@ -1450,15 +1939,40 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     com.helix.app.tool
                         .SessionToolEffectClassifier(workspace),
             )
-        return com.helix.app.tool.ToolPipeline(
-            shared.registry,
-            shared.implementations,
-            dispatcher,
-            broker,
-            audit,
+        return com.helix.app.tool
+            .ToolPipeline(
+                registry,
+                dispatcher,
+                broker,
+                audit,
+                com.helix.tools.framework
+                    .ToolScheduler(clock, dispatcher, registry),
+            ).also { pipeline ->
+                com.helix.app.test
+                    .discoverFixtureTool(pipeline, SESSION_ID, "time.now")
+            }
+    }
+
+    /** File execution and authorization must resolve the same fixture-owned Workspace registry. */
+    private fun fixtureImplementations(
+        shared: com.helix.app.tool.ToolPipeline,
+        storage: HelixStorage,
+    ): com.helix.tools.framework.ToolRegistry {
+        val registry =
             com.helix.tools.framework
-                .ToolScheduler(clock, dispatcher, shared.registry),
-        )
+                .ToolRegistry()
+        val store = WorkspaceArtifactStore(ScopeRootResolver(storage.workspaces::managedDirectory))
+        shared.registry.all().forEach { descriptor ->
+            val executor =
+                if (descriptor.name.value == "read") {
+                    com.helix.tools.files.ReadTool
+                        .executor(store)
+                } else {
+                    requireNotNull(shared.registry.executor(descriptor.name, descriptor.version))
+                }
+            registry.register(descriptor, executor)
+        }
+        return registry
     }
 
     /**
@@ -1522,14 +2036,13 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 SafSourceMetadata(file.length(), mime, file.name)
             },
             resolveWorkspacePath = { scopePath -> workspaceRoot.toPath().resolve(scopePath.relativePath) },
+            openPreviewSource = { uri -> requireNotNull(sourceFiles[uri]).inputStream() },
         )
 
     /** The service only observes the profile flow; the tests pin STANDARD. */
     private object FixedStandardProfileStore : SafetyProfileStore {
         override val profile: SafetyProfile = SafetyProfile.STANDARD
         override val flow: StateFlow<SafetyProfile> = MutableStateFlow(SafetyProfile.STANDARD)
-
-        override fun switchTo(profile: SafetyProfile) = error("profile switching is not under test")
     }
 
     private fun stageTextAttachment(
@@ -1579,7 +2092,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     private fun sendToDisclosure(fixture: Fixture) {
-        fixture.service.send("处理这个附件")
+        fixture.service.sendTestMessage("处理这个附件")
         await(fixture, "the egress disclosure is shown") { fixture.service.screen.value.pendingDisclosure != null }
     }
 
@@ -1621,6 +2134,11 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 "pendingAttachments=${s.pendingAttachments.size}, " +
                 "isSending=${s.isSending}, wireCalls=${fixture.wire.callCount}, " +
                 "turns=${fixture.storage.turns.listBySession(SESSION_ID)}, " +
+                "toolResults=${fixture.storage.turns.listBySession(SESSION_ID).flatMap { turn ->
+                    fixture.storage.toolCalls.listByTurn(turn.id).map { call ->
+                        "${call.name}:${call.state}:${fixture.storage.toolResults.byToolCall(call.callId)}"
+                    }
+                }}, " +
                 "messages=${fixture.storage.messages.listBySession(
                     SESSION_ID,
                 ).map { fixture.storage.messages.readContent(it) }})",
@@ -1634,7 +2152,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             Thread.currentThread().interrupt()
         }
         try {
-            fixture.serviceScope.cancel()
+            stopFixtureScope(fixture.serviceScope)
             fixture.storage.close()
         } catch (_: Exception) {
             // settle is best-effort cleanup; the assertions already ran (test-fixture tolerance)

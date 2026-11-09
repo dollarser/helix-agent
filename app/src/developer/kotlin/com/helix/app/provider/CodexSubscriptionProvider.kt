@@ -2,6 +2,7 @@ package com.helix.app.provider
 
 import android.content.Context
 import com.helix.app.HelixApplication
+import com.helix.core.agent.LocalModelCallContext
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelMessage
@@ -14,7 +15,6 @@ import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProviderCheckResult
 import com.helix.provider.api.ProviderConfig
 import com.helix.provider.api.ProviderDescriptor
-import com.helix.runtime.cli.client.CliImageSnapshot
 import com.helix.runtime.cli.client.CliModelCatalog
 import com.helix.runtime.cli.client.CliModelCatalogClient
 import com.helix.runtime.cli.client.CliModelInfo
@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
@@ -45,9 +46,13 @@ internal class CodexSubscriptionProvider(
         imageSource: (() -> VisionImageSource)? = null,
     ) : this(
         config,
-        RuntimeSubscriptionJobExecutor(context.applicationContext, platform, imageSource),
-        if (platform == CliModelProvider.CODEX) {
-            { runInterruptible(Dispatchers.IO) { CliModelCatalogClient(CliRuntimeSupervisor(context)).fetch() } }
+        RuntimeSubscriptionJobExecutor(context.applicationContext, platform, imageSource, config),
+        if (platform in setOf(CliModelProvider.CODEX, CliModelProvider.ANTIGRAVITY)) {
+            {
+                runInterruptible(
+                    Dispatchers.IO,
+                ) { CliModelCatalogClient(CliRuntimeSupervisor(context)).fetch(platform) }
+            }
         } else {
             null
         },
@@ -57,9 +62,8 @@ internal class CodexSubscriptionProvider(
         ProviderDescriptor(
             config.id,
             config.displayName,
-            config.protocol,
+            config.connection,
             config.model,
-            config.endpoint,
         )
 
     private var catalog: CliModelCatalog? = null
@@ -145,6 +149,12 @@ internal class CodexSubscriptionProvider(
             val events = eventsFor(outcome)
             val remaining = if (events.take(delivered.size) == delivered) events.drop(delivered.size) else events
             remaining.forEach { send(it) }
+        }.catch { failure ->
+            if (failure is com.helix.core.model.ImageReselectionRequiredException) {
+                emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
+            } else {
+                throw failure
+            }
         }
 
     private fun eventsFor(outcome: CliModelJobClient.AwaitOutcome): List<ModelEvent> =
@@ -195,6 +205,7 @@ internal class RuntimeSubscriptionJobExecutor(
     private val context: Context,
     private val platform: CliModelProvider,
     private val imageSource: (() -> VisionImageSource)?,
+    private val config: ProviderConfig,
 ) : SubscriptionJobExecutor {
     private val client = CliModelJobClient(CliRuntimeSupervisor(context))
 
@@ -206,21 +217,28 @@ internal class RuntimeSubscriptionJobExecutor(
     ): CliModelJobClient.AwaitOutcome {
         val ownership = currentCoroutineContext()[LocalModelCallContext]
         return runInterruptible(Dispatchers.IO) {
-            val images =
-                request.messages.flatMap { it.images }.distinct().map { image ->
-                    val loaded =
-                        requireNotNull(
-                            imageSource,
-                        ) { "subscription image source unavailable" }.invoke().load(image.ref)
-                    require(loaded.mediaType == image.mediaType)
-                    CliImageSnapshot(image, loaded.base64)
-                }
+            val images = subscriptionImageSnapshots(request, config, imageSource)
             val jobId = nextJobId()
+            val replayOwner =
+                if (platform == CliModelProvider.ANTIGRAVITY) {
+                    if (ownership == null) {
+                        com.helix.runtime.cli.client.CliReplayMaintenance.EPHEMERAL
+                    } else {
+                        val app = context.applicationContext as HelixApplication
+                        com.helix.runtime.cli.client.CliReplayMaintenance.hash(
+                            app.appContainer.storage.turns
+                                .resolve(ownership.turnId)
+                                .sessionId,
+                        )
+                    }
+                } else {
+                    null
+                }
             if (ownership != null) {
                 val app = context.applicationContext as HelixApplication
                 SubscriptionJobBindingStore(
                     app.appContainer.storage,
-                ).record(ownership, jobId, request, platform, images)
+                ).record(ownership, jobId, request, platform, images, replayOwner)
             }
             val completed =
                 client.submitAndAwait(
@@ -229,6 +247,7 @@ internal class RuntimeSubscriptionJobExecutor(
                     provider = platform,
                     images = images,
                     onProgress = onProgress,
+                    replayOwner = replayOwner,
                 )
             completed.also { outcome ->
                 if (outcome is CliModelJobClient.AwaitOutcome.Terminal) {
@@ -248,7 +267,9 @@ internal class RuntimeSubscriptionJobExecutor(
                 .persist(ownership, outcome.record, requireNotNull(outcome.events))
         }
         // Probe results are intentionally ephemeral; owned successful results are durable above.
-        client.acknowledgeResult(outcome.record)
+        if (outcome.record.state != CliModelJobState.EVIDENCE_EXPIRED) {
+            SubscriptionAcknowledgements.acknowledge(context, outcome.record)
+        }
     }
 
     private fun nextJobId(): String =

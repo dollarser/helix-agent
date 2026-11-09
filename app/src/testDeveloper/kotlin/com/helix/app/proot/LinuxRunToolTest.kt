@@ -3,13 +3,17 @@
 package com.helix.app.proot
 
 import com.helix.app.R
-import com.helix.app.approval.ApprovalCardUi
+import com.helix.app.application.tools.FileToolArguments
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.CancelSignal
+import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.runtime.proot.ipc.ProotJobCommand
 import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolExecutorResult
+import com.helix.tools.framework.ToolSchemaValidation
+import com.helix.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,6 +33,67 @@ import org.junit.Test
  * device-verified (E2E) because it crosses the APK boundary.
  */
 class LinuxRunToolTest {
+    @Test fun productionLogTruncationFlagIsAcceptedButNotCoerced() {
+        val output =
+            buildJsonObject {
+                put("state", "SUCCEEDED")
+                put("exitCode", 0)
+                put("stdout", "ok")
+                put("stderr", "")
+                put("outputImported", false)
+                put("outputSha256", "")
+                put("logTruncated", false)
+            }
+        val schema = LinuxRunTool.descriptor().outputSchema
+        assertTrue(ToolSchemaValidator.validate(schema, output) is ToolSchemaValidation.Valid)
+        assertTrue(
+            ToolSchemaValidator.validate(schema, JsonObject(output + ("logTruncated" to JsonPrimitive("no"))))
+                is ToolSchemaValidation.Invalid,
+        )
+    }
+
+    @Test fun approvalShowsTheBoundInPlaceWorkspaceAndCwd() {
+        val ui =
+            com.helix.app.approval.ApprovalUiMapper.codeExecutionUi(
+                LinuxRunTool.descriptor(),
+                args {
+                    put("script", "echo modified > report.txt")
+                    put("workspace", "scope:ws:project")
+                    put("cwd", "src")
+                },
+            )!!
+        assertEquals(com.helix.app.R.string.approval_input_proot_inplace, ui.inputSourceRes)
+        assertEquals(listOf("scope:ws:project", "src"), ui.inputSourceArgs)
+        assertEquals("echo modified > report.txt", ui.code)
+    }
+
+    @Test
+    fun modelExposurePreservesLinuxContractAndOnlyAnnotatesHostPaths() {
+        val descriptor = LinuxRunTool.descriptor()
+        val exposed =
+            com.helix.app.application.tools.FileToolArguments
+                .modelSchema(descriptor)
+        assertEquals(descriptor.description, exposed.description)
+        val schema =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(exposed.inputSchemaJson) as JsonObject
+        val properties = schema["properties"] as JsonObject
+        val original = descriptor.inputSchema["properties"] as JsonObject
+        assertEquals(original["cwd"], properties["cwd"])
+        assertEquals(original["script"], properties["script"])
+        assertEquals(descriptor.inputSchema["required"], schema["required"])
+        assertTrue(properties["files"].toString().contains("current session working directory"))
+        val filesDescription = (original["files"] as JsonObject)["description"] as JsonPrimitive
+        assertTrue(properties["files"].toString().contains(filesDescription.content))
+        val job = DetachedJobTools.start()
+        assertEquals(
+            job.description,
+            com.helix.app.application.tools.FileToolArguments
+                .modelSchema(job)
+                .description,
+        )
+    }
+
     // ------------------------------------------------------------------ descriptor
 
     @Test
@@ -36,10 +101,9 @@ class LinuxRunToolTest {
         val d = LinuxRunTool.descriptor()
         assertEquals("code.linux.run", d.name.value)
         assertEquals(ToolOperationClass.CODE_EXECUTION, d.operationClass)
-        assertEquals(RiskLevel.L2, d.baseRisk)
         assertEquals(ExecutionTargetType.LOCAL_PROOT, d.executionTarget)
         // Generic L2: no auto-approve path can mint approval (ADR-0012).
-        assertTrue("L2 must require per-call approval", d.baseRisk.requiresApproval)
+        assertEquals(Idempotency.NON_IDEMPOTENT, d.idempotency)
         // The model cannot raise the fixed deadline.
         assertTrue(d.timeout.inWholeMilliseconds >= LinuxRunTool.DEFAULT_DEADLINE_SECONDS * 1000)
         // No network switch in the schema (the Runtime has no INTERNET permission;
@@ -66,8 +130,17 @@ class LinuxRunToolTest {
             "non-blank",
         )
         assertParseFailure(
-            args { put("argv", jsonArrayOf("sh", "  ")) },
+            args { put("argv", jsonArrayOf("  ", "arg")) },
             "non-blank",
+        )
+        val original = listOf("python3", "", "  ", "a; echo never-interpolated")
+        assertEquals(
+            ProotJobCommand.Argv(original),
+            parsedOk(
+                args {
+                    put("argv", JsonArray(original.map(::JsonPrimitive)))
+                },
+            ).command,
         )
         assertParseFailure(
             args { put("script", "   ") },
@@ -112,26 +185,28 @@ class LinuxRunToolTest {
 
     @Test
     fun cwdEnvironmentAndFilesCapsAreEnforced() {
-        assertParseFailure(
-            args {
-                put("argv", jsonArrayOf("echo", "x"))
-                put("cwd", "a/b")
-            },
-            "single directory name",
+        assertEquals(
+            "a/b",
+            parsedOk(
+                args {
+                    put("argv", jsonArrayOf("echo", "x"))
+                    put("cwd", "a/b")
+                },
+            ).cwd,
         )
         assertParseFailure(
             args {
                 put("argv", jsonArrayOf("echo", "x"))
                 put("cwd", "..")
             },
-            "single directory name",
+            "workspace-relative",
         )
         assertParseFailure(
             args {
                 put("argv", jsonArrayOf("echo", "x"))
                 put("cwd", "../x")
             },
-            "single directory name",
+            "workspace-relative",
         )
 
         val tooManyEnv =

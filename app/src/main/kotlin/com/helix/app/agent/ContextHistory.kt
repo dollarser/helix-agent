@@ -1,29 +1,27 @@
 package com.helix.app.agent
 
+import com.helix.core.agent.ContextCapacityException
+import com.helix.core.agent.ContextCheckpoint
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.ContentRef
 import com.helix.core.storage.entity.MessageEntity
 
-/** A capacity failure is recoverable and never means the archived conversation was deleted. */
-internal class ContextCapacityException(
-    val code: String,
-) : IllegalArgumentException(code)
-
 /** Page metadata, then check retained body sizes before reading any body. */
 internal object ContextHistory {
-    const val MAX_BODY_BYTES = 8 * 1024 * 1024
-    private const val MAX_RETAINED_ROWS = 8192
+    const val MAX_BODY_BYTES = com.helix.core.agent.ContextSourceSnapshot.MAX_BODY_BYTES
+    private const val MAX_RETAINED_ROWS = com.helix.core.agent.ContextSourceSnapshot.MAX_ROWS
     private const val PAGE_SIZE = 256
 
     data class Snapshot(
         val rows: List<MessageEntity>,
-        val checkpoint: ContextCompaction.Checkpoint?,
+        val checkpoint: ContextCheckpoint?,
+        val contents: Map<String, String?>,
     )
 
     fun checkpoint(
         storage: HelixStorage,
         sessionId: String,
-    ): ContextCompaction.Checkpoint? =
+    ): ContextCheckpoint? =
         ContextCompaction.checkpoint(
             storage,
             listOfNotNull(storage.messages.latestOfKind(sessionId, ContextCompaction.KIND)),
@@ -35,22 +33,34 @@ internal object ContextHistory {
     ): Snapshot {
         val checkpoint = checkpoint(storage, sessionId)
         val retained = mutableListOf<MessageEntity>()
+        val contents = linkedMapOf<String, String?>()
         var after = -1L
         var bytes = 0L
         while (true) {
             val page = storage.messages.pageAfter(sessionId, after, PAGE_SIZE)
             if (page.isEmpty()) break
             for (row in ContextCompaction.retained(page, checkpoint)) {
+                // Display copies have no independent model content or budget; the tool
+                // step owns the same response text and is materialized atomically.
+                if (row.kind == ChatHistoryBuilder.KIND_TOOL_PROGRESS && row.role == "ASSISTANT") continue
                 val size = row.contentRef?.let { ContentRef.parse(it).size } ?: 0
                 if (size > MAX_BODY_BYTES - bytes || retained.size >= MAX_RETAINED_ROWS) {
                     throw ContextCapacityException("CONTEXT_MATERIALIZATION_LIMIT")
                 }
-                bytes += size
+                val content = ContextHistoryContent.read(storage, row)
+                val materializedBytes =
+                    com.helix.core.agent.TokenEstimator
+                        .utf8Bytes(content.orEmpty())
+                if (materializedBytes > MAX_BODY_BYTES - bytes) {
+                    throw ContextCapacityException("CONTEXT_MATERIALIZATION_LIMIT")
+                }
+                bytes += materializedBytes
+                contents[row.id] = content
                 retained.add(row)
             }
             after = page.last().sequence
         }
-        return Snapshot(retained, checkpoint)
+        return Snapshot(retained.toList(), checkpoint, contents.toMap())
     }
 
     fun read(

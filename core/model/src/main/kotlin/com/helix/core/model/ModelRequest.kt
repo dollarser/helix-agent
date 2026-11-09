@@ -55,6 +55,7 @@ value class ReasoningEffort private constructor(
 data class ImageReference(
     val ref: ArtifactRef,
     val mediaType: String,
+    val binding: ImageBinding? = null,
 ) {
     init {
         require(mediaType in MEDIA_TYPES) { "image mediaType is not supported: $mediaType" }
@@ -101,8 +102,8 @@ data class AssistantToolCall(
  *   [toolCalls] is non-empty the assistant message may be textless (its content IS the
  *   calls — the vendor protocols accept an assistant message without text); NUL is
  *   rejected (other C0 characters such as newlines are legitimate text, e.g. code blocks);
- * - [images] are only allowed on [ModelRole.USER] (tool results and assistant/system turns
- *   carry no images in the first version);
+ * - [images] are allowed on [ModelRole.USER] and provenance-bound [ModelRole.TOOL] observations;
+ *   assistant/system turns cannot carry images;
  * - a [ModelRole.TOOL] message answers exactly one call: [toolCallId] and [toolName] are
  *   mandatory (the vendor APIs key tool results by the call id — doc 02 section 5.3);
  * - all other roles must leave [toolCallId]/[toolName] null;
@@ -116,12 +117,22 @@ data class ModelMessage(
     val toolCallId: ToolCallId? = null,
     val toolName: ToolName? = null,
     val toolCalls: List<AssistantToolCall> = emptyList(),
+    val imageOmission: ToolImageOmission? = null,
 ) {
+    /** Wire text includes a closed observation notice without changing canonical history text. */
+    val modelText: String get() = text + imageOmission?.notice.orEmpty()
+
+    /** Strip only typed visual projection, never arbitrary text, identity or tool-call changes. */
+    fun withoutVisualProjection(): ModelMessage = copy(images = emptyList(), imageOmission = null)
+
     init {
         val isToolCallStep = role == ModelRole.ASSISTANT && toolCalls.isNotEmpty()
         require(text.isNotBlank() || isToolCallStep) { "message text must not be blank" }
         require(text.none { it == '\u0000' }) { "message text must not contain NUL" }
-        require(text.length <= MAX_TEXT_LENGTH) { "message text exceeds $MAX_TEXT_LENGTH chars" }
+        require(modelText.length <= MAX_TEXT_LENGTH) { "message text exceeds $MAX_TEXT_LENGTH chars" }
+        require(imageOmission == null || (role == ModelRole.TOOL && images.isEmpty())) {
+            "only a tool result without pixels may carry an image omission"
+        }
         require(images.size <= MAX_IMAGES_PER_MESSAGE) {
             "at most $MAX_IMAGES_PER_MESSAGE images per message"
         }
@@ -146,8 +157,8 @@ data class ModelMessage(
         require(toolCalls.map { it.id.value }.toSet().size == toolCalls.size) {
             "duplicate tool call ids in one assistant message"
         }
-        if (role != ModelRole.USER) {
-            require(images.isEmpty()) { "only user messages may carry images" }
+        if (role != ModelRole.USER && role != ModelRole.TOOL) {
+            require(images.isEmpty()) { "only user messages and tool observations may carry images" }
         }
     }
 
@@ -169,11 +180,13 @@ data class ModelToolSchema(
     val name: ToolName,
     val description: String,
     val inputSchemaJson: String,
+    /** Trusted host identity; provider encoders never put it on the wire. */
+    val bindingRef: ToolBindingRef? = null,
 ) {
     init {
         require(description.isNotBlank()) { "tool description must not be blank" }
         require(description.length <= MAX_DESCRIPTION_LENGTH) {
-            "tool description exceeds $MAX_DESCRIPTION_LENGTH chars"
+            "tool ${name.value} description exceeds $MAX_DESCRIPTION_LENGTH chars (actual ${description.length})"
         }
         require(description.none { it.code in 0x00..0x1F || it.code in 0x7F..0x9F }) {
             "tool description contains a control character"
@@ -202,7 +215,7 @@ data class ModelToolSchema(
  * - [model] is a non-blank model id without whitespace/control characters;
  * - [messages] is 1..[MAX_MESSAGES] and the **last** message is a [ModelRole.USER] or
  *   [ModelRole.TOOL] message (a request must never end on an assistant/system turn);
- * - [tools] is 0..[MAX_TOOLS] with unique names;
+ * - [tools] has unique names; provider and context capacity are checked at request admission;
  * - [temperature] (when set) is a finite value in 0.0..2.0;
  * - [maxOutputTokens] (when set) is at least 1;
  * - [stopSequences] is at most 4 bounded, control-character-free strings;
@@ -228,11 +241,20 @@ data class ModelRequest(
         }
         require(messages.isNotEmpty()) { "a model request needs at least one message" }
         require(messages.size <= MAX_MESSAGES) { "at most $MAX_MESSAGES messages per request" }
+        require(
+            messages.all { message ->
+                message.images.all {
+                    it.binding?.modelId == null ||
+                        it.binding.modelId == model
+                }
+            },
+        ) {
+            "Image disclosure belongs to a different model"
+        }
         val lastRole = messages.last().role
         require(lastRole == ModelRole.USER || lastRole == ModelRole.TOOL) {
             "the last message must be a user or tool message, was: $lastRole"
         }
-        require(tools.size <= MAX_TOOLS) { "at most $MAX_TOOLS tools per request" }
         val names = tools.map { it.name.value }
         require(names.toSet().size == names.size) { "duplicate tool name in request tools" }
         temperature?.let { t ->
@@ -256,7 +278,6 @@ data class ModelRequest(
     companion object {
         const val MAX_MODEL_LENGTH = 256
         const val MAX_MESSAGES = 512
-        const val MAX_TOOLS = 64
         const val MAX_STOP_SEQUENCES = 4
         const val MAX_STOP_SEQUENCE_LENGTH = 64
     }

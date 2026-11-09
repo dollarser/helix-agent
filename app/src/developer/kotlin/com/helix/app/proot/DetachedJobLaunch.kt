@@ -32,11 +32,13 @@ internal class DetachedJobLaunch(
 ) : LinuxRunTool.LinuxExecutor {
     private val snapshots = LinuxInputSnapshot(store)
 
+    @Suppress("ReturnCount") // Cancelled and unresolved workspaces are rejected before creating submission state.
     override fun execute(
         call: LinuxRunTool.ParsedLinuxCall,
         isCancelled: () -> Boolean,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
+        if (!call.snapshot && call.resolvedWorkspacePath == null) return failure("WORKSPACE_UNAVAILABLE")
         val budget =
             RuntimeSubmissionBudget(call.deadlineEpochMs, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         val identity = UUID.randomUUID().toString().replace("-", "")
@@ -59,24 +61,22 @@ internal class DetachedJobLaunch(
     ): ToolExecutorResult {
         if (gate() != LinuxRuntimeGate.READY) return failure("RUNTIME_UNAVAILABLE")
         val input = File(scratch, "input.zip")
-        val hash = snapshots.build(call.inputReferences, input) ?: return failure("INPUT_BUILD_FAILED")
+        val hash =
+            try {
+                snapshots.build(if (call.snapshot) call.inputReferences else emptyList(), input, isCancelled)
+            } catch (_: java.io.InterruptedIOException) {
+                return ToolExecutorResult.CancelledWithEffectTruth("Cancelled before Job submission", true, false)
+            } catch (_: Exception) {
+                return failure("INPUT_BUILD_FAILED")
+            }
         val screened = ProotEnvScreen.screen(call.environment, knownSecretValues(), extraAllowedNames = emptySet())
         if (screened !is ProotEnvScreen.Verdict.Approved) return failure("ENV_REFUSED")
         if (isCancelled()) return ToolExecutorResult.Cancelled
         recheck(call)?.let { return it }
         val remaining = budget.remainingMillis(SystemClock.elapsedRealtime()).coerceAtMost(DetachedLease.MAX_MS)
         if (remaining < DetachedLease.MIN_MS) return failure("BUDGET_EXHAUSTED_BEFORE_SUBMIT")
-        val spec =
-            ProotJobSpec(
-                executionId = "exec_$identity",
-                jobId = "job_${identity.take(12)}",
-                command = call.command,
-                relativeWorkingDirectory = call.cwd,
-                environment = screened.environment,
-                deadlineMs = remaining,
-                maxOutputBytes = 8L * 1024 * 1024,
-                inputManifestSha256 = hash,
-            )
+        val spec = specification(call, identity, screened.environment, remaining, hash)
+        bindBridge(call, spec)
         val binding =
             DetachedJobBinding(
                 requireNotNull(call.sessionId),
@@ -115,6 +115,44 @@ internal class DetachedJobLaunch(
         return finish(call, spec, owner, reply)
     }
 
+    private fun bindBridge(
+        call: LinuxRunTool.ParsedLinuxCall,
+        spec: ProotJobSpec,
+    ) {
+        call.toolBridge?.bindJob(
+            spec.jobId,
+            true,
+            java.time.Instant
+                .now()
+                .plusMillis(spec.deadlineMs),
+        )
+    }
+
+    private fun specification(
+        call: LinuxRunTool.ParsedLinuxCall,
+        identity: String,
+        environment: Map<String, String>,
+        remaining: Long,
+        hash: String,
+    ) = ProotJobSpec(
+        executionId = "exec_$identity",
+        jobId = "job_${identity.take(12)}",
+        command = call.command,
+        relativeWorkingDirectory = call.cwd,
+        environment = environment,
+        deadlineMs = remaining,
+        maxOutputBytes = 8L * 1024 * 1024,
+        inputManifestSha256 = hash,
+        workspacePath = call.resolvedWorkspacePath,
+        workspaceWitness = call.workspaceWitness,
+        artifactPaths = call.artifactPaths,
+        toolBridge =
+            call.toolBridge?.endpoint?.let {
+                com.helix.runtime.proot.ipc
+                    .ProotToolBridgeEndpoint(it.socketName, it.proof)
+            },
+    )
+
     private fun finish(
         call: LinuxRunTool.ParsedLinuxCall,
         spec: ProotJobSpec,
@@ -130,6 +168,7 @@ internal class DetachedJobLaunch(
                         put("jobId", spec.jobId)
                         put("state", requireNotNull(reply.record).state.wire)
                         put("executionComplete", false)
+                        put("execution", linuxExecutionInfo(call, spec.jobId))
                     },
                 )
             }

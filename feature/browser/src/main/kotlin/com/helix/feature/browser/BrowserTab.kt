@@ -19,8 +19,8 @@ data class BrowserTab(
     val title: String? = null,
     val isLoading: Boolean = false,
     /**
-     * True right after the user pressed stop. The codeless modern error callback cannot
-     * tell an aborted load from a real failure, so a codeless UNKNOWN error page is
+     * True right after the user pressed stop. A platform ERROR_UNKNOWN or codeless failure cannot
+     * distinguish an aborted load, so an UNKNOWN error page is
      * suppressed while this is set; it clears on the next real transition.
      */
     val stopped: Boolean = false,
@@ -28,6 +28,11 @@ data class BrowserTab(
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     val navigationGeneration: Long = 0,
+    val progress: Int = 0,
+    val isDesktopMode: Boolean = false,
+    val isIncognito: Boolean = false,
+    /** Resource provenance, assigned only by the trusted host call; never a permission grant. */
+    val originSessionId: String? = null,
 ) {
     /**
      * The short label for the tab strip: the title when the page set one, else the host; null for

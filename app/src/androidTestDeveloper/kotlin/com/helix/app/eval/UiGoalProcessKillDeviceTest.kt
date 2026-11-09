@@ -11,7 +11,6 @@ import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -30,7 +29,7 @@ class UiGoalProcessKillDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
     private val center get() =
-        com.helix.tools.automation
+        com.helix.extensions.mobileuse.automation
             .AutomationPermissionCenter(app)
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val automation get() =
@@ -72,22 +71,23 @@ class UiGoalProcessKillDeviceTest {
             }
         save(facts)
         configure(port, facts)
-        prepareUi(facts)
         val chat = container.chatService
         val session = chat.createSession("UI kill fixture", facts.getProperty("provider"), "fixture-model-a")
         facts.setProperty("session", session)
+        save(facts)
+        prepareUi(facts)
         val goal =
             chat.createGoal(
                 "Interrupted UI action",
                 listOf("Verified remote result"),
-                GoalBudgets(4, 4, 100000, 120000, 60000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         facts.setProperty("goal", goal)
         save(facts)
         chat.openSession(session)
         await { chat.screen.value.openSessionId == session }
         chat.setMode(AgentMode.GOAL)
-        chat.setTurnBudgets(TurnBudgets(3, 4, 10000, 512, 10000))
+        chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
         facts.setProperty("unsettled", unsettled.toString())
         if (unsettled) hold.install(container, "ui.click")
         chat.continueGoal(goal, "UI_GOAL_KILL Take a fresh ui.snapshot and click the Fixture click button once.")
@@ -102,6 +102,7 @@ class UiGoalProcessKillDeviceTest {
                 .pendingForRun(run.id)
                 .any { it.kind == if (unsettled) "TOOL" else "MODEL" }
         }
+        recordUiKillRequests(container.storage, facts)
         val pending = container.storage.goalUsageReservations.pendingForRun(run.id)
         val stored = container.storage.goals.resolve(goal)
         facts.setProperty("tokens", (stored.totalTokens + pending.sumOf { it.reservedTokens }).toString())
@@ -121,22 +122,21 @@ class UiGoalProcessKillDeviceTest {
         port: Int,
         facts: Properties,
     ) {
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        val host = InstrumentationRegistry.getArguments().getString("ui.goal.kill.host") ?: "10.0.2.2"
+        require(host in setOf("10.0.2.2", "127.0.0.1"))
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(
                     null,
                     "UI kill fixture",
                     ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                    NormalizedEndpoint.parse("http://10.0.2.2:$port/v1"),
+                    NormalizedEndpoint.parse("http://$host:$port/v1"),
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("10.0.2.2", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         facts.setProperty("provider", provider)
         save(facts)
@@ -168,12 +168,15 @@ class UiGoalProcessKillDeviceTest {
     private fun prepareUi(facts: Properties) {
         observeEvents()
         instrumentation.sendStatus(2, Bundle().apply { putString("stream", "UI_SERVICE_READY\n") })
-        await { center.serviceState() == com.helix.tools.automation.AutomationServiceState.CONNECTED }
-        facts.setProperty("allowlist", center.allowlistedPackages().joinToString(":"))
-        save(facts)
-        center.stopSession()
+        await { center.serviceState() == com.helix.extensions.mobileuse.automation.AutomationServiceState.CONNECTED }
+        val session = facts.getProperty("session")
         val fixturePackage = instrumentation.context.packageName
-        center.replaceAllowlist(setOf(fixturePackage))
+        com.helix.app.eval
+            .selectMobileUseForTest(session, setOf(fixturePackage), wholePhone = false)
+        val grant = requireNotNull(center.conversationGrant(session))
+        facts.setProperty("mobileUseScope", grant.scope.toScopeRef())
+        save(facts)
+        val port = evaluationAutomationPort(center, session)
         app.startActivity(
             android.content
                 .Intent()
@@ -187,11 +190,9 @@ class UiGoalProcessKillDeviceTest {
             automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("FIXTURE_UNCHANGED")?.isNotEmpty() ==
                 true
         }
-        val started = center.startSession(setOf(fixturePackage))
-        check(started.status == com.helix.tools.automation.AutomationSessionStartStatus.STARTED)
         automation.waitForIdle(300, 5000)
         await {
-            center
+            port
                 .snapshot()
                 .snapshot
                 ?.nodes
@@ -199,7 +200,7 @@ class UiGoalProcessKillDeviceTest {
         }
         facts.setProperty(
             "token",
-            center
+            port
                 .snapshot()
                 .snapshot!!
                 .nodes
@@ -239,20 +240,27 @@ class UiGoalProcessKillDeviceTest {
             } else {
                 call?.state == "COMPLETED" && container.storage.modelCalls
                     .listByTurn(turn.id)
-                    .size == 3
+                    .lastOrNull()
+                    ?.state == "RUNNING"
             }
         }
     }
 
     private fun recover(facts: Properties) {
+        val conversation = facts.getProperty("session")
+        container.toolPipeline // Initialize the plugin and its persisted grant store before querying it.
+        assertEquals(facts.getProperty("mobileUseScope"), center.conversationGrant(conversation)?.scope?.toScopeRef())
         val storage = container.storage
         val id = facts.getProperty("goal")
-        await { storage.goals.resolve(id).state == "PAUSED" }
+        await { storage.turns.resolve(facts.getProperty("turn")).state == "INTERRUPTED" }
         val goal = storage.goals.resolve(id)
-        val run = storage.goalRuns.listByGoal(id).single()
-        val turn = storage.turns.listBySession(facts.getProperty("session")).single()
+        val run = storage.goalRuns.listByGoal(id).minBy { it.startedAt }
+        val turn = storage.turns.resolve(facts.getProperty("turn"))
         val call = storage.toolCalls.listByTurn(turn.id).single { it.name == "ui.click" }
-        assertEquals(2, storage.toolCalls.listByTurn(turn.id).size)
+        assertEquals(
+            listOf("tools.search", "ui.snapshot", "tools.search", "ui.click"),
+            storage.toolCalls.listByTurn(turn.id).map { it.name },
+        )
         assertEquals(facts.getProperty("turn"), turn.id)
         assertEquals(facts.getProperty("call"), call.callId)
         assertEquals("INTERRUPTED", turn.state)
@@ -261,18 +269,23 @@ class UiGoalProcessKillDeviceTest {
         val recoveryAudit =
             storage.auditEvents
                 .listByCorrelation(turn.sessionId)
-                .single { it.type == "recovery.turn_interrupted" }
-        val uncertain = if (wasUnsettled) "\"${call.callId}\"" else "null"
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCall\":$uncertain"))
-        assertEquals("INTERRUPTED", run.outcome)
+                .single {
+                    it.type == "recovery.turn_interrupted" &&
+                        it.redactedPayload.contains("\"turn\":\"${turn.id}\"")
+                }
+        val uncertain = if (wasUnsettled) "\"${call.callId}\"" else ""
+        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
+        assertEquals(if (wasUnsettled) "BLOCKED(NEEDS_REVIEW)" else "INTERRUPTED", run.outcome)
         assertTrue(run.endedAt != null)
         assertEquals(!wasUnsettled, storage.toolResults.byToolCall(call.callId) != null)
-        assertEquals(if (wasUnsettled) 2 else 3, goal.modelCalls)
-        assertEquals(facts.getProperty("tokens").toLong(), goal.totalTokens)
+        assertEquals(facts.getProperty("modelCalls").toInt(), run.modelCalls)
+        assertEquals(facts.getProperty("tokens").toLong(), run.tokens)
         assertTrue(goal.runTimeMillis >= facts.getProperty("millis").toLong())
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
         Thread.sleep(2000)
-        assertEquals(goal, storage.goals.resolve(id))
+        assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
+        com.helix.app.test
+            .assertReadOnlyRecoverySuccessors(storage, turn)
         assertEquals(call, storage.toolCalls.listByTurn(turn.id).single { it.name == "ui.click" })
     }
 
@@ -307,12 +320,7 @@ class UiGoalProcessKillDeviceTest {
                 container.providerService.delete(id)
             }
         }
-        container.profileStore.switchTo(SafetyProfile.valueOf(facts.getProperty("profile")))
-        center.stopSession()
-        facts
-            .getProperty(
-                "allowlist",
-            )?.let { center.replaceAllowlist(it.split(':').filter(String::isNotBlank).toSet()) }
+        facts.getProperty("session")?.let(::deselectMobileUseForTest)
         check(marker.delete())
     }
 
@@ -321,7 +329,9 @@ class UiGoalProcessKillDeviceTest {
     private fun await(predicate: () -> Boolean) {
         val deadline = android.os.SystemClock.elapsedRealtime() + 15000
         while (!predicate()) {
-            assertTrue("UI kill fixture timed out", android.os.SystemClock.elapsedRealtime() < deadline)
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                error(uiKillDiagnostic(marker, container.storage))
+            }
             Thread.sleep(25)
         }
     }
@@ -329,3 +339,25 @@ class UiGoalProcessKillDeviceTest {
 
 private fun fixtureClicked(automation: android.app.UiAutomation): Boolean =
     automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("FIXTURE_CLICKED")?.isNotEmpty() == true
+
+private fun recordUiKillRequests(
+    storage: com.helix.core.storage.HelixStorage,
+    facts: Properties,
+) {
+    facts.setProperty(
+        "modelCalls",
+        storage.modelCalls
+            .listByTurn(facts.getProperty("turn"))
+            .size
+            .toString(),
+    )
+}
+
+private fun uiKillDiagnostic(
+    marker: File,
+    storage: com.helix.core.storage.HelixStorage,
+): String {
+    val facts = Properties().apply { marker.inputStream().use { load(it) } }
+    val turns = facts.getProperty("session")?.let(storage.turns::listBySession).orEmpty()
+    return "UI kill timeout: $turns; calls=${turns.flatMap { storage.toolCalls.listByTurn(it.id) }}"
+}

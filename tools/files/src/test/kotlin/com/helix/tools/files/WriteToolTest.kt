@@ -1,12 +1,11 @@
 package com.helix.tools.files
 
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceQuotaPolicy
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolExecutorResult
@@ -40,6 +39,21 @@ import java.time.Instant
 class WriteToolTest {
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @Test
+    fun missingParentReturnsActionableFailureWithoutPublishing() {
+        val root = root()
+        val args =
+            buildJsonObject {
+                put("path", JsonPrimitive("scope:ws:missing/fetch_dy.py"))
+                put("content", JsonPrimitive("print('hello')"))
+            }
+        val result = WriteTool.executor(store(root)).execute(call(args)) as ToolExecutorResult.Failed
+        assertTrue(result.detail.contains("parent directory"))
+        assertTrue(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+        assertFalse(Files.exists(root.resolve("missing/fetch_dy.py")))
+    }
 
     @Test
     fun failureAfterPublicationRequiresReviewAndKeepsThePublishedBytes() {
@@ -197,9 +211,8 @@ class WriteToolTest {
     fun descriptorIsAValidRegisterableBuiltIn() {
         val d = WriteTool.descriptor()
         assertEquals("write", d.name.value)
-        assertEquals(3, d.version.value)
+        assertEquals(1, d.version.value)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
-        assertEquals(RiskLevel.L2, d.baseRisk)
         assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
         assertTrue(ToolSchema.check(d.inputSchema).isEmpty())
@@ -221,6 +234,7 @@ class WriteToolTest {
                 .toLong(),
         )
         assertEquals(sha("hello".toByteArray()), out.getValue("sha256").jsonPrimitive.content)
+        assertFalse(out.containsKey("previousSha256"))
         assertEquals("UTF8", out.getValue("encoding").jsonPrimitive.content)
         assertEquals(
             false,
@@ -265,6 +279,7 @@ class WriteToolTest {
                 write(root, "scope:ws:work/a.txt", "v2", overwrite = true, expectedSha256 = sha("v1".toByteArray())),
             )
         assertEquals(sha("v2".toByteArray()), out.getValue("sha256").jsonPrimitive.content)
+        assertEquals(sha("v1".toByteArray()), out.getValue("previousSha256").jsonPrimitive.content)
     }
 
     @Test
@@ -274,6 +289,7 @@ class WriteToolTest {
         val r =
             write(root, "scope:ws:work/a.txt", "v2", overwrite = true, expectedSha256 = "0".repeat(64))
         assertTrue(failed(r).contains("hash mismatch"))
+        assertTrue(failed(r).contains("observedSha256=${sha("v1".toByteArray())}"))
         assertEquals("the file is intact", "v1", String(Files.readAllBytes(root.resolve("work/a.txt"))))
     }
 

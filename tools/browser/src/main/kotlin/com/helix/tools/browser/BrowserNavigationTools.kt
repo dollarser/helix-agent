@@ -1,7 +1,6 @@
 package com.helix.tools.browser
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,9 +9,7 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
@@ -21,7 +18,7 @@ object BrowserOpenTool {
     const val NAME: String = "browser.open"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -54,13 +51,12 @@ object BrowserOpenTool {
                     required = listOf("tabId", "url", "origin"),
                 ),
             operationClass = ToolOperationClass.NETWORK,
-            baseRisk = RiskLevel.L1,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -71,7 +67,7 @@ object BrowserOpenTool {
                 val url =
                     strArg(call.args, "url", MAX_URL)
                         ?: return ToolExecutorResult.Failed("invalid 'browser.open' arguments: 'url' must be a string")
-                val out = bridge.open(url)
+                val out = bridge.open(url, call.sessionId)
                 out.failureReason?.let { return ToolExecutorResult.Failed(it) }
                 return ToolExecutorResult.Completed(
                     buildJsonObject {
@@ -82,16 +78,6 @@ object BrowserOpenTool {
                 )
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }
 
 // ===========================================================================
@@ -101,7 +87,7 @@ object BrowserNavigateTool {
     const val NAME: String = "browser.navigate"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -136,13 +122,12 @@ object BrowserNavigateTool {
                     required = listOf("status", "url", "origin", "reason"),
                 ),
             operationClass = ToolOperationClass.NETWORK,
-            baseRisk = RiskLevel.L1,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -194,14 +179,4 @@ object BrowserNavigateTool {
                 }
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }

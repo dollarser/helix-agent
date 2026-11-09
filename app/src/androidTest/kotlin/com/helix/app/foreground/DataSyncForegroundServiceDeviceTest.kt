@@ -40,6 +40,57 @@ class DataSyncForegroundServiceDeviceTest : com.helix.app.test.ForegroundDeviceT
     }
 
     @Test
+    fun repeatedTransportStartsKeepTheExistingNotification() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        grantNotificationPermission(context)
+        val launcher = AndroidForegroundServiceLauncher(context)
+        launcher.start()
+        waitFor("initial notification") {
+            notifications(context).activeNotifications.any { it.id == DataSyncForegroundService.NOTIFICATION_ID }
+        }
+        val instance = DataSyncForegroundService.runningInstance.get()
+        val postedAt =
+            notifications(context)
+                .activeNotifications
+                .first { it.id == DataSyncForegroundService.NOTIFICATION_ID }
+                .postTime
+        repeat(20) {
+            launcher.start()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        }
+        assertTrue(instance === DataSyncForegroundService.runningInstance.get())
+        assertEquals(
+            postedAt,
+            notifications(
+                context,
+            ).activeNotifications.first { it.id == DataSyncForegroundService.NOTIFICATION_ID }.postTime,
+        )
+        launcher.stop()
+        waitFor("idle service retirement") { DataSyncForegroundService.runningInstance.get() == null }
+    }
+
+    @Test
+    fun stoppingAnOlderServiceDoesNotLoseANewTransportRequest() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        grantNotificationPermission(context)
+        val launcher = AndroidForegroundServiceLauncher(context)
+        repeat(10) {
+            launcher.start()
+            waitFor("foreground start") { DataSyncForegroundService.runningInstance.get() != null }
+            launcher.stop()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            launcher.start()
+            waitFor("new transport survives older stop") {
+                DataSyncForegroundService.transportRequested.get() &&
+                    DataSyncForegroundService.runningInstance.get() != null &&
+                    notifications(
+                        context,
+                    ).activeNotifications.any { it.id == DataSyncForegroundService.NOTIFICATION_ID }
+            }
+        }
+    }
+
+    @Test
     fun dataSyncForegroundStartsPostsAStoppableNotificationAndStops() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         grantNotificationPermission(context)
@@ -84,7 +135,7 @@ class DataSyncForegroundServiceDeviceTest : com.helix.app.test.ForegroundDeviceT
     }
 
     @Test
-    fun controllerStopsTheForegroundServiceWhenTheTurnWaitsForApproval() {
+    fun controllerStopsTheForegroundServiceWhenAggregateTransportBecomesIdle() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         grantNotificationPermission(context)
         val manager = notifications(context)
@@ -93,8 +144,8 @@ class DataSyncForegroundServiceDeviceTest : com.helix.app.test.ForegroundDeviceT
         waitFor("the turn transport to bring the foreground service up") {
             manager.activeNotifications.any { it.id == DataSyncForegroundService.NOTIFICATION_ID }
         }
-        controller.onTurnState(TurnState.WAITING_APPROVAL)
-        waitFor("waiting for approval to stop the foreground service") {
+        controller.onTurnState(null)
+        waitFor("idle aggregate transport to stop the foreground service") {
             manager.activeNotifications.none { it.id == DataSyncForegroundService.NOTIFICATION_ID }
         }
     }

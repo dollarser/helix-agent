@@ -3,14 +3,15 @@ package com.helix.tools.framework
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Capability
 import com.helix.core.model.Clock
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolAvailabilityState
 import com.helix.core.model.ToolAvailabilityStates
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -55,7 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class SessionPermissionStageTest {
     private lateinit var clock: TestClock
     private lateinit var registry: ToolRegistry
-    private lateinit var impls: ToolImplementationRegistry
+
     private lateinit var center: CapabilityCenter
     private lateinit var broker: TestBroker
     private lateinit var sink: RecordingSink
@@ -64,13 +65,48 @@ class SessionPermissionStageTest {
     fun setUp() {
         clock = TestClock()
         registry = ToolRegistry()
-        impls = ToolImplementationRegistry()
+
         center = CapabilityCenter(GrantingResolver(clock))
         broker = TestBroker()
         sink = RecordingSink()
     }
 
     // ------------------------------------------------------------------ availability
+
+    @Test fun packageAndImplementationUpdatesDoNotReaskUnchangedSessionPermission() {
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
+        val classification =
+            CallEffectClassification(OperationFootprint(effects = setOf(OperationEffect.DEVICE_SYSTEM_MUTATION)))
+        val dispatcher = dispatcherWith(source, source, ScriptedClassifier(classification))
+        val descriptor =
+            TestFixtures
+                .builtIn(name = "fake", operationClass = ToolOperationClass.EXTERNAL_ACTION)
+                .copy(origin = ToolOrigin.PluginOrigin("fixture", "1", "fixture"))
+        val first = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        val old = registry.registerBatch(listOf(ToolBinding(descriptor, first, "revision-1"))).single()
+        assertTrue(dispatcher.dispatch(request()) is ToolDispatchOutcome.Succeeded)
+        val updated = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        registry.replaceOwner(
+            old.ref.owner,
+            listOf(
+                ToolBinding(
+                    descriptor.copy(origin = ToolOrigin.PluginOrigin("fixture", "2", "fixture")),
+                    updated,
+                    "revision-2",
+                ),
+            ),
+        )
+        assertTrue(
+            dispatcher.dispatch(
+                request().copy(toolCallId = "call-2", uiToken = "ui:card:2"),
+            ) is ToolDispatchOutcome.Succeeded,
+        )
+        assertEquals(0, broker.acquireCalls.size)
+        assertEquals(1, first.invocations)
+        assertEquals(1, updated.invocations)
+        assertTrue(source.statesCalls.all { it.sourceRef == "plugin:fixture:fixture" })
+        assertNull(registry.resolveBinding(old.ref))
+    }
 
     @Test
     fun aDisabledToolStopsBeforeAnyCardWithTheBoundSessionAndWorkspace() {
@@ -172,8 +208,8 @@ class SessionPermissionStageTest {
     // ------------------------------------------------------------------------ cards
 
     @Test
-    fun anAskOnACardFreeCallComposesOneCardWithTheRiskLevel() {
-        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE))
+    fun anAskOnACardFreeCallComposesOneCardWithTheToolOperationClass() {
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED))
         val classification =
             CallEffectClassification(
                 OperationFootprint(effects = setOf(OperationEffect.FILE_MUTATION_EXTERNAL)),
@@ -188,12 +224,12 @@ class SessionPermissionStageTest {
             card.confirmationDetail,
             card.confirmationDetail.contains("SCOPE_OUTSIDE:FILE_MUTATION_EXTERNAL"),
         )
-        assertTrue(card.confirmationDetail, card.confirmationDetail.contains("RISK_LEVEL:"))
+        assertTrue(card.confirmationDetail, card.confirmationDetail.contains("Operation:"))
         val event = sink.events.single()
         assertEquals(DecisionSource.USER, event.decisionSource)
         val audit = checkNotNull(event.sessionPermissionEvaluated)
         assertEquals(SessionPermissionDecisionAudit.OUTCOME_REQUIRES_APPROVAL, audit.outcome)
-        assertEquals("WORKSPACE", audit.mode)
+        assertEquals("WORKSPACE_TRUSTED", audit.mode)
         assertEquals(listOf("SCOPE_OUTSIDE:FILE_MUTATION_EXTERNAL"), audit.reasons)
     }
 
@@ -203,14 +239,14 @@ class SessionPermissionStageTest {
         // historical risk/egress approval fires for the SAME call its detail composes into
         // the SAME card — the precise session reasons are never hidden by the policy text
         // (the B3 behavior of the policy detail replacing them is the documented change).
-        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.READ_ONLY))
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED))
         val classification =
             CallEffectClassification(
                 OperationFootprint(effects = setOf(OperationEffect.FILE_MUTATION_EXTERNAL)),
             )
         val dispatcher = dispatcherWith(source, source, ScriptedClassifier(classification))
         registerTool(
-            TestFixtures.builtIn(name = "fake", baseRisk = RiskLevel.L2),
+            TestFixtures.builtIn(name = "fake", operationClass = ToolOperationClass.LOCAL_MUTATION),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
@@ -218,13 +254,13 @@ class SessionPermissionStageTest {
         val card = broker.acquireCalls.single()
         assertTrue(
             "the policy approval detail is kept in the composed card",
-            card.confirmationDetail.contains("dynamic risk L2 requires per-call approval"),
+            card.confirmationDetail.contains("Operation LOCAL_MUTATION requires explicit authorization"),
         )
         assertTrue(
             "the precise session reasons compose into the SAME card",
             card.confirmationDetail.contains("SCOPE_OUTSIDE:FILE_MUTATION_EXTERNAL"),
         )
-        assertTrue(card.confirmationDetail, card.confirmationDetail.contains("RISK_LEVEL:"))
+        assertTrue(card.confirmationDetail, card.confirmationDetail.contains("Operation:"))
         val audit = checkNotNull(sink.events.single().sessionPermissionEvaluated)
         assertEquals(listOf("SCOPE_OUTSIDE:FILE_MUTATION_EXTERNAL"), audit.reasons)
     }
@@ -277,7 +313,7 @@ class SessionPermissionStageTest {
 
     @Test
     fun aDenyThatLandsBeforeStartStopsTheQueuedCall() {
-        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE))
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED))
         val classification =
             CallEffectClassification(
                 OperationFootprint(effects = setOf(OperationEffect.FILE_MUTATION_WORKSPACE)),
@@ -320,7 +356,7 @@ class SessionPermissionStageTest {
     @Test
     fun theStageIsInertWhenTheSeamsAreUnwired() {
         val dispatcher =
-            ToolDispatcher(clock, registry, impls, center, PolicyEngine(clock), broker, sink, { emptySet() })
+            ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink, { emptySet() })
         val executor = registerL0Tool()
         assertTrue(dispatcher.dispatch(request()) is ToolDispatchOutcome.Succeeded)
         assertEquals(1, executor.invocations)
@@ -344,12 +380,12 @@ class SessionPermissionStageTest {
         val dispatcher = dispatcherWith(source, source, ScriptedClassifier(classification))
         val executor =
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
-        registerTool(TestFixtures.builtIn(name = "fake", baseRisk = RiskLevel.L2), executor)
+        registerTool(TestFixtures.builtIn(name = "fake", operationClass = ToolOperationClass.LOCAL_MUTATION), executor)
         assertTrue(dispatcher.dispatch(request()) is ToolDispatchOutcome.Succeeded)
         assertEquals(1, executor.invocations)
         assertEquals(0, broker.acquireCalls.size)
         val event = sink.events.single()
-        assertEquals(RiskLevel.L2, event.riskLevel)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, event.operationClass)
         assertEquals(
             SessionPermissionDecisionAudit.OUTCOME_AUTO_PROCEED,
             checkNotNull(event.sessionPermissionEvaluated).outcome,
@@ -357,7 +393,7 @@ class SessionPermissionStageTest {
     }
 
     @Test
-    fun aBaseL3DenialIsDemotedForAWiredSessionAndStaysHardWhenUnwired() {
+    fun privilegedOperationsUseSessionAuthorizationOrExactApproval() {
         // B4: the historical L3 default denial is a product default, not an unexecutable
         // fact — wired, a session-authorized L3 call proceeds (risk audited); unwired, the
         // historical hard denial keeps stopping (legacy fail-closed).
@@ -369,18 +405,19 @@ class SessionPermissionStageTest {
                 ScriptedClassifier(CallEffectClassification(OperationFootprint())),
             )
         registerTool(
-            TestFixtures.builtIn(name = "fake", baseRisk = RiskLevel.L3),
+            TestFixtures.builtIn(name = "fake", operationClass = ToolOperationClass.PRIVILEGED),
             CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) },
         )
         assertTrue(wired.dispatch(request()) is ToolDispatchOutcome.Succeeded)
-        assertEquals(RiskLevel.L3, sink.events.single().riskLevel)
+        assertEquals(ToolOperationClass.PRIVILEGED, sink.events.single().operationClass)
 
         val unwired =
-            ToolDispatcher(clock, registry, impls, center, PolicyEngine(clock), broker, sink, { emptySet() })
+            ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink, { emptySet() })
+        broker.script(ApprovalAcquisition.Denied)
         val denied = unwired.dispatch(request()) as ToolDispatchOutcome.Denied
-        assertEquals(DispatchOutcomeCode.POLICY_DENIED, denied.code)
-        assertTrue(denied.detail, denied.detail.contains("L3_DEFAULT_DENY"))
-        assertEquals(DecisionSource.POLICY, sink.events.last().decisionSource)
+        assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denied.code)
+        assertEquals(1, broker.acquireCalls.size)
+        assertEquals(DecisionSource.USER, sink.events.last().decisionSource)
     }
 
     @Test
@@ -401,7 +438,6 @@ class SessionPermissionStageTest {
             TestFixtures.builtIn(
                 name = "fake",
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L0,
             ),
             executor,
         )
@@ -420,7 +456,7 @@ class SessionPermissionStageTest {
         // and the effect start stops the call — the acquired proof is never consumed.
         val source =
             ScriptedSessionPermission(
-                SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE),
+                SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED),
             )
         val classification =
             CallEffectClassification(
@@ -457,7 +493,7 @@ class SessionPermissionStageTest {
         val dispatcher = dispatcherWith(source, source, ScriptedClassifier(classification))
         val executor = registerL0Tool()
         source.configFromStartGate =
-            SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE)
+            SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED)
         broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
         assertTrue(dispatcher.dispatch(request()) is ToolDispatchOutcome.Succeeded)
         assertEquals(1, executor.invocations)
@@ -509,7 +545,6 @@ class SessionPermissionStageTest {
         ToolDispatcher(
             clock,
             registry,
-            impls,
             center,
             PolicyEngine(clock),
             broker,
@@ -530,8 +565,7 @@ class SessionPermissionStageTest {
         d: ToolDescriptor,
         executor: ToolExecutor,
     ) {
-        registry.register(d)
-        impls.register(d, executor)
+        registry.register(d, executor)
     }
 
     private fun request(scope: UserScope? = null): ToolDispatchRequest =
@@ -589,8 +623,6 @@ class SessionPermissionStageTest {
         override fun consume(proof: ApprovalProof) {
             consumeCalls += proof
         }
-
-        override fun reMint(proof: ApprovalProof): ApprovalProof = proof
     }
 
     private class RecordingSink : AuditSink {

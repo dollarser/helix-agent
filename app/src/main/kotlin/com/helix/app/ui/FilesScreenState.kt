@@ -19,13 +19,28 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class FilesScreenState(
     fileManager: FileManagerService,
 ) {
+    val localScopeId = fileManager.defaultSource.scopeId
     var homeOpen by mutableStateOf(true)
+    var workspacesOpen by mutableStateOf(false)
+    var workspaceQuery by mutableStateOf("")
+    val locations get() =
+        sources.filter {
+            it.kind != com.helix.app.files.FileSourceKind.WORKSPACE ||
+                it.scopeId == localScopeId
+        }
+    val workspaces get() =
+        sources.filter {
+            it.kind == com.helix.app.files.FileSourceKind.WORKSPACE &&
+                it.scopeId != localScopeId
+        }
     var searchOpen by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
     var controlsOpen by mutableStateOf(false)
     var sourcesOpen by mutableStateOf(false)
+    var cleanupTarget by mutableStateOf<FileSource?>(null)
+    var cleanupBusy by mutableStateOf(false)
 
-    var sources by mutableStateOf(fileManager.sources())
+    var sources by mutableStateOf(listOf(fileManager.defaultSource))
     var selectedScopeId by mutableStateOf(sources.first().scopeId)
     var currentPath by mutableStateOf("")
     var sortKey by mutableStateOf(SortKey.NAME)
@@ -38,15 +53,31 @@ internal class FilesScreenState(
     var status by mutableStateOf<String?>(null)
     var batchFailures by mutableStateOf<List<BatchItem>>(emptyList())
     var safPanelOpen by mutableStateOf(false)
+    var safLoadFailed by mutableStateOf(false)
     var safSources by mutableStateOf<List<SafTreeSource>>(emptyList())
     var permanentDelete: List<String>? by mutableStateOf(null)
+    var trashFromHome by mutableStateOf(false)
     var trashOpen by mutableStateOf(false)
     var trashEntries by mutableStateOf<List<TrashEntryView>>(emptyList())
-    var openFile by mutableStateOf<FileEntry?>(null)
+    private var openedFile by mutableStateOf<FileEntry?>(null)
+    var viewerPage by androidx.compose.runtime.mutableLongStateOf(0L)
+    var viewerIdentity by mutableStateOf<com.helix.app.files.FileManagerService.FileMeta?>(null)
+    var openFile: FileEntry?
+        get() = openedFile
+        set(value) {
+            if (value != openedFile) {
+                viewerPage = 0
+                viewerIdentity = null
+                preview = FilePreviewState.Loading
+            }
+            openedFile = value
+        }
     var preview by mutableStateOf<FilePreviewState>(FilePreviewState.Loading)
     val fileInfo get() = (preview as? FilePreviewState.Ready)?.info
     var renameTarget by mutableStateOf<FileEntry?>(null)
     var copyMove by mutableStateOf<CopyMoveTarget?>(null)
+    var syncOpen by mutableStateOf(false)
+    var newFileOpen by mutableStateOf(false)
     var newFolderOpen by mutableStateOf(false)
     var conflictTarget by mutableStateOf<Pair<String, String>?>(null)
     var suggestedName by mutableStateOf<String?>(null)
@@ -72,6 +103,19 @@ internal class FilesScreenState(
     var exportSources by mutableStateOf<List<SafTreeSource>>(emptyList())
     var exportFile by mutableStateOf<FileEntry?>(null)
 
+    fun showViewerPage(page: Long) {
+        val info = viewerIdentity ?: return
+        val count =
+            com.helix.app.files.viewerPageCount(
+                info.sizeBytes,
+                com.helix.app.files.FileManagerService.VIEWER_TEXT_BYTES,
+            )
+        if (page in 0 until count && page != viewerPage && preview !is FilePreviewState.Loading) {
+            preview = FilePreviewState.Loading
+            viewerPage = page
+        }
+    }
+
     fun replaceSources(updated: List<FileSource>) {
         require(updated.isNotEmpty())
         if (updated.none { it.scopeId == selectedScopeId }) {
@@ -83,6 +127,7 @@ internal class FilesScreenState(
             permanentDelete = null
             conflictTarget = null
             newFolderOpen = false
+            newFileOpen = false
             exportFile = null
             exportOpen = false
             importOpen = false
@@ -101,12 +146,31 @@ internal class FilesScreenState(
         searchQuery = ""
         searchOpen = false
         trashOpen = false
+        trashFromHome = false
+        homeOpen = false
+        workspacesOpen = false
+        sourcesOpen = false
+    }
+
+    fun openWorkspaces() {
+        workspacesOpen = true
         homeOpen = false
         sourcesOpen = false
+        workspaceQuery = ""
+    }
+
+    fun goHome() {
+        homeOpen = true
+        workspacesOpen = false
     }
 
     fun goBack() {
         when {
+            workspacesOpen -> {
+                workspacesOpen = false
+                homeOpen = true
+            }
+
             selected.isNotEmpty() -> {
                 selected = emptySet()
             }
@@ -118,6 +182,10 @@ internal class FilesScreenState(
 
             trashOpen -> {
                 trashOpen = false
+                if (trashFromHome) {
+                    trashFromHome = false
+                    goHome()
+                }
             }
 
             currentPath.isNotEmpty() -> {
@@ -125,12 +193,18 @@ internal class FilesScreenState(
             }
 
             else -> {
-                homeOpen = true
+                workspacesOpen = workspaces.any { it.scopeId == selectedScopeId }
+                homeOpen = !workspacesOpen
             }
         }
     }
 
-    val visibleEntries: List<FileEntry> get() = entries.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    private val visible =
+        androidx.compose.runtime.derivedStateOf {
+            entries.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        }
+    val visibleEntries: List<FileEntry> get() = visible.value
+    val hasSelectedSource: Boolean get() = sources.any { it.scopeId == selectedScopeId }
     val currentSource: FileSource get() = sources.first { it.scopeId == selectedScopeId }
-    val canMutate: Boolean get() = currentSource.supportsMutation
+    val canMutate: Boolean get() = currentSource.available && currentSource.supportsMutation
 }

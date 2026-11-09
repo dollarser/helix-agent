@@ -22,6 +22,7 @@ data class McpOAuthAttempt(
     val expiresAtMs: Long,
     val resource: String = issuer,
     val revocationEndpoint: String? = null,
+    val issuerParameterRequired: Boolean = false,
 ) {
     fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs >= expiresAtMs || nowMs < createdAtMs
 
@@ -134,7 +135,8 @@ class McpOAuthAttemptStore(
                 it.name.endsWith(".json") || it.name.endsWith(".claimed")
             }.forEach { candidate ->
                 val state = candidate.name.substringBefore('.')
-                if (validState(state) && read(candidate, state)?.isExpired(nowMs) != false) {
+                // Unknown formats are not proof of expiry and cannot authorize secret deletion.
+                if (validState(state) && read(candidate, state)?.isExpired(nowMs) == true) {
                     Files.deleteIfExists(candidate.toPath())
                     secrets.delete(verifierAlias(state))
                 }

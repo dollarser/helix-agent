@@ -4,14 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,11 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
 import com.helix.app.approval.SessionPermissionEditService
-import com.helix.app.chat.ChatService
+import com.helix.app.chat.TaskDashboardProjection
 import com.helix.app.tool.ToolPipeline
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
@@ -31,14 +37,21 @@ import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolAvailabilityScope
 import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.storage.repository.SessionPermissionDraft
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
+import com.helix.feature.conversation.presentation.labelRes
 import com.helix.tools.framework.ToolDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.helix.feature.conversation.R as ConversationR
+import com.helix.ui.shared.R as SharedR
 
 /**
  * The HXA-209 session-authorization settings section (ADR-PERMISSIONS-001). The UI's ONLY path
@@ -48,7 +61,6 @@ import kotlinx.coroutines.withContext
  *
  * What it offers and, deliberately, what it does NOT:
  * - the NEW-SESSION DEFAULT (a preset only — the write service refuses a CUSTOM default);
- * - the current session's four-mode picker (FULL_ACCESS / WORKSPACE / READ_ONLY / CUSTOM);
  * - an app-wide (GLOBAL) tool enable/disable list.
  *
  * There is NO per-tool ASK or risk-level toggle (the two-state availability model has no ASK to
@@ -61,16 +73,34 @@ import kotlinx.coroutines.withContext
 internal fun SessionPermissionSection(
     edit: SessionPermissionEditService,
     toolPipeline: ToolPipeline,
-    chatService: ChatService? = null,
 ) {
-    val controller = rememberPermissionController(edit, toolPipeline, chatService)
+    val tools = remember(toolPipeline) { toolPipeline.registry.all() }
+    val controller = rememberPermissionController(edit, tools, null)
     SettingsGroup {
-        Text(stringResource(R.string.settings_perm_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_perm_default_label), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_default_permissions_hint), style = MaterialTheme.typography.bodySmall)
         if (controller.failed.value) {
-            Text(stringResource(R.string.common_operation_failed), color = MaterialTheme.colorScheme.error)
+            Text(stringResource(SharedR.string.common_operation_failed), color = MaterialTheme.colorScheme.error)
         }
         PermissionDefaultPicker(controller)
-        HorizontalDivider(modifier = Modifier.fillMaxWidth())
+    }
+    PermissionToolList(controller)
+}
+
+/** Current-session authorization only; app defaults and GLOBAL tool availability stay in Settings. */
+@Composable
+@Suppress("FunctionName")
+internal fun SessionPermissionSessionSection(
+    edit: SessionPermissionEditService,
+    chatService: ChatService,
+    dashboard: TaskDashboardProjection,
+) {
+    val controller = rememberPermissionController(edit, emptyList(), chatService)
+    val screen by chatService.screen.collectAsStateWithLifecycle()
+    SettingsGroup {
+        if (controller.failed.value) {
+            Text(stringResource(SharedR.string.common_operation_failed), color = MaterialTheme.colorScheme.error)
+        }
         if (controller.sessionId != null) {
             PermissionSessionPicker(controller)
             PermissionCustomEditor(
@@ -78,16 +108,22 @@ internal fun SessionPermissionSection(
                 onCopyPreset = { controller.copyPresetIntoDraft(it) },
                 onSetRule = { effect, rule -> controller.setDraftRule(effect, rule) },
             )
-            PermissionTighteningNotice(controller, chatService)
+            PermissionTighteningNotice(controller, chatService, dashboard)
         } else {
             Text(
-                stringResource(R.string.settings_perm_session_absent),
+                stringResource(
+                    if (screen.openSessionId ==
+                        null
+                    ) {
+                        R.string.settings_perm_session_absent
+                    } else {
+                        ConversationR.string.composer_permission_loading
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        HorizontalDivider(modifier = Modifier.fillMaxWidth())
-        PermissionToolList(controller)
     }
 }
 
@@ -100,18 +136,16 @@ internal fun SessionPermissionSection(
 @Suppress("FunctionName", "LongParameterList")
 private fun rememberPermissionController(
     edit: SessionPermissionEditService,
-    toolPipeline: ToolPipeline,
+    tools: List<ToolDescriptor>,
     chatService: ChatService?,
 ): SessionPermissionController {
     val scope = rememberCoroutineScope()
-    val sessionId =
-        chatService
-            ?.screen
-            ?.collectAsStateWithLifecycle()
-            ?.value
-            ?.openSessionId
-    // In-memory tool identity list — safe to read on the main thread (no Room).
-    val tools = remember(toolPipeline) { toolPipeline.registry.all() }
+    val sessionFlow =
+        remember(chatService) {
+            chatService?.screen?.map { it.openSessionId }?.distinctUntilChanged()
+                ?: kotlinx.coroutines.flow.flowOf<String?>(null)
+        }
+    val sessionId = sessionFlow.collectAsStateWithLifecycle(initialValue = null).value
     val defaultMode = remember { mutableStateOf<SessionPermissionMode?>(null) }
     val sessionMode = remember { mutableStateOf<SessionPermissionMode?>(null) }
     val sessionHasStored = remember { mutableStateOf(false) }
@@ -139,15 +173,21 @@ private fun rememberPermissionController(
 @Composable
 @Suppress("FunctionName")
 private fun PermissionDefaultPicker(controller: SessionPermissionController) {
-    Text(stringResource(R.string.settings_perm_default_label))
-    SettingsActions {
-        PRESETS.forEach { mode ->
-            ModeButton(
-                mode = mode,
-                selected = controller.defaultMode.value == mode,
-                testTag = "settings-perm-default-${mode.name}",
-                onClick = { controller.chooseDefault(mode) },
-            )
+    Column(Modifier.selectableGroup()) {
+        SESSION_PERMISSION_PRESETS.forEach { mode ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("settings-perm-default-${mode.name}")
+                    .selectable(controller.defaultMode.value == mode, role = Role.RadioButton) {
+                        controller.chooseDefault(mode)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(controller.defaultMode.value == mode, onClick = null)
+                Text(stringResource(mode.labelRes()), Modifier.padding(start = 12.dp))
+            }
         }
     }
 }
@@ -156,7 +196,6 @@ private fun PermissionDefaultPicker(controller: SessionPermissionController) {
 @Composable
 @Suppress("FunctionName")
 private fun PermissionSessionPicker(controller: SessionPermissionController) {
-    Text(stringResource(R.string.settings_perm_session_label))
     val provenance =
         if (controller.sessionHasStored.value) RES_SESSION_CUSTOMIZED else RES_SESSION_USING_DEFAULT
     Text(
@@ -186,21 +225,14 @@ private fun PermissionSessionPicker(controller: SessionPermissionController) {
 @Composable
 @Suppress("FunctionName")
 private fun PermissionToolList(controller: SessionPermissionController) {
-    Text(stringResource(R.string.settings_perm_tools_label))
-    Text(
-        stringResource(R.string.settings_perm_tools_note),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        controller.tools.forEach { descriptor ->
-            ToolRow(
-                toolName = descriptor.name.value,
-                disabled = controller.toolsDisabled.value[toolKey(descriptor)] == true,
-                testTag = "settings-perm-tool-${descriptor.name.value}",
-                onToggle = { controller.toggleTool(descriptor) },
-            )
-        }
+    ToolAvailabilityGroups(controller.tools, { it.name.value }) { descriptor ->
+        val name = descriptor.name.value
+        ToolRow(
+            toolName = name,
+            disabled = controller.toolsDisabled.value[toolKey(descriptor)] == true,
+            testTag = "settings-perm-tool-$name",
+            onToggle = { controller.toggleTool(descriptor) },
+        )
     }
 }
 
@@ -424,6 +456,7 @@ private class SessionPermissionController(
 private fun PermissionTighteningNotice(
     controller: SessionPermissionController,
     chatService: ChatService?,
+    dashboard: TaskDashboardProjection,
 ) {
     val sessionId = controller.sessionId
     val service = chatService
@@ -432,7 +465,7 @@ private fun PermissionTighteningNotice(
     LaunchedEffect(controller.tighteningSeq.value, sessionId) {
         if (controller.tightened.value && sessionId != null && service != null) {
             withContext(Dispatchers.IO) {
-                runningCount.value = service.runningTurnIdsForSession(sessionId).size
+                runningCount.value = dashboard.runningTurnIdsForSession(sessionId).size
             }
         }
     }
@@ -457,7 +490,7 @@ private fun PermissionTighteningNotice(
                         onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    service.runningTurnIdsForSession(sessionId).forEach { service.stopTask(it) }
+                                    dashboard.runningTurnIdsForSession(sessionId).forEach { service.stopTask(it) }
                                 }
                                 controller.clearTightened()
                             }
@@ -475,20 +508,12 @@ private fun PermissionTighteningNotice(
 /** A stable, collision-free key for a tool identity (source ref + name). */
 private fun toolKey(descriptor: ToolDescriptor): String = descriptor.origin.canonicalOf() + " " + descriptor.name.value
 
-/** The preset modes — the valid new-session defaults (CUSTOM is not a default). Shared with the
- * CUSTOM editor: a custom draft is copied from one of these presets (never from CUSTOM). */
-internal val PRESETS =
-    listOf(
-        SessionPermissionMode.FULL_ACCESS,
-        SessionPermissionMode.WORKSPACE,
-        SessionPermissionMode.READ_ONLY,
-    )
-
 /** All four selectable modes for a session. */
 private val ALL_MODES =
     listOf(
+        SessionPermissionMode.APPROVAL_REQUIRED,
+        SessionPermissionMode.WORKSPACE_TRUSTED,
         SessionPermissionMode.FULL_ACCESS,
-        SessionPermissionMode.WORKSPACE,
         SessionPermissionMode.READ_ONLY,
         SessionPermissionMode.CUSTOM,
     )

@@ -19,7 +19,6 @@ import com.helix.core.model.PlanArtifact
 import com.helix.core.model.PlanId
 import com.helix.core.model.PlanStep
 import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -69,7 +68,7 @@ class PlanExecuteCloseLoopDeviceTest {
                 // Open the review dialog for the specific version and execute it through the button.
                 compose.navigateTo("tasks")
                 await {
-                    container.chatService.planDashboard.value
+                    container.taskDashboard.plans.value
                         .any { it.id == planId }
                 }
                 compose.onNodeWithTag("screen-tasks").performScrollToNode(hasTestTag("tasks-plan-$planId"))
@@ -82,6 +81,7 @@ class PlanExecuteCloseLoopDeviceTest {
                     compose.onAllNodesWithTag("plan-review-$planId").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("plan-execute-$planId").assertExists()
+                val expectedBudgets = chat.runControl.value.goalBudgets
                 compose.onNodeWithTag("plan-execute-$planId").performClick()
                 // The execute button launches approve -> execute on Dispatchers.Main.immediate: each
                 // service call hops to IO and resumes back on the main looper, so this wait must PUMP
@@ -97,6 +97,7 @@ class PlanExecuteCloseLoopDeviceTest {
                 val goalId =
                     checkNotNull(planEntity.evidenceRef) { "an executed plan must bind its executing goal" }
                 val goalEntity = container.storage.goals.resolveEntity(goalId)
+                assertEquals(expectedBudgets.toStorageString(), goalEntity.budgets)
                 assertEquals(planId, goalEntity.planId)
                 assertEquals(
                     "the goal must bind the EXACT reviewed version's hash",
@@ -136,7 +137,7 @@ class PlanExecuteCloseLoopDeviceTest {
                 seedReadyPlan(container, planId)
                 compose.navigateTo("tasks")
                 await {
-                    container.chatService.planDashboard.value
+                    container.taskDashboard.plans.value
                         .any { it.id == planId }
                 }
                 compose.onNodeWithTag("screen-tasks").performScrollToNode(hasTestTag("tasks-plan-$planId"))
@@ -180,11 +181,8 @@ class PlanExecuteCloseLoopDeviceTest {
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", server.port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         check(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
         server.scriptedChat = { answerSse() }
@@ -239,7 +237,7 @@ class PlanExecuteCloseLoopDeviceTest {
     ) {
         try {
             compose.waitUntil(60_000) {
-                container.chatService.planDashboard.value
+                container.taskDashboard.plans.value
                     .firstOrNull { it.id == planId }
                     ?.state == "EXECUTING"
             }

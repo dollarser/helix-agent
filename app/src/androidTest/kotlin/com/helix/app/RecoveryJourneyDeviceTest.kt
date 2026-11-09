@@ -12,13 +12,14 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.infrastructure.agent.RoomTurnRoundStore
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.helix.app.ui.container
 import com.helix.app.ui.resetDeterministicUiState
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
@@ -26,7 +27,6 @@ import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -89,6 +89,24 @@ class RecoveryJourneyDeviceTest {
 
     // ---- recovery-button journeys: each operation does exactly its class, never a replay ----
 
+    @Test fun repairFactsCanBeReadWithoutNavigationAndAreRejectedAfterSessionChange() =
+        runBlocking {
+            val chat = compose.container().chatService
+            val turn = openAndAwaitPanel(SESSION_NET)
+            val target = requireNotNull(chat.recoveryReconnect(turn).await())
+            assertEquals(SESSION_NET, target.sessionId)
+            assertEquals(turn, target.turnId)
+            assertEquals(SESSION_NET, chat.screen.value.openSessionId)
+            compose.onNodeWithTag("recovery-reconnect-$turn").assertIsDisplayed()
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            assertEquals(SESSION_NET, chat.screen.value.openSessionId)
+            compose.onNodeWithTag("recovery-reconnect-$turn").assertIsDisplayed()
+            openAndAwaitPanel(SESSION_CAP)
+            org.junit.Assert.assertFalse(target.matches(chat.screen.value.openSessionId, turn))
+            org.junit.Assert.assertNull(chat.recoveryReconnect(turn).await())
+        }
+
     @Test
     fun networkFailureOffersReconnectAndNeverAutoReplays() {
         assumeTrue(recoveryPhase() != "setup")
@@ -133,7 +151,9 @@ class RecoveryJourneyDeviceTest {
         compose.onNodeWithTag("recovery-grant-$turnId").assertIsDisplayed()
         compose.onNodeWithTag("chat-retry").assertIsDisplayed()
         compose.onNodeWithTag("recovery-grant-$turnId").performClick()
-        awaitProvidersScreen()
+        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+            compose.onAllNodesWithTag("screen-permissions").fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(
             "granting permission must not re-execute the turn",
             turnCount,
@@ -195,9 +215,14 @@ class RecoveryJourneyDeviceTest {
                 try {
                     chat.openSession(session)
                     chat.setMode(AgentMode.CHAT)
-                    chat.setTurnBudgets(TurnBudgets(3, 4, 65536, 128, 65664))
+                    chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 128))
+                    settle {
+                        container.storage.sessionRunControls.forSession(session)?.let {
+                            it.mode == AgentMode.CHAT && it.budgets == TurnBudgets(maxOutputTokens = 128)
+                        } == true && chat.screen.value.openSessionId == session
+                    }
                     server.holdChatStreams.set(true)
-                    chat.send("Recover me, please.")
+                    chat.sendTestMessage(session, "Recover me, please.")
                     settle { server.heldStreams.get() == 1 }
                     // A peer close mid-stream is the production 断网 outcome: a FAILED transport turn.
                     requireNotNull(server.heldSocket.get()).close()
@@ -256,7 +281,7 @@ class RecoveryJourneyDeviceTest {
 
     private fun awaitProvidersScreen() {
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            compose.onAllNodesWithTag("provider-add").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("provider-group-USER_CONFIGURED").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -299,7 +324,7 @@ class RecoveryJourneyDeviceTest {
         createdAt: Long,
     ) {
         if (storage.turns.find(turnId) != null) return
-        TurnCoordinator.start(
+        RoomTurnRoundStore.start(
             storage,
             clock,
             { UUID.randomUUID().toString() },
@@ -311,16 +336,16 @@ class RecoveryJourneyDeviceTest {
         var turn = started
         when (target) {
             TurnState.FAILED -> {
-                turn = storage.turns.updateState(turn, TurnState.FAILED, 0, endedAt, errorCode)
+                turn = storage.turns.updateState(turn, TurnState.FAILED, turn.stepCount, endedAt, errorCode)
             }
 
             TurnState.INTERRUPTED -> {
-                turn = storage.turns.updateState(turn, TurnState.INTERRUPTED, 0, null, null)
+                turn = storage.turns.updateState(turn, TurnState.INTERRUPTED, turn.stepCount, null, null)
             }
 
             TurnState.CANCELLED -> {
-                turn = storage.turns.updateState(turn, TurnState.CANCELLING, 0, null, null)
-                turn = storage.turns.updateState(turn, TurnState.CANCELLED, 0, endedAt, null)
+                turn = storage.turns.updateState(turn, TurnState.CANCELLING, turn.stepCount, null, null)
+                turn = storage.turns.updateState(turn, TurnState.CANCELLED, turn.stepCount, endedAt, null)
             }
 
             else -> {
@@ -386,11 +411,8 @@ class RecoveryJourneyDeviceTest {
                     MODEL,
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         check(service.runConnectionTest(id) is ProbeOutcome.Ok)
         return id

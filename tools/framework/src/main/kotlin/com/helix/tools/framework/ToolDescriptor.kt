@@ -3,13 +3,14 @@ package com.helix.tools.framework
 import com.helix.core.model.Capability
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.Hex
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.Sha256
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.model.isReviewModeAdmitted
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -25,9 +26,8 @@ import kotlin.time.Duration.Companion.hours
  * in approval binding (doc 10 section 4.3: a schema change invalidates all
  * approvals for the tool).
  *
- * [operationClass] describes the effect of the operation (orthogonal to
- * [baseRisk]): Plan mode filters on [ToolOperationClass.READ_ONLY] or [ToolOperationClass.METADATA] and
- * never substitutes a risk-level check (core:agent ModePolicy consumes this
+ * [operationClass] describes the operation: Plan mode admits [ToolOperationClass.READ_ONLY]
+ * or closed [ToolOperationClass.METADATA] operations (core:agent ModePolicy consumes this
  * descriptor). [requiredCapabilities] uses core:model's unified
  * [Capability] enum; capability states describe what the app CAN do and never
  * replace per-call Tool Policy. [executionTarget] is the target KIND the tool
@@ -50,13 +50,14 @@ data class ToolDescriptor(
     val inputSchema: JsonObject,
     val outputSchema: JsonObject,
     val operationClass: ToolOperationClass,
-    val baseRisk: RiskLevel,
     val timeout: Duration,
     val maxOutputBytes: Long,
     val requiredCapabilities: Set<Capability>,
     val idempotency: Idempotency,
     val executionTarget: ExecutionTargetType,
     val origin: ToolOrigin,
+    /** Same-origin tools to expose together when available. Discovery only; never authority or execution. */
+    val discoveryCompanions: Set<ToolName> = emptySet(),
 ) {
     init {
         require(description.isNotBlank()) { "tool description must not be blank" }
@@ -110,8 +111,8 @@ data class ToolDescriptor(
 
     /**
      * The full security-descriptor contract hash (ADR-0011, HXA-042): SHA-256 over a
-     * canonical form of EVERY descriptor field — the identity [schemaHash] already carries,
-     * plus the security contract the schema hash cannot see (operation class, base risk,
+     * canonical form of the execution contract — the identity [schemaHash] already carries,
+     * plus the security contract the schema hash cannot see (operation class,
      * hard timeout, output cap, required capabilities, idempotency, execution target, and
      * origin).
      *
@@ -119,10 +120,11 @@ data class ToolDescriptor(
      * the security fields. Binding [contractHash] into [com.helix.core.policy.ApprovalBinding]
      * is what makes a contract that keeps `(name, version, schemaHash)` constant but changes a
      * security field (a longer timeout, a bigger output cap, a newly-required capability, a
-     * higher risk class) a DIFFERENT approval binding — so an approval minted for the old
+     * different operation class) a DIFFERENT approval binding — so an approval minted for the old
      * contract is rejected (roadmap HXA-042 gate). [schemaHash] stays on the descriptor (and
      * on the binding) on its own: it names the schema contract for the model table and audit
      * independently of the security set.
+     * [discoveryCompanions] only controls catalog exposure and is excluded from this security hash.
      */
     val contractHash: Sha256 = contractHashOf(this)
 
@@ -167,13 +169,11 @@ data class ToolDescriptor(
         }
 
         /**
-         * The full security-descriptor contract (ADR-0011): SHA-256 over a canonical form of
-         * every descriptor field, in a FIXED field order, joined by a byte that cannot occur in
-         * the field values (a NUL — descriptions and hex digests are all above NUL). Every
-         * field is canonicalized to a stable string ([canonicalOf]), so equal descriptors hash
-         * identically and ANY field change (including a schema change, via [schemaHash])
-         * changes the digest. This is deliberately the superset of [schemaHash] — it is the
-         * value the approval binding hashes over (see [contractHash]).
+         * Versioned JSON arrays preserve field boundaries, including remote origin fields.
+         * Source availability keys ([ToolOrigin.canonicalOf]) are NOT unambiguous security
+         * encodings: user/remote fields may contain their delimiter. Keep those existing
+         * preference keys separate so a hash correction cannot reset disabled tools.
+         * Display-only MCP hints remain excluded. The v2 encoding invalidates old approvals.
          */
         fun contractHashOf(descriptor: ToolDescriptor): Sha256 =
             Sha256(
@@ -184,23 +184,54 @@ data class ToolDescriptor(
                 ),
             )
 
-        /** NUL-joined canonical field list; see [contractHashOf] for why the order is fixed. */
+        /** Fixed-order, escaped strings; schema identity retains its existing encoding. */
         private fun ToolDescriptor.contractCanonicalForm(): String =
-            listOf(
-                name.value,
-                version.value.toString(),
-                description,
-                schemaHash.hex,
-                operationClass.name,
-                baseRisk.name,
-                timeout.inWholeMilliseconds.toString(),
-                maxOutputBytes.toString(),
-                // ADR-0011: capabilities canonicalize BY NAME — a set's iteration order is not
-                // stable across equal constructions, and the digest must not depend on it.
-                requiredCapabilities.sortedBy { it.name }.joinToString(separator = ",") { it.name },
-                idempotency.name,
-                executionTarget.name,
-                origin.canonicalOf(),
-            ).joinToString(separator = SCHEMA_HASH_SEPARATOR)
+            JsonArray(
+                listOf(
+                    "helix-tool-contract-v1",
+                    name.value,
+                    version.value.toString(),
+                    description,
+                    schemaHash.hex,
+                    operationClass.name,
+                    timeout.inWholeMilliseconds.toString(),
+                    maxOutputBytes.toString(),
+                    // ADR-0011: capabilities canonicalize BY NAME — a set's iteration order is not
+                    // stable across equal constructions, and the digest must not depend on it.
+                    requiredCapabilities.sortedBy { it.name }.joinToString(separator = ",") { it.name },
+                    idempotency.name,
+                    executionTarget.name,
+                ).map(::JsonPrimitive) + listOf(origin.contractIdentity()),
+            ).toString()
+
+        private fun ToolOrigin.contractIdentity(): JsonArray =
+            JsonArray(
+                when (this) {
+                    ToolOrigin.BuiltInOrigin -> {
+                        listOf("built-in")
+                    }
+
+                    is ToolOrigin.PluginOrigin -> {
+                        listOf("plugin", pluginId, pluginVersion, runtimeId)
+                    }
+
+                    is ToolOrigin.McpOrigin -> {
+                        listOf("mcp", serverId, protocolVersion, sourceSchemaHash)
+                    }
+
+                    is ToolOrigin.A2aOrigin -> {
+                        listOf(
+                            "a2a",
+                            agentId,
+                            skillId,
+                            interfaceOrigin,
+                            binding,
+                            protocolVersion,
+                            cardHash,
+                            skillHash,
+                        )
+                    }
+                }.map(::JsonPrimitive),
+            )
     }
 }

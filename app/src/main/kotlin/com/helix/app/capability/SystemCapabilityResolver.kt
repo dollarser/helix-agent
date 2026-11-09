@@ -68,6 +68,11 @@ class SystemCapabilityResolver(
                 accessibilityState()
             }
 
+            Capability.MOBILE_USE -> {
+                com.helix.app.automation.AutomationModule
+                    .capabilityState()
+            }
+
             Capability.ROOT_SHELL -> {
                 RootModule.capabilityState()
             }
@@ -95,8 +100,8 @@ class SystemCapabilityResolver(
 
     /**
      * A service component must be declared in this build before it can be enabled; otherwise the
-     * capability is honestly unavailable (not "denied by the user"). Once the automation service
-     * lands (tools:automation), the same probe reports granted/denied from the enabled list.
+     * capability is honestly unavailable (not "denied by the user"). Declared services, including
+     * Mobile Use, are resolved against the system enabled list.
      */
     private fun accessibilityState(): GrantState {
         val serviceComponents = accessibilityServiceComponents()
@@ -136,7 +141,7 @@ class SystemCapabilityResolver(
 
     private fun notificationState(): GrantState {
         if (Build.VERSION.SDK_INT < 33) {
-            // Legacy notifications are always allowed below API 33.
+            // POST_NOTIFICATIONS is not a runtime permission below API 33.
             return GrantState.GRANTED
         }
         return permissionState(Manifest.permission.POST_NOTIFICATIONS)

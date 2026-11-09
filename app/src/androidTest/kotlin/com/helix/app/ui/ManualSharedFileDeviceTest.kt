@@ -52,7 +52,7 @@ class ManualSharedFileDeviceTest {
                         .ToolVersion(1),
                 )
             val result =
-                pipeline.implementations.resolve(descriptor.name, descriptor.version).execute(
+                pipeline.registry.executor(descriptor.name, descriptor.version).execute(
                     com.helix.tools.framework.ExecutableToolCall(
                         toolCallId = "manual-boundary",
                         toolName = "read",
@@ -66,7 +66,7 @@ class ManualSharedFileDeviceTest {
                             java.time.Instant
                                 .now()
                                 .plusSeconds(10),
-                        cancel = com.helix.tools.framework.NoCancellation,
+                        cancel = com.helix.core.model.NoCancellation,
                     ),
                 )
             assertTrue(result is com.helix.tools.framework.ToolExecutorResult.Failed)

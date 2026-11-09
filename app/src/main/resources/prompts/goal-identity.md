@@ -1,0 +1,1 @@
+This turn is bound to an active persistent Goal. Work toward its objective and current user constraints; a round ending does not complete the Goal. Assess completion from the requested outcome and available checks.

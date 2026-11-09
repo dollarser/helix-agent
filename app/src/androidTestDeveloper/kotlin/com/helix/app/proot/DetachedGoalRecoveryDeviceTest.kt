@@ -106,7 +106,7 @@ class DetachedGoalRecoveryDeviceTest {
         assertEquals(run, storage.goalRuns.resolve(run.id))
         assertEquals(lease, storage.goalUsageReservations.byId(lease.id))
         assertEquals(1, storage.turns.listBySession(session).size)
-        assertEquals(2, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
+        assertEquals(3, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
         val output = File(app.filesDir, "workspaces/app/output/${facts.getProperty("output")}")
         assertEquals("goal-result", output.readText())
         assertFalse(DetachedJobDashboard.read(storage).single { it.callId == job.callId }.settlementPending)
@@ -115,19 +115,18 @@ class DetachedGoalRecoveryDeviceTest {
             .providerId
             ?.let { container.providerService.delete(it) }
         storage.sessions.archive(session, System.currentTimeMillis())
-        container.profileStore.switchTo(SafetyProfile.STANDARD)
         output.delete()
         marker.delete()
     }
 
     private fun collect(job: BackgroundJobUi) {
-        val chat = app.appContainer.chatService
-        chat.performBackgroundJobAction(job, BackgroundJobAction.COLLECT)
+        val dashboard = app.appContainer.taskDashboard
+        dashboard.performBackgroundJobAction(job, BackgroundJobAction.COLLECT)
         compose.waitUntil(30_000) {
-            val action = chat.backgroundJobAction.value
+            val action = dashboard.jobActionState.value
             action?.callId == job.callId && !action.busy
         }
-        assertEquals(BackgroundJobActionOutcome.SETTLED, chat.backgroundJobAction.value?.outcome)
+        assertEquals(BackgroundJobActionOutcome.SETTLED, dashboard.jobActionState.value?.outcome)
     }
 
     private fun verifyOriginalResult(

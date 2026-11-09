@@ -1,10 +1,10 @@
 package com.helix.app.approval
 
 import com.helix.app.R
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderId
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
@@ -15,10 +15,14 @@ import com.helix.core.policy.DataSensitivity
 import com.helix.core.policy.EgressTarget
 import com.helix.core.policy.HighSensitivityRule
 import com.helix.core.policy.WorkspaceScope
+import com.helix.feature.conversation.presentation.ApprovalCardState
+import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.feature.conversation.presentation.BoundedRuleUi
+import com.helix.feature.conversation.presentation.approvalProfileLabel
+import com.helix.feature.conversation.presentation.approvalStateLabel
 import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
 import com.helix.tools.framework.CanonicalArgs
 import com.helix.tools.framework.DecisionSource
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolOrigin
@@ -36,6 +40,7 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-036 (app): the approval card's label/mapping layer — every mandated display field
@@ -49,47 +54,48 @@ class ApprovalCardUiMapperTest {
     @Test
     fun actionsAreExactlyThisCallApproveAndDeny() {
         assertEquals(
-            listOf(R.string.approval_action_approve_once, R.string.approval_action_deny),
+            listOf(ConversationR.string.approval_action_approve_once, ConversationR.string.approval_action_deny),
             ApprovalCardUi.ACTIONS,
         )
-        assertEquals(R.string.approval_no_egress, ApprovalCardUi.NO_EGRESS)
+        assertEquals(ConversationR.string.approval_no_egress, ApprovalCardUi.NO_EGRESS)
     }
 
     // ------------------------------------------------------------------ risk / profile / state
 
     @Test
-    fun riskLabelShowsDynamicUplift() {
-        assertEquals(R.string.approval_risk_l1, ApprovalUiMapper.riskLabel(RiskLevel.L1, RiskLevel.L1).first)
-        val (upliftRes, upliftArgs) = ApprovalUiMapper.riskLabel(RiskLevel.L1, RiskLevel.L2)
-        assertEquals(R.string.approval_risk_dynamic_upgrade, upliftRes)
-        assertEquals(listOf(R.string.approval_risk_l1, R.string.approval_risk_l2), upliftArgs)
-        assertEquals(R.string.approval_risk_l2, ApprovalUiMapper.riskLabel(RiskLevel.L2, RiskLevel.L2).first)
+    fun everyOperationHasADistinctLabel() {
+        assertEquals(
+            7,
+            ToolOperationClass.entries
+                .map { ApprovalUiMapper.operationLabel(it) }
+                .distinct()
+                .size,
+        )
     }
 
     @Test
-    fun riskLabelSingleLevel() {
-        assertEquals(R.string.approval_risk_l0, ApprovalUiMapper.riskLabel(RiskLevel.L0))
-        assertEquals(R.string.approval_risk_l1, ApprovalUiMapper.riskLabel(RiskLevel.L1))
-        assertEquals(R.string.approval_risk_l2, ApprovalUiMapper.riskLabel(RiskLevel.L2))
-        assertEquals(R.string.approval_risk_l3, ApprovalUiMapper.riskLabel(RiskLevel.L3))
+    fun labelsDescribeActionsInsteadOfRiskLevels() {
+        assertEquals(R.string.operation_read, ApprovalUiMapper.operationLabel(ToolOperationClass.READ_ONLY))
+        assertEquals(R.string.operation_file_change, ApprovalUiMapper.operationLabel(ToolOperationClass.LOCAL_MUTATION))
+        assertEquals(R.string.operation_privileged, ApprovalUiMapper.operationLabel(ToolOperationClass.PRIVILEGED))
     }
 
     @Test
     fun profileLabelNeverClaimsFullAccess() {
-        assertEquals(R.string.approval_profile_standard, ApprovalUiMapper.profileLabel(SafetyProfile.STANDARD))
+        assertEquals(ConversationR.string.approval_profile_standard, approvalProfileLabel(SafetyProfile.STANDARD))
         assertEquals(
-            R.string.approval_profile_advanced,
-            ApprovalUiMapper.profileLabel(SafetyProfile.ADVANCED),
+            ConversationR.string.approval_profile_advanced,
+            approvalProfileLabel(SafetyProfile.ADVANCED),
         )
     }
 
     @Test
     fun stateLabelsAreStableChinese() {
-        assertEquals(R.string.approval_state_pending, ApprovalUiMapper.stateLabel(ApprovalCardState.PENDING))
-        assertEquals(R.string.approval_state_approved, ApprovalUiMapper.stateLabel(ApprovalCardState.APPROVED))
-        assertEquals(R.string.approval_state_denied, ApprovalUiMapper.stateLabel(ApprovalCardState.DENIED))
-        assertEquals(R.string.approval_state_succeeded, ApprovalUiMapper.stateLabel(ApprovalCardState.SUCCEEDED))
-        assertEquals(R.string.approval_state_failed, ApprovalUiMapper.stateLabel(ApprovalCardState.FAILED))
+        assertEquals(ConversationR.string.approval_state_pending, approvalStateLabel(ApprovalCardState.PENDING))
+        assertEquals(ConversationR.string.approval_state_approved, approvalStateLabel(ApprovalCardState.APPROVED))
+        assertEquals(ConversationR.string.approval_state_denied, approvalStateLabel(ApprovalCardState.DENIED))
+        assertEquals(ConversationR.string.approval_state_succeeded, approvalStateLabel(ApprovalCardState.SUCCEEDED))
+        assertEquals(ConversationR.string.approval_state_failed, approvalStateLabel(ApprovalCardState.FAILED))
     }
 
     // ------------------------------------------------------------------ outcome codes + source
@@ -139,6 +145,10 @@ class ApprovalCardUiMapperTest {
         val builtin = ApprovalUiMapper.sourceLabel(ToolOrigin.BuiltInOrigin)
         assertEquals(R.string.approval_source_builtin, builtin.res)
         assertTrue(builtin.args.isEmpty())
+        val plugin =
+            ApprovalUiMapper.sourceLabel(ToolOrigin.PluginOrigin("mobile-use", "0.1.0", "mobile-use"))
+        assertEquals(R.string.approval_source_plugin, plugin.res)
+        assertEquals(listOf("mobile-use"), plugin.args)
         val mcp = ApprovalUiMapper.sourceLabel(mcpOrigin("srv-1"))
         assertEquals(R.string.approval_source_mcp, mcp.res)
         assertEquals(listOf("srv-1"), mcp.args)
@@ -158,6 +168,13 @@ class ApprovalCardUiMapperTest {
             ApprovalUiMapper.executionFailureLabel(ToolOrigin.BuiltInOrigin, requiresReview = false),
         )
         assertEquals(
+            R.string.tool_failure_generic,
+            ApprovalUiMapper.executionFailureLabel(
+                ToolOrigin.PluginOrigin("mobile-use", "0.1.0", "mobile-use"),
+                requiresReview = false,
+            ),
+        )
+        assertEquals(
             R.string.tool_failure_mcp,
             ApprovalUiMapper.executionFailureLabel(mcpOrigin("srv-1"), requiresReview = false),
         )
@@ -166,7 +183,7 @@ class ApprovalCardUiMapperTest {
             ApprovalUiMapper.executionFailureLabel(a2aOrigin("agent-1"), requiresReview = false),
         )
         assertEquals(
-            R.string.tool_failure_requires_review,
+            ConversationR.string.tool_failure_requires_review,
             ApprovalUiMapper.executionFailureLabel(a2aOrigin("agent-1"), requiresReview = true),
         )
     }
@@ -239,7 +256,6 @@ class ApprovalCardUiMapperTest {
                 state = ApprovalCardState.PENDING,
                 descriptor = CodeJavascriptRunTool.descriptor(),
                 arguments = buildJsonObject { put("code", "return 1") },
-                dynamicRisk = RiskLevel.L2,
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = null,
@@ -328,7 +344,6 @@ class ApprovalCardUiMapperTest {
                         """{"type":"object"}""",
                     ) as kotlinx.serialization.json.JsonObject,
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -348,7 +363,7 @@ class ApprovalCardUiMapperTest {
                 CodeJavascriptRunTool.descriptor(),
                 buildJsonObject { put("code", "return 1") },
             )
-        assertEquals(R.string.approval_no_input, noInput!!.inputSourceRes)
+        assertEquals(ConversationR.string.approval_no_input, noInput!!.inputSourceRes)
         assertTrue(noInput.inputSourceArgs.isEmpty())
     }
 
@@ -365,7 +380,6 @@ class ApprovalCardUiMapperTest {
                         put("code", "return { x: 1 }")
                         put("input", buildJsonObject { put("n", 2) })
                     },
-                dynamicRisk = RiskLevel.L2,
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = null,
@@ -389,7 +403,6 @@ class ApprovalCardUiMapperTest {
                 state = ApprovalCardState.PENDING,
                 descriptor = plainDescriptor(),
                 arguments = buildJsonObject { put("path", "/x") },
-                dynamicRisk = RiskLevel.L2,
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = null,
@@ -424,7 +437,6 @@ class ApprovalCardUiMapperTest {
             inputSchema = Json.parseToJsonElement("""{"type":"object"}""") as kotlinx.serialization.json.JsonObject,
             outputSchema = Json.parseToJsonElement("""{"type":"object"}""") as kotlinx.serialization.json.JsonObject,
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096L,
             requiredCapabilities = emptySet(),
@@ -454,7 +466,6 @@ class ApprovalCardUiMapperTest {
                         it as kotlinx.serialization.json.JsonObject
                     },
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L1,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -498,7 +509,6 @@ class ApprovalCardUiMapperTest {
                 state = ApprovalCardState.PENDING,
                 descriptor = descriptor,
                 arguments = args,
-                dynamicRisk = RiskLevel.L2,
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = "https://example.com/api",
@@ -515,7 +525,7 @@ class ApprovalCardUiMapperTest {
         // bind to — trusted from the descriptor, never a display name.
         assertEquals("fs.write", card.toolName)
         assertEquals("built-in", card.sourceRef)
-        assertEquals(RiskLevel.L1, card.baseRisk)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, card.operationClass)
         assertEquals(ApprovalCardState.PENDING, card.state)
         assertEquals(R.string.approval_source_builtin, card.sourceRes)
         assertTrue(card.sourceArgs.isEmpty())
@@ -523,8 +533,8 @@ class ApprovalCardUiMapperTest {
         assertEquals("workspace:ws-9", card.scope)
         // 参数 = the SAME canonical bytes the binding hashes (doc 02 section 5.4).
         assertEquals(CanonicalArgs.canonicalize(args), card.arguments)
-        assertEquals(R.string.approval_risk_dynamic_upgrade, card.riskRes)
-        assertEquals(listOf(R.string.approval_risk_l1, R.string.approval_risk_l2), card.riskArgs)
+        assertEquals(R.string.operation_file_change, card.operationRes)
+        assertTrue(card.operationArgs.isEmpty())
         assertEquals(SafetyProfile.STANDARD, card.profile)
         assertNull(card.providerMcpId)
         assertEquals("https://example.com/api", card.networkOrigin)
@@ -555,7 +565,6 @@ class ApprovalCardUiMapperTest {
                         it as kotlinx.serialization.json.JsonObject
                     },
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -588,7 +597,6 @@ class ApprovalCardUiMapperTest {
                 state = ApprovalCardState.PENDING,
                 descriptor = descriptor,
                 arguments = kotlinx.serialization.json.JsonObject(emptyMap()),
-                dynamicRisk = RiskLevel.L2,
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.MCP,
                 egressOrigin = null,
@@ -601,7 +609,7 @@ class ApprovalCardUiMapperTest {
         // HXA-201 slice 2: the MCP identity is the canonical origin ref, not the server id alone.
         assertEquals("mcp:srv-7:2025-03-26:" + "a".repeat(64), card.sourceRef)
         assertEquals("mcp.tool", card.toolName)
-        assertEquals(RiskLevel.L2, card.baseRisk)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, card.operationClass)
         assertEquals(R.string.approval_source_mcp, card.sourceRes)
         assertEquals(listOf("srv-7"), card.sourceArgs)
         assertEquals("srv-7", card.providerMcpId)

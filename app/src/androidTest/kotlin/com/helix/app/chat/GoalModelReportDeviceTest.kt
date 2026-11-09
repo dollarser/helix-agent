@@ -2,29 +2,33 @@ package com.helix.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalBlockerResolution
+import com.helix.app.application.agent.GoalTurnStart
+import com.helix.app.application.agent.StartedGoalTurn
 import com.helix.app.goal.GoalLifecycleService
 import com.helix.app.goal.GoalLifecycleTools
 import com.helix.app.goal.GoalReportTool
 import com.helix.app.goal.goalModelReport
 import com.helix.app.recovery.GoalUsageReservations
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.Clock
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.ModelToolSchema
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import com.helix.tools.framework.ToolSchemaValidation
 import com.helix.tools.framework.ToolSchemaValidator
@@ -48,8 +52,8 @@ class GoalModelReportDeviceTest {
     @Test fun modelCanCompleteAnOpenEndedUnboundGoal() =
         fixture { s, g, start ->
             report(s, "t", "complete")
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("COMPLETED", s.goals.resolve(g).state)
             assertEquals("MODEL_COMPLETED", s.goalRuns.resolve(start.runId).outcome)
             assertEquals(
@@ -69,8 +73,8 @@ class GoalModelReportDeviceTest {
 
     @Test fun noReportDoesNotCompleteOrBlockForMissingBindings() =
         fixture { s, g, start ->
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
             assertTrue(GoalSummaryQuery(s).forSession("s").single().canContinue)
         }
@@ -78,16 +82,16 @@ class GoalModelReportDeviceTest {
     @Test fun unfinishedReportRemainsResumable() =
         fixture { s, g, start ->
             report(s, "t", "in_progress")
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
         }
 
     @Test fun modelBlockerRequiresExplicitRepair() =
         fixture { s, g, start ->
             report(s, "t", "blocked")
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
             assertFalse(GoalSummaryQuery(s).forSession("s").single().canContinue)
             assertTrue(GoalBlockerResolution(s, clock, ::id).resolve(g, "s", true))
@@ -98,7 +102,7 @@ class GoalModelReportDeviceTest {
     @Test fun cancellationOverridesCompletedReport() =
         fixture { s, g, start ->
             report(s, "t", "complete")
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             assertEquals("CANCELLED", s.goals.resolve(g).state)
         }
 
@@ -106,7 +110,7 @@ class GoalModelReportDeviceTest {
         fixture { s, g, start ->
             report(s, "t", "complete")
             s.turns.requestPause("t", 2001)
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
         }
 
@@ -114,8 +118,8 @@ class GoalModelReportDeviceTest {
         fixture { s, g, start ->
             s.toolCalls.append("unknown", "t", "unknown", "files.write", "1", "{}", "NEEDS_REVIEW")
             report(s, "t", "complete")
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
         }
 
@@ -124,26 +128,26 @@ class GoalModelReportDeviceTest {
             report(s, "t", "complete")
             s.toolCalls.append("later", "t", "later", "time.now", "1", "{}", "COMPLETED")
             assertNull(s.goalModelReport("t"))
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
         }
 
     @Test fun capacityStopDoesNotCompleteDespiteReport() =
         fixture { s, g, start ->
             report(s, "t", "complete")
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
         }
 
     @Test fun executorRejectsForeignSessionAndMissingBinding() =
         fixture { s, _, _ ->
-            val implementations = ToolImplementationRegistry()
+
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, implementations, s)
+            GoalReportTool.register(registry, s)
             val descriptor = registry.resolve(ToolName("goal.report"), ToolVersion(1))
             ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
-            val executor = implementations.resolve(ToolName("goal.report"), ToolVersion(1))
+            val executor = registry.executor(ToolName("goal.report"), ToolVersion(1))
             val call = executableReport()
             assertTrue(executor.execute(call) is ToolExecutorResult.Completed)
             assertTrue(executor.execute(call.copy(sessionId = "foreign")) is ToolExecutorResult.Failed)
@@ -153,16 +157,17 @@ class GoalModelReportDeviceTest {
 
     @Test fun executorRejectsCancelledAndClosedRuns() =
         fixture { s, _, start ->
-            val implementations = ToolImplementationRegistry()
-            GoalReportTool.register(ToolRegistry(), implementations, s)
-            val executor = implementations.resolve(ToolName("goal.report"), ToolVersion(1))
+
+            val registry = ToolRegistry()
+            GoalReportTool.register(registry, s)
+            val executor = registry.executor(ToolName("goal.report"), ToolVersion(1))
             val cancelled =
                 object : CancelSignal {
                     override fun isCancelled(): Boolean = true
                 }
             assertEquals(ToolExecutorResult.Cancelled, executor.execute(executableReport().copy(cancel = cancelled)))
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertTrue(executor.execute(executableReport()) is ToolExecutorResult.Failed)
         }
 
@@ -172,22 +177,22 @@ class GoalModelReportDeviceTest {
             s.toolCalls.append("unverified", "t", "report", "goal.report", "1", args, "COMPLETED")
             s.toolResults.append("result", "unverified", "SUCCEEDED", "unchecked", args)
             assertNull(s.goalModelReport("t"))
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
         }
 
     @Test fun failedTurnOverridesCompletedReport() =
         fixture { s, g, start ->
             report(s, "t", "complete")
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "NETWORK"))
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "NETWORK"))
             assertEquals("FAILED", s.goals.resolve(g).state)
         }
 
     @Test fun reportSchemaRejectsExtraGoalIdAndInvalidStatusOrSummary() =
         fixture { s, _, _ ->
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, ToolImplementationRegistry(), s)
+            GoalReportTool.register(registry, s)
             val schema = registry.resolve(ToolName("goal.report"), ToolVersion(1)).inputSchema
             val invalid =
                 listOf(
@@ -212,20 +217,20 @@ class GoalModelReportDeviceTest {
         fixture { s, g, start ->
             report(s, "t", "complete")
             s.turns.requestPause("t", 2001)
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             val next =
                 requireNotNull(
-                    GoalRunCoordinator(s, clock, ::id).start(
+                    FixtureGoalRunCoordinator(s, clock, ::id).start(
                         GoalTurnStart(
                             g,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("s", "next", "next-message", "snapshot", "continue"),
-                            TurnBudgets(5, 10, 800, 800, 5000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 )
-            next.coordinator.beginModelStream()
-            next.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { next.coordinator.beginModelStream() }
+            next.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", s.goals.resolve(g).state)
             assertNull(
                 GoalSummaryQuery(s)
@@ -237,20 +242,20 @@ class GoalModelReportDeviceTest {
 
     @Test fun newestContextBlockerWinsWhenRunTimestampsTie() =
         fixture { s, g, start ->
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             val next =
                 requireNotNull(
-                    GoalRunCoordinator(s, clock, ::id).start(
+                    FixtureGoalRunCoordinator(s, clock, ::id).start(
                         GoalTurnStart(
                             g,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("s", "next", "next-message", "snapshot", "continue"),
-                            TurnBudgets(5, 10, 800, 800, 5000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 )
-            next.coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
+            next.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
             assertFalse(GoalBlockerResolution(s, clock, ::id).resolve(g, "s", false))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
         }
@@ -274,9 +279,10 @@ class GoalModelReportDeviceTest {
     @Test fun metadataReportWorksDuringJobButCompletionWaitsForCollection() =
         fixture { s, goal, start ->
             val owner = metadataOwner()
-            val implementations = ToolImplementationRegistry()
-            GoalReportTool.register(ToolRegistry(), implementations, s, owner::metadataExecutor)
-            val executor = owner.guard(implementations.resolve(ToolName("goal.report"), ToolVersion(1)))
+
+            val registry = ToolRegistry()
+            GoalReportTool.register(registry, s, owner::metadataExecutor)
+            val executor = owner.guard(registry.executor(ToolName("goal.report"), ToolVersion(1)))
             val reservations = GoalUsageReservations(s)
             assertTrue(
                 reservations.reserve(
@@ -299,14 +305,14 @@ class GoalModelReportDeviceTest {
                 )
             assertTrue(executor.execute(progress) is ToolExecutorResult.Completed)
             assertTrue(executor.execute(progress.copy(sessionId = "foreign")) is ToolExecutorResult.Failed)
-            assertNull(owner.acquire("file-write"))
+            requireNotNull(owner.acquire("file-write")).close()
             reservations.checkpointLease("lease", 100, 2000, terminal = true)
             assertTrue(executor.execute(executableReport()) is ToolExecutorResult.Completed)
             report(s, "t", "complete")
-            start.coordinator.beginModelStream()
-            start.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
+            start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("COMPLETED", s.goals.resolve(goal).state)
-            assertTrue(owner.retainedOwner() != null)
+            assertTrue(owner.retainedOwners().singleOrNull() != null)
         }
 
     @Test fun lifecycleMetadataReadsAndReportsWithoutClosingPendingJob() =
@@ -314,11 +320,12 @@ class GoalModelReportDeviceTest {
             val owner = metadataOwner()
             val service = GoalLifecycleService(s, clock, ::id, { _, _ -> null }, { _, _, _, _ -> })
             service.bind(goal, "s")
-            val implementations = ToolImplementationRegistry()
-            GoalLifecycleTools.register(ToolRegistry(), implementations, owner::metadataExecutor, service::execute)
-            val read = owner.guard(implementations.resolve(ToolName("get_goal"), ToolVersion(1)))
+
+            val registry = ToolRegistry()
+            GoalLifecycleTools.register(registry, owner::metadataExecutor, service::execute)
+            val read = owner.guard(registry.executor(ToolName("goal.get"), ToolVersion(1)))
             assertTrue(
-                read.execute(executableReport().copy(toolName = "get_goal", args = buildJsonObject {}))
+                read.execute(executableReport().copy(toolName = "goal.get", args = buildJsonObject {}))
                     is ToolExecutorResult.Completed,
             )
             assertTrue(
@@ -331,10 +338,10 @@ class GoalModelReportDeviceTest {
                     ),
                 ),
             )
-            val update = owner.guard(implementations.resolve(ToolName("update_goal"), ToolVersion(1)))
+            val update = owner.guard(registry.executor(ToolName("goal.update"), ToolVersion(1)))
             val call =
                 executableReport().copy(
-                    toolName = "update_goal",
+                    toolName = "goal.update",
                     args =
                         buildJsonObject {
                             put("id", goal)
@@ -345,7 +352,7 @@ class GoalModelReportDeviceTest {
                 )
             assertTrue(update.execute(call) is ToolExecutorResult.Failed)
             assertNull(s.goalRuns.resolve(start.runId).endedAt)
-            assertTrue(owner.retainedOwner() != null)
+            assertTrue(owner.retainedOwners().singleOrNull() != null)
         }
 
     private fun metadataOwner(): ExecutionOwnership =
@@ -353,11 +360,11 @@ class GoalModelReportDeviceTest {
             object : ExecutionOwnership.Store {
                 private val owner = ExecutionOwnership.Owner("job-execution", "job-generation")
 
-                override fun read() = owner
+                override fun owners() = setOf(owner)
 
-                override fun compareAndSet(
-                    expected: ExecutionOwnership.Owner?,
-                    replacement: ExecutionOwnership.Owner?,
+                override fun update(
+                    expected: Set<ExecutionOwnership.Owner>,
+                    replacement: Set<ExecutionOwnership.Owner>,
                 ): Boolean = error("Metadata cannot mutate the execution owner")
             },
         )
@@ -385,12 +392,12 @@ class GoalModelReportDeviceTest {
         val s = HelixStorage.open(context, name, content)
         try {
             s.sessions.create("s", "Fixture", null, null, 1000)
-            val coordinator = GoalRunCoordinator(s, clock, ::id)
+            val coordinator = FixtureGoalRunCoordinator(s, clock, ::id)
             val goal =
                 coordinator.create(
                     "Explain clearly",
                     listOf("Helpful answer"),
-                    GoalBudgets(10, 10, 100000, 60000, 10000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             val start =
                 requireNotNull(
@@ -399,7 +406,7 @@ class GoalModelReportDeviceTest {
                             goal,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("s", "t", "m", "snapshot", "input"),
-                            TurnBudgets(5, 10, 800, 800, 5000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 )

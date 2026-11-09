@@ -19,6 +19,43 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProviderConnectionCheckTest {
+    @Test fun declaredEmbeddingNeverStartsGenerationEvenWhenPreviouslySelected() =
+        runBlocking {
+            val fixture = Fixture(null)
+            val provider =
+                object : ModelProvider by fixture {
+                    override suspend fun listModels() =
+                        ModelCatalogResult.Listed(
+                            listOf(config.model),
+                            mapOf(config.model to setOf(com.helix.provider.api.ModelPurpose.EMBEDDING)),
+                        )
+                }
+            val result = ProviderConnectionCheck.inspect(config, provider, null, verifyGeneration = true)
+            assertEquals(2, (result.outcome as ProbeOutcome.Failed).phase)
+            assertEquals(false, result.generationAttempted)
+            assertEquals(false, result.sourceFailure)
+            assertEquals(0, fixture.generations)
+        }
+
+    @Test fun emptyCatalogNeverStartsApiOrSubscriptionGeneration() =
+        runBlocking {
+            for (subscription in listOf(false, true)) {
+                val fixture = Fixture(if (subscription) ModelCatalogResult.Listed(emptyList()) else null)
+                val source =
+                    if (subscription) {
+                        fixture
+                    } else {
+                        object : ModelProvider by fixture {
+                            override suspend fun listModels() = ModelCatalogResult.Listed(emptyList())
+                        }
+                    }
+                val result = ProviderConnectionCheck.run(config, source, null) as ProbeOutcome.Failed
+                assertEquals(ModelErrorCode.PROTOCOL, result.code)
+                assertEquals(2, result.phase)
+                assertEquals(0, fixture.generations)
+            }
+        }
+
     @Test fun reasoningOnlyCompletedStreamProvesConnection() =
         runBlocking {
             val provider =
@@ -40,7 +77,7 @@ class ProviderConnectionCheckTest {
             val invalid =
                 listOf(
                     listOf(ModelEvent.Completed("stop")),
-                    listOf(ModelEvent.ReasoningDelta(" "), ModelEvent.Completed("length")),
+                    listOf(ModelEvent.ReasoningDelta(" "), ModelEvent.Completed("stop")),
                     listOf(ModelEvent.ReasoningDelta("thinking"), ModelEvent.Usage(10, 16)),
                     listOf(ModelEvent.Completed("stop"), ModelEvent.ReasoningDelta("late")),
                 )
@@ -49,6 +86,15 @@ class ProviderConnectionCheckTest {
                 assertEquals(ModelErrorCode.PROTOCOL, result.code)
                 assertEquals(3, result.phase)
             }
+        }
+
+    @Test fun emptyTokenLimitedResponseIsNotAProtocolViolationOrSuccess() =
+        runBlocking {
+            val provider = Fixture(null, listOf(ModelEvent.Usage(10, 2048), ModelEvent.Completed("length")))
+            val result = ProviderConnectionCheck.run(config, provider, null) as ProbeOutcome.Failed
+            assertEquals(ModelErrorCode.OUTPUT_TOKEN_LIMIT, result.code)
+            assertEquals(1, provider.generations)
+            assertEquals(2048L, provider.lastRequest?.maxOutputTokens)
         }
 
     @Test fun errorAfterReasoningIsNotAConnectedResult() =
@@ -134,12 +180,54 @@ class ProviderConnectionCheckTest {
             assertEquals(1, provider.generations)
         }
 
+    @Test fun generationFailureAndAuthenticationFailureHaveDifferentScope() =
+        runBlocking {
+            val generation =
+                ProviderConnectionCheck.inspect(
+                    config,
+                    Fixture(null, listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))),
+                    null,
+                )
+            assertEquals(true, generation.generationAttempted)
+            assertEquals(false, generation.sourceFailure)
+            val auth =
+                ProviderConnectionCheck.inspect(
+                    config,
+                    Fixture(null, listOf(ModelEvent.Error(ModelErrorCode.AUTH, false))),
+                    null,
+                )
+            assertEquals(true, auth.sourceFailure)
+        }
+
+    @Test fun sourceCatalogSuccessDoesNotProveBasicGeneration() =
+        runBlocking {
+            val provider = Fixture(ModelCatalogResult.Listed(listOf("b")))
+            val observed = ProviderConnectionCheck.inspect(config, provider, null)
+            assertEquals(false, observed.generationAttempted)
+            assertEquals(false, observed.sourceFailure)
+            assertEquals(0, provider.generations)
+        }
+
+    @Test fun explicitModelTestDoesGenerateAfterAuthenticatedCatalog() =
+        runBlocking {
+            val provider =
+                Fixture(
+                    ModelCatalogResult.Listed(listOf("b")),
+                    listOf(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop")),
+                )
+            val observed = ProviderConnectionCheck.inspect(config, provider, null, verifyGeneration = true)
+            assertEquals(true, observed.generationAttempted)
+            assertEquals(1, provider.generations)
+            org.junit.Assert.assertTrue(observed.outcome is ProbeOutcome.Ok)
+        }
+
     private inner class Fixture(
         private val account: ModelCatalogResult?,
         private val events: List<ModelEvent> = listOf(ModelEvent.Error(ModelErrorCode.TRANSPORT, true)),
     ) : ModelProvider,
         SubscriptionConnectionProvider {
         var generations = 0
+        var lastRequest: ModelRequest? = null
         var fallbackCatalogCalls = 0
         override val descriptor =
             ProviderDescriptor(config.id, config.displayName, config.protocol, config.model, config.endpoint)
@@ -156,6 +244,7 @@ class ProviderConnectionCheckTest {
         override fun stream(request: ModelRequest) =
             flowOf(*events.toTypedArray()).also {
                 generations++
+                lastRequest = request
             }
     }
 }

@@ -19,15 +19,8 @@ import com.helix.app.language.AppLanguageStore
 import com.helix.core.model.SafetyProfile
 import kotlinx.coroutines.runBlocking
 
-/*
- * Shared HXA-028 instrumented-test helpers.
- *
- * App data survives across instrumented runs on the emulator (Room database +
- * SharedPreferences), so every UI test first re-arms deterministic state
- * through the service seams — FirstLaunchStore.reset and
- * SafetyProfileStore.switchTo(STANDARD) — then recreates the activity so the
- * fresh gate state is recomposed.
- */
+/* Shared instrumented UI helpers: reset only fixture navigation and first-launch state.
+ * Capability identity is fixed by the build channel and is never reset by a test. */
 
 /** IO-backed UI projections wait up to ten seconds, returning as soon as state arrives; not a latency SLA. */
 internal const val ASYNC_UI_TIMEOUT_MILLIS = 10_000L
@@ -36,29 +29,30 @@ internal const val ASYNC_UI_TIMEOUT_MILLIS = 10_000L
 fun AndroidComposeTestRule<*, *>.container(): AppContainer = (activity.application as HelixApplication).appContainer
 
 /**
- * Re-arms the first-launch gate + the STANDARD profile, recreates the
+ * Re-arms the first-launch gate, recreates the
  * activity, and waits for the new composition. Because the gate is re-armed,
  * the fresh composition shows the notice over the shell — the helper
  * dismisses it so tests land on a deterministic, gate-free shell (the
  * FirstLaunchNoticeTest exercises the gate itself and does not use this).
  */
 fun AndroidComposeTestRule<*, *>.resetDeterministicUiState() {
+    waitForIdle()
     val container = container()
     container.firstLaunch.reset()
-    container.profileStore.switchTo(SafetyProfile.STANDARD)
-    // Close any session a previous test left open: openSessionId is state of
-    // the PROCESS-level ChatService (it outlives activity recreation by
-    // design — an in-flight turn keeps running), so without this the recreated
-    // activity lands on the stale conversation instead of the session list.
-    container.chatService.closeSession()
-    // recreate must run on the main thread (Activity contract).
+    // Conversation-first fixture: every UI test starts from a fresh ephemeral conversation.
+    // History/search tests must explicitly navigate to their secondary routes.
+    // Keep the reset in one UI turn so Conversation's null-session effect cannot interleave.
+    runOnUiThread {
+        container.chatService.closeSession()
+        container.chatService.newSessionDraft()
+    }
+    waitUntil(10_000) { container.chatService.screen.value.isDraft }
     runOnUiThread { activity.recreate() }
     waitForIdle()
     dismissFirstLaunchIfNeeded()
-    // Settle closeSession's async screen refresh (it re-renders on the
-    // service's IO scope) so the test lands on the deterministic session list.
     waitUntil(10_000) {
-        onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty()
+        container.chatService.screen.value.openSessionId != null &&
+            onAllNodesWithTag("chat-header").fetchSemanticsNodes().isNotEmpty()
     }
 }
 
@@ -68,17 +62,21 @@ fun AndroidComposeTestRule<*, *>.dismissFirstLaunchIfNeeded() {
         onNodeWithTag("first-launch-continue").performScrollTo().performClick()
         waitForIdle()
     }
+    if (onAllNodesWithTag("startup-permissions-continue").fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag("startup-permissions-continue").performClick()
+        waitForIdle()
+    }
 }
 
 /**
- * Deletes editable provider configurations while retaining Runtime-managed rows.
+ * Deletes editable provider configurations while retaining Runtime-managed and bundled rows.
  * [ProviderService.delete] also prunes their secrets, statuses and bindings; the
  * test thread waits for each suspend Room/Keystore operation to finish.
  */
 fun deleteEditableProviders(container: AppContainer) {
     runBlocking {
         container.providerService.rows.value
-            .filterNot { it.managedExternally }
+            .filterNot { it.managedExternally || it.bundled }
             .forEach { row -> container.providerService.delete(row.id) }
     }
 }
@@ -93,14 +91,111 @@ private fun editableProviderRow() =
         hasTestTag("provider-row") and hasAnyDescendant(hasTestTag("provider-edit")),
     )
 
-/** Opens the navigation drawer and navigates to the given route tag (e.g. "settings"). */
+/** Navigates through the production IA. Secondary routes must be reached through their landing. */
 fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
-    onNodeWithTag("open-navigation").performClick()
-    waitForIdle()
-    onNodeWithTag("navigation-$route").performClick()
-    waitForIdle()
-    waitUntil(10_000) { !onNodeWithTag("navigation-$route").isDisplayed() }
+    if (route == "git") {
+        navigatePrimary("sessions")
+        onNodeWithTag("chat-conversation-details").performClick()
+        onNodeWithTag("session-git-open").performScrollTo().performClick()
+        waitForIdle()
+        return
+    }
+    if (route == CONVERSATION_HISTORY_ROUTE || route == CONVERSATION_SEARCH_ROUTE) {
+        navigatePrimary("sessions")
+        openTestNavigation()
+        waitForIdle()
+        onNodeWithTag("drawer-all-conversations").performScrollTo().performClick()
+        waitForIdle()
+        if (route == CONVERSATION_SEARCH_ROUTE) {
+            onNodeWithTag("chat-session-search-field").performClick()
+        }
+        return
+    }
+    val path =
+        when (route) {
+            SETUP_READINESS_ROUTE, "setup" -> {
+                SETTINGS_AUDIT_ROUTE to listOf("diagnostics-open-readiness")
+            }
+
+            SETUP_CAPABILITIES_ROUTE -> {
+                SETTINGS_AUDIT_ROUTE to listOf("diagnostics-open-capabilities")
+            }
+
+            SETUP_RUNTIME_ROUTE -> {
+                SETUP_RUNTIME_ROUTE to emptyList()
+            }
+
+            SETTINGS_SYSTEM_PERMISSIONS_ROUTE -> {
+                SETTINGS_PERMISSIONS_ROUTE to listOf("settings-system-permissions")
+            }
+
+            else -> {
+                route to emptyList()
+            }
+        }
+    navigatePrimary(path.first)
+    path.second.forEach { tag ->
+        onNodeWithTag(tag).performScrollTo().performClick()
+        waitForIdle()
+    }
 }
+
+private fun AndroidComposeTestRule<*, *>.navigatePrimary(route: String) {
+    repeat(4) {
+        if (permanentTestNavigation()) return@repeat
+        if (onAllNodesWithTag("open-navigation").fetchSemanticsNodes().isNotEmpty()) return@repeat
+        if (onAllNodesWithTag("navigate-back").fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithTag("navigate-back").performClick()
+            waitForIdle()
+        }
+    }
+    openTestNavigation()
+    waitForIdle()
+    if (route == "sessions") {
+        val currentTag = "drawer-current-conversation"
+        if (onAllNodesWithTag(currentTag).fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithTag(currentTag).performScrollTo().performClick()
+        } else {
+            onNodeWithTag("drawer-new-conversation").performScrollTo().performClick()
+        }
+        waitUntil(10_000) { onAllNodesWithTag("chat-header").fetchSemanticsNodes().isNotEmpty() }
+        return
+    }
+    val destinationTag = "navigation-$route"
+    val groupTag = drawerGroupForRoute(route)
+    if (groupTag != null && onAllNodesWithTag(destinationTag).fetchSemanticsNodes().isEmpty()) {
+        if (groupTag == "navigation-group-settings") {
+            onNodeWithTag(groupTag).performClick()
+        } else {
+            onNodeWithTag(groupTag).performScrollTo().performClick()
+        }
+        waitForIdle()
+    }
+    onNodeWithTag(destinationTag).performScrollTo().performClick()
+    if (permanentTestNavigation()) {
+        waitForIdle()
+        return
+    }
+    waitUntil(10_000) {
+        onAllNodesWithTag(destinationTag).fetchSemanticsNodes().isEmpty() ||
+            !onNodeWithTag(destinationTag).isDisplayed()
+    }
+}
+
+private fun AndroidComposeTestRule<*, *>.permanentTestNavigation(): Boolean =
+    activity.resources.configuration.let { permanentNavigation(it.screenWidthDp, it.screenHeightDp, it.fontScale) }
+
+private fun AndroidComposeTestRule<*, *>.openTestNavigation() {
+    if (!permanentTestNavigation()) onNodeWithTag("open-navigation").performClick()
+}
+
+private fun drawerGroupForRoute(route: String): String? =
+    when (route) {
+        "tasks", "artifacts", "git", "knowledge", "reminders" -> "navigation-group-work"
+        SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE, SETUP_RUNTIME_ROUTE -> "navigation-group-settings"
+        "files", "browser", "terminal" -> "navigation-group-tools"
+        else -> if (route == "settings" || route.startsWith("settings/")) "navigation-group-settings" else null
+    }
 
 /**
  * HXA-069: a zh-CN [Context] for the locale-deterministic UI fixtures. The headless

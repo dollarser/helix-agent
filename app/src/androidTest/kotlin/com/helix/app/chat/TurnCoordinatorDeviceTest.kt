@@ -4,14 +4,18 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.agent.ChatHistoryBuilder
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
-import com.helix.app.agent.TurnMessageDraft
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.test.parkFixtureForReview
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.TurnMessageDraft
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolCallState
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.FileContentStore
@@ -28,6 +32,84 @@ import java.util.UUID
 /** HXA-039 device fixture for current-call identity and transactional model-visible writes. */
 @RunWith(AndroidJUnit4::class)
 class TurnCoordinatorDeviceTest {
+    @Test
+    fun summaryPromptIdentityIsPersistedWithoutStoringPromptBody() {
+        val storage = isolatedStorage()
+        try {
+            storage.sessions.create("summary-session", "Synthetic summary", null, null, 1000L)
+            var nextId = 0
+            val coordinator =
+                startFixtureTurn(
+                    storage,
+                    FixedClock(2000L),
+                    { "summary-generated-${nextId++}" },
+                    TurnStartSpec("summary-session", "summary-turn", "summary-call", "snapshot", "hello"),
+                )
+            val prompt =
+                com.helix.core.agent
+                    .PromptRegistry()
+                    .register(
+                        com.helix.core.agent.PromptSection(
+                            "context.compaction",
+                            0,
+                            com.helix.core.agent.PromptScope.RUNTIME,
+                            com.helix.core.agent.PromptSource.BUILTIN_TEMPLATE,
+                            verbatim = true,
+                        ) { "Synthetic summary SYSTEM.\nHISTORY DATA:\n" },
+                    ).resolveAndAssemble()
+            kotlinx.coroutines.runBlocking { coordinator.recordPromptSnapshot(prompt, compacting = true) }
+            val call = storage.modelCalls.resolve("summary-call")
+            assertEquals(prompt.fingerprint, call.promptFingerprint)
+            val metadata = requireNotNull(call.promptSections)
+            assertTrue(metadata.contains("context.compaction"))
+            assertTrue(!metadata.contains("Synthetic summary SYSTEM"))
+            assertTrue(!metadata.contains("HISTORY DATA"))
+        } finally {
+            storage.close()
+        }
+    }
+
+    @Test
+    fun failedAtomicToolResponseCommitRollsBackRowsAndLeavesRoundOpen() {
+        val storage = isolatedStorage()
+        try {
+            storage.sessions.create("rollback-session", "Synthetic rollback", null, null, 1000L)
+            var failIds = false
+            var nextId = 0
+            val coordinator =
+                startFixtureTurn(
+                    storage,
+                    FixedClock(2000L),
+                    { if (failIds) "duplicate-message" else "rollback-id-${nextId++}" },
+                    TurnStartSpec("rollback-session", "rollback-turn", "rollback-model", "snapshot", "hello"),
+                )
+            kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }.apply(
+                ModelEvent.TextDelta("progress to preserve"),
+            )
+            kotlinx.coroutines.runBlocking { coordinator.beginToolBatch(listOf("call")) }
+            failIds = true
+            assertThrows(Exception::class.java) {
+                kotlinx.coroutines.runBlocking {
+                    coordinator.commitModelToolStep("""[{"id":"call","name":"time.now","arguments":"{}"}]""")
+                }
+            }
+            assertTrue(!coordinator.snapshot().modelCallClosed)
+            assertEquals("RUNNING", storage.modelCalls.resolve("rollback-model").state)
+            assertEquals(
+                listOf("hello"),
+                storage.messages.listBySession("rollback-session").map(storage.messages::readContent),
+            )
+            failIds = false
+            kotlinx.coroutines.runBlocking {
+                coordinator.commitModelToolStep("""[{"id":"call","name":"time.now","arguments":"{}"}]""")
+            }
+            assertTrue(coordinator.snapshot().modelCallClosed)
+            assertEquals("COMPLETED", storage.modelCalls.resolve("rollback-model").state)
+        } finally {
+            storage.close()
+        }
+    }
+
     @Test
     fun repositoryRejectsTurnStateBypass() {
         val storage = isolatedStorage()
@@ -51,41 +133,127 @@ class TurnCoordinatorDeviceTest {
             storage.sessions.create("session-1", "Coordinator", null, null, 1_000L)
             var nextId = 0
             val coordinator =
-                TurnCoordinator.start(
+                startFixtureTurn(
                     storage,
                     FixedClock(2_000L),
                     { "generated-${nextId++}" },
                     TurnStartSpec("session-1", "turn-1", "model-1", "snapshot", "hello"),
                 )
 
-            val first = coordinator.beginModelStream()
+            val first = kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }
             first.apply(ModelEvent.TextDelta("checking the time"))
             first.apply(ModelEvent.ToolCallStarted(0, ToolCallId("tool-1"), "time.now"))
             first.apply(ModelEvent.ToolArgumentsDelta(0, "{}"))
             first.apply(ModelEvent.ToolCallFinished(0))
-            coordinator.beginToolBatch(listOf("tool-1"))
-            coordinator.commitModelToolStep("""[{"id":"tool-1","name":"time.now","arguments":"{}"}]""")
+            kotlinx.coroutines.runBlocking { coordinator.beginToolBatch(listOf("tool-1")) }
+            kotlinx.coroutines.runBlocking {
+                coordinator.commitModelToolStep("""[{"id":"tool-1","name":"time.now","arguments":"{}"}]""")
+            }
             coordinator.settleBatchCall("tool-1", sideEffectUnknown = false)
-            coordinator.openNextModelCall(
-                listOf(TurnMessageDraft(ModelRole.TOOL, ChatHistoryBuilder.KIND_TOOL_RESULT, TOOL_RESULT)),
-                "model-2",
-            )
+            kotlinx.coroutines.runBlocking {
+                coordinator.openNextModelCall(
+                    listOf(TurnMessageDraft(ModelRole.TOOL, ChatHistoryBuilder.KIND_TOOL_RESULT, TOOL_RESULT)),
+                    "model-2",
+                )
+            }
 
-            val second = coordinator.beginModelStream()
+            val second = kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }
             second.apply(ModelEvent.TextDelta("partial-second"))
-            coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "INTERNAL"))
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "INTERNAL"))
 
             assertEquals(TurnState.FAILED.name, storage.turns.resolve("turn-1").state)
             assertEquals("COMPLETED", storage.modelCalls.resolve("model-1").state)
             assertEquals("FAILED", storage.modelCalls.resolve("model-2").state)
+            val modelCalls = storage.modelCalls.listByTurn("turn-1")
+            assertEquals(listOf(0L, 1L), modelCalls.map { it.ordinal })
+            assertTrue(modelCalls.all { it.createdAt > 0 && it.settledAt != null })
+            val toolMessage = storage.messages.resolve(requireNotNull(modelCalls.first().toolMessageId))
+            assertEquals("turn-1", toolMessage.turnId)
+            assertEquals(ChatHistoryBuilder.KIND_TOOL_CALLS, toolMessage.kind)
             val assistantTexts =
                 storage.messages
                     .listBySession("session-1")
                     .filter { it.role == ModelRole.ASSISTANT.name && it.kind == ChatHistoryBuilder.KIND_TEXT }
                     .mapNotNull(storage.messages::readContent)
-            assertEquals(listOf("checking the time", "partial-second"), assistantTexts)
+            assertEquals(listOf("partial-second"), assistantTexts)
+            assertOriginalProgress(storage, requireNotNull(storage.messages.readContent(toolMessage)))
             assertTrue(
                 storage.messages.listBySession("session-1").any { it.kind == ChatHistoryBuilder.KIND_TOOL_RESULT },
+            )
+        } finally {
+            storage.close()
+        }
+    }
+
+    @Test
+    fun unknownSiblingParksTurnAndDoesNotOpenAnotherModelCall() = verifyUnknownSibling(cancelling = false)
+
+    @Test
+    fun unknownEffectWinsOverDurableCancellationWithoutReplay() = verifyUnknownSibling(cancelling = true)
+
+    private fun assertOriginalProgress(
+        storage: HelixStorage,
+        toolResponse: String,
+    ) {
+        val progress =
+            storage.messages.listBySession("session-1").single {
+                it.role == ModelRole.ASSISTANT.name && it.kind == ChatHistoryBuilder.KIND_TOOL_PROGRESS
+            }
+        assertEquals("checking the time", storage.messages.readContent(progress))
+        assertEquals(
+            "checking the time",
+            com.helix.app.agent.AssistantToolResponseContent.text(
+                kotlinx.serialization.json.Json.parseToJsonElement(
+                    toolResponse,
+                ) as kotlinx.serialization.json.JsonArray,
+            ),
+        )
+    }
+
+    private fun verifyUnknownSibling(cancelling: Boolean) {
+        val storage = isolatedStorage()
+        try {
+            storage.sessions.create("session-review", "Review", null, null, 1_000L)
+            var nextId = 0
+            val coordinator =
+                startFixtureTurn(
+                    storage,
+                    FixedClock(2_000L),
+                    { "review-generated-${nextId++}" },
+                    TurnStartSpec("session-review", "turn-review", "model-review-1", "snapshot", "do work"),
+                )
+
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }
+            stream.apply(ModelEvent.ToolCallStarted(0, ToolCallId("call-ok"), "time.now"))
+            stream.apply(ModelEvent.ToolArgumentsDelta(0, "{}"))
+            stream.apply(ModelEvent.ToolCallFinished(0))
+            stream.apply(ModelEvent.ToolCallStarted(1, ToolCallId("call-unknown"), "files.write"))
+            stream.apply(ModelEvent.ToolArgumentsDelta(1, "{}"))
+            stream.apply(ModelEvent.ToolCallFinished(1))
+            kotlinx.coroutines.runBlocking { coordinator.beginToolBatch(listOf("call-ok", "call-unknown")) }
+            val toolCallsJson =
+                """[{"id":"call-ok","name":"time.now","arguments":"{}"},""" +
+                    """{"id":"call-unknown","name":"files.write","arguments":"{}"}]"""
+            kotlinx.coroutines.runBlocking { coordinator.commitModelToolStep(toolCallsJson) }
+            seedSettledReviewBatch(storage)
+            coordinator.settleBatchCall("call-ok", sideEffectUnknown = false)
+            coordinator.settleBatchCall("call-unknown", sideEffectUnknown = true)
+
+            if (cancelling) {
+                val turn = storage.turns.resolve("turn-review")
+                storage.turns.updateState(turn, TurnState.CANCELLING, turn.stepCount, null, null)
+            }
+            coordinator.parkFixtureForReview(listOf("call-unknown"))
+
+            assertEquals(TurnState.NEEDS_REVIEW.name, storage.turns.resolve("turn-review").state)
+            assertEquals(TurnState.NEEDS_REVIEW, coordinator.snapshot().phase)
+            assertEquals(listOf("model-review-1"), storage.modelCalls.listByTurn("turn-review").map { it.id })
+            assertEquals("COMPLETED", storage.modelCalls.resolve("model-review-1").state)
+            assertEquals(ToolCallState.COMPLETED.name, storage.toolCalls.resolve("tc-ok").state)
+            assertEquals("SUCCEEDED", storage.toolResults.byToolCall("tc-ok")?.status)
+            assertEquals(ToolCallState.NEEDS_REVIEW.name, storage.toolCalls.resolve("tc-unknown").state)
+            assertTrue(
+                storage.auditEvents.listByCorrelation("session-review").any { it.type == "turn.needs_review" },
             )
         } finally {
             storage.close()
@@ -114,7 +282,7 @@ class TurnCoordinatorDeviceTest {
                 )
             var nextId = 0
             val coordinator =
-                TurnCoordinator.start(
+                startFixtureTurn(
                     storage,
                     FixedClock(2_000L),
                     { "generated-${nextId++}" },
@@ -145,6 +313,28 @@ class TurnCoordinatorDeviceTest {
         } finally {
             storage.close()
         }
+    }
+
+    private fun seedSettledReviewBatch(storage: HelixStorage) {
+        storage.toolCalls.append(
+            "tc-ok",
+            "turn-review",
+            "call-ok",
+            "time.now",
+            "1",
+            "{}",
+            ToolCallState.COMPLETED.name,
+        )
+        storage.toolResults.append("result-ok", "tc-ok", "SUCCEEDED", "ok", null)
+        storage.toolCalls.append(
+            "tc-unknown",
+            "turn-review",
+            "call-unknown",
+            "files.write",
+            "1",
+            "{}",
+            ToolCallState.NEEDS_REVIEW.name,
+        )
     }
 
     private fun isolatedStorage(): HelixStorage {

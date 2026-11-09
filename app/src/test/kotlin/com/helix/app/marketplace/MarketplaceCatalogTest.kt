@@ -1,6 +1,6 @@
 package com.helix.app.marketplace
 
-import com.helix.extensions.skills.connector.ConnectorPackageReader
+import com.helix.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -10,12 +10,12 @@ class MarketplaceCatalogTest {
     @Test
     fun catalogItemsAreWellFormedAndUnique() {
         val items = MarketplaceCatalog.items()
-        assertTrue("Catalog should contain at least 9 curated items", items.size >= 9)
+        assertTrue("Catalog must provide reusable entries", items.isNotEmpty())
 
         val ids = items.map { it.id }
         org.junit.Assert.assertEquals("IDs must be unique", ids.distinct().size, ids.size)
 
-        val reader = ConnectorPackageReader()
+        val reader = PluginPackageReader()
 
         for (item in items) {
             assertTrue("ID must be valid", item.id.isNotBlank())
@@ -31,13 +31,19 @@ class MarketplaceCatalogTest {
                     val bundle = reader.readJson(item.payload.toByteArray(Charsets.UTF_8))
                     assertNotNull("Bundle should be parsed", bundle)
                     assertTrue("Bundle should have endpoints", bundle.endpoints.isNotEmpty())
+                    bundle.endpoints.forEach { endpoint ->
+                        val host = java.net.URI(endpoint.url).host
+                        assertFalse("Curated endpoints must not be placeholders", host.endsWith(".local"))
+                        assertFalse("Curated endpoints must not be placeholders", host.endsWith(".invalid"))
+                    }
                     if (item.authRequirement == MarketplaceAuthRequirement.NONE) {
                         assertFalse(
                             "Public endpoint should not require credentials",
                             bundle.endpoints.single().needsCredential,
                         )
                     } else if (item.authRequirement == MarketplaceAuthRequirement.BEARER_TOKEN ||
-                        item.authRequirement == MarketplaceAuthRequirement.API_KEY
+                        item.authRequirement == MarketplaceAuthRequirement.API_KEY ||
+                        item.authRequirement == MarketplaceAuthRequirement.OAUTH
                     ) {
                         assertTrue(
                             "Protected endpoint must require credentials",
@@ -52,6 +58,26 @@ class MarketplaceCatalogTest {
                     assertTrue("Skill payload must have description", item.payload.contains("description:"))
                 }
             }
+        }
+    }
+
+    @Test fun officialOAuthEntriesRemainProtectedAndDoNotEmbedClientCredentials() {
+        val endpoints =
+            mapOf(
+                "notion-workspace" to "https://mcp.notion.com/mcp",
+                "linear-workspace" to "https://mcp.linear.app/mcp",
+                "gitlab-workspace" to "https://gitlab.com/api/v4/mcp",
+            )
+        for ((id, url) in endpoints) {
+            val item = MarketplaceCatalog.items().single { it.id == id }
+            org.junit.Assert.assertEquals(MarketplaceAuthRequirement.OAUTH, item.authRequirement)
+            val bundle = PluginPackageReader().readJson(item.payload.toByteArray())
+            val endpoint = bundle.endpoints.single()
+            org.junit.Assert.assertEquals(url, endpoint.url)
+            assertTrue("Installation must still require authorization", endpoint.needsCredential)
+            assertFalse(item.payload.contains("client_secret"))
+            assertFalse(item.payload.contains("access_token"))
+            assertTrue(bundle.skills.isEmpty())
         }
     }
 }

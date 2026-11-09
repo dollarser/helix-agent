@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import urllib.error
 import urllib.request
+from agent_eval import aggregate, digest, markdown, normalize_m10, source_manifest, write_json
 
 
 def main():
@@ -20,6 +21,8 @@ def main():
     parser.add_argument('serial')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--provider-port', type=int, default=30008)
+    parser.add_argument('--protocol-override', choices=('OPENAI_CHAT_COMPLETIONS', 'OPENAI_RESPONSES', 'ANTHROPIC_MESSAGES'))
+    parser.add_argument('--case-id')
     parser.add_argument('--suite', choices=('providers', 'files', 'javascript', 'plan', 'browser', 'skills', 'mcp', 'a2a', 'accessibility', 'root', 'goal'), default='providers')
     args = parser.parse_args()
     if not args.serial.startswith('emulator-'):
@@ -79,6 +82,9 @@ def main():
     config.update(installedApkSha256=installed,
                   runnerSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   workingDiffSha256=hashlib.sha256(subprocess.check_output(['git', 'diff', 'HEAD'])).hexdigest())
+    source = source_manifest(Path.cwd(), ['app/src', 'core', 'tools', 'provider', 'runtime', 'feature',
+                                         'gradle', 'build.gradle.kts', 'settings.gradle.kts', 'scripts'])
+    write_json(args.output / 'source-manifest.json', source)
     (args.output / 'config.json').write_text(json.dumps(config, indent=2))
     remote = 'files/hxa100'
     run_as = prefix + ['shell', 'run-as', 'com.helix.agent.developer']
@@ -87,10 +93,23 @@ def main():
         subprocess.run(run_as + ['tee', remote + '/' + path.name], input=path.read_bytes(), check=True, stdout=subprocess.DEVNULL)
     case_prefixes = {'providers': ('chat-', 'provider-'), 'files': ('file-',), 'javascript': ('js-',), 'plan': ('plan-',), 'browser': ('browser-',), 'skills': ('skill-',), 'mcp': ('mcp-',), 'a2a': ('a2a-',), 'accessibility': ('accessibility-',), 'root': ('root-',), 'goal': ('goal-',)}[args.suite]
     ids = [line.split('\t')[0] for line in Path('evals/m10/fixed-evals.tsv').read_text().splitlines() if line.startswith(case_prefixes)]
+    if args.case_id:
+        if args.case_id not in ids:
+            parser.error(f'case {args.case_id!r} does not belong to suite {args.suite!r}')
+        ids = [args.case_id]
     for case_id in ids:
         subprocess.run(run_as + ['rm', '-f', remote + '/' + case_id + '.json'], check=True)
     test_class = {'providers': 'FixedProviderEvaluationDeviceTest', 'files': 'FixedFileEvaluationDeviceTest', 'javascript': 'FixedJavascriptEvaluationDeviceTest', 'plan': 'FixedPlanEvaluationDeviceTest', 'browser': 'FixedBrowserEvaluationDeviceTest', 'skills': 'FixedSkillEvaluationDeviceTest', 'mcp': 'FixedMcpEvaluationDeviceTest', 'a2a': 'FixedA2aEvaluationDeviceTest', 'accessibility': 'FixedAccessibilityEvaluationDeviceTest', 'root': 'FixedRootEvaluationDeviceTest', 'goal': 'FixedGoalEvaluationDeviceTest'}[args.suite]
-    command = prefix + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class', 'com.helix.app.eval.' + test_class, '-e', 'helix.eval', 'true', '-e', 'helix.eval.providerPort', str(args.provider_port), 'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+    command = prefix + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class', 'com.helix.app.eval.' + test_class, '-e', 'helix.eval', 'true', '-e', 'helix.eval.providerPort', str(args.provider_port)]
+    if args.protocol_override:
+        command += ['-e', 'helix.eval.protocolOverride', args.protocol_override]
+        config['protocolOverride'] = args.protocol_override
+        (args.output / 'config.json').write_text(json.dumps(config, indent=2))
+    if args.case_id:
+        command += ['-e', 'helix.eval.caseId', args.case_id]
+        config['caseId'] = args.case_id
+        (args.output / 'config.json').write_text(json.dumps(config, indent=2))
+    command += ['com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
     with (args.output / 'instrumentation.log').open('w') as log:
         try:
             result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=2400)
@@ -132,6 +151,26 @@ def main():
     if execution_counts is not None:
         summary['executionCounts'] = execution_counts
     (args.output / 'result.json').write_text(json.dumps(summary, indent=2))
+    if args.suite in ('files', 'browser', 'goal'):
+        producer = {'files': 'File', 'browser': 'Browser', 'goal': 'Goal'}[args.suite]
+        verifier = Path(f'app/src/androidTestDeveloper/kotlin/com/helix/app/eval/Fixed{producer}EvaluationDeviceTest.kt')
+        context = {'gitCommit': config['gitCommit'],
+                   'dirty': bool(subprocess.check_output(['git', 'status', '--porcelain'])),
+                   'sourceManifestSha': source['sha256'], 'verifierSha': digest(verifier.read_bytes()),
+                   'evidenceKind': 'real-provider', 'flavor': 'developer',
+                   'appApkSha': installed['com.helix.agent.developer'][0],
+                   'testApkSha': installed['com.helix.agent.developer.test'][0]}
+        # Unknown configuration/capability controls deliberately prevent causal A/B claims.
+        envelopes = [normalize_m10(path, context, args.output) for path in sorted(device.glob('*.json'))]
+        if not passed:
+            for envelope in envelopes:
+                envelope['outcome']['verifiedResult'] = 'INVALID'
+                envelope['outcome']['failureCategory'] = 'VERIFIER'
+                envelope['outcome']['validationIssues'].append('suite gate incomplete or failed')
+        write_json(args.output / 'envelopes.json', envelopes)
+        report = aggregate(envelopes)
+        write_json(args.output / 'eval-summary.json', report)
+        (args.output / 'eval-summary.md').write_text(markdown(report))
     print(json.dumps(summary))
     return 0 if passed else 1
 

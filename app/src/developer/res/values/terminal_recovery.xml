@@ -1,0 +1,5 @@
+<resources>
+    <string name="terminal_clear_display">清空当前显示</string>
+    <string name="terminal_stop_close">关闭终端</string>
+    <string name="terminal_stop_close_body">停止此窗口中的命令，保留工作区文件。</string>
+</resources>

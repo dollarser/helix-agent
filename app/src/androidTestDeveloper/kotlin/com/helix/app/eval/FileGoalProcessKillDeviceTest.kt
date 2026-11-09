@@ -11,7 +11,6 @@ import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutor
@@ -76,14 +75,14 @@ class FileGoalProcessKillDeviceTest {
             chat.createGoal(
                 "Interrupted File",
                 listOf("Verified remote result"),
-                GoalBudgets(3, 4, 100000, 120000, 60000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         facts.setProperty("goal", goal)
         save(facts)
         chat.openSession(session)
         await { chat.screen.value.openSessionId == session }
         chat.setMode(AgentMode.GOAL)
-        chat.setTurnBudgets(TurnBudgets(3, 4, 10000, 512, 10000))
+        chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
         if (unsettled) holdPublishedResult()
         facts.setProperty("unsettled", unsettled.toString())
         chat.continueGoal(goal, "FILE_GOAL_KILL Write the exact fixture file once.")
@@ -115,14 +114,12 @@ class FileGoalProcessKillDeviceTest {
     }
 
     /** Test APK only: hold the original executor result, without replacing its file operation or policy path. */
-    @Suppress("UNCHECKED_CAST")
     private fun holdPublishedResult() {
-        val registry = container.toolPipeline.implementations
+        val registry = container.toolPipeline.registry
         val descriptor = requireNotNull(container.toolPipeline.resolveLatest("write"))
-        val original = registry.resolve(descriptor.name, descriptor.version)
-        val field = registry.javaClass.getDeclaredField("byNameVersion").apply { isAccessible = true }
-        val entries = field.get(registry) as MutableMap<Any, ToolExecutor>
-        entries[descriptor.name to descriptor.version] =
+        val originalBinding = registry.resolveBinding(descriptor.name, descriptor.version)
+        val original = originalBinding.executor
+        val wrapped =
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     val result = original.execute(call)
@@ -132,13 +129,29 @@ class FileGoalProcessKillDeviceTest {
                     error("Host missed the file publication boundary")
                 }
             }
+        registry.replaceOwner(
+            originalBinding.ref.owner,
+            registry
+                .snapshot()
+                .filter { it.ref.owner == originalBinding.ref.owner }
+                .map {
+                    if (it.ref == originalBinding.ref) {
+                        it.binding.copy(
+                            executor = wrapped,
+                            implementationRevision = "test-result-hold",
+                        )
+                    } else {
+                        it.binding
+                    }
+                },
+        )
     }
 
     private suspend fun configure(
         port: Int,
         facts: Properties,
     ) {
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(
@@ -149,11 +162,8 @@ class FileGoalProcessKillDeviceTest {
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("10.0.2.2", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         facts.setProperty("provider", provider)
         save(facts)
@@ -200,10 +210,10 @@ class FileGoalProcessKillDeviceTest {
     private fun recover(facts: Properties) {
         val storage = container.storage
         val id = facts.getProperty("goal")
-        await { storage.goals.resolve(id).state == "PAUSED" }
+        await { storage.turns.resolve(facts.getProperty("turn")).state == "INTERRUPTED" }
         val goal = storage.goals.resolve(id)
-        val run = storage.goalRuns.listByGoal(id).single()
-        val turn = storage.turns.listBySession(facts.getProperty("session")).single()
+        val run = storage.goalRuns.listByGoal(id).minBy { it.startedAt }
+        val turn = storage.turns.resolve(facts.getProperty("turn"))
         val call = storage.toolCalls.listByTurn(turn.id).single()
         assertEquals(facts.getProperty("turn"), turn.id)
         assertEquals(facts.getProperty("call"), call.callId)
@@ -213,20 +223,25 @@ class FileGoalProcessKillDeviceTest {
         val recoveryAudit =
             storage.auditEvents
                 .listByCorrelation(turn.sessionId)
-                .single { it.type == "recovery.turn_interrupted" }
-        val uncertain = if (wasUnsettled) "\"${call.callId}\"" else "null"
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCall\":$uncertain"))
-        assertEquals("INTERRUPTED", run.outcome)
+                .single {
+                    it.type == "recovery.turn_interrupted" &&
+                        it.redactedPayload.contains("\"turn\":\"${turn.id}\"")
+                }
+        val uncertain = if (wasUnsettled) "\"${call.callId}\"" else ""
+        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
+        assertEquals(if (wasUnsettled) "BLOCKED(NEEDS_REVIEW)" else "INTERRUPTED", run.outcome)
         assertTrue(run.endedAt != null)
         assertEquals("file goal published\n", target.readText())
         assertEquals(facts.getProperty("modified").toLong(), target.lastModified())
         assertEquals(!wasUnsettled, storage.toolResults.byToolCall(call.callId) != null)
-        assertEquals(if (wasUnsettled) 1 else 2, goal.modelCalls)
-        assertEquals(facts.getProperty("tokens").toLong(), goal.totalTokens)
+        assertEquals(if (wasUnsettled) 1 else 2, run.modelCalls)
+        assertEquals(facts.getProperty("tokens").toLong(), run.tokens)
         assertTrue(goal.runTimeMillis >= facts.getProperty("millis").toLong())
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
         Thread.sleep(2000)
-        assertEquals(goal, storage.goals.resolve(id))
+        assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
+        com.helix.app.test
+            .assertReadOnlyRecoverySuccessors(storage, turn)
         assertEquals(call, storage.toolCalls.listByTurn(turn.id).single())
     }
 
@@ -247,7 +262,6 @@ class FileGoalProcessKillDeviceTest {
         }
         facts.getProperty("session")?.let { container.storage.sessions.archive(it, System.currentTimeMillis()) }
         facts.getProperty("provider")?.let { container.providerService.delete(it) }
-        container.profileStore.switchTo(SafetyProfile.valueOf(facts.getProperty("profile")))
         if (target.exists()) check(target.delete())
         check(marker.delete())
     }

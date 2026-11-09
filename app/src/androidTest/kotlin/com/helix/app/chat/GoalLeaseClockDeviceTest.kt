@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.agent.GoalLeaseAllocation
 import com.helix.app.agent.GoalTimeBudget
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalRunCoordinator
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.core.agent.GoalWakeReason
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
@@ -124,25 +126,19 @@ class GoalLeaseClockDeviceTest {
             )
         }
 
-    @Test fun allocationCannotExceedTheOriginalGoalDeadline() =
+    @Test fun allocationUsesRuntimeLeaseLimitRatherThanRetiredGoalDeadline() =
         Fixture().use { f ->
             assertTrue(f.timer.start())
             f.now = 600
             assertTrue(f.timer.pulse())
             val allocation = requireNotNull(f.timer.transferToLease("lease", 30_000))
-            assertEquals(9_500L, allocation.durationMs)
+            assertEquals(30_000L, allocation.durationMs)
             f.now = 10_100
-            assertEquals("GOAL_BUDGET_LIMIT", f.timer.expiredCode())
-            assertFalse(f.timer.pulse())
-            assertFalse(f.timer.completeLease(allocation))
+            assertNull(f.timer.expiredCode())
+            assertTrue(f.timer.pulse())
+            assertTrue(f.timer.completeLease(allocation))
             f.timer.finish()
             assertEquals(10_000L, f.used())
-            assertEquals(
-                0L,
-                f.storage.goalUsageReservations
-                    .byId("lease")!!
-                    .reservedMillis,
-            )
         }
 
     @Test fun unstartedOrExpiredWindowsNeverAllocate() =
@@ -235,7 +231,7 @@ class GoalLeaseClockDeviceTest {
                 coordinator.create(
                     "Check result",
                     listOf("Result received"),
-                    GoalBudgets(5, 5, 1_000, 60_000, 10_000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             val started =
                 requireNotNull(
@@ -244,7 +240,7 @@ class GoalLeaseClockDeviceTest {
                             goalId,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("session", "turn", "model", "snapshot", "run"),
-                            TurnBudgets(5, 5, 800, 800, 5_000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 )

@@ -1,0 +1,14 @@
+<resources>
+    <string name="human_target_notice">Takeover stops the original task. Releasing its background screen does not move the app to your main screen; open it there yourself. Handing back starts a new turn and observes the current state again.</string>
+    <string name="human_wait_settlement">Waiting for the original operations to settle. Avoid repeating effects that may already have happened.</string>
+    <string name="human_note">What you handled (optional)</string>
+    <string name="human_return">Handled, hand back</string>
+    <string name="human_finished">I completed everything</string>
+    <string name="human_cancel">Cancel follow-up</string>
+    <string name="human_return_unconfirmed">Hand-back start is unconfirmed. Inspect this conversation and any pending confirmation. No automatic retry; use the composer for a new request.</string>
+    <string name="human_state_finished">You confirmed completion. No follow-up task started.</string>
+    <string name="human_state_cancelled">Follow-up cancelled. No new task started.</string>
+    <string name="human_state_submitted">Fresh hand-back input submitted; the original task remains stopped. No automatic replay.</string>
+    <string name="human_return_pending">Complete the existing confirmation in this conversation.</string>
+    <string name="human_old_control">A newer turn exists. This old hand-back control cannot continue it.</string>
+</resources>

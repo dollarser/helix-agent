@@ -1,0 +1,361 @@
+{
+  "baseCommit": "9088ce086f5a4d6d81de67fa0e8479a8df7340a9",
+  "date": "2026-10-15",
+  "files": [
+    {
+      "path": "scripts/debug/2026-09-26/run-isolated.py",
+      "destination": "scripts/device_baseline/run.py",
+      "action": "replace",
+      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+    },
+    {
+      "path": "scripts/debug/2026-09-26/summarize-current-device-baseline.py",
+      "destination": "scripts/device_baseline/summary.py",
+      "action": "replace",
+      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+    },
+    {
+      "path": "scripts/debug/2026-09-26/generate-current-device-class-list.py",
+      "destination": "scripts/device_baseline/manifest.py",
+      "action": "replace",
+      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+    },
+    {
+      "path": "scripts/debug/2026-09-26/run-isolated.sh",
+      "destination": "scripts/device_baseline/run.py",
+      "action": "replace",
+      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/composer-process-after.py",
+      "destination": "scripts/fixtures/conversation/composer-recovery.py",
+      "action": "merge",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/revision-process-after.py",
+      "destination": "scripts/fixtures/conversation/revision-recovery.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/input-process-after.py",
+      "destination": "scripts/fixtures/conversation/input-recovery.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/input-process-loopback.py",
+      "destination": "scripts/fixtures/conversation/input-server.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-18/hxa207-restart-recover.py",
+      "destination": "scripts/fixtures/extensions/restart-recovery.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-21/collect-product-fixtures.py",
+      "destination": "scripts/fixtures/product/collect-artifacts.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-10-10/projection-load-after.py",
+      "destination": "scripts/fixtures/performance/projection-load.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-10-05/run-capability-eval.py",
+      "destination": "scripts/run-mobile-use-eval.py",
+      "action": "move",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-09-29/merged-composer-process-after.py",
+      "destination": "scripts/fixtures/conversation/composer-recovery.py",
+      "action": "merge",
+      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/build-ffmpeg-plus.py",
+      "destination": "scripts/experiments/ffmpeg/build-ffmpeg-plus.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-lite-experiment.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-lite-experiment.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-plus-sources.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-plus-sources.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/measure-ffmpeg-lite.py",
+      "destination": "scripts/experiments/ffmpeg/measure-ffmpeg-lite.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/measure-ffmpeg-plus.py",
+      "destination": "scripts/experiments/ffmpeg/measure-ffmpeg-plus.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/package-ffmpeg-plus.py",
+      "destination": "scripts/experiments/ffmpeg/package-ffmpeg-plus.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/probe-ffmpeg-plus-android.py",
+      "destination": "scripts/experiments/ffmpeg/probe-ffmpeg-plus-android.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/probe-mediacodec-modes.py",
+      "destination": "scripts/experiments/ffmpeg/probe-mediacodec-modes.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/smoke-ffmpeg-lite.py",
+      "destination": "scripts/experiments/ffmpeg/smoke-ffmpeg-lite.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/NOTICE.txt",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/NOTICE.txt",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/artifacts.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/artifacts.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/build.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/build.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/contract.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/contract.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/kit.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/kit.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/recipe.json",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/recipe.json",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/test_contract.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/test_contract.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/ffmpeg-ready/test_media.py",
+      "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/test_media.py",
+      "action": "move",
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+    },
+    {
+      "path": "scripts/debug/2026-09-10/format-dynamic-subscription.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-10/format-subscription-dns.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-b1/format-only-b1.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-b2/format-only-b2.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-b3/format-only-b3.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-b3/print-detekt-cp.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-b4/format-only-b4.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-c/format-only-c.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-d/format-only-d.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-16/hxa209-rm-rule/format-only-rm-rule.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/format-context-budget.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa192/format-only-192.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa194/print-parse-inputs.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-buildstate.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-owner-states.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-pathmap.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-pathmap2.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-registry.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/dump-state-registry.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/format-only-slice1.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/format-only-slice2.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/format-only-slice3.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-17/hxa202/format-only-slice4.init.gradle",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-18/commit-review-repairs.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-18/resolve-batch-b-merge.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/add-session-input-queue-strings.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-22/restore-convergence-wip.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-29/rebase-document-links.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-29/report-convergence-ownership.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-09-29/snapshot-convergence.py",
+      "action": "retire",
+      "reason": "Completed task-specific formatter, build diagnostic or snapshot-bound editor; no current scripts/development callers. Resulting code and Git source retained; no logs or worktree recovery data removed."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/validate-j1-host.sh",
+      "action": "retire",
+      "reason": "Unused duplicate host wrapper; shared check-all gates and debugging-playbook host/AndroidTest commands retain the verification steps."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/validate-r3-host.sh",
+      "action": "retire",
+      "reason": "Unused duplicate host wrapper; shared check-all gates and debugging-playbook host/AndroidTest commands retain the verification steps."
+    },
+    {
+      "path": "scripts/debug/2026-10-01/validate-hxa236-followup.sh",
+      "action": "retire",
+      "reason": "Unused duplicate host wrapper; shared check-all gates and debugging-playbook host/AndroidTest commands retain the verification steps."
+    },
+    {
+      "path": "scripts/debug/2026-09-26/current-consumer-device-classes.txt",
+      "action": "retire",
+      "reason": "Generated historical class snapshot; current discovery now writes build/device-baseline/."
+    },
+    {
+      "path": "scripts/debug/2026-09-26/current-device-manifest.json",
+      "action": "retire",
+      "reason": "Generated historical class snapshot; current discovery now writes build/device-baseline/."
+    }
+  ]
+}

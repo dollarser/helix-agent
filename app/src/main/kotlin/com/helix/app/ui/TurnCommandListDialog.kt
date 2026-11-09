@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,9 +21,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
-import com.helix.app.chat.ChatService
+import com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
 import com.helix.app.proot.CommandEntry
 import com.helix.core.model.ToolCallState
+import com.helix.ui.shared.indicatedVerticalScroll
+import kotlinx.coroutines.CancellationException
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-194: the task page's command entry (任务页入口). Lists the turn's Linux command
@@ -32,17 +35,27 @@ import com.helix.core.model.ToolCallState
  * list or the page from it starts or continues nothing.
  */
 @Composable
-@Suppress("FunctionName")
+@Suppress("FunctionName", "TooGenericExceptionCaught") // A failed local read remains retryable; never an empty list.
 internal fun TurnCommandListDialog(
-    service: ChatService,
+    service: ConversationWorkspaceDetails,
     turnId: String,
     onOpenCommandDetail: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var entries by remember(turnId) { mutableStateOf<List<CommandEntry>?>(null) }
-    LaunchedEffect(turnId) {
-        entries = service.turnCommands(turnId)
+    var entries by remember(service, turnId) { mutableStateOf<List<CommandEntry>?>(null) }
+    var failed by remember(service, turnId) { mutableStateOf(false) }
+    var retry by remember(service, turnId) { mutableIntStateOf(0) }
+    LaunchedEffect(service, turnId, retry) {
+        try {
+            entries = service.turnCommands(turnId)
+            failed = false
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            failed = true
+        }
     }
+    if (entries == null && !failed) return
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tasks_turn_command)) },
@@ -50,14 +63,14 @@ internal fun TurnCommandListDialog(
             Column(
                 Modifier
                     .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .indicatedVerticalScroll(rememberScrollState()),
             ) {
-                if (entries == null) {
-                    Text(stringResource(R.string.tasks_commands_loading))
-                } else if (entries!!.isEmpty()) {
+                if (failed) {
+                    LocalListReadError { retry++ }
+                } else if (entries.orEmpty().isEmpty()) {
                     Text(stringResource(R.string.tasks_commands_empty))
                 } else {
-                    entries!!.forEach { entry ->
+                    entries.orEmpty().forEach { entry ->
                         Column(Modifier.testTag("turn-command-${entry.callId}")) {
                             Text(
                                 entry.commandText,
@@ -91,14 +104,14 @@ internal fun TurnCommandListDialog(
 /** The call's persisted state as the list label (same states the tool timeline shows). */
 private fun commandStateTextRes(state: String): Int =
     when (runCatching { ToolCallState.valueOf(state) }.getOrNull()) {
-        ToolCallState.PENDING -> R.string.tool_state_processing
-        ToolCallState.AWAITING_APPROVAL -> R.string.tool_state_awaiting_approval
-        ToolCallState.RUNNING -> R.string.tool_state_running
-        ToolCallState.NEEDS_REVIEW -> R.string.tool_state_needs_review
-        ToolCallState.INTERRUPTED -> R.string.tool_state_interrupted
-        ToolCallState.COMPLETED -> R.string.tool_state_completed
-        ToolCallState.FAILED -> R.string.tool_state_failed
-        ToolCallState.CANCELLED -> R.string.tool_state_cancelled
-        ToolCallState.DENIED -> R.string.tool_state_denied
-        null -> R.string.tool_state_unknown
+        ToolCallState.PENDING -> ConversationR.string.tool_state_processing
+        ToolCallState.AWAITING_APPROVAL -> ConversationR.string.tool_state_awaiting_approval
+        ToolCallState.RUNNING -> ConversationR.string.tool_state_running
+        ToolCallState.NEEDS_REVIEW -> ConversationR.string.tool_state_needs_review
+        ToolCallState.INTERRUPTED -> ConversationR.string.tool_state_interrupted
+        ToolCallState.COMPLETED -> ConversationR.string.tool_state_completed
+        ToolCallState.FAILED -> ConversationR.string.tool_state_failed
+        ToolCallState.CANCELLED -> ConversationR.string.tool_state_cancelled
+        ToolCallState.DENIED -> ConversationR.string.tool_state_denied
+        null -> ConversationR.string.tool_state_unknown
     }

@@ -1,30 +1,44 @@
 package com.helix.tools.browser
 
-import com.helix.tools.framework.ToolImplementationRegistry
-import com.helix.tools.framework.ToolRegistry
+import com.helix.core.model.ToolName
+import com.helix.tools.framework.ToolBinding
+import com.helix.tools.framework.ToolOrigin
+import com.helix.tools.framework.ToolVisualPreparation
 
 object BrowserTools {
-    /**
-     * Registers all 12 `browser.*` contracts and implementations against the shared [bridge].
-     * Called once from the app container (which owns the production `BrowserToolBridgeImpl`);
-     * tests build a [ToolRegistry] / [ToolImplementationRegistry] pair and a fake bridge.
-     */
-    fun registerAll(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
+    /** The host-native Browser contribution owns publication; executors keep their existing bridge. */
+    fun bindings(
         bridge: BrowserToolBridge,
-    ) {
-        BrowserOpenTool.register(registry, implementations, bridge)
-        BrowserNavigateTool.register(registry, implementations, bridge)
-        BrowserBackTool.register(registry, implementations, bridge)
-        BrowserForwardTool.register(registry, implementations, bridge)
-        BrowserReloadTool.register(registry, implementations, bridge)
-        BrowserSnapshotTool.register(registry, implementations, bridge)
-        BrowserFindTool.register(registry, implementations, bridge)
-        BrowserClickTool.register(registry, implementations, bridge)
-        BrowserTypeTool.register(registry, implementations, bridge)
-        BrowserScrollTool.register(registry, implementations, bridge)
-        BrowserScreenshotTool.register(registry, implementations, bridge)
-        BrowserDownloadTool.register(registry, implementations, bridge)
-    }
+        origin: ToolOrigin.PluginOrigin,
+        visualPreparation: ToolVisualPreparation? = null,
+    ): List<ToolBinding> =
+        listOf(
+            ToolBinding(BrowserTabsTool.descriptor(origin), BrowserTabsTool.executor(bridge)),
+            ToolBinding(BrowserWaitTool.descriptor(origin), BrowserWaitTool.executor(bridge)),
+            ToolBinding(BrowserOpenTool.descriptor(origin), BrowserOpenTool.executor(bridge)),
+            ToolBinding(BrowserNavigateTool.descriptor(origin), BrowserNavigateTool.executor(bridge)),
+            ToolBinding(BrowserBackTool.descriptor(origin), BrowserBackTool.executor(bridge)),
+            ToolBinding(BrowserForwardTool.descriptor(origin), BrowserForwardTool.executor(bridge)),
+            ToolBinding(BrowserReloadTool.descriptor(origin), BrowserReloadTool.executor(bridge)),
+            ToolBinding(BrowserSnapshotTool.descriptor(origin), BrowserSnapshotTool.executor(bridge)),
+            ToolBinding(BrowserFindTool.descriptor(origin), BrowserFindTool.executor(bridge)),
+            ToolBinding(BrowserClickTool.descriptor(origin), BrowserClickTool.executor(bridge)),
+            ToolBinding(BrowserTypeTool.descriptor(origin), BrowserTypeTool.executor(bridge)),
+            ToolBinding(BrowserScrollTool.descriptor(origin), BrowserScrollTool.executor(bridge)),
+            ToolBinding(
+                BrowserScreenshotTool.descriptor(origin),
+                BrowserScreenshotTool.executor(bridge, visualPreparation),
+            ),
+            ToolBinding(BrowserDownloadTool.descriptor(origin), BrowserDownloadTool.executor(bridge)),
+        ).map { binding ->
+            val descriptor =
+                binding.descriptor.copy(
+                    discoveryCompanions =
+                        setOf("browser.snapshot", "browser.find")
+                            .filter { it != binding.descriptor.name.value }
+                            .map(::ToolName)
+                            .toSet(),
+                )
+            binding.copy(descriptor = descriptor)
+        }
 }

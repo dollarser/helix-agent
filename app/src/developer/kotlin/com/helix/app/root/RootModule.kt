@@ -3,9 +3,7 @@ package com.helix.app.root
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -28,7 +26,6 @@ import com.helix.core.model.Clock
 import com.helix.core.model.SafetyProfile
 import com.helix.core.policy.GrantState
 import com.helix.core.policy.UserScope
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import com.helix.tools.root.LibsuRootAccess
 import com.helix.tools.root.RootAccessStatus
@@ -50,12 +47,20 @@ internal object RootModule {
         context: Context,
         clock: Clock,
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
     ) {
         if (access != null) return
-        val rootAccess = LibsuRootAccess(context.applicationContext)
+        com.helix.tools.deviceaccess.DeviceAccess.configure(
+            context,
+            "root-diagnostics",
+            com.helix.tools.root.HelixRootService::class.java,
+        )
+        val rootAccess =
+            checkNotNull(
+                com.helix.tools.deviceaccess.DeviceAccess
+                    .root("root-diagnostics"),
+            )
         val manager = RootSessionManager(clock, rootAccess::status, rootAccess::disconnect)
-        RootTools(rootAccess, manager).register(registry, implementations)
+        RootTools(rootAccess, manager).register(registry)
         access = rootAccess
         sessions = manager
     }
@@ -68,7 +73,8 @@ internal object RootModule {
         }
 
     fun onAppBackgrounded() {
-        access?.onAppBackgrounded()
+        com.helix.tools.deviceaccess.DeviceAccess
+            .onAppBackgrounded("root-diagnostics")
     }
 
     fun scopeFor(toolName: String?): UserScope? =
@@ -103,8 +109,6 @@ internal object RootModule {
         }
 
         Column(modifier = Modifier.fillMaxWidth().testTag("settings-root-section")) {
-            Text(stringResource(R.string.root_title), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.root_warning), style = MaterialTheme.typography.bodySmall)
             Text(
                 stringResource(
@@ -127,10 +131,14 @@ internal object RootModule {
             com.helix.app.ui.SettingsActions(modifier = Modifier.padding(top = 8.dp)) {
                 Button(
                     onClick = {
-                        val result = rootAccess.requestRoot()
+                        val result =
+                            com.helix.tools.deviceaccess.DeviceAccess
+                                .connectRoot("root-diagnostics")
                         if (result != RootRequestStatus.ALREADY_GRANTED) sessionStatus = sessionManager.status()
                     },
-                    enabled = accessStatus.grant != RootGrantState.REQUESTING,
+                    enabled =
+                        rootAccess.cachedAppGrant == true && accessStatus.grant != RootGrantState.REQUESTING &&
+                            accessStatus.service == RootServiceState.DISCONNECTED,
                     modifier = Modifier.testTag("root-request"),
                 ) { Text(stringResource(R.string.root_request)) }
                 OutlinedButton(

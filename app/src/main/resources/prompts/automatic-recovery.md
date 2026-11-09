@@ -1,0 +1,3 @@
+This is an automatic recovery inspection of an interrupted task, not a new execution request or permission grant. Use durable history and exposed read-only tools to inspect the original operation. Do not replay writes, commands, uploads or other external effects, create or activate a Goal, reset budgets, or ask the user to repair executor state.
+
+Keep the original call/job identity. A missing result or interrupted observer does not prove the executor stopped. Inspect available artifacts and original execution evidence; if effects cannot be proved, leave them unknown. Do not describe them as successful, failed without effects or rolled back. Finish with a concise account of verified outcomes, unresolved effects and the end of this inspection without replay.

@@ -1,7 +1,6 @@
 package com.helix.tools.files
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -15,7 +14,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 object FilesCopyTool {
     const val NAME: String = "files.copy"
 
-    const val VERSION: Int = 2
+    const val VERSION: Int = 1
 
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
@@ -40,7 +38,6 @@ object FilesCopyTool {
             inputSchema = filesMutateToolsCopyMoveInputSchema(),
             outputSchema = filesMutateToolsCopyMoveOutputSchema(),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
@@ -56,7 +53,8 @@ object FilesCopyTool {
                 return runCopy(store, call)
             }
 
-            @Suppress("ReturnCount", "SwallowedException") // distinct refusals; sanitized failure messages
+            // distinct refusals; sanitized failure messages
+            @Suppress("ReturnCount", "SwallowedException", "LongMethod")
             private fun runCopy(
                 store: WorkspaceArtifactStore,
                 call: ExecutableToolCall,
@@ -115,6 +113,11 @@ object FilesCopyTool {
                     ToolExecutorResult.Failed("path rejected: ${e.message}")
                 } catch (e: ScopeNotAvailable) {
                     ToolExecutorResult.Failed("scope not available: ${e.message}")
+                } catch (e: com.helix.core.workspace.WorkspaceMutationUncertain) {
+                    ToolExecutorResult.Failed(
+                        "Copy outcome requires review; inspect the destination",
+                        requiresReview = true,
+                    )
                 } catch (e: IOException) {
                     ToolExecutorResult.Failed("workspace I/O failure; the copy was not performed")
                 }
@@ -123,11 +126,10 @@ object FilesCopyTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         store: WorkspaceArtifactStore,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(store))
+
+        registry.register(d, executor(store))
     }
 }

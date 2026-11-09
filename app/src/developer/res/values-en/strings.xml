@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allfiles_advanced_required">Switch to Advanced before enabling roots (ADR-0005; under Standard, file tools only see the app-private scope).</string>
-    <string name="allfiles_description">Note: Android\'s All-files permission lets Helix access the public storage folders (Downloads, Documents, Pictures, etc.), but not other apps\' private directories or Android/data. Once you enable a root below, the agent can only reach the roots you explicitly select, and every file operation still goes through scope, Policy and per-call approval.</string>
+    <string name="allfiles_description">Access shared storage, excluding other apps\' private folders and Android/data. The agent is limited to your enabled folders and session permissions.</string>
     <string name="allfiles_open_settings">Grant in system settings</string>
     <string name="allfiles_roots_title">Helix roots</string>
     <string name="allfiles_state_denied">System status: not granted</string>
@@ -9,14 +8,7 @@
     <string name="allfiles_state_lost">System status: expired</string>
     <string name="allfiles_state_unavailable">System status: not available on this system/version (API below 30)</string>
     <string name="allfiles_title">All-files access</string>
-    <string name="settings_proot_verify_success">Verification passed (baseline matches)</string>
-    <string name="settings_proot_verify_mismatch">Update required: the Runtime baseline does not match the verified anchor (was the Runtime APK updated?). Update it under “Repair Runtime”, then select “Reset baseline” and verify again.</string>
-    <string name="settings_proot_verify_failure">Verification failed: %1$s</string>
-    <string name="settings_proot_remove_opened">This app’s anchor was cleared. Select “Remove Runtime” on the Runtime screen to finish.</string>
-    <string name="settings_proot_remove_unavailable">Could not open Runtime (%1$s)</string>
-    <string name="settings_proot_verified">Verified</string>
-    <string name="settings_proot_not_installed">Not installed</string>
-    <string name="settings_proot_not_verified">Not verified</string>
+    <string name="settings_proot_not_verified">Preparation or repair required</string>
     <string name="settings_proot_disabled">Disabled/force-stopped</string>
     <string name="proot_recovery_running">The original job is still running.</string>
     <string name="proot_recovery_succeeded">The original job completed; its result has not been imported or verified.</string>

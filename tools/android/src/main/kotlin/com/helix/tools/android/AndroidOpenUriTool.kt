@@ -3,7 +3,6 @@
 package com.helix.tools.android
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -12,7 +11,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
 
 object AndroidOpenUriTool {
-    const val NAME: String = "android.open_uri"
+    const val NAME: String = "device.open_url"
 
     const val VERSION: Int = 1
 
@@ -29,9 +27,15 @@ object AndroidOpenUriTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Open an http/https URL in the device's system handler (the OS picks the app). This " +
-                    "tool only opens the link: it never navigates inside the handler or follows it into " +
-                    "another app. Non-http(s) URLs are refused.",
+                "Open a known/verified http/https URL via Android's system handler; Android chooses the app. " +
+                    "Installation alone does not ensure app routing: URL paths, domain approval and user defaults " +
+                    "matter. A homepage may open in a browser. opened only means launch accepted; observe the actual " +
+                    "app/page before claiming success. To open an installed app itself, use available authorized " +
+                    "ui.apps then ui.launch. Only opens the link; no navigation or follow-on app control. " +
+                    "Prefer known links over browser typing. Never invent download URLs; prefer an installed app " +
+                    "store, otherwise verify the official download URL with fetch/browser first. If unknown-source " +
+                    "permission blocks installation, retain the verified APK and use device.open_settings for the " +
+                    "source package rather than switching stores. Non-http(s) URLs refused.",
             inputSchema =
                 objectSchema(
                     properties =
@@ -48,7 +52,7 @@ object AndroidOpenUriTool {
                                 "status",
                                 enumSchema(
                                     listOf(ST_OPENED, ANDROID_SYSTEM_REFUSED, ST_NO_HANDLER),
-                                    "opened, refused (non-http/https scheme) or no-handler (no app can open it).",
+                                    "opened (launch accepted; app/page unverified), refused (scheme) or no-handler.",
                                 ),
                             )
                             put("url", stringSchema(MAX_URL, "The URL that was opened (or requested)."))
@@ -57,7 +61,6 @@ object AndroidOpenUriTool {
                     required = listOf("status", "url", "reason"),
                 ),
             operationClass = ToolOperationClass.EXTERNAL_ACTION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
@@ -74,7 +77,7 @@ object AndroidOpenUriTool {
                 val url =
                     strArg(call.args, "url", MAX_URL)
                         ?: return ToolExecutorResult.Failed(
-                            "invalid 'android.open_uri' arguments: 'url' must be a non-empty string",
+                            "invalid 'device.open_url' arguments: 'url' must be a non-empty string",
                         )
                 val out = bridge.openUri(url)
                 val status =
@@ -96,11 +99,10 @@ object AndroidOpenUriTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         bridge: AndroidSystemBridge,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
+
+        registry.register(d, executor(bridge))
     }
 }

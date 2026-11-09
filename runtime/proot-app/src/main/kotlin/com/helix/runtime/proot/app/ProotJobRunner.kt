@@ -6,7 +6,6 @@ import android.os.SystemClock
 import com.helix.runtime.proot.core.JobArchiveException
 import com.helix.runtime.proot.core.JobExecutionWindow
 import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.core.RootFsInstaller
 import com.helix.runtime.proot.core.ZipJobExtractor
 import com.helix.runtime.proot.ipc.ProotJobCommand
 import com.helix.runtime.proot.ipc.ProotJobHandler
@@ -31,9 +30,9 @@ import java.util.concurrent.atomic.AtomicReference
  * The companion's job execution engine (HXA-084; architecture doc sections 6.5/6.7).
  *
  * Execution model:
- * - ONE job executor thread runs each job's full lifecycle (extract -> launch ->
- *   wait -> output archive -> terminal record); jobs never interleave, so the
- *   journal needs no in-process locking.
+ * - Up to four job workers run independent lifecycles (extract -> launch -> wait ->
+ *   output archive -> terminal record). Physical capacity survives cancellation until exit;
+ *   journal transactions and per-job identity remain synchronized, not user result paths.
  * - ONE watchdog thread enforces the hard deadline: past the monotonic admission
  *   window the job's process GROUP is killed (the job launches under the
  *   host `/system/bin/setsid`, so its pgid equals its pid — verified on device)
@@ -54,7 +53,7 @@ import java.util.concurrent.atomic.AtomicReference
  * The runner owns lifecycle, watchdog and terminal publication in one process-wide
  * object. Bounded capture and archive encoding are independent helpers.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass") // One owner for existing shared Runtime lifecycle maps.
 class ProotJobRunner private constructor(
     private val context: Context,
 ) : ProotJobHandler,
@@ -62,29 +61,38 @@ class ProotJobRunner private constructor(
     com.helix.runtime.proot.ipc.ProotOwnedJobHandler,
     com.helix.runtime.proot.ipc.ProotLogHandler {
     companion object {
-        const val MAX_MANUAL_TERMINALS = 2
+        const val MAX_JOB_EXECUTIONS = com.helix.runtime.proot.core.RuntimeExecutionCapacity.MAX_JOBS
         const val MANUAL_TERMINAL_PREFIX = "pty-"
         private val holder = AtomicReference<ProotJobRunner>()
 
         /** Process-wide singleton: the service may rebind, but one process = one runner. */
-        @Suppress("ReturnCount")
+        @Synchronized // Concurrent cold bindings must not construct competing runners and execution pools.
         fun get(context: Context): ProotJobRunner {
             val ctx = context.applicationContext
             holder.get()?.let { return it }
             val created = ProotJobRunner(ctx)
-            if (holder.compareAndSet(null, created)) {
-                created.start()
-                return created
-            }
-            return holder.get()!!
+            holder.set(created)
+            created.start()
+            return created
         }
     }
 
-    private val store = ProotJobStore(ProotRuntimeInstaller.runtimeRoot(context))
+    private val store =
+        ProotJobStore(
+            ProotRuntimeInstaller.runtimeRoot(context),
+            physicallyRunning = { jobId -> processOwners[jobId]?.isAlive() == true },
+            cleanupFailure = {
+                _,
+                error,
+                ->
+                android.util.Log.w("ProotJobRunner", "Job retention cleanup incomplete", error)
+            },
+        )
+    internal val jobStore: ProotJobStore get() = store
     private val logs by lazy {
         runCatching {
             com.helix.runtime.proot.core
-                .JobLogSpool(File(context.cacheDir, "job-log-preview"))
+                .JobLogSpool(File(context.noBackupFilesDir, "job-log-preview"))
         }.onFailure { android.util.Log.w("ProotJobRunner", "Log preview unavailable", it) }
             .getOrNull()
     }
@@ -100,9 +108,31 @@ class ProotJobRunner private constructor(
     }
 
     private val jobExecutor =
-        Executors.newSingleThreadExecutor { r ->
-            Thread(r, "proot-job").apply { isDaemon = true }
+        java.util.concurrent.ThreadPoolExecutor(
+            MAX_JOB_EXECUTIONS,
+            MAX_JOB_EXECUTIONS,
+            30L,
+            TimeUnit.SECONDS,
+            java.util.concurrent.SynchronousQueue(),
+            { r -> Thread(r, "proot-job").apply { isDaemon = true } },
+            java.util.concurrent.ThreadPoolExecutor
+                .AbortPolicy(),
+        )
+    private val capacity =
+        com.helix.runtime.proot.core
+            .RuntimeExecutionCapacity()
+
+    @Volatile private var recoveryReady = false
+    private val recoveryFinished = java.util.concurrent.CountDownLatch(1)
+
+    private fun ready(): Boolean =
+        try {
+            recoveryReady || (recoveryFinished.await(2, TimeUnit.SECONDS) && recoveryReady)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
         }
+
     private val watchdogExecutor: ScheduledExecutorService =
         Executors.newSingleThreadScheduledExecutor { r ->
             Thread(r, "proot-watchdog").apply { isDaemon = true }
@@ -110,29 +140,18 @@ class ProotJobRunner private constructor(
 
     /** jobId -> the live process handle of a RUNNING job of THIS process. */
     private val liveJobs = ConcurrentHashMap<String, LiveJob>()
+    private val processOwners = ConcurrentHashMap<String, ProotProcessOwner>()
     private val cancellationFlags = ConcurrentHashMap<String, AtomicBoolean>()
     private val owners = ProotJobOwners()
     private val executionWindows = ConcurrentHashMap<String, JobExecutionWindow>()
     private val expiredLeases = ConcurrentHashMap.newKeySet<String>()
-    private var detachedReservation: String? = null
-    private val manualTerminalReservations = ConcurrentHashMap.newKeySet<String>()
-
-    private fun isExecutionAvailable(): Boolean =
-        store.activeJobIds().isEmpty() && store.pruneAndBudgetAvailable(System.currentTimeMillis())
 
     @Synchronized
     internal fun reserveDetached(jobId: String): Boolean {
         if (jobId.startsWith(MANUAL_TERMINAL_PREFIX)) {
             return reserveManualTerminal(jobId.removePrefix(MANUAL_TERMINAL_PREFIX))
         }
-        val canReserve =
-            detachedReservation == null &&
-                manualTerminalReservations.isEmpty() &&
-                isExecutionAvailable()
-        if (canReserve) {
-            detachedReservation = jobId
-        }
-        return canReserve
+        return ready() && store.pruneAndBudgetAvailable(System.currentTimeMillis()) && capacity.reserveJob(jobId)
     }
 
     @Synchronized
@@ -141,22 +160,36 @@ class ProotJobRunner private constructor(
             releaseManualTerminal(jobId.removePrefix(MANUAL_TERMINAL_PREFIX))
             return
         }
-        if (detachedReservation == jobId) detachedReservation = null
+        capacity.releaseReservation(jobId)
     }
 
     @Synchronized
-    internal fun reserveManualTerminal(sessionId: String): Boolean {
-        val canReserve =
-            detachedReservation == null &&
-                manualTerminalReservations.size < MAX_MANUAL_TERMINALS &&
-                isExecutionAvailable()
-        return canReserve && manualTerminalReservations.add(sessionId)
-    }
+    internal fun reserveManualTerminal(sessionId: String): Boolean =
+        reserveTerminal(sessionId) == TerminalAdmission.RESERVED
+
+    internal enum class TerminalAdmission { RESERVED, FULL, MAINTENANCE }
+
+    @Synchronized
+    internal fun reserveTerminal(sessionId: String): TerminalAdmission =
+        when {
+            // This runner lock also owns reserve/releaseMaintenance: reason and admission cannot race.
+            capacity.maintenanceActive -> TerminalAdmission.MAINTENANCE
+
+            capacity.reserveTerminal(sessionId, manualTerminalAllowance(context)) -> TerminalAdmission.RESERVED
+
+            else -> TerminalAdmission.FULL
+        }
 
     @Synchronized
     internal fun releaseManualTerminal(sessionId: String) {
-        manualTerminalReservations.remove(sessionId)
+        capacity.releaseTerminal(sessionId)
     }
+
+    internal fun isJobRunning(id: String): Boolean = capacity.isJobRunning(id)
+
+    internal fun reserveMaintenance(id: String): Boolean = ready() && capacity.reserveMaintenance(id)
+
+    internal fun releaseMaintenance(id: String) = capacity.releaseMaintenance(id)
 
     @Synchronized
     internal fun expireDetached(jobId: String) {
@@ -181,9 +214,19 @@ class ProotJobRunner private constructor(
         val watchdog: ScheduledFuture<*>,
     )
 
+    @Suppress("TooGenericExceptionCaught") // Recovery failure stays visible and never opens execution admission.
     private fun start() {
         // Orphan sweep first: previous-incarnation jobs can never be continued.
-        jobExecutor.submit { sweepOrphans() }
+        watchdogExecutor.execute {
+            try {
+                sweepOrphans()
+                recoveryReady = true
+            } catch (failure: Exception) {
+                android.util.Log.e("ProotJobRunner", "Runtime identity recovery failed", failure)
+            } finally {
+                recoveryFinished.countDown()
+            }
+        }
         watchdogExecutor.scheduleWithFixedDelay(
             {
                 enforceDeadlinesQuiet()
@@ -208,8 +251,31 @@ class ProotJobRunner private constructor(
     ): ProotJobSubmitResult = submitWithOwner(spec, inputPfd, outputPfd, null)
 
     @Synchronized
-    @Suppress("ReturnCount") // one return per distinct submit verdict
     private fun submitWithOwner(
+        spec: ProotJobSpec,
+        inputPfd: ParcelFileDescriptor,
+        outputPfd: ParcelFileDescriptor,
+        owner: android.os.IBinder?,
+        detached: Boolean = false,
+    ): ProotJobSubmitResult {
+        var handedOff = false
+        return try {
+            submitChecked(spec, inputPfd, outputPfd, owner, detached).also {
+                handedOff = it is ProotJobSubmitResult.Accepted
+            }
+        } finally {
+            if (!handedOff) {
+                try {
+                    inputPfd.close()
+                } finally {
+                    outputPfd.close()
+                }
+            }
+        }
+    }
+
+    @Suppress("ReturnCount", "TooGenericExceptionCaught") // Release unsubmitted capacity, then rethrow the cause.
+    private fun submitChecked(
         spec: ProotJobSpec,
         inputPfd: ParcelFileDescriptor,
         outputPfd: ParcelFileDescriptor,
@@ -221,30 +287,29 @@ class ProotJobRunner private constructor(
         val entries = store.entries()
         val existing = entries[spec.jobId]
         if (existing != null) {
-            inputPfd.close()
-            outputPfd.close()
-            return ProotJobSubmitResult.Duplicate(existing)
+            return if (existing.executionId == spec.executionId &&
+                existing.inputManifestSha256 == spec.inputManifestSha256
+            ) {
+                ProotJobSubmitResult.Duplicate(existing)
+            } else {
+                ProotJobSubmitResult.Rejected(ProotJobRefusal.INVALID_SPEC)
+            }
         }
         // The same executionId under a different jobId is the same job: never
         // start twice, return the existing record.
         val sameExecution = entries.values.firstOrNull { it.executionId == spec.executionId }
         if (sameExecution != null) {
-            inputPfd.close()
-            outputPfd.close()
-            return ProotJobSubmitResult.Duplicate(sameExecution)
-        }
-        val reservationMatches =
-            (if (detached) detachedReservation == spec.jobId else detachedReservation == null) &&
-                manualTerminalReservations.isEmpty()
-        if (!reservationMatches) {
-            inputPfd.close()
-            outputPfd.close()
-            return ProotJobSubmitResult.Rejected(ProotJobRefusal.EXECUTION_BUSY)
+            return if (sameExecution.inputManifestSha256 == spec.inputManifestSha256) {
+                ProotJobSubmitResult.Duplicate(sameExecution)
+            } else {
+                ProotJobSubmitResult.Rejected(ProotJobRefusal.INVALID_SPEC)
+            }
         }
         if (!store.pruneAndBudgetAvailable(now)) {
-            inputPfd.close()
-            outputPfd.close()
             return ProotJobSubmitResult.Rejected(ProotJobRefusal.JOURNAL_FULL)
+        }
+        if (!ready() || !capacity.beginJob(spec.jobId, detached)) {
+            return ProotJobSubmitResult.Rejected(ProotJobRefusal.EXECUTION_BUSY)
         }
         val pending =
             ProotJobRecord(
@@ -254,12 +319,27 @@ class ProotJobRunner private constructor(
                 state = ProotJobState.PENDING,
                 createdAtEpochMs = now,
             )
-        store.put(pending)
-        executionWindows[spec.jobId] = window
-        cancellationFlags.putIfAbsent(spec.jobId, AtomicBoolean(false))
-        if (owner != null) owners.watch(spec.jobId, owner) { cancel(spec.jobId) }
-        jobExecutor.submit { runJob(spec, pending, inputPfd, outputPfd, window) }
-        return ProotJobSubmitResult.Accepted(pending)
+        return try {
+            store.put(pending)
+            executionWindows[spec.jobId] = window
+            cancellationFlags.putIfAbsent(spec.jobId, AtomicBoolean(false))
+            if (owner != null) owners.watch(spec.jobId, owner) { cancel(spec.jobId) }
+            jobExecutor.execute { runJob(spec, pending, inputPfd, outputPfd, window) }
+            ProotJobSubmitResult.Accepted(pending)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            owners.release(spec.jobId)
+            executionWindows.remove(spec.jobId)
+            cancellationFlags.remove(spec.jobId)
+            capacity.finishJob(spec.jobId)
+            store.put(pending.copy(state = ProotJobState.FAILED, terminalAtEpochMs = System.currentTimeMillis()))
+            ProotJobSubmitResult.Rejected(ProotJobRefusal.EXECUTION_BUSY)
+        } catch (failure: Exception) {
+            owners.release(spec.jobId)
+            executionWindows.remove(spec.jobId)
+            cancellationFlags.remove(spec.jobId)
+            capacity.finishJob(spec.jobId)
+            throw failure
+        }
     }
 
     override fun submitOwned(
@@ -289,27 +369,38 @@ class ProotJobRunner private constructor(
         executionWindow: JobExecutionWindow,
     ) {
         val cancelRequested = cancellationFlags.getValue(spec.jobId)
-        val log = logs?.open(spec.jobId)
+        var log: com.helix.runtime.proot.core.JobLogSpool.Sink? = null
         var live: LiveJob? = null
+        val processOwner = ProotProcessOwner(::killProcessGroup)
+        processOwners[spec.jobId] = processOwner
         try {
+            log = logs?.open(spec.jobId)
             // 1) Extract + re-verify the input archive (untrusted bytes: central
             //    directory scan, path validation, per-entry manifest re-hash).
             val jobDir = store.jobDir(spec.jobId)
-            val workspace = File(jobDir, "workspace")
+            val snapshot = File(jobDir, "workspace")
+            val workspace = ProotLiveWorkspace.resolve(context, spec) ?: snapshot
             val inputArchive = File(jobDir, "input.zip")
-            inputPfd.use { pfd ->
-                FileInputStream(pfd.fileDescriptor).use { input ->
-                    FileOutputStream(inputArchive).use { out -> input.copyTo(out) }
+            ParcelFileDescriptor.AutoCloseInputStream(inputPfd).use { input ->
+                FileOutputStream(inputArchive).use { out ->
+                    copyJobInput(input, out) {
+                        cancelRequested.get() ||
+                            executionWindow.remainingMs(SystemClock.elapsedRealtime()) == 0L
+                    }
                 }
             }
             val extraction =
                 try {
-                    ZipJobExtractor.extract(inputArchive, workspace)
+                    ZipJobExtractor.extract(inputArchive, snapshot)
                 } catch (e: JobArchiveException) {
                     terminalInputInvalid(pending, outputPfd)
                     return
                 }
             if (extraction.manifestSha256 != spec.inputManifestSha256) {
+                terminalInputInvalid(pending, outputPfd)
+                return
+            }
+            if (spec.workspacePath != null && extraction.manifest.entries.isNotEmpty()) {
                 terminalInputInvalid(pending, outputPfd)
                 return
             }
@@ -322,19 +413,24 @@ class ProotJobRunner private constructor(
 
             if (stopBeforeLaunch(pending, outputPfd, cancelRequested, executionWindow)) return
 
-            // 2) The runtime must be active (installed + activated, HXA-082).
-            val installId =
-                RootFsInstaller.currentActive(ProotRuntimeInstaller.runtimeRoot(context))?.installId
-            if (installId == null) {
-                terminalFailed(pending, outputPfd, null, "no active runtime install")
-                return
-            }
+            // First approved use may extract bundled resources. Existing copies are never silently replaced.
+            val installId = ProotRuntimeInstaller.prepareForUse(context)
+            if (stopBeforeLaunch(pending, outputPfd, cancelRequested, executionWindow)) return
             store.put(pending.copy(state = ProotJobState.RUNNING))
 
             // 3) Launch under the host setsid (new session => pgid == pid => the
             //    group kill below can be aimed precisely at the job).
             val installDir = File(ProotRuntimeInstaller.runtimeRoot(context), installId)
             val jobTmp = File(jobDir, "tmp").apply { mkdirs() }
+            spec.scriptDirectory?.let { source ->
+                com.helix.runtime.proot.core.ScriptBundleTree.copyVerified(
+                    File(source),
+                    File(jobTmp, "skill"),
+                    requireNotNull(spec.scriptSnapshotHash),
+                )
+            }
+            val media = ProotGuestMedia.prepare(context, jobTmp)
+            ProotLiveWorkspace.resolve(context, spec) // Recheck the original directory after environment preparation.
             val commandArgs =
                 when (val command = spec.command) {
                     is ProotJobCommand.Argv -> command.arguments
@@ -357,13 +453,15 @@ class ProotJobRunner private constructor(
                     "${jobTmp.absolutePath}:/tmp",
                     "-b",
                     "${workspace.absolutePath}:/workspace",
-                    "-w",
-                    if (spec.relativeWorkingDirectory.isEmpty()) {
-                        "/workspace"
-                    } else {
-                        "/workspace/${spec.relativeWorkingDirectory}"
-                    },
-                ) + commandArgs
+                ) + media.bindings +
+                    listOf(
+                        "-w",
+                        if (spec.relativeWorkingDirectory.isEmpty()) {
+                            "/workspace"
+                        } else {
+                            "/workspace/${spec.relativeWorkingDirectory}"
+                        },
+                    ) + commandArgs
             // LAUNCH CHAIN (device-verified, HXA-084):
             //   setsid  -> the job gets its own session (pgid == pid, group kill)
             //   linker64 -> SELinux gives the app domain execute_no_trans for
@@ -382,6 +480,15 @@ class ProotJobRunner private constructor(
             if (stdinFile != null) builder.redirectInput(stdinFile)
             builder.environment().clear()
             builder.environment().putAll(spec.environment)
+            spec.toolBridge?.let {
+                ProotScriptTools.prepare(
+                    jobTmp,
+                    it,
+                    builder.environment(),
+                    System.currentTimeMillis() + spec.deadlineMs,
+                )
+            }
+            privateBuildEnvironment(jobTmp).forEach { (key, value) -> builder.environment().putIfAbsent(key, value) }
             // Device-verified mandatory environment (HXA-084 probe): this Termux
             // build of PRoot cannot find its own libraries (no RPATH), insists on
             // the Termux loader path unless PROOT_LOADER overrides it, and refuses
@@ -408,6 +515,8 @@ class ProotJobRunner private constructor(
             if (builder.environment()["PATH"] == null) {
                 builder.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             }
+            builder.environment()["PATH"] = media.path(builder.environment()["PATH"])
+            builder.environment()["HELIX_FFMPEG_BRIDGE"] = if (media.available) "ready-av1-bionic" else "unavailable"
 
             if (stopBeforeLaunch(pending, outputPfd, cancelRequested, executionWindow)) return
             val deadlineHit = AtomicBoolean(false)
@@ -415,7 +524,7 @@ class ProotJobRunner private constructor(
             val stderrBudget = StreamOutputBudget(outputBudget, spec.maxStderrBytes)
             val process =
                 try {
-                    builder.start()
+                    processOwner.start { builder.start() }
                 } catch (e: Exception) {
                     terminalFailed(pending, outputPfd, null, "launch failed: ${e.message?.take(120)}")
                     return
@@ -423,7 +532,7 @@ class ProotJobRunner private constructor(
             // Resolve the host pid before starting the stream pumps: an output cap
             // must be able to kill the process group immediately, including for a
             // long-lived stdio server that would otherwise block forever on a full pipe.
-            val childPid = childPid(process)
+            val childPid = childPid(process).also { processOwner.pid = it }
             if (childPid == null) {
                 process.destroyForcibly()
                 terminalFailed(pending, outputPfd, null, "cannot identify the child pid")
@@ -433,12 +542,12 @@ class ProotJobRunner private constructor(
                 BoundedCapture(
                     outputBudget,
                     { bytes, count -> log?.offer(1, bytes, count) },
-                ) { killProcessGroup(childPid) }
+                ) { killProcessGroup(childPid) }.hideProof(spec.toolBridge?.proof)
             val stderr =
                 BoundedCapture(
                     stderrBudget,
                     { bytes, count -> log?.offer(2, bytes, count) },
-                ) { killProcessGroup(childPid) }
+                ) { killProcessGroup(childPid) }.hideProof(spec.toolBridge?.proof)
             val stdoutReader = Thread { process.inputStream.use { stdout.drain(it) } }
             val stderrReader = Thread { process.errorStream.use { stderr.drain(it) } }
             stdoutReader.start()
@@ -446,7 +555,12 @@ class ProotJobRunner private constructor(
 
             // 4) The process identity is persisted for the orphan sweep (the
             //    starttime guard makes pid reuse harmless).
-            persistProcessMeta(store, spec.jobId, childPid)
+            persistProcessMeta(store, spec.jobId, childPid) {
+                val expired = executionWindow.remainingMs(SystemClock.elapsedRealtime()) == 0L
+                if (expired) deadlineHit.set(true)
+                if (expired || cancelRequested.get()) killProcessGroup(childPid)
+                !process.isAlive
+            }
 
             live =
                 LiveJob(
@@ -500,7 +614,13 @@ class ProotJobRunner private constructor(
                 stdout.finish()
                 stderr.finish()
                 log?.finish(true)
-                terminal(pending, outputPfd, ProotJobState.TIMED_OUT, null, stdout, stderr)
+                terminal(
+                    pending,
+                    outputPfd,
+                    ProotJobState.TIMED_OUT,
+                    null,
+                    JobOutput(spec, stdout, stderr, cancelRequested),
+                )
                 return
             }
             stdoutReader.join(5_000L)
@@ -522,28 +642,40 @@ class ProotJobRunner private constructor(
                     process.exitValue() == 0 -> ProotJobState.SUCCEEDED
                     else -> ProotJobState.FAILED
                 }
-            terminal(pending, outputPfd, state, process.exitValue(), stdout, stderr)
+            terminal(pending, outputPfd, state, process.exitValue(), JobOutput(spec, stdout, stderr, cancelRequested))
+        } catch (e: JobInputStoppedException) {
+            check(stopBeforeLaunch(pending, outputPfd, cancelRequested, executionWindow))
         } catch (e: Exception) {
             log?.finish(true)
             // An unexpected lifecycle failure is a terminal FAILED with the process
             // exit when there was one — never a crash of the companion.
-            val exit =
-                live?.let { job ->
-                    if (job.process.isAlive) {
-                        null
-                    } else {
-                        job.process.exitValue()
-                    }
-                }
+            val exit = processOwner.exitCode()
             terminalFailed(pending, outputPfd, exit, "lifecycle failure: ${e.message?.take(120)}")
         } finally {
-            log?.finish()
-            live?.watchdog?.cancel(false)
-            liveJobs.remove(spec.jobId)
-            cancellationFlags.remove(spec.jobId, cancelRequested)
-            expiredLeases.remove(spec.jobId)
-            executionWindows.remove(spec.jobId)
-            owners.release(spec.jobId)
+            // A terminal UNKNOWN/ORPHANED record is not permission to overlap a still-live process.
+            processOwner.awaitExit()
+            runCatching { store.cleanupScratch(spec.jobId) }
+                .onFailure { android.util.Log.w("ProotJobRunner", "Job scratch cleanup incomplete", it) }
+            try {
+                log?.finish()
+            } finally {
+                live?.watchdog?.cancel(false)
+                processOwners.remove(spec.jobId, processOwner)
+                liveJobs.remove(spec.jobId)
+                cancellationFlags.remove(spec.jobId, cancelRequested)
+                expiredLeases.remove(spec.jobId)
+                executionWindows.remove(spec.jobId)
+                try {
+                    inputPfd.close()
+                } finally {
+                    try {
+                        outputPfd.close()
+                    } finally {
+                        owners.release(spec.jobId)
+                        capacity.finishJob(spec.jobId)
+                    }
+                }
+            }
         }
     }
 
@@ -606,23 +738,53 @@ class ProotJobRunner private constructor(
     }
 
     /**
-     * The terminal path WITH the output archive: workspace artifacts + capped
+     * The terminal path WITH the output archive: explicit deliverables + capped
      * streams are written (manifest first) into the client's output PFD. A
      * SUCCEEDED whose artifact could not be delivered is demoted to FAILED — the
      * record simply has no outputManifestSha256 to reconcile against.
      */
-    @Suppress("SwallowedException") // the PFD must close in EVERY outcome
+    private data class JobOutput(
+        val spec: ProotJobSpec,
+        val stdout: BoundedCapture,
+        val stderr: BoundedCapture,
+        val cancelled: AtomicBoolean,
+    )
 
+    private fun persistOutput(
+        jobId: String,
+        outputPfd: ParcelFileDescriptor,
+        output: JobOutput,
+    ): String {
+        val jobDir = store.jobDir(jobId)
+        val stdout = "stdout.txt" to File(jobDir, "_stdout.txt").apply { writeBytes(output.stdout.bytes) }
+        val stderr = "stderr.txt" to File(jobDir, "_stderr.txt").apply { writeBytes(output.stderr.bytes) }
+        return ProotOutputDelivery
+            .persistAndDeliver(store.outputFile(jobId), outputPfd) { archive ->
+                if (output.spec.workspacePath == null) {
+                    buildOutputArchive(archive, File(jobDir, "workspace"), stdout, stderr)
+                } else {
+                    val metadata =
+                        com.helix.runtime.proot.core.LiveJobWorkspace.OUTPUT_MANIFEST to
+                            ProotLiveWorkspace.manifest(context, output.spec, File(jobDir, "live-outputs.json")) {
+                                output.cancelled.get() || Thread.currentThread().isInterrupted
+                            }
+                    buildOutputArchive(archive, File(jobDir, "stream-only"), stdout, stderr, metadata)
+                }
+            }.manifestDocument
+    }
+
+    @Suppress("SwallowedException") // the PFD must close in EVERY outcome
     private fun terminal(
         pending: ProotJobRecord,
         outputPfd: ParcelFileDescriptor,
         state: ProotJobState,
         exitCode: Int?,
-        stdout: BoundedCapture,
-        stderr: BoundedCapture,
+        output: JobOutput,
     ) {
         val now = System.currentTimeMillis()
         val jobDir = store.jobDir(pending.jobId)
+        val stdout = output.stdout
+        val stderr = output.stderr
         var outputManifest: String? = null
         var finalState = state
 
@@ -631,17 +793,7 @@ class ProotJobRunner private constructor(
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
         val manifestDocument =
             try {
-                val stdoutFile = File(jobDir, "_stdout.txt").apply { writeBytes(stdout.bytes) }
-                val stderrFile = File(jobDir, "_stderr.txt").apply { writeBytes(stderr.bytes) }
-                ProotOutputDelivery
-                    .persistAndDeliver(store.outputFile(pending.jobId), outputPfd) { archive ->
-                        buildOutputArchive(
-                            archive,
-                            File(jobDir, "workspace"),
-                            "stdout.txt" to stdoutFile,
-                            "stderr.txt" to stderrFile,
-                        )
-                    }.manifestDocument
+                persistOutput(pending.jobId, outputPfd, output)
                 // No durable archive: the failure note records missing output evidence.
             } catch (e: Exception) {
                 null
@@ -721,8 +873,10 @@ class ProotJobRunner private constructor(
         if (store.load(record.jobId)?.state?.isTerminal == true) return
         val now = SystemClock.elapsedRealtime()
         val elapsed = executionWindows[record.jobId]?.elapsedMs(now)
+        val physical = ProotExecutionExit.terminalState(record.state, processOwners[record.jobId]?.isAlive() == true)
         store.put(
             record
+                .copy(state = physical)
                 .copy(
                     elapsedDurationMs = elapsed,
                     terminalElapsedMs = now.takeIf { elapsed != null },
@@ -810,14 +964,11 @@ private fun persistProcessMeta(
     store: ProotJobStore,
     jobId: String,
     pid: Int,
+    exitObserved: () -> Boolean,
 ) {
     val startTicks =
         try {
-            val stat = File("/proc/$pid/stat").readText()
-            val closeParen = stat.lastIndexOf(')')
-            val fields = stat.substring(closeParen + 2).trim().split(" ")
-            // starttime is field 22 (index 19 after the state field at index 1).
-            fields.getOrNull(19).orEmpty()
+            awaitPtyProcessIdentity(pid, exitObserved).startTicks.toString()
         } catch (e: Exception) {
             // no readable stat: no starttime proof, so the sweep will not kill
             ""
@@ -838,6 +989,7 @@ private fun ProotJobRecord.withStopReason(
     copy(
         state =
             when {
+                state == ProotJobState.ORPHANED -> state
                 cancelled -> ProotJobState.CANCELLED
                 leaseExpired -> ProotJobState.TIMED_OUT
                 else -> state

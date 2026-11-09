@@ -2,7 +2,7 @@ package com.helix.tools.framework
 
 import com.helix.core.model.Clock
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolOperationClass
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -34,7 +34,6 @@ class TimeNowToolTest {
         val d = TimeNowTool.descriptor()
         assertEquals("time.now", d.name.value)
         assertEquals(1, d.version.value)
-        assertEquals(RiskLevel.L0, d.baseRisk)
         assertEquals(ToolOperationClass.READ_ONLY, d.operationClass)
         assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
         assertEquals(ExecutionTargetType.LOCAL_ANDROID, d.executionTarget)
@@ -73,10 +72,10 @@ class TimeNowToolTest {
     @Test
     fun duplicateRegistrationFailsOnBothRegistries() {
         val registry = ToolRegistry()
-        val impls = ToolImplementationRegistry()
-        TimeNowTool.register(registry, impls, clock)
+
+        TimeNowTool.register(registry, clock)
         try {
-            TimeNowTool.register(registry, impls, clock)
+            TimeNowTool.register(registry, clock)
             throw AssertionError("duplicate time.now registration must fail")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message?.contains("duplicate") ?: false)

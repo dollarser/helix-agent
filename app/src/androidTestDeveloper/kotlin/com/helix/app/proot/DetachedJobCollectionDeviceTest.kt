@@ -6,6 +6,7 @@ import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.approval.SessionPermissionService
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
 import com.helix.core.model.SessionPermissionMode
@@ -20,9 +21,10 @@ import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +44,8 @@ class DetachedJobCollectionDeviceTest {
 
     @Test fun importFailureKeepsOwnerAndRetriesOnlyTheOriginalArchive() {
         ensureInstalledRuntime(context)
-        Fixture(context).use { f ->
+        val script = "printf collected-out; printf collected-err >&2; printf collection-proof > result.txt"
+        Fixture(context, script).use { f ->
             finish(f)
             var attempts = 0
             var settled = 0
@@ -61,8 +64,8 @@ class DetachedJobCollectionDeviceTest {
                 }, { _, _ -> settled++ })
             val executor = f.ownership.guard(collector.executor())
             assertThrows(IOException::class.java) { executor.execute(f.call) }
-            assertEquals(f.owner, f.ownership.retainedOwner())
-            assertNull(f.ownership.acquire("unrelated-writer"))
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
+            requireNotNull(f.ownership.acquire("unrelated-writer")).close()
             assertEquals(0, settled)
             val pending =
                 requireNotNull(
@@ -70,8 +73,8 @@ class DetachedJobCollectionDeviceTest {
                 )
             assertEquals(CommandDetailState.SUCCEEDED, pending.state)
             assertTrue(pending.settlementPending)
-            assertTrue(executor.execute(f.call) is ToolExecutorResult.Completed)
-            assertNull(f.ownership.retainedOwner())
+            assertCollectedStreams(executor.execute(f.call))
+            assertNull(f.ownership.retainedOwners().singleOrNull())
             assertEquals(2, attempts)
             assertEquals(1, settled)
             val collected =
@@ -80,7 +83,7 @@ class DetachedJobCollectionDeviceTest {
                 )
             assertEquals(CommandDetailState.SUCCEEDED, collected.state)
             assertFalse(collected.settlementPending)
-            assertTrue(executor.execute(f.call) is ToolExecutorResult.Completed)
+            assertCollectedStreams(executor.execute(f.call))
             assertEquals(2, attempts)
         }
     }
@@ -103,13 +106,13 @@ class DetachedJobCollectionDeviceTest {
             assertThrows(IllegalStateException::class.java) { first.execute(f.call.copy(sessionId = "foreign")) }
             assertEquals(0, imports)
             assertThrows(IOException::class.java) { first.execute(f.call) }
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             assertFalse(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)
             val reloaded = f.ownership.guard(collector().executor())
             assertTrue(reloaded.execute(f.call) is ToolExecutorResult.Completed)
             assertEquals(1, imports)
             assertEquals(2, settlements)
-            assertNull(f.ownership.retainedOwner())
+            assertNull(f.ownership.retainedOwners().singleOrNull())
             assertTrue(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)
         }
     }
@@ -126,9 +129,16 @@ class DetachedJobCollectionDeviceTest {
                     assertNull(archive)
                     effects++
                 }, { _, _ -> })
-            assertTrue(f.ownership.guard(collector.executor()).execute(f.call) is ToolExecutorResult.Completed)
+            val result = f.ownership.guard(collector.executor()).execute(f.call) as ToolExecutorResult.Completed
+            assertEquals(
+                "false",
+                result.output.jsonObject
+                    .getValue("streamsAvailable")
+                    .jsonPrimitive.content,
+            )
+            assertFalse(result.output.jsonObject.containsKey("stdout"))
             assertEquals(1, effects)
-            assertNull(f.ownership.retainedOwner())
+            assertNull(f.ownership.retainedOwners().singleOrNull())
         }
     }
 
@@ -144,15 +154,15 @@ class DetachedJobCollectionDeviceTest {
             val executor = f.outputCollector()
             assertThrows(IllegalStateException::class.java) { executor.execute(f.call) }
             assertTrue(!f.outputFile.exists())
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             f.storage.sessionPermissionConfigs.setForSession(
                 f.job.binding.sessionId,
-                SessionPermissionConfig.of(SessionPermissionMode.READ_ONLY),
+                SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
                 2,
             )
             assertTrue(executor.execute(f.call) is ToolExecutorResult.Completed)
             assertEquals("collection-proof", f.outputFile.readText())
-            assertNull(f.ownership.retainedOwner())
+            assertNull(f.ownership.retainedOwners().singleOrNull())
             f.outputFile.writeText("later user edit")
             assertTrue(executor.execute(f.call) is ToolExecutorResult.Completed)
             assertEquals("later user edit", f.outputFile.readText())
@@ -173,7 +183,7 @@ class DetachedJobCollectionDeviceTest {
             )
             assertThrows(IllegalStateException::class.java) { f.outputCollector().execute(f.call) }
             assertTrue(!f.outputFile.exists())
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
         }
     }
 
@@ -217,18 +227,18 @@ class DetachedJobCollectionDeviceTest {
                 null,
             )
             assertTrue(executor.execute(f.call) is ToolExecutorResult.Failed)
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             boot = 2
             status = ProotRuntimeProtocol.REPLY_JOB_UNAVAILABLE
             assertTrue(executor.execute(f.call) is ToolExecutorResult.Failed)
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             status = ProotRuntimeProtocol.REPLY_JOB_NOT_FOUND
             assertThrows(IOException::class.java) { executor.execute(f.call) }
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             assertNull(DetachedJobObservationStore(f.storage).read(f.job.binding))
             failBudget = false
             assertTrue(executor.execute(f.call) is ToolExecutorResult.Completed)
-            assertNull(f.ownership.retainedOwner())
+            assertNull(f.ownership.retainedOwners().singleOrNull())
             assertEquals(
                 DetachedCommandFacts("UNKNOWN", null, true),
                 DetachedJobObservationStore(f.storage).read(f.job.binding),
@@ -248,7 +258,7 @@ class DetachedJobCollectionDeviceTest {
                             collector.collect(
                                 f.job.binding,
                                 ProotRuntimeProtocol.REPLY_JOB_NOT_FOUND,
-                                object : com.helix.tools.framework.CancelSignal {
+                                object : com.helix.core.model.CancelSignal {
                                     override fun isCancelled() = true
                                 },
                                 permit,
@@ -257,8 +267,17 @@ class DetachedJobCollectionDeviceTest {
                     ),
                 )
             assertEquals(ToolExecutorResult.Cancelled, executor.execute(f.call))
-            assertEquals(f.owner, f.ownership.retainedOwner())
+            assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
         }
+    }
+
+    private fun assertCollectedStreams(result: ToolExecutorResult) {
+        val output = (result as ToolExecutorResult.Completed).output.jsonObject
+        assertEquals("collected-out", output.getValue("stdout").jsonPrimitive.content)
+        assertEquals("collected-err", output.getValue("stderr").jsonPrimitive.content)
+        assertEquals("true", output.getValue("streamsAvailable").jsonPrimitive.content)
+        assertEquals("false", output.getValue("streamsTruncated").jsonPrimitive.content)
+        assertFalse(output.containsKey("artifactDirectory"))
     }
 
     private class Fixture(
@@ -271,15 +290,15 @@ class DetachedJobCollectionDeviceTest {
         private val root = File(context.cacheDir, name)
         val storage = HelixStorage.open(context, name, File(root, "content"))
         val owner = ExecutionOwnership.Owner(job.binding.executionId, job.binding.jobId)
-        private var retained: ExecutionOwnership.Owner? = null
+        private var retained: Set<ExecutionOwnership.Owner> = emptySet()
         val ownership =
             ExecutionOwnership(
                 object : ExecutionOwnership.Store {
-                    override fun read() = retained
+                    override fun owners() = retained
 
-                    override fun compareAndSet(
-                        expected: ExecutionOwnership.Owner?,
-                        replacement: ExecutionOwnership.Owner?,
+                    override fun update(
+                        expected: Set<ExecutionOwnership.Owner>,
+                        replacement: Set<ExecutionOwnership.Owner>,
                     ): Boolean {
                         if (retained != expected) return false
                         retained = replacement
@@ -337,7 +356,11 @@ class DetachedJobCollectionDeviceTest {
             File(root, "workspace").mkdirs()
             workspace.ensureLayout("app")
             val permissions =
-                SessionPermissionService(storage.sessionPermissionConfigs, storage.toolAvailability) { "app" }
+                SessionPermissionService(
+                    storage.sessionPermissionConfigs,
+                    storage.toolAvailability,
+                    workspaceFor = { "app" },
+                )
             val output = DetachedJobOutput(storage, workspace, permissions, { "app" }, File(root, "import"))
             val collector = DetachedJobCollection(context, storage, ownership, output::apply, { _, _ -> })
             return ownership.guard(collector.executor())

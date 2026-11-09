@@ -19,6 +19,7 @@ internal class FileManagerPreview(
     private val store: WorkspaceArtifactStore,
     private val roots: ScopeRootResolver,
     private val saf: SafTreeScopeAccess?,
+    private val shareCacheRoot: File? = null,
 ) {
     /** True when [scopeId] names a SAF tree scope (`saf-<12hex>`; the only model-safe form, doc 10). */
     private fun isSaf(scopeId: String): Boolean = scopeId.startsWith(SafGrantStore.SCOPE_ID_PREFIX)
@@ -75,6 +76,46 @@ internal class FileManagerPreview(
         }
     }
 
+    /** One direct-source window; never stages or retains a full large document. */
+    internal fun viewerTextBytes(
+        scopeId: String,
+        relativePath: String,
+        offset: Long,
+        maximum: Int,
+        checkpoint: () -> Unit,
+    ): ByteArray {
+        require(offset >= 0 && maximum in 1..(FileManagerService.VIEWER_TEXT_BYTES + 3).toInt())
+        checkpoint()
+        if (isSaf(scopeId)) {
+            return verifySaf(scopeId, SafAccessMode.READ)
+                .reader
+                .read(scopeId, relativePath, offset, maximum.toLong())
+                .also { checkpoint() }
+        }
+        return store.openRead(FileScopePath(scopeId, relativePath)).use { input ->
+            var remaining = offset
+            while (remaining > 0) {
+                checkpoint()
+                val skipped = input.skip(remaining)
+                if (skipped > 0) {
+                    remaining -= skipped
+                } else {
+                    check(input.read() >= 0) { "File ended before the requested page" }
+                    remaining--
+                }
+            }
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (output.size() < maximum) {
+                checkpoint()
+                val count = input.read(buffer, 0, minOf(buffer.size, maximum - output.size()))
+                if (count < 0) break
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+    }
+
     /**
      * The raw bytes of an image for the preview, or an empty array when the file is not an image,
      * is missing, or exceeds [maxBytes] (a too-large image is not previewed — it is still
@@ -94,7 +135,8 @@ internal class FileManagerPreview(
             if (!probe.mimeType.startsWith("image/") || probe.sizeBytes < 0 || probe.sizeBytes > maxBytes) {
                 ByteArray(0)
             } else {
-                runCatching { store.readAll(fsp) }.getOrDefault(ByteArray(0))
+                runCatching { store.openRead(fsp).use { ImportFileCapture.read(it, maxBytes) { false } } }
+                    .getOrDefault(ByteArray(0))
             }
         }
 
@@ -108,11 +150,16 @@ internal class FileManagerPreview(
         val access = verifySaf(scopeId, SafAccessMode.READ)
         return try {
             val cap = minOf(maxBytes, SAF_READ_CAP)
+            val before = access.reader.stat(scopeId, relativePath)
+            if (!before.exists || before.isDirectory || before.sizeBytes !in 0..cap) return ByteArray(0)
             val bytes = access.reader.read(scopeId, relativePath, 0, cap)
-            if (!ContentProbe.probeBytes(bytes, bytes.size.toLong()).mimeType.startsWith("image/")) {
-                return ByteArray(0)
+            if (bytes.size.toLong() == before.sizeBytes && access.reader.stat(scopeId, relativePath) == before &&
+                shareMime(ContentProbe.probeBytes(bytes, bytes.size.toLong())).startsWith("image/")
+            ) {
+                bytes
+            } else {
+                ByteArray(0)
             }
-            bytes
         } catch (e: Exception) {
             ByteArray(0)
         }
@@ -127,7 +174,7 @@ internal class FileManagerPreview(
         relativePath: String,
     ): String {
         if (isSaf(scopeId)) return safMimeTypeFor(scopeId, relativePath)
-        return store.probe(FileScopePath(scopeId, relativePath)).mimeType
+        return shareMime(store.probe(FileScopePath(scopeId, relativePath)))
     }
 
     /** SAF tree best-effort MIME from a bounded prefix (HXA-057). A non-file/dir failure → octet. */
@@ -139,7 +186,7 @@ internal class FileManagerPreview(
         val access = verifySaf(scopeId, SafAccessMode.READ)
         return try {
             val bytes = access.reader.read(scopeId, relativePath, 0, DEFAULT_PREVIEW_BYTES)
-            ContentProbe.probeBytes(bytes, bytes.size.toLong()).mimeType
+            shareMime(ContentProbe.probeBytes(bytes, bytes.size.toLong()))
         } catch (e: Exception) {
             "application/octet-stream"
         }
@@ -231,11 +278,35 @@ internal class FileManagerPreview(
      * Containment- and symlink-checked via [resolveFileScopePath]; never meant to be displayed.
      * @throws FileNotFoundException when the target is not an existing regular file.
      */
+    fun copyForBackup(
+        scopeId: String,
+        relativePath: String,
+        target: File,
+        maximum: Long,
+        checkActive: () -> Unit,
+    ) {
+        if (isSaf(scopeId)) {
+            val access = verifySaf(scopeId, SafAccessMode.READ)
+            access.reader.copyToAppPrivate(scopeId, relativePath, target.toPath(), maximum)
+            checkActive()
+            return
+        }
+        val path = FileScopePath(scopeId, relativePath)
+        require(store.stat(path).isRegularFile) { "BACKUP_SOURCE_NOT_REGULAR" }
+        store.openRead(path).use { input ->
+            target.outputStream().use { output ->
+                copyBackupStream(input, output, maximum, checkActive)
+            }
+        }
+    }
+
+    @Suppress("ReturnCount") // SAF, bound workspace and local sharing have distinct adapters.
     fun realFileFor(
         scopeId: String,
         relativePath: String,
     ): File {
         if (isSaf(scopeId)) return safRealFileFor(scopeId, relativePath)
+        if (scopeId.startsWith("ws-")) return workspaceShareFile(scopeId, relativePath)
         val fsp = FileScopePath(scopeId, relativePath)
         val real = resolveFileScopePath(fsp, roots)
         if (!java.nio.file.Files
@@ -243,7 +314,17 @@ internal class FileManagerPreview(
         ) {
             throw FileNotFoundException("not a regular file: ${fsp.toModelReference()}")
         }
-        return real.toFile()
+        return ShareSnapshotCache(shareCacheRoot ?: roots.resolveRoot("app").resolve("cache/share").toFile())
+            .stage(
+                listOf(
+                    ShareSnapshotCache.Source(real.fileName.toString()) {
+                        java.nio.file.Files
+                            .newInputStream(real)
+                    },
+                ),
+                SAF_SHARE_CAP,
+            ).files
+            .single()
     }
 
     /**
@@ -259,12 +340,42 @@ internal class FileManagerPreview(
         relativePath: String,
     ): File {
         val access = verifySaf(scopeId, SafAccessMode.READ)
-        val staged = access.shareDir.resolve("share-${System.nanoTime()}.bin")
+        val staged = access.shareDir.resolve("share-${System.nanoTime()}.${shareExtension(relativePath)}")
         // copyToAppPrivate deletes its own partial target on the limit-exceeded failure; a missing
         // document / revoked scope throws before any file is created, so no cleanup is needed here.
         access.reader.copyToAppPrivate(scopeId, relativePath, staged, SAF_SHARE_CAP)
         return staged.toFile()
     }
+
+    /** An explicit share action creates a bounded transport copy, never another working directory. */
+    private fun workspaceShareFile(
+        scopeId: String,
+        relativePath: String,
+    ): File {
+        val path = FileScopePath(scopeId, relativePath)
+        val info = store.stat(path)
+        require(info.isRegularFile && info.sizeBytes in 0..32L * 1024 * 1024) {
+            "Workspace sharing supports files up to 32 MiB"
+        }
+        val cache = shareCacheRoot ?: roots.resolveRoot("app").resolve("cache/share").toFile()
+        return ShareSnapshotCache(cache)
+            .stage(
+                listOf(ShareSnapshotCache.Source(path.name) { store.openRead(path) }),
+                32L * 1024 * 1024,
+            ).files
+            .single()
+    }
+
+    /** Sharing labels positively detected text without changing the tool probe's conservative MIME. */
+    private fun shareMime(probe: ContentProbe.Result): String =
+        if (probe.mimeType == "application/octet-stream" && probe.isText) "text/plain" else probe.mimeType
+
+    private fun shareExtension(relativePath: String): String =
+        relativePath
+            .substringAfterLast('/')
+            .substringAfterLast('.', "bin")
+            .takeIf { it.matches(Regex("[A-Za-z0-9]{1,16}")) }
+            ?.lowercase(java.util.Locale.ROOT) ?: "bin"
 
     private fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

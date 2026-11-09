@@ -156,8 +156,8 @@ class ProotJobRunnerDeviceTest {
         spec: ProotJobSpec,
         inputArchive: File,
         owner: android.os.IBinder? = null,
+        inputPfd: ParcelFileDescriptor = ParcelFileDescriptor.open(inputArchive, ParcelFileDescriptor.MODE_READ_ONLY),
     ): ProotJobSubmitResult {
-        val inputPfd = ParcelFileDescriptor.open(inputArchive, ParcelFileDescriptor.MODE_READ_ONLY)
         val outputFile = File(context.cacheDir, "${spec.jobId}-output.zip")
         outputFile.delete()
         val outputPfd =
@@ -195,6 +195,94 @@ class ProotJobRunnerDeviceTest {
     // ------------------------------------------------------------------ tests
 
     @Test
+    fun expiredHistoryCannotBlockRealExecutionAndScratchReclaimsWithoutLosingUnreadResult() {
+        val store = runner.jobStore
+        val expired = (0 until 128).map { "job_ec" + it.toString(16).padStart(10, '0') }
+        expired.forEachIndexed { index, id ->
+            check(store.load(id) == null)
+            jobIds += id
+            store.put(
+                ProotJobRecord(
+                    id,
+                    "expired-fixture-$index",
+                    "a".repeat(64),
+                    ProotJobState.CANCELLED,
+                    1,
+                    2,
+                    evidenceExpired = true,
+                ),
+            )
+        }
+        aJobRunsUnderProotAndDeliversVerifiedOutput()
+        val id = jobIds.last()
+        expired.forEach { assertNull(store.load(it)) }
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (File(store.jobDir(id), "tmp").exists() && android.os.SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(25)
+        }
+        assertTrue("launch scratch retained", !File(store.jobDir(id), "tmp").exists())
+        assertTrue("unread archive removed", store.outputFile(id).isFile)
+        val archive = requireNotNull(runner.fetchResult(id))
+        val record = requireNotNull(runner.query(id))
+        archive.use {
+            val receipt =
+                runner.acknowledgeResult(
+                    id,
+                    requireNotNull(record.terminalCommit),
+                    System.currentTimeMillis(),
+                )
+            assertNotNull(receipt)
+            val duplicated = ParcelFileDescriptor.dup(it.descriptor.fileDescriptor)
+            ParcelFileDescriptor.AutoCloseInputStream(duplicated).use { input ->
+                assertTrue("open reader lost after ACK", input.read() >= 0)
+            }
+        }
+        assertTrue("collected archive retained", !store.outputFile(id).exists())
+        assertNotNull("execution receipt lost", store.load(id))
+        println(
+            "AGENT_LIFECYCLE expired=128 remainingExpired=0 scratch=0 unreadPreserved=true " +
+                "openReaderAfterAck=true receiptPreserved=true",
+        )
+    }
+
+    @Test
+    fun inPlaceWritesRemainInTheOriginalWorkspaceAndOnlyMetadataIsReturned() {
+        val root = File(context.filesDir, "workspaces/app/jobtest-${nextJobId()}").apply { mkdirs() }.canonicalFile
+        val (archive, inputSha) = buildInputArchive(emptyMap())
+        val jobId = nextJobId()
+        jobIds += jobId
+        val spec =
+            specFor(
+                jobId,
+                "exec-jobtest-$jobId",
+                ProotJobCommand.Script("mkdir -p src; echo original > src/main.txt; echo DIRECT_OUTPUT"),
+                inputSha,
+            ).copy(
+                workspacePath = root.path,
+                workspaceWitness =
+                    com.helix.runtime.proot.core.LiveJobWorkspace
+                        .witness(root),
+                artifactPaths = listOf("src/main.txt", "missing.txt"),
+            )
+        try {
+            assertTrue(submit(spec, archive) is ProotJobSubmitResult.Accepted)
+            assertEquals(ProotJobState.SUCCEEDED, waitForTerminal(jobId).state)
+            assertEquals("original\n", File(root, "src/main.txt").readText())
+            val extracted = File(context.cacheDir, "$jobId-live-extracted")
+            val result = ZipJobExtractor.extract(outputFileFor(jobId), extracted)
+            assertTrue(result.manifest.entries.none { it.path == "src/main.txt" || it.path.startsWith("output/") })
+            val metadata = File(extracted, com.helix.runtime.proot.core.LiveJobWorkspace.OUTPUT_MANIFEST)
+            val entries = JobManifestCodec.parse(metadata.readText(), Long.MAX_VALUE).entries
+            assertEquals(listOf("src/main.txt"), entries.map { it.path })
+            assertTrue(File(extracted, "stdout.txt").readText().contains("DIRECT_OUTPUT"))
+        } finally {
+            runner.cancel(jobId)
+            waitForTerminal(jobId)
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun aJobRunsUnderProotAndDeliversVerifiedOutput() {
         val (archive, inputSha) = buildInputArchive(mapOf("in.txt" to "IN-CONTENT"))
         val jobId = nextJobId()
@@ -207,7 +295,7 @@ class ProotJobRunnerDeviceTest {
                     listOf(
                         "/bin/sh",
                         "-c",
-                        "cat /workspace/in.txt > in.txt && echo artifact > out.txt && " +
+                        "cat /workspace/in.txt > in.txt && mkdir -p output && echo artifact > output/out.txt && " +
                             "echo STDOUT_LINE && echo STDERR_LINE >&2",
                     ),
                 ),
@@ -232,11 +320,12 @@ class ProotJobRunnerDeviceTest {
             extraction.manifest.entries
                 .map { it.path }
                 .toSet()
-        assertTrue("out.txt missing from the output", "out.txt" in paths)
+        assertTrue("out.txt missing from the output", "output/out.txt" in paths)
+        assertTrue("Input must not be copied back", "in.txt" !in paths)
         assertTrue("stdout.txt missing from the output", "stdout.txt" in paths)
         val stdout = File(context.cacheDir, "$jobId-extracted/stdout.txt").readText()
         assertTrue(stdout.contains("STDOUT_LINE"))
-        val artifact = File(context.cacheDir, "$jobId-extracted/out.txt").readText()
+        val artifact = File(context.cacheDir, "$jobId-extracted/output/out.txt").readText()
         assertEquals("artifact\n", artifact)
     }
 
@@ -357,46 +446,55 @@ class ProotJobRunnerDeviceTest {
         assertEquals(ProotJobState.CANCELLED, record.state)
     }
 
+    /** Hold input EOF so cancellation is exercised before launch, independent of executor timing. */
+    private fun withPendingInput(
+        spec: ProotJobSpec,
+        archive: File,
+        owner: android.os.IBinder? = null,
+        action: () -> Unit,
+    ) {
+        val pipe = ParcelFileDescriptor.createPipe()
+        ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { writer ->
+            writer.write(archive.readBytes())
+            writer.flush()
+            assertTrue(submit(spec, archive, owner, pipe[0]) is ProotJobSubmitResult.Accepted)
+            assertEquals(ProotJobState.PENDING, runner.query(spec.jobId)?.state)
+            action()
+        }
+    }
+
     @Test
-    fun cancellingAQueuedJobPreventsItsCommandFromStarting() {
+    fun cancellingBeforeInputCompletesPreventsItsCommandFromStarting() {
         val (archive, hash) = buildInputArchive(emptyMap())
-        val first = nextJobId()
         val queued = nextJobId()
-        jobIds += first
         jobIds += queued
-        val sleeping = specFor(first, "exec-$first", ProotJobCommand.Argv(listOf("/bin/sleep", "2")), hash)
-        assertTrue(submit(sleeping, archive) is ProotJobSubmitResult.Accepted)
         val command = ProotJobCommand.Argv(listOf("/bin/sh", "-c", "echo SHOULD_NOT_RUN > forbidden.txt"))
-        assertTrue(submit(specFor(queued, "exec-$queued", command, hash), archive) is ProotJobSubmitResult.Accepted)
-        assertEquals(ProotJobState.PENDING, runner.query(queued)?.state)
-        runner.cancel(queued)
-        waitForTerminal(first, 10000)
+        withPendingInput(specFor(queued, "exec-$queued", command, hash), archive) {
+            runner.cancel(queued)
+        }
         assertEquals(ProotJobState.CANCELLED, waitForTerminal(queued, 10000).state)
         val store = ProotJobStore(ProotRuntimeInstaller.runtimeRoot(context))
         assertTrue(!File(store.jobDir(queued), "workspace/forbidden.txt").exists())
     }
 
     @Test
-    fun queuedOwnerDeathCancelsWithoutAcceptingADuplicateOwner() {
+    fun ownerDeathBeforeInputCompletesCancelsWithoutAcceptingADuplicateOwner() {
         val (archive, hash) = buildInputArchive(emptyMap())
-        val first = nextJobId()
         val queued = nextJobId()
-        jobIds += listOf(first, queued)
-        val sleeping = specFor(first, "exec-$first", ProotJobCommand.Argv(listOf("/bin/sleep", "2")), hash)
-        assertTrue(submit(sleeping, archive) is ProotJobSubmitResult.Accepted)
+        jobIds += queued
         val owner = ControllableOwnerFixture()
         val replacement = ControllableOwnerFixture()
         val command = ProotJobCommand.Argv(listOf("/bin/sh", "-c", "echo SHOULD_NOT_RUN > forbidden.txt"))
         val spec = specFor(queued, "exec-$queued", command, hash)
-        assertTrue(submit(spec, archive, owner.binder) is ProotJobSubmitResult.Accepted)
-        assertTrue(submit(spec, archive, replacement.binder) is ProotJobSubmitResult.Duplicate)
-        assertEquals(1, owner.links.get())
-        assertEquals(0, replacement.links.get())
-        replacement.die()
-        assertEquals(ProotJobState.PENDING, runner.query(queued)?.state)
-        owner.die()
-        assertEquals(1, owner.unlinks.get())
-        waitForTerminal(first, 10000)
+        withPendingInput(spec, archive, owner.binder) {
+            assertTrue(submit(spec, archive, replacement.binder) is ProotJobSubmitResult.Duplicate)
+            assertEquals(1, owner.links.get())
+            assertEquals(0, replacement.links.get())
+            replacement.die()
+            assertEquals(ProotJobState.PENDING, runner.query(queued)?.state)
+            owner.die()
+            assertEquals(1, owner.unlinks.get())
+        }
         assertEquals(ProotJobState.CANCELLED, waitForTerminal(queued, 10000).state)
         val store = ProotJobStore(ProotRuntimeInstaller.runtimeRoot(context))
         assertTrue(!File(store.jobDir(queued), "workspace/forbidden.txt").exists())
@@ -500,7 +598,7 @@ class ProotJobRunnerDeviceTest {
         val store = ProotJobStore(ProotRuntimeInstaller.runtimeRoot(context))
         // Fill the journal to its 128-entry cap with PENDING records (non-evictable).
         val fillerIds = mutableListOf<String>()
-        val existing = store.entries().size
+        val existing = store.entries().values.count { it.reconciledAtEpochMs == null && !it.evidenceExpired }
         val toFill = ProotJobStore.MAX_ENTRIES - existing
         repeat(toFill) { i ->
             val id = "job_" + ("f0" + i.toString(16).padStart(10, '0')).take(12)
@@ -517,7 +615,10 @@ class ProotJobRunnerDeviceTest {
                 fillerIds += id
             }
         }
-        assertEquals(ProotJobStore.MAX_ENTRIES, store.entries().size)
+        assertEquals(
+            ProotJobStore.MAX_ENTRIES,
+            store.entries().values.count { it.reconciledAtEpochMs == null && !it.evidenceExpired },
+        )
         val (archive, inputSha) = buildInputArchive(emptyMap())
         val jobId = nextJobId()
         jobIds += jobId
@@ -564,7 +665,7 @@ class ProotJobRunnerDeviceTest {
             specFor(
                 jobId,
                 "exec-script-$jobId",
-                ProotJobCommand.Script("echo scripted > out.txt; echo SCRIPT_STDOUT"),
+                ProotJobCommand.Script("mkdir -p output; echo scripted > output/out.txt; echo SCRIPT_STDOUT"),
                 inputSha,
             )
         submit(spec, archive)
@@ -572,7 +673,7 @@ class ProotJobRunnerDeviceTest {
         assertEquals(ProotJobState.SUCCEEDED, record.state)
         val extraction = ZipJobExtractor.extract(outputFileFor(jobId), File(context.cacheDir, "$jobId-extracted"))
         assertEquals(record.outputManifestSha256, extraction.manifestSha256)
-        assertEquals("scripted\n", File(context.cacheDir, "$jobId-extracted/out.txt").readText())
+        assertEquals("scripted\n", File(context.cacheDir, "$jobId-extracted/output/out.txt").readText())
     }
 
     @Test

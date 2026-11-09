@@ -2,20 +2,24 @@ package com.helix.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.app.agent.ChatContextRequest
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.ContextCompaction
-import com.helix.app.agent.ContextCompactionRound
-import com.helix.app.agent.ContextSegments
+import com.helix.app.agent.ContextHistoryMapping
 import com.helix.app.agent.GoalModelCallBudget
-import com.helix.app.agent.ModelLoopAdmission
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnBudgetTracker
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.provider.ProviderContextSettings
-import com.helix.app.runcontrol.RunControlConfig
+import com.helix.app.agent.contextCompactionRound
+import com.helix.app.application.agent.GoalTurnStart
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
+import com.helix.core.agent.ContextSegments
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelLoopAdmission
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.RunControlConfig
+import com.helix.core.agent.TurnBudgetTracker
+import com.helix.core.agent.TurnContextRequest
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
@@ -26,6 +30,7 @@ import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +47,7 @@ class LongTurnCompactionDeviceTest {
         object : Clock {
             override fun now() = Instant.now()
         }
-    private val control = RunControlConfig(AgentMode.GOAL, false, TurnBudgets(20, 20, 65536, 4096, 200000))
+    private val control = RunControlConfig(AgentMode.GOAL, false, TurnBudgets(maxOutputTokens = 4096))
     private val settings = ProviderContextSettings(manualWindow = 8192, triggerPercent = 30)
 
     private fun next() = UUID.randomUUID().toString()
@@ -51,28 +56,13 @@ class LongTurnCompactionDeviceTest {
     @Suppress("LongMethod") // One durable Goal lifecycle: summary accounting, parking, then immediate explicit wake.
     fun goalLongTurnCompactsSettledStepsAndNextWakeChecksImmediately() =
         withStorage { storage ->
-            val goals = GoalRunCoordinator(storage, clock, ::next)
+            val goals = FixtureGoalRunCoordinator(storage, clock, ::next)
             val goal =
                 goals.create(
                     "Keep ORANGE-42 and finish verification",
                     listOf("Verified result"),
-                    GoalBudgets(40, 40, 400000, 600000, 300000, 1),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
-            val stored = storage.goals.resolve(goal)
-            storage.goals.updateGoal(
-                stored.copy(
-                    criteria =
-                        stored.criteria.map {
-                            it.copy(
-                                binding =
-                                    com.helix.core.model.CriterionVerificationBinding(
-                                        com.helix.core.model.CriterionVerificationMethod.LOCAL_TOOL_SUCCESS,
-                                        "read",
-                                    ),
-                            )
-                        },
-                ),
-            )
             val first =
                 requireNotNull(
                     goals.start(
@@ -87,7 +77,7 @@ class LongTurnCompactionDeviceTest {
             val coordinator = first.coordinator
             repeat(4) { batch(storage, coordinator.id, it) }
             val originals = storage.messages.listBySession("s").associate { it.id to storage.messages.readContent(it) }
-            val round = ContextCompactionRound(storage, "s", coordinator.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", coordinator.id, control, settings, false)
             val prepared = round.prepare(request(storage))
             val plan = requireNotNull(prepared.plan)
             val kept = plan.retainedRequest.messages.mapNotNull { it.toolCallId?.value }
@@ -109,12 +99,22 @@ class LongTurnCompactionDeviceTest {
                     GoalModelCallBudget(storage, clock),
                 )
             assertNull(budget.failure)
-            val stream = coordinator.beginModelStream(true)
+            val stream = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(true) }
             stream.apply(ModelEvent.TextDelta("ORANGE-42; no deletion. Verified steps 0–2. Next: step 3."))
             stream.apply(ModelEvent.Completed("stop"))
             assertNull(budget.finish(stream))
             runBlocking {
-                assertNull(round.finish(plan, stream, stream.terminal(false), coordinator, next(), "Compacted"))
+                assertNull(
+                    round.finish(
+                        plan,
+                        stream,
+                        stream.terminal(false),
+                        coordinator,
+                        next(),
+                        "Compacted",
+                        "Unchanged",
+                    ),
+                )
             }
             assertTrue(storage.goals.resolve(goal).modelCalls >= 1)
             assertEquals("RUNNING", storage.goals.resolve(goal).state)
@@ -124,11 +124,11 @@ class LongTurnCompactionDeviceTest {
             originals.forEach { (id, text) ->
                 assertEquals(text, storage.messages.readContent(storage.messages.resolve(id)))
             }
-            coordinator.beginModelStream().apply {
+            kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }.apply {
                 apply(ModelEvent.TextDelta("Step complete"))
                 apply(ModelEvent.Completed("stop"))
             }
-            coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("PAUSED", storage.goals.resolve(goal).state)
             val runs = storage.goalRuns.listByGoal(goal).size
             // Explicit next wake, without a sleep/idle window. Same synchronous pre-call check.
@@ -145,7 +145,7 @@ class LongTurnCompactionDeviceTest {
                 )
             // The very first request of the new Turn must not require another completed tool step.
             assertNotNull(
-                ContextCompactionRound(
+                contextCompactionRound(
                     storage,
                     "s",
                     second.coordinator.id,
@@ -156,7 +156,7 @@ class LongTurnCompactionDeviceTest {
             )
             repeat(4) { batch(storage, second.coordinator.id, it + 4) }
             assertNotNull(
-                ContextCompactionRound(
+                contextCompactionRound(
                     storage,
                     "s",
                     second.coordinator.id,
@@ -166,8 +166,8 @@ class LongTurnCompactionDeviceTest {
                 ).prepare(request(storage)).plan,
             )
             assertEquals(runs + 1, storage.goalRuns.listByGoal(goal).size)
-            second.coordinator.beginModelStream()
-            second.coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
+            kotlinx.coroutines.runBlocking { second.coordinator.beginModelStream() }
+            second.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
             assertEquals("BLOCKED", storage.goals.resolve(goal).state)
             assertEquals(runs + 1, storage.goalRuns.listByGoal(goal).size)
         }
@@ -196,15 +196,25 @@ class LongTurnCompactionDeviceTest {
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
             val original = request(storage)
-            val round = ContextCompactionRound(storage, "s", current.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", current.id, control, settings, false)
             repeat(2) {
                 val plan = requireNotNull(round.prepare(original).plan)
-                val stream = current.beginModelStream(true)
+                val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
                 stream.apply(ModelEvent.TextDelta("not a useful summary ".repeat(750)))
                 stream.apply(ModelEvent.Completed("stop"))
                 assertFalse(ContextCompaction.hasUsefulGain(plan, stream.text))
                 runBlocking {
-                    assertNull(round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted"))
+                    assertNull(
+                        round.finish(
+                            plan,
+                            stream,
+                            stream.terminal(false),
+                            current,
+                            next(),
+                            "Compacted",
+                            "Unchanged",
+                        ),
+                    )
                 }
             }
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
@@ -219,14 +229,23 @@ class LongTurnCompactionDeviceTest {
         withStorage { storage ->
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
-            val round = ContextCompactionRound(storage, "s", current.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", current.id, control, settings, false)
             val plan = requireNotNull(round.prepare(request(storage)).plan)
-            val stream = current.beginModelStream(true)
+            val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
             stream.apply(ModelEvent.Error(ModelErrorCode.SERVER_ERROR, false))
             runBlocking {
                 assertEquals(
                     "SERVER_ERROR",
-                    round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted")?.errorCode,
+                    round
+                        .finish(
+                            plan,
+                            stream,
+                            stream.terminal(false),
+                            current,
+                            next(),
+                            "Compacted",
+                            "Unchanged",
+                        )?.errorCode,
                 )
             }
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
@@ -239,7 +258,7 @@ class LongTurnCompactionDeviceTest {
             repeat(3) { batch(storage, current.id, it) }
             val original = request(storage)
             val round =
-                ContextCompactionRound(
+                contextCompactionRound(
                     storage,
                     "s",
                     current.id,
@@ -260,7 +279,7 @@ class LongTurnCompactionDeviceTest {
                 )
             assertEquals(
                 "CONTEXT_WINDOW_LIMIT",
-                ContextCompactionRound(storage, "s", current.id, control, settings, false)
+                contextCompactionRound(storage, "s", current.id, control, settings, false)
                     .prepare(huge)
                     .failure
                     ?.errorCode,
@@ -280,10 +299,10 @@ class LongTurnCompactionDeviceTest {
                     )
                 assertTrue(plan.coveredThrough > boundary)
                 boundary = plan.coveredThrough
-                val stream = current.beginModelStream(true)
+                val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
                 stream.apply(ModelEvent.TextDelta("ORANGE-42. No deletion. Steps through ${cycle * 4 + 2} verified."))
                 stream.apply(ModelEvent.Completed("stop"))
-                current.commitCompaction(plan, next())
+                kotlinx.coroutines.runBlocking { current.commitCompaction(plan, next()) }
                 val messages = request(storage).messages
                 assertTrue(messages.any { it.role == ModelRole.USER && it.text.contains("do not delete") })
                 val remaining = messages.mapNotNull { it.toolCallId?.value }
@@ -306,11 +325,11 @@ class LongTurnCompactionDeviceTest {
                 requireNotNull(
                     ContextCompaction.plan(storage, "s", request(storage), control, settings, true, current.id),
                 )
-            current.beginModelStream(true).apply {
+            kotlinx.coroutines.runBlocking { current.beginModelStream(true) }.apply {
                 apply(ModelEvent.TextDelta("ORANGE-42; never delete original files."))
                 apply(ModelEvent.Completed("stop"))
             }
-            current.commitCompaction(plan, next())
+            kotlinx.coroutines.runBlocking { current.commitCompaction(plan, next()) }
             val before = request(storage)
             storage.close()
             storage = HelixStorage.open(context, name, directory)
@@ -328,7 +347,7 @@ class LongTurnCompactionDeviceTest {
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
             val round =
-                ContextCompactionRound(
+                contextCompactionRound(
                     storage,
                     "s",
                     current.id,
@@ -338,11 +357,21 @@ class LongTurnCompactionDeviceTest {
                 )
             repeat(2) { attempt ->
                 val plan = requireNotNull(round.prepare(request(storage)).plan)
-                val stream = current.beginModelStream(true)
+                val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
                 stream.apply(ModelEvent.TextDelta("not useful ".repeat(1450)))
                 stream.apply(ModelEvent.Completed("stop"))
                 val terminal =
-                    runBlocking { round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted") }
+                    runBlocking {
+                        round.finish(
+                            plan,
+                            stream,
+                            stream.terminal(false),
+                            current,
+                            next(),
+                            "Compacted",
+                            "Unchanged",
+                        )
+                    }
                 if (attempt == 0) assertNull(terminal) else assertEquals("CONTEXT_WINDOW_LIMIT", terminal?.errorCode)
             }
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
@@ -355,7 +384,7 @@ class LongTurnCompactionDeviceTest {
             val original = request(storage)
             val uncalibrated =
                 requireNotNull(
-                    ContextCompactionRound(
+                    contextCompactionRound(
                         storage,
                         "s",
                         current.id,
@@ -364,14 +393,14 @@ class LongTurnCompactionDeviceTest {
                         false,
                     ).prepare(original).plan,
                 )
-            val round = ContextCompactionRound(storage, "s", current.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", current.id, control, settings, false)
             round.observe(original, original.inputTokens() * 2)
             val prepared = round.prepare(original)
             assertNull(prepared.failure)
             val plan = requireNotNull(prepared.plan)
             assertTrue(plan.coveredThrough < uncalibrated.coveredThrough)
             assertTrue(
-                com.helix.app.agent.ModelInputEstimate
+                com.helix.core.agent.ModelInputEstimate
                     .of(requireNotNull(prepared.request))
                     .total * 2 +
                     requireNotNull(prepared.request).maxOutputTokens!! <= settings.window,
@@ -380,10 +409,22 @@ class LongTurnCompactionDeviceTest {
                 com.helix.app.agent.ContextHistory
                     .checkpoint(storage, "s"),
             )
-            val stream = current.beginModelStream(true)
+            val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
             stream.apply(ModelEvent.TextDelta("ORANGE-42; preserve originals; last tool result pending verification."))
             stream.apply(ModelEvent.Completed("stop"))
-            assertNull(runBlocking { round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted") })
+            assertNull(
+                runBlocking {
+                    round.finish(
+                        plan,
+                        stream,
+                        stream.terminal(false),
+                        current,
+                        next(),
+                        "Compacted",
+                        "Unchanged",
+                    )
+                },
+            )
             val rebuilt = request(storage)
             assertTrue(round.admissionInput(rebuilt) >= rebuilt.inputTokens() * 2)
             round.observe(rebuilt, null)
@@ -396,7 +437,7 @@ class LongTurnCompactionDeviceTest {
             repeat(3) { batch(storage, current.id, it) }
             val original = request(storage)
             val round =
-                ContextCompactionRound(
+                contextCompactionRound(
                     storage,
                     "s",
                     current.id,
@@ -419,13 +460,26 @@ class LongTurnCompactionDeviceTest {
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
             val original = request(storage)
-            val round = ContextCompactionRound(storage, "s", current.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", current.id, control, settings, false)
             val plan = requireNotNull(round.prepare(original).plan)
-            val stream = current.beginModelStream(true)
+            val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
             stream.apply(ModelEvent.TextDelta("incomplete summary"))
             val cancelled = ModelStreamTerminal(TurnState.CANCELLED, null)
-            assertEquals(cancelled, runBlocking { round.finish(plan, stream, cancelled, current, next(), "Compacted") })
-            current.terminalize(cancelled)
+            assertEquals(
+                cancelled,
+                runBlocking {
+                    round.finish(
+                        plan,
+                        stream,
+                        cancelled,
+                        current,
+                        next(),
+                        "Compacted",
+                        "Unchanged",
+                    )
+                },
+            )
+            current.settleFixtureTerminal(cancelled)
             assertNull(
                 com.helix.app.agent.ContextHistory
                     .checkpoint(storage, "s"),
@@ -433,7 +487,7 @@ class LongTurnCompactionDeviceTest {
             assertEquals(original.messages, request(storage).messages)
             val resumed = start(storage)
             assertNotNull(
-                ContextCompactionRound(storage, "s", resumed.id, control, settings, false)
+                contextCompactionRound(storage, "s", resumed.id, control, settings, false)
                     .prepare(request(storage))
                     .plan,
             )
@@ -443,18 +497,30 @@ class LongTurnCompactionDeviceTest {
         withStorage { storage ->
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
-            val round = ContextCompactionRound(storage, "s", current.id, control, settings, false)
+            val round = contextCompactionRound(storage, "s", current.id, control, settings, false)
             val plan = requireNotNull(round.prepare(request(storage)).plan)
-            val stream = current.beginModelStream(true)
+            val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
             stream.apply(ModelEvent.TextDelta("ORANGE-42; no deletion. Last result still needs verification."))
             stream.apply(ModelEvent.Completed("stop"))
-            assertNull(runBlocking { round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted") })
+            assertNull(
+                runBlocking {
+                    round.finish(
+                        plan,
+                        stream,
+                        stream.terminal(false),
+                        current,
+                        next(),
+                        "Compacted",
+                        "Unchanged",
+                    )
+                },
+            )
             val published =
                 requireNotNull(
                     com.helix.app.agent.ContextHistory
                         .checkpoint(storage, "s"),
                 )
-            current.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            current.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             assertEquals(
                 published,
                 com.helix.app.agent.ContextHistory
@@ -465,7 +531,7 @@ class LongTurnCompactionDeviceTest {
         }
 
     private fun start(storage: HelixStorage) =
-        TurnCoordinator.start(
+        startFixtureTurn(
             storage,
             clock,
             ::next,
@@ -499,11 +565,16 @@ class LongTurnCompactionDeviceTest {
         storage.messages.append(next(), "s", turn, "TOOL", ChatHistoryBuilder.KIND_TOOL_RESULT, content)
     }
 
-    private fun request(storage: HelixStorage): ChatContextRequest {
+    private fun request(storage: HelixStorage): TurnContextRequest {
         val rows = storage.messages.listBySession("s")
         val checkpoint = ContextCompaction.checkpoint(storage, rows)
-        val messages = ContextCompaction.retained(rows, checkpoint).flatMap { ContextSegments.mapped(storage, it) }
-        return ChatContextRequest(
+        val messages =
+            ContextCompaction
+                .retained(
+                    rows,
+                    checkpoint,
+                ).flatMap { ContextHistoryMapping.mapped(storage, it) }
+        return TurnContextRequest(
             "fixture",
             checkpoint?.let { listOf(ContextCompaction.summaryMessage(it)) }.orEmpty() + messages,
             emptyList(),
@@ -512,18 +583,19 @@ class LongTurnCompactionDeviceTest {
         )
     }
 
-    private fun withStorage(block: (HelixStorage) -> Unit) {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val name = "long-context-${next()}.db"
-        val directory = File(context.filesDir, name)
-        val storage = HelixStorage.open(context, name, directory)
-        try {
-            storage.sessions.create("s", "Long turn fixture", null, null, 1000)
-            block(storage)
-        } finally {
-            storage.close()
-            context.deleteDatabase(name)
-            directory.deleteRecursively()
+    private fun withStorage(block: suspend (HelixStorage) -> Unit) =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "long-context-${next()}.db"
+            val directory = File(context.filesDir, name)
+            val storage = HelixStorage.open(context, name, directory)
+            try {
+                storage.sessions.create("s", "Long turn fixture", null, null, 1000)
+                block(storage)
+            } finally {
+                storage.close()
+                context.deleteDatabase(name)
+                directory.deleteRecursively()
+            }
         }
-    }
 }

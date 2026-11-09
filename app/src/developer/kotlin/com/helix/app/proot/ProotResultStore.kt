@@ -11,6 +11,7 @@ import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobRecordCodec
 import com.helix.runtime.proot.ipc.ProotJobState
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.InputStream
@@ -32,7 +33,7 @@ internal class ProotResultStore(
         check(binding.getValue("jobId").jsonPrimitive.content == record.jobId)
         check(binding.getValue("executionId").jsonPrimitive.content == record.executionId)
         check(binding.getValue("inputManifestSha256").jsonPrimitive.content == record.inputManifestSha256)
-        check(record.state == ProotJobState.SUCCEEDED && !record.evidenceExpired)
+        check(record.state.isTerminal && record.outputManifestSha256 != null && !record.evidenceExpired)
         check(scratch.mkdirs() || scratch.isDirectory)
         val staging = Files.createTempDirectory(scratch.toPath(), "proot-result-").toFile()
         try {
@@ -41,10 +42,82 @@ internal class ProotResultStore(
             val extracted = ZipJobExtractor.extract(candidate, File(staging, "verified"))
             check(extracted.manifestSha256 == record.outputManifestSha256)
             publish(turnId, callId, record.jobId, candidate)
+            saveRecord(turnId, callId, record)
+            if (record.state != ProotJobState.SUCCEEDED) return requireNotNull(readLocal(turnId, callId))
+            if (binding["workspacePath"]?.jsonPrimitive?.content != null &&
+                binding["workspacePath"]?.jsonPrimitive?.content != "null"
+            ) {
+                ProotLiveArtifacts.register(storage, binding, turnId, callId, File(staging, "verified"))
+            }
+            val session = storage.turns.resolve(turnId).sessionId
+            ProotProducedFiles.publish(
+                workspace,
+                File(staging, "verified"),
+                record.jobId,
+                extracted.manifest.entries,
+                beforePublish = { ProotProducedAuthorization(storage).checkBeforePublish(turnId, callId) },
+            ) { output ->
+                val identity = (callId + "\u0000" + output.relative).toByteArray(Charsets.UTF_8)
+                storage.withTransaction {
+                    storage.artifacts.registerOrRefresh(
+                        "proot-file-${LinuxRunTool.sha256Hex(identity)}",
+                        session,
+                        modelRef(output.relative),
+                        output.mime,
+                        output.size,
+                        output.sha256,
+                        turnId,
+                        output.file,
+                    )
+                }
+            }
             return requireNotNull(readLocal(turnId, callId))
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private fun saveRecord(
+        turnId: String,
+        callId: String,
+        record: ProotJobRecord,
+    ) {
+        val id = "proot-result-record-$callId"
+        storage.withTransaction {
+            val existing = savedRecord(turnId, callId)
+            if (existing == null) {
+                storage.auditEvents.append(
+                    id,
+                    storage.turns.resolve(turnId).sessionId,
+                    "proot.result_saved",
+                    "platform",
+                    ProotJobRecordCodec.encode(record),
+                    System.currentTimeMillis(),
+                )
+            } else {
+                check(existing.terminalCommit == record.terminalCommit)
+            }
+        }
+    }
+
+    fun savedRecord(
+        turnId: String,
+        callId: String,
+    ): ProotJobRecord? {
+        val original = binding(turnId, callId)
+        val event =
+            try {
+                storage.auditEvents.resolve("proot-result-record-$callId")
+            } catch (
+                _: IllegalArgumentException,
+            ) {
+                return null
+            }
+        val record = ProotJobRecordCodec.parse(event.redactedPayload)
+        check(record.jobId == original.getValue("jobId").jsonPrimitive.content)
+        check(record.executionId == original.getValue("executionId").jsonPrimitive.content)
+        check(record.inputManifestSha256 == original.getValue("inputManifestSha256").jsonPrimitive.content)
+        return record
     }
 
     fun readLocal(
@@ -81,14 +154,16 @@ internal class ProotResultStore(
                 AtomicFileWriter.writeAtomicStream(target.toPath()) { output ->
                     candidate.inputStream().use { it.copyTo(output) }
                 }
-                storage.artifacts.register(
+                storage.artifacts.registerOrRefresh(
                     "proot-result-$callId",
                     session,
                     modelRef(relative),
                     "application/zip",
                     candidate.length(),
                     hash,
+                    turnId,
                     target,
+                    purpose = "RUNTIME_EVIDENCE",
                 )
             } else {
                 check(existing.id == "proot-result-$callId")
@@ -97,12 +172,54 @@ internal class ProotResultStore(
         }
     }
 
+    @Suppress("ReturnCount") // Missing local evidence and live/snapshot results have distinct truthful outcomes.
+    fun produced(
+        turnId: String,
+        callId: String,
+    ): JsonObject {
+        val original = binding(turnId, callId)
+        val live = original["workspacePath"]?.jsonPrimitive?.contentOrNull != null
+        if (live) {
+            val archive =
+                readLocal(turnId, callId)
+                    ?: return ProotLiveArtifacts.registeredSummary(storage, original, turnId, emptyList())
+            check(scratch.mkdirs() || scratch.isDirectory)
+            val temporary = Files.createTempDirectory(scratch.toPath(), "live-result-").toFile()
+            try {
+                ZipJobExtractor.extract(archive, temporary)
+                return ProotLiveArtifacts.registeredSummary(
+                    storage,
+                    original,
+                    turnId,
+                    ProotLiveArtifacts.entries(temporary),
+                )
+            } finally {
+                temporary.deleteRecursively()
+            }
+        }
+        val job = original.getValue("jobId").jsonPrimitive.content
+        val session = storage.turns.resolve(turnId).sessionId
+        val prefix = modelRef(ProotProducedFiles.relativeDirectory(job)) + "/"
+        val entries =
+            storage.artifacts
+                .listBySession(session)
+                .filter { it.turnId == turnId && it.relativePath.startsWith(prefix) }
+                .map {
+                    com.helix.runtime.proot.core.JobManifestEntry(
+                        "output/" + it.relativePath.removePrefix(prefix),
+                        it.sha256,
+                        it.size,
+                    )
+                }
+        return ProotArtifactReferences.summary(job, entries)
+    }
+
     private fun binding(
         turnId: String,
         callId: String,
     ): JsonObject {
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
-        check(call.name in setOf("bash", "code.linux.run", DetachedJobTools.START))
+        check(call.name in setOf("bash", "code.linux.run", "skills.run", DetachedJobTools.START))
         val binding = ProotJobBindingStore(storage).resolve(callId)
         check(binding.getValue("turnId").jsonPrimitive.content == turnId)
         return binding

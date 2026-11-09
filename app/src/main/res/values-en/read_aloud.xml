@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="read_aloud_unavailable">The local speech engine could not load. No cloud fallback. Check device support or update the app.</string>
+    <string name="read_aloud_title">Local read aloud</string>
+    <string name="read_aloud_start">Read this response aloud</string>
+    <string name="read_aloud_stop">Stop reading</string>
+    <string name="read_aloud_failed">Reading incomplete. Check audio output or retry later; at most 20,000 characters per response. No automatic retry or cloud fallback.</string>
+    <string name="read_aloud_download">Download model (about 58 MiB)</string>
+    <string name="read_aloud_downloading">Downloading: %1$d / %2$d bytes</string>
+    <string name="read_aloud_cancel_download">Cancel download</string>
+    <string name="read_aloud_ready">Voice verified and ready. Close this page and tap Read aloud again.</string>
+</resources>

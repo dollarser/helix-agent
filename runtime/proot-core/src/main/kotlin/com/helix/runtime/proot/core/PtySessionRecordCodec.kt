@@ -32,6 +32,7 @@ object PtySessionRecordCodec {
             data.writeInt(record.exitStatus ?: -1)
             data.writeBoolean(record.reconciled)
             data.writeInt(record.stoppedAtBootCount ?: -1)
+            data.writeLong(record.stoppedAtPackageUpdateTime ?: -1)
         }
         return bytes.toByteArray().also { require(it.size <= MAX_BYTES) }
     }
@@ -45,7 +46,8 @@ object PtySessionRecordCodec {
     fun decode(bytes: ByteArray): PtySessionRecord {
         require(bytes.size in 1..MAX_BYTES)
         return DataInputStream(ByteArrayInputStream(bytes)).use { data ->
-            require(data.readInt() == VERSION) { "Unsupported PTY journal version" }
+            val version = data.readInt()
+            require(version == VERSION) { "Unsupported PTY journal version" }
             val origin =
                 PtySessionOrigin(
                     data.readUTF(),
@@ -68,6 +70,7 @@ object PtySessionRecordCodec {
                     data.readInt().also { require(it >= -1) }.takeIf { it >= 0 },
                     data.strictBoolean(),
                     data.readInt().also { require(it >= -1) }.takeIf { it >= 0 },
+                    data.readLong().also { require(it >= -1) }.takeIf { it >= 0 },
                 )
             require(data.read() == -1) { "Trailing PTY journal bytes" }
             record

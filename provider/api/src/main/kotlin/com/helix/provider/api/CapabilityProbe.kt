@@ -53,9 +53,14 @@ public class CapabilityProbe(
      * the probe — the probe only ever PROVES vision by seeing a successful image completion
      * (conservative: an unsupported-image 400 and a transient 5xx both keep vision
      * unconfirmed, and the user can then declare it manually — the ADR's second source).
+     * Explicit text-only runtimes pass includeVision=false: phases 1–4 still run against
+     * the real provider, while vision remains false. Remote providers retain all five phases.
      */
     @Suppress("ReturnCount") // fail-fast per phase: each failing phase is one early return, by design
-    public suspend fun probe(provider: ModelProvider): ProbeOutcome {
+    public suspend fun probe(
+        provider: ModelProvider,
+        includeVision: Boolean = true,
+    ): ProbeOutcome {
         val first = phase1(provider)
         if (first != null) return first
         val phaseTwo = phase2(provider)
@@ -68,13 +73,13 @@ public class CapabilityProbe(
                     provider.stream(request).onEach { if (it is ModelEvent.ReasoningDelta) reasoningProved = true }
             }
         val phases: List<suspend (ModelProvider) -> ProbeOutcome?> =
-            listOf(::phase3, ::phase4, ::phase5)
+            listOf(::phase3, ::phase4) + if (includeVision) listOf(::phase5) else emptyList()
         for (phase in phases) {
             val failure = phase(observed)
             if (failure != null) return failure
         }
         return ProbeOutcome.Ok(
-            capabilities = PROBED_CAPABILITIES.withVisionProved().copy(reasoning = reasoningProved),
+            capabilities = PROBED_CAPABILITIES.copy(vision = includeVision, reasoning = reasoningProved),
             models = models,
         )
     }
@@ -102,7 +107,15 @@ public class CapabilityProbe(
     private suspend fun phase2(provider: ModelProvider): PhaseTwo =
         when (val models = provider.listModels()) {
             is ModelCatalogResult.Listed -> {
-                PhaseTwo.Listed(normalizeModelIds(models.models))
+                if (models.purposes[provider.descriptor.model]?.let { it.isNotEmpty() && ModelPurpose.CHAT !in it } ==
+                    true
+                ) {
+                    PhaseTwo.Stopped(
+                        ProbeOutcome.Failed(2, ModelErrorCode.PROTOCOL, "Model is not a conversation model", false),
+                    )
+                } else {
+                    PhaseTwo.Listed(normalizeModelIds(models.models))
+                }
             }
 
             is ModelCatalogResult.Unsupported -> {
@@ -176,7 +189,11 @@ public class CapabilityProbe(
                     ProbeOutcome.Failed(
                         4,
                         ModelErrorCode.PROTOCOL,
-                        "tool fixture did not complete a tool call (finishReason=${terminal.finishReason})",
+                        if (terminal.finishReason == "length") {
+                            toolLimitDetail(events)
+                        } else {
+                            "tool fixture did not complete a tool call (finishReason=${terminal.finishReason})"
+                        },
                         false,
                     )
                 } else {
@@ -298,6 +315,17 @@ public class CapabilityProbe(
         return started.intersect(finished).firstOrNull()
     }
 
+    /** Counts only: probe diagnostics must never expose generated reasoning or tool arguments. */
+    private fun toolLimitDetail(events: List<ModelEvent>): String =
+        "tool fixture output limit: limit=$toolMaxOutputTokens " +
+            "reasoningChars=${events.filterIsInstance<ModelEvent.ReasoningDelta>().sumOf {
+                it.text.length.toLong()
+            }} " +
+            "textChars=${events.filterIsInstance<ModelEvent.TextDelta>().sumOf { it.text.length.toLong() }} " +
+            "started=${events.filterIsInstance<ModelEvent.ToolCallStarted>().size} " +
+            "finished=${events.filterIsInstance<ModelEvent.ToolCallFinished>().size} " +
+            "outputTokens=${events.filterIsInstance<ModelEvent.Usage>().lastOrNull()?.outputTokens}"
+
     public companion object {
         // Text and vision replies can spend tokens on reasoning before emitting one word.
         const val TEXT_MAX_OUTPUT_TOKENS = 256L
@@ -352,9 +380,6 @@ public class CapabilityProbe(
                 maxContextTokens = null, // unknown until declared
                 source = CapabilitySource.PROBED,
             )
-
-        /** [PROBED_CAPABILITIES] with vision proved by the passing phase 5. */
-        private fun ProviderCapabilities.withVisionProved(): ProviderCapabilities = copy(vision = true)
     }
 
     /** The outcome of the phase-2 model-list query (HXA-059: the list rides with the pass). */

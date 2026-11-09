@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import com.helix.app.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -23,7 +25,6 @@ internal fun FilesDirectoryEffects(
                 listingTruncated = false
                 entries = emptyList()
                 selected = emptySet()
-                searchQuery = ""
                 val result =
                     withContext(Dispatchers.IO) {
                         runCatching { fileManager.listing(selectedScopeId, currentPath, sortKey) }
@@ -45,44 +46,41 @@ internal fun FilesDirectoryEffects(
                         runCatching { fileManager.listTrash(selectedScopeId) }
                     }
                 trashEntries = result.getOrDefault(emptyList())
+                loadError = result.exceptionOrNull()?.let { str(R.string.files_read_directory_error) }
             }
         }
     }
 }
 
 @Composable
-@Suppress("FunctionName", "TooGenericExceptionCaught") // Read failure is shown; cancellation still propagates.
+@Suppress("FunctionName")
 internal fun FilesPreviewEffects(
     state: FilesScreenState,
     actions: FilesScreenActions,
 ) {
     val file = state.openFile
     val scopeId = state.selectedScopeId
-    LaunchedEffect(file?.relativePath, scopeId) {
+    val page = state.viewerPage
+    LaunchedEffect(file?.relativePath, scopeId, page) {
         if (file == null || file.isDirectory) return@LaunchedEffect
         state.preview = FilePreviewState.Loading
-        val loaded =
-            withContext(Dispatchers.IO) {
-                try {
-                    val text = actions.fileManager.previewText(scopeId, file.relativePath)
-                    val image =
-                        if (text == null) {
-                            val bytes = actions.fileManager.previewImageBytes(scopeId, file.relativePath)
-                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                        } else {
-                            null
-                        }
-                    FilePreviewState.Ready(text, image, actions.fileManager.fileInfo(scopeId, file.relativePath))
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    FilePreviewState.Failed(failure.message ?: actions.str(R.string.files_read_directory_error))
-                }
-            }
+        val loaded = loadFilePreview(actions, scopeId, file.relativePath, page, state.viewerIdentity)
         // IO completion may resume on a test/effect dispatcher. Publish on Android's UI dispatcher.
         withContext(Dispatchers.Main.immediate) {
-            if (state.openFile?.relativePath == file.relativePath && state.selectedScopeId == scopeId) {
+            if (state.openFile?.relativePath == file.relativePath && state.selectedScopeId == scopeId &&
+                state.viewerPage == page
+            ) {
                 state.preview = loaded
+                if (loaded is FilePreviewState.Ready) {
+                    state.viewerIdentity = loaded.info
+                    actions.updateLibrary {
+                        visited(
+                            com.helix.core.workspace
+                                .FileScopePath(scopeId, file.relativePath),
+                            false,
+                        )
+                    }
+                }
             }
         }
     }
@@ -96,6 +94,16 @@ internal fun FilesScopeEffects(
 ) {
     with(actions) {
         with(state) {
+            LaunchedEffect(fileManager, reloadTick, sourcesOpen, workspacesOpen) {
+                try {
+                    replaceSources(withContext(Dispatchers.IO) { fileManager.sources() })
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    status = str(R.string.files_read_directory_error)
+                }
+            }
+
             // The conflict dialog's suggested "重命名" target (the next non-colliding sibling).
             LaunchedEffect(conflictTarget) {
                 val target = conflictTarget ?: return@LaunchedEffect
@@ -105,10 +113,19 @@ internal fun FilesScopeEffects(
 
             // HXA-057: when the SAF panel opens, re-verify the live grants (a revoked / dead grant is
             // dropped) — the list never offers a scope the resolver cannot actually resolve.
-            LaunchedEffect(safPanelOpen) {
+            LaunchedEffect(safPanelOpen, reloadTick) {
                 if (!safPanelOpen) return@LaunchedEffect
-                safSources =
-                    withContext(Dispatchers.IO) { runCatching { safTree.liveSources() }.getOrDefault(emptyList()) }
+                safLoadFailed = false
+                try {
+                    val live = withContext(Dispatchers.IO) { safTree.liveSources() }
+                    // IO may resume on the test/effect dispatcher; publish with other UI results.
+                    withContext(Dispatchers.Main.immediate) { safSources = live }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    safSources = emptyList()
+                    safLoadFailed = true
+                }
             }
 
             // HXA-058: when the export dialog opens — and each time the destination shape switches to
@@ -122,4 +139,55 @@ internal fun FilesScopeEffects(
             }
         }
     }
+}
+
+@Suppress("TooGenericExceptionCaught") // Typed source changes and cancellation are handled before other I/O failures.
+private suspend fun loadFilePreview(
+    actions: FilesScreenActions,
+    scopeId: String,
+    relativePath: String,
+    page: Long,
+    expected: com.helix.app.files.FileManagerService.FileMeta?,
+): FilePreviewState =
+    withContext(Dispatchers.IO) {
+        try {
+            val job = coroutineContext[kotlinx.coroutines.Job]
+            val document =
+                kotlinx.coroutines.runInterruptible {
+                    actions.fileManager.viewerContent(scopeId, relativePath, page, expected) {
+                        job?.ensureActive()
+                    }
+                }
+            val image = document.imageBytes?.let { decodeViewerImage(it) }
+            FilePreviewState.Ready(
+                document.text,
+                image,
+                document.info,
+                document.textPageCount,
+                document.imageTooLarge,
+                document.imageBytes != null && image == null,
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: com.helix.app.files.ViewerSourceChanged) {
+            FilePreviewState.Failed(actions.str(R.string.files_viewer_changed))
+        } catch (failure: Exception) {
+            android.util.Log.w("HelixFiles", "Preview failed: ${failure.javaClass.simpleName}")
+            FilePreviewState.Failed(actions.str(fileFailureMessage(failure, R.string.files_preview_failed)))
+        }
+    }
+
+/** Decode bounds first, then limit the retained bitmap to at most 2048 × 2048 pixels. */
+internal fun decodeViewerImage(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while ((bounds.outWidth.toLong() + sample - 1) / sample > 2048 ||
+        (bounds.outHeight.toLong() + sample - 1) / sample > 2048
+    ) {
+        sample *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
 }

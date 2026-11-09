@@ -11,10 +11,10 @@ import androidx.compose.ui.test.performScrollTo
 import com.helix.app.MainActivity
 import com.helix.app.files.SharedStorageAccess
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -125,7 +125,7 @@ class SharedStorageDeviceTest {
         val pipeline = compose.container().toolPipeline
         val descriptor = pipeline.registry.resolve(ToolName("read"), ToolVersion(1))
         val result =
-            pipeline.implementations.resolve(descriptor.name, descriptor.version).execute(
+            pipeline.registry.executor(descriptor.name, descriptor.version).execute(
                 ExecutableToolCall(
                     toolCallId = "manual-root-boundary",
                     toolName = "read",

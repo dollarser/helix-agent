@@ -22,6 +22,20 @@ import java.util.UUID
 
 /** Product facade -> private foreground service -> actual PRoot. Renderer acceptance remains separate. */
 class ProotTerminalSessionDeviceTest {
+    @org.junit.Before fun settleOnlyOwnedTemporaryPackageSessions() =
+        runBlocking {
+            check(
+                context.packageName.endsWith(".asrvalidation"),
+            ) { "This lifecycle fixture requires the owned temporary package" }
+            ensureInstalledRuntime(context)
+            val terminal = checkNotNull(container.manualTerminal)
+            assertTrue(
+                com.helix.app.terminal
+                    .resetTerminalSessions(terminal)
+                    .isEmpty(),
+            )
+        }
+
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val container get() = (context.applicationContext as HelixApplication).appContainer
 
@@ -30,25 +44,28 @@ class ProotTerminalSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
+                container.chatService.closeSession()
+                withTimeout(5_000) {
+                    while (container.chatService.screen.value.openSessionId != null) delay(25)
+                }
+
                 val terminal = checkNotNull(container.manualTerminal)
                 val relative = "terminal-test-${UUID.randomUUID()}"
-                val directory = File(context.filesDir, "workspaces/app/$relative").apply { check(mkdirs()) }
+                val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.STANDARD)
-                    assertTrue(runCatching { terminal.start(relative) }.isFailure)
-                    assertFalse(terminal.hasSession())
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     terminal.start(relative, 30_000)
                     assertTrue(terminal.hasSession())
                     verifyRetainedAdmission()
-                    val second = terminal.start(relative, 30_000)
+                    val extras = (1 until terminal.maxSessions).map { terminal.start(relative, 30_000) }
                     assertTrue(runCatching { terminal.start(relative) }.isFailure)
-                    terminal.stop(second.sessionId)
-                    withTimeout(10_000) {
-                        while (!terminal.query(second.sessionId).canSettle) delay(25)
+                    extras.forEach { extra ->
+                        terminal.stop(extra.sessionId)
+                        withTimeout(10_000) {
+                            while (!terminal.query(extra.sessionId).canSettle) delay(25)
+                        }
+                        terminal.settle(extra.sessionId)
                     }
-                    terminal.settle(second.sessionId)
                     assertTrue(runCatching { terminal.settle() }.isFailure)
                     exerciseConnections(terminal, directory)
                     terminal.stop()
@@ -58,12 +75,11 @@ class ProotTerminalSessionDeviceTest {
                     terminal.settle()
                     assertFalse(terminal.hasSession())
                 } finally {
-                    if (terminal.hasSession()) {
-                        terminal.stop()
-                        awaitStopped(terminal)
-                        terminal.settle()
-                    }
-                    container.profileStore.switchTo(previous)
+                    assertTrue(
+                        com.helix.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
                     directory.deleteRecursively()
                 }
             }
@@ -75,23 +91,26 @@ class ProotTerminalSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
-                    terminal.start(leaseMs = 1500)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    val start = runCatching { terminal.start(leaseMs = 1500) }
+                    // A lease shorter than foreground handoff may expire before the shell is ready.
+                    // That must be an explicit failed start, never a fabricated ready terminal or replay.
+                    start.exceptionOrNull()?.let { assertEquals("SHELL_START_FAILED", it.message) }
+                    assertEquals(1, terminal.sessions().size)
                     val stopped = awaitStopped(terminal)
+                    start.getOrNull()?.let { assertEquals(it.sessionId, stopped.sessionId) }
                     assertEquals("LEASE_EXPIRED", stopped.stopReason)
                     assertTrue(terminal.hasSession())
                     terminal.settle()
                     assertFalse(terminal.hasSession())
                 } finally {
-                    if (terminal.hasSession()) {
-                        terminal.stop()
-                        awaitStopped(terminal)
-                        terminal.settle()
-                    }
-                    container.profileStore.switchTo(previous)
+                    assertTrue(
+                        com.helix.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
                 }
             }
         }
@@ -102,12 +121,11 @@ class ProotTerminalSessionDeviceTest {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
-                val previous = container.profileStore.profile
                 val terminal = checkNotNull(container.manualTerminal)
                 val relative = "terminal-lease-${UUID.randomUUID()}"
-                val directory = File(context.filesDir, "workspaces/app/$relative").apply { check(mkdirs()) }
+                val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
-                    container.profileStore.switchTo(SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
                     terminal.start(relative, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
@@ -140,12 +158,11 @@ class ProotTerminalSessionDeviceTest {
                     terminal.settle()
                     assertFalse(terminal.hasSession())
                 } finally {
-                    if (terminal.hasSession()) {
-                        terminal.stop()
-                        awaitStopped(terminal)
-                        terminal.settle()
-                    }
-                    container.profileStore.switchTo(previous)
+                    assertTrue(
+                        com.helix.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
                     directory.deleteRecursively()
                 }
             }
@@ -190,11 +207,11 @@ class ProotTerminalSessionDeviceTest {
 
     private fun verifyRetainedAdmission() {
         val store = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
-        checkNotNull(store.read())
+        check(store.owners().isNotEmpty())
         val competing =
             com.helix.tools.framework
                 .ExecutionOwnership(store)
-        check(competing.acquire("competing-local-write") == null)
+        checkNotNull(competing.acquire("competing-local-write")).close()
     }
 
     private suspend fun awaitText(

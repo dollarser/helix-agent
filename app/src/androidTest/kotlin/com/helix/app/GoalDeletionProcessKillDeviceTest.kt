@@ -6,16 +6,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
-import com.helix.app.chat.GoalRunCoordinator
-import com.helix.app.chat.GoalTurnStart
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.app.goal.GoalDeletionCoordinator
 import com.helix.app.goal.GoalReminderPayload
 import com.helix.app.goal.GoalReminderReconciler
 import com.helix.app.goal.GoalReminderScheduler
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.Checkpoint
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
@@ -94,13 +95,13 @@ class GoalDeletionProcessKillDeviceTest {
         scheduler: GoalReminderScheduler,
     ): String {
         val clock = SystemClock()
-        val coordinator = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+        val coordinator = FixtureGoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
         storage.sessions.create("session", "Deletion kill fixture", null, null, clock.now().toEpochMilli())
         val id =
             coordinator.create(
                 "Deletion kill fixture",
                 listOf("Checked"),
-                GoalBudgets(2, 4, 1000, 60000, 10000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         val started =
             requireNotNull(
@@ -109,12 +110,12 @@ class GoalDeletionProcessKillDeviceTest {
                         id,
                         GoalWakeReason.USER_OPEN,
                         TurnStartSpec("session", "turn", "model", "snapshot", "run"),
-                        TurnBudgets(2, 4, 500, 500, 10000),
+                        TurnBudgets(maxOutputTokens = 500),
                     ),
                 ),
             )
-        started.coordinator.beginModelStream()
-        started.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+        kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
+        started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         assertTrue(coordinator.setCheckpoint(id, Checkpoint(clock.now().toEpochMilli() + 3_600_000)))
         GoalReminderReconciler(storage, scheduler, clock).reconcile(id)
         return id

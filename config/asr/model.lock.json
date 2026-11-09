@@ -1,0 +1,28 @@
+{
+  "model": "Zipformer small streaming bilingual FP16 transducer",
+  "revision": "8de27eb36a6f767eea91f2ff1f5660ad499ed688",
+  "source": "https://modelscope.cn/models/pkufool/zipformer-small-streaming",
+  "license": "Apache-2.0",
+  "files": {
+    "encoder.fp16.onnx": {
+      "url": "https://modelscope.cn/api/v1/models/pkufool/zipformer-small-streaming/repo?Revision=8de27eb36a6f767eea91f2ff1f5660ad499ed688&FilePath=encoder-chunk-16-left-64.fp16.onnx",
+      "size": 46248451,
+      "sha256": "f870a9d3b5fca1aef20c77a972d74cdfbb3477e654e0f8a4f3660b52d6789fe5"
+    },
+    "decoder.onnx": {
+      "url": "https://modelscope.cn/api/v1/models/pkufool/zipformer-small-streaming/repo?Revision=8de27eb36a6f767eea91f2ff1f5660ad499ed688&FilePath=decoder-chunk-16-left-64.onnx",
+      "size": 24950841,
+      "sha256": "f01d5714af722620e4e4805f596511f80b4abdb67c7a046df00d5dfa4d869a26"
+    },
+    "joiner.fp16.onnx": {
+      "url": "https://modelscope.cn/api/v1/models/pkufool/zipformer-small-streaming/repo?Revision=8de27eb36a6f767eea91f2ff1f5660ad499ed688&FilePath=joiner-chunk-16-left-64.fp16.onnx",
+      "size": 11965189,
+      "sha256": "8c25dcaaa6f04c0a642e0fc1b05aa21b58e3af9bcd053e11dd7c589f25b73157"
+    },
+    "tokens.txt": {
+      "url": "https://modelscope.cn/api/v1/models/pkufool/zipformer-small-streaming/repo?Revision=8de27eb36a6f767eea91f2ff1f5660ad499ed688&FilePath=data%2Ftokens.txt",
+      "size": 114134,
+      "sha256": "5beaddf82e078ef5644dcad130f3c4817a04016bfb0f31c0df28c6b4fa8df3af"
+    }
+  }
+}

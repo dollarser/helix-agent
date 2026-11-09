@@ -4,18 +4,18 @@ import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.app.profile.AdvancedProfileAvailability
+import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.provider.InAppMcpServer
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolAvailabilityScope
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.policy.SsrfDenialCode
 import com.helix.extensions.mcp.McpEndpointDeniedException
-import com.helix.extensions.skills.connector.ConnectorPackageReader
-import com.helix.tools.framework.DispatchOutcomeCode
-import com.helix.tools.framework.ToolDispatchOutcome
+import com.helix.extensions.plugin.PluginPackageReader
 import com.helix.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -41,7 +41,7 @@ import java.util.concurrent.TimeUnit
  * add -> preview -> configure -> explicit enable -> one real call loop through the UNIFIED
  * registry / discovery / authorization / execution pipeline, and connect/install success never
  * means enabled. Every test drives the production stack (`HelixApplication.appContainer`, the
- * storage-backed broker, the real dispatcher through [com.helix.app.chat.ChatService.dispatchToolCall])
+ * storage-backed broker and the real [com.helix.app.application.tools.ToolExecution] dispatcher)
  * and asserts the SIDE-EFFECT facts (what ran, what is exposed, what is the durable state) plus
  * the authorization decision, never the outcome code alone.
  *
@@ -65,7 +65,7 @@ import java.util.concurrent.TimeUnit
  *    re-test, re-enable) and the same tool name answers again with the readable result.
  *  - tool disabled / operation ask (developer lane): a tool-level disable is refused at every
  *    surface (schema, discovery, execution entry) before any card even under FULL_ACCESS; under
- *    READ_ONLY the same un-determined remote operation instead ASKS for an approval card, which a
+ *    APPROVAL_REQUIRED the same undetermined remote operation instead ASKS for an approval card, which a
  *    denial refuses.
  *  - actual scope after restart: two explicit `am instrument` invocations (seed then recover,
  *    separated by a force-stop in the driver) prove skill enablement and the session permission mode
@@ -79,7 +79,7 @@ import java.util.concurrent.TimeUnit
  * Real external services are HXA-125; the in-APK [InAppMcpServer] is a deterministic local
  * fixture (clearly synthetic) and does NOT stand in for account acceptance.
  *
- * @see AdvancedProfileAvailability for the per-build lane availability.
+ * @see ChannelCapabilities for the per-build lane availability.
  */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions") // Twelve closed-loop scenarios plus the shared fixture/settle harness.
@@ -173,7 +173,7 @@ class ExtensionJourneyDeviceTest {
             Thread {
                 try {
                     outcome[0] =
-                        container.chatService.dispatchToolCall(toolCallId, turnId, toolName, argsJson)
+                        container.toolExecution.dispatchToolCall(toolCallId, turnId, toolName, argsJson)
                 } catch (e: Throwable) {
                     error[0] = e
                 } finally {
@@ -233,17 +233,16 @@ class ExtensionJourneyDeviceTest {
     ): T {
         assumeTrue(
             "the loopback MCP lane requires the developer build's ADVANCED profile",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
-        val previous = container.profileStore.profile
+
         val scope = "http://127.0.0.1:$port"
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         container.lanScopeStore.add(scope)
         try {
             return block()
         } finally {
             container.lanScopeStore.remove(scope)
-            container.profileStore.switchTo(previous)
         }
     }
 
@@ -361,9 +360,9 @@ class ExtensionJourneyDeviceTest {
 
     @Test
     fun duplicateImportIsIdempotent() {
-        val service = container.connectorService
+        val service = container.pluginService
         val name = "ext-dup-$run"
-        val bundle = ConnectorPackageReader().parse(connectorFixture(name))
+        val bundle = PluginPackageReader().parse(connectorFixture(name))
         val before = service.list().size
         try {
             val first = service.install(bundle)
@@ -385,13 +384,13 @@ class ExtensionJourneyDeviceTest {
 
     @Test
     fun invalidConfigRejectsInstall() {
-        val service = container.connectorService
+        val service = container.pluginService
         val name = "ext-invalid-$run"
         val before = service.list().size
         // The endpoint is configured but NOT portable (plain http, not https): the reader keeps it
         // only as a diagnostic, so the bundle carries no installable component.
         val bundle =
-            ConnectorPackageReader().parse(
+            PluginPackageReader().parse(
                 mapOf(
                     ".codex-plugin/plugin.json" to """{"name":"$name"}""".toByteArray(),
                     ".mcp.json" to """{"docs":{"url":"http://127.0.0.1:9999/mcp"}}""".toByteArray(),
@@ -418,7 +417,7 @@ class ExtensionJourneyDeviceTest {
         mcp.start()
         try {
             container.mcpService.registerDisabled(serverId, "http://127.0.0.1:${mcp.port}/mcp", null)
-            if (AdvancedProfileAvailability.ADVANCED_AVAILABLE) {
+            if (ChannelCapabilities.ADVANCED_AVAILABLE) {
                 // DEVELOPER: a REAL successful handshake (the server is reachable) but the user
                 // never enables it.
                 advancedLoopbackLane(mcp.port) {
@@ -480,7 +479,7 @@ class ExtensionJourneyDeviceTest {
     fun enabledAndCallSucceedsWithReadableResult() {
         assumeTrue(
             "an enabled loopback MCP call needs the developer lane",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
         val serverId = "ext-mcp-ok-$run"
         val sessionId = newSession("mcpok")
@@ -545,7 +544,7 @@ class ExtensionJourneyDeviceTest {
     fun enabledButCallFails() {
         assumeTrue(
             "an enabled loopback MCP call needs the developer lane",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
         val serverId = "ext-mcp-fail-$run"
         val sessionId = newSession("mcpfail")
@@ -588,7 +587,7 @@ class ExtensionJourneyDeviceTest {
     fun aFailedMcpIsRepairedInPlace() {
         assumeTrue(
             "an enabled loopback MCP call needs the developer lane",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
         val serverId = "ext-mcp-fix-$run"
         val sessionId = newSession("mcpfix")
@@ -670,7 +669,7 @@ class ExtensionJourneyDeviceTest {
     fun aDisabledMcpToolIsRefusedAtEverySurface() {
         assumeTrue(
             "an enabled loopback MCP tool needs the developer lane",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
         val serverId = "ext-mcp-dis-$run"
         val sessionId = newSession("mcpdis")
@@ -734,10 +733,10 @@ class ExtensionJourneyDeviceTest {
     }
 
     @Test
-    fun anMcpOperationAsksForApprovalUnderReadOnly() {
+    fun anMcpOperationAsksForApprovalUnderApprovalRequired() {
         assumeTrue(
             "an enabled loopback MCP tool needs the developer lane",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
         )
         val serverId = "ext-mcp-ro-$run"
         val sessionId = newSession("mcp-ro")
@@ -748,8 +747,8 @@ class ExtensionJourneyDeviceTest {
             advancedLoopbackLane(mcp.port) {
                 handshakeAndEnable(serverId)
                 val toolFullName = mcpToolFullName(serverId)
-                // READ_ONLY: an MCP origin is an UNDETERMINED remote mutation, so the ONE resolver ASKS.
-                saveConfig(sessionId, SessionPermissionMode.READ_ONLY)
+                // APPROVAL_REQUIRED: an MCP origin is an undetermined remote mutation, so the ONE resolver ASKS.
+                saveConfig(sessionId, SessionPermissionMode.APPROVAL_REQUIRED)
                 val handle =
                     dispatchOnThread(
                         sessionId,
@@ -788,10 +787,10 @@ class ExtensionJourneyDeviceTest {
     @Test
     fun seedExtensionJourneyScope() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("extensionJourneyPhase") == "seed")
-        val connectorService = container.connectorService
+        val pluginService = container.pluginService
         val name = "ext-restart-${UUID.randomUUID()}"
         val bundle =
-            ConnectorPackageReader().parse(
+            PluginPackageReader().parse(
                 mapOf(
                     ".codex-plugin/plugin.json" to """{"name":"$name"}""".toByteArray(),
                     "skills/$name/SKILL.md" to
@@ -799,16 +798,16 @@ class ExtensionJourneyDeviceTest {
                     ".mcp.json" to """{"docs":{"url":"https://connector.invalid/mcp"}}""".toByteArray(),
                 ),
             )
-        val installed = connectorService.install(bundle)
+        val installed = pluginService.install(bundle)
         // The user explicitly enables the persisted skill (GLOBAL scope, a durable row).
-        connectorService.setSkillEnabled(installed.skills.single(), true)
+        pluginService.setSkillEnabled(installed.skills.single(), true)
         // A non-default session permission mode is also a durable row keyed by the session.
         val sessionId = newSession("restart")
-        saveConfig(sessionId, SessionPermissionMode.READ_ONLY)
+        saveConfig(sessionId, SessionPermissionMode.APPROVAL_REQUIRED)
         Files.write(markerPath(), "${installed.id}\n${Process.myPid()}\n$sessionId\n".toByteArray())
         assertTrue(
             "the seed phase must have enabled the persisted skill",
-            connectorService.skillEnabled(installed.skills.single()),
+            pluginService.skillEnabled(installed.skills.single()),
         )
     }
 
@@ -819,18 +818,18 @@ class ExtensionJourneyDeviceTest {
         assumeTrue("the seed phase must have written the marker", Files.exists(marker))
         val lines = Files.readAllLines(marker)
         assertNotEquals("recover must run in a NEW process (a different pid)", lines[1].toInt(), Process.myPid())
-        val connectorService = container.connectorService
-        val record = connectorService.list().single { it.id == lines[0] }
+        val pluginService = container.pluginService
+        val record = pluginService.list().single { it.id == lines[0] }
         try {
             // Skill enablement is GLOBAL and persisted -> it survives the restart.
             assertTrue(
                 "skill enablement must persist across the restart",
-                connectorService.skillEnabled(record.skills.single()),
+                pluginService.skillEnabled(record.skills.single()),
             )
             // The MCP connection is IN-MEMORY -> it is NOT auto-re-enabled after a restart.
             assertFalse(
                 "the in-memory MCP connection must not auto-re-enable",
-                connectorService.enabled(record.endpoints.single()),
+                pluginService.enabled(record.endpoints.single()),
             )
             // No live bridge means no registered MCP tool for the recorded endpoint.
             assertTrue(
@@ -841,11 +840,11 @@ class ExtensionJourneyDeviceTest {
             )
             // The session permission mode is persisted -> it is still the non-default mode.
             assertEquals(
-                SessionPermissionMode.READ_ONLY,
+                SessionPermissionMode.APPROVAL_REQUIRED,
                 container.sessionPermissionEdit.activeConfigFor(lines[2])?.mode,
             )
         } finally {
-            connectorService.remove(record)
+            pluginService.remove(record)
             container.skillRepository.list().filter { it.key.name == record.skills.singleOrNull()?.name }.forEach {
                 runCatching { container.skillRepository.removePermanentlyForPrivacy(it.key) }
             }

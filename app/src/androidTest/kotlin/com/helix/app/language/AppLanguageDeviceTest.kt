@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,6 +23,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-069 device gate: the app UI language (跟随系统 / 简体中文 / English) switches the app's
@@ -73,7 +75,10 @@ class AppLanguageDeviceTest {
         val en = AppLanguageStore.wrapForLocale(appContext, AppLanguageStore.localeListFor(AppLanguage.EN))
         assertEquals("设置", zh.getString(R.string.settings_title))
         assertEquals("Settings", en.getString(R.string.settings_title))
-        assertNotEquals(zh.getString(R.string.chat_new_session), en.getString(R.string.chat_new_session))
+        assertNotEquals(
+            zh.getString(ConversationR.string.chat_new_session),
+            en.getString(ConversationR.string.chat_new_session),
+        )
     }
 
     @Test
@@ -81,7 +86,7 @@ class AppLanguageDeviceTest {
         composeRule.waitForIdle()
         composeRule.dismissFirstLaunchIfNeeded()
         composeRule.navigateTo("settings")
-        composeRule.onNodeWithTag("settings-language-EN").performClick()
+        composeRule.onNodeWithText("English").performClick()
         // The picker persists EN and calls activity.recreate(); the recreated activity's context
         // is re-wrapped in English by attachBaseContext, so its lookups resolve English regardless
         // of the screen it lands on after the back-stack reset.

@@ -1,7 +1,6 @@
 package com.helix.app.proot
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -16,7 +15,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -29,44 +27,25 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * The stable availability gate of the `code.linux.run` tool (HXA-085, roadmap §12):
- *
- * - `READY`: the companion is installed AND enabled AND the user has ALREADY completed
- *   the zero-Job signature/protocol/ABI verification (the persisted anchor exists).
- *   A pre-alive process or a manually opened repair activity is NOT a condition
- *   (ADR-0007: no liveness-based admission).
- * - `NOT_INSTALLED` / `DISABLED_OR_FORCED_STOPPED` / `NOT_VERIFIED`: the stable refusal
- *   lines the UI distinguishes (未安装 / 被禁用或强制停止 / 未验证). "需更新" (the installed
- *   companion's lock no longer matches the persisted anchor) surfaces at execution time
- *   as `LOCK_MISMATCH` → the stable `NEEDS_UPDATE` failure; the passive Registry refresh
- *   never re-binds, so there is no silent background re-verification.
- *
- * The gate is evaluated PER EXECUTION by the executor (cheap PackageManager lookups +
- * one file read; NO bind). Registration is static per build flavor (developer only):
- * the tool is in the model tool table because it is registered, and the FIRST execution
- * after approval re-handshakes through the supervisor — the approval binds the exact
- * argv/script/arguments, never a live process.
- */
+/** Passive installation admission; actual execution still checks scope, permission and physical capacity. */
 enum class LinuxRuntimeGate {
     READY,
     NOT_INSTALLED,
     DISABLED_OR_FORCED_STOPPED,
-    NOT_VERIFIED,
+    NEEDS_MAINTENANCE,
 }
 
 /**
  * The `code.linux.run` built-in tool (roadmap HXA-085): runs an Agent-proposed Linux
- * command in the separately signed, OFFLINE PRoot Runtime (doc local-code-execution §6.5–6.7).
+ * command in the bundled private PRoot process.
  *
  * Contract:
- * - [ToolOperationClass.CODE_EXECUTION], base risk [RiskLevel.L2]: PER-CALL approval
- *   ("每次审批"); a generic L2 — no Trusted Workspace / batch / auto-run path can mint
- *   approval for it (ADR-0012: generic L2 stays bound to exact ToolCalls).
+ * - [ToolOperationClass.CODE_EXECUTION]: current session effect rules determine approval.
+ *   Required approval binds the exact call and never comes from model output.
  * - [ExecutionTargetType.LOCAL_PROOT]: the Policy Engine's `ISOLATED_RUNTIME_REQUIRES_ADVANCED`
- *   denial is the STANDARD-profile gate (ADR-0012); the framework's `lane:proot` serializes
- *   executions to single concurrency and CODE_EXECUTION is exclusive — two Linux calls
- *   never run in parallel and never overlap a file tool's effect window.
+ *   denial is the STANDARD-profile gate (ADR-0012). Independent jobs use bounded physical
+ *   capacity and may overlap terminal sessions or file tools. Shared output correctness
+ *   belongs to the caller, not a global runtime lane or implicit result lock.
  * - ADR-0049: trusted developer execution shares app data and network permissions.
  */
 object LinuxRunTool {
@@ -79,7 +58,7 @@ object LinuxRunTool {
      */
     internal const val MIN_JOB_DEADLINE_MS: Long = 1_000L
 
-    const val VERSION: Int = 2
+    const val VERSION: Int = 1
 
     /** Fixed execution budget; the model may lower (per call) but never raise it. */
     const val DEFAULT_DEADLINE_SECONDS: Long = 60
@@ -98,9 +77,9 @@ object LinuxRunTool {
 
     /**
      * The registered contract. Input: EXACTLY ONE of `argv` / `script`, optional
-     * `cwd` (a single directory name inside the job workspace), optional `environment`
-     * (screened), `files` (workspace references copied in as the input snapshot),
-     * optional `output` (a workspace reference the verified `result.txt` lands in),
+     * `workspace` (frozen resource reference), nested `cwd`, optional screened environment,
+     * `files` (in-place references or explicit snapshot inputs), and `artifacts` (in-place files).
+     * Explicit snapshot mode also supports `output` for verified `result.txt` import,
      * optional `timeoutSeconds` (≤ [DEFAULT_DEADLINE_SECONDS]).
      */
     fun descriptor(): ToolDescriptor =
@@ -108,18 +87,17 @@ object LinuxRunTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Run ONE trusted Linux command in a private developer process sharing Helix app permissions. " +
-                    "It can access the network and app-private data; PRoot is not a security sandbox. " +
-                    "`files` controls snapshot import, not OS access. `argv` runs a program; `script` runs an " +
-                    "explicit shell script in /bin/sh (shell syntax only when genuinely " +
-                    "needed). Output: verified stdout/stderr, the exit code, and the " +
-                    "imported result file when `output` is set. Requires the ADVANCED " +
-                    "profile and a previously verified PRoot Runtime; every call needs " +
-                    "user approval.",
+                "Run one trusted Linux command in a private developer process sharing Helix UID and network. " +
+                    "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
+                    "Default in_place edits the approved real workspace; cancellation does not undo writes. " +
+                    "Explicit snapshot copies inputs without source writeback. files never limits OS access. " +
+                    "Use argv for a program or script for /bin/sh syntax. Returns stdout/stderr and exit code. " +
+                    "In-place files stay at their paths; list artifacts for verified references. " +
+                    "Snapshot deliverables use output/. Requires ADVANCED and current session authorization. " +
+                    "For FFmpeg read /opt/helix-media/bin/README.md. Longer tasks use code.linux.job.start.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.CODE_EXECUTION,
-            baseRisk = RiskLevel.L2,
             timeout = TOOL_TIMEOUT_SECONDS.seconds,
             maxOutputBytes = 256L * 1024L,
             requiredCapabilities = emptySet(),
@@ -135,6 +113,42 @@ object LinuxRunTool {
             put(
                 "properties",
                 buildJsonObject {
+                    put(
+                        "workspace",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("description", "Approval-bound workspace; defaults to the current session directory.")
+                        },
+                    )
+                    put(
+                        "workspaceMode",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("enum", JsonArray(listOf(JsonPrimitive("in_place"), JsonPrimitive("snapshot"))))
+                            put("description", "Default in_place edits real files; snapshot copies listed inputs.")
+                        },
+                    )
+                    put(
+                        "artifacts",
+                        buildJsonObject {
+                            put("type", "array")
+                            put("maxItems", 64)
+                            put("items", buildJsonObject { put("type", "string") })
+                            put(
+                                "description",
+                                "Optional deliverable paths relative to workspace, not cwd. " +
+                                    "In-place files stay there; no output/ convention or copy is required.",
+                            )
+                        },
+                    )
+                    put(
+                        "toolBridge",
+                        buildJsonObject {
+                            put("type", "boolean")
+                            put("default", false)
+                            put("description", "Python/Node tools require user delegation. No retries.")
+                        },
+                    )
                     put(
                         "argv",
                         buildJsonObject {
@@ -174,8 +188,8 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional working directory inside the job workspace " +
-                                        "(a single directory name, e.g. \"src\").",
+                                    "Optional existing workspace-relative directory, e.g. src/main. " +
+                                        "No absolute paths or ../ escapes.",
                                 ),
                             )
                         },
@@ -206,9 +220,9 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Workspace references (scope:<scopeId>:<path>) copied " +
-                                        "into the job as a bounded input snapshot; the " +
-                                        "real Workspace is never mounted.",
+                                    "In-place: references must belong to the mounted workspace; no copying. " +
+                                        "Snapshot copies inputs, bounded to 64 MiB/file and 128 MiB total. " +
+                                        "First snapshot input retains its basename; later inputs append -2, -3, etc.",
                                 ),
                             )
                         },
@@ -220,7 +234,7 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional workspace reference (output/ region) where " +
+                                    "Snapshot-only workspace reference (output/ region) where " +
                                         "the verified result file `result.txt` is " +
                                         "imported after the job succeeds.",
                                 ),
@@ -283,6 +297,25 @@ object LinuxRunTool {
                             put("description", JsonPrimitive("Captured stderr (bounded)."))
                         },
                     )
+                    put("artifactDirectory", buildJsonObject { put("type", "string") })
+                    put("artifactCount", buildJsonObject { put("type", "integer") })
+                    put(
+                        "unavailableArtifacts",
+                        buildJsonObject {
+                            put("type", "array")
+                            put("items", buildJsonObject { put("type", "object") })
+                        },
+                    )
+                    put("artifactsTruncated", buildJsonObject { put("type", "boolean") })
+                    put("logTruncated", buildJsonObject { put("type", "boolean") })
+                    put("execution", buildJsonObject { put("type", "object") })
+                    put(
+                        "artifacts",
+                        buildJsonObject {
+                            put("type", "array")
+                            put("items", buildJsonObject { put("type", "object") })
+                        },
+                    )
                     put(
                         "outputImported",
                         buildJsonObject {
@@ -335,6 +368,15 @@ object LinuxRunTool {
         val outputReference: String?,
         /** The APPROVAL-BOUND absolute deadline (epoch ms) — the job's kill deadline. */
         val deadlineEpochMs: Long,
+        val workspaceReference: String? = null,
+        val snapshot: Boolean = false,
+        val artifactPaths: List<String> = emptyList(),
+        val resolvedWorkspacePath: String? = null,
+        val workspaceWitness: String? = null,
+        val toolBridge: com.helix.tools.framework.HostToolBridge? = null,
+        val scriptDirectory: String? = null,
+        val scriptSnapshotHash: String? = null,
+        val originalToolName: String = NAME,
     )
 
     /**
@@ -397,8 +439,10 @@ object LinuxRunTool {
                 }
 
                 argv != null -> {
-                    if (argv.isEmpty() || argv.any { it.isBlank() }) {
-                        return ParsedResult.ParseFailure("invalid arguments: `argv` entries must be non-blank")
+                    if (argv.isEmpty() || argv.first().isBlank() || argv.any { '\u0000' in it }) {
+                        return ParsedResult.ParseFailure(
+                            "invalid arguments: `argv` executable must be non-blank; no NUL",
+                        )
                     }
                     ProotJobCommand.Argv(argv)
                 }
@@ -416,10 +460,11 @@ object LinuxRunTool {
             }
         val cwd = (args["cwd"] as? JsonPrimitive)?.content.orEmpty()
         if (cwd.isNotEmpty()) {
-            if (cwd.length > 128 || cwd.any { it == '/' || it == '\\' } || cwd in setOf(".", "..") ||
-                !cwd.all { it.isLetterOrDigit() || it == '_' || it == '-' }
-            ) {
-                return ParsedResult.ParseFailure("invalid `cwd`: a single directory name is allowed")
+            try {
+                com.helix.runtime.proot.core.JobPath
+                    .validate(cwd)
+            } catch (_: com.helix.runtime.proot.core.JobArchiveException) {
+                return ParsedResult.ParseFailure("invalid `cwd`: a strict workspace-relative directory is required")
             }
         }
         val environment =
@@ -467,6 +512,11 @@ object LinuxRunTool {
                 inputReferences = inputReferences,
                 outputReference = (args["output"] as? JsonPrimitive)?.content,
                 deadlineEpochMs = deadlineEpochMs,
+                workspaceReference = (args["workspace"] as? JsonPrimitive)?.content,
+                snapshot = (args["workspaceMode"] as? JsonPrimitive)?.content == "snapshot",
+                artifactPaths = (args["artifacts"] as? JsonArray)?.map { (it as JsonPrimitive).content }.orEmpty(),
+                toolBridge = call.hostToolBridge,
+                originalToolName = call.toolName,
             ),
         )
     }
@@ -494,17 +544,17 @@ object LinuxRunTool {
     /** Registers both the contract and the implementation (developer flavor only). */
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         runner: LinuxExecutor,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(runner))
+
+        registry.register(d, executor(runner))
     }
 
     // ------------------------------------------------------------------ production seam
 
     /** Compatibility constructor; all job execution is owned by [LinuxJobExecution]. */
+    @Suppress("LongParameterList") // Pass the existing production ports and single shared ownership explicitly.
     class ProductionLinuxExecutor(
         client: ProotJobClient,
         gate: () -> LinuxRuntimeGate,
@@ -515,6 +565,8 @@ object LinuxRunTool {
         recheckBeforeSubmit: (ParsedLinuxCall) -> ToolExecutorResult?,
         beforeSubmit: (ParsedLinuxCall, ProotJobSpec) -> Unit,
         persistVerifiedResult: (ParsedLinuxCall, ProotJobRecord, File) -> Unit,
+        ownership: com.helix.tools.framework.ExecutionOwnership? = null,
+        registeredArtifacts: ((ParsedLinuxCall) -> JsonObject)? = null,
     ) : LinuxExecutor by LinuxJobExecution(
             client,
             gate,
@@ -525,6 +577,8 @@ object LinuxRunTool {
             recheckBeforeSubmit,
             beforeSubmit,
             persistVerifiedResult,
+            ownership,
+            registeredArtifacts,
         )
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")

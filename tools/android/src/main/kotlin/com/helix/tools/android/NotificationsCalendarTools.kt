@@ -2,7 +2,6 @@
 
 package com.helix.tools.android
 
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,7 +45,7 @@ internal fun notificationsCalendarToolsIntArg(
     key: String,
 ): Long? = (args[key] as? JsonPrimitive)?.content?.toLongOrNull()
 
-// The notifications.query entries-array item schema (a bounded package/title/text + post time).
+// The device.notifications_query entries-array item schema (a bounded package/title/text + post time).
 internal fun notificationsCalendarToolsNotificationEntrySchema(): JsonObject =
     objectSchema(
         properties =
@@ -60,15 +59,15 @@ internal fun notificationsCalendarToolsNotificationEntrySchema(): JsonObject =
     )
 
 // ===========================================================================
-// notifications.query — read an allowlist- and window-bounded notification snapshot
+// device.notifications_query — read an allowlist- and window-bounded notification snapshot
 // ===========================================================================
 
 // ===========================================================================
-// calendar.prepare_event — build + hold a structured draft (no write, no permission)
+// device.prepare_calendar_event — build + hold a structured draft (no write, no permission)
 // ===========================================================================
 
 // ===========================================================================
-// calendar.commit_event — the single write step (WRITE_CALENDAR-gated, L2, every call approved)
+// device.create_calendar_event — the single write step (WRITE_CALENDAR-gated, L2, every call approved)
 // ===========================================================================
 
 // ===========================================================================
@@ -76,19 +75,18 @@ internal fun notificationsCalendarToolsNotificationEntrySchema(): JsonObject =
 // ===========================================================================
 object NotificationsCalendarTools {
     /**
-     * Registers the three `notifications.*` / `calendar.*` contracts and implementations against the
+     * Registers the three `notifications.*` / `calendar.*` contracts and registry against the
      * shared [notifications] / [calendar] bridges. Called once from the app container (which owns the
      * production [NotificationsBridgeImpl] / [CalendarBridgeImpl]); tests build a [ToolRegistry] /
-     * [ToolImplementationRegistry] pair and fake bridges.
+     * [ToolRegistry] pair and fake bridges.
      */
     fun registerAll(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         notifications: NotificationsBridge,
         calendar: CalendarBridge,
     ) {
-        NotificationsQueryTool.register(registry, implementations, notifications)
-        CalendarPrepareEventTool.register(registry, implementations, calendar)
-        CalendarCommitEventTool.register(registry, implementations, calendar)
+        NotificationsQueryTool.register(registry, notifications)
+        CalendarPrepareEventTool.register(registry, calendar)
+        CalendarCommitEventTool.register(registry, calendar)
     }
 }

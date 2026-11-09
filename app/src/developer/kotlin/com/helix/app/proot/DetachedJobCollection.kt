@@ -30,6 +30,7 @@ internal class DetachedJobCollection(
     private val applyOutput: (DetachedJobBinding, ProotJobRecord, File?) -> Unit,
     private val settleBudget: (DetachedJobBinding, ProotJobRecord?) -> Unit,
 ) {
+    private val previewDirectory = File(context.cacheDir, "proot-collection-preview")
     private val bindings = ProotJobBindingStore(storage)
     private val observations = DetachedJobObservationStore(storage)
     private val jobs = DetachedJobClient(context)
@@ -72,12 +73,18 @@ internal class DetachedJobCollection(
             return failure("JOB_NOT_SETTLEABLE: the original execution is running.")
         }
         if (!hasReceipt(binding, record)) {
-            val archive = if (record.state == ProotJobState.SUCCEEDED) archive(binding, record) else null
+            val archive =
+                if (hasCapturedArchive(record)) {
+                    archive(binding, record)
+                } else {
+                    null
+                }
             if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
             // The host resolves the original output target and current authorization; no caller-selected replacement.
             applyOutput(binding, record, archive)
             recordReceipt(binding, record)
         }
+        val streams = streamSummary(store, binding, record, previewDirectory)
         // A prior output receipt never skips a failed or interrupted Goal settlement.
         settleBudget(binding, record)
         val receipt =
@@ -99,6 +106,8 @@ internal class DetachedJobCollection(
                 put("settlementPending", false)
                 put("acknowledged", receipt != null)
                 put("resultAvailable", record.state == ProotJobState.SUCCEEDED)
+                appendFields(this, streams)
+                appendFields(this, store.produced(binding.turnId, binding.toolCallId))
             },
         )
     }
@@ -176,3 +185,35 @@ internal class DetachedJobCollection(
 
     private fun failure(reason: String) = ToolExecutorResult.Failed(reason, sideEffectFree = true)
 }
+
+private fun appendFields(
+    builder: kotlinx.serialization.json.JsonObjectBuilder,
+    artifacts: kotlinx.serialization.json.JsonObject,
+) {
+    artifacts.forEach { (key, value) -> builder.put(key, value) }
+}
+
+private fun streamSummary(
+    store: ProotResultStore,
+    binding: DetachedJobBinding,
+    record: ProotJobRecord,
+    previewDirectory: File,
+) = buildJsonObject {
+    val preview =
+        if (record.outputManifestSha256 != null) {
+            store.readLocal(binding.turnId, binding.toolCallId)?.let {
+                ProotResultPreview.read(it, previewDirectory, DetachedJobTools.MAX_STREAM_CHARACTERS)
+            }
+        } else {
+            null
+        }
+    put("streamsAvailable", preview != null)
+    put("logTruncated", record.truncated)
+    preview?.let {
+        put("stdout", it.stdout)
+        put("stderr", it.stderr)
+        put("streamsTruncated", it.truncated)
+    }
+}
+
+private fun hasCapturedArchive(record: ProotJobRecord) = record.outputManifestSha256 != null && !record.evidenceExpired

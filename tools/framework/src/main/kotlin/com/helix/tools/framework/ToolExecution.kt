@@ -1,5 +1,6 @@
 package com.helix.tools.framework
 
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
@@ -8,27 +9,9 @@ import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
 /**
- * Cooperative cancellation for one dispatch (roadmap HXA-035 pipeline step "timeout/cancel").
- * The dispatcher checks the signal at stage boundaries and before starting execution; the
- * executor is expected to poll it while running and report [ToolExecutorResult.Cancelled].
- * Cancellation is cooperative by design: the framework never kills a mid-effect call and
- * never blindly replays one (doc 11).
- */
-interface CancelSignal {
-    fun isCancelled(): Boolean
-}
-
-/** The default signal: never cancelled. */
-data object NoCancellation : CancelSignal {
-    override fun isCancelled(): Boolean = false
-}
-
-/**
- * One registered tool IMPLEMENTATION, bound to the exact (name, version) contract. The
- * descriptor is the contract (registry); the executor is the code (this registry). The two
- * are registered separately on purpose: a contract without an implementation is legal
- * (e.g. a tool whose backend is not yet available) and the dispatcher fails it closed with
- * a stable error rather than executing anything.
+ * One registered tool implementation, atomically bound with its exact descriptor in ToolRegistry.
+ * Availability is distinct from installation; a missing or revoked binding fails before execution.
+ * Trusted Job observers enter through dispatchCompletion; this synchronous method never waits for them.
  */
 interface ToolExecutor {
     /**
@@ -57,6 +40,13 @@ data class ExecutableToolCall(
     /** Trusted local ownership context; never supplied by model arguments. */
     val sessionId: String? = null,
     val turnId: String? = null,
+    /** Exact user scope resolved by the Dispatcher, never a model argument. */
+    val authorizationScopeRef: String? = null,
+    /** Original trusted user mode. A generated script cannot replace Plan with Act. */
+    val agentMode: com.helix.core.model.AgentMode = com.helix.core.model.AgentMode.ACT,
+    val chatToolsEnabled: Boolean = false,
+    /** Ephemeral per-execution callback; never part of model arguments, canonical hashes or durable records. */
+    val hostToolBridge: HostToolBridge? = null,
 )
 
 /**
@@ -77,14 +67,15 @@ sealed interface ToolExecutorResult {
     data class Completed(
         val output: JsonElement,
         val auditDetail: JsonObject? = null,
+        val visualArtifact: com.helix.core.model.VisualArtifact? = null,
     ) : ToolExecutorResult
 
     /**
      * A terminal tool failure with a stable, model-visible message.
      *
      * [sideEffectFree] is the platform executor's CONFIRMED report that this attempt
-     * produced no side effect (doc 11 section 3.3: 只允许确认零副作用、相同 envelope、
-     * 同/更强隔离的有界技术重试). Examples of true positives: the companion Runtime's
+     * produced no side effect. It reports execution truth to the model/recovery path;
+     * Dispatcher never uses the flag to replay the business action. Examples: the companion Runtime's
      * Binder died before the Job was accepted, a connection failed before the request was
      * sent. When in doubt this MUST stay false — an unconfirmed failure is terminal and
      * the next run of the same action is a NEW ToolCall with a new approval.
@@ -109,83 +100,34 @@ sealed interface ToolExecutorResult {
     /** The deadline was reached (or the implementation chose to stop at it). */
     data object TimedOut : ToolExecutorResult
 
+    /** Executor-confirmed effect truth for a deadline terminal. Generic watchdog timeouts use [TimedOut]. */
+    data class TimedOutWithEffectTruth(
+        val detail: String,
+        val sideEffectFree: Boolean,
+        val requiresReview: Boolean,
+        val auditDetail: JsonObject? = null,
+    ) : ToolExecutorResult {
+        init {
+            require(!sideEffectFree || !requiresReview) {
+                "a confirmed side-effect-free timeout cannot require side-effect review"
+            }
+        }
+    }
+
     /** The cancel signal fired while running; side-effect state is unknown to the framework. */
     data object Cancelled : ToolExecutorResult
-}
 
-/**
- * The in-process registry of tool IMPLEMENTATIONS (roadmap HXA-035). Mirrors
- * [ToolRegistry]'s identity rules: an implementation is bound to the exact (name, version)
- * contract; registering a second implementation for the same pair FAILS (a silent
- * replacement would execute different code under an approved binding).
- */
-class ToolImplementationRegistry {
-    private val lock = Any()
-    private val byNameVersion: MutableMap<Pair<ToolName, ToolVersion>, ToolExecutor> = LinkedHashMap()
-
-    /** Registers [executor] for the exact (name, version) of [descriptor]; duplicate fails. */
-    fun register(
-        descriptor: ToolDescriptor,
-        executor: ToolExecutor,
-    ): ToolExecutor =
-        synchronized(lock) {
-            val key = descriptor.name to descriptor.version
-            require(byNameVersion[key] == null) {
-                "duplicate tool implementation: ${descriptor.name.value} v${descriptor.version.value}"
-            }
-            byNameVersion[key] = executor
-            executor
-        }
-
-    /** Replaces implementations for the exact descriptor set of one MCP server snapshot. */
-    fun replaceMcpServer(
-        serverId: String,
-        entries: List<Pair<ToolDescriptor, ToolExecutor>>,
-    ) {
-        synchronized(lock) {
-            require(
-                entries.all { (descriptor, _) ->
-                    (descriptor.origin as? ToolOrigin.McpOrigin)?.serverId == serverId
-                },
-            ) { "replacement implementations must all belong to MCP server $serverId" }
-            val keys = entries.map { (descriptor, _) -> descriptor.name to descriptor.version }
-            require(keys.toSet().size == keys.size) { "duplicate MCP implementation in replacement snapshot" }
-            byNameVersion.keys.removeAll { (name, _) -> name.value.startsWith("mcp.$serverId.") }
-            entries.forEach { (descriptor, executor) ->
-                byNameVersion[descriptor.name to descriptor.version] = executor
+    /** Executor-confirmed effect truth for a cancellation that happened after execution started. */
+    data class CancelledWithEffectTruth(
+        val detail: String,
+        val sideEffectFree: Boolean,
+        val requiresReview: Boolean,
+        val auditDetail: JsonObject? = null,
+    ) : ToolExecutorResult {
+        init {
+            require(!sideEffectFree || !requiresReview) {
+                "a confirmed side-effect-free cancellation cannot require side-effect review"
             }
         }
-    }
-
-    /** Replaces implementations for the exact enabled Skill snapshot of one A2A Agent. */
-    fun replaceA2aAgent(
-        agentId: String,
-        entries: List<Pair<ToolDescriptor, ToolExecutor>>,
-    ) {
-        synchronized(lock) {
-            require(
-                entries.all { (descriptor, _) ->
-                    (descriptor.origin as? ToolOrigin.A2aOrigin)?.agentId == agentId
-                },
-            ) {
-                "replacement implementations must all belong to A2A Agent $agentId"
-            }
-            val keys = entries.map { (descriptor, _) -> descriptor.name to descriptor.version }
-            require(keys.toSet().size == keys.size) { "duplicate A2A implementation in replacement snapshot" }
-            byNameVersion.keys.removeAll { (name, _) -> name.value.startsWith("a2a.$agentId.") }
-            entries.forEach { (descriptor, executor) ->
-                byNameVersion[descriptor.name to descriptor.version] = executor
-            }
-        }
-    }
-
-    /** The implementation for the exact (name, version) contract; fails when absent. */
-    fun resolve(
-        name: ToolName,
-        version: ToolVersion,
-    ): ToolExecutor {
-        val executor = synchronized(lock) { byNameVersion[name to version] }
-        requireNotNull(executor) { "no implementation for ${name.value} v${version.value}" }
-        return executor
     }
 }

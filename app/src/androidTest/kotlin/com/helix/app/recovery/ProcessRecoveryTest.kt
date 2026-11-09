@@ -3,25 +3,14 @@ package com.helix.app.recovery
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.helix.app.infrastructure.agent.createRoomTurnEngine
 import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.PendingToolCall
 import com.helix.core.agent.RecoveryCoordinator
-import com.helix.core.agent.ToolOutcome
-import com.helix.core.agent.TurnEffect
-import com.helix.core.agent.TurnEvent
-import com.helix.core.agent.TurnReducer
 import com.helix.core.model.Clock
-import com.helix.core.model.CorrelationId
-import com.helix.core.model.ErrorCode
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.GoalState
-import com.helix.core.model.SessionId
-import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
+import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.mapping.StoredGoal
 import org.junit.After
@@ -35,7 +24,6 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.UUID
-import com.helix.core.agent.TurnState as RuntimeTurnState
 import com.helix.core.model.TurnState as Phase
 
 /**
@@ -82,11 +70,15 @@ class ProcessRecoveryTest {
 
         // A fresh process opens the same file and recovers.
         val storage = isolatedStorage(context, "death-1")
-        val report = RecoveryCoordinatorApp(storage, FixedClock(2_000L)).recover()
+        val report = engine(storage, FixedClock(2_000L)).recoverOnStartup()
 
         // --- the report: exactly the leftover work, nothing else
-        assertEquals(mapOf("turn-1" to "call-1", "turn-2" to null), report.interruptedTurns)
-        assertEquals(mapOf("turn-1" to listOf("call-1", "call-2")), report.parkedToolCalls)
+        assertEquals(mapOf("turn-1" to listOf("call-1"), "turn-2" to emptyList()), report.interruptedTurns)
+        assertEquals(
+            mapOf("turn-1" to listOf("call-2"), "turn-2" to listOf("call-3")),
+            report.cancelledToolCalls,
+        )
+        assertEquals(mapOf("turn-1" to listOf("call-1")), report.parkedToolCalls)
         assertEquals(listOf("goal-1"), report.parkedGoals)
         assertEquals(listOf("run-1"), report.closedRuns)
 
@@ -96,12 +88,16 @@ class ProcessRecoveryTest {
         assertRecoveryAuditEvents(storage)
 
         // --- idempotent: the next start finds nothing left to recover and writes nothing.
-        val again = RecoveryCoordinatorApp(storage, FixedClock(2_000L)).recover()
+        val auditBefore = storage.auditEvents.recent(1000)
+        val again = engine(storage, FixedClock(2_000L)).recoverOnStartup()
         assertTrue(again.interruptedTurns.isEmpty())
+        assertTrue(again.cancelledToolCalls.isEmpty())
         assertTrue(again.parkedToolCalls.isEmpty())
         assertTrue(again.parkedGoals.isEmpty())
         assertTrue(again.closedRuns.isEmpty())
-        assertEquals(2, storage.auditEvents.listByCorrelation("session-1").size)
+        assertToolCallsParkedCorrectly(storage)
+        assertEquals(auditBefore, storage.auditEvents.recent(1000))
+        assertEquals(3, storage.auditEvents.listByCorrelation("session-1").size)
         assertEquals(2, storage.auditEvents.listByCorrelation("corr-goal-1").size)
     }
 
@@ -121,7 +117,7 @@ class ProcessRecoveryTest {
         // While the goal is still RUNNING, a wake (e.g. a queued notification) is dropped.
         assertFalse(RecoveryCoordinator.wakeAllowed(GoalState.RUNNING))
 
-        val report = RecoveryCoordinatorApp(storage, FixedClock(2_000L)).recover()
+        val report = engine(storage, FixedClock(2_000L)).recoverOnStartup()
         assertEquals(listOf("goal-1"), report.parkedGoals)
         assertEquals(listOf("run-1"), report.closedRuns)
 
@@ -160,8 +156,8 @@ class ProcessRecoveryTest {
         }
 
         val storage = isolatedStorage(context, "rewind-1")
-        val report = RecoveryCoordinatorApp(storage, FixedClock(500L)).recover()
-        assertEquals(mapOf("turn-1" to "call-1"), report.interruptedTurns)
+        val report = engine(storage, FixedClock(500L)).recoverOnStartup()
+        assertEquals(mapOf("turn-1" to listOf("call-1")), report.interruptedTurns)
         assertEquals(listOf("goal-1"), report.parkedGoals)
         assertEquals(listOf("run-1"), report.closedRuns)
 
@@ -183,7 +179,7 @@ class ProcessRecoveryTest {
         val dying = isolatedStorage(context, "death-3")
         try {
             dying.sessions.create("session-1", "Waiting approval", null, null, 1_000L)
-            dying.advanceTurnTo("turn-1", "session-1", 1_100L, Phase.WAITING_APPROVAL, 1)
+            dying.advanceTurnTo("turn-1", "session-1", 1_100L, Phase.RUNNING_TOOL, 1)
             dying.seedCall(
                 "tc-1",
                 "turn-1",
@@ -197,50 +193,18 @@ class ProcessRecoveryTest {
         }
 
         val storage = isolatedStorage(context, "death-3")
-        val report = RecoveryCoordinatorApp(storage, FixedClock(2_000L)).recover()
-        assertEquals(mapOf("turn-1" to null), report.interruptedTurns)
+        val report = engine(storage, FixedClock(2_000L)).recoverOnStartup()
+        assertEquals(mapOf("turn-1" to emptyList<String>()), report.interruptedTurns)
         assertTrue(report.parkedToolCalls.isEmpty())
-        // The call never executed, so it is not uncertain and keeps its durable state.
+        // Approval was never granted/executed, so recovery deterministically cancels it before execution.
         assertEquals(
-            ToolCallState.AWAITING_APPROVAL.name,
+            ToolCallState.CANCELLED.name,
             storage.toolCalls.byTurnAndCallId("turn-1", "call-3")?.state,
         )
+        assertEquals("CANCELLED", storage.toolResults.byToolCall("tc-1")?.status)
 
-        // The runtime state reconstructed from the persisted facts is immediately resumable:
-        // no side-effect review is needed when nothing was in flight.
-        val recovered =
-            RuntimeTurnState(
-                sessionId = SessionId("session-1"),
-                turnId = TurnId("turn-1"),
-                correlationId = CorrelationId("corr-turn-1"),
-                phase = Phase.INTERRUPTED,
-                budgets = TurnBudgets(8, 4, 12_000L, 2_000L, 14_000L),
-                pendingCalls =
-                    listOf(
-                        PendingToolCall(
-                            ToolCallId("call-3"),
-                            ToolName("write"),
-                            ToolVersion(1),
-                            true,
-                            null,
-                            ToolCallState.AWAITING_APPROVAL,
-                        ),
-                    ),
-            )
-        assertTrue(RecoveryCoordinator.canResumeTurn(recovered.phase, hasUncertainToolCall = false))
-        val resumed = TurnReducer.reduce(recovered, TurnEvent.Lifecycle.TurnResumed)
-        assertFalse(resumed.ignored)
-        assertEquals(Phase.BUILDING_CONTEXT, resumed.state.phase)
-        // The unexecuted call is recorded as failed-interrupted (the provider conversation
-        // still receives a result for it) — it is never re-executed: the only effect is
-        // context building, no tool or model work.
-        assertEquals(1, resumed.state.recordedOutcomes.size)
-        val failed =
-            resumed.state.recordedOutcomes
-                .single()
-                .outcome as ToolOutcome.Failed
-        assertEquals(ErrorCode.INTERRUPTED, failed.error.code)
-        assertEquals(listOf<TurnEffect>(TurnEffect.BuildContext), resumed.effects)
+        // INTERRUPTED is execution-terminal. Continuation must create a successor Turn.
+        assertEquals(TurnState.INTERRUPTED.name, storage.turns.resolve("turn-1").state)
     }
 
     // ------------------------------------------------------------------ helpers
@@ -260,20 +224,24 @@ class ProcessRecoveryTest {
     }
 
     private fun assertToolCallsParkedCorrectly(storage: HelixStorage) {
-        // In-flight calls parked; the awaiting-approval call never executed and is untouched;
-        // the completed call is untouched. Nothing was re-executed.
+        // Only execution-started work is parked. PENDING and AWAITING_APPROVAL both sit before
+        // the execution-start boundary (HXA-220), so both are cancelled with a deterministic
+        // result; completed calls keep their durable facts.
         assertEquals(
             ToolCallState.INTERRUPTED.name,
             storage.toolCalls.byTurnAndCallId("turn-1", "call-1")?.state,
         )
+        assertNull(storage.toolResults.byToolCall("tc-1"))
         assertEquals(
-            ToolCallState.INTERRUPTED.name,
+            ToolCallState.CANCELLED.name,
             storage.toolCalls.byTurnAndCallId("turn-1", "call-2")?.state,
         )
+        assertEquals("CANCELLED", storage.toolResults.byToolCall("tc-2")?.status)
         assertEquals(
-            ToolCallState.AWAITING_APPROVAL.name,
+            ToolCallState.CANCELLED.name,
             storage.toolCalls.byTurnAndCallId("turn-2", "call-3")?.state,
         )
+        assertEquals("CANCELLED", storage.toolResults.byToolCall("tc-3")?.status)
         assertEquals(
             ToolCallState.COMPLETED.name,
             storage.toolCalls.byTurnAndCallId("turn-3", "call-4")?.state,
@@ -303,21 +271,20 @@ class ProcessRecoveryTest {
     private fun assertRecoveryAuditEvents(storage: HelixStorage) {
         // Every state change has its event in the same committed state (doc 9.2).
         val s1Audit = storage.auditEvents.listByCorrelation("session-1")
-        assertEquals(2, s1Audit.size)
+        assertEquals(3, s1Audit.size)
         val turnEvent = s1Audit.single { it.type == "recovery.turn_interrupted" }
         assertTrue(turnEvent.redactedPayload.contains("\"turn\":\"turn-1\""))
-        assertTrue(turnEvent.redactedPayload.contains("\"uncertainToolCall\":\"call-1\""))
+        assertTrue(turnEvent.redactedPayload.contains("\"uncertainToolCalls\":[\"call-1\"]"))
+        val cancelledEvent = s1Audit.single { it.type == "recovery.tool_calls_cancelled_before_start" }
+        assertTrue(cancelledEvent.redactedPayload.contains("\"call-2\""))
         val parkedEvent = s1Audit.single { it.type == "recovery.tool_calls_parked" }
         assertTrue(parkedEvent.redactedPayload.contains("\"call-1\""))
-        assertTrue(parkedEvent.redactedPayload.contains("\"call-2\""))
-        assertEquals(1, storage.auditEvents.listByCorrelation("session-2").size)
-        assertTrue(
-            storage.auditEvents
-                .listByCorrelation("session-2")
-                .single()
-                .redactedPayload
-                .contains("\"uncertainToolCall\":null"),
-        )
+        val s2Audit = storage.auditEvents.listByCorrelation("session-2")
+        assertEquals(2, s2Audit.size)
+        val turn2Event = s2Audit.single { it.type == "recovery.turn_interrupted" }
+        assertTrue(turn2Event.redactedPayload.contains("\"uncertainToolCalls\":[]"))
+        val cancelled2Event = s2Audit.single { it.type == "recovery.tool_calls_cancelled_before_start" }
+        assertTrue(cancelled2Event.redactedPayload.contains("\"call-3\""))
         val g1Audit = storage.auditEvents.listByCorrelation("corr-goal-1")
         assertEquals(2, g1Audit.size)
         assertTrue(g1Audit.any { it.type == "recovery.goal_parked" })
@@ -335,11 +302,17 @@ class ProcessRecoveryTest {
         storage.seedCall("tc-1", "turn-1", "call-1", "bash", """{"cmd":"sleep 5"}""", ToolCallState.RUNNING)
         storage.seedCall("tc-2", "turn-1", "call-2", "write", """{"path":"/tmp/a"}""", ToolCallState.PENDING)
 
-        storage.advanceTurnTo("turn-2", "session-2", 1_100L, Phase.WAITING_APPROVAL, 1)
+        storage.advanceTurnTo("turn-2", "session-2", 1_100L, Phase.RUNNING_TOOL, 1)
         storage.seedCall("tc-3", "turn-2", "call-3", "write", """{"path":"/tmp/b"}""", ToolCallState.AWAITING_APPROVAL)
 
         storage.advanceTurnTo("turn-3", "session-3", 1_200L, Phase.COMPLETED, 3, 1_500L)
         storage.seedCall("tc-4", "turn-3", "call-4", "read", """{"path":"/tmp/c"}""", ToolCallState.COMPLETED)
+        // A terminal turn's COMPLETED call only counts as settled once it carries a VERIFIED
+        // result; without one `unsettledUnderTerminalTurns` (correctly) re-opens it as
+        // NEEDS_REVIEW. Seed the fully settled shape so this fixture isolates recovery of the
+        // still-active turns.
+        storage.toolResults.append("result-4", "tc-4", "SUCCEEDED", "read-ok", null)
+        storage.toolResults.markVerified(storage.toolResults.resolve("result-4"))
 
         storage.goals.save(goal("goal-1", GoalState.RUNNING.name, nextCheckpoint = 9_999L, currentWakeMillis = 1_300L))
         storage.goalRuns.open("run-1", "goal-1", GoalWakeReason.USER_OPEN.name, 1_300L)
@@ -370,7 +343,7 @@ class ProcessRecoveryTest {
         dying.close()
 
         val recovered = isolatedStorage(context, "usage-checkpoint")
-        RecoveryCoordinatorApp(recovered, FixedClock(7_000L)).recover()
+        engine(recovered, FixedClock(7_000L)).recoverOnStartup()
         val goal = recovered.goals.resolve("goal-usage")
         assertEquals(1, goal.modelCalls)
         assertEquals(1, goal.toolCalls)
@@ -386,12 +359,12 @@ class ProcessRecoveryTest {
     }
 
     @Test
-    fun budgetBoundaryParksAtomicallyWithTheUsageAudit() {
+    fun usageCheckpointDoesNotReintroduceRemovedResourceLimits() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val storage = isolatedStorage(context, "usage-budget")
         storage.goals.save(
             goal("goal-budget", GoalState.RUNNING.name).copy(
-                budgets = goal("unused", GoalState.RUNNING.name).budgets.copy(maxModelCalls = 1),
+                budgets = goal("unused", GoalState.RUNNING.name).budgets.copy(maxGoalRounds = 1),
             ),
         )
         storage.goalRuns.open("run-budget", "goal-budget", GoalWakeReason.USER_OPEN.name, 1_000L)
@@ -403,23 +376,27 @@ class ProcessRecoveryTest {
             1_100L,
         )
         val goal = storage.goals.resolve("goal-budget")
-        assertEquals(GoalState.BLOCKED.name, goal.state)
-        assertEquals("BUDGET_EXHAUSTED(maxModelCalls)", goal.finishReason)
+        // ADR-GOAL-001 (2026-10-07): resource totals are accounting; Goal rounds limit continuation.
+        assertEquals(GoalState.RUNNING.name, goal.state)
+        assertNull(goal.finishReason)
         val run = storage.goalRuns.resolve("run-budget")
         assertEquals(1, run.modelCalls)
-        assertEquals("BUDGET_EXHAUSTED(maxModelCalls)", run.outcome)
-        assertEquals(1_100L, run.endedAt)
-        assertTrue(storage.goalRuns.listOpenByGoal(goal.id).isEmpty())
+        assertEquals(10L, run.tokens)
+        assertEquals(100L, run.wakeDurationMillis)
+        assertNull(run.outcome)
+        assertNull(run.endedAt)
+        assertEquals(listOf(run), storage.goalRuns.listOpenByGoal(goal.id))
         val audit = storage.auditEvents.listByCorrelation(goal.correlationId).single()
-        assertTrue(audit.redactedPayload.contains("\"exhausted\":\"maxModelCalls\""))
+        assertTrue(audit.redactedPayload.contains("\"exhausted\":null"))
+        assertTrue(audit.redactedPayload.contains("\"modelCalls\":1"))
     }
 
     @Test
-    fun exhaustedRunSurvivesReopenWithoutRecoveryRewritingItsOutcome() {
+    fun usageBeyondRemovedLimitSurvivesReopenAndRecoveryOnlyClosesOnce() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val storage = isolatedStorage(context, "exhausted-reopen")
         val seeded = goal("exhausted", GoalState.RUNNING.name)
-        storage.goals.save(seeded.copy(budgets = seeded.budgets.copy(maxModelCalls = 1)))
+        storage.goals.save(seeded.copy(budgets = seeded.budgets.copy(maxGoalRounds = 1)))
         storage.goalRuns.open("exhausted-run", seeded.id, GoalWakeReason.USER_OPEN.name, 1_000L)
         GoalDurableUsageLedger(storage).checkpoint(
             seeded.id,
@@ -431,28 +408,33 @@ class ProcessRecoveryTest {
         storage.close()
         val reopened = isolatedStorage(context, "exhausted-reopen")
         val before = reopened.goalRuns.resolve("exhausted-run")
+        assertNull(before.outcome)
+        val first = engine(reopened, FixedClock(999_999L)).recoverOnStartup()
+        assertEquals(listOf("exhausted-run"), first.closedRuns)
+        val recovered = reopened.goalRuns.resolve("exhausted-run")
         val auditCount = reopened.auditEvents.listByCorrelation(seeded.correlationId).size
         repeat(2) {
-            val report = RecoveryCoordinatorApp(reopened, FixedClock(999_999L)).recover()
+            val report = engine(reopened, FixedClock(999_999L)).recoverOnStartup()
             assertTrue(report.closedRuns.isEmpty())
             assertTrue(report.parkedGoals.isEmpty())
         }
-        assertEquals(before, reopened.goalRuns.resolve("exhausted-run"))
-        assertEquals("BUDGET_EXHAUSTED(maxModelCalls)", before.outcome)
-        assertEquals(1_000L, before.endedAt)
-        assertEquals(100L, before.wakeDurationMillis)
-        assertEquals(7L, before.tokens)
+        assertEquals(recovered, reopened.goalRuns.resolve("exhausted-run"))
+        assertEquals("INTERRUPTED", recovered.outcome)
+        assertEquals(999_999L, recovered.endedAt)
+        assertEquals(100L, recovered.wakeDurationMillis)
+        assertEquals(7L, recovered.tokens)
+        assertEquals(before.modelCalls, recovered.modelCalls)
         assertEquals(auditCount, reopened.auditEvents.listByCorrelation(seeded.correlationId).size)
-        assertEquals(GoalState.BLOCKED.name, reopened.goals.resolve(seeded.id).state)
+        assertEquals(GoalState.PAUSED.name, reopened.goals.resolve(seeded.id).state)
     }
 
     @Test
-    fun simultaneousDurationLimitsUseAdrWakeBeforeLifetimeOrder() {
+    fun removedDurationLimitsDoNotStopGoalButUsageIsPersisted() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val storage = isolatedStorage(context, "duration-priority")
         val seeded = goal("duration", GoalState.RUNNING.name)
         storage.goals.save(
-            seeded.copy(budgets = seeded.budgets.copy(maxDurationMillis = 100, maxWakeDurationMillis = 100)),
+            seeded.copy(budgets = seeded.budgets.copy(maxGoalRounds = 1)),
         )
         storage.goalRuns.open("duration-run", seeded.id, GoalWakeReason.USER_OPEN.name, 1_000L)
         GoalDurableUsageLedger(storage).checkpoint(
@@ -462,9 +444,11 @@ class ProcessRecoveryTest {
             GoalDurableUsageLedger.Delta(durationMillis = 100),
             1_100L,
         )
-        assertEquals("BUDGET_EXHAUSTED(maxWakeDurationMillis)", storage.goalRuns.resolve("duration-run").outcome)
-        assertEquals("BUDGET_EXHAUSTED(maxWakeDurationMillis)", storage.goals.resolve(seeded.id).finishReason)
+        assertNull(storage.goalRuns.resolve("duration-run").outcome)
+        assertNull(storage.goals.resolve(seeded.id).finishReason)
+        assertEquals(GoalState.RUNNING.name, storage.goals.resolve(seeded.id).state)
         assertEquals(100L, storage.goals.resolve(seeded.id).runTimeMillis)
+        assertEquals(100L, storage.goalRuns.resolve("duration-run").wakeDurationMillis)
     }
 
     @Test
@@ -511,10 +495,6 @@ class ProcessRecoveryTest {
                     listOf(Phase.BUILDING_CONTEXT, Phase.WAITING_MODEL, Phase.RECEIVING_MODEL, Phase.RUNNING_TOOL)
                 }
 
-                Phase.WAITING_APPROVAL -> {
-                    listOf(Phase.BUILDING_CONTEXT, Phase.WAITING_MODEL, Phase.RECEIVING_MODEL, Phase.WAITING_APPROVAL)
-                }
-
                 Phase.COMPLETED -> {
                     listOf(Phase.BUILDING_CONTEXT, Phase.WAITING_MODEL, Phase.RECEIVING_MODEL, Phase.COMPLETED)
                 }
@@ -540,14 +520,7 @@ class ProcessRecoveryTest {
         objective = "Persisted goal $id",
         criteria = emptyList(),
         budgets =
-            GoalBudgets(
-                maxModelCalls = 10,
-                maxToolCalls = 20,
-                maxTotalTokens = 100_000L,
-                maxDurationMillis = 3_600_000L,
-                maxWakeDurationMillis = 600_000L,
-                maxRetries = 2,
-            ),
+            GoalBudgets(maxGoalRounds = 256),
         state = state,
         planId = null,
         planHash = null,
@@ -559,7 +532,6 @@ class ProcessRecoveryTest {
         totalTokens = 0L,
         runTimeMillis = 0L,
         currentWakeMillis = currentWakeMillis,
-        retries = 0,
         lastWakeReason = GoalWakeReason.USER_OPEN.name,
         error = null,
         finishReason = null,
@@ -575,6 +547,15 @@ class ProcessRecoveryTest {
     ) {
         toolCalls.append(id, turnId, callId, name, "1", argsJson, state.name)
     }
+
+    private fun engine(
+        storage: HelixStorage,
+        clock: Clock,
+    ) = createRoomTurnEngine(
+        storage,
+        clock,
+        { UUID.randomUUID().toString() },
+    )
 
     private fun isolatedStorage(
         context: Context,

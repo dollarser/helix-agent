@@ -11,10 +11,11 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.MainActivity
-import com.helix.app.runcontrol.RunControlConfig
-import com.helix.app.runcontrol.TurnBudgetBounds
+import com.helix.core.agent.RunControlConfig
+import com.helix.core.agent.TurnBudgetBounds
 import com.helix.core.model.AgentMode
 import com.helix.core.model.TurnBudgets
+import com.helix.feature.conversation.presentation.ModeControlSection
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,27 +33,30 @@ class RunControlModeUiDeviceTest {
                 ModeControlSection(
                     config = config,
                     turnActive = false,
-                    intents =
-                        ConversationIntents(
-                            onBack = {},
-                            onSend = {},
-                            onStop = {},
-                            onDismissBlocked = {},
-                            onApproveApproval = {},
-                            onDenyApproval = {},
-                            onStageAttachment = {},
-                            onRemoveAttachment = {},
-                            onBindProvider = {},
-                            onSetMode = { config = config.copy(mode = it) },
-                            onSetChatTools = { config = config.copy(chatToolsEnabled = it) },
-                        ),
+                    onChatTools = { config = config.copy(chatToolsEnabled = it) },
                 )
             }
         }
 
         composeRule.onNodeWithTag("chat-mode-explanation").assertIsDisplayed()
         composeRule.onNodeWithTag("chat-tools-toggle").assertIsDisplayed()
-        composeRule.onNodeWithTag("chat-budget-summary").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat-budget-summary").assertDoesNotExist()
+        composeRule.onNodeWithTag("chat-tools-toggle").performClick()
+        check(config.chatToolsEnabled)
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class RunControlSaveFailureUiDeviceTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    @Test fun failedWriteShowsAnErrorWithoutClaimingSaved() {
+        composeRule.setContent {
+            MaterialTheme { RunControlOutputEditor(2048) { error("synthetic disk failure") } }
+        }
+        composeRule.onNodeWithTag("budget-save").performClick()
+        composeRule.onNodeWithTag("budget-save-failed").assertIsDisplayed()
+        composeRule.onNodeWithTag("budget-saved").assertDoesNotExist()
     }
 }
 
@@ -62,47 +66,45 @@ class RunControlSettingsUiDeviceTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun recommendedValuesDiscardUnsavedEditsAndRestoreAutomaticInput() {
+    fun resourceBudgetsAreAbsentAndOutputRequiresExplicitSave() {
         composeRule.resetDeterministicUiState()
-        composeRule.navigateTo("settings")
-        replace("budget-total", "20000")
-        composeRule.onNodeWithTag("budget-recommended").performScrollTo().performClick()
+        composeRule.navigateTo("settings/defaults")
+        composeRule.onNodeWithTag("budget-total").assertDoesNotExist()
+        composeRule.onNodeWithTag("budget-calls").assertDoesNotExist()
+        composeRule.onNodeWithTag("budget-steps").assertDoesNotExist()
+        val before =
+            composeRule
+                .container()
+                .runControlStore.current.budgets
+        replace("budget-output", "2000")
+        check(
+            composeRule
+                .container()
+                .runControlStore.current.budgets == before,
+        )
         composeRule.onNodeWithTag("budget-save").performScrollTo().performClick()
         composeRule.waitForIdle()
         check(
             composeRule
                 .container()
-                .runControlStore.current.budgets == TurnBudgetBounds.DEFAULT,
+                .runControlStore.current.budgets.maxOutputTokens == 2000L,
         )
-        composeRule.onNodeWithTag("budget-advanced").performScrollTo().performClick()
-        composeRule.onNodeWithTag("budget-input").assertDoesNotExist()
-        composeRule.onNodeWithTag("budget-saved").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun boundedBudgetsPersistAcrossActivityRecreation() {
+    fun outputPersistsAcrossActivityRecreation() {
         composeRule.resetDeterministicUiState()
-        composeRule.navigateTo("settings")
-        composeRule.onNodeWithTag("settings-turn-budgets").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("budget-steps").assertDoesNotExist()
-        composeRule.onNodeWithTag("budget-advanced").performScrollTo().performClick()
-        composeRule.onNodeWithTag("budget-auto-input").performScrollTo().performClick()
-        replace("budget-steps", "7")
-        replace("budget-calls", "6")
-        replace("budget-input", "12000")
+        composeRule.navigateTo("settings/defaults")
         replace("budget-output", "2000")
-        replace("budget-total", "14000")
         composeRule.onNodeWithTag("budget-save").performScrollTo().performClick()
         composeRule.waitForIdle()
-
         composeRule.runOnUiThread { composeRule.activity.recreate() }
         composeRule.waitForIdle()
-        composeRule.navigateTo("settings")
-        val expected = TurnBudgets(7, 6, 12_000, 2_000, 14_000)
+        composeRule.navigateTo("settings/defaults")
         check(
             composeRule
                 .container()
-                .runControlStore.current.budgets == expected,
+                .runControlStore.current.budgets.maxOutputTokens == 2000L,
         )
     }
 

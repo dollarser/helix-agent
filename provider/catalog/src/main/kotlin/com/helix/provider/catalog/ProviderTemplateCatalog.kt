@@ -6,7 +6,7 @@ import com.helix.core.model.ProviderProtocol
 /**
  * The built-in provider template catalog (roadmap HXA-026, provider doc section 2.2/2.3).
  *
- * 15 templates: the P0 set (OpenAI, Anthropic, Generic OpenAI-compatible, Ollama, SGLang)
+ * Templates: the P0 set (OpenAI, Anthropic, Generic OpenAI-compatible, Ollama, SGLang)
  * plus the P1 set (DeepSeek, DashScope/Qwen, OpenRouter, Moonshot/Kimi, Zhipu/GLM,
  * MiniMax, xAI, Groq, vLLM, LM Studio).
  *
@@ -75,9 +75,7 @@ public object ProviderTemplateCatalog {
         )
 
     /**
-     * Ollama (doc 2.3: default `http://127.0.0.1:11434/v1`). LAN cleartext HTTP must be
-     * enabled per explicit host and shows the risk (doc 2.5) — that gate is app-side
-     * (HXA-027/028), recorded here as guidance.
+     * Ollama defaults to this device. User-selected HTTP has a non-blocking warning.
      */
     public val ollama: ProviderTemplate =
         ProviderTemplate(
@@ -90,8 +88,8 @@ public object ProviderTemplateCatalog {
             credentialRequired = false,
             notes =
                 listOf(
-                    "Default is loopback. LAN cleartext HTTP requires an explicit per-host authorization and a " +
-                        "risk display (provider doc 2.5).",
+                    "Default is loopback. For another LAN device, enter its address. Cleartext HTTP is unencrypted; " +
+                        "Helix warns without blocking the connection.",
                 ),
         )
 
@@ -252,8 +250,7 @@ public object ProviderTemplateCatalog {
         )
 
     /**
-     * LM Studio local server (default port 1234, path /v1). Like Ollama, LAN usage needs
-     * the explicit per-host cleartext authorization (doc 2.5).
+     * LM Studio local server (default port 1234, path /v1); HTTP is warning-only.
      */
     public val lmStudio: ProviderTemplate =
         ProviderTemplate(
@@ -267,13 +264,53 @@ public object ProviderTemplateCatalog {
             notes =
                 listOf(
                     "LM Studio local server (default 127.0.0.1:1234, path /v1). For another LAN machine use that " +
-                        "host's IP; cleartext HTTP needs the explicit per-host authorization (provider doc 2.5).",
+                        "host's IP. Cleartext HTTP is unencrypted; Helix warns without blocking the connection.",
                 ),
         )
 
     // endregion
 
-    /** All 15 templates, P0 first in doc order, then P1 in doc order. */
+    /** API-key plans use the same API form in BOTH channels, not managed login. */
+    public val kimiCode: ProviderTemplate =
+        planApi(
+            "kimi-code",
+            "Kimi Code (API Key)",
+            "https://api.kimi.ai/coding/v1",
+        )
+    public val minimaxToken: ProviderTemplate =
+        planApi(
+            "minimax-token-cn",
+            "MiniMax Token Plan (China, API Key)",
+            "https://api.minimax.cn/anthropic/v1",
+        )
+    public val minimaxTokenGlobal: ProviderTemplate =
+        planApi(
+            "minimax-token-global",
+            "MiniMax Token Plan (Global, API Key)",
+            "https://api.minimax.io/anthropic/v1",
+        )
+
+    private fun planApi(
+        id: String,
+        label: String,
+        endpoint: String,
+    ): ProviderTemplate =
+        ProviderTemplate(
+            id = id,
+            displayName = label,
+            priority = TemplatePriority.P1,
+            protocol = ProviderProtocol.ANTHROPIC_MESSAGES,
+            defaultEndpoint = NormalizedEndpoint.parse(endpoint),
+            defaultHeaders = emptyMap(),
+            credentialRequired = true,
+            notes =
+                listOf(
+                    "Use the key issued for this plan and endpoint. Billing keys may not be interchangeable. " +
+                        "Helix does not automatically fall back to pay-as-you-go or another account.",
+                ),
+        )
+
+    /** All API templates, P0 first then P1; billing does not change authentication. */
     public val all: List<ProviderTemplate>
         get() =
             listOf(
@@ -292,6 +329,9 @@ public object ProviderTemplateCatalog {
                 groq,
                 vllm,
                 lmStudio,
+                kimiCode,
+                minimaxToken,
+                minimaxTokenGlobal,
             )
 
     /** Templates by id; null for unknown ids (no guess, fail closed at the call site). */

@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -12,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,9 +22,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.helix.app.R
 import com.helix.app.export.SessionExportService
+import com.helix.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.helix.feature.conversation.R as ConversationR
 
 /** One user-selected session and a newly created target; never invokes the agent. */
 @Composable
@@ -36,11 +38,16 @@ internal fun SessionExportDialog(
 ) {
     val scope = rememberCoroutineScope()
     var ready by remember { mutableStateOf(false) }
+    var preparing by remember { mutableStateOf(true) }
+    var preparationAttempt by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     var copied by remember { mutableLongStateOf(0L) }
     var notice by remember { mutableStateOf<Int?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(service) {
+    LaunchedEffect(service, preparationAttempt) {
+        preparing = true
+        ready = false
+        notice = null
         try {
             val recovery = service.cleanupInterrupted()
             if (recovery.interrupted || recovery.partialMayRemain) notice = R.string.session_export_interrupted
@@ -49,6 +56,8 @@ internal fun SessionExportDialog(
             throw cancelled
         } catch (_: Exception) {
             notice = R.string.session_export_failed
+        } finally {
+            preparing = false
         }
     }
     val picker =
@@ -75,20 +84,28 @@ internal fun SessionExportDialog(
         }
     AlertDialog(
         onDismissRequest = { if (running) job?.cancel() else onDismiss() },
-        title = { Text(stringResource(R.string.session_export_title)) },
+        title = { Text(stringResource(ConversationR.string.session_export_title)) },
         text = { SessionExportBody(running, copied, notice) },
         confirmButton = {
-            TextButton(
-                enabled = ready && !running,
-                modifier = Modifier.testTag("session-export-create"),
-                onClick = {
-                    try {
-                        picker.launch("helix-session.jsonl")
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        notice = R.string.session_export_failed
-                    }
-                },
-            ) { Text(stringResource(R.string.session_export_choose)) }
+            if (!ready) {
+                TextButton(
+                    enabled = !preparing,
+                    modifier = Modifier.testTag("session-export-retry-initialization"),
+                    onClick = { preparationAttempt++ },
+                ) { Text(stringResource(R.string.session_export_prepare_retry)) }
+            } else {
+                TextButton(
+                    enabled = ready && !running,
+                    modifier = Modifier.testTag("session-export-create"),
+                    onClick = {
+                        try {
+                            picker.launch("helix-session.jsonl")
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            notice = R.string.session_export_failed
+                        }
+                    },
+                ) { Text(stringResource(R.string.session_export_choose)) }
+            }
         },
         dismissButton = {
             TextButton(
@@ -108,7 +125,7 @@ private fun SessionExportBody(
     copied: Long,
     notice: Int?,
 ) {
-    Column(Modifier.testTag("session-export-dialog").verticalScroll(rememberScrollState())) {
+    Column(Modifier.testTag("session-export-dialog").indicatedVerticalScroll(rememberScrollState())) {
         Text(stringResource(R.string.session_export_scope))
         if (running) {
             LinearProgressIndicator()

@@ -44,9 +44,15 @@ import kotlinx.serialization.json.jsonPrimitive
 class SessionToolEffectClassifier(
     /** The session's bound workspace scope id (`session.directoryRef ?: APP_SCOPE_ID`), or null. */
     private val sessionWorkspace: (sessionId: String) -> String?,
+    private val documentSource: ((sessionId: String, reference: String) -> String?)? = null,
     private val originalJobOutput: ((sessionId: String, callId: String) -> String?)?,
 ) : ToolEffectClassifier {
-    constructor(sessionWorkspace: (String) -> String?) : this(sessionWorkspace, null)
+    constructor(sessionWorkspace: (String) -> String?) : this(sessionWorkspace, null, null)
+
+    fun isWorkspacePath(
+        path: FileScopePath,
+        sessionId: String,
+    ): Boolean = insideWorkspace(path, sessionWorkspace(sessionId))
 
     private fun isBuiltInMetadata(descriptor: ToolDescriptor): Boolean =
         descriptor.origin == ToolOrigin.BuiltInOrigin && descriptor.operationClass == ToolOperationClass.METADATA
@@ -55,9 +61,21 @@ class SessionToolEffectClassifier(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
     ): CallEffectClassification {
+        if (com.helix.extensions.documents.DocumentTools
+                .owns(descriptor)
+        ) {
+            return documentFootprint(request, descriptor)
+        }
         val name = descriptor.name.value
         return when (name) {
-            LINUX_RUN, LINUX_JOB_START -> {
+            "skills.preview", "skills.install" -> {
+                val reads = fileFootprint(name, request.args, request.sessionId, readTool = true).footprint
+                val installation =
+                    if (name == "skills.install") setOf(OperationEffect.DEVICE_SYSTEM_MUTATION) else emptySet()
+                CallEffectClassification(reads.copy(undeterminedEffects = reads.undeterminedEffects + installation))
+            }
+
+            LINUX_RUN, LINUX_JOB_START, "skills.run" -> {
                 linuxClassification(request.args)
             }
 
@@ -65,7 +83,15 @@ class SessionToolEffectClassifier(
                 collectedOutput(request)
             }
 
-            LINUX_JOB_CANCEL, QUICKJS_RUN -> {
+            QUICKJS_RUN -> {
+                if ((request.args["access"] as? JsonPrimitive)?.content == "native") {
+                    linuxClassification(JsonObject(emptyMap()))
+                } else {
+                    CallEffectClassification(OperationFootprint(effects = setOf(OperationEffect.COMMAND_EXECUTION)))
+                }
+            }
+
+            LINUX_JOB_CANCEL -> {
                 CallEffectClassification(
                     OperationFootprint(effects = setOf(OperationEffect.COMMAND_EXECUTION)),
                 )
@@ -83,8 +109,33 @@ class SessionToolEffectClassifier(
     ): CallEffectClassification {
         val name = descriptor.name.value
         return when {
+            descriptor.isDeviceFileHandoff() -> {
+                val references = (request.args["paths"] as? JsonArray).orEmpty()
+                val reads =
+                    references.map { reference ->
+                        fileFootprint(
+                            name,
+                            JsonObject(mapOf("path" to reference)),
+                            request.sessionId,
+                            readTool = true,
+                        ).footprint
+                    }
+                CallEffectClassification(
+                    OperationFootprint(
+                        effects = reads.flatMap { it.effects }.toSet(),
+                        undeterminedEffects =
+                            reads.flatMap { it.undeterminedEffects }.toSet() +
+                                OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    ),
+                )
+            }
+
             descriptor.origin is ToolOrigin.McpOrigin || descriptor.origin is ToolOrigin.A2aOrigin -> {
                 undetermined(OperationEffect.REMOTE_BUSINESS_MUTATION)
+            }
+
+            descriptor.origin == ToolOrigin.BuiltInOrigin && name in builtInEffects -> {
+                CallEffectClassification(OperationFootprint(setOf(builtInEffects.getValue(name))))
             }
 
             name in FILE_READ_TOOLS -> {
@@ -109,7 +160,7 @@ class SessionToolEffectClassifier(
                 undetermined(OperationEffect.REMOTE_BUSINESS_MUTATION)
             }
 
-            name == HTTP_FETCH -> {
+            name in NETWORK_READ_TOOLS -> {
                 CallEffectClassification(OperationFootprint())
             }
 
@@ -120,6 +171,29 @@ class SessionToolEffectClassifier(
             else -> {
                 undetermined(OperationEffect.DEVICE_SYSTEM_MUTATION)
             }
+        }
+    }
+
+    private fun documentFootprint(
+        request: ToolDispatchRequest,
+        descriptor: ToolDescriptor,
+    ): CallEffectClassification {
+        val name = descriptor.name.value
+        val source =
+            if (name == "documents.inspect") {
+                (request.args["path"] as? JsonPrimitive)?.content
+            } else {
+                (request.args["documentRef"] as? JsonPrimitive)?.content?.let {
+                    documentSource?.invoke(
+                        request.sessionId,
+                        it,
+                    )
+                }
+            }
+        return if (source == null || !source.startsWith("scope:")) {
+            undetermined(OperationEffect.FILE_READ_EXTERNAL)
+        } else {
+            fileFootprint(name, JsonObject(mapOf("path" to JsonPrimitive(source))), request.sessionId, readTool = true)
         }
     }
 
@@ -141,11 +215,16 @@ class SessionToolEffectClassifier(
                     .getValue("originalCallId")
                     .jsonPrimitive.content
             val output = resolver(request.sessionId, callId)
-            val scope = output?.let { FileScopePath.fromModelReference(it).scopeId }
+            val path = output?.let { FileScopePath.fromModelReference(it) }
             val effects =
                 when {
-                    scope == null -> emptySet()
-                    scope == sessionWorkspace(request.sessionId) -> setOf(OperationEffect.FILE_MUTATION_WORKSPACE)
+                    path == null -> emptySet()
+
+                    insideWorkspace(
+                        path,
+                        sessionWorkspace(request.sessionId),
+                    ) -> setOf(OperationEffect.FILE_MUTATION_WORKSPACE)
+
                     else -> setOf(OperationEffect.FILE_MUTATION_EXTERNAL)
                 }
             CallEffectClassification(OperationFootprint(effects))
@@ -201,8 +280,8 @@ class SessionToolEffectClassifier(
         for ((key, element) in args) {
             val reference = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
             if (reference == null || !reference.startsWith(SCOPE_PREFIX)) continue
-            val scopeId = runCatching { FileScopePath.fromModelReference(reference).scopeId }.getOrNull()
-            val inWorkspace = workspaceId != null && scopeId != null && scopeId == workspaceId
+            val path = runCatching { FileScopePath.fromModelReference(reference) }.getOrNull()
+            val inWorkspace = path != null && insideWorkspace(path, workspaceId)
             val read =
                 if (inWorkspace) OperationEffect.FILE_READ_WORKSPACE else OperationEffect.FILE_READ_EXTERNAL
             val mutation =
@@ -232,7 +311,35 @@ class SessionToolEffectClassifier(
         return CallEffectClassification(OperationFootprint(effects = effects))
     }
 
+    private fun insideWorkspace(
+        path: FileScopePath,
+        reference: String?,
+    ): Boolean {
+        val workspace =
+            reference?.let {
+                runCatching {
+                    if (it.startsWith(SCOPE_PREFIX)) FileScopePath.fromModelReference(it) else FileScopePath(it, "")
+                }.getOrNull()
+            } ?: return false
+        return path.scopeId == workspace.scopeId &&
+            (
+                workspace.relativePath.isEmpty() || path.relativePath == workspace.relativePath ||
+                    path.relativePath.startsWith("${workspace.relativePath}/")
+            )
+    }
+
     companion object {
+        private val builtInEffects =
+            com.helix.app.memory.MemoryTools.reads
+                .associateWith { OperationEffect.FILE_READ_EXTERNAL } +
+                com.helix.app.memory.MemoryTools.writes
+                    .associateWith { OperationEffect.FILE_MUTATION_EXTERNAL } +
+                mapOf(
+                    "session.rename" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    "settings.apply" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    "device.open_settings" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                )
+
         const val LINUX_RUN: String = "code.linux.run"
         const val LINUX_JOB_START: String = "code.linux.job.start"
         const val LINUX_JOB_CANCEL: String = "code.linux.job.cancel"
@@ -242,6 +349,8 @@ class SessionToolEffectClassifier(
 
         const val HTTP_FETCH: String = "http.fetch"
 
+        private val NETWORK_READ_TOOLS = setOf(HTTP_FETCH, "web_fetch")
+
         private const val BROWSER_PREFIX = "browser."
 
         private const val SCOPE_PREFIX = "scope:"
@@ -249,7 +358,7 @@ class SessionToolEffectClassifier(
         private const val FILES_MOVE: String = "files.move"
 
         private val FILE_READ_TOOLS: Set<String> =
-            setOf("read", "files.list", "files.stat", "files.search")
+            setOf("read", "view_image", "files.list", "files.stat", "glob", "grep")
 
         private val FILE_MUTATION_TOOLS: Set<String> =
             setOf(
@@ -268,3 +377,6 @@ class SessionToolEffectClassifier(
         private val TARGET_KEYS: Set<String> = setOf("path", "destination")
     }
 }
+
+private fun ToolDescriptor.isDeviceFileHandoff(): Boolean =
+    origin == ToolOrigin.BuiltInOrigin && name.value in setOf(DeviceFileTools.SHARE, DeviceFileTools.OPEN)

@@ -1,30 +1,32 @@
 package com.helix.app
 
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.app.approval.ApprovalCancelledException
-import com.helix.app.chat.ChatService
-import com.helix.app.chat.ToolTimelineRow
-import com.helix.app.profile.AdvancedProfileAvailability
+import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ApprovalDecision
+import com.helix.core.model.ApprovalWaitCancelledException
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
-import com.helix.provider.api.CleartextAuthorization
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.presentation.ToolTimelineRow
 import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
@@ -47,11 +49,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-036 device acceptance (verification-matrix row `:app:connectedConsumerDebugAndroidTest`):
  * the production pipeline (real Room + the storage-backed broker + the real dispatcher,
- * driven through the chat service's per-call entry [com.helix.app.chat.ChatService.dispatchToolCall]
+ * driven through the chat service's per-call entry [com.helix.feature.conversation.application.ChatService.dispatchToolCall]
  * — persist the tool_call row with canonical args, dispatch, settle) enforces the mandated
  * invariants end to end, and the audit page's storage carries only redacted rows:
  *
@@ -62,7 +65,7 @@ import kotlin.time.Duration.Companion.seconds
  *   turn is rejected SAME_TURN_DENIED with NO second approval record (no second card);
  *   the audit rows for both dispatches are redacted (no argument body).
  * - B3 停止不改变待审批记录: a turn stop while the card is pending CANCELS the blocked
- *   dispatch (ApprovalCancelledException), leaves the record PENDING (no decision was
+ *   dispatch (ApprovalWaitCancelledException), leaves the record PENDING (no decision was
  *   made — it expires with its window and can never mint) and settles the call row with
  *   its durable CANCELLED outcome (doc 11: every queued call gets one).
  */
@@ -75,12 +78,14 @@ class ApprovalFlowDeviceTest {
 
     /** Per-run suffix: the device Room persists across test runs — ids must be unique. */
     private val run = System.nanoTime()
-    private val sessionId = "flow-session"
+    private val sessionId = "flow-session-$run"
+    private var previousSessionId: String? = null
 
     @Before
     fun setUp() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         container = (app as HelixApplication).appContainer
+        previousSessionId = container.chatService.screen.value.openSessionId
         // Seed the session row BEFORE opening it (the test seeds turns per-test, but the
         // session itself must exist when it is opened), and open it: since HXA-048 the
         // chat timeline is scoped to the OPEN session, and a different session can be
@@ -112,7 +117,6 @@ class ApprovalFlowDeviceTest {
                             ).let { it as JsonObject },
                     outputSchema = Json.parseToJsonElement("""{"type":"object"}""").let { it as JsonObject },
                     operationClass = ToolOperationClass.LOCAL_MUTATION,
-                    baseRisk = RiskLevel.L2,
                     timeout = 30.seconds,
                     maxOutputBytes = 4096L,
                     requiredCapabilities = emptySet(),
@@ -120,8 +124,8 @@ class ApprovalFlowDeviceTest {
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                     origin = ToolOrigin.BuiltInOrigin,
                 )
-            container.toolPipeline.registry.register(descriptor)
-            container.toolPipeline.implementations.register(
+
+            container.toolPipeline.registry.register(
                 descriptor,
                 object : ToolExecutor {
                     override fun execute(call: ExecutableToolCall): ToolExecutorResult =
@@ -148,13 +152,12 @@ class ApprovalFlowDeviceTest {
         while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn(sessionId).isNotEmpty()) {
             Thread.sleep(50)
         }
-        // A failed assertion after the developer-only switch must not leak ADVANCED into
-        // the next test instance and change its policy path.
-        if (AdvancedProfileAvailability.ADVANCED_AVAILABLE &&
-            container.profileStore.profile != SafetyProfile.STANDARD
-        ) {
-            container.profileStore.switchTo(SafetyProfile.STANDARD)
+        if (previousSessionId == null) {
+            container.chatService.closeSession()
+        } else {
+            container.chatService.openSession(requireNotNull(previousSessionId))
         }
+        container.storage.deleteSessionPermanently(sessionId)
     }
 
     /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
@@ -209,7 +212,7 @@ class ApprovalFlowDeviceTest {
             Thread {
                 try {
                     outcome[0] =
-                        container.chatService.dispatchToolCall(
+                        container.toolExecution.dispatchToolCall(
                             toolCallId,
                             turnId,
                             FLOW_TOOL_NAME,
@@ -284,7 +287,7 @@ class ApprovalFlowDeviceTest {
     }
 
     @Test
-    fun profileSwitchDoesNotChangePendingDecisionOnDevice() {
+    fun channelCapabilityDoesNotApprovePendingDecisionOnDevice() {
         // Dispatch under the build's start profile; the real broker publishes the card +
         // the PENDING record.
         val handle = dispatchOnThread("flow-call-1-$run", "flow-turn-1-$run")
@@ -293,23 +296,9 @@ class ApprovalFlowDeviceTest {
         assertNull("the record must still be pending", pendingRecord.decision)
         val hashBefore = pendingRecord.bindingHash
 
-        if (AdvancedProfileAvailability.ADVANCED_AVAILABLE) {
-            // Developer build: the switch SUCCEEDS — and must STILL not change the pending
-            // decision: the binding has no profile field and the card keeps the facts
-            // captured at request time (a later switch never rewrites a pending card).
-            container.profileStore.switchTo(SafetyProfile.ADVANCED)
-            assertEquals(SafetyProfile.ADVANCED, container.profileStore.profile)
-        } else {
-            // Consumer store refuses ADVANCED outright (HXA-028 / ADR-0005): the profile
-            // source cannot even move.
-            assertThrows(IllegalArgumentException::class.java) {
-                container.profileStore.switchTo(SafetyProfile.ADVANCED)
-            }
-            assertEquals(SafetyProfile.STANDARD, container.profileStore.profile)
-        }
+        // Full Developer capability availability must never resolve a pending approval.
+        assertEquals(ChannelCapabilities.PROFILE, container.profileStore.profile)
 
-        // The pending record is untouched after the (refused or performed) switch:
-        // same hash, still pending.
         val recordAfter = container.storage.approvals.resolve(approvalId)
         assertEquals(hashBefore, recordAfter.bindingHash)
         assertNull(recordAfter.decision)
@@ -320,7 +309,7 @@ class ApprovalFlowDeviceTest {
 
         // Resolve with a denial: the decision lands on the exact record that was pending,
         // the dispatch terminalizes Denied, and the call row gets its durable DENIED state.
-        container.chatService.denyApproval(approvalId)
+        denyAfterActivityRebuild(approvalId)
         val denied = handle.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denied.code)
         val decided = container.storage.approvals.resolve(approvalId)
@@ -328,11 +317,118 @@ class ApprovalFlowDeviceTest {
         assertEquals(hashBefore, decided.bindingHash)
         val callRow = container.storage.toolCalls.resolve("flow-call-1-$run")
         assertEquals(ToolCallState.DENIED.name, callRow.state)
+    }
 
-        // A developer build now sits on ADVANCED: restore the default so later test
-        // classes in the same process see the same start state.
-        if (AdvancedProfileAvailability.ADVANCED_AVAILABLE) {
-            container.profileStore.switchTo(SafetyProfile.STANDARD)
+    private fun denyAfterActivityRebuild(approvalId: String) {
+        val hash =
+            container.storage.approvals
+                .resolve(approvalId)
+                .bindingHash
+        // This service fixture bypasses onboarding; acknowledge it before testing the shell.
+        container.firstLaunch.markSeen()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.recreate()
+            var denyLabel = ""
+            scenario.onActivity { denyLabel = it.getString(ConversationR.string.approval_action_deny) }
+            val restored = container.storage.approvals.resolve(approvalId)
+            assertEquals(hash, restored.bindingHash)
+            assertNull(restored.decision)
+            val button = awaitOwnedButton(denyLabel)
+            assertTrue(
+                "Rebuilt approval must retain a working deny action",
+                button.performAction(AccessibilityNodeInfo.ACTION_CLICK),
+            )
+        }
+    }
+
+    private fun awaitOwnedButton(label: String): AccessibilityNodeInfo {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? =
+                when {
+                    node == null -> null
+
+                    node.text?.toString() == label && node.isVisibleToUser &&
+                        node.packageName == instrumentation.targetContext.packageName -> node
+
+                    else -> (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
+                }
+            var node = find(instrumentation.uiAutomation.rootInActiveWindow)
+            while (node != null && !node.isClickable) node = node.parent
+            if (node != null) return node
+            Thread.sleep(50)
+        }
+        val root = instrumentation.uiAutomation.rootInActiveWindow
+        val evidence = java.io.File(instrumentation.targetContext.cacheDir, "approval-rebuild-visible.txt")
+
+        fun dump(
+            node: AccessibilityNodeInfo?,
+            depth: Int = 0,
+        ) {
+            if (node == null || depth > 40) return
+            evidence.appendText("${node.packageName}: ${node.text} / ${node.contentDescription}\n")
+            repeat(node.childCount) { dump(node.getChild(it), depth + 1) }
+        }
+        evidence.writeText("session=${container.chatService.screen.value.openSessionId}\n")
+        dump(root)
+        error("Pending approval deny action was not restored")
+    }
+
+    @Test
+    fun replacementDuringApprovalDoesNotExecuteOrConsumeProofOnDevice() {
+        val registry = container.toolPipeline.registry
+        val original = registry.resolveBinding(descriptor.name, descriptor.version)
+        val executions = AtomicInteger()
+        val callId = "flow-replaced-$run"
+        val handle = dispatchOnThread(callId, "flow-replaced-turn-$run")
+        val approvalId = approvalIdOf(callId)
+        val replacement =
+            original.binding.copy(
+                executor =
+                    object : ToolExecutor {
+                        override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                            executions.incrementAndGet()
+                            return ToolExecutorResult.Completed(buildJsonObject { put("ok", true) })
+                        }
+                    },
+                implementationRevision = "device-replacement",
+            )
+
+        fun publish(binding: com.helix.tools.framework.ToolBinding) {
+            registry.replaceOwner(
+                original.ref.owner,
+                registry
+                    .snapshot()
+                    .filter { it.ref.owner == original.ref.owner }
+                    .map { if (it.ref.name == original.ref.name) binding else it.binding },
+            )
+        }
+        try {
+            publish(replacement)
+            container.chatService.approveApproval(approvalId)
+            val outcome = handle.join() as ToolDispatchOutcome.Denied
+            assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, outcome.code)
+            assertEquals(0, executions.get())
+            assertNull(
+                container.storage.approvals
+                    .resolve(approvalId)
+                    .consumedAt,
+            )
+            assertEquals(
+                ToolCallState.DENIED.name,
+                container.storage.toolCalls
+                    .resolve(callId)
+                    .state,
+            )
+        } finally {
+            if (container.storage.approvals
+                    .resolve(approvalId)
+                    .decision == null
+            ) {
+                container.chatService.denyApproval(approvalId)
+            }
+            publish(original.binding)
         }
     }
 
@@ -413,7 +509,20 @@ class ApprovalFlowDeviceTest {
                 try {
                     chat.openSession(session)
                     chat.setMode(AgentMode.ACT)
-                    chat.send("Echo probe.")
+                    stopAwait {
+                        container.storage.sessionRunControls
+                            .forSession(session)
+                            ?.mode == AgentMode.ACT &&
+                            chat.screen.value.openSessionId == session
+                    }
+                    // The fixture model may only call a tool exposed in this session.
+                    assertTrue(
+                        container.toolPipeline.mcpDiscovery.search(session, "echo", 1).any {
+                            it.name.value ==
+                                "echo"
+                        },
+                    )
+                    chat.sendTestMessage(session, "Echo probe.")
                     stopAwait {
                         container.storage.turns.listBySession(session).any { turn ->
                             container.storage.toolCalls.listByTurn(turn.id).any {
@@ -510,7 +619,6 @@ class ApprovalFlowDeviceTest {
                 inputSchema = JsonObject(emptyMap()),
                 outputSchema = JsonObject(emptyMap()),
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -518,8 +626,8 @@ class ApprovalFlowDeviceTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        container.toolPipeline.registry.register(descriptor)
-        container.toolPipeline.implementations.register(
+
+        container.toolPipeline.registry.register(
             descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
@@ -546,11 +654,8 @@ class ApprovalFlowDeviceTest {
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         val probe = service.runConnectionTest(id)
         assertTrue("local fixture probe: $probe", probe is ProbeOutcome.Ok)

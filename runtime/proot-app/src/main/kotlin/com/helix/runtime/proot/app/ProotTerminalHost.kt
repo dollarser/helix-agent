@@ -6,13 +6,15 @@ import android.provider.Settings
 import com.helix.runtime.proot.core.PtySessionOrigin
 import com.helix.runtime.proot.core.PtySessionRecord
 import com.helix.runtime.proot.core.PtySessionStore
+import com.helix.runtime.proot.core.RuntimeInstallationState
+import com.helix.runtime.proot.core.RuntimePreparationRequired
 import com.helix.runtime.proot.ipc.PtySessionKey
 import com.helix.runtime.proot.ipc.PtySessionProtocol
 import com.helix.runtime.proot.ipc.PtySessionReply
 import java.io.File
 import java.util.UUID
 
-/** Up to two live manual executions in the private Runtime; observation cannot create a shell. */
+/** Bounded live manual executions; retained history is not physical capacity. */
 internal class ProotTerminalHost(
     private val context: Context,
 ) {
@@ -38,16 +40,20 @@ internal class ProotTerminalHost(
             require(key.matches(existing) && existing.origin.workspace == workspace)
             return PtySessionReply(query(key), outcome = "DUPLICATE")
         }
-        val records = store.records()
-        val activeRecords = records.filter { !it.reconciled }
-        if (sessions.size >= MAX_SESSIONS || activeRecords.size >= MAX_SESSIONS) {
-            return PtySessionReply(null, outcome = "CAPACITY_EXHAUSTED")
+        sessions.values.filter { it.workerFinished && it.record.stopProof != null }.forEach {
+            runner.releaseManualTerminal(it.record.origin.sessionId)
         }
-        pruneReconciledRecords(store, records)
+        when (runner.reserveTerminal(key.sessionId)) {
+            ProotJobRunner.TerminalAdmission.FULL -> return PtySessionReply(null, outcome = "CAPACITY_EXHAUSTED")
+            ProotJobRunner.TerminalAdmission.MAINTENANCE -> return PtySessionReply(null, outcome = "ENVIRONMENT_BUSY")
+            ProotJobRunner.TerminalAdmission.RESERVED -> Unit
+        }
+        val prepared = prepareLaunch(context, workspace, key.sessionId)
         val launch =
-            prepareLaunch(context, workspace, key.sessionId)
-                ?: return PtySessionReply(null, outcome = "START_REFUSED")
-        if (!runner.reserveManualTerminal(key.sessionId)) return PtySessionReply(null, outcome = "START_REFUSED")
+            prepared.launch ?: run {
+                runner.releaseManualTerminal(key.sessionId)
+                return PtySessionReply(null, outcome = prepared.refusal)
+            }
         val now = SystemClock.elapsedRealtime()
         val initial =
             PtySessionRecord(
@@ -90,6 +96,11 @@ internal class ProotTerminalHost(
             if (next.stopProof == null && rebooted) {
                 next = next.afterReboot(boot)
             }
+            if (next.stopProof == null) {
+                packageReplacement(context, boot)?.takeIf { it.provesExit(next.origin) }?.let {
+                    next = next.afterPackageReplacement(it)
+                }
+            }
             if (next != old) check(store.compareAndSet(old, next))
             next
         }
@@ -123,6 +134,8 @@ internal class ProotTerminalHost(
     fun acknowledge(key: PtySessionKey): PtySessionRecord {
         val record = checkNotNull(query(key))
         check(record.stopProof != null)
+        val live = sessions[key.sessionId]?.takeIf { it.record.origin == record.origin }
+        check(live == null || live.workerFinished) { "Terminal physical cleanup is still running" }
         val acknowledged = record.acknowledge()
         if (record != acknowledged) check(store.compareAndSet(record, acknowledged))
         if (sessions[key.sessionId]?.record?.origin == record.origin) {
@@ -136,29 +149,43 @@ internal class ProotTerminalHost(
     }
 
     @Synchronized
+    fun reclaim(key: PtySessionKey) {
+        check(key.sessionId !in attachedSessions) { "Terminal view is still attached" }
+        check(sessions[key.sessionId]?.workerFinished != false) { "Terminal cleanup is still running" }
+        val record = store.read(key.sessionId) ?: return
+        require(key.matches(record) && record.reconciled && record.stopProof != null)
+        com.helix.runtime.proot.core.PtyStateFiles.removeTemporary(
+            ProotRuntimeInstaller.runtimeRoot(context),
+            key.sessionId,
+        )
+        check(store.removeReconciled(record)) { "Terminal record changed" }
+    }
+
+    @Synchronized
     fun tick(): Boolean {
         if (sessions.isEmpty()) return false
         var anyActive = false
         val now = SystemClock.elapsedRealtime()
         for ((id, session) in sessions.toList()) {
             when {
-                session.record.stopProof != null -> {
+                session.record.stopProof != null && session.workerFinished -> {
                     val origin = session.record.origin
                     runner.releaseManualTerminal(origin.sessionId)
                 }
 
                 session.record.phase == PtySessionRecord.Phase.UNKNOWN -> {
-                    // Not counted as active, does not prevent teardown
+                    // An uncertain outcome can still have a worker cleaning up physical execution.
+                    if (!session.workerFinished) anyActive = true
                 }
 
                 else -> {
+                    // A stop request is not an exit receipt. Keep the foreground owner through cleanup.
+                    anyActive = true
                     val lastAct = sessionActivity[id] ?: session.record.origin.startedAtElapsedMs
                     if (now >= session.record.origin.deadlineElapsedMs) {
                         session.stop(PtySessionRecord.StopReason.LEASE_EXPIRED)
                     } else if (!attachedSessions.contains(id) && now - lastAct >= PtySessionProtocol.IDLE_MS) {
                         session.stop(PtySessionRecord.StopReason.IDLE)
-                    } else {
-                        anyActive = true
                     }
                 }
             }
@@ -170,35 +197,35 @@ internal class ProotTerminalHost(
     fun destroy() {
         sessions.values.forEach { it.stop(PtySessionRecord.StopReason.USER) }
     }
-
-    companion object {
-        const val MAX_SESSIONS = 2
-    }
 }
 
-private fun pruneReconciledRecords(
-    store: PtySessionStore,
-    records: List<PtySessionRecord>,
-) {
-    if (records.size >= PtySessionStore.MAX_ENTRIES) {
-        val toRemove = records.filter { it.reconciled }.minByOrNull { it.origin.createdAtEpochMs }
-        if (toRemove != null) {
-            check(store.removeReconciled(toRemove))
-        }
-    }
-}
+private data class TerminalPreparation(
+    val launch: ProotTerminalLaunch? = null,
+    val refusal: String = "ENVIRONMENT_PREPARATION_FAILED",
+)
 
-@Suppress("TooGenericExceptionCaught")
+@Suppress("TooGenericExceptionCaught") // Map pre-submit failures; the original exception stays in internal logs.
 private fun prepareLaunch(
     context: Context,
     workspace: String,
     sessionId: String,
-): ProotTerminalLaunch? =
+): TerminalPreparation =
     try {
-        ProotTerminalLaunch(context, workspace, sessionId)
+        TerminalPreparation(ProotTerminalLaunch(context, workspace, sessionId))
+    } catch (failure: RuntimePreparationRequired) {
+        android.util.Log.w("ManualPty", "Manual terminal preparation failed", failure)
+        TerminalPreparation(
+            refusal =
+                when (failure.state) {
+                    RuntimeInstallationState.UPDATE_REQUIRED -> "ENVIRONMENT_UPDATE_REQUIRED"
+                    RuntimeInstallationState.DAMAGED -> "ENVIRONMENT_DAMAGED"
+                    RuntimeInstallationState.RESET_REQUIRED -> "ENVIRONMENT_RESET_REQUIRED"
+                    else -> "ENVIRONMENT_PREPARATION_FAILED"
+                },
+        )
     } catch (failure: Exception) {
         android.util.Log.w("ManualPty", "Manual terminal preparation failed", failure)
-        null
+        TerminalPreparation()
     }
 
 @Suppress("TooGenericExceptionCaught")

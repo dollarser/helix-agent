@@ -4,14 +4,16 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.HelixApplication
+import com.helix.app.composition.ConversationComposition
+import com.helix.app.infrastructure.chat.AttachmentStagingSupport
 import com.helix.app.internal.InMemoryLineStore
 import com.helix.app.language.AppLanguage
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.profile.SafetyProfileStore
-import com.helix.app.provider.CleartextBindingStore
 import com.helix.app.provider.ProviderFactory
 import com.helix.app.provider.ProviderService
 import com.helix.app.provider.ProviderTestStatusStore
+import com.helix.app.sendTestMessage
 import com.helix.app.test.ForegroundDeviceTestHost
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ProviderProtocol
@@ -20,8 +22,14 @@ import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.FileContentStore
 import com.helix.core.storage.repository.ProviderConfigSpec
+import com.helix.core.storage.repository.SessionInputState
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
+import com.helix.feature.conversation.application.ChatService
+import com.helix.feature.conversation.application.attachment.AttachmentContext
+import com.helix.feature.conversation.input.ChatSubmission
+import com.helix.feature.conversation.input.ChatSubmissionOutcome
+import com.helix.feature.conversation.input.ComposerEditClock
 import com.helix.feature.files.AttachmentImporter
 import com.helix.feature.files.SafImportPipeline
 import com.helix.feature.files.SafSourceMetadata
@@ -32,6 +40,7 @@ import com.helix.provider.api.ProviderCapabilities
 import com.helix.provider.api.wire.WireClient
 import com.helix.provider.api.wire.WireRequest
 import com.helix.provider.api.wire.WireResponse
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
@@ -128,32 +137,104 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
-    fun busySessionRetainsApprovedAttachmentsAndRestoresTheUnsentText() {
-        val fixture = newFixture(ApplicationProvider.getApplicationContext())
-        val occupied = kotlinx.coroutines.Job()
-        try {
-            openSessionWithStagedAttachment(fixture, "retained attachment")
-            sendToDisclosure(fixture)
-            // Reserve the session after disclosure, reproducing a competing send winning admission.
-            val field = ChatService::class.java.getDeclaredField("sessionTurnAdmission").apply { isAccessible = true }
-            (field.get(fixture.service) as SessionTurnAdmission).register(SESSION_ID, occupied, "competing-turn")
-            fixture.service.confirmSend()
-            await(fixture, "busy admission reports a reason and restores the draft") {
-                val screen = fixture.service.screen.value
-                screen.blockedReason != null && screen.shareDraftText != null
+    @Suppress("LongMethod") // One real busy-turn handoff proves durable attachment ownership and deduplication.
+    fun busySessionQueuesApprovedAttachmentAndDeliversItExactlyOnceAfterCompletion() =
+        kotlinx.coroutines.runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val wire = QueueCompletionWire()
+            val fixture = newFixture(context, wireClient = wire)
+            try {
+                val source = File(context.cacheDir, "source-${UUID.randomUUID()}.txt")
+                source.writeText(QUEUED_ATTACHMENT_BODY)
+                sourceFiles[URI_KEY] = source
+                fixture.storage.sessions.create(
+                    SESSION_ID,
+                    "attachment retry",
+                    PROVIDER_ID,
+                    "model-x",
+                    System.currentTimeMillis(),
+                )
+                fixture.service.openSession(SESSION_ID)
+                await(fixture, "owned session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
+                fixture.service.sendTestMessage(FIRST_ACTIVE_TEXT)
+                kotlinx.coroutines.withTimeout(AWAIT_TIMEOUT_MILLIS) { wire.firstRequestOpened.await() }
+
+                fixture.service.stageAttachment(URI_KEY)
+                await(fixture, "the follow-up attachment stages while the first turn is active") {
+                    fixture.service.screen.value.pendingAttachments.size == 1
+                }
+                fixture.service.sendTestMessage(QUEUED_ATTACHMENT_TEXT)
+                await(fixture, "the queued attachment disclosure is shown") {
+                    fixture.service.screen.value.pendingDisclosure != null
+                }
+                val submission = requireNotNull(fixture.service.pendingComposerSubmission())
+                val receipt = fixture.service.confirmSubmission(submission).await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Enqueued)
+                val inputId = (receipt.outcome as ChatSubmissionOutcome.Enqueued).inputId
+                val queued = requireNotNull(fixture.storage.sessionInputs.get(inputId))
+                assertEquals(SessionInputState.PENDING, queued.state)
+                assertEquals(1, queued.attachments.size)
+                assertTrue(
+                    fixture.service.screen.value.pendingAttachments
+                        .isEmpty(),
+                )
+                assertTrue(
+                    fixture.storage.sessionInputs
+                        .readText(queued)
+                        .contains(QUEUED_ATTACHMENT_TEXT),
+                )
+                assertEquals(1, wire.requestBodies.size)
+                assertEquals(
+                    1,
+                    fixture.storage.messages
+                        .listBySession(SESSION_ID)
+                        .count { it.role == ModelRole.USER.name },
+                )
+
+                // Re-driving the same approved intent while busy resolves to the durable queue row.
+                assertEquals(receipt, fixture.service.confirmSubmission(submission).await())
+                assertEquals(1, wire.requestBodies.size)
+                wire.releaseFirstRequest.complete(Unit)
+
+                await(fixture, "the completed owner hands the queued attachment to one successor") {
+                    val current = fixture.storage.sessionInputs.get(inputId)
+                    wire.requestBodies.size == 2 &&
+                        current?.state == SessionInputState.APPENDED &&
+                        current.requestModelCallId != null &&
+                        fixture.storage.turns
+                            .listBySession(SESSION_ID)
+                            .all { it.state == TurnState.COMPLETED.name }
+                }
+                val delivered = requireNotNull(fixture.storage.sessionInputs.get(inputId))
+                val queuedMessage =
+                    fixture.storage.messages
+                        .listBySession(SESSION_ID)
+                        .filter { it.role == ModelRole.USER.name }
+                        .single {
+                            fixture.storage.messages
+                                .readContent(it)
+                                ?.contains(QUEUED_ATTACHMENT_TEXT) == true
+                        }
+                val binding =
+                    fixture.storage.messageAttachments
+                        .listByMessage(queuedMessage.id)
+                        .single()
+                assertEquals(queued.attachments.single().artifactId, binding.artifactId)
+                assertEquals(queued.attachments.single().boundSha256, binding.boundSha256)
+                assertTrue(
+                    wire.requestBodies
+                        .single { it.contains(QUEUED_ATTACHMENT_TEXT) }
+                        .contains(QUEUED_ATTACHMENT_BODY),
+                )
+
+                val acceptedAgain = fixture.service.confirmSubmission(submission).await()
+                assertEquals(ChatSubmissionOutcome.Accepted(delivered.consumedTurnId!!), acceptedAgain.outcome)
+                assertEquals(2, wire.requestBodies.size)
+            } finally {
+                wire.releaseFirstRequest.complete(Unit)
+                settleAndClose(fixture)
             }
-            assertEquals(1, fixture.service.screen.value.pendingAttachments.size)
-            assertEquals("帮我总结这个附件", fixture.service.screen.value.shareDraftText)
-            assertTrue(
-                fixture.storage.turns
-                    .listBySession(SESSION_ID)
-                    .isEmpty(),
-            )
-        } finally {
-            occupied.cancel()
-            settleAndClose(fixture)
         }
-    }
 
     @Test
     fun immediateProviderObservationSeesAnInitializedDraftOwner() {
@@ -386,6 +467,195 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         }
     }
 
+    @Test
+    fun submissionReceiptPreservesRejectedDraftAndCannotClearAnotherSession() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                fixture.storage.sessions.create(SESSION_ID, "Draft", null, null, 1)
+                fixture.service.openSession(SESSION_ID)
+                val draft = ChatSubmission(SESSION_ID, 0, "missing-provider", "keep this draft")
+                assertTrue(fixture.service.saveComposerDraft(draft))
+                val receipt = fixture.service.sendSubmission(draft).await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Rejected)
+                assertEquals(draft, fixture.service.loadComposerDraft(SESSION_ID))
+                assertTrue(!fixture.service.acknowledgeSubmission(receipt))
+                fixture.storage.sessions.create("other", "Other", null, null, 2)
+                fixture.service.openSession("other")
+                assertEquals(
+                    "SESSION_CHANGED",
+                    (
+                        fixture.service
+                            .sendSubmission(draft)
+                            .await()
+                            .outcome as
+                            ChatSubmissionOutcome.Rejected
+                    ).reason,
+                )
+                assertTrue(
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .isEmpty(),
+                )
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun submissionAcceptsCurrentInputWithoutSavingItFirst() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                fixture.storage.sessions.create(SESSION_ID, "Input", PROVIDER_ID, "model-x", 1)
+                fixture.service.openSession(SESSION_ID)
+                assertNull(fixture.service.loadComposerDraft(SESSION_ID))
+                val request = ChatSubmission(SESSION_ID, 2, "without-cache", "  current input\n")
+                val receipt = fixture.service.sendSubmission(request).await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
+                assertEquals(receipt, fixture.service.sendSubmission(request).await())
+                assertEquals(
+                    1,
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .size,
+                )
+                assertNull(fixture.service.loadComposerDraft(SESSION_ID))
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun staleCachedTextDoesNotBlockCurrentSubmission() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                fixture.storage.sessions.create(SESSION_ID, "Input", PROVIDER_ID, "model-x", 1)
+                fixture.service.openSession(SESSION_ID)
+                assertTrue(fixture.service.saveComposerDraft(ChatSubmission(SESSION_ID, 1, "older", "old")))
+                val request = ChatSubmission(SESSION_ID, 2, "clicked-now", "current input")
+                val receipt = fixture.service.sendSubmission(request).await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
+                assertEquals(receipt, fixture.service.sendSubmission(request).await())
+                assertNull(fixture.service.loadComposerDraft(SESSION_ID))
+                assertEquals(
+                    1,
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .size,
+                )
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun acceptedReceiptIsIdempotentAndOldRevisionCannotClearNewDraft() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                fixture.storage.sessions.create(SESSION_ID, "Draft", PROVIDER_ID, "model-x", 1)
+                fixture.service.openSession(SESSION_ID)
+                val draft = ChatSubmission(SESSION_ID, 0, "same-intent", "hello")
+                assertTrue(fixture.service.saveComposerDraft(draft))
+                val first = fixture.service.sendSubmission(draft)
+                val second = fixture.service.sendSubmission(draft)
+                val receipt = first.await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
+                assertEquals(receipt, second.await())
+                assertEquals(receipt, fixture.service.acceptedComposerReceipt(draft))
+                assertEquals(
+                    1,
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .size,
+                )
+                val newer = draft.copy(revision = 1, clientRequestId = "next-intent", text = "new input")
+                assertTrue(fixture.service.saveComposerDraft(newer))
+                assertTrue(!fixture.service.acknowledgeSubmission(receipt))
+                assertEquals(newer, fixture.service.loadComposerDraft(SESSION_ID))
+                assertTrue(
+                    fixture.service
+                        .sendSubmission(draft.copy(text = "different"))
+                        .await()
+                        .outcome is
+                        ChatSubmissionOutcome.Rejected,
+                )
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun confirmationReceiptBindsDraftAndDoesNotClearUntilCommitted() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                openSessionWithStagedAttachment(fixture, "safe local file")
+                val ids =
+                    fixture.service.screen.value.pendingAttachments
+                        .map { it.id }
+                val draft = ChatSubmission(SESSION_ID, 0, "confirmed-intent", "summarize file", ids)
+                assertTrue(fixture.service.saveComposerDraft(draft))
+                val pending = fixture.service.sendSubmission(draft).await()
+                assertEquals(ChatSubmissionOutcome.PendingConfirmation, pending.outcome)
+                assertTrue(!fixture.service.acknowledgeSubmission(pending))
+                assertEquals(draft, fixture.service.loadComposerDraft(SESSION_ID))
+                val wrong = fixture.service.confirmSubmission(draft.copy(revision = 1)).await()
+                assertTrue(wrong.outcome is ChatSubmissionOutcome.Rejected)
+                assertTrue(
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .isEmpty(),
+                )
+                val staleCancel = fixture.service.cancelSubmission(draft.copy(revision = 1)).await()
+                assertEquals("CONFIRMATION_CHANGED", (staleCancel.outcome as ChatSubmissionOutcome.Rejected).reason)
+                val cancelled = fixture.service.cancelSubmission(draft).await()
+                assertEquals("USER_CANCELLED", (cancelled.outcome as ChatSubmissionOutcome.Rejected).reason)
+                assertEquals(draft, fixture.service.loadComposerDraft(SESSION_ID))
+                assertEquals(
+                    ChatSubmissionOutcome.PendingConfirmation,
+                    fixture.service
+                        .sendSubmission(draft)
+                        .await()
+                        .outcome,
+                )
+                val accepted = fixture.service.confirmSubmission(draft).await()
+                assertTrue(accepted.outcome is ChatSubmissionOutcome.Accepted)
+                assertEquals(accepted, fixture.service.confirmSubmission(draft).await())
+                assertEquals(
+                    1,
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .size,
+                )
+                assertTrue(fixture.service.acknowledgeSubmission(accepted))
+                assertNull(fixture.service.loadComposerDraft(SESSION_ID))
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun stalePickerSessionCannotStageIntoCurrentSession() {
+        val fixture = newFixture(ApplicationProvider.getApplicationContext())
+        try {
+            openSessionWithStagedAttachment(fixture, "current session attachment")
+            fixture.service.stageAttachment(URI_KEY, "previous-session")
+            Thread.sleep(500)
+            assertEquals(1, fixture.service.screen.value.pendingAttachments.size)
+            assertEquals(
+                1,
+                fixture.storage.artifacts
+                    .listBySession(SESSION_ID)
+                    .size,
+            )
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
     /** Creates the session, opens it, stages one text attachment and returns the durable artifact file. */
     private fun openSessionWithStagedAttachment(
         fixture: Fixture,
@@ -416,7 +686,7 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
     }
 
     private fun sendToDisclosure(fixture: Fixture) {
-        fixture.service.send("帮我总结这个附件")
+        fixture.service.sendTestMessage("帮我总结这个附件")
         await(fixture, "the per-send egress disclosure is shown") {
             fixture.service.screen.value.pendingDisclosure != null
         }
@@ -452,15 +722,180 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         )
     }
 
-    /**
-     * Gives the service's turn jobs a beat to release their storage handles before the isolated
-     * Room database closes (a late write would surface as a background exception on the IO pool
-     * after the assertions already ran).
-     */
+    /** Join every fixture-owned service job before closing Room; a fixed sleep cannot settle a Turn. */
     private fun settleAndClose(fixture: Fixture) {
-        Thread.sleep(SETTLE_MILLIS)
+        kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeout(AWAIT_TIMEOUT_MILLIS) { fixture.job.cancelAndJoin() }
+        }
         fixture.storage.close()
     }
+
+    @Test
+    @Suppress("LongMethod") // Egress cancel, confirm and receipt replay form one journey.
+    fun latestRevisionKeepsSessionRechecksAttachmentsAndDeduplicatesConfirm() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                openSessionWithStagedAttachment(fixture, "keep attachment")
+                sendToDisclosure(fixture)
+                confirmUntilTurnFails(fixture)
+                Thread.sleep(SETTLE_MILLIS)
+                val target =
+                    fixture.storage.messages
+                        .latestUser(SESSION_ID)!!
+                        .id
+                assertTrue(
+                    fixture.service.saveComposerDraft(
+                        ChatSubmission(SESSION_ID, ComposerEditClock.next(0), "empty-composer", ""),
+                    ),
+                )
+                val attachmentIds =
+                    fixture.storage.messageAttachments
+                        .listByMessage(target)
+                        .map { it.artifactId }
+                assertTrue(fixture.service.restoreDraftAttachments(SESSION_ID, attachmentIds).isEmpty())
+                val draft =
+                    ChatSubmission(
+                        SESSION_ID,
+                        ComposerEditClock.next(0),
+                        "explicit-revision-request",
+                        "帮我总结这个附件",
+                        attachmentIds,
+                        target,
+                    )
+                assertTrue(fixture.service.saveComposerDraft(draft))
+                assertEquals("帮我总结这个附件", draft.text)
+                val replacementInput =
+                    draft.copy(
+                        revision = draft.revision + 1,
+                        clientRequestId = "plain-overwrite",
+                        revisedMessageId = null,
+                    )
+                assertTrue(fixture.service.saveComposerDraftAsync(replacementInput).await())
+                assertEquals(replacementInput, fixture.service.loadComposerDraft(SESSION_ID))
+                val changed =
+                    draft.copy(
+                        text = "corrected request",
+                        revision = ComposerEditClock.next(replacementInput.revision),
+                        clientRequestId = "explicit-revision-changed",
+                    )
+                assertTrue(fixture.service.saveComposerDraft(changed))
+                assertEquals(
+                    ChatSubmissionOutcome.PendingConfirmation,
+                    fixture.service
+                        .sendSubmission(changed)
+                        .await()
+                        .outcome,
+                )
+                fixture.service.cancelSubmission(changed).await()
+                assertEquals(
+                    target,
+                    fixture.storage.messages
+                        .latestUser(SESSION_ID)!!
+                        .id,
+                )
+                assertEquals(
+                    ChatSubmissionOutcome.PendingConfirmation,
+                    fixture.service
+                        .sendSubmission(changed)
+                        .await()
+                        .outcome,
+                )
+                val receipt = fixture.service.confirmSubmission(changed).await()
+                assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
+                assertEquals(receipt, fixture.service.confirmSubmission(changed).await())
+                assertEquals(SESSION_ID, fixture.service.screen.value.openSessionId)
+                assertEquals(
+                    2,
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .size,
+                )
+                assertEquals(
+                    changed.clientRequestId,
+                    fixture.storage.messages
+                        .resolve(target)
+                        .supersededBy,
+                )
+                val replacement = fixture.storage.messages.latestUser(SESSION_ID)!!
+                assertEquals(
+                    1,
+                    fixture.storage.messageAttachments
+                        .listByMessage(replacement.id)
+                        .size,
+                )
+                assertTrue(fixture.service.acknowledgeSubmission(receipt))
+                assertNull(fixture.service.loadComposerDraft(SESSION_ID))
+                assertEquals(receipt, fixture.service.confirmSubmission(changed).await())
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun obsoleteUnsentRevisionRestoresAsDraftWithoutExecutingOrLosingAttachments() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                openSessionWithStagedAttachment(fixture, "preserved attachment")
+                val original =
+                    ChatSubmission(
+                        SESSION_ID,
+                        ComposerEditClock.next(0),
+                        "obsolete-unsent-revision",
+                        "preserved unsent text",
+                        fixture.service.currentStagedAttachmentIds(SESSION_ID),
+                        revisedMessageId = "old-message-identity",
+                    )
+                assertTrue(fixture.service.saveComposerDraft(original))
+                val restored = requireNotNull(fixture.service.loadComposerInput(SESSION_ID))
+                assertNull(restored.revisedMessageId)
+                assertEquals(original.text, restored.text)
+                assertEquals(original.attachmentIds, restored.attachmentIds)
+                assertTrue(restored.revision > original.revision)
+                assertTrue(restored.clientRequestId != original.clientRequestId)
+                assertEquals(restored, fixture.service.loadComposerInput(SESSION_ID))
+                assertTrue(
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .isEmpty(),
+                )
+                assertTrue(
+                    fixture.storage.messages
+                        .listBySession(SESSION_ID)
+                        .isEmpty(),
+                )
+                assertTrue(
+                    fixture.storage.sessionInputs
+                        .listPending(SESSION_ID)
+                        .isEmpty(),
+                )
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
+
+    @Test
+    fun draftAttachmentRestoreIsBoundToItsSessionAndRechecksBytes() =
+        kotlinx.coroutines.runBlocking {
+            val fixture = newFixture(ApplicationProvider.getApplicationContext())
+            try {
+                openSessionWithStagedAttachment(fixture, "restore original bytes")
+                val ids = fixture.service.currentStagedAttachmentIds(SESSION_ID)
+                assertEquals(1, ids.size)
+                assertEquals(ids, fixture.service.restoreDraftAttachments("another-session", ids))
+                assertEquals(ids, fixture.service.currentStagedAttachmentIds(SESSION_ID))
+                assertTrue(fixture.service.restoreDraftAttachments(SESSION_ID, ids).isEmpty())
+                val entry = fixture.storage.artifacts.resolve(ids.single())
+                val file =
+                    File(fixture.workspaceRoot, FileScopePath.fromModelReference(entry.relativePath).relativePath)
+                file.writeText("changed bytes")
+                assertEquals(ids, fixture.service.restoreDraftAttachments(SESSION_ID, ids))
+                assertTrue(fixture.service.currentStagedAttachmentIds(SESSION_ID).isEmpty())
+            } finally {
+                settleAndClose(fixture)
+            }
+        }
 
     /** One isolated service stack per test: real Room + real files, fake SAF + fake wire. */
     private data class Fixture(
@@ -468,6 +903,7 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         val service: ChatService,
         val providerSpec: ProviderConfigSpec,
         val workspaceRoot: File,
+        val job: kotlinx.coroutines.Job,
     )
 
     private fun newFixture(
@@ -477,6 +913,7 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
                 kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
             ),
         observeRequest: (WireRequest) -> Unit = {},
+        wireClient: WireClient? = null,
     ): Fixture {
         val suffix = UUID.randomUUID().toString()
         val storage =
@@ -485,7 +922,8 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         val staging = stagingFor(workspaceRoot)
         val lineStore = InMemoryLineStore()
         val statusStore = ProviderTestStatusStore(lineStore)
-        val providerService = providerService(storage, lineStore, statusStore, suffix, observeRequest)
+        val providerWire = wireClient ?: disabledWire(observeRequest)
+        val providerService = providerService(storage, statusStore, suffix, providerWire)
         val providerSpec = seedProvider(storage, statusStore)
         val app = context.applicationContext as HelixApplication
         // HXA-069: ChatService is pure JVM and resolves its emitted string-resource IDs through the
@@ -498,7 +936,7 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
                 AppLanguageStore.localeListFor(AppLanguage.ZH_CN),
             )
         val service =
-            ChatService(
+            ConversationComposition(
                 storage = storage,
                 providerService = providerService,
                 profileStore = FixedStandardProfileStore,
@@ -507,8 +945,14 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
                 attachmentStaging = staging,
                 scope = scope,
                 strings = { resId, args -> zh.getString(resId, *args) },
-            )
-        return Fixture(storage, service, providerSpec, workspaceRoot)
+            ).also { it.start() }.chatService
+        return Fixture(
+            storage,
+            service,
+            providerSpec,
+            workspaceRoot,
+            requireNotNull(scope.coroutineContext[kotlinx.coroutines.Job]),
+        )
     }
 
     /** The one-shot SAF import pipeline + workspace staging rooted at [workspaceRoot] (no real path). */
@@ -532,33 +976,52 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
     /** The keyless, offline provider service: the model never runs in these tests. */
     private fun providerService(
         storage: HelixStorage,
-        lineStore: InMemoryLineStore,
         statusStore: ProviderTestStatusStore,
         suffix: String,
-        observeRequest: (WireRequest) -> Unit,
+        wireClient: WireClient,
     ): ProviderService =
         ProviderService(
             storage = storage,
             factory =
                 ProviderFactory(
                     credentials = CredentialLookup { ProviderFactory.NO_KEY_PLACEHOLDER },
-                    wire =
-                        object : WireClient {
-                            override suspend fun open(request: WireRequest): WireResponse {
-                                observeRequest(request)
-                                throw IOException("device test: the wire is disabled — no network")
-                            }
-                        },
+                    wire = wireClient,
                     imageSource = {
-                        com.helix.app.provider.VisionImageSource {
+                        com.helix.app.provider.VisionImageSource { _, _ ->
                             throw IllegalArgumentException("device test: image resolution is disabled — no artifacts")
                         }
                     },
                 ),
-            bindings = CleartextBindingStore(lineStore),
             testStatus = statusStore,
             idGenerator = { "prov-$suffix" },
         )
+
+    private fun disabledWire(observeRequest: (WireRequest) -> Unit): WireClient =
+        object : WireClient {
+            override suspend fun open(request: WireRequest): WireResponse {
+                observeRequest(request)
+                throw IOException("device test: the wire is disabled — no network")
+            }
+        }
+
+    private class QueueCompletionWire : WireClient {
+        val firstRequestOpened = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseFirstRequest = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val requestBodies = java.util.concurrent.CopyOnWriteArrayList<String>()
+        private val calls =
+            java.util.concurrent.atomic
+                .AtomicInteger()
+
+        override suspend fun open(request: WireRequest): WireResponse {
+            requestBodies += request.body?.toString(Charsets.UTF_8).orEmpty()
+            val call = calls.incrementAndGet()
+            if (call == 1) {
+                firstRequestOpened.complete(Unit)
+                releaseFirstRequest.await()
+            }
+            return sseResponse(textAnswerStream("completed response $call"))
+        }
+    }
 
     /** Seeds the keyless HTTPS provider row and records a passed connection test for it. */
     private fun seedProvider(
@@ -602,8 +1065,6 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
     private object FixedStandardProfileStore : SafetyProfileStore {
         override val profile: SafetyProfile = SafetyProfile.STANDARD
         override val flow: StateFlow<SafetyProfile> = MutableStateFlow(SafetyProfile.STANDARD)
-
-        override fun switchTo(profile: SafetyProfile) = error("profile switching is not under test")
     }
 
     private companion object {
@@ -611,6 +1072,9 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         const val PROVIDER_ID = "prov-attach-retry"
         const val SCOPE_ID = "retry-scope"
         const val URI_KEY = "content://helix.test/attachment"
+        const val FIRST_ACTIVE_TEXT = "FIRST-ACTIVE-REQUEST"
+        const val QUEUED_ATTACHMENT_TEXT = "QUEUED-ATTACHMENT-REQUEST"
+        const val QUEUED_ATTACHMENT_BODY = "QUEUED-ATTACHMENT-BODY"
         const val AWAIT_TIMEOUT_MILLIS = 20_000L
         const val POLL_MILLIS = 50L
         const val SETTLE_MILLIS = 500L

@@ -3,16 +3,15 @@ package com.helix.app.proot
 import android.content.Context
 import com.helix.app.APP_SCOPE_ID
 import com.helix.app.approval.SessionPermissionService
-import com.helix.app.chat.ChatService
 import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.core.storage.HelixStorage
 import com.helix.core.workspace.WorkspaceArtifactStore
+import com.helix.feature.conversation.application.ChatService
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolRegistry
 import java.io.File
 
@@ -24,11 +23,12 @@ internal object DetachedJobRegistration {
         storage: HelixStorage,
         workspace: WorkspaceArtifactStore,
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         ownership: ExecutionOwnership,
         chat: () -> ChatService,
         gate: () -> LinuxRuntimeGate,
         secrets: () -> Set<String>,
+        prepareWorkspace: (LinuxRunTool.ParsedLinuxCall) -> LinuxRunTool.ParsedResult,
+        bridgeDecorator: (ToolExecutor) -> ToolExecutor = { it },
     ): DetachedJobUserActions {
         val workspaceFor: (String) -> String? = { session ->
             storage.sessions
@@ -45,6 +45,7 @@ internal object DetachedJobRegistration {
                 permissions,
                 SessionToolEffectClassifier(workspaceFor),
                 DetachedJobTools.start(),
+                { call -> samePreparedWorkspace(call, prepareWorkspace) },
             )
         val launcher = launcher(context, workspace, ownership, chat, gate, secrets, bindings, recheck)
         val output =
@@ -59,25 +60,57 @@ internal object DetachedJobRegistration {
                 )
             }
         val control = DetachedJobControl.create(context, storage, ownership)
+        val observations =
+            com.helix.tools.framework.JobObservationService(
+                LinuxJobObservationPort.create(context, storage),
+                object : com.helix.core.model.Clock {
+                    override fun now(): java.time.Instant = java.time.Instant.now()
+                },
+            )
         val executors =
             listOf(
-                DetachedJobTools.start() to start(launcher),
-                DetachedJobTools.control(false) to control.executor(false),
-                DetachedJobTools.control(true) to control.executor(true),
+                DetachedJobTools.start() to
+                    startWithWait(observations, launcher, collection, ownership, prepareWorkspace, bridgeDecorator),
+                DetachedJobTools.control(false) to observations.statusExecutor(),
+                DetachedJobTools.await() to observations.awaitExecutor(),
+                DetachedJobTools.control(true) to control.executor(),
                 DetachedJobTools.collect() to collection.executor(),
             )
         for ((descriptor, executor) in executors) {
-            registry.register(descriptor)
-            implementations.register(descriptor, executor)
+            registry.register(descriptor, executor)
         }
         return DetachedJobUserActions(
             storage,
             ownership,
             mapOf(
-                BackgroundJobAction.QUERY to control.executor(false),
-                BackgroundJobAction.CANCEL to control.executor(true),
+                BackgroundJobAction.CANCEL to control.executor(),
                 BackgroundJobAction.COLLECT to collection.executor(),
             ),
+            observations,
+        )
+    }
+
+    private fun startWithWait(
+        observations: com.helix.tools.framework.JobObservationService,
+        launcher: DetachedJobLaunch,
+        collection: DetachedJobCollection,
+        ownership: ExecutionOwnership,
+        prepareWorkspace: (LinuxRunTool.ParsedLinuxCall) -> LinuxRunTool.ParsedResult,
+        bridgeDecorator: (ToolExecutor) -> ToolExecutor,
+    ): ToolExecutor {
+        val clock =
+            object : com.helix.core.model.Clock {
+                override fun now(): java.time.Instant = java.time.Instant.now()
+            }
+        val controlled =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult =
+                    ownership.executeControlWithinDeadline(collection.executor(), call, clock)
+            }
+        return observations.launchWaitExecutor(
+            bridgeDecorator(start(launcher, prepareWorkspace)),
+            DetachedJobWait::millis,
+            { call, launched, observed -> DetachedJobWait.finish(controlled, call, launched, observed) },
         )
     }
 
@@ -118,12 +151,28 @@ internal object DetachedJobRegistration {
             },
         )
 
-    private fun start(launcher: DetachedJobLaunch): ToolExecutor =
+    private fun start(
+        launcher: DetachedJobLaunch,
+        prepareWorkspace: (LinuxRunTool.ParsedLinuxCall) -> LinuxRunTool.ParsedResult,
+    ): ToolExecutor =
         object : ToolExecutor {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult =
                 when (val parsed = DetachedJobTools.parsed(call)) {
-                    is LinuxRunTool.ParsedResult.ParseFailure -> LinuxRunTool.failed(parsed.detail)
-                    is LinuxRunTool.ParsedResult.Ok -> launcher.execute(parsed.call) { call.cancel.isCancelled() }
+                    is LinuxRunTool.ParsedResult.ParseFailure -> {
+                        LinuxRunTool.failed(parsed.detail)
+                    }
+
+                    is LinuxRunTool.ParsedResult.Ok -> {
+                        when (val prepared = prepareWorkspace(parsed.call)) {
+                            is LinuxRunTool.ParsedResult.ParseFailure -> {
+                                LinuxRunTool.failed(prepared.detail, "WORKSPACE_UNAVAILABLE")
+                            }
+
+                            is LinuxRunTool.ParsedResult.Ok -> {
+                                launcher.execute(prepared.call) { call.cancel.isCancelled() }
+                            }
+                        }
+                    }
                 }
         }
 }

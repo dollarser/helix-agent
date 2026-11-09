@@ -1,14 +1,19 @@
 package com.helix.tools.framework
 
 import com.helix.core.model.AgentMode
+import com.helix.core.model.BoundToolResult
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.Clock
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.Hex
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.Sha256
 import com.helix.core.model.ToolAvailabilityState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.ApprovalBinding
 import com.helix.core.policy.ApprovalProof
@@ -37,8 +42,8 @@ import kotlinx.serialization.json.JsonObject
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 /**
  * The trusted dispatch request (roadmap HXA-035): one model-requested tool call plus the
@@ -73,93 +78,19 @@ data class ToolDispatchRequest(
     val codeOrCommandChanged: Boolean = false,
     val sourceBindingChanged: Boolean = false,
     val cancel: CancelSignal = NoCancellation,
-    /**
-     * SCHEDULER metadata (roadmap HXA-037; doc 11 section 3.2): the moment the
-     * ToolScheduler enqueued this call, epoch millis. Trusted platform facts — the model
-     * cannot influence them (they arrive only via the app's scheduler). Null for a direct
-     * (non-scheduled) dispatch. Audit-only: never part of the binding hash.
-     */
+    /** Trusted scheduler timestamp, audit-only; never part of the approval binding. */
     val queuedAt: Long? = null,
-    /**
-     * SCHEDULER metadata (roadmap HXA-037; doc 11 section 3.3): the hard attempt cap for
-     * this call. 1 (default) = exactly one attempt (HXA-035 behavior). 2 = one bounded
-     * technical retry, allowed ONLY after a confirmed zero-side-effect execution failure
-     * and only for the identical envelope — any material change means a NEW ToolCall with
-     * a new approval, never a retry.
-     */
-    val maxAttempts: Int = 1,
+    val bindingRef: com.helix.core.model.ToolBindingRef? = null,
+    val bindingPinned: Boolean = false,
     /** Trusted caller persistence hook, after approval consumption and before each executor attempt. */
     val onExecutionStarting: () -> Unit = {},
     /** Trusted runtime budget, sampled after approval and persistence; never supplied by tool arguments. */
     val remainingExecutionMillis: () -> Long = { Long.MAX_VALUE },
-) {
-    init {
-        require(maxAttempts in 1..MAX_ATTEMPTS_HARD_CAP) {
-            "maxAttempts must be in 1..$MAX_ATTEMPTS_HARD_CAP: $maxAttempts"
-        }
-    }
-}
-
-/** Hard attempt cap for one ToolCall (doc 11 section 3.3: 重试必须有稳定理由和硬上限). */
-const val MAX_ATTEMPTS_HARD_CAP = 2
-
-/**
- * The model-visible, bounded result of a successful dispatch: canonical output text
- * truncated to the descriptor's [ToolDescriptor.maxOutputBytes] with the SHA-256 of the
- * FULL (pre-truncation) output preserved — a truncated result still proves which output it
- * was (security doc section 7.3: 超限截断并保留 hash/Artifact 引用).
- */
-data class BoundToolResult(
-    val payload: String,
-    val outputHash: Sha256,
-    val truncated: Boolean,
-    val executionMillis: Long,
-) {
-    init {
-        require(executionMillis >= 0) { "executionMillis must not be negative" }
-    }
-}
-
-/** The terminal outcome of one dispatch; exactly one of the four. */
-sealed interface ToolDispatchOutcome {
-    /** The call executed to a model-visible, bounded, output-schema-valid result. */
-    data class Succeeded(
-        val result: BoundToolResult,
-    ) : ToolDispatchOutcome
-
-    /** Nothing executed: rejected before execution (validation, policy or approval). */
-    data class Denied(
-        val code: DispatchOutcomeCode,
-        val detail: String,
-    ) : ToolDispatchOutcome
-
-    /** Cancelled before start: zero side effects, no proof consumed, nothing executed. */
-    data object Cancelled : ToolDispatchOutcome
-
-    /**
-     * Execution started and ended non-successfully with a stable error code.
-     * [sideEffectFree] is the executor's CONFIRMED report that this attempt produced no
-     * side effect (doc 11 section 3.3) — the only case a bounded technical retry is
-     * allowed. The framework trusts this flag only because it is set by the platform
-     * executor (never by the model or MCP); when in doubt it must stay false.
-     */
-    data class ExecutionFailed(
-        val code: DispatchOutcomeCode,
-        val detail: String,
-        val sideEffectFree: Boolean = false,
-        val requiresReview: Boolean = false,
-    ) : ToolDispatchOutcome {
-        init {
-            require(!sideEffectFree || !requiresReview) {
-                "a confirmed side-effect-free failure cannot require side-effect review"
-            }
-        }
-    }
-}
+)
 
 /**
  * The tool dispatcher (roadmap HXA-035; architecture doc section 5.3/7.1): the SINGLE
- * entry point between model-requested tool calls and tool implementations (doc 11:
+ * entry point between model-requested tool calls and tool registry (doc 11:
  * "Dispatcher 唯一入口；target 在 approval hash 中，失败不回退到低隔离执行域").
  *
  * Pipeline per dispatch:
@@ -179,7 +110,8 @@ sealed interface ToolDispatchOutcome {
  * 5. **timeout/cancel** — a cancel signal set before start stops the dispatch with zero
  *    side effects; the deadline is the descriptor's hard timeout passed to the executor AND
  *    enforced by the dispatcher: an executor that does not return by its deadline settles
- *    as the stable TIMEOUT (its blocked thread is interrupted best-effort and abandoned);
+ *    as the stable TIMEOUT. Its thread is interrupted best-effort; physical capacity remains
+ *    occupied until the executor actually exits, even if it ignores the interrupt;
  * 6. **execute** — the registered implementation; the approval proof, if any, is consumed
  *    exactly when execution STARTS (the authorization is spent the moment the effect
  *    begins; a cancelled-before-start call never spends it);
@@ -187,8 +119,7 @@ sealed interface ToolDispatchOutcome {
  *    schema (a tool violating its own contract is a stable error; its output never reaches
  *    the model), then canonicalized, hashed and truncated to the byte cap;
  * 8. **audit** — exactly one [DispatchAuditEvent] per ATTEMPT (no bodies, only hashes,
- *    stage timestamps, the decision source and the attemptId; a retried call therefore
- *    has one row per attempt, doc 11 section 3.3).
+ *    stage timestamps, the decision source and its execution identity).
  *
  * Same-turn denial invariant (roadmap HXA-035 / security doc section 7.3): when the user
  * DENIES an approval, the dispatcher records the ACTION FINGERPRINT (the binding hash with
@@ -211,7 +142,6 @@ sealed interface ToolDispatchOutcome {
 class ToolDispatcher(
     private val clock: Clock,
     private val registry: ToolRegistry,
-    private val implementations: ToolImplementationRegistry,
     private val capabilityCenter: CapabilityCenter,
     private val policyEngine: PolicyEngine,
     private val approvals: ApprovalBroker,
@@ -225,9 +155,8 @@ class ToolDispatcher(
      * classified through [effectClassifier] into the single [SessionPermissionResolver]
      * AFTER the hard gates; a refusal (tool disable or a DENY rule) stops the call before
      * any approval surface (section 2 step 2) and the stage is the SINGLE card driver — an
-     * ASK composes into the SAME per-call card, all-ALLOW is card-free, and the historical
-     * L3 default denial plus the risk/egress approval never stop or re-ask a call the
-     * session mode authorized (section 1: 完全免确认不是仅 L2 豁免).
+     * ASK composes into the SAME per-call card and all-ALLOW is card-free.
+     * Concrete hard boundaries remain mandatory in every authorization mode.
      */
     private val sessionPermissions: SessionPermissionSource? = null,
     private val toolAvailability: ToolAvailabilitySource? = null,
@@ -242,6 +171,16 @@ class ToolDispatcher(
         }
     }
 
+    private fun pinBinding(request: ToolDispatchRequest): ToolDispatchRequest =
+        if (request.bindingPinned || request.bindingRef != null) {
+            request
+        } else {
+            request.copy(
+                bindingRef = orNull { registry.resolveBinding(request.toolName, request.toolVersion).ref },
+                bindingPinned = true,
+            )
+        }
+
     private val deadlineRunner = ToolDeadlineRunner(clock, EXECUTOR_SERVICE)
 
     private val deniedLock = Any()
@@ -250,79 +189,157 @@ class ToolDispatcher(
     /**
      * The single entry point; see the class KDoc for the pipeline.
      *
-     * Bounded technical retry (roadmap HXA-037; doc 11 section 3.3): when an attempt
-     * fails with a CONFIRMED zero-side-effect [ToolDispatchOutcome.ExecutionFailed] and
-     * [ToolDispatchRequest.maxAttempts] allows it, the dispatcher re-runs the FULL
-     * pre-approval pipeline (validate → capability → policy are re-checked live — a
-     * revoked capability or a policy change stops the retry) and, if the approval is still
-     * required, re-mints the proof from the SAME typed APPROVED record (no new card, no
-     * new question to the user). Any other failure is terminal. Every attempt emits its
-     * own audit event with its [DispatchAuditEvent.attemptId].
+     * A business tool is executed once. Transient connection recovery belongs to an adapter
+     * that can establish its request boundary; a failed action is returned to the model.
+     * The original proof is consumed once and is never refunded for automatic action replay.
      *
      * Both catches below are deliberately broad: the dispatcher's contract is that ANY
      * unexpected stage/dependency throw (not just one declared type) still settles the
      * attempt durably before propagating, and a throwing audit sink must not lose the
      * original root cause. Catching less would let an undeclared type escape unaudited.
      */
-    @Suppress("TooGenericExceptionCaught")
-    fun dispatch(request: ToolDispatchRequest): ToolDispatchOutcome {
-        var attempt = 0
-        var carriedProof: ApprovalProof? = null
-        // The re-minted retry reuses the SAME binding (same record): its audit rows must
-        // carry the same binding hash and action fingerprint as the attempt that minted
-        // them, even though the retry never presents the card again.
-        var carriedBindingHash: String? = null
-        var carriedActionFingerprint: String? = null
-        while (true) {
-            attempt += 1
-            val startedAt = clock.now()
-            val ctx = DispatchContext()
-            ctx.attemptId = attempt
-            if (carriedProof != null) {
-                ctx.bindingHash = carriedBindingHash
-                ctx.actionFingerprint = carriedActionFingerprint
-            }
-            // Contract: EXACTLY ONE audit event per attempt (HXA-035 stage 8). An unexpected
-            // throw from a stage or dependency (executor NPE, broker/center ISE) must still
-            // settle that attempt durably before propagating — a dispatch that cannot be
-            // audited is not a silent success, and the caller (scheduler batch) settles the
-            // slot from the thrown error. No retry: an unexpected throw means the side-effect
-            // state is UNKNOWN, which is the one case a technical retry is forbidden.
-            val outcome =
-                try {
-                    runAttempt(request, startedAt, ctx, carriedProof)
-                } catch (t: Throwable) {
-                    ctx.stopped =
-                        DispatchContext.StopResult(
-                            thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, t),
-                            DecisionSource.FRAMEWORK,
-                        )
-                    auditFailurePreservingCause(t) { finishStop(request, startedAt, ctx) }
-                    throw t
-                }
-            // The proof THIS attempt acquired (set by the approval stage, which runs
-            // INSIDE the attempt): the retry refunds exactly the proof the attempt spent.
-            val spent = ctx.attemptProof
-            if (
-                outcome is ToolDispatchOutcome.ExecutionFailed &&
-                outcome.sideEffectFree &&
-                attempt < request.maxAttempts
-            ) {
-                // Re-mint from the same APPROVED record when the attempt spent a proof;
-                // approval-free calls simply re-run. A record that can no longer mint
-                // (window elapsed) ends the retry with the original failure.
-                val reminted = spent?.let { approvals.reMint(it) }
-                if (spent != null && reminted == null) {
-                    return outcome
-                }
-                reminted?.let { carriedProof = it }
-                carriedBindingHash = ctx.bindingHash
-                carriedActionFingerprint = ctx.actionFingerprint
+
+    @Suppress("TooGenericExceptionCaught") // Every started attempt must settle audit before rethrowing.
+    fun dispatch(unboundRequest: ToolDispatchRequest): ToolDispatchOutcome {
+        val request = pinBinding(unboundRequest)
+        val startedAt = clock.now()
+        val ctx = DispatchContext()
+        return try {
+            runAttempt(request, startedAt, ctx)
+        } catch (failure: Throwable) {
+            ctx.stopped =
+                DispatchContext.StopResult(
+                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    DecisionSource.FRAMEWORK,
+                )
+            auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
+            throw failure
+        }
+    }
+
+    /** Ordinary executors use single execution with a deadline; trusted observers release their worker. */
+    fun dispatchCompletion(unboundRequest: ToolDispatchRequest): CompletableFuture<ToolDispatchOutcome> {
+        val request = pinBinding(unboundRequest)
+        if (!isCompletion(request)) return CompletableFuture.completedFuture(dispatch(request))
+        return observeAttempt(request)
+    }
+
+    internal fun isObservation(request: ToolDispatchRequest): Boolean =
+        request.bindingRef?.let(registry::resolveBinding)?.executor is JobObservationExecutor
+
+    internal fun isCompletion(request: ToolDispatchRequest): Boolean =
+        request.bindingRef?.let(registry::resolveBinding)?.executor.let {
+            it is JobObservationExecutor || it is JobLaunchWaitExecutor
+        }
+
+    @Suppress("TooGenericExceptionCaught") // Preparation faults and final audit failures stay visible.
+    private fun observeAttempt(request: ToolDispatchRequest): CompletableFuture<ToolDispatchOutcome> {
+        val startedAt = clock.now()
+        val ctx = DispatchContext()
+        return try {
+            val proof = prepareAttempt(request, ctx)
+            if (ctx.stopped != null) {
+                CompletableFuture.completedFuture(finishStop(request, startedAt, ctx))
             } else {
-                return outcome
+                startObservation(request, proof, startedAt, ctx)
+            }
+        } catch (failure: Throwable) {
+            ctx.stopped =
+                DispatchContext.StopResult(
+                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    DecisionSource.FRAMEWORK,
+                )
+            auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
+            throw failure
+        }
+    }
+
+    private fun startObservation(
+        request: ToolDispatchRequest,
+        proof: ApprovalProof?,
+        startedAt: Instant,
+        ctx: DispatchContext,
+    ): CompletableFuture<ToolDispatchOutcome> {
+        val descriptor = requireNotNull(ctx.descriptor)
+        val executor = requireNotNull(ctx.executor)
+        val prepared =
+            prepareExecution(request, proof, ctx)
+                ?: return CompletableFuture.completedFuture(finishStop(request, startedAt, ctx))
+        val permitted = { mayStart(request, descriptor, ctx.attemptProof, DispatchContext()) }
+        val submission =
+            when (executor) {
+                is JobObservationExecutor -> {
+                    executor.start(prepared.call, permitted)
+                }
+
+                is JobLaunchWaitExecutor -> {
+                    val guarded = executionOwnership?.guard(executor) ?: executor
+                    val launched = executionRunner(executor).executeWithinDeadline(guarded, prepared.call)
+                    if (launched == null) {
+                        JobObservationSubmission.immediate(
+                            ToolExecutorResult.Failed(
+                                "JOB_LAUNCH_FAILED: inspect original identity; nothing replayed",
+                                false,
+                                true,
+                            ),
+                        )
+                    } else {
+                        executor.afterLaunch(prepared.call, launched, permitted)
+                    }
+                }
+
+                else -> {
+                    error("Completion executor changed")
+                }
+            }
+        return JobObservationPublication.settle(submission) { result, failure ->
+            if (failure != null) {
+                finishExecutionFailure(
+                    request,
+                    startedAt,
+                    ctx,
+                    ToolExecutorResult.Failed(
+                        "JOB_COMPLETION_FAILED: inspect the original execution; nothing was replayed.",
+                        sideEffectFree = executor is JobObservationExecutor,
+                        requiresReview = executor !is JobObservationExecutor,
+                    ),
+                )
+            } else {
+                finishObservation(request, startedAt, ctx, prepared, requireNotNull(result), permitted)
             }
         }
     }
+
+    @Suppress("TooGenericExceptionCaught") // Finalization faults preserve the dispatch audit/exception contract.
+    private fun finishObservation(
+        request: ToolDispatchRequest,
+        startedAt: Instant,
+        ctx: DispatchContext,
+        prepared: PreparedExecution,
+        result: ToolExecutorResult,
+        permitted: () -> Boolean,
+    ): ToolDispatchOutcome =
+        try {
+            val checked =
+                if (result is ToolExecutorResult.Completed && !permitted()) {
+                    ToolExecutorResult.CancelledWithEffectTruth(
+                        "JOB_OBSERVATION_REVOKED: no new job result was disclosed.",
+                        ctx.executor is JobObservationExecutor,
+                        ctx.executor !is JobObservationExecutor,
+                    )
+                } else {
+                    result
+                }
+            settleExecutionResult(request, startedAt, ctx, prepared.started, checked)
+        } catch (failure: Throwable) {
+            ctx.stopped =
+                DispatchContext.StopResult(
+                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    DecisionSource.FRAMEWORK,
+                )
+            auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
+            throw failure
+        }
 
     /**
      * One attempt: stages 1-7. Returns the settled outcome (its single audit event already
@@ -333,20 +350,26 @@ class ToolDispatcher(
         request: ToolDispatchRequest,
         startedAt: Instant,
         ctx: DispatchContext,
-        carriedProof: ApprovalProof?,
     ): ToolDispatchOutcome {
+        val proof = prepareAttempt(request, ctx)
+        return if (ctx.stopped != null) {
+            finishStop(request, startedAt, ctx)
+        } else {
+            executeStage(request, proof, ctx, startedAt)
+        }
+    }
+
+    /** Shared schema, capability, policy and approval admission for synchronous and observation execution. */
+    private fun prepareAttempt(
+        request: ToolDispatchRequest,
+        ctx: DispatchContext,
+    ): ApprovalProof? {
         val descriptor = validateStage(request, ctx)
         if (descriptor != null && request.cancel.isCancelled()) {
-            // A queued call already stopped by its owner must never create an approval wait.
             stopped<Unit>(ctx, ToolDispatchOutcome.Cancelled, DecisionSource.FRAMEWORK)
-            return finishStop(request, startedAt, ctx)
+            return null
         }
-        val proof =
-            if (descriptor != null) policyStage(request, descriptor, ctx, carriedProof) else null
-        return when {
-            descriptor == null || ctx.stopped != null -> finishStop(request, startedAt, ctx)
-            else -> executeStage(request, proof, ctx, startedAt)
-        }
+        return if (descriptor != null) policyStage(request, descriptor, ctx) else null
     }
 
     /**
@@ -355,12 +378,6 @@ class ToolDispatcher(
      * [ctx] and null is returned as well; [dispatch] distinguishes the two via
      * [DispatchContext.stopped].
      *
-     * [carriedProof] (bounded technical retry, doc 11 section 3.3): when a previous attempt
-     * of the SAME call was refunded and re-minted, the re-minted proof is reused here —
-     * the confirmation surface is NOT presented again and no new record is created. The
-     * live capability/policy checks still run: a revoked capability or a policy change
-     * stops the retry. If the policy no longer requires approval the carried proof goes
-     * unspent (it expires with its record; it is never consumed).
      */
     @Suppress("ReturnCount") // one fail-closed early return per stop; the composed-card,
     // legacy-card and card-free outcomes are distinct and each must stay legible
@@ -368,7 +385,7 @@ class ToolDispatcher(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
         ctx: DispatchContext,
-        carriedProof: ApprovalProof?,
+        admissionProof: ApprovalProof? = null,
     ): ApprovalProof? {
         val evaluation = capabilityCenter.evaluate(descriptor.requiredCapabilities)
         val policy =
@@ -377,15 +394,12 @@ class ToolDispatcher(
                 ruleProvider(),
             )
         ctx.policyDecidedAt = clock.now().toEpochMilli()
-        ctx.riskLevel = policy.dynamicRisk
+        ctx.operationClass = policy.operationClass
         // ADR section 2 step 1: hard-fact denials stop before any authorization source —
         // ungranted capabilities, credential/reserved/LAN egress, and the Chat/Plan
-        // boundaries that no preset relaxes. The historical L3 default denial is a product
-        // default, not a fact: with the session stage wired it is demoted to a risk signal
-        // and never stops or re-asks a call the session mode authorized (section 1); unwired
-        // it keeps its historical stop (legacy fail-closed for non-session contexts).
+        // boundaries that no preset relaxes. Authorization follows these hard checks.
         val deny = policy.decision as? PolicyDecision.Deny
-        if (deny != null && !isDemotedL3DefaultDenial(deny)) {
+        if (deny != null) {
             return stopped(
                 ctx,
                 ToolDispatchOutcome.Denied(
@@ -408,7 +422,7 @@ class ToolDispatcher(
                 (policy.decision as? PolicyDecision.RequiresApproval)?.let { egress ->
                     "${egress.detail}; ${composedPermissionDetail(permission, policy)}"
                 } ?: composedPermissionDetail(permission, policy)
-            return acquireOrCarry(request, descriptor, detail, ctx, carriedProof, policy.matchedEgressRule)
+            return acquireAtAdmission(request, descriptor, detail, ctx, admissionProof, policy.matchedEgressRule)
         }
         // Unwired (non-session context): the historical decision maps 1:1 — a risk/egress
         // approval still cards. When wired, a null permission is the session AutoProceed:
@@ -416,49 +430,34 @@ class ToolDispatcher(
         if (permission == null) {
             val legacy = policy.decision as? PolicyDecision.RequiresApproval
             if (legacy != null) {
-                return acquireOrCarry(request, descriptor, legacy.detail, ctx, carriedProof, policy.matchedEgressRule)
+                return acquireAtAdmission(
+                    request,
+                    descriptor,
+                    legacy.detail,
+                    ctx,
+                    admissionProof,
+                    policy.matchedEgressRule,
+                )
             }
         }
         return null
     }
 
-    /**
-     * HXA-209 B4 (ADR section 2): the historical L3 default denial is a product default, not
-     * an unexecutable fact — with the session stage wired it is demoted to a risk signal
-     * (displayed and audited; never a stop and never a re-ask for a session-authorized call:
-     * 完全免确认不是仅 L2 豁免). Every other policy denial stays a hard stop in all wirings.
-     */
-    private fun isDemotedL3DefaultDenial(decision: PolicyDecision): Boolean =
-        decision is PolicyDecision.Deny &&
-            decision.code == PolicyDenialCode.L3_DEFAULT_DENY &&
-            sessionPermissions != null
-
-    /**
-     * Presents the per-call card for [detail] — or, for a bounded technical retry, spends the
-     * carried re-minted proof WITHOUT re-presenting (doc 11 section 3.3). Shared by the
-     * policy/preference card path and the HXA-209 session-permission card path: ONE surface,
-     * ONE record, one action fingerprint.
-     */
-    private fun acquireOrCarry(
+    /** Reuse only an unconsumed admission proof during live rechecks, never refund an executed call. */
+    private fun acquireAtAdmission(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
         detail: String,
         ctx: DispatchContext,
-        carriedProof: ApprovalProof?,
-        matchedEgressRule: HighSensitivityRule?,
+        existing: ApprovalProof?,
+        rule: HighSensitivityRule?,
     ): ApprovalProof? {
-        if (carriedProof != null) {
+        if (existing != null) {
             ctx.approvalAcquiredAt = clock.now().toEpochMilli()
-            ctx.attemptProof = carriedProof
-            return carriedProof
+            ctx.attemptProof = existing
+            return existing
         }
-        return acquireApproval(
-            request,
-            descriptor,
-            PolicyDecision.RequiresApproval(detail),
-            ctx,
-            matchedEgressRule,
-        )
+        return acquireApproval(request, descriptor, PolicyDecision.RequiresApproval(detail), ctx, rule)
     }
 
     /**
@@ -540,20 +539,14 @@ class ToolDispatcher(
 
     /**
      * The card text for a session-permission approval (ADR section 2 step 4): the resolver's
-     * precise reasons plus the RISK_LEVEL composed here (not by the resolver). The composed
+     * precise reasons plus the operation class composed here. The composed
      * text never claims an auto-approval — the approval is the user's precise one-time decision
      * (section 5).
      */
     private fun composedPermissionDetail(
         permission: SessionPermissionResolution.RequiresApproval,
         policy: PolicyEvaluation,
-    ): String {
-        val composed = permission.reasons + PermissionReason(PermissionReasonCode.RISK_LEVEL)
-        val risk = policy.dynamicRisk.name
-        return composed.joinToString("; ") { reason ->
-            if (reason.code == PermissionReasonCode.RISK_LEVEL) "RISK_LEVEL:$risk" else reason.reasonToken()
-        }
-    }
+    ): String = "Operation:${policy.operationClass}; " + permission.reasons.joinToString("; ") { it.reasonToken() }
 
     /** Clears the same-turn denial set for [turnId] (the agent loop calls this at turn end). */
     fun endTurn(turnId: String) {
@@ -585,13 +578,12 @@ class ToolDispatcher(
         request: ToolDispatchRequest,
         ctx: DispatchContext,
     ): ToolDescriptor? {
-        val descriptor = orNull { registry.resolve(request.toolName, request.toolVersion) }
-        val executor =
-            if (descriptor != null) {
-                orNull { implementations.resolve(request.toolName, request.toolVersion) }
-            } else {
-                null
-            }
+        val binding =
+            request.bindingRef
+                ?.let(registry::resolveBinding)
+                ?.takeIf { it.ref.name == request.toolName && it.ref.version == request.toolVersion }
+        val descriptor = binding?.descriptor
+        val executor = binding?.executor
         val validation: ToolSchemaValidation =
             descriptor?.let { ToolSchemaValidator.validate(it.inputSchema, request.args) }
                 ?: ToolSchemaValidation.Valid
@@ -604,17 +596,6 @@ class ToolDispatcher(
                     ToolDispatchOutcome.Denied(
                         DispatchOutcomeCode.UNKNOWN_TOOL,
                         "unregistered tool: ${request.toolName.value} v${request.toolVersion.value}",
-                    ),
-                    DecisionSource.FRAMEWORK,
-                )
-            }
-
-            executor == null -> {
-                stopped(
-                    ctx,
-                    ToolDispatchOutcome.Denied(
-                        DispatchOutcomeCode.NO_IMPLEMENTATION,
-                        "no registered implementation: ${request.toolName.value} v${request.toolVersion.value}",
                     ),
                     DecisionSource.FRAMEWORK,
                 )
@@ -639,7 +620,7 @@ class ToolDispatcher(
 
     /**
      * A registry (name, version) lookup that turns the "unknown" signal into null.
-     * `IllegalArgumentException` is exactly the signal both registries throw for an
+     * `IllegalArgumentException` is exactly the signal the binding registry throws for an
      * unknown (name, version) pair — swallowing ONLY that type (with no text) is what
      * maps it to a stable rejection code downstream; every other exception propagates.
      */
@@ -678,7 +659,7 @@ class ToolDispatcher(
                 ApprovalRequest(
                     binding,
                     decision.detail,
-                    ctx.riskLevel ?: error("dynamic risk unset before the approval stage"),
+                    ctx.operationClass ?: error("operation class unset before the approval stage"),
                     request.cancel,
                     matchedEgressRule,
                 ),
@@ -698,10 +679,6 @@ class ToolDispatcher(
                 // object). The other codes are per-RECORD storage states (consumed,
                 // not-found, pending, expired window) and say nothing about the action:
                 // a materially changed action (new fingerprint) must still be approvable.
-                // The bounded technical retry (doc 11 section 3.3) rides a REFUND, not a
-                // re-mint: the spent proof is refunded and re-minted from the same record
-                // without presenting the card again, so a retried attempt must never be
-                // treated as a user denial here.
                 if (acquisition.code == MintRejectionCode.DENIED) {
                     markDenied(request.turnId, fingerprint)
                 }
@@ -729,6 +706,14 @@ class ToolDispatcher(
         }
     }
 
+    /** Reserve control capacity only for the trusted execution wrapper. */
+    private fun executionRunner(executor: ToolExecutor): ToolDeadlineRunner =
+        if (executionOwnership?.isControlExecutor(executor) == true) {
+            ToolDeadlineRunner(clock, ToolExecutionPools.control)
+        } else {
+            deadlineRunner
+        }
+
     /** Stages 5-6: cancel gate, then execution — spending the proof exactly when it starts. */
     private fun executeStage(
         request: ToolDispatchRequest,
@@ -736,35 +721,42 @@ class ToolDispatcher(
         ctx: DispatchContext,
         startedAt: Instant,
     ): ToolDispatchOutcome {
-        val descriptor = ctx.descriptor ?: error("executeStage reached before validate")
+        checkNotNull(ctx.descriptor) { "executeStage reached before validate" }
         val executor = ctx.executor ?: error("executeStage reached before validate")
-        val execStart = commitExecutionStart(request, proof, ctx) ?: return finishStop(request, startedAt, ctx)
+        val prepared = prepareExecution(request, proof, ctx) ?: return finishStop(request, startedAt, ctx)
+        val execStart = prepared.started
+        val call = prepared.call
+        val guardedExecutor = executionOwnership?.guard(executor) ?: executor
+        val result = executionRunner(executor).executeWithinDeadline(guardedExecutor, call)
+        return settleExecutionResult(request, startedAt, ctx, execStart, result)
+    }
+
+    private data class PreparedExecution(
+        val started: Instant,
+        val call: ExecutableToolCall,
+    )
+
+    private fun prepareExecution(
+        request: ToolDispatchRequest,
+        proof: ApprovalProof?,
+        ctx: DispatchContext,
+    ): PreparedExecution? {
+        val start = commitExecutionStart(request, proof, ctx) ?: return null
         request.onExecutionStarting()
-        val call = buildCall(request, descriptor, execStart)
-        val guardedExecutor =
-            executionOwnership?.guard(
-                executor,
-                exclusive =
-                    EffectFootprintBuilder
-                        .build(
-                            descriptor,
-                            request.args,
-                            request.executionTarget,
-                            request.scope,
-                            request.egress,
-                            NoResourceKeys,
-                        ).exclusive,
-            ) ?: executor
-        val result = deadlineRunner.executeWithinDeadline(guardedExecutor, call)
-        // HXA-053: capture the executor's optional redacted metadata (QuickJS doc 03 §4.8)
-        // for the audit event. TimedOut/Cancelled carry no executor metadata (they are
-        // data objects); only Completed and Failed may report one.
-        ctx.executionDetail =
-            when (result) {
-                is ToolExecutorResult.Completed -> result.auditDetail
-                is ToolExecutorResult.Failed -> result.auditDetail
-                else -> null
-            }
+        return PreparedExecution(start, buildCall(request, requireNotNull(ctx.descriptor), start))
+    }
+
+    /** Both execution paths publish through this single output verification and audit boundary. */
+    private fun settleExecutionResult(
+        request: ToolDispatchRequest,
+        startedAt: Instant,
+        ctx: DispatchContext,
+        execStart: Instant,
+        result: ToolExecutorResult?,
+    ): ToolDispatchOutcome {
+        val descriptor = requireNotNull(ctx.descriptor)
+        // Preserve only executor-supplied redacted metadata; generic watchdog outcomes have none.
+        ctx.executionDetail = executorAuditDetail(result)
         return when (result) {
             null -> {
                 finish(
@@ -784,7 +776,13 @@ class ToolDispatcher(
                 bindOutput(result.output, descriptor, execStart, ctx)?.let { bound ->
                     ctx.outputHash = bound.outputHash.hex
                     ctx.outputTruncated = bound.truncated
-                    finish(request, startedAt, ctx, ToolDispatchOutcome.Succeeded(bound), sourceOf(ctx.attemptProof))
+                    finish(
+                        request,
+                        startedAt,
+                        ctx,
+                        ToolDispatchOutcome.Succeeded(bound.copy(visualArtifact = result.visualArtifact)),
+                        sourceOf(ctx.attemptProof),
+                    )
                 } ?: finishStop(request, startedAt, ctx)
             }
 
@@ -811,14 +809,10 @@ class ToolDispatcher(
             val started: Instant? =
                 if (request.cancel.isCancelled()) {
                     stopped(ctx, ToolDispatchOutcome.Cancelled, DecisionSource.FRAMEWORK)
-                } else if (sessionPermissions != null && !mayStart(request, descriptor, proof, ctx)) {
+                } else if (!mayStart(request, descriptor, proof, ctx)) {
                     null
                 } else {
-                    proof?.let { approvals.consume(it) }
-                    clock.now().also {
-                        ctx.executionStartedAt = it.toEpochMilli()
-                        ctx.sessionPermissionAtStart = ctx.sessionPermissionEvaluated
-                    }
+                    admitAndConsume(request, proof, ctx)
                 }
             if (started != null || ctx.stopped != null) return started
             // A new ASK arrived after the first evaluation. Acquire, then recheck again.
@@ -827,16 +821,50 @@ class ToolDispatcher(
         return null
     }
 
-    @Suppress("ReturnCount") // one fail-closed early return per check: the contract drift,
-    // the live session-permission stop, its missing-proof refusal, the hard-fact denial and
-    // the legacy missing-proof refusal must each stay explicit
+    private fun admitAndConsume(
+        request: ToolDispatchRequest,
+        proof: ApprovalProof?,
+        ctx: DispatchContext,
+    ): Instant? {
+        // Admission orders revocation under a short memory-only lock. The admitted
+        // ctx.executor remains pinned; durable proof consumption never holds that lock.
+        val admitted = registry.admit(requireNotNull(request.bindingRef)) { true }
+        if (admitted != true) {
+            return stopped(
+                ctx,
+                ToolDispatchOutcome.Denied(
+                    DispatchOutcomeCode.UNKNOWN_TOOL,
+                    "tool binding was replaced or revoked before admission; rediscover before a new call",
+                ),
+                DecisionSource.FRAMEWORK,
+            )
+        }
+        proof?.let { approvals.consume(it) }
+        val started = clock.now()
+        ctx.executionStartedAt = started.toEpochMilli()
+        ctx.sessionPermissionAtStart = ctx.sessionPermissionEvaluated
+        return started
+    }
+
+    /** Request assembly reads already-persisted facts only; this never asks approval or starts a query. */
+    fun mayReadJobObservation(
+        request: ToolDispatchRequest,
+        evidence: JsonObject,
+    ): Boolean {
+        val binding = request.bindingRef?.let(registry::resolveBinding) ?: return false
+        val executor = binding.executor as? JobObservationExecutor
+        return executor != null && mayStart(request, binding.descriptor, null, DispatchContext()) &&
+            executor.acceptsEvidence(request.sessionId, evidence)
+    }
+
+    @Suppress("ReturnCount") // Keep binding, permission and policy refusals explicit.
     private fun mayStart(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
         proof: ApprovalProof?,
         ctx: DispatchContext,
     ): Boolean {
-        if (orNull { registry.resolve(request.toolName, request.toolVersion) } != descriptor) {
+        if (request.bindingRef?.let(registry::resolveBinding)?.descriptor != descriptor) {
             stopped<Unit>(
                 ctx,
                 ToolDispatchOutcome.Denied(DispatchOutcomeCode.UNKNOWN_TOOL, "tool contract changed before start"),
@@ -859,10 +887,9 @@ class ToolDispatcher(
         val permission = sessionPermissionResolution(request, descriptor, ctx)
         if (ctx.stopped != null) return false
         if (permission is SessionPermissionResolution.RequiresApproval && proof == null) return false
-        // Hard-fact policy denials re-checked live (the historical L3 default stays demoted —
-        // a dynamic risk factor is not an unexecutable fact).
+        // Recheck concrete policy denials immediately before execution.
         val deny = policy.decision as? PolicyDecision.Deny
-        if (deny != null && !isDemotedL3DefaultDenial(deny)) {
+        if (deny != null) {
             stopped<Unit>(
                 ctx,
                 ToolDispatchOutcome.Denied(
@@ -901,11 +928,29 @@ class ToolDispatcher(
                     )
                 }
 
+                is ToolExecutorResult.TimedOutWithEffectTruth -> {
+                    ToolDispatchOutcome.ExecutionFailed(
+                        DispatchOutcomeCode.TIMEOUT,
+                        result.detail,
+                        result.sideEffectFree,
+                        result.requiresReview,
+                    )
+                }
+
                 ToolExecutorResult.Cancelled -> {
                     ToolDispatchOutcome.ExecutionFailed(
                         DispatchOutcomeCode.CANCELLED_AFTER_START,
                         "cancellation fired after execution started; side-effect state is unknown",
                         requiresReview = true,
+                    )
+                }
+
+                is ToolExecutorResult.CancelledWithEffectTruth -> {
+                    ToolDispatchOutcome.ExecutionFailed(
+                        DispatchOutcomeCode.CANCELLED_AFTER_START,
+                        result.detail,
+                        result.sideEffectFree,
+                        result.requiresReview,
                     )
                 }
 
@@ -944,6 +989,9 @@ class ToolDispatcher(
             cancel = request.cancel,
             sessionId = request.sessionId,
             turnId = request.turnId,
+            authorizationScopeRef = request.scope?.toScopeRef(),
+            agentMode = request.mode,
+            chatToolsEnabled = request.chatToolsEnabled,
         )
 
     /** Stage 7: output schema verification + canonical hash + byte-cap truncation. */
@@ -960,7 +1008,8 @@ class ToolDispatcher(
                 ToolDispatchOutcome.ExecutionFailed(
                     DispatchOutcomeCode.INVALID_OUTPUT,
                     "tool output violates the registered output schema: ${validation.reasons.joinToString("; ")}",
-                    requiresReview = true,
+                    sideEffectFree = ctx.executor is JobObservationExecutor,
+                    requiresReview = ctx.executor !is JobObservationExecutor,
                 ),
                 DecisionSource.FRAMEWORK,
             )
@@ -1045,13 +1094,16 @@ class ToolDispatcher(
                 finishedAt = clock.now().toEpochMilli(),
                 code = code,
                 decisionSource = source,
-                riskLevel = ctx.riskLevel,
+                operationClass = ctx.operationClass,
                 bindingHash = ctx.bindingHash,
                 actionFingerprint = ctx.actionFingerprint,
                 outputHash = ctx.outputHash,
                 outputTruncated = ctx.outputTruncated,
                 attemptId = ctx.attemptId,
                 executionDetail = ctx.executionDetail,
+                jobObservation =
+                    ctx.executor is JobObservationExecutor && code == DispatchOutcomeCode.SUCCESS &&
+                        !ctx.outputTruncated && ctx.executionDetail != null,
                 sessionPermissionEvaluated = ctx.sessionPermissionEvaluated,
                 sessionPermissionAtStart = ctx.sessionPermissionAtStart,
             ),
@@ -1078,6 +1130,15 @@ class ToolDispatcher(
             executionTarget = request.executionTarget,
             uiToken = request.uiToken,
             argsHash = sha256Hex(CanonicalArgs.canonicalize(request.args)),
+            implementationIdentity =
+                request.bindingRef
+                    ?.let { ref ->
+                        kotlinx.serialization.json
+                            .JsonArray(
+                                listOf(ref.owner, ref.implementationRevision)
+                                    .map { kotlinx.serialization.json.JsonPrimitive(it) },
+                            ).toString()
+                    }.orEmpty(),
         )
 
     private fun deniedFor(turnId: String): Set<String> =
@@ -1108,7 +1169,13 @@ class ToolDispatcher(
         }
 
     private fun sourceOf(proof: ApprovalProof?): DecisionSource =
-        if (proof != null) DecisionSource.USER else DecisionSource.POLICY
+        if (proof !=
+            null
+        ) {
+            DecisionSource.USER
+        } else {
+            DecisionSource.POLICY
+        }
 
     private fun sha256Hex(text: String): String =
         Hex.encode(MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)))
@@ -1131,15 +1198,8 @@ class ToolDispatcher(
         /** Bounded memory for same-turn denial sets (least-recently-used eviction). */
         const val MAX_TRACKED_TURNS = 128
 
-        /**
-         * One daemon thread per in-flight tool execution (cached pool): a thread stuck past its
-         * deadline is abandoned, and it must not keep another dispatch from starting its own.
-         * Daemons so a stuck tool cannot hold the JVM open.
-         */
-        val EXECUTOR_SERVICE: ExecutorService =
-            Executors.newCachedThreadPool { r ->
-                Thread(r, "tool-executor").apply { isDaemon = true }
-            }
+        /** Bounded real workers; timed-out tasks retain capacity until the executor actually exits. */
+        val EXECUTOR_SERVICE: ExecutorService = ToolExecutionPools.ordinary
     }
 
     /** Per-dispatch mutable state shared by the stage methods (one instance per dispatch). */
@@ -1149,9 +1209,9 @@ class ToolDispatcher(
         var sessionPermissionAtStart: SessionPermissionDecisionAudit? = null
 
         /** 1-based attempt number within this dispatch (doc 11 section 3.3 attemptId). */
-        var attemptId: Int = 1
+        val attemptId: Int = 1
         var policyDecidedAt: Long? = null
-        var riskLevel: RiskLevel? = null
+        var operationClass: ToolOperationClass? = null
         var approvalAcquiredAt: Long? = null
         var executionStartedAt: Long? = null
         var bindingHash: String? = null
@@ -1172,3 +1232,12 @@ class ToolDispatcher(
         )
     }
 }
+
+private fun executorAuditDetail(result: ToolExecutorResult?): kotlinx.serialization.json.JsonObject? =
+    when (result) {
+        is ToolExecutorResult.Completed -> result.auditDetail
+        is ToolExecutorResult.Failed -> result.auditDetail
+        is ToolExecutorResult.TimedOutWithEffectTruth -> result.auditDetail
+        is ToolExecutorResult.CancelledWithEffectTruth -> result.auditDetail
+        else -> null
+    }

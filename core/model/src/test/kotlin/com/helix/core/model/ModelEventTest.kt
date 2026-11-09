@@ -83,6 +83,14 @@ class ModelEventTest {
 
     @Test
     fun usageAllowsUnreportedFiguresButNotNegative() {
+        assertEquals(null, ModelEvent.Usage(null, null).cachedInputTokens)
+        assertEquals(0L, ModelEvent.Usage(null, null, 0, 0).cacheCreationInputTokens)
+        assertThrows<IllegalArgumentException>("negative cached input must be rejected") {
+            ModelEvent.Usage(null, null, -1)
+        }
+        assertThrows<IllegalArgumentException>("negative created input must be rejected") {
+            ModelEvent.Usage(null, null, cacheCreationInputTokens = -1)
+        }
         assertEquals(null, ModelEvent.Usage(null, null).inputTokens)
         assertEquals(0L, ModelEvent.Usage(0, 0).inputTokens)
         assertThrows<IllegalArgumentException>("negative input must be rejected") {
@@ -110,9 +118,16 @@ class ModelEventTest {
 
     @Test
     fun errorCarriesCodeAndRetryability() {
-        // Closed set: the eight stream failure classes, nothing else.
+        // Closed set: network/protocol and local runtime failures stay distinguishable.
         assertEquals(
             listOf(
+                "MODEL_LOAD_FAILED",
+                "MODEL_ASSET_INVALID",
+                "LOCAL_RUNTIME_CRASHED",
+                "LOCAL_RUNTIME_OOM",
+                "LOCAL_GENERATION_FAILED",
+                "LOCAL_CANCEL_TIMEOUT",
+                "LOCAL_OUTPUT_LIMIT",
                 "TRANSPORT",
                 "TIMEOUT",
                 "HTTP_ERROR",
@@ -120,12 +135,15 @@ class ModelEventTest {
                 "RATE_LIMITED",
                 "SERVER_ERROR",
                 "PROTOCOL",
+                "IMAGE_RESELECT_REQUIRED",
                 "CONTENT_FILTER",
+                "OUTPUT_TOKEN_LIMIT",
             ),
             ModelErrorCode.values().map { it.name },
         )
         assertEquals(true, ModelEvent.Error(ModelErrorCode.RATE_LIMITED, true).retryable)
         assertEquals(false, ModelEvent.Error(ModelErrorCode.AUTH, false).retryable)
+        assertEquals(false, ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false).retryable)
         assertEquals(ModelErrorCode.PROTOCOL, ModelEvent.Error(ModelErrorCode.PROTOCOL, false).code)
     }
 

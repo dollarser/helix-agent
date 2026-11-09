@@ -49,16 +49,50 @@ class SkillLoader {
     }
 
     /** Bounded data parsing for connector import adapters; does not grant capability or weaken load validation. */
-    internal fun importFrontmatter(bytes: ByteArray): Pair<Map<String, Any?>, String> {
+    fun importFrontmatter(bytes: ByteArray): Pair<Map<String, Any?>, String> {
         if (bytes.size > MAX_SKILL_BYTES) invalid("SKILL.md exceeds the byte limit")
         val sections = splitFrontmatter(decodeUtf8(bytes))
         return parseFrontmatter(sections.frontmatter) to sections.body
     }
 
-    internal fun loadBuiltIn(
+    fun loadBuiltIn(
         content: String,
         name: String,
-    ): SkillDocument = parse(content.toByteArray(Charsets.UTF_8), name, SkillSource.BUILT_IN, true)
+        resources: Map<String, String> = emptyMap(),
+    ): SkillDocument {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_SKILL_BYTES) { "SKILL.md exceeds the byte limit" }
+        val document = parse(bytes, name, SkillSource.BUILT_IN, true)
+        if (resources.isEmpty()) return document
+        val limits = SkillImportLimits()
+        require(resources.size + 1 <= limits.maxFiles) { "Skill contains too many resources" }
+        var total = bytes.size.toLong()
+        val frozen = java.util.Collections.unmodifiableMap(resources.toSortedMap())
+        frozen.forEach { (path, text) ->
+            skillResourceParts(path)
+            val size = text.toByteArray(Charsets.UTF_8).size.toLong()
+            require(size <= limits.maxSingleFileBytes) { "Skill resource exceeds the single-file limit" }
+            total += size
+            require(total <= limits.maxTotalBytes) { "Skill exceeds the total size limit" }
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        (frozen + (SKILL_FILE_NAME to content)).toSortedMap().forEach { (path, text) ->
+            val member = text.toByteArray(Charsets.UTF_8)
+            digest.skillFileHeader(path, member.size.toLong())
+            digest.update(member)
+        }
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        return document.copy(catalogEntry = document.catalogEntry.copy(contentHash = hash), resources = frozen)
+    }
+
+    /** Validate an already bounded package member with exactly the ordinary Skill contract. */
+    fun validatePackageMember(
+        bytes: ByteArray,
+        directoryName: String,
+    ): SkillDocument {
+        if (bytes.size > MAX_SKILL_BYTES) invalid("SKILL.md exceeds the byte limit")
+        return parse(bytes, directoryName, SkillSource.USER_IMPORTED, true)
+    }
 
     private fun parse(
         bytes: ByteArray,
@@ -100,6 +134,7 @@ class SkillLoader {
             metadata = metadata,
             allowedTools = allowedTools,
             additionalFields = additionalFields,
+            invocation = SkillInvocationPolicy.parse(frontmatter),
         )
     }
 

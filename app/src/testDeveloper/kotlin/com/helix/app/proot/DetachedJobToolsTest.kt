@@ -2,9 +2,12 @@ package com.helix.app.proot
 
 import com.helix.app.approval.ApprovalUiMapper
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolOperationClass
+import com.helix.runtime.proot.core.JobManifestEntry
 import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.NoCancellation
+import com.helix.tools.framework.ToolExecutor
+import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -18,7 +21,66 @@ import org.junit.Test
 import java.time.Instant
 
 class DetachedJobToolsTest {
-    @Test fun versionOneBackgroundJobApprovalShowsSharedNetworkForScriptAndArgv() {
+    @Test fun collectionLimitAccommodatesEscapedStreamsAndBoundedArtifactMetadata() {
+        val entries =
+            (0 until 64).map { JobManifestEntry("output/" + "界".repeat(500) + it, "a".repeat(64), 1) }
+        val output =
+            buildJsonObject {
+                put("stdout", "\u0000".repeat(DetachedJobTools.MAX_STREAM_CHARACTERS))
+                put("stderr", "\u0000".repeat(DetachedJobTools.MAX_STREAM_CHARACTERS))
+                ProotArtifactReferences.summary("job_001122334455", entries).forEach { (key, value) -> put(key, value) }
+            }
+        assertTrue(output.toString().toByteArray(Charsets.UTF_8).size < DetachedJobTools.collect().maxOutputBytes)
+    }
+
+    @Test fun autoWaitDefaultsDoNotApplyToUnacceptedOrBackgroundLaunches() {
+        val accepted = ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) })
+        val auto = call().copy(args = buildJsonObject { put("waitMode", "AUTO") })
+        assertEquals(10_000L, DetachedJobWait.millis(auto, accepted))
+        assertEquals(null, DetachedJobWait.millis(call(), accepted))
+        assertEquals(null, DetachedJobWait.millis(auto, ToolExecutorResult.Completed(buildJsonObject {})))
+    }
+
+    @Test fun cancelledAutoWaitNeverCollectsOrClaimsTheJobStopped() {
+        val cancelled =
+            call().copy(
+                cancel =
+                    object : com.helix.core.model.CancelSignal {
+                        override fun isCancelled() = true
+                    },
+            )
+        val collect =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult = error("must not collect")
+            }
+        val result =
+            DetachedJobWait.finish(
+                collect,
+                cancelled,
+                ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) }),
+                ToolExecutorResult.Completed(buildJsonObject { put("reason", "CONDITION_MET") }),
+            ) as ToolExecutorResult.CancelledWithEffectTruth
+        assertFalse(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+    }
+
+    @Test fun collectionFailurePreservesOriginalSideEffectTruth() {
+        val collect =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall) = ToolExecutorResult.Failed("IMPORT_FAILED", true, false)
+            }
+        val result =
+            DetachedJobWait.finish(
+                collect,
+                call(),
+                ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) }),
+                ToolExecutorResult.Completed(buildJsonObject { put("reason", "CONDITION_MET") }),
+            ) as ToolExecutorResult.Failed
+        assertFalse(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+    }
+
+    @Test fun backgroundJobApprovalShowsSharedNetworkForScriptAndArgv() {
         val descriptor = DetachedJobTools.start()
         assertEquals(1, descriptor.version.value)
         val script =

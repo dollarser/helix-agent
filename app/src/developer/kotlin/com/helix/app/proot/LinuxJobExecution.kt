@@ -4,6 +4,7 @@ import com.helix.app.proot.LinuxRunTool.LinuxExecutor
 import com.helix.app.proot.LinuxRunTool.MAX_IMPORT_BYTES
 import com.helix.app.proot.LinuxRunTool.ParsedLinuxCall
 import com.helix.app.proot.LinuxRunTool.failed
+import com.helix.core.policy.DiagnosticRedaction
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.ProotEnvScreen
 import com.helix.runtime.proot.client.ProotJobClient
@@ -19,13 +20,13 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * The production [LinuxExecutor]: availability gate → input snapshot (files → zip →
+ * The production [LinuxExecutor]: availability gate → explicit snapshot or pinned real directory →
  * PFD) → environment screening (main process) → submit (fresh cold bind, re-handshaked)
  * → bounded wait (journal query ONLY after any loss — never a replay) → hash-verified
  * output import into the Workspace `output/` region. Runs on the dispatcher's executor
  * thread (blocking, deadline-bounded).
  */
-@Suppress("TooManyFunctions") // one step per job phase (gate/snapshot/screen/submit/wait/import)
+@Suppress("TooManyFunctions", "LongParameterList") // Explicit existing ports plus the shared physical owner.
 internal class LinuxJobExecution(
     private val client: ProotJobClient,
     private val gate: () -> LinuxRuntimeGate,
@@ -36,8 +37,11 @@ internal class LinuxJobExecution(
     private val recheckBeforeSubmit: (ParsedLinuxCall) -> ToolExecutorResult?,
     private val beforeSubmit: (ParsedLinuxCall, ProotJobSpec) -> Unit,
     private val persistVerifiedResult: (ParsedLinuxCall, ProotJobRecord, File) -> Unit,
+    ownership: com.helix.tools.framework.ExecutionOwnership? = null,
+    private val registeredArtifacts: ((ParsedLinuxCall) -> kotlinx.serialization.json.JsonObject)? = null,
 ) : LinuxExecutor {
     private val inputSnapshot = LinuxInputSnapshot(store)
+    private val executionOwner = ownership?.let(::ForegroundProotOwnership)
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount")
     override fun execute(
@@ -45,6 +49,9 @@ internal class LinuxJobExecution(
         isCancelled: () -> Boolean,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
+        if (!call.snapshot && (call.resolvedWorkspacePath == null || registeredArtifacts == null)) {
+            return failed("In-place workspace was not resolved; nothing was submitted", "WORKSPACE_UNAVAILABLE")
+        }
         val budget =
             RuntimeSubmissionBudget(
                 call.deadlineEpochMs,
@@ -82,8 +89,8 @@ internal class LinuxJobExecution(
     private fun unavailableDetail(cause: com.helix.runtime.proot.ipc.UnavailableCause): String =
         when (cause) {
             com.helix.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> {
-                "the installed Runtime no longer matches the verified version — " +
-                    "verify or repair Runtime after a manual user action; " +
+                "the installed Linux environment no longer matches the bundled version — " +
+                    "ask the user to update or repair it in Environment details; " +
                     "the next retry creates a new ToolCall/approval/jobId."
             }
 
@@ -131,24 +138,20 @@ internal class LinuxJobExecution(
         budget: RuntimeSubmissionBudget,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
-        // 1) Input snapshot: every listed file, read THROUGH THE STORE (containment-
-        //    enforced), into one bounded zip. The real Workspace is never mounted.
+        // 1) Snapshot mode transfers approved inputs through the contained store.
+        // In-place mode sends an empty input manifest; the Runtime mounts the pinned real directory.
         val inputZip = File(scratch, "input.zip")
-        var inputSha: String?
-        try {
-            inputSha =
-                inputSnapshot.build(call.inputReferences, inputZip)
-        } catch (e: Exception) {
-            return failed("the input snapshot could not be built: ${e.message?.take(120)}", "INPUT_BUILD_FAILED")
-        }
-        if (inputSha ==
-            null
-        ) {
-            return failed(
-                "the input snapshot could not be built (size cap or missing file).",
-                "INPUT_BUILD_FAILED",
-            )
-        }
+        val inputSha =
+            try {
+                inputSnapshot.build(if (call.snapshot) call.inputReferences else emptyList(), inputZip, isCancelled)
+            } catch (_: java.io.InterruptedIOException) {
+                return ToolExecutorResult.CancelledWithEffectTruth("Cancelled before Job submission", true, false)
+            } catch (_: Exception) {
+                return failed(
+                    "The input snapshot could not be built; check access and transfer limits",
+                    "INPUT_BUILD_FAILED",
+                )
+            }
         // 2) Environment screening (MAIN process; the Runtime never sees secrets).
         //    The model-proposed variables are screened BEFORE the wire with the
         //    CURRENT SecretStore values + the name/shape denylists. The allowlist
@@ -188,6 +191,16 @@ internal class LinuxJobExecution(
                 deadlineMs = remainingMs,
                 maxOutputBytes = 8L * 1024L * 1024L,
                 inputManifestSha256 = inputSha,
+                workspacePath = call.resolvedWorkspacePath,
+                workspaceWitness = call.workspaceWitness,
+                artifactPaths = call.artifactPaths,
+                scriptDirectory = call.scriptDirectory,
+                scriptSnapshotHash = call.scriptSnapshotHash,
+                toolBridge =
+                    call.toolBridge?.endpoint?.let {
+                        com.helix.runtime.proot.ipc
+                            .ProotToolBridgeEndpoint(it.socketName, it.proof)
+                    },
             )
         // HXA-209 C5 (ADR section 4): the not-yet-launched recheck — the session
         // authorization may have tightened since this call was approved. Only a disable
@@ -195,6 +208,7 @@ internal class LinuxJobExecution(
         // submitted yet: the refusal is side-effect-free, with no journal entry and no
         // binding record written.
         recheckBeforeSubmit(call)?.let { return it }
+        call.toolBridge?.bindJob(spec.jobId, false, java.time.Instant.ofEpochMilli(call.deadlineEpochMs))
         // Persist identity before any submit transaction; failure here prevents submission.
         beforeSubmit(call, spec)
         // 4) Submit: PFDs handed to the client; it owns them in EVERY outcome.
@@ -213,6 +227,7 @@ internal class LinuxJobExecution(
                             outputZip,
                             outputMode,
                         ).use { outputPfd ->
+                            executionOwner?.retain(call.toolCallId, spec)
                             client.submit(spec, inputPfd, outputPfd) {
                                 if (isCancelled()) {
                                     0L
@@ -226,10 +241,13 @@ internal class LinuxJobExecution(
                 }
         when (submit) {
             is ProotJobClient.SubmitOutcome.Unavailable -> {
-                return submissionFailure(submit.cause)
+                val failure = submissionFailure(submit.cause)
+                if (failure.sideEffectFree) executionOwner?.notSubmitted(call.toolCallId, spec)
+                return failure
             }
 
             is ProotJobClient.SubmitOutcome.Rejected -> {
+                executionOwner?.notSubmitted(call.toolCallId, spec)
                 return failed("the Runtime refused the job: " + submit.refusal.wire, submit.refusal.wire)
             }
 
@@ -237,21 +255,37 @@ internal class LinuxJobExecution(
             is ProotJobClient.SubmitOutcome.Duplicate,
             -> {}
         }
-        if (isCancelled()) {
-            client.cancel(spec.jobId)
-            return ToolExecutorResult.Cancelled
-        }
         // 5) Wait: bounded polling; a binder loss never replays the job (ADR-0007).
         // The wait window is the REMAINING time until the bound deadline plus a short
         // grace for the terminal commit (the companion's watchdog kills the process
         // group AT the deadline, so the terminal state is committed shortly after).
         val waitMs =
-            (call.deadlineEpochMs - System.currentTimeMillis()).coerceAtLeast(0L) + 30_000L
+            budget.remainingMillis(android.os.SystemClock.elapsedRealtime()) + 30_000L
         val outcome =
             client.awaitTerminal(spec.jobId, pollIntervalMs = 500L, timeoutMs = waitMs) {
                 !isCancelled()
             }
         when (outcome) {
+            is ProotJobClient.AwaitOutcome.StopRequested -> {
+                val record =
+                    verifiedProotRecoveryRecord(
+                        outcome.reply,
+                        spec.jobId,
+                        spec.executionId,
+                        spec.inputManifestSha256,
+                    )
+                record?.let { executionOwner?.stopped(call.toolCallId, spec, it) }
+                return ToolExecutorResult.CancelledWithEffectTruth(
+                    if (record == null) {
+                        "Stop delivery unconfirmed for original PRoot job; nothing was replayed."
+                    } else {
+                        "Stop observed for original PRoot job; side effects remain subject to review."
+                    },
+                    sideEffectFree = false,
+                    requiresReview = true,
+                )
+            }
+
             is ProotJobClient.AwaitOutcome.TimedOut -> {
                 return failed(
                     "the job did not settle within the wait window (interrupted; it may still be " +
@@ -293,16 +327,12 @@ internal class LinuxJobExecution(
             is ProotJobClient.AwaitOutcome.Terminal -> {}
         }
         // 6) Terminal: verify the record + import the hash-verified output archive.
-        val record = (outcome as ProotJobClient.AwaitOutcome.Terminal).record
-        if (record.state != com.helix.runtime.proot.ipc.ProotJobState.SUCCEEDED) {
-            return failed(
-                "the job ended " + record.state.wire + (record.exitCode?.let { " (exit code $it)" }.orEmpty()),
-                "JOB_" + record.state.wire,
-                sideEffectFree = false,
-            )
-        }
+        val record = outcome.record
+        require(record.executionId == spec.executionId && record.inputManifestSha256 == spec.inputManifestSha256)
+        executionOwner?.stopped(call.toolCallId, spec, record)
         if (!outputZip.isFile || outputZip.length() == 0L) {
-            return failed(
+            return terminalFailure(
+                record,
                 "the output archive was not delivered (empty output PFD).",
                 "OUTPUT_MISSING",
                 sideEffectFree = false,
@@ -311,7 +341,8 @@ internal class LinuxJobExecution(
         }
         val expectedManifestSha =
             record.outputManifestSha256
-                ?: return failed(
+                ?: return terminalFailure(
+                    record,
                     "the terminal record carries no output manifest hash.",
                     "OUTPUT_MANIFEST_MISSING",
                     sideEffectFree = false,
@@ -321,7 +352,8 @@ internal class LinuxJobExecution(
             try {
                 ZipJobExtractor.extract(outputZip, File(scratch, "extracted"))
             } catch (e: JobArchiveException) {
-                return failed(
+                return terminalFailure(
+                    record,
                     "the output archive failed verification: ${e.message?.take(120)}",
                     "OUTPUT_VERIFY_FAILED",
                     sideEffectFree = false,
@@ -332,7 +364,8 @@ internal class LinuxJobExecution(
         // the SAME value the companion's terminal record carries (outputManifestSha256):
         // any tampering between the verified commit and the archive delivery breaks it.
         if (extraction.manifestSha256 != expectedManifestSha) {
-            return failed(
+            return terminalFailure(
+                record,
                 "the output archive hash does not match the verified terminal record.",
                 "OUTPUT_HASH_MISMATCH",
                 sideEffectFree = false,
@@ -342,11 +375,30 @@ internal class LinuxJobExecution(
         try {
             persistVerifiedResult(call, record, outputZip)
         } catch (e: Exception) {
-            return failed(
+            return terminalFailure(
+                record,
                 "the verified result could not be saved; recover the original job.",
                 "OUTPUT_PERSIST_FAILED",
                 sideEffectFree = false,
                 requiresReview = true,
+            )
+        }
+        if (record.state != com.helix.runtime.proot.ipc.ProotJobState.SUCCEEDED) {
+            return terminalFailure(
+                record,
+                buildJsonObject {
+                    put("error", "the job ended " + record.state.wire)
+                    put("state", record.state.wire)
+                    put("exitCode", record.exitCode)
+                    put("jobId", record.jobId)
+                    put("executionId", record.executionId)
+                    put("logTruncated", record.truncated)
+                    put("stdout", readBounded(File(File(scratch, "extracted"), "stdout.txt")))
+                    put("stderr", readBounded(File(File(scratch, "extracted"), "stderr.txt")))
+                }.toString(),
+                "JOB_" + record.state.wire,
+                sideEffectFree = false,
+                requiresReview = record.state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
             )
         }
         var outputImported = false
@@ -361,7 +413,8 @@ internal class LinuxJobExecution(
                 try {
                     LinuxOutputImport.write(store, reference, imported)
                 } catch (e: IllegalArgumentException) {
-                    return failed(
+                    return terminalFailure(
+                        record,
                         "the result could not be imported into the Workspace: ${e.message?.take(120)}",
                         "OUTPUT_IMPORT_FAILED",
                         sideEffectFree = false,
@@ -375,11 +428,22 @@ internal class LinuxJobExecution(
             output =
                 buildJsonObject {
                     put("state", JsonPrimitive("SUCCEEDED"))
+                    put("logTruncated", record.truncated)
                     put("exitCode", JsonPrimitive(record.exitCode ?: 0))
                     put("stdout", JsonPrimitive(readBounded(File(File(scratch, "extracted"), "stdout.txt"))))
                     put("stderr", JsonPrimitive(readBounded(File(File(scratch, "extracted"), "stderr.txt"))))
                     put("outputImported", JsonPrimitive(outputImported))
                     put("outputSha256", JsonPrimitive(outputSha))
+                    put("execution", linuxExecutionInfo(call, spec.jobId))
+                    val artifacts =
+                        if (call.snapshot) {
+                            ProotArtifactReferences.summary(record.jobId, extraction.manifest.entries)
+                        } else {
+                            requireNotNull(registeredArtifacts) { "In-place artifact registration is not wired" }(call)
+                        }
+                    artifacts.forEach { (key, value) ->
+                        put(key, value)
+                    }
                 },
             auditDetail =
                 buildJsonObject {
@@ -407,7 +471,8 @@ internal class LinuxJobExecution(
             } else {
                 bytes
             }
-        return String(slice, Charsets.UTF_8)
+        return com.helix.core.policy.DiagnosticRedaction
+            .redact(String(slice, Charsets.UTF_8), knownSecretValues())
     }
 
     private val LinuxRuntimeGate.label: String
@@ -416,6 +481,6 @@ internal class LinuxJobExecution(
                 LinuxRuntimeGate.READY -> "ready"
                 LinuxRuntimeGate.NOT_INSTALLED -> "not installed"
                 LinuxRuntimeGate.DISABLED_OR_FORCED_STOPPED -> "disabled or force-stopped"
-                LinuxRuntimeGate.NOT_VERIFIED -> "never zero-Job verified"
+                LinuxRuntimeGate.NEEDS_MAINTENANCE -> "Linux installation missing, outdated or damaged"
             }
 }

@@ -8,7 +8,6 @@ import com.helix.app.provider.ProviderDraft
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -77,11 +76,8 @@ private suspend fun runGoalReportFlow(
                 model,
                 "{}",
                 false,
-                CleartextAuthorization("127.0.0.1", port),
-                emptyList(),
             ),
             null,
-            cleartextConfirmed = true,
         )
     var session: String? = null
     try {
@@ -94,7 +90,7 @@ private suspend fun runGoalReportFlow(
             chat.createGoal(
                 "Answer what 2 + 2 is",
                 emptyList(),
-                GoalBudgets(10, 10, 100000, 300000, 240000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         container.agentRuntime.submit(
             com.helix.core.agent.SubmitTurnCommand(
@@ -108,7 +104,7 @@ private suspend fun runGoalReportFlow(
                 text = "Answer 2 + 2. Report your Goal status using goal.report, then answer briefly.",
                 budgets =
                     com.helix.core.model
-                        .TurnBudgets(16, 16, 65536, 4096, 100000),
+                        .TurnBudgets(maxOutputTokens = 4096),
                 goalId =
                     com.helix.core.model
                         .GoalId(goal),
@@ -142,10 +138,13 @@ private suspend fun runGoalReportFlow(
             },
         )
     } finally {
-        chat.backgroundTasks.value
+        container.taskDashboard.tasks.value
             .filter { it.sessionId == session && it.running }
             .forEach { chat.stopTask(it.id) }
-        compose.waitUntil(10000) { chat.backgroundTasks.value.none { it.sessionId == session && it.running } }
+        compose.waitUntil(10000) {
+            container.taskDashboard.tasks.value
+                .none { it.sessionId == session && it.running }
+        }
         chat.closeSession()
         chat.setMode(previous.mode)
         chat.setTurnBudgets(previous.budgets)

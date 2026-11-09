@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,52 +26,74 @@ class ConversationTopBarDeviceTest {
     @Test fun conversationOwnsTheTopAndNavigationRemainsReachable() {
         compose.resetDeterministicUiState()
         val chat = compose.container().chatService
-        chat.closeSession()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == null }
         compose.onNodeWithTag("shell-top-bar").assertDoesNotExist()
-        compose.onNodeWithTag("chat-new-session").performClick()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
         compose.onNodeWithTag("chat-header").assertIsDisplayed()
         compose.onNodeWithTag("shell-top-bar").assertDoesNotExist()
         val page = compose.onNodeWithTag("screen-sessions").getUnclippedBoundsInRoot()
         val header = compose.onNodeWithTag("chat-header").getUnclippedBoundsInRoot()
         assertEquals("No extra title or controls above the conversation header", page.top, header.top)
+        captureChatLayout(compose.activity, "refactor-conversation")
+        compose.onNodeWithTag("chat-conversation-details").performClick()
+        compose.onNodeWithTag("chat-conversation-details-sheet").assertIsDisplayed()
+        compose.waitForIdle()
+        captureChatLayout(compose.activity, "refactor-session-sheet")
+        compose.onNodeWithTag("chat-conversation-details-close").performClick()
+        compose.onNodeWithTag("chat-composer-options").performClick()
+        compose.onNodeWithTag("chat-composer-options-sheet").assertIsDisplayed()
+        compose.waitForIdle()
+        captureChatLayout(compose.activity, "refactor-composer-sheet")
+        compose.onNodeWithTag("chat-composer-options-close").performClick()
         compose.onNodeWithTag("open-navigation").assertIsDisplayed()
         compose.navigateTo("settings")
         compose.onNodeWithTag("shell-top-bar").assertIsDisplayed()
         compose.navigateTo("sessions")
         compose.onNodeWithTag("chat-header").assertIsDisplayed()
-        compose.onNodeWithTag("chat-back").performClick()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == null }
+        compose.onNodeWithTag("chat-back").assertDoesNotExist()
+        compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
         compose.onNodeWithTag("chat-session-list").assertIsDisplayed()
-        compose.onNodeWithTag("open-navigation").assertIsDisplayed()
+        compose.onNodeWithTag("navigate-back").assertIsDisplayed()
+        compose.onNodeWithTag("open-navigation").assertDoesNotExist()
+        compose.onNodeWithTag("navigate-back").performClick()
+        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+            compose.onAllNodesWithTag("chat-header").fetchSemanticsNodes().isNotEmpty()
+        }
+        val beforeNew = chat.screen.value.openSessionId
         compose.onNodeWithTag("chat-new-session").performClick()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
-        compose.onNodeWithTag("chat-new-session").performClick()
+        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+            chat.screen.value.isDraft && chat.screen.value.openSessionId != beforeNew
+        }
+        compose.onNodeWithTag("chat-conversation-details").performClick()
+        assertEquals(1, compose.onAllNodesWithTag("chat-new-session").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("chat-conversation-details-close").performClick()
         compose.onNodeWithTag("chat-header").assertIsDisplayed()
         chat.closeSession()
     }
 
     @Test fun destinationHeadersAndRealExtensionsAreReachable() {
         compose.resetDeterministicUiState()
-        compose.onNodeWithTag("chat-new-session").performClick()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            compose
-                .container()
-                .chatService.screen.value.isDraft
-        }
         val chatBounds = compose.onNodeWithTag("chat-header").getUnclippedBoundsInRoot()
         val height = chatBounds.bottom - chatBounds.top
-        listOf("files", "browser", "extensions", "permissions", "settings", "audit").forEach { route ->
+        listOf("files", "browser", "models", "extensions", "settings").forEach { route ->
             compose.navigateTo(route)
             compose.onNodeWithTag("open-navigation").assertIsDisplayed()
             val bounds = compose.onNodeWithTag("shell-top-bar").getUnclippedBoundsInRoot()
             assertEquals(height, bounds.bottom - bounds.top)
         }
+        listOf("setup", "setup/readiness", "settings/permissions/system", "settings/audit").forEach { route ->
+            compose.navigateTo(route)
+            compose.onNodeWithTag("navigate-back").assertIsDisplayed()
+            compose.onNodeWithTag("open-navigation").assertDoesNotExist()
+            val bounds = compose.onNodeWithTag("shell-top-bar").getUnclippedBoundsInRoot()
+            assertEquals(height, bounds.bottom - bounds.top)
+        }
         compose.navigateTo("extensions")
+        compose.onNodeWithTag("extensions-tab-manage").performScrollTo().performClick()
+        compose.onNodeWithTag("extensions-add").performScrollTo().performClick()
+        compose.onNodeWithTag("plugins-authoring").performScrollTo().performClick()
         compose.onNodeWithTag("skill-creator-open").performScrollTo().performClick()
         compose.onNodeWithTag("skill-creator-name").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("skill-creator-open").performScrollTo().performClick()
+        compose.onNodeWithTag("plugins-skill-import").performScrollTo().performClick()
         compose.onNodeWithTag("skill-installer-path").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("connector-paste").performScrollTo().performClick()
         compose.onNodeWithTag("connector-json").performScrollTo().assertIsDisplayed()
@@ -82,7 +105,6 @@ class ConversationTopBarDeviceTest {
         runBlocking {
             compose.resetDeterministicUiState()
             val chat = compose.container().chatService
-            chat.newSessionDraft()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
             val id = requireNotNull(chat.screen.value.openSessionId)
             assertTrue(chat.saveDraftForGoal("Archive label fixture"))
@@ -95,6 +117,7 @@ class ConversationTopBarDeviceTest {
             chat.closeSession()
             chat.archiveSession(id)
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.sessions.value.any { it.id == id && it.isArchived } }
+            compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
             compose.onNodeWithTag("chat-session-$id").assertDoesNotExist()
             compose.onNodeWithTag("chat-archive-list-toggle").performClick()
             assertTrue(
@@ -129,10 +152,10 @@ class ConversationTopBarDeviceTest {
             val container = compose.container()
             val chat = container.chatService
             val storage = container.storage
-            chat.newSessionDraft()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
             val id = requireNotNull(chat.screen.value.openSessionId)
-            compose.onNodeWithTag("chat-title").performClick()
+            compose.onNodeWithTag("chat-conversation-details").performClick()
+            compose.onNodeWithTag("session-rename-open").performClick()
             compose.onNodeWithTag("session-title").performTextReplacement("My chosen title")
             compose.onNodeWithTag("session-rename-save").performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.sessionTitle == "My chosen title" }
@@ -145,7 +168,9 @@ class ConversationTopBarDeviceTest {
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.sessionTitle == "My chosen title" }
             } finally {
                 chat.closeSession()
-                storage.sessions.archive(id, System.currentTimeMillis())
+                if (storage.sessions.find(id)?.archivedAt == null) {
+                    storage.sessions.archive(id, System.currentTimeMillis())
+                }
             }
         }
 }

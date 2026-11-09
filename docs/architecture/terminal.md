@@ -1,6 +1,6 @@
 # 终端、日志与后台命令
 
-状态：设计已接受，分切片交付；不据本页宣称已有独立终端或多会话。决策见[执行域](../adr/runtime/001-execution-domains.md)、[终端与 Job](../adr/runtime/002-terminal-and-jobs.md)，实际进度见[实施状态](../development/status.md)。
+本页说明已交付 Linux Job、手动终端与多会话的当前结构和控制边界，交付证据见下方 HXA-194～199。决策见[执行域](../adr/runtime/001-execution-domains.md)、[终端与 Job](../adr/runtime/002-terminal-and-jobs.md)，最新未闭合条件看[实施状态](../development/status.md)。[HXA-236](../development/tasks/HXA-236.md) 已接入 Linux 原身份 status/`jobs.await` 与独立停止等待并完成基础主机验证；完整 J1 的观察上下文/可信类型进展判断与设备边界仍开放。AUTO/手动后台化仍属 [Harness 第 8 节](harness-refactor-plan.md) 的 J2，不由后台启动或 await 推导为已交付。
 
 ## 三种对象
 
@@ -18,22 +18,23 @@ Runtime 管理进程组、PTY、日志和退出事实；应用服务管理来源
 
 ## 后台 Job 工具入口
 
-developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会话权限、限制与审计执行；注册不会冷绑定 Runtime。当前实现和仍待验收的产品边界见 [HXA-196](../development/tasks/HXA-196.md)。
+developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会话权限、限制与审计执行；注册不会冷绑定 Runtime。当前实现和产品边界见 [HXA-196](../completion-records/HXA-196.md)。
 
 | 工具 | 参数与行为 |
 | --- | --- |
 | `code.linux.job.start` | 复用 Linux 命令、输入及原 output；`leaseSeconds` 默认 300、最大 1800。返回 accepted 和 originalCallId，不代表执行成功。 |
 | `code.linux.job.status` | 仅 originalCallId；只查询可信当前会话的原 Job，不续租、不导入。 |
+| `jobs.await` | 同会话原调用 handles，ANY/ALL，有界等待；返回等待原因与原状态/待结算事实，不取消原任务、不续租、不导入。 |
 | `code.linux.job.cancel` | 仅 originalCallId；幂等取消原 Job，终态仍需收取结算。 |
 | `code.linux.job.collect` | 仅 originalCallId；取得原终态与归档，按原 output 及当前授权导入、结算预算与占用。失败重试此入口，不重新启动命令。 |
 
-`collect` 与只读查询分开。其文件效果由宿主查询原绑定和持久 ToolCall 参数决定，不信任收取请求提供替代路径；新 DENY、原工具禁用及撤销的 scope 会阻止延后写入。成功导入回执持久化后，重复收取不覆盖后续用户修改。未知/orphan 仍需恢复审查，不能凭一次查询释放占用。旧同步 `bash`/`code.linux.run` 继续返回同步结果。
+`collect` 与只读查询分开。其文件效果由宿主查询原绑定和持久 ToolCall 参数决定，不信任收取请求提供替代路径；新 DENY、原工具禁用及撤销的 scope 会阻止延后写入。成功导入回执持久化后，重复收取不覆盖后续用户修改。未知/orphan 保留原身份与恢复审查，不能凭一次查询假定原进程退出；这不禁止其他任务执行。旧同步 `bash`/`code.linux.run` 继续返回同步结果。
 
 Runtime 中断留下 ORPHANED 时，先在 Tasks 收取原结果。若旧进程是否停止无法确认，页面会提示重启设备后再次收取。宿主在提交前记录 Android 启动次数；旧记录首次收取时保存启动观察，必须在此之后实际重启。只有系统启动次数严格增加才能证明旧进程不再执行：此时结算原预算并释放占用，不导入未知输出、不重跑命令，执行状态仍为 ORPHANED。系统证据不可读或倒退时不自动释放。原 Turn 已结束时未知租期只结算一次，不以停止证明缺失为由永久保留预算。
 
 原执行记录丢失时，只有 Runtime 校验原绑定后明确返回 NOT_FOUND、原 Turn 已终态或停驻于 INTERRUPTED，且上述重启证据成立，人工收取才可结算原预算并解除占用。宿主保存独立的记录丢失处置审计，页面显示 UNKNOWN 与结果无法恢复，不生成 Runtime 终态、输出回执或 ACK。Runtime 不可用、绑定失效、同次开机及结算失败仍保留占用；不能把通信失败当作记录不存在。此出口不重放命令。
 
-后台占用期间，宿主显式包装的 Goal、Plan、Todo 内置 executor 可继续处理绑定会话/Turn 的元数据。这个准入不按工具名称或自报 READ_ONLY/METADATA 自动授予，不修改 owner，也不绕过 Dispatcher 权限和各工具的绑定/取消校验。存在 pending 后台时间租期时，`goal.report` 与 `update_goal` 可以上报进度，不能提前上报 complete；先收取原 Job，再检查目标并报告完成。
+后台任务运行期间，普通获准调用可继续执行；宿主显式包装的 Goal、Plan、Todo 内置 executor 继续处理绑定会话/Turn 的元数据。这个准入不按工具名称或自报 READ_ONLY/METADATA 自动授予，不修改 owner，也不绕过 Dispatcher 权限和各工具的绑定/取消校验。存在 pending 后台时间租期时，`goal.report` 与 `update_goal` 可以上报进度，不能提前上报 complete；先收取原 Job，再检查目标并报告完成。
 
 后台 start 已进入现有聊天工具行与 Tasks 命令列表的详情入口。详情只读本地事实：启动回执显示“已提交，当前执行状态待查询”，不把旧 RUNNING 快照当成此刻仍在运行。显式 status/cancel/collect 核验原绑定后记录不可变终态；结果导入、预算结算与占用释放完成后另记结算凭据。成功、失败或取消的执行终态仍可能待结算，页面分别展示；仅有准备绑定不证明任务已启动。打开页面不冷绑定 Runtime、不查询、不 ACK、不重放。
 
@@ -41,9 +42,19 @@ Tasks 另有按原调用 ID 定位的后台命令行，链接原会话和命令�
 
 启动回执正文文件缺失或无法校验时，列表和详情保持可打开；没有独立终态事实则显示未知，有已验证终态凭据则继续展示其执行及待结算状态。畸形本地 Job 身份在详情中显示读取失败，不因浏览触发重放。
 
+## J1 观察与等待的阶段边界
+
+当前 status/await 通过唯一 Dispatcher 的 completion 路径及有界查询通道运行；等待释放业务 worker，但未实际退出的 Binder 查询仍占物理容量。用户停止等待与请求取消原 Job 分开，查询回执不会覆盖更新的控制回执。结果仍按原批次顺序作为普通 ToolResult 回填；HXA-236 后续另将原审计日志中的状态变化按当前会话/权限筛选，经同一 ContextCompiler 有界纳入已获准请求，不触发新推理或查询。可信 executor 的持久审计取代名称白名单来判定健康等待与无进展；[后续证据](../evidence/development/hxa236-context-progress-2026-10-01.md)明确当前验证与设备边界，早期基础阶段记录保持历史范围。
+
+HXA-238 已取消终端/后台 owner 造成的全局 EXECUTION_BUSY：运行、未知或待结算的终端/Job 只保留自己的身份，不阻挡普通 JS、Bash、文件或其他获准调用。v0.0.4 的提交前泄漏修复仍保留，但旧 owner 不再是应用级锁。当前 BUSY 只用于物理容量、同一执行控制或原生 QuickJS 单例；运行环境维护排除在用进程。原进程及输出泵未退出时仍占自己的槽和后台服务，其他空闲槽可执行；结果未收取不占物理槽。准确验证边界见 [HXA-238 证据](../evidence/development/hxa238-execution-provider-2026-10-02.md)。
+
+宿主维护执行身份集合，Runtime 按 Job 管理物理槽、日志、租期和前台服务。并发 cold bind 只构造一个 Runner；日志按 Job 独立排空；提交、取消、终态和清理均按原身份操作。权限失败不等于容量不足，业务失败也不授权重放或放宽权限。
+
 ## 手动终端与多会话
 
-developer 用户主动开启可信 USER 入口，人工按键不逐字符出审批卡；模型、MCP、Skill、网页不能凭 session ID 写入 PTY。最多两个 live 手动会话；每 Session 同时仅一个写入连接，支持 detach/attach。共享 UID 与文件系统，手动执行和 Agent 本地代码/文件修改互斥；人工多会话不证明未知效果可并发。
+developer 用户主动开启可信 USER 入口，人工按键不逐字符出审批卡；模型、MCP、Skill、网页不能凭 session ID 写入 PTY。手动终端按 CPU 数最多四个，每终端同时仅一个写入连接，支持 detach/attach。Job 最多四个，与手动终端共享原合计六槽预算；预留和未实际退出的执行均占槽，已确认退出的历史/待收取结果不占物理槽。低内存/热压时收紧新终端准入，不停止现有执行。共享 UID 与文件系统可能导致业务结果竞争，但不因此全局互斥；路径相同不自动串行，最终业务结果由用户和 LLM 验收。
+
+工具批次由同一 Scheduler 排队，健康前台按 CPU 数最多四个普通调用并发，后台/低内存/热压降至一；具体 QuickJS 单例等仍按资源协调。排队不同于 Runtime 容量满时拒绝新 Job，不存在另外一个“每会话最多两个 Linux Job”的限制。终端旧绑定仅在原身份退出证明、ACK 和 CAS 后释放；缺日志或 UNKNOWN 无退出证明不按空槽处理。
 
 PTY 字节流与一次性 Job 日志不共用截断策略。Runtime 内的近期输出缓冲最多 256 KiB，每次追加/读取最多 8 KiB，游标绑定 Session/generation；读端落后于保留窗口时明确返回缺口，UI 必须重建解析器/显示并提示丢失内容，不能把不完整转义序列直接拼接到旧状态。EOF 仅表示输出已排空，不证明进程组已停止，也不释放持久占用。主机实现见 `PtyOutputBuffer`；生产服务、Binder 和 developer 渲染页面已接线；页面遇到缺口会换用新的解析器并提示。
 
@@ -55,7 +66,7 @@ PTY 字节流与一次性 Job 日志不共用截断策略。Runtime 内的近期
 
 `PtySessionRecord`/`PtySessionStore` 已提供 Runtime 单写的持久身份和有界原子 CAS。启动意图先于 fork，未保存 PID 的中断也保持未知；停止证明与对账分开，未知/损坏记录不按空闲处理。生产会话 owner 已接线；记录本身不释放应用执行占用，宿主仍须按原身份对账。关闭方向复用锁定 PRoot 的 `--kill-on-exit` 与 SIGQUIT 清理 tracee，发送成功仍不等于停止；具体实现及设备边界见[生命周期切片](../evidence/development/hxa-197-session-lifecycle-2026-09-20.md)。
 
-产品路径为 `AppContainer.manualTerminal` → developer 应用服务 → 私有 `ProotTerminalService` → `ProotPtySession`。开启前转移共享执行占用，consumer 不装配入口；原身份 ACK 后才释放占用。只直接映射应用 Workspace 中的实际目录，手动租期默认两小时、最大八小时，断开后三十分钟空闲回收。终端元数据独立于 Runtime 安装目录保存；修复/回滚/删除与执行互斥。早期服务接线见[产品会话证据](../evidence/development/hxa-197-product-session-2026-09-20.md)，最终页面/恢复交付见下方当前章节。
+产品路径为 `AppContainer.manualTerminal` → developer 应用服务 → 私有 `ProotTerminalService` → `ProotPtySession`。开启前保存该终端自己的身份，consumer 不装配入口；原身份 ACK 后结算自己的绑定，不影响其他任务。只直接映射应用 Workspace 中的实际目录，手动租期默认两小时、最大八小时，断开后三十分钟空闲回收。终端元数据独立于 Runtime 安装目录保存；修复/回滚/删除与执行互斥。早期服务接线见[产品会话证据](../evidence/development/hxa-197-product-session-2026-09-20.md)，最终页面/恢复交付见下方当前章节。
 
 手动终端独立规定租期与空闲回收，不套 Goal 预算。接线前验证 PTY/native/rendering 版本和许可证；前台 PTY 可独立验收，不等待后台 Job。
 
@@ -67,26 +78,30 @@ PTY 字节流与一次性 Job 日志不共用截断策略。Runtime 内的近期
 | --- | --- |
 | 命令详情与结果入口 | [HXA-194](../completion-records/HXA-194.md) |
 | 日志观察（一次性 Job 已交付） | [HXA-195](../completion-records/HXA-195.md) |
-| 后台 Job | [HXA-196](../development/tasks/HXA-196.md) |
+| 后台 Job | [HXA-196](../completion-records/HXA-196.md) |
 | 单手动终端 | [HXA-197](../completion-records/HXA-197.md) |
 | 多会话 | [HXA-198](../completion-records/HXA-198.md) |
-| 综合验收 | [HXA-199](../development/tasks/HXA-199.md) |
+| 综合验收 | [HXA-199](../completion-records/HXA-199.md) |
 
 公共 G1～G4 命令在[验收规则](../development/verification-matrix.md)，具体失败、取消、日志边界与恢复用例在对应任务，不在多个计划里复制状态。
 
 
 ## 手动终端页面
 
-developer 文件管理器的 Workspace 目录提供“打开终端”；打开页面查询已有会话状态；只有用户明确新建才启动 shell，选择已有标签连接原会话。页面通过 `ManualTerminal` 应用接口使用私有会话，不直接持有 PTY、PID 或执行许可。“新建终端”可在当前目录启动第二个独立 shell；两个会话可以使用同一目录，共享文件但各自维护 cwd/env 与输出。达到两个未结算会话时必须先停止并结算其中一个才能新建。
+developer 的侧栏提供独立终端入口，无需创建或选择聊天；默认使用 `workspaces/app/terminal`，文件管理器还可显式指定新终端的目录。进入页面先连接保留的终端，仅首次进入且没有保留实例时自动新建；返回和旋转不重复启动，UNKNOWN、已停止或启动失败保留明确处理入口。页面通过 `ManualTerminal` 应用接口使用私有 PTY，不直接持有 PID 或执行许可。按 CPU 与物理容量最多四个手动终端；可共享文件目录，但各自维护 cwd/env、输出与控制身份。达到真实容量限制时需先释放对应占用，历史 UNKNOWN 不冒充已释放。
 
 `ManualTerminalActivity` 在主进程且不导出；ConnectBot termlib 0.2.1 经固定制品校验和显式 close 补丁后在 `:runtime:terminal-renderer` 构建，consumer 不包含组件/native/专用页面。许可证与修改说明在页面可查看，版本与构建决定见 [ADR-RUNTIME-002](../adr/runtime/002-terminal-and-jobs.md)。
 
-页面显示起始 Workspace 目录、Runtime 阶段、停止原因和退出状态，提供键盘、Ctrl-C/Tab/Esc/Ctrl-D、停止和结算。连接期间单个只读观察循环更新状态；断开、终态或 UNKNOWN 后停止，不自动续租、重放输入或重启 shell。Activity 重建保留应用连接；离开页面撤销连接，原执行与持久占用由 Runtime/应用服务继续管理。视图卸载后在 callback looper 释放 emulator；输出和渲染不进入模型上下文。
+页面顶部合并为一行返回、终端切换、键盘、关闭和更多；终端切换菜单包含已有终端及有名额时的“新建终端”。起始 Workspace 目录、Runtime 阶段、停止原因和退出状态收进“终端选项 → 终端信息”，正常连接不再占用正文上方的独立信息/操作行。按钮保留至少 48dp 触控区，标题单行省略；信息和帮助支持滚动及长目录换行。错误、只读连接、UNKNOWN/已停止/未连接仍在正文直接显示，重连/启动只在适用时出现。连接期间单个只读观察循环更新状态；断开、终态或 UNKNOWN 后停止，不自动续租、重放输入或重启 shell。Activity 重建保留应用连接；离开页面撤销连接，原执行与持久占用由 Runtime/应用服务继续管理。视图卸载后在 callback looper 释放 emulator；输出和渲染不进入模型上下文。
 
-中文 IME、真实 REPL、原目录写入、重建后的环境保留及停止结算已取得产品页面证据，见[页面接线验收](../evidence/development/hxa-197-terminal-page-2026-09-20.md)。生产主进程/Runtime 死亡与重启对账、长输出/超限输入、实际运行长命令的租期终止已通过双 API，见[收口证据](../evidence/development/hxa-197-recovery-closeout-2026-09-20.md)。197 单终端范围已完成；199 已补 API36 独占模拟器的实际 30 分钟脱离回收及默认两小时完整运行中到期，见[专项记录](../evidence/development/acceptance-199-206-2026-09-21.md)。OEM/Doze/热压/物理长稳和真实 16 KiB 设备仍待 199 验收，模拟器测量不替代这些条件。
+中文 IME、真实 REPL、原目录写入、重建后的环境保留及停止结算已取得产品页面证据，见[页面接线验收](../evidence/development/hxa-197-terminal-page-2026-09-20.md)。生产主进程/Runtime 死亡与重启对账、长输出/超限输入、实际运行长命令的租期终止已通过双 API，见[收口证据](../evidence/development/hxa-197-recovery-closeout-2026-09-20.md)。197 单终端范围已完成；199 已补 API36 独占模拟器的实际 30 分钟脱离回收及默认两小时完整运行中到期，见[专项记录](../evidence/development/acceptance-199-206-2026-09-21.md)。HXA-199 已关闭其完成记录中的范围；剩余 OEM/Doze/热压/物理长稳和真实 16 KiB 等条件按当前 status 单独维护，不重新打开 199，也不以模拟器测量替代这些条件。
 
 ### 使用与停止
 
-在 developer 的 Workspace 目录选择“打开终端”，再明确开始会话；已有会话选择“连接”即可保留原 shell 的目录和环境。需要第二个 shell 时使用“新建终端”，最多保留两个未结算会话。手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
+HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收起键盘”扩大阅读区域；滚动/选字不请求键盘，只读连接不可输入。静态环境/共享 UID/租期说明与许可证在“帮助”中，错误与执行状态不隐藏。底部默认提供 Esc/Tab/Ctrl-C/Ctrl-D 和方向键，“更多键”展开 Home/End/PgUp/PgDn/Del、常用 Ctrl 编辑组合和 shell 符号；方向键经原模拟器处理应用光标模式，输入仍受原有队列和归属限制。字体为 Inconsolata Regular（初始 13sp，可双指缩放），CJK 缺字使用系统回退，不改终端网格语义；设备效果按本任务实际验收单列。
 
-返回其他页面会断开输入连接，不等于停止命令；脱离后持续输出不会延长三十分钟 idle 期限，总租期也不会自动续期。需要结束时选择“停止会话”，看到停止证明后再“结算并关闭”，释放占用。到期或空闲回收后同样需要显式结算；若显示 UNKNOWN，按原身份对账，不能把重新输入命令当作恢复。进程死亡后能否连接取决于原 Runtime/shell 是否仍存活，设备重启不会恢复原 shell 内存。
+从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，默认在绑定真实目录原位运行，显式 snapshot 才使用输入副本；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
+
+手动终端、Job 和共享容量由宿主与 Runtime 一致校验，不是 Android 固定上限；取消须等物理执行退出才能释放容量。覆盖安装故障及单步关闭的实现/验收见[故障记录](../bug-fixes/2026-10-19-terminal-package-replacement.md)。
+
+返回其他页面或切换聊天会断开输入连接，不等于停止命令；脱离后持续输出不会延长三十分钟 idle 期限，总租期也不会自动续期。“关闭终端”一次终止所选终端及其子进程，内部确认退出并释放名额，不影响其他终端或 Job。到期/空闲停止的终端也可直接关闭，工作区文件保留。覆盖安装会结束旧 Runtime，不能恢复 shell 内存或重发原命令；有系统更新退出证明时可直接关闭旧终端再新建。若缺少退出证明，关闭会明确报告未完成，刷新或设备重启后继续原身份对账，不伪装成功。

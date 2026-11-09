@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,11 +25,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
-import com.helix.app.chat.ChatService
+import com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
 import com.helix.app.proot.CommandDetailState
 import com.helix.app.proot.CommandLiveOutput
 import com.helix.app.proot.CommandLogObserver
 import com.helix.app.proot.CommandResultView
+import com.helix.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.delay
 
 /**
@@ -60,7 +60,7 @@ internal fun commandDetailRoute(
 @Composable
 @Suppress("FunctionName")
 internal fun CommandResultDetailScreen(
-    service: ChatService,
+    service: ConversationWorkspaceDetails,
     turnId: String,
     callId: String,
     onBack: () -> Unit,
@@ -142,7 +142,7 @@ private fun CommandDetailBody(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .indicatedVerticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

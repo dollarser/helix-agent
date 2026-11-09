@@ -1,8 +1,8 @@
 # ADR-GOAL-001: 目标生命周期、连续执行、预算与完成
 
 Status: accepted
-Date: 2026-09-16
-HXA: HXA-013, HXA-102, HXA-177, HXA-178, HXA-208
+Date: 2026-09-22
+HXA: HXA-013, HXA-102, HXA-177, HXA-178, HXA-208, HXA-216, HXA-232, HXA-303, HXA-309, HXA-314
 Deciders: Project owner（当前有效决定；授权按需求合并重编，不新增功能接受范围）
 
 ## Context
@@ -11,50 +11,94 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Decision
 
+### 自动核查的用量归属
+
+HXA-232 的恢复核查绑定原 Goal，不能通过未绑定 Turn 绕过累计账本。先保守结算旧 run 未结分配（包括时间 reservation，不视作执行器已退出），然后 `RecoveryInspection` 仅在原 Goal 非终态且原身份/恢复门禁允许时准入；普通 `Continued` 仍不能越过 BLOCKED。核查不因历史资源用量拒绝，保留只读权限和禁止递归核查；核查不计入 Goal 自动轮数。核查结束将未完成 Goal 如实结束为 FAILED，不将诊断回复当作完成证据。原外部执行所有权、未知副作用和原工具结果保留。
+
 ### 目标、运行与激活
 
-Goal 是持久目标；Turn/run 是一次有界执行；激活是独立的进程内运行资格，不由持久状态自动恢复。用户以 Goal 模式发送或显式选择连续继续时激活同会话 Driver。普通 Chat/Act 不推断持续运行授权。
+Goal 是持久目标；Turn/run 是一次执行；激活是独立的进程内运行资格，不由持久状态自动恢复。用户以 Goal 模式发送或显式选择连续继续时激活同会话 Driver。普通 Chat/Act 不推断持续运行授权。
 
-Driver 复用 AgentRuntime.submit 与现有 Turn/GoalRunCoordinator。前轮先持久结算，下一轮绑定激活标识和前轮 ID，准入时重验，重复通知不能重复启动。正常结束且仍有工作、预算充足、无未决副作用时继续；完成、阻塞、等待输入、取消、异常、截断或预算不足时解除激活。停止和新输入先解除旧激活，再安全结算当前轮；切换会话本身不取消任务。
+Driver 复用 AgentRuntime.submit 与现有 Turn/GoalRunCoordinator。每个 GoalRun/Turn 都是一次 execution attempt：前轮先持久结算，下一轮绑定激活标识和前轮 ID，准入时重验，重复通知不能重复启动。正常结束且仍有工作、自动轮数未用尽、无未决副作用时可以创建下一 Run。完成、阻塞、等待输入、取消、不可衔接异常、截断、容量不足或自动轮数耗尽时解除激活。显式停止先解除旧激活，再安全结算当前轮；普通 Queue/Steer 不解除激活、不暂停或取消当前轮。终局后同会话已就绪用户队列优先，普通用户后继结束再重验保留的 Goal 激活；不能因页面处于 Goal 模式创建第二个目标。切换会话本身不取消任务。具体交付与停止停泊按 [ADR-AGENT-001](../agent/001-turn-coordination.md)。
 
-用户启动的连续任务通过有效前台服务路径衔接下一轮，Activity 退后台不解除激活。等待审批/输入不维持空转服务；系统拒绝、超时、进程死亡或强停后不自动恢复运行。WorkManager/checkpoint 只提醒，不自动调用模型；用户恢复仍需重新准入，未知副作用不得重放。
+用户启动的连续任务通过有效前台服务路径衔接下一轮，Activity 退后台不解除激活。等待审批/输入不维持空转服务；系统拒绝、超时、进程死亡或强停后不自动恢复旧 Run。当前 GoalRun 随旧 Turn 结束为 interrupted/blocked outcome；正常任务恢复仍需新的运行准入并创建新 GoalRun/Turn，不恢复死亡前的激活。HXA-232 的有界只读 RecoveryInspection 使用下述独立准入，并非旧任务自动续跑。普通 Goal 的 WorkManager/checkpoint 只提醒，不自动调用模型；未知副作用不得重放。
+
+### 定时 Agent 执行的准入与归属
+
+Owner 2026-10-19 要求明确后续定时执行生命周期；以下为未来能力契约，不代表本机通知阶段已实现后台执行。普通备忘/通知和 Goal checkpoint 都不能触发模型。调度时钟事件只唤醒核查，必须有用户明确创建/启用的执行规则，包含稳定 rule ID/revision、创建用户、动作内容、权限/工作目录/模型范围、固定时区与重复/错过策略、结果目标会话。来源文本、模型解析、远程消息和知识库材料不提供授权；自然语言解析必须先展示实际时间、时区、重复与动作并由用户确认规则。
+
+每次发生用 `(ruleId, revision, scheduledInstant)` 持久去重，重复广播不创建第二次执行。准入冻结规则、触发身份、动作与目标会话快照，并按当前 schema → capability/policy → authorization → limits → audit 路径创建新 Turn/GoalRun。规则编辑/关闭只影响未来发生项；不重定向已运行调用。发生项的每个重试是新的 attempt ID，仍归原 occurrence、原授权和结果目标，重新检查权限；不复活死亡前的激活或让调度事件扩权。结果、日志和产物明确归触发规则、发生项、attempt 及该快照绑定的会话，不能投给当时碰巧前台的会话。
+
+取消规则与取消当前执行是两个明确动作；取消执行沿原 turn/call 身份发停止请求，executor 实际退出后才释放物理槽位，外部效果不视作回滚。进程死亡、超时和发布/执行确认缺失记录 INTERRUPTED/UNKNOWN；未决发送、支付、文件或其他外部副作用先按 ADR-AGENT-001 审核事实，不自动重放。只读或已证实幂等动作也必须有具体重试策略和原授权，不能靠“定时”默认无限重试。错过项默认记录并跳过，无并发追赶风暴；需要补跑必须是用户明确规则或操作，且不能绕过 UNKNOWN 门禁。通知与既有悬浮窗仅投影这些事实，不建立另一套执行状态机。
+
+HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与 WorkManager 近似唤醒，经现有 AgentRuntime 提交 PLAN 只读分析/检索 Turn，不启动连续 Goal 激活或任意 ACT 副作用。用户保存前核对会话、任务、日历、模型目标/发送范围和工具范围；会话当时历史、现有上下文及读取结果可能发送至选定模型，规则本地保存不代表本地推理。模型/传输、固定工作区、权限配置或工具持久身份变化需重新确认；每次实际模型请求及压缩都核对冻结目标和实际记录的工作区/工具绑定，不能只在 UI 保存时核对。进程内工具 incarnation 不作为跨启动授权身份，但执行仍经正常精确绑定检查。
+
+最大运行时长由用户在每条规则编辑页设置，初始 120 秒仅是可编辑默认值，没有统一两分钟硬上限（审批等待仍计入该规则预算），每次模型请求输出最多 2048 token，最多启用 32 条规则；不承诺累计模型调用次数上限。OS 延迟超过 15 分钟合并记录错过并推进未来日历，不自动补跑；绑定会话忙则记录跳过。暂停未来规则与停止原 attempt 分离，早到唤醒顺序投影，不替换/取消正在执行的 Worker。恢复先等待原 Turn 恢复，再按实际 Turn、审批及未决效果核对，缺失 ACK 用 attempt 的稳定 clientRequestId 查原 Turn，不重新提交。只有用户显式重试才创建新身份；活动执行、NEEDS_REVIEW/未决效果或范围变化仍门控。通知型提醒和 Goal checkpoint 仍不执行模型。
+
+预算是触发停止的期限，不是执行器必定退出或后台持续运行的承诺。普通 [CoroutineWorker](https://developer.android.com/reference/androidx/work/CoroutineWorker) 有平台执行窗口，官方说明约十分钟后会被通知停止；省电/配额/进程回收也可更早中断。规则不据此静默截成十分钟或两分钟，不新建长运行前台服务/配置系统；实际中断按原生命周期记录，不自动重试。将来若要保证更长后台工作，需要独立平台执行方案与验收，不能从可编辑最大值推定已实现。
+
+参考 [n8n Schedule Trigger](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.scheduletrigger) 的显式保存/启用、时区及默认跳过错过执行，以及 [Android WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work) 的最小延迟而非精确时点。仅参考官方行为，不引入其服务、框架或代码；Helix 月末/DST 日历继续复用既有 ReminderTime。
 
 ### 状态与阻塞
 
-保留 DRAFT/READY/RUNNING/INPUT_REQUIRED/PAUSED/BLOCKED/COMPLETED/FAILED/CANCELLED。PAUSED 记录可恢复停泊原因；BLOCKED 记录必须处理的具体阻碍，不能直接 Continue，复查通过后转 PAUSED。平台已证实的预算/容量/未知副作用立即门控，不等待模型重复报告。测试失败但 Agent 仍能修复，不应仅因此 blocked。没有全局三轮门槛。
+保留 DRAFT/READY/RUNNING/INPUT_REQUIRED/PAUSED/BLOCKED/COMPLETED/FAILED/CANCELLED。PAUSED 记录可重新准入的停泊原因；BLOCKED 记录必须处理的具体阻碍。未知副作用使 Goal BLOCKED。现有 effect review 正式解决事实后，Goal 才进入 PAUSED/READY 的可重新准入语义，由新 GoalRun/Turn 继续，不把旧 Run 从 BLOCKED 直接复活为 RUNNING。自动只读 RecoveryInspection 不等于 effect review 通过，不解除 UNKNOWN；其预算与失败收尾见“自动核查的用量归属”。平台已证实的轮数/容量/未知副作用立即门控，不等待模型重复报告。测试失败但 Agent 仍能修复，不应仅因此 blocked。没有全局三轮门槛。
 
 任务列表投影持久 Turn，不另建执行器；取消针对精确 turn ID，结果回收只标记已查看，不重跑或自动转发。暂停请求、阻塞原因、run outcome 与审计持久化；副作用未知优先于“已暂停”展示。
 
-### 预算与恢复
+重复无进展在策略警告后持续发生时，不再产生 INPUT_REQUIRED；给模型一次禁止工具的收尾回复机会，然后以失败事实结束。无法调用模型时由 Harness 如实结算。这是 HXA-232 已接受的收尾策略，不是业务目标不可能完成的证明。
 
-模型调用、工具调用、累计 token、单次执行时间、累计执行时间共同限制运行；前三项与总时间跨 run 累计，单次时间仅在对应边界清零。耗尽不等于完成；记录具体维度并停泊，只有用户增加必要预算、复查后才能继续。最终上限取 Goal、当前调用及平台限制中更严格者。
+### 自动续跑轮数与恢复
 
-运行期间保存有界 durable usage checkpoint，恢复保留已记账用量，不把死亡后的墙钟时长计为执行时间，不因反复崩溃赠送预算。结算与 checkpoint 不重复记账。Room 快照与审计是事实源，不因参考桌面产品改成另一套 event-sourcing 引擎。
+参考 DSH 固定版本 `0d1f50007f9bca3f52b06e1c3074fa14d5fb0720`：默认最多 256 个自动 Goal round，人工消息和恢复核查不消耗自动轮数。一个 round 是一个持久化准入的自动提示 Turn，不是一次模型调用或工具调用。既有 `goal_runs` 与 Turn 绑定是计数事实；重启、取消和重复通知不清零或重复记轮。
+
+普通 Turn 和 Goal 不再由累计 token、模型/工具调用数或累计/单轮运行时间停泊。持久配置只保存自动续跑轮数，用量仍独立准确记账；新 Goal 默认 256，当前版本重载保留已保存轮数与自动轮记录。不接受缺少轮数或含旧资源字段的内部存储 shape，旧预览库按当前基线重建，不做兼容解码。轮数耗尽记录 `BLOCKED(round-limit)`，最后已准入轮可以完整结算；用户调整轮数并明确解决阻塞/继续后才恢复。完成结果优先，不将最后一轮的成功改成失败。
+
+异常、截断、取消、进程死亡和未知副作用不自动开始下一轮；恢复保持原权限和未知事实。模型窗口、单次输出、工具执行期限、物理容量、后台 Job 租期及 crash heartbeat 窗口是独立边界，不因移除累计预算取消。Room 继续保存用量与身份，不引入第二套日志引擎。
 
 ### 模型工具与完成
 
-提供 create_goal/get_goal/update_goal 及当前轮结构化 goal.report。创建/编辑绑定可信 session/Goal 身份与 revision，冲突不覆盖，不能借编辑重置累计用量、恢复激活或绕过用户设定的限制。创建不扩展工具授权，活动目标不重复创建。用户目标与验收文字可保留，模型对自然语言是否完成作判断。
+提供 goal.create/goal.get/goal.update 及当前轮结构化 goal.report。创建/编辑绑定可信 session/Goal 身份与 revision，冲突不覆盖，不能借编辑重置累计用量、恢复激活或绕过用户设定的限制。创建不扩展工具授权，活动目标不重复创建。用户目标与验收文字可保留，模型对自然语言是否完成作判断。
 
-读取返回目标、revision、待结算修改和累计用量。创建、目标/预算编辑及 active/paused 操作只接受当前直接用户请求来源，并引用该请求原文；自动轮和重试不携带此来源。模型解释请求语义，原文匹配只证明来源，不是独立语义验证。Plan 模式不开放 Goal 创建或激活，已绑定批准 Plan 的目标不能绕过 Plan 审阅修改。
+读取返回目标、revision、待结算修改和累计用量。创建、目标/预算编辑及 active/paused 操作只接受当前直接用户请求来源，并引用该请求原文；自动轮和重试不携带此来源。Steer 的新增直接用户来源绑定独立 input/message ID，只有该输入真正进入当前模型请求后才可用于本请求；不把会话历史或原目标原文冒充新指令。模型解释请求语义，原文匹配只证明来源，不是独立语义验证。Plan 模式不开放 Goal 创建或激活，已绑定批准 Plan 的目标不能绕过 Plan 审阅修改。
 
-创建/编辑属于闭合的会话 METADATA 操作，使用持久控制记录保存归属、版本与待结算修改。编辑在当前 Turn 成功结算后原子生效，不中途扩大当前预算；取消、失败及进程恢复清理未生效修改。创建的首个 Goal run 在当前 Turn 结算后启动，当前普通 Turn 仍受原预算约束。UI 与模型编辑共用版本冲突规则。暂停解除激活，READY/BLOCKED/INPUT_REQUIRED 不被强改成可继续状态；运行中的一轮结算后停泊。
+创建/编辑属于闭合的会话 METADATA 操作，使用持久控制记录保存归属、版本与待结算修改。编辑在当前 Turn 成功结算后原子生效，不中途扩大当前预算；取消、失败及进程恢复清理未生效修改。创建的首个自动 Goal run 在当前 Turn 结算后启动并消耗自动轮数；当前普通 Turn 不消耗自动轮数。UI 与模型编辑共用版本冲突规则。暂停解除激活，READY/BLOCKED/INPUT_REQUIRED 不被强改成可继续状态；运行中的一轮结算后停泊。
 
 有效报告必须绑定当前 Goal/Turn；Harness 校验归属、状态、正常结算及未决副作用，再持久化 complete/in_progress/blocked 与摘要。普通文本结束不等于 Goal 完成；不设置通用的 criterion/verifier 证据绑定。可选确定性工作流验收不能伪装成所有 Goal 的必需门禁。结构化报告是可追溯判断，不是独立正确性认证。
 
 ## Alternatives considered
 
 - 每轮都必须手动继续：长目标交互过碎，不采用；保留用户明确选择的单轮运行入口。
-- 恢复后自动重新激活：无法表达新的执行意图，也容易重放未知副作用，不采用。
+- 恢复后自动重新激活旧 Run：无法表达新的执行意图，也容易重放未知副作用，不采用；恢复通过重新准入创建新 Run。
 - 全局强制 verifier 绑定：将开放目标变成预配置流程，不采用；任务特定验收可以独立配置。
 - 预算耗尽记成功或永久失败：掩盖剩余工作或关闭可恢复路径，不采用。
+- crash/review 后 same-run resurrection：需要恢复旧 Turn/Run control state，复杂度高且不利于审计；改为新 GoalRun continuation。
 
 ## Consequences
 
-连续执行减少逐轮干预，但驱动需要精确激活标识、持久结算和预算账本。完成判断保留模型可能误判的局限；系统回收后需要用户恢复，不承诺后台无限存活。
+连续执行减少逐轮干预，但驱动需要精确激活标识、持久结算和预算账本。完成判断仍可能误判；系统回收不复活旧 Run/激活。有界自动只读核查与正常任务重新准入是两条不同路径，不能据核查完成宣称恢复成功，也不承诺后台无限存活。
 
 ## Verification
 
-交付证据看 [HXA-208](../../completion-records/HXA-208.md) 与实施状态。回归覆盖模型 CRUD、revision 冲突、跨轮预算、双 flavor/API29/36、真实进程死亡、后台衔接和未知副作用；已有证据不代表定时/Channel 自动激活或长稳完成。
+交付证据看 [HXA-208](../../completion-records/HXA-208.md)、[HXA-232](../../development/tasks/HXA-232.md) 与[实施状态](../../development/status.md)。回归覆盖模型 CRUD、revision 冲突、跨轮预算、双 flavor/API29/36、真实进程死亡、后台衔接和未知副作用；已有证据不代表定时/Channel 自动激活或长稳完成。
+
+## Decision history
+
+- 2026-10-19：Owner 授权明确未来定时 Agent 的触发身份、发生去重、取消/中断/重试与结果归属；补充以上准入契约，普通本机提醒不执行模型或自动重放副作用。
+
+- 2026-10-17：Owner 要求落实可独立优化并无旧实现兼容负担；303 删除不再执行的预算/重试字段及默认迁移。仅配置契约与预览基线变化，累计记账、自动轮门禁、输出/物理限制及同版本恢复不变。验证见 [303](../../completion-records/HXA-303.md)。
+
+- 2026-10-07：所有者要求预算实现参考 DSH，采用默认 256 自动轮的独立 allowance；撤销历史 Goal 资源总额和异常自动重试契约，保留用量事实与权限/恢复边界。
+
+- 2026-09-30（文档收敛）：将已接受的局部额度续跑、无进展收尾和只读核查边界合入所属 Decision 正文；移除需读者叠加解释的旧宽泛描述。未新增状态、扩大授权或改变自动核查收尾策略。
+
+- 2026-09-30：追加只读恢复核查的可信事件、原 Goal 累计预算归属和明确失败终态；不是恢复进程死亡前的连续激活，也不是自动提高预算。
+
+- **2026-09-29**：所有者授权 HXA-232 自主恢复；局部额度边界可以沿原激活续跑，无进展不再要求用户维修。由“任何预算停止均解除激活”改为局部窗口与总额度分别处理；有效规则已合入正文，总额度与用户停止不变。
+
+- **2026-09-28**：所有者要求减少默认预算对真实目标的阻挡；提高未自定义的新 Goal 默认额度，保留显式限额、既有 Goal、调用平台限制及恢复/审批边界。
+
+- **2026-09-22**：接受 Goal 持久生命周期、连续执行、激活、预算与结构化完成报告。
+- **2026-09-25**：恢复模型与 ADR-AGENT-001 对齐：Goal 仍是长期 intent，但 crash/review 后旧 GoalRun 不再 same-run resume；后续 continuation 创建新的 GoalRun/Turn，累计 Goal usage 保留。
 
 ## Reconsider when
 
@@ -65,3 +109,20 @@ Driver 复用 AgentRuntime.submit 与现有 Turn/GoalRunCoordinator。前轮先�
 - [实施状态](../../development/status.md)
 - [开发路线](../../development/roadmap.md)
 - [主题入口](README.md)
+
+- 2026-10-19：Owner 授权继续最小定时 Agent 实现；细化 HXA-314 的 PLAN 范围、持久发生/attempt、每请求范围核对、初始运行预算、近似唤醒及显式重试边界。实现/验收不从本 ADR 状态推定。
+
+- 2026-10-19：Owner 审查要求取消任意固定两分钟产品上限，改为规则级显式确认的最大运行时长。预算写入现有授权 scopeJson 并参与 hash/发生快照，编辑只影响未来 revision；原固定默认值确认保留 120 秒语义，不改 Room 表、不删用户数据。输入需为可精确表示的正毫秒时长，只有数值表示边界，没有新增业务上限。补真实会话权限和工具资格变化后的下一模型请求出网拒绝测试。
+
+
+## Decision history — 2026-10-21：Goal 工具成组命名
+
+Owner 授权统一成组工具命名，采用 `goal.create/get/update/report`，旧注册名直接移除。用户请求、原会话/Goal 身份、修订校验、预算和轮次结算契约不变；持久用户禁用选择一次性迁移，历史调用和单次批准不改写。工具参数不因外观统一而混淆身份、版本和权限。
+
+## Decision history — 2026-10-30：受限外部审阅入口
+
+`ACTION_VIEW helix://automation/<rule UUID>?requestId=<UUID>` 仅在本机打开已有定时任务的审阅/编辑页，不执行任务、不接受 prompt、shell、权限或模型目标。冷启动与 onNewIntent 共用闭合参数校验；取消不写规则，编辑仍经现有范围预览与明确保存。无效/删除规则不可执行。Intent requestId 仅是导航身份，不是授权或恰好一次执行凭据。已有 WorkManager 与规则/occurrence/attempt 账本继续拥有调度及未知结果处理，不另建执行器。
+
+## Decision history — 2026-10-30：定时结果通知
+
+定时 Worker 在原 occurrence/attempt 持久结算后，可投影一条无任务正文的本地结果通知；点击仅打开既有审阅页，不重放执行或扩大授权。通知权限关闭、渠道禁用或发送失败不改变任务结算、不触发自动重试。通知不提供准点或永久后台承诺；记录始终以任务账本为准，UNKNOWN 仅提示需要关注。

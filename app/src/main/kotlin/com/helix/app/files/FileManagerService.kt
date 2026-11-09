@@ -15,6 +15,7 @@ import com.helix.feature.files.SafTreeScopeAccess
 import java.io.File
 import java.io.FileNotFoundException
 import java.nio.file.FileAlreadyExistsException
+import com.helix.ui.shared.R as SharedR
 
 /**
  * User-operated browse, preview, transfer and trash facade. Manual operations do not create
@@ -26,8 +27,8 @@ import java.nio.file.FileAlreadyExistsException
  * NIO backends; Android SAF and OS permissions are composed by AppFileServices, never by UI.
  * [realFileFor] supplies a transient sharing file, not a model-visible absolute path.
  */
-@Suppress("TooManyFunctions", "LargeClass", "ReturnCount")
-class FileManagerService(
+@Suppress("TooManyFunctions", "LargeClass", "ReturnCount", "LongParameterList")
+class FileManagerService internal constructor(
     private val store: WorkspaceArtifactStore,
     private val roots: ScopeRootResolver,
     private val workspaceScopeId: String,
@@ -44,8 +45,81 @@ class FileManagerService(
     // keeping the pure-JVM seam testable without an Android runtime.
     private val strings: (Int, Array<out Any>) -> String = { id, _ -> id.toString() },
     private val sharedStorageGranted: () -> Boolean = { false },
-    private val manual: ManualFileOperations? = null,
+    private val sharedStorageDirectories: () -> List<SharedStorageDirectory> = { emptyList() },
+    internal val manual: ManualFileOperations? = null,
+    private val rootOperations: RootFileOperations? = null,
+    private val workspaceSources: () -> List<FileSource> = { emptyList() },
+    private val localPathAlternative: (String) -> String? = { null },
+    private val workspaceCleanup: ((String) -> Unit)? = null,
+    val library: FileLibrary = FileLibrary(),
+    shareCacheRoot: File? = null,
 ) {
+    internal var directorySync: Lazy<DirectorySyncService>? = null
+
+    /** Read-only Git inspection uses the same live workspace resolver as manual file access. */
+    internal fun gitWorkspaceReader(reference: String): com.helix.app.git.GitWorkspaceReader =
+        com.helix.app.git.GitWorkspaceReader(
+            com.helix.core.workspace
+                .resolveFileScopePath(FileScopePath.fromModelReference(reference), roots)
+                .toFile(),
+        )
+
+    /** Resolve the selected source again. A URI is never converted to a guessed disk path or materialized. */
+    fun inspectWorkspace(reference: String): WorkspaceAccessReport {
+        val path = FileScopePath.fromModelReference(reference)
+        val operations = requireNotNull(manual)
+        operations.probeDirectory(path.scopeId, path.relativePath)
+        val real =
+            try {
+                val directory =
+                    com.helix.core.workspace
+                        .resolveFileScopePath(path, roots)
+                java.nio.file.Files
+                    .newDirectoryStream(directory)
+                    .use { it.iterator().hasNext() }
+                true
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: ScopeNotAvailable) {
+                false
+            }
+        return WorkspaceAccessReport(
+            if (real) "PATH" else "SAF",
+            true,
+            operations.canWrite(path.scopeId),
+            real,
+        )
+    }
+
+    /** Explicit user inquiry only; the Android adapter proves an original directory FD, never guesses a URI path. */
+    fun verifiedLocalAlternative(reference: String): String? {
+        requireNotNull(manual).probeDirectory(
+            FileScopePath.fromModelReference(reference).scopeId,
+            FileScopePath.fromModelReference(reference).relativePath,
+        )
+        return localPathAlternative(reference)
+    }
+
+    internal fun directoryChoices(path: FileScopePath?): WorkspaceDirectoryChoices {
+        require(path?.scopeId != workspaceScopeId) { "Internal storage is not a working directory" }
+        val sources =
+            sources()
+                .filter {
+                    it.scopeId != workspaceScopeId && (path != null || it.ownerSessionId == null)
+                }.sortedWith(compareBy<FileSource> { !SharedStorageAccess.isScope(it.scopeId) })
+        if (path == null) return WorkspaceDirectoryChoices(sources, emptyList(), null, null)
+        val listing = listing(path.scopeId, path.relativePath)
+        val report = inspectWorkspace(path.toModelReference())
+        val alternative = if (report.directPath) null else verifiedLocalAlternative(path.toModelReference())
+        return WorkspaceDirectoryChoices(sources, listing.entries, report, alternative, listing.truncated)
+    }
+
+    /** Explicit cleanup shares this monitor with every manual file operation, including transfers. */
+    @Synchronized
+    fun cleanupWorkspace(scopeId: String) {
+        requireNotNull(workspaceCleanup) { "Workspace cleanup is not available" }(scopeId)
+    }
+
     /** Localizes a stable string-resource id (+ positional args) to the current locale (HXA-069). */
     private fun loc(
         id: Int,
@@ -54,6 +128,15 @@ class FileManagerService(
 
     /** True when [scopeId] names a SAF tree scope (`saf-<12hex>`; the only model-safe form, doc 10). */
     private fun isSaf(scopeId: String): Boolean = scopeId.startsWith(SafGrantStore.SCOPE_ID_PREFIX)
+
+    private fun isRoot(scopeId: String): Boolean = scopeId == ROOT_SCOPE_ID
+
+    val isRootSupported: Boolean get() = rootOperations?.isSupported == true
+
+    val isRootGranted: Boolean get() = rootOperations?.isRootGranted() == true
+
+    @Synchronized
+    fun requestRoot(): Boolean = rootOperations?.requestRoot() == true
 
     /** The SAF access, fail-closed when the scope is SAF but the access is absent. */
     private fun requireSaf(scopeId: String): SafTreeScopeAccess =
@@ -84,6 +167,7 @@ class FileManagerService(
      * (source / target / name / size / policy / progress / cancel / final result) is surfaced
      * through the returned [TransferResult] + [onProgress].
      */
+    @Synchronized
     fun importSingleDocument(
         sourceUri: String,
         policy: ConflictPolicy,
@@ -112,6 +196,7 @@ class FileManagerService(
      * name mapping; one [onFileProgress] tick (done, total) before each file; every skipped or
      * failed file is reported in the result — nothing is silently omitted.
      */
+    @Synchronized
     fun importTree(
         treeUri: String,
         policy: ConflictPolicy,
@@ -141,6 +226,7 @@ class FileManagerService(
      * written). The result reports the platform-confirmed facts, and "verified" only when the
      * bytes are re-read after the write and are hash-equal.
      */
+    @Synchronized
     fun exportDocument(
         sourceRelativePath: String,
         target: ExportTarget,
@@ -165,26 +251,52 @@ class FileManagerService(
             )
     // --- Sources (来源标识) ---
 
+    /** Safe initial UI projection; resolving live sources requires an IO dispatcher. */
+    val defaultSource: FileSource
+        get() =
+            FileSource(
+                workspaceScopeId,
+                loc(R.string.files_local),
+                FileSourceKind.WORKSPACE,
+                supportsMutation = true,
+            )
+
     /**
      * The browsable sources (HXA-046 + HXA-057): the workspace (always, mutable) + any enabled
      * all-files roots (developer, read-only) + live SAF and manual shared-storage capabilities.
      * A SAF grant whose provider no longer answers / whose root changed is re-verified here and
      * omitted (fail closed: a source the resolver cannot resolve is never offered for browsing).
      */
+    @Synchronized
     fun sources(): List<FileSource> {
         val list =
             mutableListOf(
-                FileSource(workspaceScopeId, "Workspace", FileSourceKind.WORKSPACE, supportsMutation = true),
+                defaultSource,
             )
+        list.addAll(workspaceSources())
         if (sharedStorageGranted()) {
-            list.add(
-                FileSource(
-                    SharedStorageAccess.SCOPE_ID,
-                    loc(R.string.files_shared),
-                    FileSourceKind.ALL_FILES,
-                    manual?.canWrite(SharedStorageAccess.SCOPE_ID) == true,
-                ),
-            )
+            val configured = sharedStorageDirectories()
+            if (configured.isEmpty()) {
+                list.add(
+                    FileSource(
+                        SharedStorageAccess.SCOPE_ID,
+                        loc(R.string.files_shared),
+                        FileSourceKind.ALL_FILES,
+                        manual?.canWrite(SharedStorageAccess.SCOPE_ID) == true,
+                    ),
+                )
+            } else {
+                configured.forEach { root ->
+                    list.add(
+                        FileSource(
+                            root.scopeId,
+                            root.displayName,
+                            FileSourceKind.ALL_FILES,
+                            manual?.canWrite(root.scopeId) == true,
+                        ),
+                    )
+                }
+            }
         }
         if (AllFilesModule.AVAILABLE) {
             AllFilesModule.allFilesSources().forEach {
@@ -202,6 +314,16 @@ class FileManagerService(
                 ),
             )
         }
+        if (rootOperations?.isRootGranted() == true) {
+            list.add(
+                FileSource(
+                    ROOT_SCOPE_ID,
+                    loc(R.string.files_root_fs),
+                    FileSourceKind.ROOT,
+                    supportsMutation = manual?.canWrite(ROOT_SCOPE_ID) == true,
+                ),
+            )
+        }
         return list
     }
 
@@ -216,6 +338,7 @@ class FileManagerService(
      * @throws java.io.FileNotFoundException when [relativePath] is not an existing directory.
      * @throws com.helix.core.workspace.ScopeNotAvailable when the scope cannot be resolved.
      */
+    @Synchronized
     fun list(
         scopeId: String,
         relativePath: String,
@@ -227,12 +350,14 @@ class FileManagerService(
         val truncated: Boolean,
     )
 
+    @Synchronized
     fun listing(
         scopeId: String,
         relativePath: String,
         sort: SortKey = SortKey.NAME,
     ): DirectoryListing {
         if (isSaf(scopeId)) return DirectoryListing(safList(scopeId, relativePath, sort), false)
+        if (isRoot(scopeId)) return DirectoryListing(rootList(relativePath, sort), false)
         val listed = store.listDir(FileScopePath(scopeId, relativePath), MAX_LIST_ENTRIES)
         val names = listed.entries
         val atWorkspaceRoot = scopeId == workspaceScopeId && relativePath.isEmpty()
@@ -244,6 +369,15 @@ class FileManagerService(
                 FileEntry(name, rel, s.isDirectory, s.sizeBytes, s.mtimeEpochMillis)
             }
         return DirectoryListing(entries.sortedWith(comparatorFor(sort)), listed.truncated)
+    }
+
+    private fun rootList(
+        relativePath: String,
+        sort: SortKey,
+    ): List<FileEntry> {
+        val ops = rootOperations ?: throw ScopeNotAvailable("Root scope not available")
+        if (!ops.isRootGranted()) throw ScopeNotAvailable("Root permission not granted")
+        return ops.list(relativePath).sortedWith(comparatorFor(sort))
     }
 
     /**
@@ -279,46 +413,193 @@ class FileManagerService(
     private fun comparatorFor(sort: SortKey): Comparator<FileEntry> {
         val secondary =
             when (sort) {
-                SortKey.NAME -> compareBy<FileEntry>({ it.name.lowercase() }, FileEntry::name)
-                SortKey.TIME -> compareByDescending<FileEntry> { it.mtimeEpochMillis }
-                SortKey.SIZE -> compareByDescending<FileEntry> { it.sizeBytes }
+                SortKey.NAME -> {
+                    compareBy<FileEntry>({ it.name.lowercase() }, FileEntry::name)
+                }
+
+                SortKey.TIME -> {
+                    compareByDescending<FileEntry> { it.mtimeEpochMillis }
+                }
+
+                SortKey.TYPE -> {
+                    compareBy<FileEntry>(
+                        { it.name.substringAfterLast('.', "").lowercase() },
+                        { it.name.lowercase() },
+                    )
+                }
+
+                SortKey.SIZE -> {
+                    compareByDescending<FileEntry> { it.sizeBytes }
+                }
             }
         return compareByDescending<FileEntry> { it.isDirectory }.thenComparing(secondary)
     }
 
+    @Synchronized
     fun pendingTransfers(): List<FileTransferRecovery> = manual?.pendingTransfers().orEmpty()
 
+    @Synchronized
     fun recoverTransfer(id: String): Boolean = requireNotNull(manual).recoverTransfer(id)
 
-    private val preview = FileManagerPreview(store, roots, saf)
+    private val preview = FileManagerPreview(store, roots, saf, shareCacheRoot)
 
+    /** Import selection does not acquire permissions, enable Root or export a source to the model. */
+    @Synchronized
+    fun captureImport(
+        path: FileScopePath,
+        limit: Long,
+        cancelled: () -> Boolean = { false },
+    ): ByteArray {
+        if (sources().none { it.scopeId == path.scopeId && it.available && it.kind != FileSourceKind.ROOT }) {
+            throw SecurityException("Import source is not authorized")
+        }
+        val operations = manual
+        if (operations != null) return operations.captureImport(path.scopeId, path.relativePath, limit, cancelled)
+        val stat = store.stat(path)
+        require(stat.isRegularFile && !stat.isSymlink) { "IMPORT_SOURCE_UNAVAILABLE" }
+        require(stat.sizeBytes <= limit) { "CONNECTOR_TOO_LARGE" }
+        val bytes = store.openRead(path).use { ImportFileCapture.read(it, limit, cancelled) }
+        check(bytes.size.toLong() == stat.sizeBytes && store.stat(path) == stat) { "IMPORT_SOURCE_CHANGED" }
+        return bytes
+    }
+
+    @Synchronized
     fun previewText(
         scopeId: String,
         relativePath: String,
         maxBytes: Long = DEFAULT_PREVIEW_BYTES,
-    ): String? = preview.previewText(scopeId, relativePath, maxBytes)
+    ): String? =
+        if (isRoot(scopeId)) {
+            rootOperations?.viewerTextBytes(relativePath, 0, minOf(maxBytes, VIEWER_TEXT_BYTES).toInt())?.let {
+                if (com.helix.core.workspace.ContentProbe
+                        .probeBytes(
+                            it,
+                            it.size.toLong(),
+                        ).isText
+                ) {
+                    String(it, Charsets.UTF_8)
+                } else {
+                    null
+                }
+            }
+        } else {
+            preview.previewText(scopeId, relativePath, maxBytes)
+        }
 
+    @Synchronized
     fun previewImageBytes(
         scopeId: String,
         relativePath: String,
         maxBytes: Long = MAX_IMAGE_PREVIEW_BYTES,
-    ): ByteArray = preview.previewImageBytes(scopeId, relativePath, maxBytes)
+    ): ByteArray =
+        if (isRoot(scopeId)) {
+            rootOperations?.previewImageBytes(relativePath, maxBytes) ?: ByteArray(0)
+        } else {
+            preview.previewImageBytes(scopeId, relativePath, maxBytes)
+        }
 
+    /** Viewer-specific bounds are identical for local, shared, Root and SAF sources. */
+    @Synchronized
+    internal fun viewerContent(
+        scopeId: String,
+        relativePath: String,
+        page: Long = 0,
+        expected: FileMeta? = null,
+        checkpoint: () -> Unit = {},
+    ): FileViewerContent {
+        checkpoint()
+        val info = fileInfo(scopeId, relativePath)
+        check(info.sizeBytes >= 0) { "File is unavailable" }
+        if (expected != null && expected != info) throw ViewerSourceChanged()
+        if (info.isText) {
+            val pages = viewerPageCount(info.sizeBytes, VIEWER_TEXT_BYTES)
+            require(page in 0 until pages)
+            val offset = page * VIEWER_TEXT_BYTES
+            val maximum = minOf(VIEWER_TEXT_BYTES + 3, info.sizeBytes - offset).toInt()
+            val bytes =
+                if (maximum == 0) {
+                    ByteArray(0)
+                } else if (isRoot(scopeId)) {
+                    requireNotNull(rootOperations).viewerTextBytes(relativePath, offset, maximum)
+                } else {
+                    preview.viewerTextBytes(scopeId, relativePath, offset, maximum, checkpoint)
+                }
+            checkpoint()
+            if (bytes.size != maximum || fileInfo(scopeId, relativePath) != info) throw ViewerSourceChanged()
+            val text = decodeViewerTextPage(bytes, VIEWER_TEXT_BYTES.toInt())
+            return FileViewerContent(info, text = text, textPageCount = pages)
+        }
+        if (info.mimeType.startsWith("image/")) {
+            if (info.sizeBytes > VIEWER_IMAGE_BYTES) return FileViewerContent(info, imageTooLarge = true)
+            val bytes = previewImageBytes(scopeId, relativePath, VIEWER_IMAGE_BYTES)
+            check(bytes.size.toLong() == info.sizeBytes && bytes.size.toLong() <= VIEWER_IMAGE_BYTES) {
+                "Image changed or is unavailable"
+            }
+            return FileViewerContent(info, imageBytes = bytes)
+        }
+        return FileViewerContent(info)
+    }
+
+    @Synchronized
     fun mimeTypeFor(
         scopeId: String,
         relativePath: String,
-    ): String = preview.mimeTypeFor(scopeId, relativePath)
+    ): String =
+        if (isRoot(scopeId)) {
+            rootOperations?.mimeTypeFor(relativePath) ?: "application/octet-stream"
+        } else {
+            preview.mimeTypeFor(scopeId, relativePath)
+        }
 
+    @Synchronized
     fun fileInfo(
         scopeId: String,
         relativePath: String,
         maxHashBytes: Long = MAX_HASH_BYTES,
-    ): FileMeta = preview.fileInfo(scopeId, relativePath, maxHashBytes)
+    ): FileMeta =
+        if (isRoot(scopeId)) {
+            rootOperations?.fileInfo(relativePath, maxHashBytes)
+                ?: FileMeta(-1L, -1L, "application/octet-stream", false, null, false)
+        } else {
+            preview.fileInfo(scopeId, relativePath, maxHashBytes)
+        }
 
+    /** User-selected backup only. Existing live scope/OS checks remain authoritative. */
+    fun copyForBackup(
+        scopeId: String,
+        relativePath: String,
+        target: File,
+        maximum: Long,
+        checkActive: () -> Unit,
+    ) {
+        require(maximum in 1..512L * 1024 * 1024)
+        require(sources().any { it.scopeId == scopeId }) { "BACKUP_SCOPE_UNAVAILABLE" }
+        checkActive()
+        if (isRoot(scopeId)) {
+            val source = realFileFor(scopeId, relativePath)
+            source.inputStream().use { input ->
+                target.outputStream().use { output ->
+                    copyBackupStream(input, output, maximum, checkActive)
+                }
+            }
+        } else {
+            preview.copyForBackup(scopeId, relativePath, target, maximum, checkActive)
+        }
+        checkActive()
+    }
+
+    @Synchronized
     fun realFileFor(
         scopeId: String,
         relativePath: String,
-    ): File = preview.realFileFor(scopeId, relativePath)
+    ): File =
+        if (isRoot(scopeId)) {
+            val shareDir = File(roots.resolveRoot(workspaceScopeId).toFile(), "cache/share").apply { mkdirs() }
+            rootOperations?.realFileFor(relativePath, shareDir)
+                ?: throw FileNotFoundException("Root file not found: $relativePath")
+        } else {
+            preview.realFileFor(scopeId, relativePath)
+        }
 
     data class FileMeta(
         val sizeBytes: Long,
@@ -355,6 +636,7 @@ class FileManagerService(
     }
 
     /** Renames [srcRel] to [newRel] (a same-scope move). Refuses an existing [newRel] unless [overwrite]. */
+    @Synchronized
     fun rename(
         scopeId: String,
         srcRel: String,
@@ -363,6 +645,7 @@ class FileManagerService(
     ): FileOpResult = moveOrCopy(scopeId, srcRel, newRel, overwrite, move = true)
 
     /** Copies [srcRel] to [dstRel]. Refuses an existing [dstRel] unless [overwrite]. */
+    @Synchronized
     fun copy(
         scopeId: String,
         srcRel: String,
@@ -370,8 +653,9 @@ class FileManagerService(
         overwrite: Boolean,
     ): FileOpResult = moveOrCopy(scopeId, srcRel, dstRel, overwrite, move = false)
 
-    /** Manual operations use the injected backend; legacy workspace-only tests use the store. */
+    /** Manual operations use the injected backend; workspace-only callers may use the direct store path. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // I/O failure maps to a fail-closed FileOpResult
+    @Synchronized
     internal fun moveOrCopy(
         scopeId: String,
         srcRel: String,
@@ -410,9 +694,9 @@ class FileManagerService(
         } catch (e: FileNotFoundException) {
             FileOpResult.NotFound(loc(R.string.files_error_source_missing))
         } catch (e: IllegalArgumentException) {
-            FileOpResult.Error(e.message ?: loc(R.string.files_error_invalid_operation))
+            FileOpResult.Error(loc(R.string.files_error_invalid_operation))
         } catch (e: Exception) {
-            FileOpResult.Error(e.message ?: loc(R.string.files_error_operation_failed))
+            FileOpResult.Error(loc(R.string.files_error_operation_failed))
         }
     }
 
@@ -426,11 +710,24 @@ class FileManagerService(
         } catch (_: FileAlreadyExistsException) {
             FileOpResult.Conflict
         } catch (failure: Exception) {
-            FileOpResult.Error(failure.message ?: loc(R.string.files_error_operation_failed))
+            android.util.Log.w("FileManager", "File operation failed: ${failure.javaClass.simpleName}")
+            FileOpResult.Error(loc(R.string.files_error_operation_failed))
+        }
+
+    @Synchronized
+    fun createFile(
+        scopeId: String,
+        parentRel: String,
+        name: String,
+    ): FileOpResult =
+        manualResult(joinPath(parentRel, name)) {
+            requireNotNull(manual).createFile(scopeId, parentRel, name)
+            false
         }
 
     /** Creates a directory [name] under [parentRel] (inside a user region). Refuses an existing path. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // I/O failure maps to a fail-closed FileOpResult
+    @Synchronized
     fun makeDirectory(
         scopeId: String,
         parentRel: String,
@@ -451,7 +748,7 @@ class FileManagerService(
         } catch (e: FileAlreadyExistsException) {
             FileOpResult.Conflict
         } catch (e: Exception) {
-            FileOpResult.Error(e.message ?: loc(R.string.files_error_mkdir_failed))
+            FileOpResult.Error(loc(R.string.files_error_mkdir_failed))
         }
     }
 
@@ -459,6 +756,7 @@ class FileManagerService(
      * A non-conflicting sibling of [baseRel] in the same directory: `name (1).ext`, `name (2).ext`,
      * … the "重命名" conflict policy's auto-suffix.
      */
+    @Synchronized
     fun nextAvailableName(
         scopeId: String,
         baseRel: String,
@@ -490,22 +788,25 @@ class FileManagerService(
 
     /** Moves the regular file at [relativePath] into the scope's trash (restorable). */
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // I/O failure maps to a fail-closed FileOpResult
+    @Synchronized
     fun trash(
         scopeId: String,
         relativePath: String,
         shouldCancel: () -> Boolean = { false },
     ): FileOpResult {
-        if (scopeId != workspaceScopeId &&
-            manual != null
-        ) {
+        if (isSaf(scopeId) && !store.supportsRecoverableTrash(scopeId)) {
+            return FileOpResult.Error(loc(R.string.files_saf_read_only))
+        }
+        val recoverable = scopeId == workspaceScopeId || scopeId.startsWith("ws-") || isSaf(scopeId)
+        if (!recoverable && manual != null) {
             return manualResult(relativePath) {
                 manual.delete(scopeId, relativePath, shouldCancel)
                 false
             }
         }
-        if (isSaf(scopeId)) return FileOpResult.Error(loc(R.string.files_saf_read_only))
         val fsp = FileScopePath(scopeId, relativePath)
         return try {
+            if (shouldCancel()) return FileOpResult.Error(loc(SharedR.string.common_cancel))
             if (scopeId == workspaceScopeId && directoryTrash.isDirectory(relativePath)) {
                 directoryTrash.trash(relativePath)
                 return FileOpResult.Ok(relativePath, false)
@@ -528,22 +829,27 @@ class FileManagerService(
 
     private val trashOps = FileManagerTrash(store, workspaceScopeId, directoryTrash, strings)
 
+    @Synchronized
     fun listTrash(scopeId: String): List<TrashEntryView> = trashOps.listTrash(scopeId)
 
+    @Synchronized
     fun restore(
         scopeId: String,
         entryName: String,
     ): FileOpResult = trashOps.restore(scopeId, entryName)
 
+    @Synchronized
     fun purge(
         scopeId: String,
         entryName: String,
     ): FileOpResult = trashOps.purge(scopeId, entryName)
 
+    @Synchronized
     fun emptyTrash(scopeId: String): Int = trashOps.emptyTrash(scopeId)
 
     // --- Batch (多选) with a conflict policy + partial-failure list ---
 
+    @Synchronized
     fun batchMoveOrCopy(
         scopeId: String,
         sources: List<String>,
@@ -556,6 +862,7 @@ class FileManagerService(
         FileManagerBatchOperations(this) { loc(it) }
             .batchMoveOrCopy(scopeId, sources, destinationDir, policy, move, progress, shouldCancel)
 
+    @Synchronized
     fun batchTrash(
         scopeId: String,
         relativePaths: List<String>,
@@ -590,7 +897,10 @@ class FileManagerService(
         name: String,
     ): String = if (dir.isEmpty()) name else "$dir/$name"
 
-    private companion object {
+    companion object {
+        const val VIEWER_TEXT_BYTES = 1024L * 1024
+        const val VIEWER_IMAGE_BYTES = 8L * 1024 * 1024
+        const val ROOT_SCOPE_ID = "root"
         const val MAX_LIST_ENTRIES = 500
         const val DEFAULT_PREVIEW_BYTES = 64L * 1024
         const val MAX_IMAGE_PREVIEW_BYTES = 4L * 1024 * 1024
@@ -613,6 +923,7 @@ enum class FileSourceKind {
     WORKSPACE,
     ALL_FILES,
     SAF,
+    ROOT,
 }
 
 /**
@@ -625,6 +936,10 @@ data class FileSource(
     val displayName: String,
     val kind: FileSourceKind,
     val supportsMutation: Boolean,
+    val workspaceBackend: String? = null,
+    val available: Boolean = true,
+    val cleanupEligible: Boolean = false,
+    val ownerSessionId: String? = null,
 )
 
 /** File-list sort keys (HXA-046: 名称/时间/大小排序). */
@@ -632,6 +947,7 @@ enum class SortKey {
     NAME,
     TIME,
     SIZE,
+    TYPE,
 }
 
 /**
@@ -644,3 +960,19 @@ enum class ConflictPolicy {
     RENAME,
     OVERWRITE,
 }
+
+internal data class WorkspaceDirectoryChoices(
+    val sources: List<FileSource>,
+    val entries: List<FileManagerService.FileEntry>,
+    val access: WorkspaceAccessReport?,
+    val localAlternative: String?,
+    val truncated: Boolean = false,
+)
+
+internal data class FileViewerContent(
+    val info: FileManagerService.FileMeta,
+    val text: String? = null,
+    val imageBytes: ByteArray? = null,
+    val textPageCount: Long = 1,
+    val imageTooLarge: Boolean = false,
+)

@@ -1,7 +1,6 @@
 package com.helix.tools.android
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,7 +9,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
@@ -112,7 +110,6 @@ object HttpFetchTool {
                         ),
                 ),
             operationClass = ToolOperationClass.NETWORK,
-            baseRisk = RiskLevel.L1,
             timeout = 30.seconds,
             maxOutputBytes = 512L * 1024,
             requiredCapabilities = emptySet(),
@@ -205,12 +202,11 @@ object HttpFetchTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         bridge: HttpFetchBridge,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
+
+        registry.register(d, executor(bridge))
     }
 }
 
@@ -221,13 +217,12 @@ object HttpFetchTools {
     /**
      * Registers the `http.fetch` contract and implementation against the shared [bridge]. Called
      * once from the app container (which owns the production [HttpFetchBridgeImpl]); tests build a
-     * [ToolRegistry] / [ToolImplementationRegistry] pair and a fake bridge.
+     * [ToolRegistry] / [ToolRegistry] pair and a fake bridge.
      */
     fun registerAll(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         bridge: HttpFetchBridge,
     ) {
-        HttpFetchTool.register(registry, implementations, bridge)
+        HttpFetchTool.register(registry, bridge)
     }
 }

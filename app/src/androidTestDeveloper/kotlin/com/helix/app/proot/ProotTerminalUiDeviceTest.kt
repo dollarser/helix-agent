@@ -9,18 +9,22 @@ import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.R
 import com.helix.app.language.AppLanguage
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.terminal.ManualTerminalActivity
@@ -45,16 +49,17 @@ class ProotTerminalUiDeviceTest {
     @Suppress("LongMethod")
     fun chineseInputReplAndRotationPreserveTheOriginalShell() {
         ensureInstalledRuntime(context)
-        val previous = container.profileStore.profile
+
         val previousLanguage = AppLanguageStore.stored(context)
         val locale = InstrumentationRegistry.getArguments().getString("terminalLocale", "en")
         require(locale in setOf("en", "zh"))
         val language = if (locale == "zh") AppLanguage.ZH_CN else AppLanguage.EN
         AppLanguageStore.applyChoice(context, language)
         val terminal = checkNotNull(container.manualTerminal)
+        runBlocking { check(!terminal.hasSession()) { "Retained user terminal must not be replaced by this fixture" } }
         val relative = "terminal-ui-${UUID.randomUUID()}"
-        val workspace = File(context.filesDir, "workspaces/app/$relative").apply { check(mkdirs()) }
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val intent =
             Intent(
                 context,
@@ -62,11 +67,18 @@ class ProotTerminalUiDeviceTest {
             ).putExtra(ManualTerminalActivity.DIRECTORY, relative)
         try {
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { scenario ->
-                awaitNode("terminal-start")
-                compose.onNodeWithTag("terminal-start").performClick()
                 awaitNode("terminal-viewport")
                 awaitPhase("RUNNING")
+                openInfo()
                 compose.onNodeWithTag("terminal-workspace").assertTextContains(relative, substring = true)
+                compose.onNodeWithTag("terminal-info-close").performClick()
+                compose.onNodeWithTag("terminal-workspace").assertDoesNotExist()
+                compose.onNodeWithTag("terminal-help-content").assertDoesNotExist()
+                compose.onNodeWithTag("terminal-menu").performClick()
+                compose.onNodeWithTag("terminal-help").performClick()
+                compose.onNodeWithTag("terminal-help-content").assertExists()
+                compose.onNodeWithTag("terminal-help-close").performClick()
+                compose.onNodeWithTag("terminal-help-content").assertDoesNotExist()
                 send(
                     scenario,
                     "export KEEP=preserved; printf '中文' > chinese.txt; printf '\\033[32mHELIX_中文_READY\\033[0m\\n'\n",
@@ -78,7 +90,7 @@ class ProotTerminalUiDeviceTest {
                     .uiAutomation
                     .executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
                     .close()
-                compose.onNodeWithTag("terminal-keyboard").performClick()
+                compose.onNodeWithTag("terminal-viewport").performTouchInput { click() }
                 compose.waitUntil(10_000) {
                     var visible = false
                     scenario.onActivity {
@@ -90,6 +102,15 @@ class ProotTerminalUiDeviceTest {
                 }
                 visibleGlyphs("terminal-keyboard.png")
                 compose.onNodeWithTag("terminal-keyboard").performClick()
+                compose.waitUntil(10_000) {
+                    var hidden = false
+                    scenario.onActivity {
+                        hidden = ViewCompat
+                            .getRootWindowInsets(it.window.decorView)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == false
+                    }
+                    hidden
+                }
                 send(scenario, "python3 -q\n")
                 send(scenario, "value = 40\n")
                 send(scenario, "open('repl.txt', 'w').write(str(value + 2))\n")
@@ -101,13 +122,12 @@ class ProotTerminalUiDeviceTest {
                 send(scenario, "printf \"%s\" \"\$KEEP\" > rotated.txt; printf '\\033[32mROTATED_保留\\033[0m\\n'\n")
                 awaitFile(workspace, "rotated.txt", "preserved")
                 visibleGlyphs("terminal-rotated.png")
-                compose.onNodeWithTag("terminal-stop").performClick()
-                runBlocking {
-                    withTimeout(15_000) { while (!terminal.query().canSettle) delay(50) }
-                }
-                awaitPhase("STOPPED")
-                compose.waitForIdle()
                 compose.onNodeWithTag("terminal-settle").performClick()
+                assertTrue(runBlocking { terminal.hasSession() })
+                compose
+                    .onNode(
+                        hasText(context.getString(R.string.terminal_stop_close)) and hasClickAction(),
+                    ).performClick()
                 compose.waitUntil(10_000) { runBlocking { !terminal.hasSession() } }
             }
         } finally {
@@ -119,7 +139,6 @@ class ProotTerminalUiDeviceTest {
                 }
             }
             AppLanguageStore.applyChoice(context, previousLanguage)
-            container.profileStore.switchTo(previous)
             workspace.deleteRecursively()
         }
     }
@@ -128,19 +147,18 @@ class ProotTerminalUiDeviceTest {
     @Suppress("LongMethod")
     fun closedPageReconnectsAfterOutputOverflowAndRejectsOversizedInput() {
         ensureInstalledRuntime(context)
-        val previous = container.profileStore.profile
+
         val terminal = checkNotNull(container.manualTerminal)
+        runBlocking { check(!terminal.hasSession()) { "Retained user terminal must not be replaced by this fixture" } }
         val relative = "terminal-pressure-${UUID.randomUUID()}"
-        val workspace = File(context.filesDir, "workspaces/app/$relative").apply { check(mkdirs()) }
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val intent =
             Intent(context, ManualTerminalActivity::class.java)
                 .putExtra(ManualTerminalActivity.DIRECTORY, relative)
         try {
             var original = ""
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { first ->
-                awaitNode("terminal-start")
-                compose.onNodeWithTag("terminal-start").performClick()
                 awaitNode("terminal-viewport")
                 awaitPhase("RUNNING")
                 original = runBlocking { terminal.query().sessionId }
@@ -158,8 +176,6 @@ class ProotTerminalUiDeviceTest {
             awaitFile(workspace, "finished", "yes")
             assertEquals(original, runBlocking { terminal.query().sessionId })
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { second ->
-                awaitNode("terminal-connect")
-                compose.onNodeWithTag("terminal-connect").performClick()
                 awaitNode("terminal-viewport")
                 awaitNode("terminal-output-gap")
                 visibleGlyphs("terminal-overflow.png")
@@ -179,9 +195,12 @@ class ProotTerminalUiDeviceTest {
                 send(second, "printf '%s' \"$?\" > interrupted.txt\n")
                 awaitFile(workspace, "interrupted.txt", "130")
                 compose.waitUntil(5000) { !File("/proc/$pid").exists() }
-                compose.onNodeWithTag("terminal-stop").performClick()
-                awaitPhase("STOPPED")
                 compose.onNodeWithTag("terminal-settle").performClick()
+                assertTrue(runBlocking { terminal.hasSession() })
+                compose
+                    .onNode(
+                        hasText(context.getString(R.string.terminal_stop_close)) and hasClickAction(),
+                    ).performClick()
                 compose.waitUntil(10_000) { runBlocking { !terminal.hasSession() } }
             }
         } finally {
@@ -192,18 +211,27 @@ class ProotTerminalUiDeviceTest {
                     terminal.settle()
                 }
             }
-            container.profileStore.switchTo(previous)
             workspace.deleteRecursively()
         }
     }
 
     private fun awaitPhase(phase: String) {
+        openInfo()
+        val localized = AppLanguageStore.wrapForLocale(context, AppLanguageStore.effectiveLocaleList(context))
+        val label = if (phase == "RUNNING") localized.getString(R.string.terminal_state_running) else phase
         compose.waitUntil(10_000) {
             compose
-                .onAllNodes(hasTestTag("terminal-state") and hasText(phase, substring = true))
+                .onAllNodes(hasTestTag("terminal-state") and hasText(label, substring = true))
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        assertEquals(phase, runBlocking { checkNotNull(container.manualTerminal).query().phase })
+        compose.onNodeWithTag("terminal-info-close").performClick()
+    }
+
+    private fun openInfo() {
+        compose.onNodeWithTag("terminal-menu").performClick()
+        compose.onNodeWithTag("terminal-info").performClick()
     }
 
     private fun awaitNode(tag: String) {

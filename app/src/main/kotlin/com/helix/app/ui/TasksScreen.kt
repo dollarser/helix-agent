@@ -8,8 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,8 +28,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
-import com.helix.app.chat.ChatService
+import com.helix.app.chat.TaskDashboardProjection
 import com.helix.app.files.FileManagerService
+import com.helix.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.helix.feature.conversation.application.ChatService
+import com.helix.ui.shared.IndicatedLazyColumn
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * HXA-203: the dedicated "return to the producing task" route (the same pattern as the
@@ -65,10 +70,14 @@ internal fun tasksTurnRoute(turnId: String): String = "tasks-turn/$turnId"
 @Suppress("FunctionName", "LongParameterList")
 internal fun TasksScreen(
     service: ChatService,
+    dashboard: TaskDashboardProjection,
+    details: ConversationWorkspaceDetails,
     fileManager: FileManagerService,
     onOpenSession: (String) -> Unit,
     onOpenCommandDetail: (String, String) -> Unit = { _, _ -> },
     initialTurnId: String? = null,
+    sessionFilter: Set<String>? = null,
+    projectTasks: List<com.helix.app.chat.BackgroundTaskUi>? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val selectedPlanState = remember { mutableStateOf<String?>(null) }
@@ -80,16 +89,16 @@ internal fun TasksScreen(
     var commandTurn by commandTurnState
     var artifactsQuery by artifactsQueryState
 
-    val tasks by service.backgroundTasks.collectAsStateWithLifecycle()
-    val jobs by service.backgroundJobs.collectAsStateWithLifecycle()
-    val goals by service.goalDashboard.collectAsStateWithLifecycle()
-    val plans by service.planDashboard.collectAsStateWithLifecycle()
+    val tasks by dashboard.tasks.collectAsStateWithLifecycle()
+    val jobs by dashboard.jobs.collectAsStateWithLifecycle()
+    val goals by dashboard.goals.collectAsStateWithLifecycle()
+    val plans by dashboard.plans.collectAsStateWithLifecycle()
 
     // Entry refresh: facts written while the app was closed (or by another process) become
     // visible on open; afterwards the shared flows stay live.
     LaunchedEffect(Unit) {
-        service.refreshBackgroundTasksNow()
-        service.refreshTaskDashboardsNow()
+        dashboard.refreshBackgroundNow()
+        dashboard.refreshTasksNow()
     }
 
     // HXA-203: arriving from an artifact's "view task" action lands on that turn's result
@@ -106,6 +115,8 @@ internal fun TasksScreen(
     if (openDialog) {
         TaskModals(
             service,
+            dashboard,
+            details,
             fileManager,
             onOpenSession,
             onOpenCommandDetail,
@@ -121,8 +132,14 @@ internal fun TasksScreen(
         if (onBack != null) TasksTurnBackBar(onBack)
         Box(Modifier.fillMaxSize()) {
             TasksRowList(
-                tasksDashboardRows(tasks, goals, plans, jobs),
+                tasksDashboardRows(
+                    (projectTasks ?: tasks).filter { sessionFilter == null || it.sessionId in sessionFilter },
+                    goals.filter { sessionFilter == null || it.sessionId in sessionFilter },
+                    if (sessionFilter == null) plans else emptyList(),
+                    jobs.filter { sessionFilter == null || it.sessionId in sessionFilter },
+                ),
                 service,
+                dashboard,
                 onOpenSession,
                 { resultTurn = it },
                 { selectedPlan = it },
@@ -143,6 +160,8 @@ internal fun TasksScreen(
 @Suppress("FunctionName", "LongParameterList")
 private fun TaskModals(
     service: ChatService,
+    dashboard: TaskDashboardProjection,
+    details: ConversationWorkspaceDetails,
     fileManager: FileManagerService,
     onOpenSession: (String) -> Unit,
     onOpenCommandDetail: (String, String) -> Unit,
@@ -153,7 +172,7 @@ private fun TaskModals(
 ) {
     when {
         resultTurn.value != null -> {
-            TaskResultDialog(service, requireNotNull(resultTurn.value)) { resultTurn.value = null }
+            TaskResultDialog(details, dashboard, requireNotNull(resultTurn.value)) { resultTurn.value = null }
         }
 
         selectedPlan.value != null -> {
@@ -166,7 +185,7 @@ private fun TaskModals(
             // HXA-194: the turn's commands list; opening a call navigates to the
             // details page (the dialog dismisses, the list is re-read per open).
             TurnCommandListDialog(
-                service,
+                details,
                 requireNotNull(commandTurn.value),
                 onOpenCommandDetail = { turnId, callId ->
                     commandTurn.value = null
@@ -178,7 +197,7 @@ private fun TaskModals(
         else -> {
             val query = requireNotNull(artifactsQuery.value)
             TaskArtifactsDialog(
-                service,
+                details,
                 fileManager,
                 query.turnId,
                 query.goalId,
@@ -207,6 +226,7 @@ private fun TasksTurnBackBar(onBack: () -> Unit) {
 private fun TasksRowList(
     rows: List<TasksRow>,
     service: ChatService,
+    dashboard: TaskDashboardProjection,
     onOpenSession: (String) -> Unit,
     onShowResult: (String) -> Unit,
     onReviewPlan: (String) -> Unit,
@@ -215,15 +235,20 @@ private fun TasksRowList(
     onOpenCommandDetail: (String, String) -> Unit,
 ) {
     if (rows.isEmpty()) {
-        Column(Modifier.fillMaxSize().testTag("screen-tasks")) {
-            Text(stringResource(R.string.tasks_empty), Modifier.padding(24.dp).testTag("tasks-empty"))
+        Column(Modifier.fillMaxSize().padding(16.dp).testTag("screen-tasks")) {
+            Column(Modifier.testTag("tasks-empty")) {
+                WorkPageIntroduction(R.string.work_tasks_empty_title, R.string.work_tasks_empty_body)
+            }
         }
     } else {
-        LazyColumn(
+        IndicatedLazyColumn(
             Modifier.testTag("screen-tasks"),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "introduction") {
+                Text(stringResource(R.string.work_tasks_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TasksBucket.values().forEach { bucket ->
                 val bucketRows = rows.filter { it.bucket == bucket }
                 if (bucketRows.isEmpty()) return@forEach
@@ -238,6 +263,7 @@ private fun TasksRowList(
                     TasksRowView(
                         row,
                         service,
+                        dashboard,
                         onOpenSession,
                         onShowResult,
                         onReviewPlan,
@@ -256,6 +282,7 @@ private fun TasksRowList(
 private fun TasksRowView(
     row: TasksRow,
     service: ChatService,
+    dashboard: TaskDashboardProjection,
     onOpenSession: (String) -> Unit,
     onShowResult: (String) -> Unit,
     onReviewPlan: (String) -> Unit,
@@ -263,67 +290,78 @@ private fun TasksRowView(
     onShowArtifacts: (TaskArtifactsQuery) -> Unit,
     onOpenCommandDetail: (String, String) -> Unit,
 ) {
-    Column(Modifier.testTag(row.testTag)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(row.title)
-            Text(stringResource(row.kindRes), style = MaterialTheme.typography.labelSmall)
-        }
-        Text(stringResource(row.statusRes), style = MaterialTheme.typography.bodySmall)
-        if (row is BackgroundJobRow) {
-            JobRowControls(row, service)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (row) {
-                is BackgroundJobRow -> {
-                    TextButton(
-                        { onOpenSession(row.job.sessionId) },
-                        Modifier.testTag("tasks-job-open-${row.job.callId}"),
-                    ) { Text(stringResource(R.string.background_task_open)) }
-                    TextButton(
-                        { onOpenCommandDetail(row.job.turnId, row.job.callId) },
-                        Modifier.testTag("tasks-job-detail-${row.job.callId}"),
-                    ) { Text(stringResource(R.string.chat_tool_command_detail)) }
-                }
+    Card(
+        Modifier.fillMaxWidth().testTag(row.testTag),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaskRowHeading(row)
+            Text(stringResource(row.statusRes), style = MaterialTheme.typography.bodySmall)
+            if (row is BackgroundJobRow) {
+                JobRowControls(row, dashboard)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (row) {
+                    is BackgroundJobRow -> {
+                        TextButton(
+                            { onOpenSession(row.job.sessionId) },
+                            Modifier.testTag("tasks-job-open-${row.job.callId}"),
+                        ) { Text(stringResource(R.string.background_task_open)) }
+                        TextButton(
+                            { onOpenCommandDetail(row.job.turnId, row.job.callId) },
+                            Modifier.testTag("tasks-job-detail-${row.job.callId}"),
+                        ) { Text(stringResource(ConversationR.string.chat_tool_command_detail)) }
+                    }
 
-                is TasksRow.Turn -> {
-                    TurnRowActions(
-                        row,
-                        service,
-                        onOpenSession,
-                        onShowResult,
-                        onShowCommands,
-                        onShowArtifacts,
-                    )
-                }
+                    is TasksRow.Turn -> {
+                        TurnRowActions(
+                            row,
+                            service,
+                            onOpenSession,
+                            onShowResult,
+                            onShowCommands,
+                            onShowArtifacts,
+                        )
+                    }
 
-                is TasksRow.Goal -> {
-                    // The Goal entry selects its owning session AND switches to the chat
-                    // page (HXA-202 slice 2): the reminder stays an observation, never a
-                    // Continued, and the navigation goes to the session the goal owns.
-                    TextButton(
-                        {
-                            service.openGoalReminder(row.goal.id)
-                            row.goal.sessionId?.let(onOpenSession)
-                        },
-                        Modifier.testTag("tasks-goal-open-${row.goal.id}"),
-                    ) { Text(stringResource(R.string.background_task_open)) }
-                    TextButton(
-                        { onShowArtifacts(TaskArtifactsQuery(turnId = null, goalId = row.goal.id)) },
-                        Modifier.testTag("tasks-goal-artifacts-${row.goal.id}"),
-                    ) { Text(stringResource(R.string.tasks_artifacts)) }
-                }
+                    is TasksRow.Goal -> {
+                        // The Goal entry selects its owning session AND switches to the chat
+                        // page (HXA-202 slice 2): the reminder stays an observation, never a
+                        // Continued, and the navigation goes to the session the goal owns.
+                        TextButton(
+                            {
+                                service.openGoalReminder(row.goal.id)
+                                row.goal.sessionId?.let(onOpenSession)
+                            },
+                            Modifier.testTag("tasks-goal-open-${row.goal.id}"),
+                        ) { Text(stringResource(R.string.background_task_open)) }
+                        TextButton(
+                            { onShowArtifacts(TaskArtifactsQuery(turnId = null, goalId = row.goal.id)) },
+                            Modifier.testTag("tasks-goal-artifacts-${row.goal.id}"),
+                        ) { Text(stringResource(R.string.tasks_artifacts)) }
+                    }
 
-                is TasksRow.Plan -> {
-                    TextButton(
-                        { onReviewPlan(row.plan.id) },
-                        Modifier.testTag("tasks-plan-review-${row.plan.id}"),
-                    ) { Text(stringResource(R.string.plan_review)) }
+                    is TasksRow.Plan -> {
+                        TextButton(
+                            { onReviewPlan(row.plan.id) },
+                            Modifier.testTag("tasks-plan-review-${row.plan.id}"),
+                        ) { Text(stringResource(R.string.plan_review)) }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun TaskRowHeading(row: TasksRow) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(row.kindRes), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -337,13 +375,13 @@ private data class TaskArtifactsQuery(
 @Suppress("FunctionName")
 private fun JobRowControls(
     row: BackgroundJobRow,
-    service: ChatService,
+    dashboard: TaskDashboardProjection,
 ) {
     if (row.job.settlementPending) {
         Text(stringResource(R.string.tasks_job_pending), Modifier.testTag("tasks-job-pending-${row.job.callId}"))
     }
-    val action by service.backgroundJobAction.collectAsStateWithLifecycle()
-    BackgroundJobControls(row.job, action, service::performBackgroundJobAction)
+    val action by dashboard.jobActionState.collectAsStateWithLifecycle()
+    BackgroundJobControls(row.job, action, dashboard::performBackgroundJobAction)
 }
 
 /**

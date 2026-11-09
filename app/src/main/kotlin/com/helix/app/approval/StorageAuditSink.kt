@@ -1,11 +1,11 @@
 package com.helix.app.approval
 
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.DispatchOutcomeCode
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.storage.repository.AuditEventRepository
 import com.helix.tools.framework.AuditSink
 import com.helix.tools.framework.DecisionSource
 import com.helix.tools.framework.DispatchAuditEvent
-import com.helix.tools.framework.DispatchOutcomeCode
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -65,7 +65,7 @@ class StorageAuditSink(
                 "toolVersion",
                 "code",
                 "decisionSource",
-                "risk",
+                "operationClass",
                 "bindingHash",
                 "actionFingerprint",
                 "outputHash",
@@ -82,6 +82,7 @@ class StorageAuditSink(
                 // It is one allowlisted top-level key (the nested sub-keys are built by the
                 // executor, not passed through); null (JsonNull) when the tool reports none.
                 "executionDetail",
+                "jobObservation",
                 // HXA-209 (ADR-PERMISSIONS-001 section 5): the session-permission decision of
                 // the attempt and its at-start recheck — mode version, effects, outcome,
                 // reasons. Null (JsonNull) when the stage did not run.
@@ -103,7 +104,7 @@ class StorageAuditSink(
                 put("toolVersion", event.toolVersion)
                 put("code", event.code.name)
                 put("decisionSource", event.decisionSource.name)
-                putNullable("risk", event.riskLevel?.name)
+                putNullable("operationClass", event.operationClass?.name)
                 putNullable("bindingHash", event.bindingHash)
                 putNullable("actionFingerprint", event.actionFingerprint)
                 putNullable("outputHash", event.outputHash)
@@ -118,6 +119,7 @@ class StorageAuditSink(
                 // HXA-053: the nested redacted object is emitted as-is when present; a null
                 // fact stays a present-but-null key so the allowlist shape is stable.
                 put("executionDetail", event.executionDetail ?: JsonNull)
+                put("jobObservation", event.jobObservation)
                 put(
                     "sessionPermissionEvaluated",
                     event.sessionPermissionEvaluated?.let(SessionPermissionAuditPayload::encode) ?: JsonNull,
@@ -131,10 +133,8 @@ class StorageAuditSink(
         /**
          * Parses a stored row back into a typed record for the audit page. Returns null
          * (fail closed: the row is hidden, never shown raw) when the row is not a
-         * tool-dispatch event or its payload is not a JSON object. Unknown extra keys are
-         * tolerated: HXA-200 rows written before HXA-209 B4 carry preferenceEvaluated /
-         * preferencePresented / preferenceAtStart keys that are no longer produced — such
-         * rows remain readable and the legacy keys are ignored, never reinterpreted.
+         * tool-dispatch event or its payload is not a JSON object. Unknown extra diagnostic keys
+         * are ignored; only the current typed fields below are projected into the audit UI.
          */
         fun parseRow(
             id: String,
@@ -158,7 +158,7 @@ class StorageAuditSink(
                         toolVersion = obj.optString("toolVersion"),
                         code = codeOrNull(obj.optString("code")),
                         decisionSource = sourceOrNull(obj.optString("decisionSource")),
-                        risk = riskOrNull(obj.optString("risk")),
+                        operationClass = operationOrNull(obj.optString("operationClass")),
                         bindingHash = obj.optString("bindingHash"),
                         actionFingerprint = obj.optString("actionFingerprint"),
                         outputHash = obj.optString("outputHash"),
@@ -199,8 +199,8 @@ class StorageAuditSink(
         private fun sourceOrNull(value: String?): DecisionSource? =
             value?.let { runCatching { DecisionSource.valueOf(it) }.getOrNull() }
 
-        private fun riskOrNull(value: String?): RiskLevel? =
-            value?.let { runCatching { RiskLevel.valueOf(it) }.getOrNull() }
+        private fun operationOrNull(value: String?): ToolOperationClass? =
+            value?.let { runCatching { ToolOperationClass.valueOf(it) }.getOrNull() }
 
         private fun optBlankToNull(
             obj: JsonObject,
@@ -238,7 +238,7 @@ data class DispatchAuditRecord(
     val toolVersion: String?,
     val code: DispatchOutcomeCode?,
     val decisionSource: DecisionSource?,
-    val risk: RiskLevel?,
+    val operationClass: ToolOperationClass?,
     val bindingHash: String? = null,
     val actionFingerprint: String? = null,
     val outputHash: String? = null,
@@ -261,34 +261,41 @@ data class DispatchAuditRecord(
 data class AuditLogFilter(
     val sessionId: String? = null,
     val toolName: String? = null,
-    val risk: RiskLevel? = null,
+    val operationClass: ToolOperationClass? = null,
     /** Inclusive start day, ISO `yyyy-MM-dd` (system zone). */
     val fromDay: String? = null,
     /** Inclusive end day, ISO `yyyy-MM-dd` (system zone). */
     val toDay: String? = null,
+    val keyword: String = "",
 ) {
+    init {
+        require(keyword.length <= 256)
+    }
+
     val isEmpty: Boolean
         get() =
             sessionId == null &&
                 toolName == null &&
-                risk == null &&
+                operationClass == null &&
                 fromDay == null &&
-                toDay == null
+                toDay == null && keyword.isBlank()
 
     companion object {
         /** Builds a filter from the audit page's raw UI state (blank date inputs mean "no bound"). */
         fun fromUi(
             sessionId: String?,
             toolName: String?,
-            risk: RiskLevel?,
+            operationClass: ToolOperationClass?,
             fromDayRaw: String,
             toDayRaw: String,
+            keyword: String = "",
         ) = AuditLogFilter(
             sessionId = sessionId,
             toolName = toolName,
-            risk = risk,
+            operationClass = operationClass,
             fromDay = fromDayRaw.takeIf { it.isNotBlank() },
             toDay = toDayRaw.takeIf { it.isNotBlank() },
+            keyword = keyword.trim(),
         )
     }
 }

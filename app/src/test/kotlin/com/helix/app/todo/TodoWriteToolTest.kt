@@ -4,17 +4,16 @@ import com.helix.core.agent.ModeDecision
 import com.helix.core.agent.ModePolicy
 import com.helix.core.agent.ToolModeProfile
 import com.helix.core.model.AgentMode
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.CancelSignal
+import com.helix.feature.conversation.presentation.LedgerItemUi
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -33,10 +32,9 @@ import java.time.Instant
  */
 class TodoWriteToolTest {
     private val registry = ToolRegistry()
-    private val implementations = ToolImplementationRegistry()
 
     init {
-        TodoWriteTool.register(registry, implementations)
+        TodoWriteTool.register(registry)
     }
 
     private fun item(
@@ -67,7 +65,7 @@ class TodoWriteToolTest {
         turnId = "t1",
     )
 
-    private fun executor() = implementations.resolve(ToolName(TodoWriteTool.NAME), ToolVersion(TodoWriteTool.VERSION))
+    private fun executor() = registry.executor(ToolName(TodoWriteTool.NAME), ToolVersion(TodoWriteTool.VERSION))
 
     private fun failed(result: ToolExecutorResult): ToolExecutorResult.Failed =
         result as? ToolExecutorResult.Failed ?: throw AssertionError("expected Failed, got $result")
@@ -78,7 +76,6 @@ class TodoWriteToolTest {
     fun theContractIsAMetadataL0BuiltInIdempotentToolAdmittedByPlanMode() {
         val d = registry.resolve(ToolName(TodoWriteTool.NAME), ToolVersion(TodoWriteTool.VERSION))
         assertEquals(ToolOperationClass.METADATA, d.operationClass)
-        assertEquals(RiskLevel.L0, d.baseRisk)
         assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
         assertEquals(ExecutionTargetType.LOCAL_ANDROID, d.executionTarget)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
@@ -87,7 +84,7 @@ class TodoWriteToolTest {
         assertTrue(
             ModePolicy.evaluate(
                 AgentMode.PLAN,
-                ToolModeProfile(ToolOperationClass.METADATA, RiskLevel.L0),
+                ToolModeProfile(ToolOperationClass.METADATA),
             ) is ModeDecision.Allowed,
         )
     }

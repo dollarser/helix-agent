@@ -1,41 +1,17 @@
 package com.helix.core.agent
 
-import com.helix.core.model.ArtifactRef
 import com.helix.core.model.CorrelationId
-import com.helix.core.model.CriterionEvidenceSource
-import com.helix.core.model.CriterionVerificationBinding
-import com.helix.core.model.CriterionVerificationMethod
-import com.helix.core.model.CriterionVerificationRecord
 import com.helix.core.model.ErrorCode
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.GoalId
-import com.helix.core.model.GoalRunId
 import com.helix.core.model.HelixError
-import com.helix.core.model.SessionId
-import com.helix.core.model.Sha256
-import com.helix.core.model.TurnId
 import org.junit.Assert.fail
 
 internal object GoalFixtures {
     val goal = GoalId("goal-1")
     val correlation = CorrelationId("corr-1")
 
-    fun budgets(
-        maxModelCalls: Int = 2,
-        maxToolCalls: Int = 5,
-        maxTotalTokens: Long = 100,
-        maxDurationMillis: Long = 10_000,
-        maxWakeDurationMillis: Long = 4_000,
-        maxRetries: Int = 1,
-    ): GoalBudgets =
-        GoalBudgets(
-            maxModelCalls,
-            maxToolCalls,
-            maxTotalTokens,
-            maxDurationMillis,
-            maxWakeDurationMillis,
-            maxRetries,
-        )
+    fun budgets(maxGoalRounds: Int = 256): GoalBudgets = GoalBudgets(maxGoalRounds = maxGoalRounds)
 
     fun criterion(
         id: String = "c1",

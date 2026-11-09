@@ -6,24 +6,27 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.helix.app.MainActivity
 import com.helix.app.R
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import com.helix.feature.conversation.R as ConversationR
+import com.helix.ui.shared.R as SharedR
 
 class ChatStopProgressDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -52,17 +55,23 @@ class ChatStopProgressDeviceTest {
                 chat.createGoal(
                     "UI stop progress",
                     listOf("Verified output"),
-                    GoalBudgets(3, 4, 100000, 60000, 30000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             try {
                 chat.openSession(session)
+                compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
                 chat.setMode(if (retry && !goalRetry) AgentMode.CHAT else AgentMode.GOAL)
-                chat.setTurnBudgets(TurnBudgets(3, 4, 65536, 128, 65664))
+                chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 128))
+                awaitConfiguration(session, if (retry && !goalRetry) AgentMode.CHAT else AgentMode.GOAL)
                 compose.navigateTo("sessions")
                 compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
                 verifyEmptyConversation(!(retry && !goalRetry), session)
                 server.holdChatStreams.set(true)
-                if (retry && !goalRetry) chat.send("Reply briefly.") else chat.continueGoal(goal, "Reply briefly.")
+                if (retry && !goalRetry) {
+                    chat.sendTestMessage("Reply briefly.")
+                } else {
+                    chat.continueGoal(goal, "Reply briefly.")
+                }
                 compose.waitUntil(10_000) { server.heldStreams.get() == 1 }
                 compose.onNodeWithTag("chat-message-user").assertIsDisplayed()
                 assertTrue(
@@ -91,11 +100,28 @@ class ChatStopProgressDeviceTest {
         }
     }
 
+    private fun awaitConfiguration(
+        session: String,
+        mode: AgentMode,
+    ) {
+        val container = compose.container()
+        compose.waitUntil(10_000) {
+            container.storage.sessionRunControls.forSession(session)?.let {
+                it.mode == mode && it.budgets == TurnBudgets(maxOutputTokens = 128)
+            } == true && container.chatService.runControl.value.mode == mode
+        }
+    }
+
     private fun verifyEmptyConversation(
         goalMode: Boolean,
         session: String,
     ) {
-        val resource = if (goalMode) R.string.chat_empty_goal else R.string.chat_empty_conversation
+        val resource =
+            if (goalMode) {
+                ConversationR.string.chat_empty_goal
+            } else {
+                ConversationR.string.chat_empty_conversation
+            }
         verifyCompactChatSettings(compose)
         captureChatLayout(compose.activity, if (goalMode) "empty-goal" else "empty-chat")
         compose
@@ -105,7 +131,7 @@ class ChatStopProgressDeviceTest {
             .assertIsDisplayed()
         compose
             .onNodeWithTag("chat-send")
-            .assertContentDescriptionEquals(compose.activity.getString(R.string.common_send))
+            .assertContentDescriptionEquals(compose.activity.getString(SharedR.string.common_send))
             .assertIsNotEnabled()
         assertTrue(
             compose
@@ -125,14 +151,14 @@ class ChatStopProgressDeviceTest {
         val chat = compose.container().chatService
         compose.onNodeWithTag("chat-stop").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) {
-            server.heldStreamDisconnected.get() && storage.goals.resolve(goal).state == "CANCELLED" &&
+            server.heldStreamDisconnected.get() && storage.goals.resolve(goal).state == "PAUSED" &&
                 chat.screen.value.activeTurn
                     ?.state
                     ?.name == "CANCELLED"
         }
         compose
             .onNodeWithTag("chat-turn-progress")
-            .assertTextEquals(compose.activity.getString(R.string.chat_cancelled))
+            .assertTextEquals(compose.activity.getString(ConversationR.string.chat_cancelled))
             .assertIsDisplayed()
         compose.onNodeWithTag("chat-stop").assertDoesNotExist()
         compose.onNodeWithTag("chat-send").assertIsDisplayed()
@@ -172,6 +198,8 @@ class ChatStopProgressDeviceTest {
         assertTrue(
             storage.messages.listBySession(session).any { it.turnId == turns.last().id && it.role == "ASSISTANT" },
         )
+        // Completion is published before the durable recovery-panel projection reaches Compose.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat-retry").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("chat-retry").assertDoesNotExist()
         compose.onNodeWithTag("chat-send").assertIsDisplayed()
     }
@@ -189,6 +217,9 @@ class ChatStopProgressDeviceTest {
         }
         compose.onNodeWithTag("chat-turn-error").assertIsDisplayed()
         compose.onNodeWithTag("chat-retry").assertDoesNotExist()
+        chat.setMode(AgentMode.CHAT)
+        compose.waitUntil(10_000) { chat.runControl.value.mode == AgentMode.CHAT && chat.screen.value.hasGoals }
+        compose.onNodeWithTag("chat-composer-options").performClick()
         compose.onNodeWithTag("goal-manage").assertIsDisplayed()
         captureChatLayout(compose.activity, "failed-goal")
         assertEquals(
@@ -214,6 +245,8 @@ class ChatStopProgressDeviceTest {
                 .state,
         )
         val run = storage.goalRuns.listByGoal(goal).single()
+        assertEquals("PAUSED", storage.goals.resolve(goal).state)
+        assertEquals("USER_PAUSED", run.outcome)
         assertTrue(run.endedAt != null)
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
     }
@@ -230,11 +263,8 @@ class ChatStopProgressDeviceTest {
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         try {
             check(service.runConnectionTest(id) is ProbeOutcome.Ok)

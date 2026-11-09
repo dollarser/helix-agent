@@ -9,8 +9,8 @@ package com.helix.tools.framework
  */
 sealed interface ToolOrigin {
     /**
-     * The origin's SECURITY-RELEVANT canonical form (ADR-0011, HXA-042): the stable string
-     * the [ToolDescriptor.contractHash] hashes over. For [McpOrigin] this is the server it is
+     * The existing source-availability/presentation key. It is not a lossless tuple encoding;
+     * [ToolDescriptor.contractHash] encodes the typed fields separately. For [McpOrigin] this is the server it is
      * bound to and the negotiated protocol version (a server update that changes either
      * invalidates prior approvals). [McpOrigin.serverProvidedHints] are EXCLUDED on purpose:
      * they are untrusted, display-only server text that is never consumed for classification,
@@ -22,6 +22,10 @@ sealed interface ToolOrigin {
         when (this) {
             is BuiltInOrigin -> {
                 "built-in"
+            }
+
+            is PluginOrigin -> {
+                "plugin:$pluginId:$runtimeId"
             }
 
             is McpOrigin -> {
@@ -39,6 +43,30 @@ sealed interface ToolOrigin {
      * (doc 02 section 7.1: 内置工具名不能由模型动态注册).
      */
     data object BuiltInOrigin : ToolOrigin
+
+    /**
+     * A host-known tool contributed by an installed/bundled Agent Plugin client extension.
+     *
+     * User preferences use stable plugin/runtime ownership via [canonicalOf]. Package versions
+     * remain in the exact execution contract, so a pending call cannot execute a replacement.
+     * Version changes never grant or revoke user scope.
+     */
+    data class PluginOrigin(
+        val pluginId: String,
+        val pluginVersion: String,
+        val runtimeId: String,
+    ) : ToolOrigin {
+        init {
+            require(ID.matches(pluginId)) { "plugin id must be a bounded lower-case package id" }
+            require(VALUE.matches(pluginVersion)) { "plugin version is invalid" }
+            require(ID.matches(runtimeId)) { "plugin runtime id must be a bounded lower-case package id" }
+        }
+
+        private companion object {
+            val ID = Regex("[a-z0-9][a-z0-9.-]{0,127}")
+            val VALUE = Regex("[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
+        }
+    }
 
     /**
      * A tool exposed by a connected, user-enabled MCP server (doc 10 section

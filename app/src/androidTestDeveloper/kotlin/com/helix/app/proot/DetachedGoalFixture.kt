@@ -15,7 +15,6 @@ import com.helix.core.model.SessionId
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.TurnBudgets
 import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
@@ -31,7 +30,6 @@ internal class DetachedGoalFixture(
 ) {
     val container = app.appContainer
     val storage = container.storage
-    private val previousProfile = container.profileStore.profile
     private var provider: String? = null
     lateinit var session: String
     lateinit var goal: String
@@ -42,7 +40,7 @@ internal class DetachedGoalFixture(
 
     suspend fun prepare() {
         ensureInstalledRuntime(app)
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
         val id =
             container.providerService.create(
@@ -54,11 +52,8 @@ internal class DetachedGoalFixture(
                     "fixture-model-a",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", server.port),
-                    emptyList(),
                 ),
                 null,
-                cleartextConfirmed = true,
             )
         provider = id
         check(container.providerService.runConnectionTest(id) is ProbeOutcome.Ok)
@@ -79,7 +74,7 @@ internal class DetachedGoalFixture(
             container.chatService.createGoal(
                 "Produce the original Job result",
                 emptyList(),
-                GoalBudgets(10, 10, 100000, 120000, 60000, 0),
+                GoalBudgets(maxGoalRounds = 256),
             )
         server.arm(
             listOf(
@@ -93,7 +88,7 @@ internal class DetachedGoalFixture(
                 ScriptedTaskModelServer.Step("goal.report") { report },
                 ScriptedTaskModelServer.Step(DetachedJobTools.COLLECT) { originalResult() },
                 ScriptedTaskModelServer.Step("goal.report") { report },
-            ).let { if (collectInModel) it else it.take(2) },
+            ).let { if (collectInModel) it else it.take(2) }.withDiscovery(),
         )
         turn =
             container.agentRuntime
@@ -103,7 +98,7 @@ internal class DetachedGoalFixture(
                         providerId = ProviderId(requireNotNull(provider)),
                         mode = AgentMode.GOAL,
                         text = "Run the detached command, collect its original result, then report completion.",
-                        budgets = TurnBudgets(10, 8, 65536, 4096, 100000),
+                        budgets = TurnBudgets(maxOutputTokens = 4096),
                         goalId = GoalId(goal),
                         clientRequestId = UUID.randomUUID().toString(),
                         continuousGoal = false,
@@ -111,7 +106,94 @@ internal class DetachedGoalFixture(
                 ).value
     }
 
+    /** Ordinary Act loop: no fixture-side polling may hide a missing jobs.await integration. */
+    suspend fun submitAwaitJourney(
+        auto: Boolean = false,
+        fast: Boolean = false,
+        expireLease: Boolean = false,
+        releaseWait: Boolean = false,
+    ) {
+        fun originalCall(): String {
+            val admittedTurn =
+                storage.turns
+                    .listBySession(session)
+                    .single()
+                    .id
+            return storage.toolCalls
+                .listByTurn(admittedTurn)
+                .single { it.name == DetachedJobTools.START }
+                .callId
+        }
+        server.arm(
+            listOf(
+                ScriptedTaskModelServer.Step(DetachedJobTools.START) {
+                    buildJsonObject {
+                        val delay =
+                            if (expireLease) {
+                                "sleep 5; "
+                            } else if (fast) {
+                                ""
+                            } else {
+                                "sleep 2; "
+                            }
+                        put("script", delay + "printf await-result > result.txt")
+                        put("output", "scope:app:output/${output.name}")
+                        put("leaseSeconds", if (expireLease) 2 else 20)
+                        if (auto) {
+                            put("waitMode", "AUTO")
+                            put("waitMillis", if (fast || releaseWait) 15_000 else 250)
+                        }
+                    }.toString()
+                },
+                ScriptedTaskModelServer.Step("time.now") { "{}" },
+                ScriptedTaskModelServer.Step(DetachedJobTools.AWAIT) {
+                    buildJsonObject {
+                        put(
+                            "handles",
+                            kotlinx.serialization.json.JsonArray(
+                                listOf(kotlinx.serialization.json.JsonPrimitive(originalCall())),
+                            ),
+                        )
+                        put("condition", "ALL")
+                    }.toString()
+                },
+                ScriptedTaskModelServer.Step(DetachedJobTools.COLLECT) {
+                    buildJsonObject { put("originalCallId", originalCall()) }.toString()
+                },
+            ).let { if (fast) it.take(1) else it }.withDiscovery(),
+        )
+        turn =
+            container.agentRuntime
+                .submit(
+                    SubmitTurnCommand(
+                        session = SessionId(session),
+                        providerId = ProviderId(requireNotNull(provider)),
+                        mode = AgentMode.ACT,
+                        text = "Start the task, read the time, await the original job and collect its result.",
+                        budgets = TurnBudgets(maxOutputTokens = 4096),
+                        clientRequestId = UUID.randomUUID().toString(),
+                    ),
+                ).value
+    }
+
     private val report = """{"status":"complete","summary":"Original result verified"}"""
+
+    private fun List<ScriptedTaskModelServer.Step>.withDiscovery(): List<ScriptedTaskModelServer.Step> =
+        flatMap { step ->
+            if (step.toolName == "goal.report") {
+                listOf(step)
+            } else {
+                listOf(
+                    ScriptedTaskModelServer.Step("tools.search") {
+                        buildJsonObject {
+                            put("query", step.toolName)
+                            put("limit", 1)
+                        }.toString()
+                    },
+                    step,
+                )
+            }
+        }
 
     fun originalResult(): String {
         val currentTurn = storage.turns.listBySession(session).single()
@@ -141,9 +223,15 @@ internal class DetachedGoalFixture(
     }
 
     suspend fun close() {
+        storage.toolCalls.listByTurn(turn).forEach { call ->
+            println(
+                "Detached Goal fixture: ${call.name} ${call.state}: ${storage.toolResults.byToolCall(
+                    call.id,
+                )?.summary}",
+            )
+        }
         if (turn.isNotEmpty()) container.chatService.stopTask(turn)
         container.chatService.closeSession()
-        container.profileStore.switchTo(previousProfile)
         provider?.let { container.providerService.delete(it) }
         output.delete()
     }

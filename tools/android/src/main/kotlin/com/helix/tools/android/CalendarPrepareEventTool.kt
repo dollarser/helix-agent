@@ -3,7 +3,6 @@
 package com.helix.tools.android
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -12,7 +11,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
 
 object CalendarPrepareEventTool {
-    const val NAME: String = "calendar.prepare_event"
+    const val NAME: String = "device.prepare_calendar_event"
 
     const val VERSION: Int = 1
 
@@ -33,7 +31,7 @@ object CalendarPrepareEventTool {
                 "Prepare (draft) a calendar event from structured fields. Draft-first: this only builds " +
                     "and holds a structured draft for the user to review (title/time/timezone/location/" +
                     "notes); it never writes to the calendar and needs no permission. Returns a draftId " +
-                    "to pass to calendar.commit_event.",
+                    "to pass to device.create_calendar_event.",
             inputSchema =
                 objectSchema(
                     properties =
@@ -87,7 +85,6 @@ object CalendarPrepareEventTool {
                         ),
                 ),
             operationClass = ToolOperationClass.READ_ONLY,
-            baseRisk = RiskLevel.L1,
             timeout = 30.seconds,
             maxOutputBytes = 8192,
             requiredCapabilities = emptySet(),
@@ -104,17 +101,17 @@ object CalendarPrepareEventTool {
                 val title =
                     strArg(call.args, "title", MAX_EVENT_TITLE)
                         ?: return ToolExecutorResult.Failed(
-                            "invalid 'calendar.prepare_event' arguments: 'title' must be a non-empty string",
+                            "invalid 'device.prepare_calendar_event' arguments: 'title' must be a non-empty string",
                         )
                 val start =
                     notificationsCalendarToolsIntArg(call.args, "startEpochMillis")
                         ?: return ToolExecutorResult.Failed(
-                            "invalid 'calendar.prepare_event' arguments: 'startEpochMillis' must be an integer",
+                            "invalid 'device.prepare_calendar_event' arguments: 'startEpochMillis' must be an integer",
                         )
                 val end =
                     notificationsCalendarToolsIntArg(call.args, "endEpochMillis")
                         ?: return ToolExecutorResult.Failed(
-                            "invalid 'calendar.prepare_event' arguments: 'endEpochMillis' must be an integer",
+                            "invalid 'device.prepare_calendar_event' arguments: 'endEpochMillis' must be an integer",
                         )
                 val location = (call.args["location"] as? JsonPrimitive)?.content.orEmpty()
                 val notes = (call.args["notes"] as? JsonPrimitive)?.content.orEmpty()
@@ -144,11 +141,10 @@ object CalendarPrepareEventTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         bridge: CalendarBridge,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
+
+        registry.register(d, executor(bridge))
     }
 }

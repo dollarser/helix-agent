@@ -14,20 +14,69 @@ import com.helix.provider.api.ProviderConfig
 import kotlinx.coroutines.flow.toList
 
 internal object ProviderConnectionCheck {
+    data class Observation(
+        val outcome: ProbeOutcome,
+        val generationAttempted: Boolean,
+        val sourceFailure: Boolean = false,
+    )
+
     suspend fun run(
         config: ProviderConfig,
         provider: ModelProvider,
         previous: ProviderCapabilities?,
-    ): ProbeOutcome {
+    ): ProbeOutcome = inspect(config, provider, previous).outcome
+
+    private fun catalogFailure(
+        catalog: ModelCatalogResult,
+        model: String,
+    ): ProbeOutcome.Failed? =
+        when (catalog) {
+            is ModelCatalogResult.Failed -> {
+                ProbeOutcome.Failed(2, catalog.code, catalog.detail, catalog.retryable)
+            }
+
+            is ModelCatalogResult.Listed -> {
+                when {
+                    catalog.models.isEmpty() -> {
+                        ProbeOutcome.Failed(2, ModelErrorCode.PROTOCOL, "Model directory is empty", false)
+                    }
+
+                    catalog.purposes[model]?.let {
+                        it.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in it
+                    } ==
+                        true -> {
+                        ProbeOutcome.Failed(2, ModelErrorCode.PROTOCOL, "Model is not a conversation model", false)
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+
+            ModelCatalogResult.Unsupported -> {
+                null
+            }
+        }
+
+    private fun sourceCatalogFailure(catalog: ModelCatalogResult): Boolean =
+        when (catalog) {
+            is ModelCatalogResult.Failed -> true
+            is ModelCatalogResult.Listed -> catalog.models.isEmpty()
+            ModelCatalogResult.Unsupported -> false
+        }
+
+    suspend fun inspect(
+        config: ProviderConfig,
+        provider: ModelProvider,
+        previous: ProviderCapabilities?,
+        verifyGeneration: Boolean = false,
+    ): Observation {
         val accountCatalog = (provider as? SubscriptionConnectionProvider)?.connectionCatalog()
         val catalog = accountCatalog ?: provider.listModels()
         val shortCircuit: ProbeOutcome? =
-            when {
-                catalog is ModelCatalogResult.Failed -> {
-                    ProbeOutcome.Failed(2, catalog.code, catalog.detail, catalog.retryable)
-                }
-
-                accountCatalog is ModelCatalogResult.Listed && accountCatalog.models.isNotEmpty() -> {
+            catalogFailure(catalog, config.model) ?: when {
+                !verifyGeneration && accountCatalog is ModelCatalogResult.Listed -> {
                     connected(previous, catalog)
                 }
 
@@ -35,7 +84,7 @@ internal object ProviderConnectionCheck {
                     null
                 }
             }
-        if (shortCircuit != null) return shortCircuit
+        if (shortCircuit != null) return Observation(shortCircuit, false, sourceCatalogFailure(catalog))
         // Exactly one ordinary, short generation. No tools, images or explicit effort.
         val events =
             provider
@@ -43,19 +92,27 @@ internal object ProviderConnectionCheck {
                     ModelRequest(
                         model = config.model,
                         messages = listOf(ModelMessage(ModelRole.USER, "Reply only OK.")),
-                        maxOutputTokens = 16,
+                        // Native thinking may consume output tokens before emitting any delta.
+                        maxOutputTokens = 2048,
                     ),
                 ).toList()
         val error = events.filterIsInstance<ModelEvent.Error>().firstOrNull()
-        return if (error != null) {
-            ProbeOutcome.Failed(3, error.code, "connection reply failed", error.retryable)
-        } else if (events.lastOrNull { it !is ModelEvent.Usage } !is ModelEvent.Completed ||
-            events.none { it.hasGeneratedContent() }
-        ) {
-            ProbeOutcome.Failed(3, ModelErrorCode.PROTOCOL, "connection reply incomplete", false)
-        } else {
-            connected(previous, catalog)
-        }
+        val outcome =
+            if (error != null) {
+                ProbeOutcome.Failed(3, error.code, "connection reply failed", error.retryable)
+            } else if ((events.lastOrNull { it !is ModelEvent.Usage } as? ModelEvent.Completed)?.finishReason ==
+                "length" &&
+                events.none { it.hasGeneratedContent() }
+            ) {
+                ProbeOutcome.Failed(3, ModelErrorCode.OUTPUT_TOKEN_LIMIT, "connection output budget exhausted", false)
+            } else if (events.lastOrNull { it !is ModelEvent.Usage } !is ModelEvent.Completed ||
+                events.none { it.hasGeneratedContent() }
+            ) {
+                ProbeOutcome.Failed(3, ModelErrorCode.PROTOCOL, "connection reply incomplete", false)
+            } else {
+                connected(previous, catalog)
+            }
+        return Observation(outcome, true, error?.code == ModelErrorCode.AUTH)
     }
 
     // Thinking backends may spend this probe's entire token budget on reasoning. This

@@ -2,24 +2,23 @@ package com.helix.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.app.profile.AdvancedProfileAvailability
+import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.tool.SessionToolEffectClassifier
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
@@ -27,7 +26,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,15 +76,6 @@ class ExecutionEffectBoundaryDeviceTest {
         container.chatService.openSession(sessionId)
     }
 
-    @After
-    fun restoreDefaultProfile() {
-        // switchTo(ADVANCED) persists to the store: restore STANDARD so later classes in the same
-        // process start from the same state (the consumer build never holds ADVANCED).
-        if (AdvancedProfileAvailability.ADVANCED_AVAILABLE) {
-            container.profileStore.switchTo(SafetyProfile.STANDARD)
-        }
-    }
-
     @Test
     fun theShellToolIsPresentOnlyOnTheDeveloperFlavor() {
         // The VARIANT BOUNDARY as a hard assertion (not a branch): the developer-only PRoot
@@ -95,8 +84,30 @@ class ExecutionEffectBoundaryDeviceTest {
         val linux = container.toolPipeline.registry.resolveLatest(ToolName(shellName))
         assertEquals(
             "the developer-only $shellName tool must be registered IFF the developer flavor",
-            AdvancedProfileAvailability.ADVANCED_AVAILABLE,
+            ChannelCapabilities.ADVANCED_AVAILABLE,
             linux != null,
+        )
+    }
+
+    @Test
+    fun directCallPreservesExecutorReportedUncertainty() {
+        val executions = AtomicInteger()
+        registerReadOnlyTool(executions, ToolExecutorResult.TimedOut)
+        val callId = "be-uncertain-$run"
+        val outcome = dispatch(callId, "be-uncertain-turn-$run", READ_ONLY_TOOL_NAME, "{}")
+        assertTrue(outcome is ToolDispatchOutcome.ExecutionFailed && outcome.requiresReview)
+        assertEquals(1, executions.get())
+        assertEquals(
+            "NEEDS_REVIEW",
+            container.storage.toolCalls
+                .resolve(callId)
+                .state,
+        )
+        assertEquals(
+            "NEEDS_REVIEW",
+            container.storage.toolResults
+                .byToolCall(callId)
+                ?.status,
         )
     }
 
@@ -105,7 +116,7 @@ class ExecutionEffectBoundaryDeviceTest {
         val sentinel = appContext.noBackupFilesDir.resolve("be-write-sentinel-$run")
         sentinel.delete()
         val writeScript = "echo boundary > ${sentinel.absolutePath}"
-        if (!AdvancedProfileAvailability.ADVANCED_AVAILABLE) {
+        if (!ChannelCapabilities.ADVANCED_AVAILABLE) {
             // CONSUMER: the developer PRoot Runtime (and the shell) is absent — a request for the
             // shell is refused at the registry (not executed, not a skip). The variant boundary.
             val outcome = dispatch("be-shell-consumer-$run", "be-turn-consumer-$run", shellName, shellArgs(writeScript))
@@ -118,7 +129,7 @@ class ExecutionEffectBoundaryDeviceTest {
         }
         // DEVELOPER: the real shell lane is present. ADVANCED lets the profile gate pass so the ONE
         // resolver is what decides; a COMMAND_EXECUTION DENY refuses the write before the backend.
-        container.profileStore.switchTo(SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val rules =
             SessionPermissionConfig.copyPreset(SessionPermissionMode.FULL_ACCESS).toMutableMap().apply {
                 put(OperationEffect.COMMAND_EXECUTION, OperationRule.DENY)
@@ -163,7 +174,10 @@ class ExecutionEffectBoundaryDeviceTest {
      * classifier gives it an EMPTY footprint (no gated effect), so under any config the resolver
      * AutoProceeds it card-free. The per-test counter proves it actually executed.
      */
-    private fun registerReadOnlyTool(executions: AtomicInteger) {
+    private fun registerReadOnlyTool(
+        executions: AtomicInteger,
+        result: ToolExecutorResult = ToolExecutorResult.Completed(buildJsonObject { put("ok", true) }),
+    ) {
         val nextVersion =
             (
                 container.toolPipeline.registry
@@ -179,7 +193,6 @@ class ExecutionEffectBoundaryDeviceTest {
                 inputSchema = Json.parseToJsonElement("""{"type":"object"}""").let { it as JsonObject },
                 outputSchema = Json.parseToJsonElement("""{"type":"object"}""").let { it as JsonObject },
                 operationClass = ToolOperationClass.READ_ONLY,
-                baseRisk = RiskLevel.L1,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -187,13 +200,13 @@ class ExecutionEffectBoundaryDeviceTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        container.toolPipeline.registry.register(descriptor)
-        container.toolPipeline.implementations.register(
+
+        container.toolPipeline.registry.register(
             descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     executions.incrementAndGet()
-                    return ToolExecutorResult.Completed(buildJsonObject { put("ok", true) })
+                    return result
                 }
             },
         )
@@ -235,7 +248,7 @@ class ExecutionEffectBoundaryDeviceTest {
             Thread {
                 try {
                     outcome[0] =
-                        container.chatService.dispatchToolCall(
+                        container.toolExecution.dispatchToolCall(
                             toolCallId,
                             turnId,
                             toolNameRaw,

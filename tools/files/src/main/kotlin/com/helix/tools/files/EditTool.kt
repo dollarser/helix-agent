@@ -1,7 +1,6 @@
 package com.helix.tools.files
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -20,7 +19,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -53,7 +51,7 @@ import kotlin.time.Duration.Companion.seconds
  * before mutation, so a bad byte past the probe window is never republished as U+FFFD. The real
  * path never appears in arguments or output (doc 10).
  *
- * Contract: L2 base risk (a per-call-approval mutation), LOCAL_MUTATION operation class, idempotent
+ * Contract: LOCAL_MUTATION operation class, idempotent
  * (a matching replace has a single defined effect), LOCAL_ANDROID, built-in origin, no required
  * capabilities. Only the three user-visible regions (`input`/`work`/`output`) are editable.
  */
@@ -61,7 +59,7 @@ import kotlin.time.Duration.Companion.seconds
 object EditTool {
     const val NAME: String = "edit"
 
-    const val VERSION: Int = 2
+    const val VERSION: Int = 1
 
     /** The input content cap; an edit payload never needs more than one 1 MiB window. */
     const val MAX_CONTENT_CHARS: Int = 1024 * 1024
@@ -71,7 +69,7 @@ object EditTool {
      * replaced copy), so an unbounded file would OOM the process — the 1 GiB quota is not an
      * in-memory bound. Larger files are refused with a stable message, not decoded.
      */
-    const val MAX_EDITABLE_BYTES: Long = 50L * 1024L * 1024L
+    const val MAX_EDITABLE_BYTES: Long = com.helix.core.workspace.ReadWindow.MAX_HASH_BYTES
 
     private val SHA256_HEX = Regex("[0-9a-f]{64}")
 
@@ -85,11 +83,13 @@ object EditTool {
             version = ToolVersion(VERSION),
             description =
                 "Replace an exact text span in a workspace file; requires the file's current SHA-256 and an " +
-                    "unambiguous match.",
+                    "unambiguous match. Read with includeSha256=true to obtain the content and hash together. " +
+                    "Edits persist after task failure/cancellation; results are not backups. If undo is requested, " +
+                    "copy the original with files.copy and verify its sha256 matches expectedSha256 before editing. " +
+                    "Explicit restoration must check the current hash, preserving newer changes.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 8 * 1024,
             requiredCapabilities = emptySet(),
@@ -166,6 +166,7 @@ object EditTool {
                     put("replacements", integerSchema())
                     put("sizeBytes", integerSchema())
                     put("sha256", stringSchema(maxLength = 64, null))
+                    put("previousSha256", stringSchema(maxLength = 64, "Previous content verified at publish."))
                     put("usageBytesAfter", integerSchema())
                 },
             )
@@ -177,6 +178,7 @@ object EditTool {
                         JsonPrimitive("replacements"),
                         JsonPrimitive("sizeBytes"),
                         JsonPrimitive("sha256"),
+                        JsonPrimitive("previousSha256"),
                         JsonPrimitive("usageBytesAfter"),
                     ),
                 ),
@@ -202,6 +204,7 @@ object EditTool {
             ): ToolExecutorResult {
                 val parsed = parseArgs(call.args) ?: return ToolExecutorResult.Failed("invalid 'edit' arguments")
                 val ref = parsed.path.toModelReference()
+                var publishStarted = false
                 return try {
                     val region = WorkspaceLayout.regionOf(parsed.path.relativePath)
                     if (region == null || !WorkspaceLayout.isRegion(region)) {
@@ -211,7 +214,7 @@ object EditTool {
                     }
                     val probe = store.probe(parsed.path)
                     probeRefusal(probe, ref)?.let { return it }
-                    val loaded = loadCurrentContent(store, parsed.path, ref)
+                    val loaded = loadCurrentContent(store, parsed.path, ref, parsed.expectedSha256)
                     val current =
                         when (loaded) {
                             is CurrentContent.Refusal -> return loaded.result
@@ -232,15 +235,14 @@ object EditTool {
                         } else {
                             current.replaceFirst(parsed.oldText, parsed.newText)
                         }
+                    stoppedBeforePublish(call)?.let { return it }
+                    publishStarted = true
                     val outcome = publish(store, parsed, region, updated, call)
-                    ToolExecutorResult.Completed(output(parsed.path, count, outcome))
+                    ToolExecutorResult.Completed(output(parsed.path, count, outcome, parsed.expectedSha256))
                 } catch (e: PreconditionHashMismatch) {
-                    ToolExecutorResult.Failed(
-                        "file changed since you read it (hash mismatch); " +
-                            "re-read it and retry with a fresh expectedSha256",
-                    )
+                    ToolExecutorResult.Failed(fileVersionConflict(ref, e))
                 } catch (e: FileNotFoundException) {
-                    ToolExecutorResult.Failed("file not found: $ref")
+                    ioFailure(publishStarted)
                 } catch (e: WorkspaceQuota.QuotaExceeded) {
                     ToolExecutorResult.Failed("workspace quota exceeded; the edit was not performed")
                 } catch (e: SymlinkInPath) {
@@ -250,9 +252,7 @@ object EditTool {
                 } catch (e: ScopeNotAvailable) {
                     ToolExecutorResult.Failed("scope not available: ${e.message}")
                 } catch (e: IOException) {
-                    // I/O failure inside the atomic publish (disk error, unsupported atomic move):
-                    // sanitized — the raw message may carry real paths (doc 10).
-                    ToolExecutorResult.Failed("workspace I/O failure; the edit was not performed")
+                    ioFailure(publishStarted)
                 }
             }
 
@@ -279,16 +279,37 @@ object EditTool {
                 )
         }
 
+    private fun stoppedBeforePublish(call: ExecutableToolCall): ToolExecutorResult? =
+        when {
+            call.cancel.isCancelled() -> ToolExecutorResult.Cancelled
+
+            !java.time.Instant
+                .now()
+                .isBefore(call.deadline) -> ToolExecutorResult.TimedOut
+
+            else -> null
+        }
+
+    private fun ioFailure(publishStarted: Boolean) =
+        ToolExecutorResult.Failed(
+            if (publishStarted) {
+                "workspace I/O failure; verify the target file before retrying"
+            } else {
+                "file read failed before editing; no edit was attempted"
+            },
+            sideEffectFree = !publishStarted,
+            requiresReview = publishStarted,
+        )
+
     /** Registers both the contract and the implementation in the given registries. */
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         store: WorkspaceArtifactStore,
         artifactSink: WorkspaceArtifactStore.ArtifactSink? = null,
     ) {
         val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(store, artifactSink))
+
+        registry.register(d, executor(store, artifactSink))
     }
 
     /** A parsed `edit` argument set, or null when a required field is missing or malformed. */
@@ -423,6 +444,7 @@ object EditTool {
         store: WorkspaceArtifactStore,
         path: FileScopePath,
         ref: String,
+        expectedSha256: String,
     ): CurrentContent {
         val fresh = store.stat(path)
         val sizeRefusal =
@@ -434,7 +456,15 @@ object EditTool {
         if (sizeRefusal != null) {
             return CurrentContent.Refusal(ToolExecutorResult.Failed(sizeRefusal))
         }
-        val text = decodeStrictUtf8Text(store.readAll(path))
+        val bytes = store.readAll(path)
+        val hash =
+            java.security.MessageDigest
+                .getInstance(
+                    "SHA-256",
+                ).digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+        if (hash != expectedSha256) throw PreconditionHashMismatch(expectedSha256, hash)
+        val text = decodeStrictUtf8Text(bytes)
         return if (text == null) {
             CurrentContent.Refusal(
                 ToolExecutorResult.Failed("file is not UTF-8 text; use write to replace it whole: $ref"),
@@ -448,12 +478,14 @@ object EditTool {
         path: FileScopePath,
         replacements: Int,
         outcome: WriteOutcome,
+        previousSha256: String,
     ): JsonObject =
         buildJsonObject {
             put("path", JsonPrimitive(path.toModelReference()))
             put("replacements", JsonPrimitive(replacements.toLong()))
             put("sizeBytes", JsonPrimitive(outcome.record.sizeBytes))
             put("sha256", JsonPrimitive(outcome.record.sha256))
+            put("previousSha256", JsonPrimitive(previousSha256))
             put("usageBytesAfter", JsonPrimitive(outcome.usageBytesAfter))
         }
 

@@ -1,6 +1,5 @@
 package com.helix.app.ui
 
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,13 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,21 +26,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.helix.app.APP_SCOPE_ID
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
 import com.helix.app.git.GitChange
 import com.helix.app.git.GitChangeKind
 import com.helix.app.git.GitStatus
 import com.helix.app.git.GitWorkspaceReader
 import com.helix.app.git.GitWorkspaceResult
+import com.helix.ui.shared.IndicatedLazyColumn
+import com.helix.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * The Git status / diff / changed-files surface (P0-B, research doc section 29): a first-class
@@ -58,19 +54,34 @@ import java.io.File
  */
 @Composable
 @Suppress("FunctionName")
-internal fun GitStatusScreenDestination() {
-    val context = LocalContext.current
-    val reader = remember { GitWorkspaceReader(workspaceRootOf(context)) }
+internal fun GitStatusScreenDestination(
+    chat: com.helix.feature.conversation.application.ChatService,
+    files: com.helix.app.files.FileManagerService,
+) {
+    val screen by chat.screen.collectAsStateWithLifecycle()
+    val directory = remember { screen.directoryRef }
+    val sessionTitle = remember { screen.sessionTitle }
+    var reader by remember { mutableStateOf<GitWorkspaceReader?>(null) }
     var revision by remember { mutableStateOf(0) }
     var result by remember { mutableStateOf<GitWorkspaceResult?>(null) }
     var selected by remember { mutableStateOf<GitChange?>(null) }
 
-    LaunchedEffect(revision) {
+    LaunchedEffect(revision, directory) {
+        selected = null
         // JGit reads disk, so keep the read off the main thread (same as Capabilities/Artifacts).
-        result = withContext(Dispatchers.IO) { reader.readStatus() }
+        result =
+            withContext(Dispatchers.IO) {
+                reader = directory?.let { runCatching { files.gitWorkspaceReader(it) }.getOrNull() }
+                reader?.readStatus() ?: GitWorkspaceResult.Error
+            }
     }
 
     Column(Modifier.fillMaxSize().testTag("screen-git")) {
+        Text(
+            stringResource(R.string.git_session_readonly, sessionTitle),
+            modifier = Modifier.padding(16.dp).testTag("git-session-scope"),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("git-header"),
             horizontalArrangement = Arrangement.End,
@@ -91,8 +102,8 @@ internal fun GitStatusScreenDestination() {
                 )
             }
 
-            is GitWorkspaceResult.Error -> {
-                StateText(Modifier.testTag("git-error"), stringResource(R.string.git_error_title) + "：" + r.message)
+            GitWorkspaceResult.Error -> {
+                StateText(Modifier.testTag("git-error"), stringResource(R.string.git_error_title))
             }
 
             is GitWorkspaceResult.Ready -> {
@@ -101,7 +112,7 @@ internal fun GitStatusScreenDestination() {
         }
     }
 
-    selected?.let { s -> GitDiffDialog(reader, s) { selected = null } }
+    selected?.let { s -> GitDiffDialog(requireNotNull(reader), s) { selected = null } }
 }
 
 /** A centered, padded single-paragraph honest state (non-repo / error / clean). */
@@ -159,7 +170,7 @@ private fun GitChangeList(
     status: GitStatus,
     onOpen: (GitChange) -> Unit,
 ) {
-    LazyColumn(
+    IndicatedLazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -198,7 +209,7 @@ private fun GitChangeRow(
     change: GitChange,
     onOpen: (GitChange) -> Unit,
 ) {
-    Card(
+    HelixCard(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = { onOpen(change) })
@@ -243,27 +254,39 @@ private fun GitDiffDialog(
     change: GitChange,
     onDismiss: () -> Unit,
 ) {
-    var diff by remember(change.id) { mutableStateOf("") }
-    LaunchedEffect(change.id) {
-        diff = withContext(Dispatchers.IO) { reader.diffFor(change.path) }
+    var diff by remember(reader, change.id) { mutableStateOf<com.helix.app.git.GitDiffResult?>(null) }
+    LaunchedEffect(reader, change.id) {
+        diff = withContext(Dispatchers.IO) { reader.readDiff(change.path, change.area) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.git_diff_title)) },
         text = {
             SelectionContainer {
-                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 440.dp).indicatedVerticalScroll(rememberScrollState())) {
                     Text(change.path, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(4.dp))
-                    if (diff.isEmpty()) {
-                        Text(stringResource(R.string.git_diff_empty))
-                    } else {
-                        Text(
-                            diff,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.testTag("git-diff"),
-                        )
+                    when (val result = diff) {
+                        null -> {
+                            Text(stringResource(R.string.egress_loading))
+                        }
+
+                        com.helix.app.git.GitDiffResult.Empty -> {
+                            Text(stringResource(R.string.git_diff_empty))
+                        }
+
+                        com.helix.app.git.GitDiffResult.Error -> {
+                            Text(stringResource(R.string.git_diff_read_error))
+                        }
+
+                        is com.helix.app.git.GitDiffResult.Text -> {
+                            Text(
+                                result.content,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.testTag("git-diff"),
+                            )
+                        }
                     }
                 }
             }
@@ -286,10 +309,3 @@ private fun kindResFor(kind: GitChangeKind): Int =
         GitChangeKind.COPIED -> R.string.git_kind_copied
         GitChangeKind.TYPE_CHANGE -> R.string.git_kind_type_change
     }
-
-/**
- * The workspace root the git reader inspects — the app's own scope directory (the same
- * `workspaces/<APP_SCOPE_ID>` root [com.helix.app.DefaultAppContainer] creates for the model's
- * file tools), so a repository the agent works on is the one the page reads.
- */
-private fun workspaceRootOf(context: Context): File = File(context.filesDir, "workspaces/$APP_SCOPE_ID")

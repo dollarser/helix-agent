@@ -1,7 +1,9 @@
 package com.helix.app.chat
 
 import com.helix.core.model.TextAttachmentKind
-import com.helix.feature.files.AttachmentMaterialization
+import com.helix.core.model.attachment.AttachmentMaterialization
+import com.helix.feature.conversation.application.attachment.AttachmentContext
+import com.helix.feature.conversation.application.attachment.AttachmentContextBlock
 import com.helix.feature.files.AttachmentMaterializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,13 +12,50 @@ import org.junit.Test
 
 /**
  * HXA-049 (ADR-0014 §4): [AttachmentContext] — the PURE model-visible injection of materialized
- * chat attachments. Every inlined body is bounded to [AttachmentMaterializer.MAX_INLINE_TEXT_BYTES]
+ * chat attachments. Every inlined body is bounded to [com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES]
  * leading UTF-8 bytes (never more — the remainder is chunked-read through the path), every block is
  * source-labelled, UNTRUSTED-marked, hash-bound, and the ONLY path-shaped value is the scope-relative
  * workspace path (no `/`-prefixed absolute path ever appears). With no blocks the typed text is
  * returned unchanged (no pure-text regression).
  */
 class AttachmentContextTest {
+    @Test fun pdfPreviewNeverClaimsCompletenessAndKeepsAnExplicitSourceForPageReading() {
+        for (truncated in listOf(false, true)) {
+            val text =
+                AttachmentMaterialization.Text(
+                    "paper.pdf",
+                    TextAttachmentKind.PDF,
+                    "preview",
+                    "a".repeat(64),
+                    truncated,
+                    900,
+                )
+            val block = AttachmentContextBlock.Text(text, "input/attachments/paper.pdf", "attachment-scope")
+            val out = AttachmentContext.buildUserMessageContent("总结这份PDF", listOf(block))
+            assertTrue(out.contains("scope:attachment-scope:input/attachments/paper.pdf"))
+            assertTrue(out.contains("documents.inspect"))
+            assertTrue(out.contains("不代表完整文档"))
+            assertFalse(out.contains("全文内联"))
+            assertFalse(out.contains("可分块读取"))
+            assertTrue(out.contains(AttachmentContext.UNTRUSTED_MARKER))
+            assertEquals(truncated, out.contains("文档文本预览已截断"))
+        }
+    }
+
+    @Test
+    fun revisionRestoresAuthoredPrefixAndRejectsAmbiguousAttachmentMarkers() {
+        val text = "Keep trailing space \n"
+        val body = AttachmentContext.buildUserMessageContent(text, listOf(block("attachment", false)))
+        assertEquals(text, AttachmentContext.authoredPrefix(body, 1))
+        assertEquals(body, AttachmentContext.authoredPrefix(body, 0))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            AttachmentContext.authoredPrefix("$body\n\n$body", 1)
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            AttachmentContext.authoredPrefix("missing attachment", 1)
+        }
+    }
+
     private val sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     private val relativePath = "input/attachments/att_test123/notes.txt"
 
@@ -72,8 +111,10 @@ class AttachmentContextTest {
         // 10_000 'x' (1 byte each) exceeds the 8192-byte cap: only the leading 8192 bytes inline,
         // as ONE contiguous run (the isolated 'x' in the file name is not part of that run).
         val out = AttachmentContext.buildUserMessageContent("", listOf(block("x".repeat(10_000), truncated = true)))
-        assertTrue(out.contains("x".repeat(AttachmentMaterializer.MAX_INLINE_TEXT_BYTES)))
-        assertFalse(out.contains("x".repeat(AttachmentMaterializer.MAX_INLINE_TEXT_BYTES + 1)))
+        assertTrue(out.contains("x".repeat(com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES)))
+        assertFalse(
+            out.contains("x".repeat(com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES + 1)),
+        )
     }
 
     @Test
@@ -93,8 +134,8 @@ class AttachmentContextTest {
         val bounded = AttachmentContext.boundedPrefix("🙂".repeat(5_000))
         assertTrue(bounded.startsWith("🙂"))
         val bytes = bounded.toByteArray().size
-        assertTrue(bytes <= AttachmentMaterializer.MAX_INLINE_TEXT_BYTES)
-        assertEquals(AttachmentMaterializer.MAX_INLINE_TEXT_BYTES, bytes)
+        assertTrue(bytes <= com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES)
+        assertEquals(com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES, bytes)
         assertTrue(bounded.length % 2 == 0)
     }
 
@@ -114,6 +155,18 @@ class AttachmentContextTest {
         assertTrue(out.indexOf(AttachmentContext.UNTRUSTED_MARKER) < out.indexOf("photo.jpg"))
         assertFalse(out.contains("完整内容路径"))
         assertFalse(out.lineSequence().any { it.startsWith("/") })
+    }
+
+    @Test
+    fun unknownImageDimensionsDoNotBecomeZeroSizedImageClaims() {
+        for ((width, height) in listOf(0 to 0, 1024 to 0, 0 to 768, -1 to 768)) {
+            val image = imageBlock(width = width, height = height)
+            val out = AttachmentContext.buildUserMessageContent("Inspect", listOf(image))
+            assertFalse(out.contains("归一化尺寸"))
+            assertTrue(out.contains("归一化文件：${image.sizeBytes} 字节"))
+            assertTrue(out.contains(sha))
+            assertTrue(out.contains(AttachmentContext.UNTRUSTED_MARKER))
+        }
     }
 
     @Test

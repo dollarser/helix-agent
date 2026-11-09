@@ -199,7 +199,15 @@ internal interface GrokDeviceTransport {
 }
 
 internal class OkHttpGrokDeviceTransport(
-    client: OkHttpClient = OkHttpClient.Builder().dns(BoundedDnsCache()).build(),
+    client: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .dns(
+                okhttp3.Dns {
+                    com.helix.core.policy.network.NativeNetwork
+                        .resolve(it)
+                },
+            ).build(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) : GrokDeviceTransport,
     Closeable {
@@ -341,13 +349,14 @@ internal class GrokLoginController(
     }
 
     fun refresh() {
+        val previous = vault.snapshot(CliSubscriptionProvider.GROK)
         try {
-            vault.save(CliSubscriptionProvider.GROK, transport.refresh(vault.load(CliSubscriptionProvider.GROK)))
+            vault.renew(CliSubscriptionProvider.GROK, previous, transport.refresh(previous.session))
         } catch (error: GrokOAuthEndpointException) {
-            if (error.permanentlyInvalid) vault.logout(CliSubscriptionProvider.GROK)
+            if (error.permanentlyInvalid) vault.logoutIfCurrent(CliSubscriptionProvider.GROK, previous)
             throw error
         } catch (error: IllegalArgumentException) {
-            vault.logout(CliSubscriptionProvider.GROK)
+            vault.logoutIfCurrent(CliSubscriptionProvider.GROK, previous)
             throw error
         }
     }

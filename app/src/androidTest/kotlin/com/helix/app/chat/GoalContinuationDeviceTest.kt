@@ -3,22 +3,27 @@ package com.helix.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalContinuationDriver
+import com.helix.app.application.agent.GoalTurnStart
 import com.helix.app.goal.GoalLifecycleService
-import com.helix.app.recovery.RecoveryCoordinatorApp
-import com.helix.app.runcontrol.RunControlConfig
+import com.helix.app.infrastructure.agent.TurnRecovery
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.RunControlConfig
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.GoalBudgets
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -39,13 +44,97 @@ class GoalContinuationDeviceTest {
         object : Clock {
             override fun now(): Instant = Instant.ofEpochMilli(2_000)
         }
-    private val budgets = GoalBudgets(8, 12, 10_000, 60_000, 10_000, 0)
-    private val limits = TurnBudgets(5, 10, 800, 800, 5_000)
+    private val budgets = GoalBudgets(maxGoalRounds = 256)
+    private val limits = TurnBudgets(maxOutputTokens = 800)
     private val ids = { UUID.randomUUID().toString() }
+
+    @Test fun localBudgetLimitRetainsGoalIdentityAndRevalidatesTheClaim() =
+        fixture { storage ->
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
+            val goal = coordinator.create("Finish work", emptyList(), budgets)
+            val first =
+                requireNotNull(
+                    coordinator.start(
+                        GoalTurnStart(
+                            goal,
+                            GoalWakeReason.USER_OPEN,
+                            TurnStartSpec("session", "limited", "limited-model", "snapshot", "work"),
+                            limits,
+                        ),
+                    ),
+                )
+            val driver = GoalContinuationDriver(storage)
+            val control =
+                RunControlConfig(
+                    mode = AgentMode.GOAL,
+                    chatToolsEnabled = false,
+                    budgets = limits,
+                    goalBudgets = budgets,
+                )
+            driver.started("session", goal, "provider", control, "limited", null, "snapshot")
+            kotlinx.coroutines.runBlocking { first.coordinator.beginModelStream() }
+            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "MODEL_CALL_LIMIT"))
+            assertNull(driver.next("session", "limited"))
+            assertEquals(goal, storage.goalRuns.resolve(first.runId).goalId)
+            assertEquals(budgets, storage.goals.resolve(goal).budgets)
+            assertFalse(driver.hasActivation("session"))
+        }
+
+    @Test fun userSuccessorPreservesGoalPredecessorUntilExplicitStop() =
+        fixture { storage ->
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
+            val goal = coordinator.create("Finish work", emptyList(), budgets)
+            val first =
+                requireNotNull(
+                    coordinator.start(
+                        GoalTurnStart(
+                            goal,
+                            GoalWakeReason.USER_OPEN,
+                            TurnStartSpec("session", "goal-first", "goal-model", "snapshot", "work"),
+                            limits,
+                        ),
+                    ),
+                )
+            val driver = GoalContinuationDriver(storage)
+            val control =
+                RunControlConfig(
+                    mode = AgentMode.GOAL,
+                    chatToolsEnabled = false,
+                    budgets = limits,
+                    goalBudgets = budgets,
+                )
+            driver.started("session", goal, "provider", control, "goal-first", null, "snapshot")
+            kotlinx.coroutines.runBlocking { first.coordinator.beginModelStream() }
+            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+            driver.reserveUserHandoff("session", "goal-first")
+            val user = turn(storage, "user-successor")
+            driver.finishHandoff("session", "goal-first")
+            kotlinx.coroutines.runBlocking { user.beginModelStream() }
+            user.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+            driver.reserveEligibleHandoff("session", "user-successor")
+            assertNull(driver.next("session", "user-successor"))
+            assertTrue(driver.hasActivation("session"))
+            val resumed = requireNotNull(driver.resumeEligible("session"))
+            assertEquals("goal-first", resumed.goalContinuation?.previousTurnId)
+            assertEquals(goal, resumed.goalId?.value)
+            assertEquals("user-successor", driver.handoffOwner("session"))
+            val claim = requireNotNull(resumed.goalContinuation)
+            assertTrue(driver.admits("session", goal, claim, "snapshot"))
+            driver.finishHandoff("session", "goal-first")
+            assertEquals("user-successor", driver.handoffOwner("session"))
+            driver.finishHandoff("session", "user-successor")
+            assertFalse(driver.hasHandoff)
+            assertTrue(driver.hasActivation("session"))
+            driver.reserveEligibleHandoff("session", "user-successor")
+            driver.disarm("session")
+            assertFalse(driver.admits("session", goal, claim, "snapshot"))
+            assertNull(driver.resumeEligible("session"))
+            assertFalse(driver.hasHandoff)
+        }
 
     @Test fun settledRoundContinuesWithoutActivityAndStopInvalidatesQueuedClaim() =
         fixture { storage ->
-            val coordinator = GoalRunCoordinator(storage, clock, ids)
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
             val goal = coordinator.create("Finish work", emptyList(), budgets)
             val first =
                 requireNotNull(
@@ -70,8 +159,8 @@ class GoalContinuationDeviceTest {
             assertNull(driver.next("session", "first"))
             // Re-arm after testing that an unfinished predecessor cannot grant continuation.
             driver.started("session", goal, "provider", control, "first", null, "snapshot")
-            first.coordinator.beginModelStream()
-            first.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { first.coordinator.beginModelStream() }
+            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             val next = requireNotNull(driver.next("session", "first"))
             assertTrue(driver.hasHandoff)
             assertTrue(driver.admits("session", goal, requireNotNull(next.goalContinuation), "snapshot"))
@@ -90,7 +179,7 @@ class GoalContinuationDeviceTest {
             val result =
                 service.execute(
                     call(
-                        "create_goal",
+                        "goal.create",
                         "create",
                         """{"objective":"Finish work","user_request":"please"}""",
                     ),
@@ -101,8 +190,8 @@ class GoalContinuationDeviceTest {
             assertEquals("session", storage.goalControls.find(goal.id)?.sessionId)
             assertTrue(storage.goalRuns.listByGoal(goal.id).isEmpty())
             assertNotNull(storage.goalControls.find(goal.id)?.pendingJson)
-            turn.beginModelStream()
-            turn.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { turn.beginModelStream() }
+            turn.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             service.settle("create")
             assertNull(storage.goalControls.find(goal.id)?.pendingJson)
             assertEquals(2L, storage.goalControls.find(goal.id)?.revision)
@@ -112,20 +201,20 @@ class GoalContinuationDeviceTest {
     @Test fun automaticAndForeignRequestsCannotEditAndStaleRevisionFails() =
         fixture { storage ->
             val service = service(storage)
-            val goal = GoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
+            val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
             service.bind(goal, "session")
             turn(storage, "edit")
             val args = """{"id":"$goal","expected_revision":0,"objective":"Changed","user_request":"please"}"""
             val automatic = service(storage, human = false)
-            assertTrue(automatic.execute(call("update_goal", "edit", args)) is ToolExecutorResult.Failed)
+            assertTrue(automatic.execute(call("goal.update", "edit", args)) is ToolExecutorResult.Failed)
             assertTrue(
-                service.execute(call("update_goal", "edit", args).copy(sessionId = "foreign"))
+                service.execute(call("goal.update", "edit", args).copy(sessionId = "foreign"))
                     is ToolExecutorResult.Failed,
             )
-            assertTrue(service.execute(call("update_goal", "edit", args)) is ToolExecutorResult.Completed)
-            assertTrue(service.execute(call("update_goal", "edit", args)) is ToolExecutorResult.Failed)
+            assertTrue(service.execute(call("goal.update", "edit", args)) is ToolExecutorResult.Completed)
+            assertTrue(service.execute(call("goal.update", "edit", args)) is ToolExecutorResult.Failed)
             assertEquals("Original", storage.goals.resolve(goal).objective)
-            RecoveryCoordinatorApp(storage, clock).recover()
+            TurnRecovery(storage, clock).recover()
             assertNull(storage.goalControls.find(goal)?.pendingJson)
             assertEquals("Original", storage.goals.resolve(goal).objective)
         }
@@ -133,34 +222,34 @@ class GoalContinuationDeviceTest {
     @Test fun editsCommitTogetherOnlyAfterSuccessfulSettlement() =
         fixture { storage ->
             val service = service(storage)
-            val goal = GoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
+            val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
             service.bind(goal, "session")
             val edit = turn(storage, "edit")
             val args = """{"id":"$goal","expected_revision":0,"objective":"Changed",
-            "budgets":{"max_model_calls":20},"user_request":"please"}"""
-            assertTrue(service.execute(call("update_goal", "edit", args)) is ToolExecutorResult.Completed)
-            edit.beginModelStream()
-            edit.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            "budgets":{"max_goal_rounds":20},"user_request":"please"}"""
+            assertTrue(service.execute(call("goal.update", "edit", args)) is ToolExecutorResult.Completed)
+            kotlinx.coroutines.runBlocking { edit.beginModelStream() }
+            edit.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             service.settle("edit")
             assertEquals("Changed", storage.goals.resolve(goal).objective)
             assertEquals(
                 20,
                 storage.goals
                     .resolve(goal)
-                    .budgets.maxModelCalls,
+                    .budgets.maxGoalRounds,
             )
             val cancelled = turn(storage, "cancel")
             assertTrue(
                 service.execute(
                     call(
-                        "update_goal",
+                        "goal.update",
                         "cancel",
                         """{"id":"$goal","expected_revision":2,"objective":"Lost","user_request":"please"}""",
                     ),
                 )
                     is ToolExecutorResult.Completed,
             )
-            cancelled.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            cancelled.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             service.settle("cancel")
             assertEquals("Changed", storage.goals.resolve(goal).objective)
             assertNull(storage.goalControls.find(goal)?.pendingJson)
@@ -168,7 +257,7 @@ class GoalContinuationDeviceTest {
 
     @Test fun systemPauseIsDurableAndDoesNotContinue() =
         fixture { storage ->
-            val coordinator = GoalRunCoordinator(storage, clock, ids)
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
             val goal = coordinator.create("Finish work", emptyList(), budgets)
             val started =
                 requireNotNull(
@@ -197,7 +286,7 @@ class GoalContinuationDeviceTest {
                 "snapshot",
             )
             assertTrue(storage.turns.requestPause("timeout", 2_000))
-            started.coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, "FGS_TIMEOUT"))
+            started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, "FGS_TIMEOUT"))
             assertEquals("PAUSED", storage.goals.resolve(goal).state)
             assertEquals(
                 "SYSTEM_PAUSED(FGS_TIMEOUT)",
@@ -211,16 +300,16 @@ class GoalContinuationDeviceTest {
 
     @Test fun staleBudgetEditAndPendingDeletionAreRejected() =
         fixture { storage ->
-            val coordinator = GoalRunCoordinator(storage, clock, ids)
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
             val goal = coordinator.create("Original", emptyList(), budgets)
             service(storage).bind(goal, "session")
-            assertTrue(coordinator.updateBudgets(goal, budgets.copy(maxModelCalls = 10), 0))
-            assertFalse(coordinator.updateBudgets(goal, budgets.copy(maxModelCalls = 20), 0))
+            assertTrue(coordinator.updateBudgets(goal, budgets.copy(maxGoalRounds = 512), 0))
+            assertFalse(coordinator.updateBudgets(goal, budgets.copy(maxGoalRounds = 1024), 0))
             turn(storage, "edit")
             val result =
                 service(storage).execute(
                     call(
-                        "update_goal",
+                        "goal.update",
                         "edit",
                         """{"id":"$goal","expected_revision":1,"objective":"Changed","user_request":"please"}""",
                     ),
@@ -234,7 +323,7 @@ class GoalContinuationDeviceTest {
 
     @Test fun currentGoalFollowsTheLastUsedGoalRatherThanControlInsertionOrder() =
         fixture { storage ->
-            val coordinator = GoalRunCoordinator(storage, clock, ids)
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
             val first = coordinator.create("Current work", emptyList(), budgets)
             val other = coordinator.create("Other parked work", emptyList(), budgets)
             val service = service(storage)
@@ -252,8 +341,8 @@ class GoalContinuationDeviceTest {
                     ),
                 )
             assertEquals(first, service.current("session")?.id)
-            started.coordinator.beginModelStream()
-            started.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
+            started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals(first, service.current("session")?.id)
         }
 
@@ -265,7 +354,7 @@ class GoalContinuationDeviceTest {
     private fun turn(
         storage: HelixStorage,
         id: String,
-    ) = TurnCoordinator.start(
+    ) = startFixtureTurn(
         storage,
         clock,
         ids,

@@ -169,7 +169,15 @@ internal class ClaudeEligibilityException(
 ) : IllegalStateException("Claude Code subscription eligibility was not verified")
 
 internal class OkHttpClaudeOAuthTransport(
-    client: OkHttpClient = OkHttpClient.Builder().dns(BoundedDnsCache()).build(),
+    client: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .dns(
+                okhttp3.Dns {
+                    com.helix.core.policy.network.NativeNetwork
+                        .resolve(it)
+                },
+            ).build(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ClaudeOAuthTransport,
     Closeable {
@@ -283,10 +291,11 @@ internal class ClaudeLoginController(
     }
 
     fun refresh() {
+        val previous = vault.snapshot(CliSubscriptionProvider.CLAUDE)
         try {
-            vault.save(CliSubscriptionProvider.CLAUDE, transport.refresh(vault.load(CliSubscriptionProvider.CLAUDE)))
+            vault.renew(CliSubscriptionProvider.CLAUDE, previous, transport.refresh(previous.session))
         } catch (error: ClaudeOAuthEndpointException) {
-            if (error.permanentlyInvalid) vault.logout(CliSubscriptionProvider.CLAUDE)
+            if (error.permanentlyInvalid) vault.logoutIfCurrent(CliSubscriptionProvider.CLAUDE, previous)
             throw error
         }
     }

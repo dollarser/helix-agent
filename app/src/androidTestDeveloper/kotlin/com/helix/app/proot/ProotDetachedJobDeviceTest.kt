@@ -39,11 +39,21 @@ class ProotDetachedJobDeviceTest {
         jobs.forEach { client.cancel(it.binding) }
     }
 
-    @Test fun foregroundOwnerContinuesAfterHomeAndReturnsVerifiedOutput() {
+    @Test fun foregroundOwnerContinuesAfterHomeAndReturnsVerifiedOutput() = backgroundJob(false)
+
+    @Test fun foregroundOwnerContinuesAfterScreenOffAndReturnsVerifiedOutput() = backgroundJob(true)
+
+    private fun backgroundJob(screenOff: Boolean) {
         val job = fixture("sleep 2; printf DETACHED_OK")
         assertTrue(job.submit(client).accepted)
         shell("input keyevent KEYCODE_HOME")
-        val record = client.awaitTerminal(job.binding)
+        if (screenOff) shell("input keyevent KEYCODE_SLEEP")
+        val record =
+            try {
+                client.awaitTerminal(job.binding)
+            } finally {
+                if (screenOff) shell("input keyevent KEYCODE_WAKEUP")
+            }
         assertEquals(ProotJobState.SUCCEEDED, record.state)
         val extracted = File(job.directory, "verified")
         assertEquals(record.outputManifestSha256, ZipJobExtractor.extract(job.output, extracted).manifestSha256)
@@ -117,13 +127,29 @@ class ProotDetachedJobDeviceTest {
         assertEquals(record.terminalCommit, client.cancel(job.binding).record!!.terminalCommit)
     }
 
-    @Test fun exhaustedBudgetAndSecondLiveJobAreRefused() {
+    @Test fun independentJobsAreAdmittedUntilPhysicalCapacityAndBudgetLimits() {
         val exhausted = fixture("printf MUST_NOT_RUN")
         assertFalse(exhausted.submit(client, 999).accepted)
+        val live = (1..4).map { fixture("sleep 60") }
+        live.forEach { assertTrue(it.submit(client).accepted) }
+        val overflow = fixture("printf MUST_NOT_RUN")
+        assertEquals("EXECUTION_BUSY", overflow.submit(client).refusal)
+        live.forEach {
+            client.cancel(it.binding)
+            assertEquals(ProotJobState.CANCELLED, client.awaitTerminal(it.binding).state)
+        }
+    }
+
+    @Test fun completedUncollectedJobDoesNotBlockAnotherWhileFirstKeepsRunning() {
         val first = fixture("sleep 60")
         assertTrue(first.submit(client).accepted)
-        val second = fixture("printf MUST_NOT_RUN")
-        assertEquals("EXECUTION_BUSY", second.submit(client).refusal)
+        val second = fixture("printf second")
+        assertTrue(second.submit(client).accepted)
+        assertEquals(ProotJobState.SUCCEEDED, client.awaitTerminal(second.binding).state)
+        assertFalse(requireNotNull(client.query(first.binding).record).state.isTerminal)
+        val third = fixture("printf third")
+        assertTrue(third.submit(client).accepted)
+        assertEquals(ProotJobState.SUCCEEDED, client.awaitTerminal(third.binding).state)
         client.cancel(first.binding)
         assertEquals(ProotJobState.CANCELLED, client.awaitTerminal(first.binding).state)
     }

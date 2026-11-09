@@ -1,7 +1,6 @@
 package com.helix.app.goal
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -11,7 +10,6 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
@@ -22,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 /** Model-owned semantic report. The host validates ownership, never certifies its truth. */
 internal object GoalReportTool {
     const val NAME = "goal.report"
-    const val UPDATE_NAME = "update_goal"
+    const val UPDATE_NAME = "goal.update"
     private val schema =
         Json
             .parseToJsonElement(
@@ -38,17 +36,15 @@ internal object GoalReportTool {
 
     fun register(
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         storage: HelixStorage,
         decorate: (ToolExecutor) -> ToolExecutor = { it },
     ) {
-        registerName(NAME, registry, implementations, storage, decorate)
+        registerName(NAME, registry, storage, decorate)
     }
 
     private fun registerName(
         name: String,
         registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
         storage: HelixStorage,
         decorate: (ToolExecutor) -> ToolExecutor,
     ) {
@@ -68,7 +64,6 @@ internal object GoalReportTool {
                 inputSchema = schema,
                 outputSchema = schema,
                 operationClass = ToolOperationClass.READ_ONLY,
-                baseRisk = RiskLevel.L0,
                 timeout = 5.seconds,
                 maxOutputBytes = 32768,
                 requiredCapabilities = emptySet(),
@@ -76,8 +71,8 @@ internal object GoalReportTool {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        registry.register(descriptor)
-        implementations.register(
+
+        registry.register(
             descriptor,
             decorate(
                 object : ToolExecutor {

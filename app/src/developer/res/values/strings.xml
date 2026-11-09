@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allfiles_advanced_required">切换 Advanced 后才可启用根目录（ADR-0005；Standard 下文件工具仅见 app 私有 scope）。</string>
-    <string name="allfiles_description">说明：Android 的 All files 权限允许 Helix 访问公共存储目录（下载、文档、图片等），但它不覆盖其他应用的私有目录与 Android/data。启用某个根目录后，Agent 也只能访问你在下方明确选择的根目录内，且每次文件操作仍要经过 scope、Policy 与逐次审批。</string>
+    <string name="allfiles_description">允许访问共享存储，不含其他应用私有目录和 Android/data。Agent 只能访问你启用的目录，操作仍受会话权限控制。</string>
     <string name="allfiles_open_settings">去系统设置授权</string>
     <string name="allfiles_roots_title">Helix 根目录</string>
     <string name="allfiles_state_denied">系统状态：未授权</string>
@@ -9,14 +8,7 @@
     <string name="allfiles_state_lost">系统状态：已失效</string>
     <string name="allfiles_state_unavailable">系统状态：此系统/版本不提供（API 低于 30）</string>
     <string name="allfiles_title">All files 访问</string>
-    <string name="settings_proot_verify_success">验证通过（基线一致）</string>
-    <string name="settings_proot_verify_mismatch">需更新：Runtime 基线与已验证锚点不匹配（Runtime APK 已更新？）。请在“修复 Runtime”中更新，再点“重定基线”并重新验证。</string>
-    <string name="settings_proot_verify_failure">验证失败：%1$s</string>
-    <string name="settings_proot_remove_opened">已清除本应用锚点；请在弹出的 Runtime 页面点“删除 Runtime”完成。</string>
-    <string name="settings_proot_remove_unavailable">无法打开 Runtime（%1$s）</string>
-    <string name="settings_proot_verified">已验证</string>
-    <string name="settings_proot_not_installed">未安装</string>
-    <string name="settings_proot_not_verified">未验证</string>
+    <string name="settings_proot_not_verified">需要准备或修复</string>
     <string name="settings_proot_disabled">被禁用/强制停止</string>
     <string name="proot_recovery_running">原作业仍在运行。</string>
     <string name="proot_recovery_succeeded">原作业已完成；结果尚未导入或验证。</string>

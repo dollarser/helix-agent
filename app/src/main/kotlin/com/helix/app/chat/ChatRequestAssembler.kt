@@ -1,15 +1,26 @@
 package com.helix.app.chat
 
-import com.helix.app.agent.ChatContextRequest
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.ContextCompaction
-import com.helix.app.agent.TurnContextAssembler
+import com.helix.app.agent.RecoveryContextPolicy
+import com.helix.app.application.context.PromptContentContributions
+import com.helix.app.application.context.SystemPromptContext
+import com.helix.app.application.context.SystemPromptRequest
+import com.helix.app.application.tools.FileToolArguments
+import com.helix.app.application.tools.ToolPresentationMetadata
+import com.helix.app.infrastructure.chat.AttachmentStagingSupport
+import com.helix.app.infrastructure.chat.ImageReferenceVerifier
+import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
+import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.provider.ProviderService
-import com.helix.app.runcontrol.RunControlConfig
 import com.helix.app.tool.ToolPipeline
+import com.helix.core.agent.ContextCheckpoint
 import com.helix.core.agent.ModePolicy
 import com.helix.core.agent.PromptSnapshot
+import com.helix.core.agent.RunControlConfig
 import com.helix.core.agent.ToolModeProfile
+import com.helix.core.agent.TurnContextAssembler
+import com.helix.core.agent.TurnContextRequest
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
@@ -18,6 +29,8 @@ import com.helix.core.model.ModelToolSchema
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.VisionLimits
 import com.helix.core.storage.HelixStorage
+import com.helix.extensions.plugin.contentContributions
+import com.helix.extensions.plugin.preferredTools
 
 /**
  * The single context-construction system (HX2-03; the doc section 34 ContextEngine entry):
@@ -35,15 +48,17 @@ internal class ChatRequestAssembler(
     private val providerService: ProviderService,
     private val toolPipeline: ToolPipeline,
     private val attachmentStaging: AttachmentStagingSupport,
-    private val visionSessionBinder: (String) -> Unit,
-    /**
-     * P1 (research doc section 8): resolves the session workspace's project-instruction file
-     * (AGENTS.md / CLAUDE.md / HELIX.md) to the bounded, trust-framed block registered as the
-     * PROJECT section of the goal system prompt. Called only for an active goal turn. The
-     * default yields "" so JVM/device services without a workspace reader behave exactly as
-     * before (no project instructions injected).
-     */
-    private val projectInstructionsReader: (String) -> String = { "" },
+    /** Resolves authorized workspace instructions for every request, including non-goal turns. */
+    private val projectInstructionsReader: (com.helix.core.workspace.FileScopePath) -> String = { "" },
+    private val memory: com.helix.app.memory.MemoryService? = null,
+    private val toolVisionConsent: com.helix.app.vision.ToolVisionConsent =
+        com.helix.app.vision
+            .ToolVisionConsent(
+                storage.interactionReceipts,
+                com.helix.core.model
+                    .SystemClock(),
+            ),
+    private val profile: () -> com.helix.core.model.SafetyProfile = { com.helix.core.model.SafetyProfile.STANDARD },
 ) : TurnContextAssembler {
     private val imageVerifier = ImageReferenceVerifier(storage, attachmentStaging)
 
@@ -51,25 +66,27 @@ internal class ChatRequestAssembler(
     // this session's directory/mode plus the Goal sections on an active goal turn. Its
     // [PromptSnapshot] rides every built request so the request's records carry the section
     // list + fingerprint (research doc section 4.4).
-    private val systemPrompt =
-        SystemPromptContext(storage, attachmentStaging.workspaceScopeId, projectInstructionsReader)
+    private val systemPrompt = SystemPromptContext(packagedPromptTemplates)
+    private val systemPromptFacts = StoredSystemPromptFactsProvider(storage, projectInstructionsReader, memory)
 
-    // The local file tools whose visibility decides the `env.files` section (mainline rule: the
-    // working-directory guidance ships only when the file tools are actually exposed).
-    private fun fileToolsAvailable(tools: List<ModelToolSchema>): Boolean =
-        tools.any { it.name.value in FILE_TOOL_NAMES }
+    private fun com.helix.core.storage.entity.SessionWorkspaceEntity.snapshot() =
+        com.helix.core.agent
+            .WorkspaceBindingSnapshot(sessionId, workspaceId, relativePath, revision)
 
     // AgentLoop port (HX2-02): the loop-facing names of the two plain request paths.
     override suspend fun build(
         sessionId: String,
+        turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-    ): ChatContextRequest = buildRequest(sessionId, retryTurnId, control)
+    ): TurnContextRequest = buildRequest(sessionId, turnId, retryTurnId, control)
 
     override suspend fun buildBackfill(
         sessionId: String,
+        turnId: String,
+        retryTurnId: String?,
         control: RunControlConfig,
-    ): ChatContextRequest = buildBackfillRequest(sessionId, control)
+    ): TurnContextRequest = buildBackfillRequest(sessionId, turnId, control, retryTurnId)
 
     /** Read-only repair preflight; the ordinary send path still performs its full admission. */
     suspend fun contextFits(
@@ -79,7 +96,7 @@ internal class ChatRequestAssembler(
     ): Boolean =
         try {
             contextFitsChecked(sessionId, control, prompt)
-        } catch (_: com.helix.app.agent.ContextCapacityException) {
+        } catch (_: com.helix.core.agent.ContextCapacityException) {
             false
         }
 
@@ -90,26 +107,55 @@ internal class ChatRequestAssembler(
     ): Boolean {
         val config = providerService.storedConfig(sessionProviderId(sessionId))
         val model = storage.sessions.resolve(sessionId).modelId ?: config.model
+        val binding = storage.workspaces.binding(sessionId)
+        val directory =
+            binding?.let {
+                com.helix.core.workspace
+                    .FileScopePath(it.workspaceId, it.relativePath)
+            }
+                ?: FileToolArguments.directory(
+                    attachmentStaging.workspaceScopeId,
+                    storage.sessions.resolve(sessionId).directoryRef,
+                )
         val tools = modelTools(sessionId, control)
-        val system = systemPrompt.build(sessionId, control.mode, fileToolsAvailable(tools))
+        val system =
+            SystemPromptRequest(
+                sessionId = sessionId,
+                turnId = null,
+                directory = directory,
+                mode = control.mode,
+                toolNames = tools.map { it.name.value }.toSet(),
+                expert = storage.sessionExperts.forSession(sessionId),
+            ).let { request ->
+                val contents = contentSections(sessionId, null, tools)
+                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
+            }
         val request =
-            ChatContextRequest(
+            TurnContextRequest(
                 model,
-                system.modelMessages() +
-                    persistedHistory(sessionId, null, system) +
-                    ModelMessage(ModelRole.USER, prompt),
+                persistedHistory(sessionId, null, null, system, directory).messages,
                 tools,
                 control.budgets.maxOutputTokens,
                 com.helix.core.model.ReasoningEffort.OFF,
                 system,
+                directory = directory,
+                workspaceBinding = binding?.snapshot(),
             )
-        val window = providerService.contextSettings(config.id, model).window
-        return com.helix.app.agent.ContextCapacity.failure(
-            request.messages.size,
-            request.inputTokens(),
-            minOf(request.maxOutputTokens, window / 4),
-            control.budgets.maxInputTokens,
-            window,
+        val settings = providerService.contextSettings(config.id, model)
+        val bounded =
+            request.copy(
+                messages = request.messages + ModelMessage(ModelRole.USER, prompt),
+                maxOutputTokens = minOf(request.maxOutputTokens, settings.window / 4),
+            )
+        val projected =
+            com.helix.core.agent.ContextCompiler
+                .projectContent(bounded, settings)
+        return com.helix.core.agent.ContextCapacity.failure(
+            projected.messages.size,
+            projected.inputTokens(),
+            projected.maxOutputTokens,
+            com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
+            settings.window,
         ) == null
     }
 
@@ -121,32 +167,66 @@ internal class ChatRequestAssembler(
      */
     suspend fun buildRequest(
         sessionId: String,
+        turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-    ): ChatContextRequest {
-        val tools = modelTools(sessionId, control)
-        val system = systemPrompt.build(sessionId, control.mode, fileToolsAvailable(tools))
-        val history = persistedHistory(sessionId, retryTurnId, system)
-        require(history.lastOrNull()?.role == ModelRole.USER) {
+    ): TurnContextRequest {
+        val binding = storage.workspaces.binding(sessionId)
+        val directory =
+            binding?.let {
+                com.helix.core.workspace
+                    .FileScopePath(it.workspaceId, it.relativePath)
+            }
+                ?: FileToolArguments.directory(
+                    attachmentStaging.workspaceScopeId,
+                    storage.sessions.resolve(sessionId).directoryRef,
+                )
+        val tools =
+            modelTools(
+                sessionId,
+                control,
+                com.helix.app.infrastructure.agent.AutomaticRecoveryPolicy
+                    .isInspection(storage.turns.resolve(turnId)),
+            )
+        val expert =
+            storage.turnRuntimeRecords
+                .find(turnId)
+                ?.let(com.helix.app.infrastructure.agent.TurnRuntimeRecordCodec::decode)
+                ?.expert
+        val system =
+            SystemPromptRequest(
+                sessionId = sessionId,
+                turnId = turnId,
+                directory = directory,
+                mode = control.mode,
+                toolNames = tools.map { it.name.value }.toSet(),
+                expert = expert,
+            ).let { request ->
+                val contents = contentSections(sessionId, turnId, tools)
+                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
+            }
+        val history = persistedHistory(sessionId, turnId, retryTurnId, system, directory)
+        require(history.messages.lastOrNull()?.role == ModelRole.USER) {
             "the request must end with the user message"
         }
-        val config = providerService.storedConfig(sessionProviderId(sessionId))
-        visionSessionBinder(sessionId)
-        return ChatContextRequest(
-            model = storage.sessions.resolve(sessionId).modelId ?: config.model,
-            messages = history,
+        val target = modelTarget(sessionId, turnId)
+        val config = providerService.storedConfig(target.first)
+        return TurnContextRequest(
+            model = target.second ?: config.model,
+            messages = history.messages,
             tools = tools,
             maxOutputTokens = control.budgets.maxOutputTokens,
             reasoning =
-                control.reasoning.takeIf {
-                    it in
-                        providerService.reasoningOptions(
-                            config.id,
-                            storage.sessions.resolve(sessionId).modelId ?: config.model,
-                        )
-                } ?: ReasoningEffort.OFF,
+                providerService.resolveReasoning(
+                    config.id,
+                    target.second ?: config.model,
+                    control.reasoning,
+                ),
             prompt = system,
-        )
+            directory = directory,
+            workspaceBinding = binding?.snapshot(),
+        ).let { bindHistory(it, history) }
+            .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
     }
 
     /**
@@ -157,77 +237,140 @@ internal class ChatRequestAssembler(
      */
     suspend fun buildBackfillRequest(
         sessionId: String,
+        turnId: String,
         control: RunControlConfig,
-    ): ChatContextRequest {
-        val tools = modelTools(sessionId, control)
-        val system = systemPrompt.build(sessionId, control.mode, fileToolsAvailable(tools))
-        val history = persistedHistory(sessionId, null, system)
-        require(history.lastOrNull()?.role == ModelRole.TOOL) {
-            "a back-fill request must end with the tool results"
+        retryTurnId: String? = null,
+    ): TurnContextRequest {
+        val binding = storage.workspaces.binding(sessionId)
+        val directory =
+            binding?.let {
+                com.helix.core.workspace
+                    .FileScopePath(it.workspaceId, it.relativePath)
+            }
+                ?: FileToolArguments.directory(
+                    attachmentStaging.workspaceScopeId,
+                    storage.sessions.resolve(sessionId).directoryRef,
+                )
+        val tools =
+            modelTools(
+                sessionId,
+                control,
+                com.helix.app.infrastructure.agent.AutomaticRecoveryPolicy
+                    .isInspection(storage.turns.resolve(turnId)),
+            )
+        val expert =
+            storage.turnRuntimeRecords
+                .find(turnId)
+                ?.let(com.helix.app.infrastructure.agent.TurnRuntimeRecordCodec::decode)
+                ?.expert
+        val system =
+            SystemPromptRequest(
+                sessionId = sessionId,
+                turnId = turnId,
+                directory = directory,
+                mode = control.mode,
+                toolNames = tools.map { it.name.value }.toSet(),
+                expert = expert,
+            ).let { request ->
+                val contents = contentSections(sessionId, turnId, tools)
+                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
+            }
+        val history = persistedHistory(sessionId, turnId, retryTurnId, system, directory, continuation = true)
+        require(history.messages.lastOrNull()?.role in setOf(ModelRole.TOOL, ModelRole.USER)) {
+            "a continuation must end with settled tool results or a user input"
         }
-        val config = providerService.storedConfig(sessionProviderId(sessionId))
-        visionSessionBinder(sessionId)
-        return ChatContextRequest(
-            model = storage.sessions.resolve(sessionId).modelId ?: config.model,
-            messages = history,
+        val target = modelTarget(sessionId, turnId)
+        val config = providerService.storedConfig(target.first)
+        return TurnContextRequest(
+            model = target.second ?: config.model,
+            messages = history.messages,
             tools = tools,
             maxOutputTokens = control.budgets.maxOutputTokens,
             reasoning =
-                control.reasoning.takeIf {
-                    it in
-                        providerService.reasoningOptions(
-                            config.id,
-                            storage.sessions.resolve(sessionId).modelId ?: config.model,
-                        )
-                } ?: ReasoningEffort.OFF,
+                providerService.resolveReasoning(
+                    config.id,
+                    target.second ?: config.model,
+                    control.reasoning,
+                ),
             prompt = system,
-        )
+            directory = directory,
+            workspaceBinding = binding?.snapshot(),
+        ).let { bindHistory(it, history) }
+            .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
     }
 
     override suspend fun rebuild(
         sessionId: String,
+        turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-        previous: ChatContextRequest,
-    ): ChatContextRequest =
+        previous: TurnContextRequest,
+    ): TurnContextRequest =
         if (previous.messages.lastOrNull()?.role == ModelRole.TOOL) {
-            buildBackfillRequest(sessionId, control)
+            buildBackfillRequest(sessionId, turnId, control, retryTurnId)
         } else {
-            buildRequest(sessionId, retryTurnId, control)
+            buildRequest(sessionId, turnId, retryTurnId, control)
         }
 
-    /** Latest registered contracts admitted by the selected mode. This is exposure only. */
+    /** All content consumes the same actually admitted tool snapshot, never another Registry. */
+    private fun contentSections(
+        sessionId: String,
+        turnId: String?,
+        tools: List<ModelToolSchema>,
+    ) = PromptContentContributions.sections(
+        toolPipeline.skills?.let { toolPipeline.plugins?.contentContributions(it, sessionId, turnId) }.orEmpty(),
+        toolPipeline.mcpDiscovery.catalog(sessionId),
+        toolPipeline.pluginReadiness?.invoke(sessionId, turnId),
+        tools.map { it.name.value }.toSet(),
+    )
+
     private fun modelTools(
         sessionId: String,
         control: RunControlConfig,
+        recoveryOnly: Boolean = false,
     ): List<ModelToolSchema> {
+        val preferred =
+            toolPipeline.plugins?.preferredTools(sessionId).orEmpty() +
+                storage.sessionHistory.referenceToolNames(sessionId)
+        val bindings = toolPipeline.registry.snapshot()
         val latest =
-            toolPipeline.registry.all().groupBy { it.name }.values.map { versions ->
+            bindings.map { it.descriptor }.groupBy { it.name }.values.map { versions ->
                 versions.maxBy { it.version.value }
             }
         val admitted =
             ModePolicy
                 .filterTools(control.mode, latest, control.chatToolsEnabled) {
-                    ToolModeProfile(it.operationClass, it.baseRisk)
+                    ToolModeProfile(it.operationClass)
+                }.filter { !it.name.value.startsWith("memory.") || memory?.enabled == true }
+                .filter { !recoveryOnly || it.operationClass == com.helix.core.model.ToolOperationClass.READ_ONLY }
+                .filter {
+                    it.name.value !in com.helix.app.goal.GoalLifecycleTools.names ||
+                        control.mode != AgentMode.PLAN
                 }
         return toolPipeline.mcpDiscovery
-            .visible(sessionId, admitted)
+            .visible(
+                sessionId,
+                admitted,
+                ModelToolExposureOrder.defaultNames(preferred),
+            )
             // HXA-209 (ADR section 1.1): a disabled tool leaves the model schema through the
             // SAME shared predicate the execution entry refuses with — visible() applies it too,
             // but the schema list is the last gate before truncation and must not drift.
             .filter { toolPipeline.disabledToolFilter?.invoke(sessionId, it) ?: true }
+            .filter { !it.name.value.startsWith("memory.") || memory?.enabled == true }
+            .filter { !recoveryOnly || it.operationClass == com.helix.core.model.ToolOperationClass.READ_ONLY }
             .filter {
                 it.name.value !in com.helix.app.goal.GoalLifecycleTools.names || control.mode != AgentMode.PLAN
-            }.sortedBy {
-                if (it.name.value in com.helix.app.goal.GoalLifecycleTools.names ||
-                    it.name.value == ToolResultReadTool.NAME
-                ) {
-                    0
-                } else {
-                    1
-                }
-            }.take(ModelRequest.MAX_TOOLS)
-            .map(FileToolArguments::modelSchema)
+            }.let {
+                ModelToolExposureOrder.prioritize(
+                    it,
+                    preferred = preferred,
+                )
+            }.map { descriptor ->
+                FileToolArguments.modelSchema(descriptor).copy(
+                    bindingRef = bindings.single { it.descriptor == descriptor }.ref,
+                )
+            }.map(ToolPresentationMetadata::augment)
     }
 
     /**
@@ -242,29 +385,54 @@ internal class ChatRequestAssembler(
      * [VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES] — the strictest provider request-size
      * bound — and an over-budget conversation fails closed with an actionable error.
      */
+    private data class History(
+        val messages: List<ModelMessage>,
+        val messageIds: Set<String>,
+        val messageRefs: List<com.helix.core.model.MessageRefEntry> = emptyList(),
+        val checkpoint: Long? = null,
+        val snapshot: com.helix.core.agent.ContextSourceSnapshot? = null,
+    )
+
+    private fun bindHistory(
+        request: TurnContextRequest,
+        history: History,
+    ): TurnContextRequest =
+        request.copy(
+            sourceMessageIds = history.messageIds,
+            messageRefs = history.messageRefs,
+            checkpoint = history.checkpoint,
+            historySnapshot = history.snapshot,
+        )
+
     private suspend fun persistedHistory(
         sessionId: String,
+        currentTurnId: String?,
         retryTurnId: String?,
         system: PromptSnapshot,
-    ): List<ModelMessage> {
+        directory: com.helix.core.workspace.FileScopePath,
+        continuation: Boolean = false,
+    ): History {
         val snapshot =
             com.helix.app.agent.ContextHistory
                 .load(storage, sessionId)
         val checkpoint = snapshot.checkpoint
         val rows =
-            snapshot.rows.map {
+            snapshot.rows.map { row ->
                 ChatHistoryBuilder.PersistedRow(
-                    turnId = it.turnId,
-                    role = it.role,
-                    kind = it.kind,
-                    content =
-                        com.helix.app.agent.ContextHistory
-                            .read(storage, it),
-                    messageId = it.id,
+                    row.turnId,
+                    row.role,
+                    row.kind,
+                    snapshot.contents.getValue(row.id),
+                    row.id,
                 )
             }
-        val historyRows = ChatHistoryBuilder.rowsForTurn(rows, retryTurnId)
-        val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows)
+        val predecessorId = currentTurnId?.let { storage.turns.resolve(it).recoveryFromTurnId }
+        val historyRows =
+            RecoveryContextPolicy.modelHistoryRows(
+                ChatHistoryBuilder.rowsForTurn(rows, retryTurnId, currentTurnId.takeIf { continuation }),
+                predecessorId,
+            )
+        val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows, directory)
         // USER rows that produce a message: non-blank content (the builder's own rule) — the
         // count must match the history's USER messages exactly, or the pairing would attach an
         // image to the wrong message and we fail closed instead.
@@ -276,29 +444,118 @@ internal class ChatRequestAssembler(
         require(userRows.size == userMessages.size) {
             "history USER rows and USER messages diverge — image binding refused"
         }
-        var userRow = 0
+        val userImages = restoreUserImages(messages, userRows)
+        val target = modelTarget(sessionId, currentTurnId)
+        val config = providerService.storedConfig(target.first)
         val restored =
-            messages.map { message ->
-                if (message.role == ModelRole.USER) {
-                    message.copy(images = imageVerifier.imageReferencesFor(userRows[userRow++].messageId.orEmpty()))
-                } else {
-                    message
-                }
+            ToolVisualFeedback(storage, providerService, toolVisionConsent).restore(
+                sessionId,
+                currentTurnId,
+                config,
+                target.second ?: config.model,
+                userImages,
+                historyRows,
+                imageVerifier::imageReferencesFor,
+            )
+        val selected = selectHistoryMessages(system, sessionId, predecessorId, checkpoint, restored)
+        return History(
+            messages = selected,
+            messageIds = userRows.mapNotNull { it.messageId }.toSet(),
+            messageRefs = toMessageRefs(historyRows),
+            checkpoint = checkpoint?.coveredThrough,
+            snapshot = canonicalSnapshot(snapshot, currentTurnId, predecessorId, directory),
+        )
+    }
+
+    private fun canonicalSnapshot(
+        snapshot: com.helix.app.agent.ContextHistory.Snapshot,
+        currentTurnId: String?,
+        predecessorId: String?,
+        directory: com.helix.core.workspace.FileScopePath,
+    ): com.helix.core.agent.ContextSourceSnapshot? =
+        currentTurnId?.let {
+            com.helix.core.agent.ContextSourceSnapshot(
+                com.helix.app.agent.ContextHistoryMapping.rows(storage, snapshot.rows, directory) {
+                    snapshot.contents.getValue(it.id)
+                },
+                snapshot.checkpoint,
+                it,
+                predecessorId,
+                0,
+            )
+        }
+
+    private suspend fun restoreUserImages(
+        messages: List<ModelMessage>,
+        userRows: List<ChatHistoryBuilder.PersistedRow>,
+    ): List<ModelMessage> {
+        var userRow = 0
+        return messages.map { message ->
+            if (message.role == ModelRole.USER) {
+                message.copy(images = imageVerifier.imageReferencesFor(userRows[userRow++].messageId.orEmpty()))
+            } else {
+                message
             }
-        return system.modelMessages() +
+        }
+    }
+
+    private fun selectHistoryMessages(
+        system: PromptSnapshot,
+        sessionId: String,
+        predecessorId: String?,
+        checkpoint: ContextCheckpoint?,
+        restored: List<ModelMessage>,
+    ): List<ModelMessage> {
+        val recovery = predecessorId?.let { ModelMessage(ModelRole.SYSTEM, RecoverySummaryBuilder.build(storage, it)) }
+        val unresolved =
+            RecoverySummaryBuilder.unresolvedEffectWarning(storage, sessionId, predecessorId)?.let {
+                ModelMessage(ModelRole.SYSTEM, it)
+            }
+        val history =
             if (checkpoint == null) {
-                restored
+                // Control notices may follow tool results in older persisted rounds. Keep the
+                // provider history ending on the actual result, never a SYSTEM notice.
+                restored.filter { it.role == ModelRole.SYSTEM } + restored.filter { it.role != ModelRole.SYSTEM }
             } else {
                 restored.filter { it.role == ModelRole.SYSTEM } + ContextCompaction.summaryMessage(checkpoint) +
                     restored.filter { it.role != ModelRole.SYSTEM }
             }
+        return system.modelMessages() + listOfNotNull(recovery, unresolved) + history
+    }
+
+    private fun toMessageRefs(
+        historyRows: List<ChatHistoryBuilder.PersistedRow>,
+    ): List<com.helix.core.model.MessageRefEntry> =
+        historyRows.mapNotNull { row ->
+            val id = row.messageId ?: return@mapNotNull null
+            val role =
+                when (row.role.uppercase()) {
+                    "USER" -> com.helix.core.model.MessageRefEntry.ROLE_USER
+                    "ASSISTANT" -> com.helix.core.model.MessageRefEntry.ROLE_ASSISTANT
+                    "TOOL" -> com.helix.core.model.MessageRefEntry.ROLE_TOOL
+                    "SYSTEM" -> com.helix.core.model.MessageRefEntry.ROLE_SYSTEM
+                    else -> return@mapNotNull null
+                }
+            com.helix.core.model
+                .MessageRefEntry(id, role)
+        }
+
+    /** Future Session defaults never retarget an already-admitted model/tool loop. */
+    private fun modelTarget(
+        sessionId: String,
+        turnId: String?,
+    ): Pair<String, String?> {
+        val runtime = turnId?.let(storage.turnRuntimeRecords::find)
+        if (runtime != null) {
+            require(storage.turns.resolve(runtime.turnId).sessionId == sessionId)
+            return runtime.providerId to runtime.modelId
+        }
+        val session = storage.sessions.resolve(sessionId)
+        return requireNotNull(session.providerId) to session.modelId
     }
 
     private fun sessionProviderId(sessionId: String): String =
-        requireNotNull(storage.sessions.resolve(sessionId).providerId) { "session has no provider" }
-
-    private companion object {
-        val FILE_TOOL_NAMES =
-            setOf("read", "write", "edit", "files.list", "files.stat", "files.search")
-    }
+        requireNotNull(storage.sessions.resolve(sessionId).providerId) {
+            "session has no provider"
+        }
 }

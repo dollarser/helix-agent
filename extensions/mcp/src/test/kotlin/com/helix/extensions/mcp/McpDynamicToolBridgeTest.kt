@@ -2,12 +2,11 @@ package com.helix.extensions.mcp
 
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.McpServerId
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.policy.DataSensitivity
 import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
@@ -22,6 +21,70 @@ import org.junit.Test
 import java.time.Instant
 
 class McpDynamicToolBridgeTest {
+    @Test fun deliveryFactsReachTheExecutorWithoutClaimingUnknownEffectsAreAbsent() {
+        listOf(false, true).forEach { sent ->
+            val failure = McpCallException(sent, 2, java.io.IOException("private server detail"))
+            val result = executeFailure(failure) as ToolExecutorResult.Failed
+            assertFalse(result.sideEffectFree)
+            assertEquals(sent, result.requiresReview)
+            assertTrue(result.detail.contains("originalCallId=local-call"))
+            assertTrue(result.detail.contains("connectionAttempts=2"))
+            assertFalse(result.detail.contains("private server detail"))
+        }
+    }
+
+    @Test fun deadlineBeforeBusinessSubmissionDoesNotClaimAllBootstrapEffectsAreAbsent() {
+        listOf(false, true).forEach { sent ->
+            val failure = McpCallCancellation(sent, 1, true, kotlinx.coroutines.CancellationException())
+            val result = executeFailure(failure) as ToolExecutorResult.TimedOutWithEffectTruth
+            assertFalse(result.sideEffectFree)
+            assertEquals(sent, result.requiresReview)
+        }
+    }
+
+    private fun executeFailure(failure: Throwable): ToolExecutorResult {
+        val registry = ToolRegistry()
+        bridge(metadata()) { throw failure }.register(registry)
+        val descriptor = registry.all().single()
+        return registry.executor(descriptor.name, descriptor.version).execute(
+            ExecutableToolCall(
+                "local-call",
+                descriptor.name.value,
+                "1",
+                buildJsonObject { put("query", "fixture") },
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.now().plusSeconds(5),
+                NoCancellation,
+            ),
+        )
+    }
+
+    @Test fun loadedConfigurationIsBoundToExactEndpointAndAccountReference() {
+        val bridge = bridge(metadata())
+        val config =
+            McpServerConfig(
+                McpServerId("fixture"),
+                NormalizedEndpoint.parse("https://mcp.example.com/mcp"),
+                enabled = true,
+            )
+        assertTrue(bridge.matchesConfiguration(config))
+        assertFalse(bridge.matchesConfiguration(config.copy(enabled = false)))
+        assertFalse(
+            bridge.matchesConfiguration(
+                config.copy(endpoint = NormalizedEndpoint.parse("https://mcp.example.com/another")),
+            ),
+        )
+        assertFalse(
+            bridge.matchesConfiguration(
+                config.copy(
+                    bearerSecretAlias =
+                        com.helix.core.model
+                            .SecretAlias("account-b"),
+                ),
+            ),
+        )
+    }
+
     @Test
     fun registersNamespacedToolAndNeverTrustsReadOnlyOrIdempotentHints() {
         val bridge = bridge(metadata(hints = mapOf("readOnlyHint" to true, "idempotentHint" to true)))
@@ -39,13 +102,13 @@ class McpDynamicToolBridgeTest {
     @Test
     fun schemaChangeReplacesDynamicContractAndInvalidatesItsHash() {
         val registry = ToolRegistry()
-        val implementations = ToolImplementationRegistry()
+
         val first = bridge(metadata(schemaHash = "a".repeat(64)))
-        first.register(registry, implementations)
+        first.register(registry)
         val firstContract = registry.all().single().contractHash
 
         val second = bridge(metadata(schemaHash = "b".repeat(64)))
-        second.register(registry, implementations)
+        second.register(registry)
 
         assertEquals(1, registry.all().size)
         assertNotEquals(firstContract, registry.all().single().contractHash)
@@ -68,7 +131,7 @@ class McpDynamicToolBridgeTest {
     @Test
     fun resultBlocksFlowThroughTheRegisteredImplementationAsBoundedJson() {
         val registry = ToolRegistry()
-        val implementations = ToolImplementationRegistry()
+
         val bridge =
             bridge(metadata()) {
                 McpToolResult(
@@ -77,11 +140,11 @@ class McpDynamicToolBridgeTest {
                     structuredContent = buildJsonObject { put("count", 1) },
                 )
             }
-        bridge.register(registry, implementations)
+        bridge.register(registry)
         val descriptor = registry.all().single()
 
         val result =
-            implementations.resolve(descriptor.name, descriptor.version).execute(
+            registry.executor(descriptor.name, descriptor.version).execute(
                 ExecutableToolCall(
                     toolCallId = "call-1",
                     toolName = descriptor.name.value,
@@ -127,6 +190,42 @@ class McpDynamicToolBridgeTest {
             McpServerId("fixture"),
             first.egress.target.let { (it as com.helix.core.policy.EgressTarget.Mcp).id },
         )
+    }
+
+    @Test
+    fun hostResourceDescriptorsUseMcpIdentityAndNeverDispatchAsRemoteTools() {
+        val registry = ToolRegistry()
+        var resourceName: String? = null
+        McpDynamicToolBridge(
+            config = McpServerConfig.disabled("fixture", "https://mcp.example.com/mcp").copy(enabled = true),
+            identity = McpServerIdentity("fixture", "1", "2025-03-26"),
+            metadata = emptyList(),
+            caller = McpToolCaller { _, _ -> error("resources must not call a remote tool") },
+            resourceCaller =
+                McpToolCaller { _, name ->
+                    resourceName = name
+                    McpToolResult(false, emptyList(), buildJsonObject { put("text", "remote text") })
+                },
+        ).register(registry)
+        assertEquals(3, registry.all().size)
+        val descriptor = registry.all().single { it.name.value.endsWith(".read_mcp_resource") }
+        assertEquals("fixture", (descriptor.origin as ToolOrigin.McpOrigin).serverId)
+        val result =
+            registry.executor(descriptor.name, descriptor.version).execute(
+                ExecutableToolCall(
+                    "resource-call",
+                    descriptor.name.value,
+                    "1",
+                    buildJsonObject { put("uri", "memo://one") },
+                    ExecutionTargetType.LOCAL_ANDROID,
+                    Instant.now().plusSeconds(5),
+                    NoCancellation,
+                ),
+            )
+        assertTrue(result is ToolExecutorResult.Completed)
+        assertEquals("read_mcp_resource", resourceName)
+        registry.replaceMcpServer("fixture", emptyList())
+        assertTrue(registry.all().isEmpty())
     }
 
     private fun bridge(

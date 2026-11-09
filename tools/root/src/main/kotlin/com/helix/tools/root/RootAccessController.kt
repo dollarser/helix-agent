@@ -35,6 +35,8 @@ internal interface RootAccessDriver {
     /** A read-only libsu observation. This must never construct a shell or show a grant prompt. */
     fun cachedGrant(): Boolean?
 
+    fun authorizedShellAvailable(): Boolean = cachedGrant() == true
+
     fun requestRoot(onResult: (RootRequestOutcome) -> Unit)
 
     fun bindRootService(
@@ -52,12 +54,17 @@ internal interface RootAccessDriver {
  * The only path that may construct a root shell is [requestRoot], which is called by an explicit
  * user action. Profile changes and status reads are observational and never request capability.
  */
+@Suppress("TooManyFunctions") // one controller owns the authorization and service lifecycle
 class RootAccessController internal constructor(
     private val driver: RootAccessDriver,
 ) {
+    /** Last libsu observation of the app grant; not proof of a live privileged connection. */
+    val cachedAppGrant: Boolean? get() = driver.cachedGrant()
+
     private var grant = RootGrantState.UNAVAILABLE
     private var service = RootServiceState.DISCONNECTED
     private var serviceProcessId: Int? = null
+    private var connectAfterAuthorization = true
 
     @Synchronized
     fun status(): RootAccessStatus {
@@ -82,9 +89,10 @@ class RootAccessController internal constructor(
 
     /**
      * A Root manager can revoke future grants without killing an already-open libsu shell or
-     * RootService. There is no manager-neutral passive revocation signal, so retaining either
-     * across an app background transition would leave stale authority usable. Fail closed when
-     * an established grant leaves the foreground; an in-flight manager prompt remains intact.
+     * RootService. There is no manager-neutral passive revocation signal. Detach this diagnostic
+     * consumer when an established grant leaves the foreground; an in-flight manager prompt
+     * remains intact. The host's shared shell is retained for other consumers, and cached grant
+     * observations do not prove that the manager still permits a fresh grant.
      */
     @Synchronized
     fun onAppBackgrounded(): RootAccessStatus {
@@ -93,7 +101,7 @@ class RootAccessController internal constructor(
     }
 
     @Synchronized
-    fun requestRoot(): RootRequestStatus =
+    fun requestRoot(connect: Boolean = true): RootRequestStatus =
         when (grant) {
             RootGrantState.REQUESTING -> {
                 RootRequestStatus.ALREADY_REQUESTING
@@ -107,6 +115,7 @@ class RootAccessController internal constructor(
             RootGrantState.DENIED,
             RootGrantState.LOST,
             -> {
+                connectAfterAuthorization = connect
                 grant = RootGrantState.REQUESTING
                 service = RootServiceState.DISCONNECTED
                 serviceProcessId = null
@@ -114,6 +123,30 @@ class RootAccessController internal constructor(
                 RootRequestStatus.STARTED
             }
         }
+
+    @Synchronized
+    fun connectAuthorized(): RootRequestStatus {
+        status()
+        return when {
+            service == RootServiceState.CONNECTED -> {
+                RootRequestStatus.ALREADY_GRANTED
+            }
+
+            service == RootServiceState.CONNECTING || grant == RootGrantState.REQUESTING -> {
+                RootRequestStatus.ALREADY_REQUESTING
+            }
+
+            else -> {
+                check(
+                    driver.cachedGrant() != false && driver.authorizedShellAvailable(),
+                ) { "ROOT_AUTHORIZATION_REQUIRED" }
+                grant = RootGrantState.GRANTED
+                service = RootServiceState.CONNECTING
+                driver.bindRootService(::rootServiceConnected, ::markLost)
+                RootRequestStatus.STARTED
+            }
+        }
+    }
 
     @Synchronized
     fun disconnect() {
@@ -140,8 +173,10 @@ class RootAccessController internal constructor(
 
             RootRequestOutcome.GRANTED -> {
                 grant = RootGrantState.GRANTED
-                service = RootServiceState.CONNECTING
-                driver.bindRootService(::rootServiceConnected, ::markLost)
+                if (connectAfterAuthorization) {
+                    service = RootServiceState.CONNECTING
+                    driver.bindRootService(::rootServiceConnected, ::markLost)
+                }
             }
         }
     }

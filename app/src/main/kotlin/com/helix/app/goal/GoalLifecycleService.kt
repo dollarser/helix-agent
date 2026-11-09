@@ -1,6 +1,9 @@
 package com.helix.app.goal
 
-import com.helix.app.chat.GoalRunCoordinator
+import com.helix.app.application.agent.GoalRoundAllowance
+import com.helix.app.application.agent.GoalRunCoordinator
+import com.helix.app.infrastructure.agent.RoomGoalEditSettlement
+import com.helix.app.infrastructure.agent.RoomGoalOwnership
 import com.helix.core.agent.GoalEvent
 import com.helix.core.agent.GoalReducer
 import com.helix.core.model.Clock
@@ -40,7 +43,7 @@ internal class GoalLifecycleService(
                 require(turn.sessionId == call.sessionId && turn.endedAt == null) { "No owned live turn" }
                 output =
                     when (call.toolName) {
-                        "get_goal" -> {
+                        "goal.get" -> {
                             (
                                 storage.goalTurnBindings.byTurn(turn.id)?.let { binding ->
                                     storage.goals.resolve(storage.goalRuns.resolve(binding.runId).goalId)
@@ -49,11 +52,11 @@ internal class GoalLifecycleService(
                                 ?: buildJsonObject { put("goal", JsonNull) }
                         }
 
-                        "create_goal" -> {
+                        "goal.create" -> {
                             create(call)
                         }
 
-                        "update_goal" -> {
+                        "goal.update" -> {
                             update(call)
                         }
 
@@ -71,34 +74,9 @@ internal class GoalLifecycleService(
     fun bind(
         goalId: String,
         sessionId: String,
-    ) {
-        // Reject a stale/deleted Goal through the caller's normal domain-error path,
-        // before a control-row insert can fail with an uncaught Room foreign-key error.
-        storage.goals.resolve(goalId)
-        val existing = storage.goalControls.find(goalId)
-        if (existing == null) {
-            require(storage.goalTurnBindings.sessionForGoal(goalId).let { it == null || it == sessionId })
-            storage.goalControls.insert(GoalControlEntity(goalId, sessionId, 0, null, null))
-        } else {
-            require(existing.sessionId == sessionId) { "Goal belongs to another session" }
-        }
-    }
+    ) = RoomGoalOwnership(storage).bind(goalId, sessionId)
 
-    fun current(sessionId: String): StoredGoal? {
-        val owned = storage.goalControls.bySession(sessionId).map { storage.goals.resolve(it.goalId) }
-        val unfinished = owned.filter { it.state !in TERMINAL }
-        val ids = unfinished.map { it.id }.toSet()
-        val latest =
-            storage.turns.listBySession(sessionId).asReversed().firstNotNullOfOrNull { turn ->
-                storage.goalTurnBindings.byTurn(turn.id)?.let { binding ->
-                    storage.goalRuns
-                        .resolve(binding.runId)
-                        .goalId
-                        .takeIf { it in ids }
-                }
-            }
-        return unfinished.firstOrNull { it.id == latest } ?: unfinished.firstOrNull() ?: owned.firstOrNull()
-    }
+    fun current(sessionId: String): StoredGoal? = RoomGoalOwnership(storage).current(sessionId)
 
     private fun create(call: ExecutableToolCall): JsonObject {
         val defaults = requireUser(call)
@@ -162,7 +140,7 @@ internal class GoalLifecycleService(
                     .getValue("expected_revision")
                     .jsonPrimitive.long,
         ) {
-            "Goal changed; read get_goal again"
+            "Goal changed; read goal.get again"
         }
         require(control.pendingJson == null) { "A change is already pending settlement" }
         val goal = storage.goals.resolve(id)
@@ -193,42 +171,9 @@ internal class GoalLifecycleService(
 
     /** Called after durable turn settlement, under the host's admission gate. */
     fun settle(turnId: String) {
-        storage.withTransaction {
-            val turn = storage.turns.resolve(turnId)
-            storage.goalControls.pendingForTurn(turnId).forEach { control ->
-                val goal = storage.goals.resolve(control.goalId)
-                val eligible =
-                    turn.state == "COMPLETED" && turn.pauseRequestedAt == null &&
-                        goal.state !in TERMINAL && !storage.goalTurnBindings.hasUnsettledCalls(goal.id)
-                val applied = eligible && applyEdit(goal, control)
-                check(storage.goalControls.settle(control.goalId, control.revision) == 1)
-                audit(goal.id, if (applied) "goal.edit_applied" else "goal.edit_discarded")
-                if (!applied) staged(control.sessionId, turnId, goal.id, false)
-            }
+        RoomGoalEditSettlement(storage, clock, ids).settle(turnId).forEach {
+            staged(it.sessionId, turnId, it.goalId, false)
         }
-    }
-
-    private fun applyEdit(
-        goal: StoredGoal,
-        control: GoalControlEntity,
-    ): Boolean {
-        val pending = Json.parseToJsonElement(requireNotNull(control.pendingJson)).jsonObject
-        if ("budgets" in pending) {
-            val next =
-                GoalReducer.reduce(
-                    goal.toRuntimeGoal(),
-                    GoalEvent.BudgetsUpdated(budgets(pending["budgets"]?.jsonObject, goal.budgets)),
-                )
-            if (next.ignored) return false
-            storage.goals.updateGoal(next.state.toStoredGoal())
-        }
-        pending["objective"]?.jsonPrimitive?.content?.let { storage.goals.updateObjective(goal.id, it) }
-        if (pending["status"]?.jsonPrimitive?.content == "active" && goal.state == "BLOCKED") {
-            com.helix.app.chat
-                .GoalBlockerResolution(storage, clock, ids)
-                .resolve(goal.id, control.sessionId, contextFits = false)
-        }
-        return true
     }
 
     private fun requireUser(call: ExecutableToolCall): GoalBudgets {
@@ -263,17 +208,17 @@ internal class GoalLifecycleService(
                             ?.outcome
                             ?.let { kotlinx.serialization.json.JsonPrimitive(it) } ?: JsonNull,
                     )
-                    put("rounds_started", goal.runCount)
+                    put(
+                        "rounds_started",
+                        GoalRoundAllowance(storage)
+                            .used(goal.id),
+                    )
                     put("model_calls", goal.modelCalls)
                     put("tool_calls", goal.toolCalls)
                     put("tokens", goal.totalTokens)
                     put("runtime_millis", goal.runTimeMillis)
-                    put("max_model_calls", goal.budgets.maxModelCalls)
-                    put("max_tool_calls", goal.budgets.maxToolCalls)
-                    put("max_tokens", goal.budgets.maxTotalTokens)
-                    put("max_runtime_millis", goal.budgets.maxDurationMillis)
-                    put("max_round_millis", goal.budgets.maxWakeDurationMillis)
-                    put("max_retries", goal.budgets.maxRetries)
+                    put("max_goal_rounds", goal.budgets.maxGoalRounds)
+                    put("blocker_code", if (goal.finishReason == "BLOCKED(round-limit)") "round-limit" else null)
                 },
             )
         }
@@ -297,14 +242,7 @@ internal class GoalLifecycleService(
         previous: GoalBudgets,
     ): GoalBudgets =
         previous.copy(
-            maxModelCalls = args?.get("max_model_calls")?.jsonPrimitive?.int ?: previous.maxModelCalls,
-            maxToolCalls = args?.get("max_tool_calls")?.jsonPrimitive?.int ?: previous.maxToolCalls,
-            maxTotalTokens = args?.get("max_tokens")?.jsonPrimitive?.long ?: previous.maxTotalTokens,
-            maxDurationMillis = args?.get("max_runtime_millis")?.jsonPrimitive?.long ?: previous.maxDurationMillis,
-            maxWakeDurationMillis =
-                args?.get("max_round_millis")?.jsonPrimitive?.long
-                    ?: previous.maxWakeDurationMillis,
-            maxRetries = args?.get("max_retries")?.jsonPrimitive?.int ?: previous.maxRetries,
+            maxGoalRounds = args?.get("max_goal_rounds")?.jsonPrimitive?.int ?: previous.maxGoalRounds,
         )
 
     private companion object {

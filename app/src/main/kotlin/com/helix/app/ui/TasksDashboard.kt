@@ -3,9 +3,10 @@ package com.helix.app.ui
 import androidx.annotation.StringRes
 import com.helix.app.R
 import com.helix.app.chat.BackgroundTaskUi
-import com.helix.app.chat.GoalSummaryUi
 import com.helix.app.chat.PlanRowUi
 import com.helix.core.model.TurnState
+import com.helix.feature.conversation.presentation.GoalSummaryUi
+import com.helix.feature.conversation.R as ConversationR
 
 /**
  * Display-state projection for the cross-session Tasks dashboard (HXA-202).
@@ -83,7 +84,7 @@ internal sealed interface TasksRow {
 
                     // Approval waits on the user; a process-death interruption hides unknown
                     // side effects until reviewed — both are "needs you", not "running".
-                    task.state == TurnState.WAITING_APPROVAL ||
+                    task.awaitingApproval || task.state == TurnState.NEEDS_REVIEW ||
                         task.state == TurnState.INTERRUPTED -> {
                         TasksBucket.NEEDS_YOU
                     }
@@ -108,11 +109,11 @@ internal sealed interface TasksRow {
                         }
                     }
 
-                    task.state == TurnState.INTERRUPTED -> {
-                        R.string.tasks_state_needs_review
+                    task.state in setOf(TurnState.NEEDS_REVIEW, TurnState.INTERRUPTED) -> {
+                        ConversationR.string.tasks_state_needs_review
                     }
 
-                    task.state == TurnState.WAITING_APPROVAL -> {
+                    task.awaitingApproval -> {
                         R.string.tasks_state_awaiting_approval
                     }
 
@@ -161,7 +162,7 @@ internal sealed interface TasksRow {
                         TasksBucket.CANCELLING
                     }
 
-                    activeTurn?.state == TurnState.WAITING_APPROVAL -> {
+                    activeTurn?.awaitingApproval == true -> {
                         TasksBucket.NEEDS_YOU
                     }
 
@@ -185,12 +186,12 @@ internal sealed interface TasksRow {
                         }
                     }
 
-                    activeTurn?.state == TurnState.WAITING_APPROVAL -> {
+                    activeTurn?.awaitingApproval == true -> {
                         R.string.tasks_state_awaiting_approval
                     }
 
                     goal.status.state !in TERMINAL_GOAL_STATES && goal.hasUnresolvedCalls -> {
-                        R.string.tasks_state_needs_review
+                        ConversationR.string.tasks_state_needs_review
                     }
 
                     else -> {
@@ -243,8 +244,8 @@ internal fun taskStateLabel(state: TurnState): Int =
         TurnState.COMPLETED -> R.string.goal_state_completed
         TurnState.FAILED -> R.string.goal_state_failed
         TurnState.CANCELLED -> R.string.goal_state_cancelled
+        TurnState.NEEDS_REVIEW -> ConversationR.string.tasks_state_needs_review
         TurnState.INTERRUPTED -> R.string.goal_pause_interrupted
-        TurnState.WAITING_APPROVAL -> R.string.goal_state_input
         TurnState.CANCELLING -> R.string.tasks_state_cancelling
         else -> R.string.goal_state_running
     }

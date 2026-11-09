@@ -2,15 +2,17 @@ package com.helix.app.chat
 
 import com.helix.app.R
 import com.helix.app.agent.ChatHistoryBuilder
-import com.helix.app.agent.LocalToolCallBatch
-import com.helix.app.agent.SettledCall
-import com.helix.app.agent.TurnMessageDraft
+import com.helix.app.application.tools.ToolFailureContent
+import com.helix.core.agent.LocalToolCallBatch
+import com.helix.core.agent.SettledCall
 import com.helix.core.agent.TestRunResult
+import com.helix.core.agent.TurnMessageDraft
 import com.helix.core.model.ModelRole
-import com.helix.tools.framework.ToolDispatchOutcome
+import com.helix.core.model.ToolDispatchOutcome
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.helix.feature.conversation.R as ConversationR
 
 /** Encodes ordered tool messages; never dispatches or settles a call. */
 internal class ChatToolMessageEncoder(
@@ -71,26 +73,80 @@ internal class ChatToolMessageEncoder(
 
             is ToolDispatchOutcome.ExecutionFailed -> {
                 status = o.code.name
-                summary = o.detail
+                summary = failureSummary(settled, o, readerEnabled)
             }
 
             ToolDispatchOutcome.Cancelled -> {
                 status = "CANCELLED"
-                summary = str(R.string.tool_summary_cancelled_before_start)
+                summary = str(ConversationR.string.tool_summary_cancelled_before_start)
             }
         }
+        val visual = (settled.outcome as? ToolDispatchOutcome.Succeeded)?.result?.visualArtifact
         val body =
             buildJsonObject {
                 put("id", settled.callId)
                 put("tool", settled.toolName)
                 put("status", status)
                 put("summary", summary)
+                deliveryFacts(this, settled)
+                visual?.let { image ->
+                    put(
+                        "visualArtifact",
+                        buildJsonObject {
+                            put("artifactId", image.artifactId)
+                            put("sha256", image.sha256)
+                            put("mediaType", image.mediaType)
+                            put("sizeBytes", image.sizeBytes)
+                            put("width", image.width)
+                            put("height", image.height)
+                        },
+                    )
+                }
             }
         return TurnMessageDraft(
             role = ModelRole.TOOL,
             kind = ChatHistoryBuilder.KIND_TOOL_RESULT,
             content = body.toString(),
+            visualArtifact = visual,
         )
+    }
+
+    private fun failureSummary(
+        settled: SettledCall,
+        failure: ToolDispatchOutcome.ExecutionFailed,
+        readerEnabled: Boolean,
+    ) = ToolModelResult.project(
+        settled.toolName,
+        ToolFailureContent.encode(failure),
+        settled.resultReference.takeIf { readerEnabled },
+    )
+
+    private fun deliveryFacts(
+        builder: kotlinx.serialization.json.JsonObjectBuilder,
+        settled: SettledCall,
+    ) = with(builder) {
+        settled.resultReference?.let {
+            put("callRef", it)
+            if (settled.toolName in setOf("bash", "code.linux.run", "skills.run", "code.linux.job.start")) {
+                put("logRef", it)
+                put("logReadTool", "code.linux.job.read_log")
+            }
+        }
+        when (val outcome = settled.outcome) {
+            is ToolDispatchOutcome.ExecutionFailed -> {
+                put("sideEffectFree", outcome.sideEffectFree)
+                put("requiresReview", outcome.requiresReview)
+            }
+
+            is ToolDispatchOutcome.Succeeded -> {
+                put("executorPayloadTruncated", outcome.result.truncated)
+                put("executorOutputHash", outcome.result.outputHash.hex)
+            }
+
+            else -> {
+                Unit
+            }
+        }
     }
 
     /**
@@ -111,4 +167,4 @@ internal class ChatToolMessageEncoder(
 }
 
 // The exec tools whose output may carry a test/build summary (research doc section 44).
-private val EXEC_TOOLS = setOf("bash", "code.linux.run")
+private val EXEC_TOOLS = setOf("bash", "code.linux.run", "skills.run")

@@ -17,7 +17,6 @@ import com.helix.app.provider.ProviderDraft
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SafetyProfile
-import com.helix.provider.api.CleartextAuthorization
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotEquals
 import org.junit.Assume.assumeTrue
@@ -58,7 +57,7 @@ class CapabilityReadinessDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         deleteEditableProviders(compose.container())
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
         compose.onNodeWithTag("capability-readiness-action-add-model").assertIsDisplayed()
         // The manual surfaces stay reachable regardless of model configuration.
@@ -74,7 +73,7 @@ class CapabilityReadinessDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         createConfiguredProvider(compose.container())
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
         compose.onNodeWithTag("capability-readiness-action-add-model").assertDoesNotExist()
         compose.onNodeWithTag("capability-readiness-item-model-state").assertIsDisplayed()
@@ -88,7 +87,7 @@ class CapabilityReadinessDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         deleteEditableProviders(compose.container())
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
         compose.onNodeWithTag("capability-readiness-item-model").assertIsDisplayed()
         compose.onNodeWithTag("capability-readiness-refresh").performClick()
@@ -104,7 +103,7 @@ class CapabilityReadinessDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         deleteEditableProviders(compose.container())
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
         compose.onNodeWithTag("capability-readiness-action-add-model").assertIsDisplayed()
         rebuildReadiness()
@@ -120,48 +119,38 @@ class CapabilityReadinessDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         val container = compose.container()
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
-        // Under STANDARD the LINUX goal is hidden in every flavor.
-        compose.onNodeWithTag("capability-readiness-goal-linux").assertDoesNotExist()
         if (ProotToolModule.AVAILABLE) {
-            // Developer: the gate is flavor AND profile — ADVANCED exposes the LINUX goal.
-            container.profileStore.switchTo(SafetyProfile.ADVANCED)
-            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                compose
-                    .onAllNodesWithTag("capability-readiness-goal-linux")
-                    .fetchSemanticsNodes()
-                    .isNotEmpty()
-            }
             compose.onNodeWithTag("capability-readiness-goal-linux").assertIsDisplayed()
-            container.profileStore.switchTo(SafetyProfile.STANDARD)
+        } else {
+            compose.onNodeWithTag("capability-readiness-goal-linux").assertDoesNotExist()
         }
-        // Consumer (ADR-0005): the build runs STANDARD only, so switchTo(ADVANCED) is a hard
-        // refusal and the LINUX goal can never be exposed — it stays absent here.
     }
 
-    /** The repair entry is cancelable: opening it (Unavailable without the companion APK) leaves
-     *  the view consistent and recoverable — no crash, no blind auto-continue. Developer only. */
+    /** The readiness repair action routes to the Runtime authority instead of duplicating repair
+     *  controls on the readiness projection. Returning leaves the projection recoverable. */
     @Test
-    fun cancelledOrUnavailableRepairKeepsViewRecoverable() {
+    fun runtimeRepairRoutesToRuntimeAuthorityAndReturns() {
         assumeTrue(ProotToolModule.AVAILABLE)
         assumeTrue(recoveryPhase() != "setup")
         compose.resetDeterministicUiState()
-        compose.container().profileStore.switchTo(SafetyProfile.ADVANCED)
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         compose.onNodeWithTag("capability-readiness-goal-linux").performClick()
         waitItems("capability-readiness-item-runtime")
         if (compose
-                .onAllNodesWithTag("capability-readiness-action-repair-runtime")
+                .onAllNodesWithTag("capability-readiness-action-manage-runtime")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         ) {
-            compose.onNodeWithTag("capability-readiness-action-repair-runtime").performClick()
+            compose.onNodeWithTag("capability-readiness-action-manage-runtime").performClick()
+            compose.onNodeWithTag("screen-setup-runtime").assertIsDisplayed()
+            compose.onNodeWithTag("settings-proot-manage").assertIsDisplayed()
+            compose.onNodeWithTag("navigate-back").performClick()
             compose.waitForIdle()
         }
         waitItems("capability-readiness-item-runtime")
         compose.onNodeWithTag("capability-readiness-item-runtime").assertIsDisplayed()
-        compose.container().profileStore.switchTo(SafetyProfile.STANDARD)
     }
 
     /** The real two-phase recovery: a process death, then a NEW PID renders the readiness view
@@ -198,7 +187,7 @@ class CapabilityReadinessDeviceTest {
 
     private fun assertReadinessRendersPassive() {
         compose.resetDeterministicUiState()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
         compose.onNodeWithTag("capability-readiness-item-model").assertIsDisplayed()
     }
@@ -218,7 +207,7 @@ class CapabilityReadinessDeviceTest {
     private fun rebuildReadiness() {
         compose.runOnUiThread { compose.activity.recreate() }
         compose.waitForIdle()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
     }
 
@@ -227,7 +216,7 @@ class CapabilityReadinessDeviceTest {
         Thread.sleep(1_500)
         compose.activity.intent?.let { compose.activity.startActivity(it) }
         compose.waitForIdle()
-        compose.navigateTo("readiness")
+        compose.navigateTo("setup/readiness")
         waitItems("capability-readiness-item-model")
     }
 
@@ -243,11 +232,8 @@ class CapabilityReadinessDeviceTest {
                     "hxa205-fixture-model",
                     "{}",
                     false,
-                    CleartextAuthorization("127.0.0.1", 18443),
-                    emptyList(),
                 ),
                 "sk-hxa205-fixture-key",
-                cleartextConfirmed = true,
             )
         }
     }

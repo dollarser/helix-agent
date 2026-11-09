@@ -4,11 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.agent.GoalTimeBudget
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalTurnStart
+import com.helix.app.application.agent.StartedGoalTurn
+import com.helix.app.infrastructure.agent.TurnRecovery
 import com.helix.app.recovery.GoalUsageReservations
-import com.helix.app.recovery.RecoveryCoordinatorApp
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.TurnBudgets
@@ -39,8 +43,8 @@ class GoalUsageReservationsDeviceTest {
             f.storage.goals.updateGoal(original.copy(state = "PAUSED"))
             assertFalse(query.forSession("session").single().canDelete)
             f.storage.goals.updateGoal(original)
-            f.started.coordinator.beginModelStream()
-            f.started.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { f.started.coordinator.beginModelStream() }
+            f.started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             val paused = query.forSession("session").single()
             assertTrue(paused.canContinue)
             assertTrue(paused.canEditBudgets)
@@ -54,7 +58,7 @@ class GoalUsageReservationsDeviceTest {
                 f.coordinator().create(
                     "New goal",
                     listOf("Checked"),
-                    GoalBudgets(2, 4, 1_000, 60_000, 10_000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             val draft = query.forSession("session").single { it.id == ready }
             assertTrue(draft.canContinue)
@@ -69,8 +73,8 @@ class GoalUsageReservationsDeviceTest {
             val journal = GoalUsageReservations(f.storage)
             assertTrue(journal.reserve(f.model("first", 600)))
             assertFalse(journal.reserve(f.model("first", 600)))
-            assertFalse(journal.reserve(f.model("second", 500)))
-            assertTrue(journal.reserve(f.model("second", 400)))
+            assertTrue(journal.reserve(f.model("second", 500)))
+            assertFalse(journal.reserve(f.model("second", 400)))
             assertEquals(
                 0L,
                 f.storage.goals
@@ -87,16 +91,16 @@ class GoalUsageReservationsDeviceTest {
             val goal = f.storage.goals.resolve(f.goalId)
             assertEquals(2, goal.modelCalls)
             assertEquals(300L, goal.totalTokens)
-            assertEquals("BLOCKED", goal.state)
+            assertEquals("RUNNING", goal.state)
             assertEquals(
-                "BUDGET_EXHAUSTED(maxModelCalls)",
+                null,
                 f.storage.goalRuns
                     .resolve(f.started.runId)
                     .outcome,
             )
             assertFalse(journal.settle("second", 999, 0, 2_003))
             assertEquals(goal, f.storage.goals.resolve(f.goalId))
-            assertFalse(journal.reserve(f.model("third", 1)))
+            assertTrue(journal.reserve(f.model("third", 1)))
         }
 
     @Test
@@ -111,7 +115,7 @@ class GoalUsageReservationsDeviceTest {
                 object : Clock {
                     override fun now(): Instant = Instant.ofEpochMilli(1)
                 }
-            RecoveryCoordinatorApp(f.storage, backwards).recover()
+            TurnRecovery(f.storage, backwards).recover()
             val goal = f.storage.goals.resolve(f.goalId)
             assertEquals(1, goal.modelCalls)
             assertEquals(1, goal.toolCalls)
@@ -130,7 +134,7 @@ class GoalUsageReservationsDeviceTest {
                     .pendingForRun(f.started.runId)
                     .isEmpty(),
             )
-            RecoveryCoordinatorApp(
+            TurnRecovery(
                 f.storage,
                 object : Clock {
                     override fun now(): Instant = Instant.ofEpochMilli(999_999_999)
@@ -139,24 +143,27 @@ class GoalUsageReservationsDeviceTest {
             assertEquals(goal, f.storage.goals.resolve(f.goalId))
             f.started = requireNotNull(f.coordinator().start(f.request("second")))
             val recovered = GoalUsageReservations(f.storage)
-            assertFalse(recovered.reserve(f.model("too-large", 401)))
+            assertTrue(recovered.reserve(f.model("too-large", 401)))
             assertTrue(recovered.reserve(f.model("last", 400)))
             f.reopen()
-            val report = RecoveryCoordinatorApp(f.storage, backwards).recover()
+            val report = TurnRecovery(f.storage, backwards).recover()
             assertTrue(report.closedRuns.contains(f.started.runId))
             assertEquals(
-                1_000L,
+                1_401L,
                 f.storage.goals
                     .resolve(f.goalId)
                     .totalTokens,
             )
             assertEquals(
-                2,
+                3,
                 f.storage.goals
                     .resolve(f.goalId)
                     .modelCalls,
             )
-            assertNull(f.coordinator().start(f.request("third")))
+            val settled = f.storage.goals.resolve(f.goalId)
+            TurnRecovery(f.storage, backwards).recover()
+            assertEquals(settled, f.storage.goals.resolve(f.goalId))
+            assertNotNull(f.coordinator().start(f.request("third")))
         }
 
     @Test
@@ -177,7 +184,7 @@ class GoalUsageReservationsDeviceTest {
                     .resolve(f.goalId)
                     .totalTokens,
             )
-            f.started.coordinator.terminalize(ModelStreamTerminal(TurnState.CANCELLED, null))
+            f.started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             assertEquals(
                 "CANCELLED",
                 f.storage.goals
@@ -208,19 +215,19 @@ class GoalUsageReservationsDeviceTest {
             }
             assertTrue(journal.reserve(f.reservation("first", GoalUsageReservations.Kind.TIME, millis = 5_000)))
             assertTrue(journal.reserve(f.reservation("second", GoalUsageReservations.Kind.TIME, millis = 5_000)))
-            assertFalse(journal.reserve(f.reservation("full", GoalUsageReservations.Kind.TIME, millis = 1)))
+            assertTrue(journal.reserve(f.reservation("full", GoalUsageReservations.Kind.TIME, millis = 1)))
             assertTrue(journal.settle("first", 0, 100, 2_100))
-            assertFalse(journal.reserve(f.reservation("too-large", GoalUsageReservations.Kind.TIME, millis = 5_000)))
+            assertTrue(journal.reserve(f.reservation("too-large", GoalUsageReservations.Kind.TIME, millis = 5_000)))
             assertTrue(journal.reserve(f.reservation("remaining", GoalUsageReservations.Kind.TIME, millis = 4_900)))
-            RecoveryCoordinatorApp(f.storage, f.clock).recover()
+            TurnRecovery(f.storage, f.clock).recover()
             assertEquals(
-                10_000L,
+                15_001L,
                 f.storage.goals
                     .resolve(f.goalId)
                     .runTimeMillis,
             )
             assertEquals(
-                "BUDGET_EXHAUSTED(maxWakeDurationMillis)",
+                "INTERRUPTED",
                 f.storage.goalRuns
                     .resolve(f.started.runId)
                     .outcome,
@@ -244,9 +251,9 @@ class GoalUsageReservationsDeviceTest {
                     }
                 start.countDown()
                 val admitted = futures.count { it.get(10, java.util.concurrent.TimeUnit.SECONDS) }
-                assertEquals(1, admitted)
+                assertEquals(3, admitted)
                 assertEquals(
-                    1,
+                    3,
                     f.storage.goalUsageReservations
                         .pendingForRun(f.started.runId)
                         .size,
@@ -263,10 +270,10 @@ class GoalUsageReservationsDeviceTest {
             var elapsed = 0L
             val timer = GoalTimeBudget(f.storage, f.clock, f.started.runId) { elapsed }
             assertTrue(timer.start())
-            assertEquals(10_000L, timer.remainingExecutionMillis())
+            assertEquals(Long.MAX_VALUE, timer.remainingExecutionMillis())
             elapsed = 1_000
             assertTrue(timer.pulse())
-            assertEquals(9_000L, timer.remainingExecutionMillis())
+            assertEquals(Long.MAX_VALUE - 1_000, timer.remainingExecutionMillis())
             assertEquals(
                 1_000L,
                 f.storage.goals
@@ -319,7 +326,9 @@ class GoalUsageReservationsDeviceTest {
                     .resolve(f.started.runId)
                     .wakeDurationMillis,
             )
-            f.started.coordinator.terminalize(ModelStreamTerminal(TurnState.FAILED, "GOAL_TIME_WINDOW_EXPIRED"))
+            f.started.coordinator.settleFixtureTerminal(
+                ModelStreamTerminal(TurnState.FAILED, "GOAL_TIME_WINDOW_EXPIRED"),
+            )
             assertEquals(
                 "INTERRUPTED",
                 f.storage.goalRuns
@@ -347,7 +356,7 @@ class GoalUsageReservationsDeviceTest {
                 object : Clock {
                     override fun now(): Instant = Instant.ofEpochMilli(999_999_999)
                 }
-            RecoveryCoordinatorApp(f.storage, later).recover()
+            TurnRecovery(f.storage, later).recover()
             assertEquals(
                 6_200L,
                 f.storage.goals
@@ -355,7 +364,7 @@ class GoalUsageReservationsDeviceTest {
                     .runTimeMillis,
             )
             val recovered = f.storage.goals.resolve(f.goalId)
-            RecoveryCoordinatorApp(f.storage, later).recover()
+            TurnRecovery(f.storage, later).recover()
             assertEquals(recovered, f.storage.goals.resolve(f.goalId))
         }
 
@@ -377,34 +386,19 @@ class GoalUsageReservationsDeviceTest {
                 coordinator().create(
                     "Check output",
                     listOf("Verified output exists"),
-                    GoalBudgets(2, 4, 1_000, 60_000, 10_000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
-            val stored = storage.goals.resolve(goalId)
-            storage.goals.updateGoal(
-                stored.copy(
-                    criteria =
-                        stored.criteria.map {
-                            it.copy(
-                                binding =
-                                    com.helix.core.model.CriterionVerificationBinding(
-                                        com.helix.core.model.CriterionVerificationMethod.LOCAL_TOOL_SUCCESS,
-                                        "read",
-                                    ),
-                            )
-                        },
-                ),
-            )
             started = requireNotNull(coordinator().start(request("first")))
         }
 
-        fun coordinator() = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+        fun coordinator() = FixtureGoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
 
         fun request(turnId: String) =
             GoalTurnStart(
                 goalId,
                 GoalWakeReason.USER_OPEN,
                 TurnStartSpec("session", turnId, "model-$turnId", "snapshot", "run"),
-                TurnBudgets(5, 10, 800, 800, 5_000),
+                TurnBudgets(maxOutputTokens = 800),
             )
 
         fun reservation(

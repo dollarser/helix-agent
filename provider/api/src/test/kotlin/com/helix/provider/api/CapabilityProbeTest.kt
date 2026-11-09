@@ -14,6 +14,43 @@ import org.junit.Test
 
 class CapabilityProbeTest {
     @Test
+    fun truncatedToolProbeReportsCountsWithoutLeakingGeneratedContent() =
+        runBlocking {
+            val outcome =
+                CapabilityProbe().probe(
+                    FakeProvider(
+                        toolEvents =
+                            listOf(
+                                ModelEvent.ReasoningDelta("secret"),
+                                ModelEvent.TextDelta("private"),
+                                ModelEvent.Completed("length"),
+                            ),
+                    ),
+                ) as ProbeOutcome.Failed
+            assertEquals(4, outcome.phase)
+            assertEquals(ModelErrorCode.PROTOCOL, outcome.code)
+            assertEquals(false, outcome.retryable)
+            assertEquals(
+                "tool fixture output limit: limit=256 reasoningChars=6 textChars=7 " +
+                    "started=0 finished=0 outputTokens=null",
+                outcome.detail,
+            )
+        }
+
+    @Test
+    fun textOnlyRuntimeProvesToolsWithoutClaimingVision() =
+        runBlocking {
+            val outcome =
+                CapabilityProbe().probe(
+                    FakeProvider(visionEvents = listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))),
+                    includeVision = false,
+                ) as ProbeOutcome.Ok
+            assertTrue(outcome.capabilities.toolCalls)
+            assertEquals(false, outcome.capabilities.vision)
+            assertEquals(CapabilitySource.PROBED, outcome.capabilities.source)
+        }
+
+    @Test
     fun runawayProbeCancelsUpstreamAtTheEventBound() =
         runBlocking {
             val delegate = FakeProvider()

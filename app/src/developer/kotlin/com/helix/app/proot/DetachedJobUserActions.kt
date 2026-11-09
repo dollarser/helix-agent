@@ -1,13 +1,14 @@
 package com.helix.app.proot
 
 import android.os.SystemClock
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -17,13 +18,21 @@ import java.util.UUID
 
 /**
  * Explicit USER recovery, not a model ToolCall. Only fixed original-call arguments reach the
- * shared host implementations; model entry points continue through the Dispatcher.
+ * shared host registry; model entry points continue through the Dispatcher.
  */
 internal class DetachedJobUserActions(
     private val storage: HelixStorage,
     private val ownership: ExecutionOwnership,
     private val executors: Map<BackgroundJobAction, ToolExecutor>,
+    private val observations: com.helix.tools.framework.JobObservationService,
 ) {
+    fun isLaunchWaiting(job: BackgroundJobUi): Boolean {
+        val call = storage.toolCalls.byTurnAndCallId(job.turnId, job.callId) ?: return false
+        val mode = (Json.parseToJsonElement(call.argsJson) as? JsonObject)?.get("waitMode") as? JsonPrimitive
+        return call.name == DetachedJobTools.START && call.state == "RUNNING" && mode?.content == "AUTO" &&
+            observations.isOriginalLaunchWaiting(job.sessionId, job.callId)
+    }
+
     fun perform(
         job: BackgroundJobUi,
         action: BackgroundJobAction,
@@ -36,14 +45,50 @@ internal class DetachedJobUserActions(
         audit(id, job, action, "REQUESTED")
         val result =
             try {
-                val call = call(id, job, action, cancelled)
-                outcome(action, ownership.guard(executors.getValue(action)).execute(call))
+                execute(id, job, action, cancelled)
             } catch (_: Exception) {
                 BackgroundJobActionOutcome.FAILED
             }
         audit("$id-result", job, action, result.name)
         return result
     }
+
+    private fun execute(
+        id: String,
+        job: BackgroundJobUi,
+        action: BackgroundJobAction,
+        cancelled: () -> Boolean,
+    ): BackgroundJobActionOutcome =
+        when (action) {
+            BackgroundJobAction.BACKGROUND -> {
+                if (isLaunchWaiting(job) && observations.stopWaiting(job.sessionId, job.callId)) {
+                    BackgroundJobActionOutcome.WAIT_STOPPED
+                } else {
+                    BackgroundJobActionOutcome.NOT_WAITING
+                }
+            }
+
+            BackgroundJobAction.STOP_WAITING -> {
+                if (observations.stopWaitingForJob(job.sessionId, job.callId)) {
+                    BackgroundJobActionOutcome.WAIT_STOPPED
+                } else {
+                    BackgroundJobActionOutcome.NOT_WAITING
+                }
+            }
+
+            BackgroundJobAction.QUERY -> {
+                val call = call(id, job, action, cancelled)
+                try {
+                    outcome(action, observations.statusForUser(call).get(16, java.util.concurrent.TimeUnit.SECONDS))
+                } finally {
+                    observations.stopWaiting(job.sessionId, call.toolCallId)
+                }
+            }
+
+            else -> {
+                outcome(action, ownership.guard(executors.getValue(action)).execute(call(id, job, action, cancelled)))
+            }
+        }
 
     private fun call(
         id: String,
@@ -54,9 +99,21 @@ internal class DetachedJobUserActions(
         val deadline = SystemClock.elapsedRealtime() + ACTION_LIMIT_MS
         val name =
             when (action) {
-                BackgroundJobAction.QUERY -> DetachedJobTools.STATUS
-                BackgroundJobAction.CANCEL -> DetachedJobTools.CANCEL
-                BackgroundJobAction.COLLECT -> DetachedJobTools.COLLECT
+                BackgroundJobAction.QUERY -> {
+                    DetachedJobTools.STATUS
+                }
+
+                BackgroundJobAction.STOP_WAITING, BackgroundJobAction.BACKGROUND -> {
+                    error("Stop-wait is a local observer command")
+                }
+
+                BackgroundJobAction.CANCEL -> {
+                    DetachedJobTools.CANCEL
+                }
+
+                BackgroundJobAction.COLLECT -> {
+                    DetachedJobTools.COLLECT
+                }
             }
         return ExecutableToolCall(
             "user-job-$id",
@@ -88,6 +145,18 @@ internal class DetachedJobUserActions(
                 else -> BackgroundJobActionOutcome.FAILED
             }
         }
+        return when ((output["reason"] as? JsonPrimitive)?.content) {
+            "OBSERVATION_BUSY" -> BackgroundJobActionOutcome.BUSY
+            "SOURCE_UNAVAILABLE", "WAIT_EXPIRED" -> BackgroundJobActionOutcome.FAILED
+            "REVIEW_REQUIRED" -> BackgroundJobActionOutcome.REVIEW_REQUIRED
+            else -> executionOutcome(action, output)
+        }
+    }
+
+    private fun executionOutcome(
+        action: BackgroundJobAction,
+        output: JsonObject,
+    ): BackgroundJobActionOutcome {
         val state = (output["state"] as? JsonPrimitive)?.content
         return when {
             action == BackgroundJobAction.COLLECT &&

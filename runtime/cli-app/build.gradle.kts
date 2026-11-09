@@ -2,12 +2,35 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+// Owner-approved public installed-app identity; Developer runtime only. See provider ADR 002.
+val upstreamAntigravityClientId = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
+val upstreamAntigravityClientSecret = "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"
+val configuredAntigravityId = providers.environmentVariable("HELIX_ANTIGRAVITY_CLIENT_ID")
+val configuredAntigravitySecret = providers.environmentVariable("HELIX_ANTIGRAVITY_CLIENT_SECRET")
+require(configuredAntigravityId.isPresent == configuredAntigravitySecret.isPresent) {
+    "Configure both Antigravity OAuth client parameters or neither"
+}
+val antigravityClientId = configuredAntigravityId.orElse(upstreamAntigravityClientId)
+val antigravityClientSecret = configuredAntigravitySecret.orElse(upstreamAntigravityClientSecret)
+require(antigravityClientId.get().isEmpty() == antigravityClientSecret.get().isEmpty()) {
+    "Configure both Antigravity OAuth client parameters or neither"
+}
+
+fun oauthLiteral(value: String): String {
+    require(value.length <= 512 && value.all { (it.isLetterOrDigit() && it.code < 128) || it in "._-" }) {
+        "Invalid Antigravity OAuth build configuration"
+    }
+    return "\"$value\""
+}
+
 android {
     namespace = "com.helix.runtime.cli.app"
     compileSdk = 37
 
     defaultConfig {
         minSdk = 29
+        buildConfigField("String", "ANTIGRAVITY_CLIENT_ID", oauthLiteral(antigravityClientId.get()))
+        buildConfigField("String", "ANTIGRAVITY_CLIENT_SECRET", oauthLiteral(antigravityClientSecret.get()))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -40,6 +63,7 @@ android {
 dependencies {
     implementation(project(":runtime:cli-client"))
     implementation(project(":core:model"))
+    implementation(project(":core:policy"))
     implementation(project(":provider:api"))
     implementation(project(":provider:openai-responses"))
     implementation(project(":provider:anthropic"))

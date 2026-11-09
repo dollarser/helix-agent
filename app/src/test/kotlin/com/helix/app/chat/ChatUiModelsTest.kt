@@ -1,6 +1,8 @@
 package com.helix.app.chat
 
 import com.helix.core.model.TurnState
+import com.helix.feature.conversation.presentation.ChatScreenState
+import com.helix.feature.conversation.presentation.TurnUi
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,8 +12,7 @@ class ChatUiModelsTest {
         assertFalse(screen(TurnState.INTERRUPTED).isSending)
     }
 
-    @Test fun pendingApprovalAndCancellationStillBelongToALiveSend() {
-        assertTrue(screen(TurnState.WAITING_APPROVAL).isSending)
+    @Test fun toolExecutionAndCancellationStillBelongToALiveSend() {
         assertTrue(screen(TurnState.CANCELLING).isSending)
         assertTrue(screen(TurnState.RUNNING_TOOL).isSending)
     }
@@ -26,7 +27,7 @@ class ChatUiModelsTest {
         ChatScreenState(
             sessions = emptyList(),
             openSessionId = "session",
-            badge = null,
+            selectedModel = null,
             messages = emptyList(),
             toolTimeline = emptyList(),
             activeTurn = TurnUi("turn", state, null, null, false),

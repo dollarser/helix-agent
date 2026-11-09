@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,13 +38,14 @@ import com.helix.core.policy.GrantState
 import com.helix.feature.files.allfiles.AllFilesRootCatalog
 import com.helix.feature.files.allfiles.AllFilesRootsStore
 import com.helix.feature.files.allfiles.AllFilesSystemProbe
+import com.helix.ui.shared.indicatedVerticalScroll
 import java.io.File
 import java.nio.file.Path
 
 /**
  * The all-files capability module (HXA-045, ADR-0005): the DEVELOPER flavor's side of the
  * per-variant [AllFilesModule] seam (same FQN as the consumer no-op, exactly like
- * [com.helix.app.profile.AdvancedProfileAvailability]).
+ * [com.helix.app.profile.ChannelCapabilities]).
  *
  * Holds the live system probe, the persisted Helix-roots registry, and the consent screen.
  * `:feature:files-allfiles` is a `developerImplementation`, so every reference to its types lives
@@ -190,7 +190,7 @@ internal object AllFilesModule {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .indicatedVerticalScroll(rememberScrollState())
                     .padding(16.dp)
                     .testTag("screen-permissions-allfiles"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -227,14 +227,6 @@ internal object AllFilesModule {
                 ) {
                     Text(stringResource(R.string.allfiles_open_settings))
                 }
-            }
-            if (profile != SafetyProfile.ADVANCED) {
-                Text(
-                    stringResource(R.string.allfiles_advanced_required),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("allfiles-advanced-required"),
-                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.allfiles_roots_title), style = MaterialTheme.typography.titleMedium)

@@ -10,12 +10,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 class JobLogSpoolTest {
     @get:Rule val temporary = TemporaryFolder()
     private val workers = mutableListOf<Runnable>()
+
+    @Test fun clearingAnOldSpoolPreservesLinkedFilesOutsideIt() {
+        val root = temporary.newFolder("logs")
+        val workspace = temporary.newFolder("workspace")
+        val saved = File(workspace, "saved.txt").apply { writeText("keep") }
+        Files.createSymbolicLink(File(root, "link").toPath(), workspace.toPath())
+        JobLogSpool(root, Executor { workers.add(it) })
+        assertEquals("keep", saved.readText())
+        assertTrue(root.isDirectory)
+        assertTrue(root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun aLongLivedSpoolDoesNotStarveTheOtherThreeJobs() {
+        val logs = JobLogSpool(temporary.newFolder()) { Long.MAX_VALUE }
+        val sinks = (1..4).map { requireNotNull(logs.open("parallel_$it")) }
+        try {
+            sinks.forEachIndexed { index, sink -> sink.offer(1, byteArrayOf((index + 65).toByte()), 1) }
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while ((1..4).any { logs.read("parallel_$it", null)!!.bytes.isEmpty() }) {
+                assertTrue("all four live spools must drain", System.nanoTime() < deadline)
+                Thread.yield()
+            }
+            assertTrue(sinks.none { it.ended })
+            (1..4).forEach { assertFalse(logs.read("parallel_$it", null)!!.truncated) }
+        } finally {
+            sinks.forEach { it.finish() }
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (sinks.any { !it.ended }) {
+                assertTrue(System.nanoTime() < deadline)
+                Thread.yield()
+            }
+        }
+    }
 
     private fun spool(space: Long = Long.MAX_VALUE) =
         JobLogSpool(

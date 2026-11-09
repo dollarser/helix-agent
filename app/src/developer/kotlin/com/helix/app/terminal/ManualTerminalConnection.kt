@@ -34,9 +34,15 @@ internal class ManualTerminalConnection(
             client.connect()
             val reply = client.request(key, Wire.ATTACH) { it.writeStrongBinder(death) }
             token = reply.connection
-            _isWriter = (reply.outcome == "OK" && token != null)
+            val writer = terminalAttachmentIsWriter(reply)
+            _isWriter = writer
             return this
         } catch (failure: Exception) {
+            try {
+                if (token != null) client.request(key, Wire.DETACH) { it.writeString(token) }
+            } catch (cleanup: Exception) {
+                failure.addSuppressed(cleanup)
+            }
             client.close()
             throw failure
         }
@@ -95,4 +101,13 @@ internal class ManualTerminalConnection(
                 }
             }
         }
+}
+
+/** A transport failure is not a valid observer connection. */
+internal fun terminalAttachmentIsWriter(reply: com.helix.runtime.proot.ipc.PtySessionReply): Boolean {
+    val record = checkNotNull(reply.record) { reply.outcome }
+    check(reply.outcome in setOf("OK", "WRITER_BUSY")) { reply.outcome }
+    check(record.phase != com.helix.runtime.proot.core.PtySessionRecord.Phase.UNKNOWN && record.stopProof == null)
+    check(reply.connection != null) { "Missing terminal connection" }
+    return reply.outcome == "OK"
 }

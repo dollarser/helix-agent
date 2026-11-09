@@ -8,10 +8,11 @@ import androidx.compose.ui.test.performClick
 import com.helix.app.MainActivity
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.CleartextAuthorization
+import com.helix.feature.conversation.presentation.SessionModelSelectionResult
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -43,11 +44,8 @@ class SessionModelDeviceTest {
                             "fixture-model-a",
                             "{}",
                             false,
-                            CleartextAuthorization("127.0.0.1", server.port),
-                            emptyList(),
                         ),
                         null,
-                        cleartextConfirmed = true,
                     )
                 val alternate =
                     service.create(
@@ -59,25 +57,26 @@ class SessionModelDeviceTest {
                             "fixture-model-a",
                             "{}",
                             false,
-                            CleartextAuthorization("127.0.0.1", server.port),
-                            emptyList(),
                         ),
                         null,
-                        cleartextConfirmed = true,
                     )
                 var session: String? = null
                 try {
                     check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
                     check(service.runConnectionTest(alternate) is ProbeOutcome.Ok)
-                    chat.newSessionDraft()
+                    service.saveSelectedModels(provider, listOf("fixture-model-a", "fixture-model-b"))
+                    service.saveSelectedModels(alternate, listOf("fixture-model-a", "fixture-model-c"))
+                    compose.onNodeWithTag("chat-new-session").performClick()
                     compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
-                    chat.selectSessionModel(provider, "fixture-model-b")
+                    val selected =
+                        chat.requestSessionModelSelection(chat.screen.value.openSessionId, provider, "fixture-model-b")
+                    assertEquals(SessionModelSelectionResult.APPLIED, selected.await())
                     compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                        chat.screen.value.badge
+                        chat.screen.value.selectedModel
                             ?.model == "fixture-model-b"
                     }
                     assertTrue(storage.sessions.list().none { it.id == chat.screen.value.openSessionId })
-                    chat.send("First model choice")
+                    chat.sendTestMessage("First model choice")
                     compose.waitUntil(20_000) {
                         chat.screen.value.activeTurn
                             ?.state
@@ -95,25 +94,43 @@ class SessionModelDeviceTest {
                     chat.setReasoning(ReasoningEffort.MEDIUM)
                     compose.onNodeWithTag("chat-model-menu").performClick()
                     compose.onNodeWithTag("chat-model-$alternate-fixture-model-c").performClick()
+                    compose.runOnIdle {
+                        assertEquals(
+                            "fixture-model-b",
+                            chat.screen.value.selectedModel
+                                ?.model,
+                        )
+                    }
+                    compose.onNodeWithTag("chat-model-picker-save").performClick()
                     compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                        chat.screen.value.badge
+                        chat.screen.value.selectedModel
                             ?.model == "fixture-model-c"
                     }
+                    compose.onNodeWithTag("chat-model-picker-save").assertDoesNotExist()
                     assertEquals(ReasoningEffort.OFF, chat.runControl.value.reasoning)
                     assertEquals(alternate, storage.sessions.resolve(id).providerId)
                     assertEquals(history, storage.messages.listBySession(id))
                     chat.closeSession()
                     chat.openSession(id)
                     compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                        chat.screen.value.badge
+                        chat.screen.value.selectedModel
                             ?.model == "fixture-model-c"
                     }
                     compose.onNodeWithTag("chat-model-menu").assertIsDisplayed()
                     server.holdChatStreams.set(true)
-                    chat.send("Hold selected model")
+                    chat.sendTestMessage("Hold selected model")
                     compose.waitUntil(20_000) { server.heldStreams.get() == 1 }
                     compose.onNodeWithTag("chat-model-menu").assertIsNotEnabled()
-                    chat.selectSessionModel(provider, "fixture-model-a")
+                    val busy = chat.requestSessionModelSelection(id, provider, "fixture-model-a").await()
+                    assertEquals(SessionModelSelectionResult.BUSY, busy)
+                    val stale =
+                        chat
+                            .requestSessionModelSelection(
+                                "another-session",
+                                provider,
+                                "fixture-model-a",
+                            ).await()
+                    assertEquals(SessionModelSelectionResult.SESSION_CHANGED, stale)
                     compose.waitForIdle()
                     assertEquals("fixture-model-c", storage.sessions.resolve(id).modelId)
                     assertTrue(

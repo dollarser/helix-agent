@@ -32,14 +32,16 @@ enum class CliModelProvider(
 ) {
     CODEX("codex"),
     CLAUDE("claude"),
-    GROK("grok"),
+    ANTIGRAVITY("antigravity"),
     COPILOT("copilot"),
+    GROK("grok"),
 }
 
 data class CliModelEnvelope(
     val provider: CliModelProvider,
     val request: ModelRequest,
     val images: List<CliImageSnapshot> = emptyList(),
+    val replayOwner: String? = null,
 )
 
 object CliModelRequestCodec {
@@ -50,28 +52,26 @@ object CliModelRequestCodec {
         request: ModelRequest,
         provider: CliModelProvider = CliModelProvider.CODEX,
         images: List<CliImageSnapshot> = emptyList(),
+        replayOwner: String? = null,
     ): ByteArray {
+        replayOwner?.let {
+            require(provider == CliModelProvider.ANTIGRAVITY)
+            CliReplayMaintenance.requireOwner(it)
+        }
         val references = request.messages.flatMap { it.images }.toSet()
         require(images.map { it.reference }.toSet() == references && images.size == references.size) {
             "image snapshots must exactly match message references"
         }
-        require(images.isEmpty() || provider == CliModelProvider.CODEX)
-        require(images.sumOf { it.base64.length.toLong() } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES)
-        val version =
-            if (images.isNotEmpty()) {
-                3
-            } else if (provider == CliModelProvider.CODEX) {
-                1
-            } else {
-                2
-            }
+        require(images.isEmpty() || provider in setOf(CliModelProvider.CODEX, CliModelProvider.ANTIGRAVITY))
+        val wireImages = transportImages(images)
+        require(wireImages.sumOf { it.base64.length.toLong() } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES)
         val bytes =
             buildJsonObject {
-                put("version", version)
-                if (version == 3) put("images", encodeImages(images))
-                if (provider != CliModelProvider.CODEX) put("providerId", provider.wireId)
+                replayOwner?.let { put("replayOwner", it) }
+                put("images", encodeImages(wireImages))
+                put("providerId", provider.wireId)
                 put("model", request.model)
-                put("messages", buildJsonArray { request.messages.forEach { add(encodeMessage(it, version == 3)) } })
+                put("messages", buildJsonArray { request.messages.forEach { add(encodeMessage(it)) } })
                 put("tools", buildJsonArray { request.tools.forEach { add(encodeTool(it)) } })
                 request.temperature?.let { put("temperature", it) }
                 request.maxOutputTokens?.let { put("maxOutputTokens", it) }
@@ -87,36 +87,14 @@ object CliModelRequestCodec {
     fun decodeEnvelope(bytes: ByteArray): CliModelEnvelope {
         require(bytes.isNotEmpty())
         val root = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
-        val version = root.getValue("version").jsonPrimitive.long
-        require(version in 1L..3L)
-        root.strictObject(
-            when (version) {
-                1L -> {
-                    REQUEST_KEYS
-                }
-
-                2L -> {
-                    REQUEST_KEYS + "providerId"
-                }
-
-                else -> {
-                    REQUEST_KEYS +
-                        "images"
-                }
-            },
-        )
-        val provider =
-            if (version != 2L) {
-                CliModelProvider.CODEX
-            } else {
-                val id = root.getValue("providerId").jsonPrimitive
-                require(id.isString)
-                CliModelProvider.entries.single { it.wireId == id.content }
-            }
+        root.strictObject(REQUEST_KEYS + setOf("images", "providerId", "replayOwner"))
+        val id = root.getValue("providerId").jsonPrimitive
+        require(id.isString)
+        val provider = CliModelProvider.entries.single { it.wireId == id.content }
         val request =
             ModelRequest(
                 model = root.getValue("model").jsonPrimitive.content,
-                messages = root.getValue("messages").jsonArray.map { decodeMessage(it, version == 3L) },
+                messages = root.getValue("messages").jsonArray.map(::decodeMessage),
                 tools = root.getValue("tools").jsonArray.map(::decodeTool),
                 temperature = root["temperature"]?.jsonPrimitive?.double,
                 maxOutputTokens = root["maxOutputTokens"]?.jsonPrimitive?.long,
@@ -124,35 +102,40 @@ object CliModelRequestCodec {
                 stopSequences = root.getValue("stopSequences").jsonArray.map { it.jsonPrimitive.content },
                 reasoning = ReasoningEffort.valueOf(root.getValue("reasoning").jsonPrimitive.content),
             )
-        val images = if (version == 3L) decodeImages(root.getValue("images").jsonArray) else emptyList()
+        val images = decodeImages(root.getValue("images").jsonArray)
         val references = request.messages.flatMap { it.images }.toSet()
         require(images.map { it.reference }.toSet() == references && images.size == references.size)
+        require(images.isEmpty() || provider in setOf(CliModelProvider.CODEX, CliModelProvider.ANTIGRAVITY))
         require(images.sumOf { it.base64.length.toLong() } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES)
-        return CliModelEnvelope(provider, request, images)
+        val replayOwner =
+            if ("replayOwner" in root) {
+                require(provider == CliModelProvider.ANTIGRAVITY)
+                root.getValue("replayOwner").jsonPrimitive.also { require(it.isString) }.content.also {
+                    CliReplayMaintenance.requireOwner(it)
+                }
+            } else {
+                null
+            }
+        return CliModelEnvelope(provider, request, images, replayOwner)
     }
 
-    private fun encodeMessage(
-        message: ModelMessage,
-        withImages: Boolean,
-    ): JsonObject =
+    private fun encodeMessage(message: ModelMessage): JsonObject =
         buildJsonObject {
             put("role", message.role.name)
-            if (withImages) {
-                put(
-                    "images",
-                    buildJsonArray {
-                        message.images.forEach { image ->
-                            add(
-                                buildJsonObject {
-                                    put("ref", image.ref.value)
-                                    put("mediaType", image.mediaType)
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-            put("text", message.text)
+            put(
+                "images",
+                buildJsonArray {
+                    message.images.forEach { image ->
+                        add(
+                            buildJsonObject {
+                                put("ref", image.ref.value)
+                                put("mediaType", image.mediaType)
+                            },
+                        )
+                    }
+                },
+            )
+            put("text", message.modelText)
             message.toolCallId?.let { put("toolCallId", it.value) }
             message.toolName?.let { put("toolName", it.value) }
             put(
@@ -171,24 +154,17 @@ object CliModelRequestCodec {
             )
         }
 
-    private fun decodeMessage(
-        element: kotlinx.serialization.json.JsonElement,
-        withImages: Boolean,
-    ): ModelMessage {
-        val obj = element.strictObject(if (withImages) MESSAGE_KEYS + "images" else MESSAGE_KEYS)
+    private fun decodeMessage(element: kotlinx.serialization.json.JsonElement): ModelMessage {
+        val obj = element.strictObject(MESSAGE_KEYS + "images")
         return ModelMessage(
             role = ModelRole.valueOf(obj.getValue("role").jsonPrimitive.content),
             images =
-                if (withImages) {
-                    obj.getValue("images").jsonArray.map { value ->
-                        val image = value.strictObject(setOf("ref", "mediaType"))
-                        ImageReference(
-                            ArtifactRef(image.getValue("ref").jsonPrimitive.content),
-                            image.getValue("mediaType").jsonPrimitive.content,
-                        )
-                    }
-                } else {
-                    emptyList()
+                obj.getValue("images").jsonArray.map { value ->
+                    val image = value.strictObject(setOf("ref", "mediaType"))
+                    ImageReference(
+                        ArtifactRef(image.getValue("ref").jsonPrimitive.content),
+                        image.getValue("mediaType").jsonPrimitive.content,
+                    )
                 },
             text = obj.getValue("text").jsonPrimitive.content,
             toolCallId = obj["toolCallId"]?.jsonPrimitive?.content?.let(::ToolCallId),
@@ -221,6 +197,17 @@ object CliModelRequestCodec {
         )
     }
 
+    /** App checks finish before IPC; transport carries only immutable verified bytes and their refs. */
+    private fun transportImages(images: List<CliImageSnapshot>): List<CliImageSnapshot> {
+        val snapshots = images.map { it.copy(reference = it.reference.copy(binding = null)) }
+        val groups = snapshots.groupBy { it.reference }
+        require(groups.size <= 4) { "Too many subscription image snapshots" }
+        require(groups.values.all { group -> group.all { it.base64 == group.first().base64 } }) {
+            "Conflicting bytes for one subscription image reference"
+        }
+        return groups.values.map { it.first() }
+    }
+
     private fun encodeImages(images: List<CliImageSnapshot>) =
         buildJsonArray {
             images.forEach { image ->
@@ -250,7 +237,6 @@ object CliModelRequestCodec {
 
     private val REQUEST_KEYS =
         setOf(
-            "version",
             "model",
             "messages",
             "tools",

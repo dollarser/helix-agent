@@ -14,6 +14,21 @@ plugins {
     alias(libs.plugins.spotless)
 }
 
+/** Resolve the pinned test artifact only when a QuickJS test task needs its inputs. */
+abstract class ZiplineAarArguments : org.gradle.process.CommandLineArgumentProvider {
+    @get:org.gradle.api.tasks.InputFiles
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.NONE)
+    abstract val artifacts: org.gradle.api.file.ConfigurableFileCollection
+
+    override fun asArguments(): Iterable<String> {
+        val aar =
+            requireNotNull(artifacts.files.singleOrNull { it.name.endsWith(".aar") }) {
+                "Pinned zipline-android AAR is required by the QuickJS native-library test"
+            }
+        return listOf("-Dhelix.zipline.aar=${aar.absolutePath}")
+    }
+}
+
 val detektCli by configurations.creating {
     isCanBeConsumed = false
     isCanBeResolved = true
@@ -62,22 +77,36 @@ tasks.register<JavaExec>("detekt") {
     mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
 
     val reportDirectory = layout.buildDirectory.dir("reports/detekt")
-    inputs.files(
-        fileTree(projectDir) {
-            include("**/src/**/*.kt")
-            exclude("**/build/**")
-        },
-    )
+    // Only configured Gradle modules own analysis inputs. Local archives and
+    // standalone script fixtures are not product sources; optional modules join
+    // this scope when enabled through settings.gradle.kts.
+    val sourceRoots =
+        subprojects.map {
+            it.layout.projectDirectory
+                .dir("src")
+                .asFile
+        }
+    val kotlinSources =
+        files(
+            sourceRoots.map { sourceRoot ->
+                fileTree(sourceRoot) {
+                    include("**/*.kt")
+                    exclude("**/build/**", "**/.gradle/**")
+                }
+            },
+        )
+    inputs.files(kotlinSources)
     inputs.file(layout.projectDirectory.file("config/detekt/detekt.yml"))
     outputs.dir(reportDirectory)
 
     doFirst {
         reportDirectory.get().asFile.mkdirs()
+        // Detekt filters excluded paths after walking them. Do not traverse build
+        // outputs that concurrent lint/packaging tasks may atomically replace.
+        args("--input", sourceRoots.filter { it.isDirectory }.joinToString(",") { it.absolutePath })
     }
 
     args(
-        "--input",
-        projectDir.absolutePath,
         "--config",
         layout.projectDirectory
             .file("config/detekt/detekt.yml")
@@ -95,8 +124,10 @@ tasks.register<JavaExec>("detekt") {
 
 val androidLibraries =
     mapOf(
-        ":core:storage" to "com.helix.core.storage",
+        ":infrastructure:storage" to "com.helix.core.storage",
         ":feature:browser" to "com.helix.feature.browser",
+        ":feature:conversation" to "com.helix.feature.conversation",
+        ":ui:shared" to "com.helix.ui.shared",
         ":feature:files" to "com.helix.feature.files",
         ":feature:files-allfiles" to "com.helix.feature.files.allfiles",
         ":runtime:quickjs" to "com.helix.runtime.quickjs",
@@ -104,11 +135,15 @@ val androidLibraries =
         ":runtime:proot-client" to "com.helix.runtime.proot.client",
         ":runtime:cli-client" to "com.helix.runtime.cli.client",
         ":extensions:a2a" to "com.helix.extensions.a2a",
+        ":extensions:mobile-use" to "com.helix.extensions.mobileuse",
+        ":extensions:chat-reply" to "com.helix.extensions.chatreply",
+        ":extensions:browser" to "com.helix.extensions.browser",
+        ":extensions:documents" to "com.helix.extensions.documents",
         ":spikes:a2a-sdk" to "com.helix.spikes.a2a.sdk",
         ":spikes:a2a-minimal" to "com.helix.spikes.a2a.minimal",
         ":spikes:bounded-orchestration" to "com.helix.spikes.orchestration",
         ":tools:android" to "com.helix.tools.android",
-        ":tools:automation" to "com.helix.tools.automation",
+        ":tools:device-access" to "com.helix.tools.deviceaccess",
         ":tools:browser" to "com.helix.tools.browser",
         ":tools:root" to "com.helix.tools.root",
     )
@@ -118,30 +153,41 @@ val ziplineDependency = libs.zipline
 val kotlinxSerializationJsonDependency = libs.kotlinx.serialization.json
 val coroutinesCoreDependency = libs.kotlinx.coroutines.core
 val okhttpDependency = libs.okhttp.wire
+val jsoupDependency = libs.jsoup
 val okhttpSseDependency = libs.okhttp.sse
 val okhttpVersion = libs.versions.okhttp.get()
 val mcpClientDependency = libs.mcp.client
 val ktorClientOkhttpDependency = libs.ktor.client.okhttp
 val snakeYamlEngineDependency = libs.snakeyaml.engine
 val commonsCompressDependency = libs.commons.compress
+val xzDependency = libs.xz
 val a2aClientDependency = libs.a2a.client
 val a2aClientRestDependency = libs.a2a.client.rest
 val a2aHttpAndroidDependency = libs.a2a.http.android
+val shizukuApiDependency = libs.shizuku.api
+val shizukuProviderDependency = libs.shizuku.provider
 val libsuCoreDependency = libs.libsu.core
 val libsuServiceDependency = libs.libsu.service
 val roomRuntimeDependency = libs.room.runtime
 val roomKtxDependency = libs.room.ktx
 val roomCompilerDependency = libs.room.compiler
-val roomTestingDependency = libs.room.testing
+val androidCoreKtxDependency = libs.androidx.core.ktx
 val androidTestCoreKtxDependency = libs.androidx.test.core.ktx
 val androidTestRunnerDependency = libs.androidx.test.runner
 val androidTestJunitDependency = libs.androidx.test.junit
 val composeBomDependency = libs.compose.bom
+val composeRuntimeDependency = libs.compose.runtime
+val composeRuntimeSaveableDependency = libs.compose.runtime.saveable
 val composeUiDependency = libs.compose.ui
 val composeMaterial3Dependency = libs.compose.material3
 val webkitDependency = libs.androidx.webkit
 val exifInterfaceDependency = libs.androidx.exifinterface
 val activityComposeDependency = libs.activity.compose
+val lifecycleComposeDependency = libs.lifecycle.runtime.compose
+val composeFoundationDependency = libs.compose.foundation
+val composeTestDependency = libs.compose.ui.test.junit4
+val composeTestManifestDependency = libs.compose.ui.test.manifest
+val espressoCoreDependency = libs.espresso.core
 
 val jvmLibraries =
     setOf(
@@ -155,31 +201,65 @@ val jvmLibraries =
         ":provider:anthropic",
         ":provider:catalog",
         ":extensions:mcp",
+        ":extensions:plugin",
         ":extensions:skills",
         ":tools:framework",
         ":tools:files",
         ":runtime:proot-core",
-        ":testing",
     )
 
 val projectDependencies =
     mapOf(
-        ":core:agent" to listOf(":core:model"),
+        ":core:agent" to listOf(":core:model", ":provider:api", ":core:workspace"),
         ":core:policy" to listOf(":core:model"),
-        ":core:storage" to listOf(":core:model", ":core:policy"),
+        ":infrastructure:storage" to listOf(":core:model", ":core:policy", ":core:workspace"),
         ":core:workspace" to listOf(":core:model"),
-        ":provider:api" to listOf(":core:model"),
+        ":provider:api" to listOf(":core:model", ":core:policy"),
         ":provider:openai-responses" to listOf(":provider:api", ":core:model"),
         ":provider:openai-chat" to listOf(":provider:api", ":core:model"),
         ":provider:anthropic" to listOf(":provider:api", ":core:model"),
         ":provider:catalog" to listOf(":provider:api", ":core:model"),
         ":extensions:mcp" to listOf(":core:model", ":core:policy", ":tools:framework"),
         ":extensions:a2a" to listOf(":core:model", ":core:policy", ":tools:framework"),
+        ":extensions:plugin" to listOf(":core:model", ":core:policy", ":tools:framework", ":extensions:skills"),
+        ":extensions:mobile-use" to
+            listOf(
+                ":core:model",
+                ":core:policy",
+                ":extensions:plugin",
+                ":extensions:skills",
+                ":tools:device-access",
+                ":tools:root",
+                ":tools:framework",
+            ),
+        ":extensions:chat-reply" to
+            listOf(":core:model", ":core:policy", ":extensions:plugin", ":extensions:skills", ":tools:framework"),
+        ":extensions:browser" to
+            listOf(
+                ":core:model",
+                ":core:policy",
+                ":extensions:plugin",
+                ":extensions:skills",
+                ":tools:framework",
+                ":tools:browser",
+            ),
+        ":extensions:documents" to
+            listOf(
+                ":core:model",
+                ":core:policy",
+                ":core:workspace",
+                ":extensions:plugin",
+                ":extensions:skills",
+                ":tools:framework",
+            ),
         ":extensions:skills" to listOf(":core:model", ":tools:framework"),
         // HXA-062: :feature:browser implements the browser tools' port (BrowserToolBridge,
         // declared in :tools:browser) and saves browser.screenshot into the shared Workspace
         // (:core:workspace).
         ":feature:browser" to listOf(":core:model", ":core:policy", ":core:workspace", ":tools:browser"),
+        ":feature:conversation" to
+            listOf(":core:model", ":core:agent", ":core:policy", ":core:workspace", ":provider:api", ":ui:shared"),
+        ":ui:shared" to listOf(":core:model"),
         ":feature:files" to listOf(":core:model", ":core:policy", ":core:workspace"),
         ":feature:files-allfiles" to listOf(":feature:files", ":core:workspace"),
         // HXA-053: the QuickJS module hosts the `code.javascript.run` tool (descriptor +
@@ -200,7 +280,7 @@ val projectDependencies =
         // as :tools:browser. The Context-backed port impl lives in this same module (there is no
         // :feature:android), so the device tests drive the real ClipboardManager + intent build.
         ":tools:android" to listOf(":core:model", ":core:policy", ":tools:framework"),
-        ":tools:automation" to listOf(":core:model", ":core:policy", ":tools:framework"),
+        ":tools:device-access" to listOf(":core:model", ":core:policy", ":tools:framework", ":tools:root"),
         // HXA-062: the browser tools sit on the tools:framework contract (ToolDescriptor /
         // ToolExecutor) and the kotlinx-serialization JsonElement API (transitively via
         // tools:framework's `api` scope, same as :tools:files). The BrowserToolBridge port
@@ -208,12 +288,14 @@ val projectDependencies =
         ":tools:browser" to listOf(":core:model", ":core:policy", ":tools:framework"),
         ":tools:files" to listOf(":core:model", ":core:policy", ":core:workspace", ":tools:framework"),
         ":tools:root" to listOf(":core:model", ":core:policy", ":tools:framework"),
-        ":testing" to listOf(":core:model"),
     )
 
 subprojects {
+    plugins.withId("com.android.library") {
+        extensions.configure<LibraryExtension> { lint { ignoreTestSources = true } }
+    }
     group = "com.helix"
-    version = "0.1.0-SNAPSHOT"
+    version = "1"
 
     dependencyLocking {
         lockAllConfigurations()
@@ -224,13 +306,16 @@ subprojects {
             pluginManager.apply("com.android.library")
 
             // HXA-062: :tools:browser and :feature:browser both default to the coordinate
-            // com.helix:browser:0.1.0-SNAPSHOT (project name "browser", default group
+            // com.helix:browser:1 (project name "browser", default group
             // "com.helix"). :app depends on both, so Gradle would conflict-resolve them to a
             // single artifact and silently drop the tool classes — the same collision
             // :tools:files resolved (HXA-042). A distinct group disambiguates the two without
             // touching the artifact name or any external lockfile (project deps are not locked).
             if (path == ":tools:browser") {
                 group = "com.helix.tools"
+            }
+            if (path in setOf(":extensions:browser", ":extensions:documents")) {
+                group = "com.helix.extensions"
             }
 
             // Uniform test baseline for every android library: a module adding its first
@@ -259,20 +344,24 @@ subprojects {
                 }
             }
 
-            if (path == ":core:storage") {
+            if (path == ":infrastructure:storage") {
+                extensions.configure<LibraryExtension> {
+                    ndkVersion = "28.2.13676358"
+                    defaultConfig.externalNativeBuild.cmake { abiFilters("arm64-v8a", "x86_64") }
+                    externalNativeBuild.cmake {
+                        path = file("src/main/cpp/CMakeLists.txt")
+                        version = "3.31.6"
+                    }
+                }
                 // HXA-211 exports an explicit JSONL projection; reuse the pinned tree codec.
                 dependencies.add("implementation", kotlinxSerializationJsonDependency.get())
                 pluginManager.apply("com.google.devtools.ksp")
-                // Room schema export goes into the androidTest assets so the migration
-                // fixture (HXA-014) can load the committed v1 schema. The Room 2.8 helper
-                // loads `<databaseFqn>/<version>.json` from the asset root.
+                // Commit Room schemas beside storage tests so additive upgrades can be verified.
                 extensions.configure<com.google.devtools.ksp.gradle.KspExtension> {
                     arg("room.schemaLocation", "$projectDir/src/androidTest/assets")
                     arg("room.incremental", "true")
                 }
-                // The JVM contract test (DatabaseContractTest) reads the same committed
-                // export; pass the asset directory explicitly because the unit test's
-                // working directory is the module directory only by Gradle convention.
+                // DatabaseContractTest reads the same committed baseline export.
                 tasks.withType<Test> {
                     systemProperty(
                         "helix.schema.dir",
@@ -289,7 +378,6 @@ subprojects {
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
-                dependencies.add("androidTestImplementation", roomTestingDependency.get())
             }
 
             // HXA-044: the SAF adapter persists its tree-grant registry with the pinned
@@ -320,6 +408,8 @@ subprojects {
             // Context-backed port (ClipboardManager round-trip, intent building, foreground
             // gating) on device (verification-matrix row HXA-064).
             if (path == ":tools:android") {
+                dependencies.add("implementation", okhttpDependency.get())
+                dependencies.add("implementation", jsoupDependency.get())
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
@@ -327,17 +417,25 @@ subprojects {
 
             // HXA-090: the Accessibility service lifecycle, system-enabled state, time-bounded
             // session and notification stop path are verified on a dedicated automation device.
-            if (path == ":tools:automation") {
+            if (path == ":tools:device-access" || path == ":extensions:mobile-use") {
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
+            }
+
+            if (path == ":tools:device-access" || path == ":extensions:mobile-use") {
+                dependencies.add("implementation", shizukuApiDependency.get())
+                dependencies.add("implementation", shizukuProviderDependency.get())
+                // Match the existing Android test graph instead of pulling Shizuku's old annotation jar.
+                dependencies.add("implementation", "androidx.annotation:annotation:1.7.0")
             }
 
             // HXA-094: libsu is resolved only by the developer-only Root module. JitPack is
             // separately restricted to the exact upstream group in settings.gradle.kts.
             if (path == ":tools:root") {
                 dependencies.add("implementation", libsuCoreDependency.get())
-                dependencies.add("implementation", libsuServiceDependency.get())
+                // HelixRootService is extended by the developer host's typed Mobile Use service.
+                dependencies.add("api", libsuServiceDependency.get())
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
@@ -355,6 +453,34 @@ subprojects {
             // Compose is enabled module-locally (the app keeps its own wiring) and
             // androidx-webkit provides the API surface above the System WebView. androidTest
             // drives the hardened WebView on device (verification-matrix row HXA-060).
+            if (path in setOf(":feature:conversation", ":ui:shared")) {
+                // Presentation is compiled independently of app and durable storage.
+                pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+                extensions.configure<LibraryExtension> {
+                    buildFeatures { compose = true }
+                }
+                dependencies {
+                    add("implementation", platform(composeBomDependency.get()))
+                    add("implementation", composeRuntimeDependency)
+                    add("implementation", composeRuntimeSaveableDependency.get())
+                    add("implementation", composeUiDependency)
+                    add("implementation", composeFoundationDependency.get())
+                    add("implementation", composeMaterial3Dependency.get())
+                    add("implementation", lifecycleComposeDependency.get())
+                    add("implementation", activityComposeDependency.get())
+                    // Keep standalone presentation graphs on the app's pinned Android baseline.
+                    constraints.add("implementation", androidCoreKtxDependency.get())
+                    add("implementation", kotlinxSerializationJsonDependency.get())
+                    add("implementation", coroutinesCoreDependency.get())
+                    add("androidTestImplementation", androidTestCoreKtxDependency.get())
+                    add("androidTestImplementation", androidTestRunnerDependency.get())
+                    add("androidTestImplementation", androidTestJunitDependency.get())
+                    add("androidTestImplementation", platform(composeBomDependency.get()))
+                    add("androidTestImplementation", composeTestDependency.get())
+                    add("androidTestImplementation", espressoCoreDependency.get())
+                    add("debugImplementation", composeTestManifestDependency.get())
+                }
+            }
             if (path == ":feature:browser") {
                 pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
                 extensions.configure<LibraryExtension> {
@@ -401,31 +527,19 @@ subprojects {
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
-                // The 16 KiB-page ELF spike test (QuickJsNativeLibraryElfTest) parses the
-                // zipline-android AAR's .so files; pass the AAR path in as a system property
-                // (same pattern as :core:storage's `helix.schema.dir`). The lookup runs at
-                // configuration time because configuration-cache is on and the path is a
-                // build input recorded in the cache. `implementation` is canBeResolved=false
-                // under AGP, so the resolvable debug runtime classpath is the lookup surface.
+                // Keep artifact identity as a lazy task input, not a configuration-time file lookup.
                 afterEvaluate {
-                    val ziplineAar =
+                    val artifacts =
                         configurations
                             .getByName("debugRuntimeClasspath")
                             .incoming
                             .artifactView {
-                                lenient(true)
-                                componentFilter {
-                                    (it as? ModuleComponentIdentifier)?.module == "zipline-android"
-                                }
+                                componentFilter { (it as? ModuleComponentIdentifier)?.module == "zipline-android" }
                             }.files
-                            .firstOrNull { it.name.endsWith(".aar") }
-                    requireNotNull(ziplineAar) {
-                        "zipline-android .aar not found on :runtime:quickjs " +
-                            "debugRuntimeClasspath; QuickJsNativeLibraryElfTest needs it. " +
-                            "Check the zipline pin in gradle/libs.versions.toml."
-                    }
+                    val arguments = objects.newInstance(ZiplineAarArguments::class.java)
+                    arguments.artifacts.from(artifacts)
                     tasks.withType<Test>().configureEach {
-                        systemProperty("helix.zipline.aar", ziplineAar.absolutePath)
+                        jvmArgumentProviders.add(arguments)
                     }
                 }
             }
@@ -487,7 +601,7 @@ subprojects {
             }
 
             // HXA-042: the JVM `:tools:files` module and the Android `:feature:files` module both
-            // default to the coordinate `com.helix:files:0.1.0-SNAPSHOT`. `:app` depends on BOTH
+            // default to the coordinate `com.helix:files:1`. `:app` depends on BOTH
             // (`:feature:files` from before; `:tools:files` joins now), so Gradle conflict-resolves
             // the two SNAPSHOT versions to a single artifact and silently drops the file TOOL
             // classes from the classpath. A distinct group disambiguates the two WITHOUT touching
@@ -503,23 +617,18 @@ subprojects {
 
             dependencies.add("testImplementation", jvmTestDependency)
 
-            if (path == ":testing") {
-                tasks.withType<Test>().configureEach {
-                    systemProperty(
-                        "helix.eval.dir",
-                        rootProject.layout.projectDirectory
-                            .dir("evals/m10")
-                            .asFile.absolutePath,
-                    )
-                }
-            }
-
             // HX2-01: core:agent owns the AgentRuntime contract (suspend / Flow), so — like
             // :provider:api (HXA-025) — coroutines are exposed as `api`: the interface
             // signatures reference kotlinx.coroutines.flow.Flow and every caller needs it on
             // its classpath. Same pinned catalog artifact (1.10.2); no new version.
             if (path == ":core:agent") {
                 dependencies.add("api", coroutinesCoreDependency.get())
+                pluginManager.apply("java-test-fixtures")
+                listOf(":core:model", ":provider:api", ":core:workspace").forEach {
+                    dependencies.add("testFixturesApi", project(it))
+                }
+                dependencies.add("testFixturesApi", coroutinesCoreDependency.get())
+                dependencies.add("testFixturesImplementation", kotlinxSerializationJsonDependency.get())
             }
 
             // The provider adapters (HXA-022 Responses, HXA-023 Chat Completions,
@@ -531,7 +640,9 @@ subprojects {
                 path == ":provider:openai-responses" ||
                 path == ":provider:openai-chat" ||
                 path == ":provider:anthropic" ||
-                path == ":provider:api"
+                path == ":provider:api" ||
+                path == ":core:agent" ||
+                path == ":core:model"
             ) {
                 dependencies.add("implementation", kotlinxSerializationJsonDependency.get())
             }
@@ -552,7 +663,42 @@ subprojects {
             // :feature:files. `api` scope: both the proot-app installer and the proot-client
             // handshake consume the parsed types.
             if (path == ":runtime:proot-core") {
+                val nativeSource = rootProject.file("runtime/proot-app/src/main/cpp/proot_state_files.c")
+                val mac = System.getProperty("os.name").startsWith("Mac")
+                val hostLibrary =
+                    layout.buildDirectory.file("native-test/" + if (mac) "libpty_state.dylib" else "libpty_state.so")
+                val jdk = System.getProperty("java.home")
+                val buildStateNative =
+                    tasks.register<Exec>("buildStateNativeTest") {
+                        inputs.file(nativeSource)
+                        outputs.file(hostLibrary)
+                        doFirst {
+                            hostLibrary
+                                .get()
+                                .asFile.parentFile
+                                .mkdirs()
+                        }
+                        commandLine(
+                            "cc",
+                            if (mac) "-dynamiclib" else "-shared",
+                            "-fPIC",
+                            "-Wall",
+                            "-Wextra",
+                            "-Werror",
+                            "-I$jdk/include",
+                            "-I$jdk/include/" + if (mac) "darwin" else "linux",
+                            nativeSource.absolutePath,
+                            "-o",
+                            hostLibrary.get().asFile.absolutePath,
+                        )
+                    }
+                tasks.withType<Test>().configureEach {
+                    dependsOn(buildStateNative)
+                    inputs.file(hostLibrary)
+                    systemProperty("helix.pty.state.library", hostLibrary.get().asFile.absolutePath)
+                }
                 dependencies.add("api", kotlinxSerializationJsonDependency.get())
+                dependencies.add("implementation", xzDependency.get())
                 // HXA-081: the build-time asset gate (scripts/build-proot-assets.sh) runs the
                 // SAME ElfLoaderAlignChecker the on-device installer (HXA-082) and the 16 KiB
                 // compat decision (HXA-086) use, as a JavaExec over the module's runtime
@@ -598,6 +744,9 @@ subprojects {
                 // Resolve the MCP lane to that single project-wide wire version.
                 dependencies.add("implementation", okhttpDependency.get())
             }
+            if (path == ":extensions:plugin") {
+                dependencies.add("implementation", commonsCompressDependency.get())
+            }
             if (path == ":extensions:skills") {
                 dependencies.add("implementation", snakeYamlEngineDependency.get())
                 dependencies.add("implementation", commonsCompressDependency.get())
@@ -607,5 +756,30 @@ subprojects {
 
     projectDependencies[path].orEmpty().forEach { dependencyPath ->
         dependencies.add("implementation", project(dependencyPath))
+    }
+}
+
+// Select host unit-test variants explicitly: Gradle's aggregate `test` includes Release too.
+val debugUnitTests =
+    tasks.register("debugUnitTests") {
+        group = "verification"
+        description = "Run JVM and Android Debug unit tests without Release variants."
+    }
+subprojects {
+    val modulePath = path
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        debugUnitTests.configure { dependsOn("$modulePath:test") }
+    }
+    plugins.withId("com.android.library") {
+        debugUnitTests.configure { dependsOn("$modulePath:testDebugUnitTest") }
+    }
+    plugins.withId("com.android.application") {
+        debugUnitTests.configure {
+            if (modulePath == ":app") {
+                dependsOn(":app:testConsumerDebugUnitTest", ":app:testDeveloperDebugUnitTest")
+            } else {
+                dependsOn("$modulePath:testDebugUnitTest")
+            }
+        }
     }
 }

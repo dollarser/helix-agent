@@ -20,6 +20,7 @@ import java.net.InetSocketAddress
 class OkHttpWireClientTest {
     private lateinit var server: HttpServer
     private lateinit var base: String
+    private var requestContentType: String? = null
     private var handler: suspend (path: String, body: ByteArray) -> Pair<Int, String> = { path, _ ->
         200 to "hello $path"
     }
@@ -30,6 +31,7 @@ class OkHttpWireClientTest {
         server.createContext(
             "/",
         ) { exchange ->
+            requestContentType = exchange.requestHeaders.getFirst("Content-Type")
             val body = exchange.requestBody.readBytes()
             val (status, payload) =
                 runBlocking { handler(exchange.requestURI.path, body) }
@@ -47,6 +49,100 @@ class OkHttpWireClientTest {
     fun stopServer() {
         server.stop(0)
     }
+
+    @Test fun serverDirectedReadRecoveryDoesNotResubmitAnActionBody() =
+        runBlocking {
+            val reads =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            server.createContext("/read-retry") { exchange ->
+                assertEquals("GET", exchange.requestMethod)
+                val first = reads.incrementAndGet() == 1
+                if (first) exchange.responseHeaders.add("Retry-After", "0")
+                exchange.sendResponseHeaders(if (first) 503 else 200, -1)
+                exchange.close()
+            }
+            val response = OkHttpWireClient().open(WireRequest("GET", "$base/read-retry", emptyMap(), null))
+            response.body.close()
+            assertEquals(200, response.status)
+            assertEquals(2, reads.get())
+        }
+
+    @Test fun lostPostResponseIsNotReplayed() =
+        runBlocking {
+            val accepted =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            server.createContext("/lost") { exchange ->
+                exchange.requestBody.readBytes()
+                accepted.incrementAndGet()
+                exchange.close()
+            }
+            assertThrows(IOException::class.java) {
+                runBlocking {
+                    OkHttpWireClient().open(
+                        WireRequest("POST", "$base/lost", emptyMap(), "action".toByteArray()),
+                    )
+                }
+            }
+            assertEquals(1, accepted.get())
+        }
+
+    @Test fun post503RetryAfterZeroIsReturnedWithoutImplicitFollowup() =
+        runBlocking {
+            val accepted =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            server.createContext("/busy") { exchange ->
+                exchange.requestBody.readBytes()
+                accepted.incrementAndGet()
+                exchange.responseHeaders.add("Retry-After", "0")
+                exchange.sendResponseHeaders(503, -1)
+                exchange.close()
+            }
+            val request = WireRequest("POST", "$base/busy", emptyMap(), "action".toByteArray())
+            val response = OkHttpWireClient().open(request)
+            response.body.close()
+            assertEquals(503, response.status)
+            assertEquals(1, accepted.get())
+        }
+
+    @Test fun postRedirectDoesNotResendOrChangeTheRequestMethod() =
+        runBlocking {
+            val reached =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            server.createContext("/redirect") { exchange ->
+                exchange.requestBody.readBytes()
+                exchange.responseHeaders.add("Location", "$base/target")
+                exchange.sendResponseHeaders(307, -1)
+                exchange.close()
+            }
+            server.createContext("/target") { exchange ->
+                reached.incrementAndGet()
+                exchange.close()
+            }
+            val request = WireRequest("POST", "$base/redirect", emptyMap(), "action".toByteArray())
+            val response = OkHttpWireClient().open(request)
+            response.body.close()
+            assertEquals(307, response.status)
+            assertEquals(0, reached.get())
+        }
+
+    @Test fun explicitMultipartContentTypeIsPreservedOnTheWire() =
+        runBlocking {
+            val response =
+                OkHttpWireClient().open(
+                    WireRequest(
+                        "POST",
+                        "$base/upload",
+                        mapOf("Content-Type" to "multipart/form-data; boundary=test"),
+                        "--test--\r\n".toByteArray(),
+                    ),
+                )
+            response.body.close()
+            assertEquals("multipart/form-data; boundary=test", requestContentType)
+        }
 
     @Test
     fun getReturnsStatusHeadersAndBody() =
@@ -79,6 +175,53 @@ class OkHttpWireClientTest {
             assertEquals(200, response.status)
             assertArrayEquals("payload".toByteArray(), response.body.bytes())
             response.body.close()
+        }
+
+    @Test
+    fun explicitHttpTransmitsConfiguredCredentialAndBody() =
+        runBlocking {
+            var seen = ""
+            server.createContext("/credential") { exchange ->
+                val incomingBody = String(exchange.requestBody.readBytes())
+                seen = exchange.requestHeaders.getFirst("Authorization") + ":" + incomingBody
+                val bytes = "accepted".toByteArray()
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+            val response =
+                OkHttpWireClient().open(
+                    WireRequest(
+                        "POST",
+                        "$base/credential",
+                        mapOf("Authorization" to "Bearer test-only"),
+                        "body".toByteArray(),
+                    ),
+                )
+            try {
+                assertEquals("accepted", String(response.body.bytes()))
+            } finally {
+                response.body.close()
+            }
+            assertEquals("Bearer test-only:body", seen)
+        }
+
+    @Test
+    fun httpsHandshakeFailureNeverBecomesAPlaintextRetry() =
+        runBlocking {
+            val requests =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            handler = { _, _ ->
+                requests.incrementAndGet()
+                200 to "not TLS"
+            }
+            val client = OkHttpWireClient(connectTimeoutMillis = 1_000L, readTimeoutMillis = 1_000L)
+            assertThrows(IOException::class.java) {
+                runBlocking {
+                    client.open(WireRequest("GET", base.replace("http:", "https:") + "/tls", emptyMap(), null))
+                }
+            }
+            assertEquals(0, requests.get())
         }
 
     @Test

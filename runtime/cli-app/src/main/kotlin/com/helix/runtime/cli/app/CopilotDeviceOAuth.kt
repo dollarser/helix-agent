@@ -131,7 +131,15 @@ internal interface CopilotDeviceTransport {
 }
 
 internal class OkHttpCopilotDeviceTransport(
-    client: OkHttpClient = OkHttpClient.Builder().dns(BoundedDnsCache()).build(),
+    client: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .dns(
+                okhttp3.Dns {
+                    com.helix.core.policy.network.NativeNetwork
+                        .resolve(it)
+                },
+            ).build(),
     private val clock: () -> Long = System::currentTimeMillis,
 ) : CopilotDeviceTransport,
     Closeable {
@@ -277,9 +285,9 @@ internal class CopilotLoginController(
     }
 
     fun refresh() {
-        val previous = vault.load(CliSubscriptionProvider.COPILOT)
-        val renewed = transport.exchange(previous.refreshToken)
-        vault.save(CliSubscriptionProvider.COPILOT, renewed)
+        val previous = vault.snapshot(CliSubscriptionProvider.COPILOT)
+        val renewed = transport.exchange(previous.session.refreshToken)
+        vault.renew(CliSubscriptionProvider.COPILOT, previous, renewed)
     }
 
     fun logout() = vault.logout(CliSubscriptionProvider.COPILOT)

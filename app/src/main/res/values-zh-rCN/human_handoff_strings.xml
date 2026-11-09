@@ -1,0 +1,14 @@
+<resources>
+    <string name="human_target_notice">接管会停止原任务。后台屏释放不代表已把应用移到主屏；请在主屏自行打开目标应用处理。交回后将开启新一轮，重新观察当前状态。</string>
+    <string name="human_wait_settlement">正在等待原操作结算，请勿重复可能已执行的操作。</string>
+    <string name="human_note">已处理内容（可选）</string>
+    <string name="human_return">处理好了，交回继续</string>
+    <string name="human_finished">我已全部完成</string>
+    <string name="human_cancel">取消后续</string>
+    <string name="human_return_unconfirmed">交回未确认启动。请查看会话状态和待确认请求；不会自动重试，可通过输入框提交新请求。</string>
+    <string name="human_state_finished">用户已确认全部完成，未发起后续任务。</string>
+    <string name="human_state_cancelled">后续已取消，未发起新任务。</string>
+    <string name="human_state_submitted">已提交新的交回输入；原任务保持停止，不自动重放。</string>
+    <string name="human_return_pending">请完成会话中的现有确认后继续。</string>
+    <string name="human_old_control">已有新一轮任务，此旧接管入口不能继续或控制它。</string>
+</resources>

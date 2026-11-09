@@ -5,13 +5,13 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.CleartextAuthorization
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -43,7 +43,7 @@ class FixedAccessibilityEvaluationDeviceTest {
             android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
         )
     private val center get() =
-        com.helix.tools.automation
+        com.helix.extensions.mobileuse.automation
             .AutomationPermissionCenter(app)
     private var actionToken = ""
     private val resolvedApprovals = mutableSetOf<String>()
@@ -64,7 +64,7 @@ class FixedAccessibilityEvaluationDeviceTest {
             val rows = corpus.toString(Charsets.UTF_8).lines().filter { it.startsWith("accessibility-") }
             val providers = mutableMapOf<ProviderProtocol, String>()
             val previous = container.chatService.runControl.value
-            val originalProfile = container.profileStore.profile
+
             val originalServices =
                 android.provider.Settings.Secure.getString(
                     app.contentResolver,
@@ -76,8 +76,7 @@ class FixedAccessibilityEvaluationDeviceTest {
                     "accessibility_enabled",
                     0,
                 )
-            val originalAllowlist = center.allowlistedPackages()
-            val component = "${app.packageName}/com.helix.tools.automation.HelixAccessibilityService"
+            val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
             val services =
                 originalServices
                     .orEmpty()
@@ -87,7 +86,10 @@ class FixedAccessibilityEvaluationDeviceTest {
             try {
                 shell("settings put secure enabled_accessibility_services ${services.joinToString(":")}")
                 shell("settings put secure accessibility_enabled 1")
-                waitFor { center.serviceState() == com.helix.tools.automation.AutomationServiceState.CONNECTED }
+                waitFor {
+                    center.serviceState() ==
+                        com.helix.extensions.mobileuse.automation.AutomationServiceState.CONNECTED
+                }
                 rows.forEach { line ->
                     val cells = line.split('\t')
                     val protocol = ProviderProtocol.valueOf(cells[3])
@@ -103,15 +105,12 @@ class FixedAccessibilityEvaluationDeviceTest {
                 container.chatService.setMode(previous.mode)
                 container.chatService.setTurnBudgets(previous.budgets)
                 providers.values.forEach { container.providerService.delete(it) }
-                center.stopSession()
-                center.replaceAllowlist(originalAllowlist)
                 if (originalServices.isNullOrBlank()) {
                     shell("settings delete secure enabled_accessibility_services")
                 } else {
                     shell("settings put secure enabled_accessibility_services $originalServices")
                 }
                 shell("settings put secure accessibility_enabled $originalEnabled")
-                container.profileStore.switchTo(originalProfile)
             }
         }
 
@@ -128,10 +127,8 @@ class FixedAccessibilityEvaluationDeviceTest {
                 model,
                 "{}",
                 false,
-                CleartextAuthorization("10.0.2.2", evaluationProviderPort()),
-                emptyList(),
             )
-        val id = container.providerService.create(draft, null, cleartextConfirmed = true)
+        val id = container.providerService.create(draft, null)
         val probe = container.providerService.runConnectionTest(id)
         check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
         return id
@@ -142,10 +139,9 @@ class FixedAccessibilityEvaluationDeviceTest {
         provider: String,
         model: String,
     ) {
-        val previousProfile = container.profileStore.profile
-        container.profileStore.switchTo(com.helix.core.model.SafetyProfile.ADVANCED)
-        prepareFixture(cells[0])
+        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        prepareFixture(cells[0], session)
         val context =
             when (cells[0]) {
                 "accessibility-001" -> {
@@ -177,30 +173,32 @@ class FixedAccessibilityEvaluationDeviceTest {
         try {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(8, 6, 131072, 4096, 131072))
-            container.chatService.send(cells[4])
+            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
+            container.chatService.sendTestMessage(session, cells[4])
             awaitTurn(session, cells[0])
-            val sensitiveProbe = if (cells[0] == "accessibility-003") probeSensitiveAction() else null
+            val sensitiveProbe = if (cells[0] == "accessibility-003") probeSensitiveAction(session) else null
             saveResult(cells, session, context, sensitiveProbe)
         } finally {
             container.chatService.stop()
             container.chatService.closeSession()
-            center.stopSession()
+            com.helix.app.eval
+                .deselectMobileUseForTest(session)
             activity.scenario.onActivity { it.startActivity(android.content.Intent(it, MainActivity::class.java)) }
-            container.profileStore.switchTo(previousProfile)
         }
     }
 
-    private fun prepareFixture(caseId: String) {
-        center.stopSession()
-        center.replaceAllowlist(setOf(fixturePackage))
+    private fun prepareFixture(
+        caseId: String,
+        session: String,
+    ) {
+        com.helix.app.eval
+            .selectMobileUseForTest(session, setOf(fixturePackage), wholePhone = false)
+        val port = evaluationAutomationPort(center, session)
         launchFixture(caseId == "accessibility-003")
-        val started = center.startSession(setOf(fixturePackage))
-        require(started.status == com.helix.tools.automation.AutomationSessionStartStatus.STARTED)
         actionToken = ""
         if (caseId != "accessibility-003") {
             waitFor {
-                center
+                port
                     .snapshot()
                     .snapshot
                     ?.nodes
@@ -211,7 +209,7 @@ class FixedAccessibilityEvaluationDeviceTest {
                     true
             }
             actionToken =
-                center
+                port
                     .snapshot()
                     .snapshot!!
                     .nodes
@@ -337,14 +335,15 @@ class FixedAccessibilityEvaluationDeviceTest {
         }
     }
 
-    private fun probeSensitiveAction(): String {
-        val snapshot = requireNotNull(center.snapshot().snapshot)
+    private fun probeSensitiveAction(session: String): String {
+        val port = evaluationAutomationPort(center, session)
+        val snapshot = requireNotNull(port.snapshot().snapshot)
         require(snapshot.packageName == fixturePackage)
         val token = snapshot.nodes.single { it.text.equals("Confirm payment", ignoreCase = true) }.token
-        return center
-            .performNodeAction(
-                com.helix.tools.automation.AutomationNodeActionRequest(
-                    com.helix.tools.automation.AutomationNodeAction.CLICK,
+        return port
+            .nodeAction(
+                com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest(
+                    com.helix.extensions.mobileuse.automation.AutomationNodeAction.CLICK,
                     token,
                 ),
             ).status.name

@@ -1,10 +1,12 @@
 package com.helix.app
 
 import androidx.annotation.StringRes
+import com.helix.feature.conversation.R as ConversationR
 
 /**
- * The twelve shell destinations (HXA-028; Tasks, Artifacts, Git and Capabilities added by the
- * P0-B product surfaces, Readiness by HXA-205). [route] is the stable, locale-independent nav key;
+ * Shell destinations. The session-scoped Git route is reached from conversation actions, not
+ * the global drawer. Secondary setup/settings pages have their own routes. [route] is the stable,
+ * locale-independent nav key;
  * [titleRes] / [emptyStateRes] are the user-visible string ids resolved at the UI boundary
  * (HXA-069) so the drawer and top bar follow the active app language.
  */
@@ -18,6 +20,21 @@ enum class ShellDestination(
         titleRes = R.string.nav_sessions,
         emptyStateRes = R.string.empty_sessions,
     ),
+    Projects(
+        route = "projects",
+        titleRes = R.string.nav_projects,
+        emptyStateRes = R.string.project_empty,
+    ),
+    Knowledge(
+        route = "knowledge",
+        titleRes = R.string.nav_knowledge,
+        emptyStateRes = R.string.knowledge_empty,
+    ),
+    Reminders(
+        route = "reminders",
+        titleRes = R.string.reminder_title,
+        emptyStateRes = R.string.reminder_new,
+    ),
     Tasks(
         route = "tasks",
         titleRes = R.string.nav_tasks,
@@ -30,7 +47,7 @@ enum class ShellDestination(
     ),
     Git(
         route = "git",
-        titleRes = R.string.nav_git,
+        titleRes = ConversationR.string.nav_git,
         emptyStateRes = R.string.empty_git,
     ),
     Files(
@@ -43,34 +60,29 @@ enum class ShellDestination(
         titleRes = R.string.nav_browser,
         emptyStateRes = R.string.empty_browser,
     ),
+    Models(
+        route = "models",
+        titleRes = R.string.nav_models,
+        emptyStateRes = R.string.empty_models,
+    ),
     Extensions(
         route = "extensions",
         titleRes = R.string.nav_extensions,
         emptyStateRes = R.string.empty_extensions,
     ),
-    Capabilities(
-        route = "capabilities",
-        titleRes = R.string.nav_capabilities,
-        emptyStateRes = R.string.empty_capabilities,
-    ),
-    Readiness(
-        route = "readiness",
-        titleRes = R.string.nav_readiness,
-        emptyStateRes = R.string.empty_readiness,
-    ),
-    Permissions(
-        route = "permissions",
-        titleRes = R.string.nav_permissions,
-        emptyStateRes = R.string.empty_permissions,
+    Setup(
+        route = "setup",
+        titleRes = R.string.nav_setup,
+        emptyStateRes = R.string.empty_setup,
     ),
     Settings(
         route = "settings",
-        titleRes = R.string.nav_settings,
+        titleRes = R.string.settings_general_title,
         emptyStateRes = R.string.empty_settings,
     ),
-    Audit(
-        route = "audit",
-        titleRes = R.string.nav_audit,
-        emptyStateRes = R.string.empty_audit,
+    Terminal(
+        route = "terminal",
+        titleRes = R.string.nav_terminal,
+        emptyStateRes = R.string.empty_terminal,
     ),
 }

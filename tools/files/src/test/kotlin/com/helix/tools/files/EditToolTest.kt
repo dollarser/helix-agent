@@ -1,12 +1,11 @@
 package com.helix.tools.files
 
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolExecutorResult
@@ -137,9 +136,8 @@ class EditToolTest {
     fun descriptorIsAValidRegisterableBuiltIn() {
         val d = EditTool.descriptor()
         assertEquals("edit", d.name.value)
-        assertEquals(2, d.version.value)
+        assertEquals(1, d.version.value)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
-        assertEquals(RiskLevel.L2, d.baseRisk)
         assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
         assertEquals(ExecutionTargetType.LOCAL_ANDROID, d.executionTarget)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
@@ -166,6 +164,7 @@ class EditToolTest {
         assertEquals(1L, num(out, "replacements"))
         assertEquals("alpha BETA gamma", Files.readString(root.resolve(path.relativePath)))
         assertEquals(sha256("alpha BETA gamma".toByteArray()), out.getValue("sha256").jsonPrimitive.content)
+        assertEquals(sha256("alpha beta gamma".toByteArray()), out.getValue("previousSha256").jsonPrimitive.content)
         assertEquals("alpha BETA gamma".toByteArray().size.toLong(), num(out, "sizeBytes"))
     }
 
@@ -176,6 +175,8 @@ class EditToolTest {
         val stale = sha256("something else entirely".toByteArray())
         val detail = failed(edit(root, path, "world", "there", stale))
         assertTrue(detail.contains("hash mismatch"))
+        assertTrue(detail.contains("expectedSha256=$stale"))
+        assertTrue(detail.contains("observedSha256=${sha256("hello world".toByteArray())}"))
         assertEquals("hello world", Files.readString(root.resolve(path.relativePath)))
     }
 

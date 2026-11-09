@@ -70,6 +70,43 @@ class ChatSessionLifecycleDeviceTest {
     }
 
     @Test
+    fun queuedPersistedRefreshCannotDiscardTheLastSelectedDraft() {
+        val chat = container.chatService
+        val instrumentation =
+            androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation()
+        repeat(30) { index ->
+            instrumentation.runOnMainSync {
+                chat.openSession("missing-draft-$run-$index")
+                chat.newSessionDraft()
+            }
+            chat.onRecoveryCompleted()
+        }
+        val deadline = System.currentTimeMillis() + 10_000
+        var confirmed: String? = null
+        while (confirmed == null && System.currentTimeMillis() < deadline) {
+            val screen = chat.screen.value
+            val candidate = screen.openSessionId
+            // Confirm the projection names the actual current draft, not the preceding queued frame.
+            // Clearing an already-empty directory neither creates a row nor changes the open identity.
+            if (screen.isDraft && candidate != null &&
+                runBlocking { chat.setSessionDirectory(null, candidate).await() }
+            ) {
+                confirmed = candidate
+            } else {
+                Thread.sleep(20)
+            }
+        }
+        val selected = requireNotNull(confirmed) { "The explicit new conversation must remain an ephemeral draft" }
+        repeat(20) {
+            Thread.sleep(50)
+            assertTrue(chat.screen.value.isDraft)
+            assertEquals(selected, chat.screen.value.openSessionId)
+            assertNull(container.storage.sessions.find(selected))
+        }
+    }
+
+    @Test
     fun openingAnUnknownSessionDegradesToTheSessionListWithoutCrashing() {
         // Never persisted. Before the fix this killed the app process during the async
         // refresh; the test dying with it would be the regression.
@@ -86,8 +123,8 @@ class ChatSessionLifecycleDeviceTest {
     }
 
     @Test
-    fun providerFreeSessionAndShareDraftNeverRetainThePreviousProviderBadge() {
-        val providerId = createBadgeProvider()
+    fun providerFreeSessionAndShareDraftNeverRetainThePreviousSelectedModel() {
+        val providerId = createModelProvider()
         val bound = "lifecycle-bound-$run"
         val unbound = "lifecycle-unbound-$run"
         try {
@@ -96,13 +133,16 @@ class ChatSessionLifecycleDeviceTest {
             container.chatService.openSession(bound)
             awaitOpenSession(bound)
             assertEquals(
-                "badge-$run",
-                container.chatService.screen.value.badge
-                    ?.displayName,
+                providerId,
+                container.chatService.screen.value.selectedModel
+                    ?.providerId,
             )
             container.chatService.openSession(unbound)
             awaitOpenSession(unbound)
-            assertNull("unbound session must not inherit a previous badge", container.chatService.screen.value.badge)
+            assertNull(
+                "unbound session must not inherit a previous model",
+                container.chatService.screen.value.selectedModel,
+            )
             container.chatService.openSession(bound)
             awaitOpenSession(bound)
             container.chatService.acceptShareDraft("share-$run", emptyList(), emptyList())
@@ -114,7 +154,7 @@ class ChatSessionLifecycleDeviceTest {
             }
             val draft = container.chatService.screen.value
             assertEquals("share-$run", draft.shareDraftText)
-            assertNull("share draft must offer explicit provider binding", draft.badge)
+            assertNull("share draft must offer explicit provider binding", draft.selectedModel)
             assertNull(
                 container.storage.sessions
                     .resolve(requireNotNull(draft.openSessionId))
@@ -126,24 +166,128 @@ class ChatSessionLifecycleDeviceTest {
         }
     }
 
-    private fun createBadgeProvider(): String =
+    @Test
+    fun providerRenameUpdatesRowsWithoutChangingOpenSelection() {
+        val providerId = createModelProvider()
+        val sessionId = "lifecycle-provider-refresh-$run"
+        try {
+            container.storage.sessions.create(sessionId, "refresh", providerId, "fixture", System.currentTimeMillis())
+            container.chatService.openSession(sessionId)
+            awaitOpenSession(sessionId)
+            runBlocking {
+                container.providerService.update(
+                    providerId,
+                    modelProviderDraft().copy(displayName = "renamed-$run"),
+                    null,
+                )
+            }
+            val deadline = System.currentTimeMillis() + 10_000
+            while (container.providerService.rows.value
+                    .firstOrNull { it.id == providerId }
+                    ?.displayName != "renamed-$run" &&
+                System.currentTimeMillis() < deadline
+            ) {
+                Thread.sleep(50)
+            }
+            assertEquals(
+                "renamed-$run",
+                container.providerService.rows.value
+                    .firstOrNull { it.id == providerId }
+                    ?.displayName,
+            )
+            assertEquals(
+                providerId,
+                container.chatService.screen.value.selectedModel
+                    ?.providerId,
+            )
+            assertEquals(sessionId, container.chatService.screen.value.openSessionId)
+            assertEquals(
+                "fixture",
+                container.chatService.screen.value.selectedModel
+                    ?.model,
+            )
+        } finally {
+            container.chatService.closeSession()
+            runBlocking { container.providerService.delete(providerId) }
+        }
+    }
+
+    @Test
+    fun newConversationInheritsExactCurrentModelAndUnboundStaysEmpty() {
+        val providerId = createModelProvider()
+        val sessionId = "lifecycle-inherit-$run"
+        try {
+            container.storage.sessions.create(
+                sessionId,
+                "inherit",
+                providerId,
+                "different-model",
+                System.currentTimeMillis(),
+            )
+            container.chatService.refreshSessions()
+            val deadline = System.currentTimeMillis() + 10_000
+            while (container.chatService.sessions.value
+                    .none { it.id == sessionId } &&
+                System.currentTimeMillis() < deadline
+            ) {
+                Thread.sleep(50)
+            }
+            container.chatService.openSession(sessionId)
+            awaitOpenSession(sessionId)
+            container.chatService.newSessionDraft()
+            assertTrue(runBlocking { container.chatService.saveDraftForGoal("inherited fixture") })
+            val inherited =
+                container.storage.sessions.resolve(
+                    requireNotNull(container.chatService.screen.value.openSessionId),
+                )
+            assertEquals(providerId, inherited.providerId)
+            assertEquals("different-model", inherited.modelId)
+            // No open conversation inherits the saved draft preference. An explicitly unbound
+            // source is a different contract: it must remain unbound even on a configured device.
+            val unboundId = "lifecycle-unbound-$run"
+            container.storage.sessions.create(unboundId, "unbound", null, null, System.currentTimeMillis())
+            container.chatService.refreshSessions()
+            val indexed = System.currentTimeMillis() + 10_000
+            while (container.chatService.sessions.value
+                    .none { it.id == unboundId } &&
+                System.currentTimeMillis() < indexed
+            ) {
+                Thread.sleep(50)
+            }
+            container.chatService.openSession(unboundId)
+            awaitOpenSession(unboundId)
+            container.chatService.newSessionDraft()
+            assertTrue(runBlocking { container.chatService.saveDraftForGoal("empty fixture") })
+            val empty =
+                container.storage.sessions.resolve(
+                    requireNotNull(container.chatService.screen.value.openSessionId),
+                )
+            assertNull(empty.providerId)
+            assertNull(empty.modelId)
+        } finally {
+            container.chatService.closeSession()
+            runBlocking { container.providerService.delete(providerId) }
+        }
+    }
+
+    private fun createModelProvider(): String =
         runBlocking {
             container.providerService.create(
-                ProviderDraft(
-                    templateId = null,
-                    displayName = "badge-$run",
-                    protocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                    endpoint = NormalizedEndpoint.parse("https://badge.invalid/v1"),
-                    model = "fixture",
-                    headersJson = "{}",
-                    credentialRequired = false,
-                    cleartext = null,
-                    templateNotes = emptyList(),
-                ),
+                modelProviderDraft(),
                 apiKey = null,
-                cleartextConfirmed = false,
             )
         }
+
+    private fun modelProviderDraft() =
+        ProviderDraft(
+            templateId = null,
+            displayName = "badge-$run",
+            protocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+            endpoint = NormalizedEndpoint.parse("https://badge.invalid/v1"),
+            model = "fixture",
+            headersJson = "{}",
+            credentialRequired = false,
+        )
 
     /** Bounded poll until [expected] is the open session (the refresh is asynchronous). */
     private fun awaitOpenSession(expected: String) {

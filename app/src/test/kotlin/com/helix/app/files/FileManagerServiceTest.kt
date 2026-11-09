@@ -53,6 +53,26 @@ class FileManagerServiceTest {
     private fun sha256Hex(b: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    @Test fun directoryPickerExcludesInternalStorageAndSessionOwnedRootsWithoutHidingFiles() {
+        val picker =
+            FileManagerService(
+                store,
+                ScopeRootResolver { scopeRoot },
+                scopeId,
+                workspaceSources = {
+                    listOf(
+                        FileSource("owned", "Session", FileSourceKind.WORKSPACE, true, ownerSessionId = "session"),
+                        FileSource("external", "External", FileSourceKind.WORKSPACE, true),
+                    )
+                },
+            )
+        assertEquals(listOf("external"), picker.directoryChoices(null).sources.map { it.scopeId })
+        assertTrue(picker.sources().any { it.scopeId == scopeId })
+        assertTrue(picker.sources().any { it.scopeId == "owned" })
+        assertThrows(IllegalArgumentException::class.java) { picker.directoryChoices(FileScopePath(scopeId, "")) }
+        assertThrows(IllegalArgumentException::class.java) { picker.directoryChoices(FileScopePath(scopeId, "work")) }
+    }
+
     @Test
     fun largeDirectoryReportsThatSortingAndSearchArePartial() {
         repeat(501) { index -> Files.write(real("work/item-$index"), byteArrayOf(1)) }
@@ -60,6 +80,70 @@ class FileManagerServiceTest {
         assertEquals(500, listing.entries.size)
         assertTrue(listing.truncated)
         assertFalse(service.listing(scopeId, "input").truncated)
+    }
+
+    @Test
+    fun initialScreenStateDoesNotQueryLiveSources() {
+        val guarded =
+            FileManagerService(
+                store,
+                ScopeRootResolver { scopeRoot },
+                scopeId,
+                workspaceSources = { error("Live sources require IO") },
+            )
+        val state =
+            com.helix.app.ui
+                .FilesScreenState(guarded)
+        assertEquals(scopeId, state.currentSource.scopeId)
+        assertFalse(state.currentSource.cleanupEligible)
+    }
+
+    @Test
+    fun cleanupExcludesManualReadsUntilItsFilesystemPhaseEnds() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val readerStarted = java.util.concurrent.CountDownLatch(1)
+        val guarded =
+            FileManagerService(
+                store,
+                ScopeRootResolver { scopeRoot },
+                scopeId,
+                workspaceCleanup = {
+                    entered.countDown()
+                    check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                },
+            )
+        val workers =
+            java.util.concurrent.Executors
+                .newFixedThreadPool(2)
+        try {
+            val cleanup = workers.submit { guarded.cleanupWorkspace(scopeId) }
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val read =
+                workers.submit {
+                    readerStarted.countDown()
+                    guarded.listing(scopeId, "work")
+                }
+            assertTrue(readerStarted.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertThrows(java.util.concurrent.TimeoutException::class.java) {
+                read.get(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+            release.countDown()
+            cleanup.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            read.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        } finally {
+            release.countDown()
+            workers.shutdownNow()
+        }
+    }
+
+    @Test
+    fun unavailableSourceNeverEnablesMutationFromStaleCapabilities() {
+        val state =
+            com.helix.app.ui
+                .FilesScreenState(service)
+        state.replaceSources(listOf(state.currentSource.copy(available = false, supportsMutation = true)))
+        assertFalse(state.canMutate)
     }
 
     @Test
@@ -122,6 +206,67 @@ class FileManagerServiceTest {
             0x00,
         )
 
+    @Test
+    fun viewerPagesBeyondTheTextWindowWithoutTruncatingTheFile() {
+        val text = "x".repeat((FileManagerService.VIEWER_TEXT_BYTES + 1).toInt())
+        seedText("work/large.txt", text)
+        val content = service.viewerContent(scopeId, "work/large.txt")
+        assertEquals(FileManagerService.VIEWER_TEXT_BYTES.toInt(), content.text?.length)
+        assertEquals(2L, content.textPageCount)
+        assertEquals(text.length.toLong(), content.info.sizeBytes)
+        assertEquals("x", service.viewerContent(scopeId, "work/large.txt", 1, content.info).text)
+    }
+
+    @Test
+    fun viewerShowsCompleteTextLargerThanOldPreviewLimit() {
+        val text = "a".repeat(90_000) + "END"
+        seedText("work/full.txt", text)
+        val content = service.viewerContent(scopeId, "work/full.txt")
+        assertEquals(text, content.text)
+        assertEquals(1L, content.textPageCount)
+        seedText("work/full.txt", "x".repeat(FileManagerService.VIEWER_TEXT_BYTES.toInt()))
+        assertEquals(1L, service.viewerContent(scopeId, "work/full.txt").textPageCount)
+    }
+
+    @Test
+    fun pagedReaderRejectsChangedSourcesInvalidPagesAndCancellation() {
+        seedText("work/pages.txt", "a".repeat((FileManagerService.VIEWER_TEXT_BYTES + 1).toInt()))
+        val first = service.viewerContent(scopeId, "work/pages.txt")
+        assertThrows(IllegalArgumentException::class.java) {
+            service.viewerContent(scopeId, "work/pages.txt", 2, first.info)
+        }
+        var checkpoints = 0
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            service.viewerContent(scopeId, "work/pages.txt", checkpoint = {
+                if (++checkpoints == 5) throw java.util.concurrent.CancellationException()
+            })
+        }
+        assertEquals(5, checkpoints)
+        seedText("work/pages.txt", "b".repeat((FileManagerService.VIEWER_TEXT_BYTES + 1).toInt()))
+        assertThrows(ViewerSourceChanged::class.java) {
+            service.viewerContent(scopeId, "work/pages.txt", 1, first.info)
+        }
+    }
+
+    @Test
+    fun viewerRejectsOversizedImageAndAcceptsLargerThanOldImageLimit() {
+        val magic = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        val bytes = ByteArray((FileManagerService.VIEWER_IMAGE_BYTES + 1).toInt())
+        magic.copyInto(bytes)
+        Files.write(real("work/image.png"), bytes)
+        assertTrue(service.viewerContent(scopeId, "work/image.png").imageTooLarge)
+        assertTrue(service.previewImageBytes(scopeId, "work/image.png").isEmpty())
+        Files.write(real("work/image.png"), bytes.copyOf(5 * 1024 * 1024))
+        val content = service.viewerContent(scopeId, "work/image.png")
+        assertFalse(content.imageTooLarge)
+        assertEquals(5 * 1024 * 1024, content.imageBytes?.size)
+        Files.write(real("work/image.png"), bytes.copyOf(FileManagerService.VIEWER_IMAGE_BYTES.toInt()))
+        assertEquals(
+            FileManagerService.VIEWER_IMAGE_BYTES.toInt(),
+            service.viewerContent(scopeId, "work/image.png").imageBytes?.size,
+        )
+    }
+
     // ── Sources (来源标识) ────────────────────────────────────────────────────────────
 
     @Test
@@ -158,6 +303,19 @@ class FileManagerServiceTest {
         val rootEntries = service.list(scopeId, "")
         assertEquals(listOf("input", "output", "work"), rootEntries.map { it.name })
         assertFalse(rootEntries.any { it.name == WorkspaceLayout.HELIX })
+    }
+
+    @Test
+    fun listSortsByTypeWithDirectoriesFirstAndNameTieBreak() {
+        seedText("work/z.txt", "z")
+        seedText("work/a.TXT", "a")
+        seedText("work/b.json", "{}")
+        seedText("work/README", "read")
+        Files.createDirectories(real("work/folder"))
+        assertEquals(
+            listOf("folder", "README", "b.json", "a.TXT", "z.txt"),
+            service.list(scopeId, "work", SortKey.TYPE).map { it.name },
+        )
     }
 
     @Test
@@ -507,12 +665,26 @@ class FileManagerServiceTest {
     // ── Share handoff (real file for the FileProvider URI) ────────────────────────────
 
     @Test
-    fun realFileForReturnsTheUnderlyingRegularFile() {
+    fun realFileForReturnsAnIndependentTransportSnapshot() {
         seedText("work/share.txt", "share me")
 
         val file = service.realFileFor(scopeId, "work/share.txt")
         assertTrue(file.exists())
         assertEquals("share me", file.readText())
+        seedText("work/share.txt", "new source")
+        assertEquals("share me", file.readText())
+        assertFalse(file.toPath() == real("work/share.txt"))
+    }
+
+    @Test
+    fun sharingLabelsDetectedTextAndPreservesStagedExtensionWithoutChangingSource() {
+        seedText("work/share.txt", "synthetic share body")
+        assertEquals("text/plain", service.mimeTypeFor(scopeId, "work/share.txt"))
+        val staged = service.realFileFor("ws-staged", "work/share.txt")
+        assertEquals("txt", staged.extension)
+        assertEquals("synthetic share body", staged.readText())
+        assertEquals("synthetic share body", real("work/share.txt").toFile().readText())
+        assertFalse(staged.toPath() == real("work/share.txt"))
     }
 
     @Test

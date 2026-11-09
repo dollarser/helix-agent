@@ -1,7 +1,6 @@
 package com.helix.tools.browser
 
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -10,9 +9,7 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -22,7 +19,7 @@ object BrowserClickTool {
     const val NAME: String = "browser.click"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -61,13 +58,12 @@ object BrowserClickTool {
                     required = listOf("status", "nodeIndex", "tag", "role", "reason"),
                 ),
             operationClass = ToolOperationClass.EXTERNAL_ACTION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -89,16 +85,6 @@ object BrowserClickTool {
                 return actionResult(out)
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }
 
 // ===========================================================================
@@ -108,7 +94,7 @@ object BrowserTypeTool {
     const val NAME: String = "browser.type"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -148,13 +134,12 @@ object BrowserTypeTool {
                     required = listOf("status", "nodeIndex", "tag", "role", "reason"),
                 ),
             operationClass = ToolOperationClass.EXTERNAL_ACTION,
-            baseRisk = RiskLevel.L2,
             timeout = 30.seconds,
             maxOutputBytes = 4096,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -179,16 +164,6 @@ object BrowserTypeTool {
                 return actionResult(out)
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }
 
 /** Maps a closed [ActionOutcome] to the click/type result (shared by [BrowserClickTool] and [BrowserTypeTool]). */
@@ -221,7 +196,7 @@ object BrowserScrollTool {
     const val NAME: String = "browser.scroll"
     const val VERSION: Int = 1
 
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(origin: ToolOrigin.PluginOrigin): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -257,13 +232,12 @@ object BrowserScrollTool {
                     required = listOf("status", "dx", "dy", "reason"),
                 ),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
-            baseRisk = RiskLevel.L1,
             timeout = 15.seconds,
             maxOutputBytes = 2048,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-            origin = ToolOrigin.BuiltInOrigin,
+            origin = origin,
         )
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
@@ -318,14 +292,4 @@ object BrowserScrollTool {
                 }
             }
         }
-
-    fun register(
-        registry: ToolRegistry,
-        implementations: ToolImplementationRegistry,
-        bridge: BrowserToolBridge,
-    ) {
-        val d = descriptor()
-        registry.register(d)
-        implementations.register(d, executor(bridge))
-    }
 }

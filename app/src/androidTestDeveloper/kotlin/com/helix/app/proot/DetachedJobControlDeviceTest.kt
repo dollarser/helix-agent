@@ -5,11 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.storage.HelixStorage
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -35,21 +35,20 @@ class DetachedJobControlDeviceTest {
             val client = DetachedJobClient(context)
             try {
                 assertTrue(fixture.job.submit(client).accepted)
-                val query = fixture.ownership.guard(fixture.control.executor(stop = false))
-                val first = query.execute(fixture.call) as ToolExecutorResult.Completed
+                val first = fixture.query() as ToolExecutorResult.Completed
                 assertEquals(
                     fixture.job.binding.jobId,
                     first.output.jsonObject
                         .getValue("jobId")
                         .jsonPrimitive.content,
                 )
-                assertNull(fixture.ownership.acquire("foreign-writer"))
-                val cancel = fixture.ownership.guard(fixture.control.executor(stop = true))
+                requireNotNull(fixture.ownership.acquire("foreign-writer")).close()
+                val cancel = fixture.ownership.guard(fixture.control.executor())
                 assertTrue(cancel.execute(fixture.call) is ToolExecutorResult.Completed)
                 val until = android.os.SystemClock.elapsedRealtime() + 15_000
                 var state = ""
                 while (android.os.SystemClock.elapsedRealtime() < until && state != "CANCELLED") {
-                    val report = query.execute(fixture.call) as ToolExecutorResult.Completed
+                    val report = fixture.query() as ToolExecutorResult.Completed
                     state =
                         report.output.jsonObject
                             .getValue("state")
@@ -57,8 +56,8 @@ class DetachedJobControlDeviceTest {
                     Thread.sleep(100)
                 }
                 assertEquals("CANCELLED", state)
-                assertEquals(fixture.owner, fixture.ownership.retainedOwner())
-                assertNull(fixture.ownership.acquire("writer-before-import"))
+                assertEquals(fixture.owner, fixture.ownership.retainedOwners().singleOrNull())
+                requireNotNull(fixture.ownership.acquire("writer-before-import")).close()
             } finally {
                 client.cancel(fixture.job.binding)
             }
@@ -67,14 +66,16 @@ class DetachedJobControlDeviceTest {
 
     @Test fun foreignSessionAndUnknownOriginalCallFailBeforeRuntimeAccess() {
         Fixture(context).use { fixture ->
-            val query = fixture.ownership.guard(fixture.control.executor(stop = false))
-            assertThrows(IllegalStateException::class.java) {
-                query.execute(fixture.call.copy(sessionId = "foreign-session"))
-            }
-            assertThrows(IllegalArgumentException::class.java) {
-                query.execute(fixture.call.copy(args = buildJsonObject { put("originalCallId", "missing") }))
-            }
-            assertEquals(fixture.owner, fixture.ownership.retainedOwner())
+            val cancel = fixture.ownership.guard(fixture.control.executor())
+            val foreign = fixture.call.copy(sessionId = "foreign-session")
+            val missing = fixture.call.copy(args = buildJsonObject { put("originalCallId", "missing") })
+            assertThrows(IllegalStateException::class.java) { cancel.execute(foreign) }
+            assertThrows(IllegalArgumentException::class.java) { cancel.execute(missing) }
+            assertThrows(IllegalStateException::class.java) { fixture.query(foreign) }
+            val observation = fixture.query(missing) as ToolExecutorResult.Failed
+            assertTrue(observation.sideEffectFree)
+            assertTrue(observation.detail.startsWith("JOB_HANDLE_INVALID:"))
+            assertEquals(fixture.owner, fixture.ownership.retainedOwners().singleOrNull())
             requireNotNull(fixture.ownership.acquireReconciliation(fixture.owner)).close()
         }
     }
@@ -87,15 +88,15 @@ class DetachedJobControlDeviceTest {
         private val root = File(context.cacheDir, name)
         private val storage = HelixStorage.open(context, name, File(root, "content"))
         val owner = ExecutionOwnership.Owner(job.binding.executionId, job.binding.jobId)
-        private var retained: ExecutionOwnership.Owner? = null
+        private var retained: Set<ExecutionOwnership.Owner> = emptySet()
         val ownership =
             ExecutionOwnership(
                 object : ExecutionOwnership.Store {
-                    override fun read() = retained
+                    override fun owners() = retained
 
-                    override fun compareAndSet(
-                        expected: ExecutionOwnership.Owner?,
-                        replacement: ExecutionOwnership.Owner?,
+                    override fun update(
+                        expected: Set<ExecutionOwnership.Owner>,
+                        replacement: Set<ExecutionOwnership.Owner>,
                     ): Boolean {
                         if (retained != expected) return false
                         retained = replacement
@@ -104,6 +105,19 @@ class DetachedJobControlDeviceTest {
                 },
             )
         val control = DetachedJobControl.create(context, storage, ownership)
+        private val observations =
+            com.helix.tools.framework.JobObservationService(
+                LinuxJobObservationPort.create(context, storage),
+                object : com.helix.core.model.Clock {
+                    override fun now(): Instant = Instant.now()
+                },
+            )
+
+        fun query(request: ExecutableToolCall = call): ToolExecutorResult =
+            observations
+                .statusForUser(request.copy(toolCallId = UUID.randomUUID().toString()))
+                .get(5, java.util.concurrent.TimeUnit.SECONDS)
+
         val call =
             ExecutableToolCall(
                 "control-call",
@@ -148,6 +162,7 @@ class DetachedJobControlDeviceTest {
         }
 
         override fun close() {
+            observations.close()
             storage.close()
             context.deleteDatabase(name)
             root.deleteRecursively()

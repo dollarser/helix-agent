@@ -12,12 +12,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
 import com.helix.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.helix.app.ui.navigateTo
 import com.helix.app.ui.resetDeterministicUiState
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnState
@@ -97,16 +99,17 @@ class CommandExecutionDetailsDeviceTest {
     }
 
     private fun seedTurn(storage: HelixStorage) {
-        TurnCoordinator
-            .start(
-                storage,
-                SystemClock(),
-                { UUID.randomUUID().toString() },
-                TurnStartSpec(SESSION, TURN, "$TURN-model", "command-fixture", "HXA194 command fixture"),
-            ).apply {
+        startFixtureTurn(
+            storage,
+            SystemClock(),
+            { UUID.randomUUID().toString() },
+            TurnStartSpec(SESSION, TURN, "$TURN-model", "command-fixture", "HXA194 command fixture"),
+        ).apply {
+            kotlinx.coroutines.runBlocking {
                 beginModelStream().apply(ModelEvent.TextDelta("HXA194 command fixture result"))
-                terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
             }
+            settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+        }
     }
 
     /** One settled bash call of the fixture, with (or without) its persisted result row. */
@@ -195,12 +198,15 @@ class CommandExecutionDetailsDeviceTest {
         // written to storage directly, so reload through the production seam before
         // waiting for this fixture's row.
         chat.refreshSessions()
+        compose.navigateTo(com.helix.app.ui.CONVERSATION_HISTORY_ROUTE)
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
             compose.onAllNodesWithTag("chat-session-$SESSION").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("chat-session-$SESSION").performScrollTo().performClick()
         compose.waitForIdle()
         stopAwait { chat.screen.value.openSessionId == SESSION }
+        scrollToConversationNode("tool-details-$CALL_FAILED")
+        compose.onNodeWithTag("tool-details-$CALL_FAILED").performScrollTo().performClick()
         scrollToConversationNode("command-detail-$CALL_FAILED")
         compose.onNodeWithTag("command-detail-$CALL_FAILED").performScrollTo().performClick()
         compose.waitForIdle()

@@ -24,6 +24,8 @@ internal class CodexPayloadJobStore(
 
     fun canAcceptNew(incomingBytes: Int) = incomingBytes > 0 && records.canAcceptNew()
 
+    fun hasRetainedEvidence(): Boolean = records.hasRetainedEvidence()
+
     fun recoverInterrupted(now: Long) {
         records.recoverInterrupted(now)
         File(File(root, "provider-v1"), "codex-model-jobs").listFiles()?.forEach { directory ->
@@ -99,6 +101,10 @@ internal class CodexPayloadJobStore(
     ): CliModelJobRecord {
         records.expireEvidence(now)
         val current = requireNotNull(load(record.jobId))
+        require(current.state.terminal && current.requestSha256 == record.requestSha256) {
+            "Cannot acknowledge a live or foreign execution"
+        }
+        require(current.state == CliModelJobState.EVIDENCE_EXPIRED || current.outputSha256 == record.outputSha256)
         if (current.state == CliModelJobState.EVIDENCE_EXPIRED) return current
         payloads.validateCleanup(record.jobId)
         val acknowledged = current.copy(reconciledAtEpochMillis = current.reconciledAtEpochMillis ?: now)
@@ -136,14 +142,17 @@ internal data class CodexReconcile(
 @Suppress("TooManyFunctions") // Submission, publication, cancellation and result acknowledgement share one lock.
 internal class CodexPayloadJobRunner(
     private val store: CodexPayloadJobStore,
-    private val execute: (ByteArray) -> CodexModelExecution,
-    private val cancelExecution: () -> Unit,
+    private val execute: (ByteArray, SubscriptionCancellation) -> CodexModelExecution,
     private val clock: () -> Long = System::currentTimeMillis,
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
-    private val executeStreaming: ((ByteArray, (List<ModelEvent>) -> Unit) -> CodexModelExecution)? = null,
+    private val executeStreaming: (
+        (ByteArray, SubscriptionCancellation, (List<ModelEvent>) -> Unit) -> CodexModelExecution
+    )? = null,
 ) : AutoCloseable {
     private val lock = Any()
     private var activeJobId: String? = null
+    private var cancellation: SubscriptionCancellation? = null
+    private var closed = false
     private val progress = CodexJobProgress(store.previewFile)
 
     init {
@@ -167,7 +176,7 @@ internal class CodexPayloadJobRunner(
             }
             require(sha256(payload) == requestSha256) { "request hash mismatch" }
             CliModelRequestCodec.decode(payload)
-            if (activeJobId != null) return@synchronized CodexPayloadSubmit.Busy
+            if (closed || activeJobId != null) return@synchronized CodexPayloadSubmit.Busy
             if (!store.canAcceptNew(payload.size)) return@synchronized CodexPayloadSubmit.JournalFull
             progress.clear()
             val pending = CliModelJobRecord(jobId, requestSha256, CliModelJobState.PENDING, clock())
@@ -179,16 +188,18 @@ internal class CodexPayloadJobRunner(
                 throw failure
             }
             activeJobId = jobId
+            val stop = SubscriptionCancellation().also { cancellation = it }
             try {
                 worker.submit {
                     try {
-                        runJob(pending)
+                        runJob(pending, stop)
                     } finally {
                         synchronized(lock) {
                             if (activeJobId == jobId) {
                                 activeJobId = null
                                 progress.clear()
                             }
+                            if (cancellation === stop) cancellation = null
                         }
                     }
                 }
@@ -206,22 +217,55 @@ internal class CodexPayloadJobRunner(
             store.load(jobId)
         }
 
+    /** Stops submit/ACK races, but never stops an execution merely to reclaim its evidence. */
+    fun pruneReplay(
+        candidates: List<com.helix.runtime.cli.client.CliReplayEntry>,
+        maintenance: AntigravityReplayMaintenance,
+    ): com.helix.runtime.cli.client.CliReplayPruneResult =
+        synchronized(lock) {
+            if (closed || activeJobId != null || store.hasRetainedEvidence()) {
+                com.helix.runtime.cli.client
+                    .CliReplayPruneResult(0, candidates.size, 0, 0, busy = true)
+            } else {
+                maintenance.prune(candidates)
+            }
+        }
+
     fun readProgress(
         jobId: String,
         offset: Int,
     ): List<ModelEvent> =
         synchronized(lock) {
             require(offset >= 0)
-            if (activeJobId != jobId) emptyList() else progress.read(offset)
+            if (activeJobId != jobId || store.load(jobId)?.state != CliModelJobState.RUNNING) {
+                emptyList()
+            } else {
+                progress.read(offset)
+            }
         }
 
-    fun cancel(jobId: String): CliModelJobRecord? =
-        synchronized(lock) {
-            val record = store.load(jobId) ?: return@synchronized null
-            if (record.state.terminal) return@synchronized record
-            if (activeJobId == jobId) cancelExecution()
-            record.copy(state = CliModelJobState.CANCELLED, terminalAtEpochMillis = clock()).also(store::put)
-        }
+    fun cancel(jobId: String): CliModelJobRecord? {
+        var resource: java.io.Closeable? = null
+        val outcome =
+            synchronized(lock) {
+                val record = store.load(jobId) ?: return@synchronized null
+                if (record.state.terminal) return@synchronized record
+                // A queued job can be stopped before execution; a running one needs real worker exit.
+                val requested =
+                    if (record.state == CliModelJobState.PENDING) {
+                        record.copy(state = CliModelJobState.CANCELLED, terminalAtEpochMillis = clock())
+                    } else {
+                        record.copy(state = CliModelJobState.CANCEL_REQUESTED)
+                    }
+                store.put(requested)
+                if (activeJobId == jobId) resource = cancellation?.request()
+                requested
+            }
+        // A backend close may wait for a worker that publishes progress under lock.
+        // The sticky intent and exact resource were already captured; no newer job can be cancelled here.
+        resource?.close()
+        return outcome
+    }
 
     fun prepareReconcile(jobId: String): CodexReconcile? =
         synchronized(lock) {
@@ -257,14 +301,20 @@ internal class CodexPayloadJobRunner(
         }
 
     override fun close() {
-        synchronized(lock) {
-            activeJobId?.let(::cancel)
+        val job =
+            synchronized(lock) {
+                closed = true
+                activeJobId
+            }
+        try {
+            job?.let(::cancel)
+        } finally {
             worker.shutdownNow()
         }
     }
 
     @Suppress("TooGenericExceptionCaught") // Persist failure after any result-publication error; never return success.
-    private fun runJob(pending: CliModelJobRecord) {
+    private fun runJob(pending: CliModelJobRecord, stop: SubscriptionCancellation) {
         synchronized(lock) {
             val live = store.load(pending.jobId)
             if (live == null || live.state != CliModelJobState.PENDING) {
@@ -276,13 +326,16 @@ internal class CodexPayloadJobRunner(
         val result =
             runCatching {
                 val bytes = store.loadRequest(pending.jobId)
-                executeStreaming?.invoke(bytes) { chunk ->
+                stop.checkActive()
+                executeStreaming?.invoke(bytes, stop) { chunk ->
                     synchronized(lock) {
-                        if (activeJobId == pending.jobId && store.load(pending.jobId)?.state?.terminal == false) {
+                        if (activeJobId == pending.jobId &&
+                            store.load(pending.jobId)?.state == CliModelJobState.RUNNING
+                        ) {
                             progress.append(chunk)
                         }
                     }
-                } ?: execute(bytes)
+                } ?: execute(bytes, stop)
             }.mapCatching { execution ->
                 // Malformed output must settle this job, not leave the runner permanently busy.
                 try {
@@ -294,9 +347,16 @@ internal class CodexPayloadJobRunner(
                     (execution.events as? java.io.Closeable)?.close()
                 }
             }
+        finishJob(pending, result)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Failed durable publication must remain failed.
+    private fun finishJob(pending: CliModelJobRecord, result: Result<Pair<String, String>>) {
         synchronized(lock) {
             val live = store.load(pending.jobId)
-            if (live != null && !live.state.terminal && result.isSuccess) {
+            if (live?.state == CliModelJobState.CANCEL_REQUESTED) {
+                store.put(live.copy(state = CliModelJobState.CANCELLED, terminalAtEpochMillis = clock()))
+            } else if (live != null && !live.state.terminal && result.isSuccess) {
                 val (model, outputHash) = result.getOrThrow()
                 try {
                     store.put(
@@ -328,7 +388,7 @@ internal class CodexPayloadJobRunner(
         publish: () -> Unit,
     ) {
         synchronized(lock) {
-            if (store.load(jobId)?.state?.terminal == false) publish()
+            if (store.load(jobId)?.state == CliModelJobState.RUNNING) publish()
         }
     }
 

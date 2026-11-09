@@ -1,16 +1,10 @@
 package com.helix.app.ui
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,9 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,14 +33,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import com.helix.app.AppContainer
 import com.helix.app.R
-import com.helix.app.connector.ConnectorService
+import com.helix.app.plugin.PluginService
 import com.helix.app.proot.ProotToolModule
 import com.helix.core.model.Capability
 import com.helix.core.policy.CapabilityCenter
 import com.helix.core.policy.GrantState
+import com.helix.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -67,7 +59,9 @@ import kotlinx.coroutines.withContext
 @Suppress("FunctionName")
 internal fun CapabilitiesScreenDestination(
     container: AppContainer,
-    onOpenSettings: () -> Unit,
+    onOpenSystemPermissions: () -> Unit,
+    onOpenSafety: () -> Unit,
+    onOpenRuntime: () -> Unit,
     onOpenExtensions: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -80,27 +74,16 @@ internal fun CapabilitiesScreenDestination(
         // runs off the main thread, matching how ProotRuntimeSection refreshes.
         rows =
             withContext(Dispatchers.IO) {
-                buildCapabilityRows(container.capabilityCenter, container.connectorService)
+                buildCapabilityRows(container.capabilityCenter, container.pluginService)
             }
     }
 
-    val requestPermission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) revision += 1
-        }
     val callbacks =
         CapCallbacks(
             onTestNotification = { postTestNotification(context) },
-            onRequestPermission = requestPermission::launch,
-            onOpenAppDetails = {
-                openSystemSettings(
-                    context,
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    "package:${context.packageName}".toUri(),
-                )
-            },
-            onOpenAccessibility = { openSystemSettings(context, Settings.ACTION_ACCESSIBILITY_SETTINGS, null) },
-            onOpenSettings = onOpenSettings,
+            onOpenSystemPermissions = onOpenSystemPermissions,
+            onOpenSafety = onOpenSafety,
+            onOpenRuntime = onOpenRuntime,
             onOpenExtensions = onOpenExtensions,
         )
 
@@ -116,7 +99,7 @@ internal fun CapabilitiesScreenDestination(
                 Text(stringResource(R.string.cap_refresh))
             }
         }
-        LazyColumn(
+        IndicatedLazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -157,7 +140,7 @@ private fun CapabilityRowView(
             GrantState.DENIED -> MaterialTheme.colorScheme.tertiary
             GrantState.UNAVAILABLE, GrantState.LOST -> MaterialTheme.colorScheme.onSurfaceVariant
         }
-    Card(
+    HelixCard(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
@@ -205,52 +188,37 @@ private fun CapabilityDetailRow(
     }
 }
 
-/**
- * Row-specific Test / Repair / Disable actions. Apps cannot revoke system grants
- * programmatically, so "Repair" requests the permission (or opens the right system screen)
- * and "Disable" points at the system settings where the user actually toggles it off — the
- * honest affordance, never a fake in-app switch.
- */
+/** Capability rows stay observational; management actions deep-link to the single authority. */
 @Composable
 @Suppress("FunctionName")
 private fun CapabilityActions(
     row: CapRow,
     callbacks: CapCallbacks,
 ) {
-    // Grant when the user has not allowed it; otherwise point at the system screen that
-    // actually revokes it (the honest "Disable").
-    val grantOrDisable: (String) -> CapAction = { permission ->
-        if (row.grant == GrantState.DENIED) {
-            CapAction("grant", R.string.cap_action_grant, { callbacks.onRequestPermission(permission) })
-        } else {
-            CapAction("disable", R.string.cap_action_disable, callbacks.onOpenAppDetails)
-        }
-    }
     val actions =
         when (row.key) {
             "notifications" -> {
                 listOf(
                     CapAction("test", R.string.cap_action_test, callbacks.onTestNotification),
-                    if (Build.VERSION.SDK_INT < 33) {
-                        // Notifications need no runtime permission below API 33; only the system toggle.
-                        CapAction("disable", R.string.cap_action_disable, callbacks.onOpenAppDetails)
-                    } else {
-                        grantOrDisable(Manifest.permission.POST_NOTIFICATIONS)
-                    },
+                    CapAction("manage", R.string.cap_action_manage, callbacks.onOpenSystemPermissions),
                 )
             }
 
             "calendar" -> {
-                listOf(grantOrDisable(Manifest.permission.WRITE_CALENDAR))
+                listOf(CapAction("manage", R.string.cap_action_manage, callbacks.onOpenSystemPermissions))
             }
 
             "accessibility" -> {
-                listOf(CapAction("repair", R.string.cap_action_open, callbacks.onOpenAccessibility))
+                listOf(CapAction("manage", R.string.cap_action_manage, callbacks.onOpenSystemPermissions))
+            }
+
+            "root" -> {
+                listOf(CapAction("manage", R.string.cap_action_manage, callbacks.onOpenSafety))
             }
 
             "runtime" -> {
                 if (ProotToolModule.AVAILABLE) {
-                    listOf(CapAction("open", R.string.cap_action_open, callbacks.onOpenSettings))
+                    listOf(CapAction("open", R.string.cap_action_open, callbacks.onOpenRuntime))
                 } else {
                     emptyList()
                 }
@@ -286,7 +254,7 @@ private fun CapabilityActions(
  */
 private fun buildCapabilityRows(
     center: CapabilityCenter,
-    connector: ConnectorService,
+    connector: PluginService,
 ): List<CapRow> {
     val files = center.check(Capability.SAF_DOCUMENT_TREE).state
     val browser = center.check(Capability.WEB_BROWSING).state
@@ -296,7 +264,8 @@ private fun buildCapabilityRows(
     val root = center.check(Capability.ROOT_SHELL).state
     val mcpCount = connector.list().sumOf { c -> c.endpoints.count { connector.enabled(it) } }
     val prootAvailable = ProotToolModule.AVAILABLE
-    val prootLabel = if (prootAvailable) ProotToolModule.verifyStatusLabel() else null
+    val prootStatus =
+        if (prootAvailable) ProotToolModule.installationStatus().labelRes() else R.string.cap_status_unavailable
     val prootGrant = if (prootAvailable) GrantState.GRANTED else GrantState.UNAVAILABLE
     val mcpGrant = if (mcpCount > 0) GrantState.GRANTED else GrantState.UNAVAILABLE
     return listOf(
@@ -305,7 +274,7 @@ private fun buildCapabilityRows(
         standardRow("notifications", notifications),
         standardRow("calendar", calendar),
         standardRow("accessibility", accessibility, accessibility = true),
-        customRow("runtime", prootGrant, prootLabel, null, R.string.cap_status_ready),
+        customRow("runtime", prootGrant, null, null, prootStatus),
         standardRow("root", root),
         // mcpCount is non-null, so the row always shows the "N connected" plural; statusRes is
         // only a defensive fallback for the (impossible) null-count case.
@@ -471,10 +440,9 @@ private data class CapAction(
 
 private class CapCallbacks(
     val onTestNotification: () -> Unit,
-    val onRequestPermission: (String) -> Unit,
-    val onOpenAppDetails: () -> Unit,
-    val onOpenAccessibility: () -> Unit,
-    val onOpenSettings: () -> Unit,
+    val onOpenSystemPermissions: () -> Unit,
+    val onOpenSafety: () -> Unit,
+    val onOpenRuntime: () -> Unit,
     val onOpenExtensions: () -> Unit,
 )
 
@@ -499,12 +467,4 @@ private fun postTestNotification(context: Context) {
             .setAutoCancel(true)
             .build()
     manager.notify(TEST_NOTIFICATION_ID, notification)
-}
-
-private fun openSystemSettings(
-    context: Context,
-    action: String,
-    uri: Uri?,
-) {
-    context.startActivity(if (uri != null) Intent(action, uri) else Intent(action))
 }

@@ -1,11 +1,14 @@
 package com.helix.app.approval
 
 import com.helix.core.model.AgentMode
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.Capability
 import com.helix.core.model.Clock
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
+import com.helix.core.model.NoCancellation
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
@@ -20,19 +23,14 @@ import com.helix.tools.framework.ApprovalAcquisition
 import com.helix.tools.framework.ApprovalBroker
 import com.helix.tools.framework.ApprovalRequest
 import com.helix.tools.framework.AuditSink
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.DispatchAuditEvent
-import com.helix.tools.framework.DispatchOutcomeCode
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.NoCancellation
 import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchOutcome
 import com.helix.tools.framework.ToolDispatchRequest
 import com.helix.tools.framework.ToolDispatcher
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolImplementationRegistry
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
@@ -64,7 +62,7 @@ import kotlin.time.Duration.Companion.seconds
 class ApprovalFlowTest {
     private lateinit var clock: FakeClock
     private lateinit var registry: ToolRegistry
-    private lateinit var impls: ToolImplementationRegistry
+
     private lateinit var broker: HoldingBroker
     private lateinit var sink: RecordingSink
     private lateinit var dispatcher: ToolDispatcher
@@ -74,7 +72,7 @@ class ApprovalFlowTest {
     fun setUp() {
         clock = FakeClock(Instant.parse("2026-01-01T00:00:00Z"))
         registry = ToolRegistry()
-        impls = ToolImplementationRegistry()
+
         val center =
             CapabilityCenter(
                 object : CapabilityResolver {
@@ -90,7 +88,7 @@ class ApprovalFlowTest {
             )
         broker = HoldingBroker()
         sink = RecordingSink()
-        dispatcher = ToolDispatcher(clock, registry, impls, center, PolicyEngine(clock), broker, sink)
+        dispatcher = ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink)
         l2Descriptor =
             ToolDescriptor(
                 name = ToolName("fs.write"),
@@ -99,7 +97,6 @@ class ApprovalFlowTest {
                 inputSchema = json("""{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}"""),
                 outputSchema = json("""{"type":"object"}"""),
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
-                baseRisk = RiskLevel.L2,
                 timeout = 30.seconds,
                 maxOutputBytes = 4096L,
                 requiredCapabilities = emptySet(),
@@ -107,8 +104,8 @@ class ApprovalFlowTest {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
             )
-        registry.register(l2Descriptor)
-        impls.register(
+
+        registry.register(
             l2Descriptor,
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult =
@@ -176,7 +173,7 @@ class ApprovalFlowTest {
         val pendingBinding = broker.acquireCalls.single().binding
 
         // The binding is structurally profile-blind (HXA-034 / ADR-0005 / security doc
-        // section 7.3): the canonical binding JSON has exactly the ten trusted fact
+        // section 7.3): the canonical binding JSON has exactly the eleven trusted fact
         // fields (HXA-042 added the full-descriptor contractHash, ADR-0011) and NO
         // profile field — switching the profile cannot change the pending decision,
         // the pending record or the mint.
@@ -187,6 +184,7 @@ class ApprovalFlowTest {
                 "argsHash",
                 "contractHash",
                 "executionTarget",
+                "implementationIdentity",
                 "scopeRef",
                 "schemaHash",
                 "sessionId",
@@ -233,7 +231,7 @@ class ApprovalFlowTest {
         // proof was consumed exactly once; call-1's proof was never minted.
         val auditDenial = sink.events.first { it.code == DispatchOutcomeCode.APPROVAL_DENIED }
         assertEquals(pendingBinding.hash, auditDenial.bindingHash)
-        assertEquals(RiskLevel.L2, auditDenial.riskLevel)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, auditDenial.operationClass)
         assertEquals(1, broker.consumeCalls.size)
     }
 
@@ -316,7 +314,7 @@ class ApprovalFlowTest {
         assertEquals(1, broker.consumeCalls.size)
         val event = sink.events.single()
         assertEquals(DispatchOutcomeCode.SUCCESS, event.code)
-        assertEquals(RiskLevel.L2, event.riskLevel)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, event.operationClass)
         assertTrue(event.executionStartedAt != null)
     }
 
@@ -403,8 +401,6 @@ class ApprovalFlowTest {
         override fun consume(proof: ApprovalProof) {
             consumeCalls += proof
         }
-
-        override fun reMint(proof: ApprovalProof): ApprovalProof? = proof
     }
 
     private class RecordingSink : AuditSink {

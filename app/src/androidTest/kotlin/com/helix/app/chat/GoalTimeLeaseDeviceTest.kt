@@ -4,11 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.agent.GoalRunSettlement
-import com.helix.app.agent.ModelStreamTerminal
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.application.agent.GoalTurnStart
+import com.helix.app.application.agent.StartedGoalTurn
+import com.helix.app.infrastructure.agent.TurnRecovery
 import com.helix.app.recovery.GoalUsageReservations
-import com.helix.app.recovery.RecoveryCoordinatorApp
+import com.helix.app.test.FixtureGoalRunCoordinator
+import com.helix.app.test.settleFixtureTerminal
 import com.helix.core.agent.GoalWakeReason
+import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
 import com.helix.core.model.TurnBudgets
@@ -61,7 +65,8 @@ class GoalTimeLeaseDeviceTest {
 
     @Test fun leaseCannotOverlapAnotherClockOrOversubscribeTheWakeBudget() =
         Fixture().use { f ->
-            assertFalse(f.reserve(10_001))
+            assertTrue(f.journal.reserve(f.request("beyond-old-limit", GoalUsageReservations.Kind.TIME_LEASE, 10_001)))
+            assertTrue(f.journal.checkpointLease("beyond-old-limit", 0, 2000, terminal = true))
             assertThrows(IllegalArgumentException::class.java) { f.reserve(GoalUsageReservations.MAX_LEASE_MILLIS + 1) }
             assertTrue(f.journal.reserve(f.request("ordinary", GoalUsageReservations.Kind.TIME, 1_000)))
             assertFalse(f.reserve())
@@ -75,8 +80,8 @@ class GoalTimeLeaseDeviceTest {
         Fixture().use { f ->
             assertTrue(f.reserve())
             assertTrue(f.journal.checkpointLease("lease", 2_000, 3_000))
-            f.started.coordinator.beginModelStream()
-            f.started.coordinator.terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
+            kotlinx.coroutines.runBlocking { f.started.coordinator.beginModelStream() }
+            f.started.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertNull(
                 f.storage.goalRuns
                     .resolve(f.started.runId)
@@ -126,7 +131,7 @@ class GoalTimeLeaseDeviceTest {
             assertTrue(f.reserve())
             assertTrue(f.journal.checkpointLease("lease", 2_000, 3_000))
             f.reopen()
-            RecoveryCoordinatorApp(f.storage, f.clock).recover()
+            TurnRecovery(f.storage, f.clock).recover()
             assertEquals(
                 8_000L,
                 f.storage.goals
@@ -136,7 +141,7 @@ class GoalTimeLeaseDeviceTest {
             val recovered = f.storage.goalUsageReservations.byId("lease")!!
             assertEquals("INTERRUPTED", recovered.state)
             assertEquals(8_000L, recovered.chargedMillis)
-            RecoveryCoordinatorApp(f.storage, f.clock).recover()
+            TurnRecovery(f.storage, f.clock).recover()
             assertFalse(f.journal.checkpointLease("lease", 4_000, 9_000, terminal = true))
             assertEquals(
                 8_000L,
@@ -169,13 +174,13 @@ class GoalTimeLeaseDeviceTest {
             )
             assertTrue(f.journal.checkpointLease("lease", 12_000, 13_001, terminal = true))
             assertEquals(
-                "BLOCKED",
+                "RUNNING",
                 f.storage.goals
                     .resolve(f.goalId)
                     .state,
             )
             assertEquals(
-                "BUDGET_EXHAUSTED(maxWakeDurationMillis)",
+                null,
                 f.storage.goalRuns
                     .resolve(f.started.runId)
                     .outcome,
@@ -218,12 +223,12 @@ class GoalTimeLeaseDeviceTest {
 
         init {
             storage.sessions.create("session", "Lease", null, null, 1_000)
-            val coordinator = GoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
+            val coordinator = FixtureGoalRunCoordinator(storage, clock) { UUID.randomUUID().toString() }
             goalId =
                 coordinator.create(
                     "Check result",
                     listOf("Result received"),
-                    GoalBudgets(5, 5, 1_000, 60_000, 10_000, 0),
+                    GoalBudgets(maxGoalRounds = 256),
                 )
             started =
                 requireNotNull(
@@ -232,7 +237,7 @@ class GoalTimeLeaseDeviceTest {
                             goalId,
                             GoalWakeReason.USER_OPEN,
                             TurnStartSpec("session", "turn", "model", "snapshot", "run"),
-                            TurnBudgets(5, 5, 800, 800, 5_000),
+                            TurnBudgets(maxOutputTokens = 800),
                         ),
                     ),
                 )

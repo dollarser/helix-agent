@@ -1,12 +1,11 @@
 package com.helix.tools.files
 
+import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.RiskLevel
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceQuotaPolicy
-import com.helix.tools.framework.CancelSignal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolExecutorResult
@@ -19,6 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,6 +38,87 @@ import java.time.Instant
  * conformance.
  */
 class FilesMutateToolsTest {
+    @Test
+    fun explicitBackupSurvivesReopenAndRestoreRefusesNewerChanges() {
+        val root = freshScope("checkpoint")
+        val path = "scope:ws:work/source.txt"
+        val backup = "scope:ws:work/source.before.txt"
+        val original = "original\r\n正文\n"
+        Files.writeString(root.resolve("work/source.txt"), original)
+        val copied =
+            copyExec(
+                store(root),
+                buildJsonObject {
+                    put("source", path)
+                    put("destination", backup)
+                },
+            ) as ToolExecutorResult.Completed
+        val previous =
+            copied.output.jsonObject
+                .getValue("sha256")
+                .jsonPrimitive.content
+        val edited =
+            EditTool.executor(store(root)).execute(
+                call(
+                    "edit",
+                    buildJsonObject {
+                        put("path", path)
+                        put("oldText", "original")
+                        put("newText", "edited")
+                        put("expectedSha256", previous)
+                    },
+                ),
+            ) as ToolExecutorResult.Completed
+        val receipt = edited.output.jsonObject
+        assertEquals(previous, receipt.getValue("previousSha256").jsonPrimitive.content)
+        val published = receipt.getValue("sha256").jsonPrimitive.content
+        // Reopening/cancelling an unrelated call does not undo an already published edit.
+        val reopened = store(root)
+        assertTrue(cancelledOverwrite(reopened, path) is ToolExecutorResult.Cancelled)
+        assertEquals("edited\r\n正文\n", Files.readString(root.resolve("work/source.txt")))
+        Files.writeString(root.resolve("work/source.txt"), "newer user change")
+
+        fun restore(expected: String) =
+            WriteTool.executor(reopened).execute(
+                call(
+                    "write",
+                    buildJsonObject {
+                        put("path", path)
+                        put("content", Files.readString(root.resolve("work/source.before.txt")))
+                        put("overwrite", true)
+                        put("expectedSha256", expected)
+                    },
+                ),
+            )
+        assertTrue(restore(published) is ToolExecutorResult.Failed)
+        assertEquals("newer user change", Files.readString(root.resolve("work/source.txt")))
+        assertEquals(original, Files.readString(root.resolve("work/source.before.txt")))
+        // After explicit review of the newer version, a guarded restore is a normal write.
+        val current =
+            com.helix.core.workspace.AtomicFileWriter
+                .sha256Hex(root.resolve("work/source.txt"))
+        assertTrue(restore(current) is ToolExecutorResult.Completed)
+        assertEquals(original, Files.readString(root.resolve("work/source.txt")))
+    }
+
+    private fun cancelledOverwrite(
+        store: WorkspaceArtifactStore,
+        path: String,
+    ): ToolExecutorResult =
+        WriteTool.executor(store).execute(
+            call(
+                "write",
+                buildJsonObject {
+                    put("path", path)
+                    put("content", "must not run")
+                    put("overwrite", true)
+                },
+                object : CancelSignal {
+                    override fun isCancelled(): Boolean = true
+                },
+            ),
+        )
+
     @get:Rule
     val tmp = TemporaryFolder()
 
@@ -125,6 +206,29 @@ class FilesMutateToolsTest {
 
     private val dstRef = "scope:ws:output/b.txt"
 
+    @Test
+    fun partialMoveReportsReviewWithoutClaimingNoEffect() {
+        listOf(false, true).forEach { overwrite ->
+            val a = freshScope("partial-source-$overwrite")
+            val b = freshScope("partial-target-$overwrite")
+            write(a, "work/a.txt", "payload")
+            if (overwrite) write(b, "output/b.txt", "old")
+            val store =
+                WorkspaceArtifactStore(
+                    ScopeRootResolver { if (it == "ws") a else b },
+                    deleteMovedSource = { throw java.io.IOException("private-path-must-not-leak") },
+                )
+            val result =
+                moveExec(store, copyArgs(srcRef, "scope:other:output/b.txt", overwrite))
+                    as ToolExecutorResult.Failed
+            assertTrue(result.requiresReview)
+            assertFalse(result.detail.contains("not performed"))
+            assertFalse(result.detail.contains("private-path"))
+            assertEquals("payload", String(Files.readAllBytes(a.resolve("work/a.txt"))))
+            assertEquals("payload", String(Files.readAllBytes(b.resolve("output/b.txt"))))
+        }
+    }
+
     // ── descriptor contract ─────────────────────────────────────────────────────────────
 
     @Test
@@ -136,9 +240,9 @@ class FilesMutateToolsTest {
         assertEquals("files.move", move.name.value)
         assertEquals("files.delete", delete.name.value)
         listOf(copy, move, delete).forEach { d ->
-            assertEquals(2, d.version.value)
+            assertEquals(1, d.version.value)
             assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
-            assertEquals(RiskLevel.L2, d.baseRisk)
+            assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
             assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
             assertTrue(ToolSchema.check(d.inputSchema).isEmpty())
             assertTrue(ToolSchema.check(d.outputSchema).isEmpty())

@@ -14,12 +14,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
-import com.helix.app.agent.ModelStreamTerminal
-import com.helix.app.agent.TurnCoordinator
 import com.helix.app.agent.TurnStartSpec
+import com.helix.app.test.settleFixtureTerminal
+import com.helix.app.test.startFixtureTurn
 import com.helix.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.helix.app.ui.navigateTo
 import com.helix.app.ui.resetDeterministicUiState
+import com.helix.core.agent.ModelStreamTerminal
+import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnState
@@ -111,16 +113,17 @@ class CommandResultBrowseDeviceTest {
     }
 
     private fun seedTurn(storage: HelixStorage) {
-        TurnCoordinator
-            .start(
-                storage,
-                SystemClock(),
-                { UUID.randomUUID().toString() },
-                TurnStartSpec(SESSION, TURN, "$TURN-model", "command-fixture", "HXA194 developer fixture"),
-            ).apply {
+        startFixtureTurn(
+            storage,
+            SystemClock(),
+            { UUID.randomUUID().toString() },
+            TurnStartSpec(SESSION, TURN, "$TURN-model", "command-fixture", "HXA194 developer fixture"),
+        ).apply {
+            kotlinx.coroutines.runBlocking {
                 beginModelStream().apply(ModelEvent.TextDelta("HXA194 developer fixture result"))
-                terminalize(ModelStreamTerminal(TurnState.COMPLETED, null))
             }
+            settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+        }
     }
 
     /**

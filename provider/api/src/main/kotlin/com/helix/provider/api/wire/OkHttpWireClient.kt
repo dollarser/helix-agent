@@ -22,8 +22,8 @@ import kotlin.coroutines.resumeWithException
  *   chunk callback is where the provider emits into the event flow, and a
  *   dispatcher switch around it breaks the flow's SafeCollector context check;
  * - the [WireResponse] owns the connection: the caller MUST [WireBody.close] the
- *   body when done (a `finally` in the provider's flow) — for non-2xx responses
- *   the body is drained and closed before the status is consumed;
+ *   body when done (a `finally` in the provider's flow) — non-2xx responses
+ *   are mapped by status without reading the body, then closed;
  * - [WireBody.bytes] and [WireBody.forEachChunk] are bounded by [maxBodyBytes]: a
  *   longer body fails with [IOException] instead of growing unbounded (provider
  *   streams are additionally bounded per line/event by the SSE readers);
@@ -38,16 +38,24 @@ public class OkHttpWireClient(
     connectTimeoutMillis: Long = DEFAULT_CONNECT_TIMEOUT_MS,
     readTimeoutMillis: Long = DEFAULT_READ_TIMEOUT_MS,
     private val maxBodyBytes: Long = DEFAULT_MAX_BODY_BYTES,
+    followRedirects: Boolean = false,
     private val client: OkHttpClient =
         OkHttpClient
             .Builder()
-            .connectTimeout(connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .dns {
+                com.helix.core.policy.network.NativeNetwork
+                    .resolve(it)
+            }.connectTimeout(connectTimeoutMillis, TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMillis, TimeUnit.MILLISECONDS)
+            .followRedirects(followRedirects)
+            .retryOnConnectionFailure(false)
+            // HTTP is an explicit endpoint choice, never an automatic HTTPS downgrade.
+            .followSslRedirects(false)
             .build(),
 ) : WireClient {
     override suspend fun open(request: WireRequest): WireResponse =
         suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(Request0Builder.build(request, JSON_MEDIA_TYPE))
+            val call = client.newCall(Request0Builder.build(request, JSON_MEDIA_TYPE, singleUse = true))
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(
                 object : okhttp3.Callback {
@@ -157,14 +165,37 @@ public class OkHttpWireClient(
         fun build(
             request: WireRequest,
             mediaType: okhttp3.MediaType,
+            singleUse: Boolean,
         ): okhttp3.Request =
             okhttp3.Request
                 .Builder()
                 .url(request.url)
                 .method(
                     request.method,
-                    request.body?.let { it.toRequestBody(mediaType) },
+                    request.body?.let {
+                        val contentType =
+                            request.headers.entries
+                                .firstOrNull {
+                                    it.key.equals("Content-Type", ignoreCase = true)
+                                }?.value
+                                ?.toMediaType() ?: mediaType
+                        val body = it.toRequestBody(contentType)
+                        if (singleUse) SingleUseBody(body) else body
+                    },
                 ).apply { request.headers.forEach { (name, value) -> header(name, value) } }
                 .build()
+    }
+
+    /** Also blocks HTTP follow-ups (for example 503 + Retry-After: 0), not just connection recovery. */
+    private class SingleUseBody(
+        private val body: okhttp3.RequestBody,
+    ) : okhttp3.RequestBody() {
+        override fun contentType() = body.contentType()
+
+        override fun contentLength() = body.contentLength()
+
+        override fun isOneShot() = true
+
+        override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
     }
 }

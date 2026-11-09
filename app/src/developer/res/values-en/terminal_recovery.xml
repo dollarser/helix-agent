@@ -1,0 +1,5 @@
+<resources>
+    <string name="terminal_clear_display">Clear current display</string>
+    <string name="terminal_stop_close">Close terminal</string>
+    <string name="terminal_stop_close_body">Stop commands in this window. Workspace files are retained.</string>
+</resources>
