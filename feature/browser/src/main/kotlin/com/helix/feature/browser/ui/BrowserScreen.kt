@@ -337,6 +337,7 @@ fun BrowserScreen(
 
         // Modals & Sheets
         if (showTabSwitcher) {
+            val recent by controller.recentlyClosed.collectAsStateWithLifecycle()
             BrowserTabSwitcher(
                 state = state,
                 onSelectTab = { controller.select(it) },
@@ -344,6 +345,11 @@ fun BrowserScreen(
                 onNewTab = { isIncognito -> controller.tryNewTab(isIncognito) },
                 onCloseAllTabs = { controller.closeAllTabs() },
                 onDismiss = { showTabSwitcher = false },
+                tabManagement = {
+                    TabManagementActions(recent, state.tabs.size, controller::reopenClosedTab) {
+                        showTabSwitcher = false
+                    }
+                },
             )
         }
 
