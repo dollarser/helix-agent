@@ -59,7 +59,7 @@ data class FindInPageState(
  * The feature facade: one command per user action + one callback per WebView event, so the
  * function count is intrinsic to the surface, not a design smell.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class BrowserController(
     context: Context,
     private val clockMillis: () -> Long = { System.currentTimeMillis() },
@@ -78,6 +78,8 @@ class BrowserController(
     /** The last successful snapshot per tab (HXA-061); the node tokens the HXA-062 tools may use. */
     private val snapshots = HashMap<String, BrowserSnapshot>()
     private val _state = MutableStateFlow(tabs.state())
+    private val recentTabsState = MutableStateFlow(RecentlyClosedTabs())
+    internal val recentlyClosed = recentTabsState.asStateFlow()
     private val _storageFailure = MutableStateFlow(false)
     val storageFailure: StateFlow<Boolean> = _storageFailure.asStateFlow()
     private val sessions =
@@ -158,6 +160,7 @@ class BrowserController(
     }
 
     fun closeAllTabs() {
+        recentTabsState.value = recentTabsState.value.record(tabs.state().tabs)
         tabs.closeAllTabs()
         viewBinding.current?.clear()
         snapshots.clear()
@@ -177,6 +180,12 @@ class BrowserController(
     }
 
     fun closeTab(id: String) {
+        val closing = tab(id) ?: return
+        destroyTab(id)
+        recentTabsState.value = recentTabsState.value.record(listOf(closing))
+    }
+
+    private fun destroyTab(id: String) {
         tabs.closeTab(id)
         viewBinding.current
             ?.hosts
@@ -184,6 +193,26 @@ class BrowserController(
             ?.destroy()
         snapshots.remove(id)
         publish()
+    }
+
+    internal fun reopenClosedTab(id: String): Boolean {
+        val entry = recentTabsState.value.entries.firstOrNull { it.id == id } ?: return false
+        val result = openTab(entry.url)
+        return when {
+            result.failureReason != null -> {
+                false
+            }
+
+            result.url == BrowserTabController.ABOUT_BLANK -> {
+                destroyTab(result.tabId)
+                false
+            }
+
+            else -> {
+                recentTabsState.value = recentTabsState.value.remove(id)
+                true
+            }
+        }
     }
 
     fun select(id: String) {
@@ -220,6 +249,7 @@ class BrowserController(
         snapshots.clear()
         _contextMenu.value = null
         _findState.value = FindInPageState()
+        recentTabsState.value = RecentlyClosedTabs()
         tabs.closeBrowser()
         publish()
         return flushSession()
@@ -550,6 +580,7 @@ class BrowserController(
     fun clearHistory() {
         check(sessionReady.isCompleted)
         sessions.allowExplicitReset()
+        recentTabsState.value = RecentlyClosedTabs()
         viewBinding.current?.clear()
         snapshots.clear()
         while (tabs.state().tabs.isNotEmpty()) {

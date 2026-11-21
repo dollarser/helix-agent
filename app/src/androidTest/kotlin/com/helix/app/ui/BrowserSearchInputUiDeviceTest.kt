@@ -66,6 +66,17 @@ class BrowserSearchInputUiDeviceTest {
     }
 
     @Test
+    fun whitespaceImeSubmissionKeepsCurrentPage() {
+        launchBrowser()
+        compose.onNodeWithTag("browser-home-search").performClick()
+        val address = compose.onNodeWithTag("browser-url-field")
+        address.performTextInput("   ")
+        address.performImeAction()
+        awaitUrl(BrowserTabController.ABOUT_BLANK)
+        address.assertIsFocused()
+    }
+
+    @Test
     fun engineSwitchKeepsDraftAndMenuBackCancelsWithoutSearching() {
         launchBrowser()
         compose.onNodeWithTag("browser-search-engine").performClick()
