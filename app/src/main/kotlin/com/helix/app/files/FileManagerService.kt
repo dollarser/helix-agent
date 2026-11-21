@@ -7,6 +7,7 @@ import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceLayout
+import com.helix.core.workspace.resolveFileScopePath
 import com.helix.feature.files.SafAccessMode
 import com.helix.feature.files.SafCancelToken
 import com.helix.feature.files.SafGrantStore
@@ -227,17 +228,24 @@ class FileManagerService internal constructor(
      * bytes are re-read after the write and are hash-equal.
      */
     @Synchronized
+    internal fun inspectExportOverwrite(
+        file: String,
+        target: ExportTarget.TreeDestination,
+    ): ExportOverwrite? = requireNotNull(transferOps).inspectOverwrite(file, target)
+
+    @Synchronized
     fun exportDocument(
         sourceRelativePath: String,
         target: ExportTarget,
         policy: ConflictPolicy,
         cancel: SafCancelToken,
+        approvedOverwrite: ExportOverwrite? = null,
         onProgress: (
             Long,
             Long,
         ) -> Unit,
     ): TransferResult =
-        transferOps?.exportDocument(sourceRelativePath, target, policy, cancel, onProgress)
+        transferOps?.exportDocument(sourceRelativePath, target, policy, cancel, approvedOverwrite, onProgress)
             ?: TransferResult(
                 listOf(
                     TransferItem(
@@ -653,6 +661,44 @@ class FileManagerService internal constructor(
         overwrite: Boolean,
     ): FileOpResult = moveOrCopy(scopeId, srcRel, dstRel, overwrite, move = false)
 
+    /** A provider-only location keeps its scoped reference instead of inventing a filesystem path. */
+    internal fun directoryClipboardText(path: FileScopePath): String {
+        if (isRoot(path.scopeId)) return "/${path.relativePath}"
+        val realPath =
+            runCatching {
+                val local = localPathAlternative(path.toModelReference())?.let(FileScopePath::fromModelReference)
+                resolveFileScopePath(local ?: path, roots).toAbsolutePath().toString()
+            }.getOrNull()
+        return realPath ?: path.toModelReference()
+    }
+
+    internal fun canCopyToHelix(path: FileScopePath): Boolean {
+        val alreadyAtDestination =
+            path.scopeId == workspaceScopeId &&
+                (path.relativePath == WorkspaceLayout.INPUT || path.parent.relativePath == WorkspaceLayout.INPUT)
+        return manual != null && !path.isRoot && !isRoot(path.scopeId) && !alreadyAtDestination
+    }
+
+    /** Copies through the authorized source backend and publishes under input without overwriting. */
+    internal fun copyToHelix(
+        path: FileScopePath,
+        cancelled: () -> Boolean,
+    ): FileOpResult {
+        if (!canCopyToHelix(path)) return FileOpResult.Error(loc(R.string.files_error_invalid_operation))
+        val destination = joinPath(WorkspaceLayout.INPUT, path.name)
+        return manualResult(destination) {
+            requireNotNull(manual).transfer(
+                path.scopeId,
+                path.relativePath,
+                workspaceScopeId,
+                destination,
+                move = false,
+                overwrite = false,
+                cancelled = cancelled,
+            )
+        }
+    }
+
     /** Manual operations use the injected backend; workspace-only callers may use the direct store path. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // I/O failure maps to a fail-closed FileOpResult
     @Synchronized
@@ -663,14 +709,20 @@ class FileManagerService internal constructor(
         overwrite: Boolean,
         move: Boolean,
         shouldCancel: () -> Boolean = { false },
+        expected: TransferExpectation? = null,
+        targetScopeId: String = scopeId,
     ): FileOpResult {
         if (manual != null) {
             return manualResult(
                 dstRel,
-            ) { manual.transfer(scopeId, srcRel, scopeId, dstRel, move, overwrite, shouldCancel) }
+            ) {
+                validateTransferPair(FileScopePath(scopeId, srcRel), FileScopePath(targetScopeId, dstRel))
+                manual.transfer(scopeId, srcRel, targetScopeId, dstRel, move, overwrite, shouldCancel, expected)
+            }
         }
         // A missing manual backend never falls through to a writable SAF implementation.
         if (isSaf(scopeId)) return FileOpResult.Error(loc(R.string.files_saf_read_only))
+        if (scopeId != targetScopeId) return FileOpResult.Error(loc(R.string.files_error_invalid_operation))
         val src = FileScopePath(scopeId, srcRel)
         val dst = FileScopePath(scopeId, dstRel)
         return try {
@@ -710,7 +762,10 @@ class FileManagerService internal constructor(
         } catch (_: FileAlreadyExistsException) {
             FileOpResult.Conflict
         } catch (failure: Exception) {
-            android.util.Log.w("FileManager", "File operation failed: ${failure.javaClass.simpleName}")
+            java.util.logging.Logger
+                .getLogger(
+                    "FileManager",
+                ).warning("File operation failed: ${failure.javaClass.simpleName}")
             FileOpResult.Error(loc(R.string.files_error_operation_failed))
         }
 
@@ -849,6 +904,66 @@ class FileManagerService internal constructor(
 
     // --- Batch (多选) with a conflict policy + partial-failure list ---
 
+    internal fun supportsTransferPair(
+        source: String,
+        target: String,
+    ): Boolean =
+        source == target || (
+            manual != null &&
+                (source == workspaceScopeId || SharedStorageAccess.isScope(source) || isSaf(source)) &&
+                (target == workspaceScopeId || SharedStorageAccess.isScope(target) || isSaf(target)) &&
+                !(isSaf(source) && isSaf(target))
+        )
+
+    // A SAF grant and all-files access can refer to the same physical directory.
+    private fun validateTransferPair(
+        source: FileScopePath,
+        target: FileScopePath,
+    ) {
+        if (source.scopeId == target.scopeId) return
+        require(supportsTransferPair(source.scopeId, target.scopeId))
+        // The default workspace is app-private and separate from Android shared storage.
+        if (source.scopeId == workspaceScopeId || target.scopeId == workspaceScopeId) return
+
+        fun resolve(path: FileScopePath): java.nio.file.Path {
+            val parent = path.parent
+            val local =
+                if (isSaf(path.scopeId)) {
+                    FileScopePath.fromModelReference(requireNotNull(localPathAlternative(parent.toModelReference())))
+                } else {
+                    parent
+                }
+            return resolveFileScopePath(local, roots).toRealPath().resolve(path.name)
+        }
+        val from = resolve(source)
+        val to = resolve(target)
+        require(!from.startsWith(to) && !to.startsWith(from)) { "Source and destination overlap" }
+        require(
+            !java.nio.file.Files
+                .exists(to) ||
+                !java.nio.file.Files
+                    .isSameFile(from, to),
+        ) {
+            "Source and destination are the same file"
+        }
+    }
+
+    @Synchronized
+    internal fun inspectBatchOverwrites(
+        scopeId: String,
+        sources: List<String>,
+        destination: String,
+        targetScopeId: String = scopeId,
+    ): Map<String, ManualOverwrite> =
+        buildMap {
+            val operations = requireNotNull(manual)
+            sources.forEach { source ->
+                val target = joinPath(destination, source.substringAfterLast('/'))
+                validateTransferPair(FileScopePath(scopeId, source), FileScopePath(targetScopeId, target))
+                operations.inspectOverwrite(scopeId, source, target, targetScopeId)?.let { put(source, it) }
+            }
+        }
+
     @Synchronized
     fun batchMoveOrCopy(
         scopeId: String,
@@ -858,9 +973,21 @@ class FileManagerService internal constructor(
         move: Boolean,
         progress: (Int, Int) -> Unit = { _, _ -> },
         shouldCancel: () -> Boolean = { false },
+        confirmedOverwrites: Map<String, TransferExpectation>? = null,
+        targetScopeId: String = scopeId,
     ): BatchResult =
         FileManagerBatchOperations(this) { loc(it) }
-            .batchMoveOrCopy(scopeId, sources, destinationDir, policy, move, progress, shouldCancel)
+            .batchMoveOrCopy(
+                scopeId,
+                sources,
+                destinationDir,
+                policy,
+                move,
+                progress,
+                shouldCancel,
+                confirmedOverwrites,
+                targetScopeId,
+            )
 
     @Synchronized
     fun batchTrash(

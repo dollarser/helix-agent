@@ -201,7 +201,7 @@ public class TransferTestDocumentsProvider extends ContentProvider {
         String sortOrder
     ) {
         reseedIfTheHostClearedTheBackings();
-        List<String> segments = uri.getPathSegments();
+        List<String> segments = documentSegments(uri);
         if (
             segments.size() == 3 &&
             "document".equals(segments.get(0)) &&
@@ -392,8 +392,17 @@ public class TransferTestDocumentsProvider extends ContentProvider {
         }
     }
 
-    private String docIdOf(Uri uri) {
+    /** Accept the tree-scoped document and children URI shapes used by the platform. */
+    private List<String> documentSegments(Uri uri) {
         List<String> segments = uri.getPathSegments();
+        if (segments.size() >= 4 && "tree".equals(segments.get(0)) && "document".equals(segments.get(2))) {
+            return segments.subList(2, segments.size());
+        }
+        return segments;
+    }
+
+    private String docIdOf(Uri uri) {
+        List<String> segments = documentSegments(uri);
         if (segments.size() == 2 && "document".equals(segments.get(0))) {
             return segments.get(1);
         }

@@ -60,6 +60,26 @@ internal class ManualFileTree {
             names.all { sameTree(from, join(source, it), to, join(target, it), cancel, depth + 1) }
     }
 
+    fun affectedPaths(
+        fs: WorkspaceFileBackend,
+        path: String,
+    ): List<String> = buildList { collectPaths(fs, path, 0) }
+
+    private fun MutableList<String>.collectPaths(
+        fs: WorkspaceFileBackend,
+        path: String,
+        depth: Int,
+    ) {
+        checkDepth(depth)
+        val info = requireNotNull(fs.stat(path)) { "Destination changed during inspection" }
+        val children = if (info.directory) fs.children(path) else emptyList()
+        if (children.isEmpty()) {
+            add(path)
+        } else {
+            children.sorted().forEach { collectPaths(fs, join(path, it), depth + 1) }
+        }
+    }
+
     fun fingerprint(
         fs: WorkspaceFileBackend,
         path: String,

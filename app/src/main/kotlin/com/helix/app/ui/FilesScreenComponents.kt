@@ -13,6 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -44,22 +48,15 @@ internal enum class ViewMode {
     GRID,
 }
 
-/** A breadcrumb segment: the root plus each path component (tappable to navigate up). */
+/** An ancestor within the current browsing session. */
 @Composable
 @Suppress("FunctionName")
 internal fun BreadcrumbCrumb(
     label: String,
-    isRoot: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
-            onClick = onClick,
-            modifier = Modifier.testTag(if (isRoot) "files-breadcrumb-root" else "files-breadcrumb-crumb-$label"),
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (!isRoot) Text(">", style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick, modifier = Modifier.testTag("files-breadcrumb-crumb-$label")) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -96,14 +93,19 @@ internal fun FileRow(
     selectionMode: Boolean = false,
     onToggle: () -> Unit,
     onClick: () -> Unit,
+    onCopyToHelix: (() -> Unit)? = null,
+    onCopyFolder: (() -> Unit)? = null,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val folderMenu = entry.isDirectory && !selectionMode && (onCopyFolder != null || onCopyToHelix != null)
+    val longPress = if (folderMenu) ({ menuOpen = true }) else onToggle
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .testTag("files-entry-${entry.name}")
-                .combinedClickable(onClick = onClick, onLongClick = onToggle)
+                .combinedClickable(onClick = onClick, onLongClick = longPress)
                 .padding(horizontal = 4.dp, vertical = 12.dp),
     ) {
         if (selectionMode) {
@@ -134,6 +136,16 @@ internal fun FileRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (!selectionMode && (onCopyToHelix != null || onCopyFolder != null)) {
+            FileEntryCopyMenu(
+                entry.name,
+                menuOpen,
+                { menuOpen = it },
+                onCopyToHelix,
+                onCopyFolder,
+                onToggle.takeIf { onCopyFolder != null },
+            )
+        }
     }
 }
 
@@ -145,7 +157,12 @@ internal fun GridFileItem(
     selectionMode: Boolean = false,
     onToggle: () -> Unit,
     onClick: () -> Unit,
+    onCopyToHelix: (() -> Unit)? = null,
+    onCopyFolder: (() -> Unit)? = null,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val folderMenu = entry.isDirectory && !selectionMode && (onCopyFolder != null || onCopyToHelix != null)
+    val longPress = if (folderMenu) ({ menuOpen = true }) else onToggle
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
@@ -153,7 +170,7 @@ internal fun GridFileItem(
                 .fillMaxWidth()
                 .padding(8.dp)
                 .testTag("files-entry-${entry.name}")
-                .combinedClickable(onClick = onClick, onLongClick = onToggle),
+                .combinedClickable(onClick = onClick, onLongClick = longPress),
     ) {
         if (selectionMode) {
             Checkbox(
@@ -169,6 +186,16 @@ internal fun GridFileItem(
             tint = MaterialTheme.colorScheme.primary,
         )
         Text(entry.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (!selectionMode && (onCopyToHelix != null || onCopyFolder != null)) {
+            FileEntryCopyMenu(
+                entry.name,
+                menuOpen,
+                { menuOpen = it },
+                onCopyToHelix,
+                onCopyFolder,
+                onToggle.takeIf { onCopyFolder != null },
+            )
+        }
     }
 }
 
@@ -247,12 +274,6 @@ internal fun BatchItem.outcomeLabel(): Int =
         BatchItem.Outcome.SKIPPED -> R.string.files_batch_skipped
         BatchItem.Outcome.FAILED -> R.string.files_batch_failed
     }
-
-/** HXA-058: the import source shape (the two picker actions). */
-internal enum class ImportMode {
-    FILE,
-    FOLDER,
-}
 
 /** HXA-058: the export destination shape (picker document vs authorized SAF tree). */
 internal enum class ExportMode {

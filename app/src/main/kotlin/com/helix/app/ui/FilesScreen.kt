@@ -59,14 +59,6 @@ fun FilesScreen(
                 rememberLauncherForActivityResult(WorkspaceTreePicker()) { result ->
                     result?.data?.let { uri -> grantTree(uri, result.flags) }
                 }
-            val importFilePicker =
-                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    if (uri != null) runImportSingle(uri.toString(), importPolicy)
-                }
-            val importFolderPicker =
-                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-                    if (uri != null) runImportTree(uri.toString(), importPolicy)
-                }
             val exportDocPicker =
                 rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
                     if (uri != null) {
@@ -81,20 +73,14 @@ fun FilesScreen(
             FilesScopeEffects(state, actions)
             if (filesSourcePending(state)) return
             Column {
-                if (!state.homeOpen && handoff != null) {
+                if (!state.homeOpen && !state.recentOpen && handoff != null) {
                     FileDirectoryTask(state, handoff)
                 }
                 FilesRecoverableLayout(state, actions, openSharedStorage, terminalAvailable)
             }
-            state.FilesPreviewDialog(actions, handoff)
+            state.FilesViewer(actions, handoff)
             FilesMutationDialogs(state, actions)
             WorkspaceCleanupDialog(state, actions)
-            FilesImportDialog(
-                state,
-                actions,
-                { importFilePicker.launch(arrayOf("*/*")) },
-                { importFolderPicker.launch(null) },
-            )
             FilesExportDialog(state, actions) { exportDocPicker.launch(it) }
             FilesSafDialog(state, actions) { treePicker.launch(null) }
         }

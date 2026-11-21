@@ -67,7 +67,7 @@ class NavigationLayoutDeviceTest {
         compose.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         compose.onNodeWithTag("files-source-current").assertIsDisplayed()
         compose.onNodeWithTag("files-controls-open").assertIsDisplayed().performClick()
-        listOf("files-view-grid", "files-import-open", "files-newfolder").forEach {
+        listOf("files-view-grid", "files-saf-open", "files-newfolder").forEach {
             compose.onNodeWithTag(it).performScrollTo().assertIsDisplayed()
         }
         captureChatLayout(compose.activity, "files-options")

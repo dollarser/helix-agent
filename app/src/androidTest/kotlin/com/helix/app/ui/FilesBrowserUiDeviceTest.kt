@@ -89,9 +89,12 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-picture.png").performScrollTo().performClick()
             waitTag("files-preview-image")
+            val imageBounds = compose.onNodeWithTag("files-preview-image").fetchSemanticsNode().boundsInRoot
+            assertTrue("Image fills the viewer content", imageBounds.height > bounds.height * 0.8f)
+            compose.onNodeWithTag("files-action-share").assertDoesNotExist()
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-created.txt").performScrollTo().performClick()
-            waitTag("files-info-sha")
+            compose.onNodeWithTag("files-viewer-actions").performClick()
             compose.onNodeWithTag("files-action-trash").performClick()
             compose.waitUntil(10_000) { !folder.resolve("created.txt").exists() }
             compose.onNodeWithTag("files-home-open").performClick()
@@ -204,7 +207,9 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-entry-oversize.png").performScrollTo().performClick()
             waitTag("files-image-too-large")
             compose.onNodeWithTag("files-preview-image").assertDoesNotExist()
+            compose.onNodeWithTag("files-viewer-actions").performClick()
             compose.onNodeWithTag("files-action-share").assertIsDisplayed()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-damaged.png").performScrollTo().performClick()
             waitTag("files-image-unreadable")
@@ -330,6 +335,51 @@ class FilesBrowserUiDeviceTest {
             }
         } finally {
             if (previous == null) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(previous)
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun recentHistoryUsesItsOwnPageAndReturnsFromFilesAndFolders() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/recent-${System.nanoTime()}")
+        check(folder.mkdirs())
+        folder.resolve("recent.txt").writeText("Recent file fixture")
+        val directory = FileScopePath("app", "work/${folder.name}")
+        val file = FileScopePath("app", "${directory.relativePath}/recent.txt")
+        val library = container.fileManager.library
+        try {
+            library.visited(directory, true)
+            library.visited(file, false)
+            compose.setContent {
+                MaterialTheme { FilesScreen(container.fileManager, container.safTree, container.featureFiles) }
+            }
+            compose.onNodeWithTag("files-recent-open").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("files-library-entry-recent.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-recent-open").performClick()
+            waitTag("files-recent-screen")
+            compose.onNodeWithTag("files-library-entry-recent.txt").performClick()
+            waitTag("files-preview-text")
+            compose.onNodeWithTag("files-preview-close").performClick()
+            compose.onNodeWithTag("files-recent-screen").assertIsDisplayed()
+            compose.onNodeWithTag("files-library-entry-${folder.name}").performClick()
+            waitTag("files-entry-recent.txt")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            waitTag("files-recent-screen")
+            compose.onNodeWithTag("files-library-forget-recent.txt").performClick()
+            compose.waitUntil(10_000) {
+                library.state.value.recent
+                    .none { it.reference == file.toModelReference() }
+            }
+            assertTrue(folder.resolve("recent.txt").isFile)
+            compose.onNodeWithTag("files-recent-back").performClick()
+            compose.onNodeWithTag("files-recent-open").performScrollTo().assertIsDisplayed()
+        } finally {
+            library.state.value.recent
+                .filter { it.path in listOf(directory, file) }
+                .forEach(library::forget)
             folder.deleteRecursively()
         }
     }

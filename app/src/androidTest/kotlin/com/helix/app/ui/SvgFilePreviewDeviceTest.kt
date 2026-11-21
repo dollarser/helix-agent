@@ -17,7 +17,7 @@ import org.junit.Test
 import java.io.File
 import java.util.UUID
 
-/** One owned synthetic workspace file; never resets settings, conversations or other workspace files. */
+/** One owned synthetic workspace file in the disposable validation package. */
 class SvgFilePreviewDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
@@ -33,7 +33,7 @@ class SvgFilePreviewDeviceTest {
         file.parentFile?.mkdirs()
         file.writeText(text)
         try {
-            compose.dismissFirstLaunchIfNeeded()
+            compose.resetDeterministicUiState()
             compose.navigateTo("files")
             compose.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
             compose.waitUntil(

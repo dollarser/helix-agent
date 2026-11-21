@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -79,6 +80,7 @@ class FilesScreenTest {
     @Test
     fun listsWorkspaceSourceAndNavigatesByBreadcrumb() {
         seed("work/alpha.txt", "hello alpha")
+        seed("work/nested/beta.txt", "hello beta")
         composeRule.navigateTo("files")
         composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
 
@@ -98,14 +100,14 @@ class FilesScreenTest {
             .isEmpty()
             .let { assertTrue(".helix must be hidden at the workspace root", it) }
 
-        // 路径面包屑: drill into work/, then back out via the root crumb.
+        // Drill into work and a nested folder, then use the ancestor crumb.
         composeRule.onNodeWithTag("files-entry-work").performClick()
         waitTag("files-entry-alpha.txt")
-        composeRule.onNodeWithTag("files-breadcrumb-crumb-work").assertExists()
-
-        composeRule.onNodeWithTag("files-breadcrumb-root").performClick()
-        waitTag("files-entry-work")
-        composeRule.onNodeWithTag("files-entry-work").assertExists()
+        composeRule.onNodeWithTag("files-breadcrumb-root").assertDoesNotExist()
+        composeRule.onNodeWithTag("files-entry-nested").performClick()
+        waitTag("files-entry-beta.txt")
+        composeRule.onNodeWithTag("files-breadcrumb-crumb-work").performClick()
+        waitTag("files-entry-alpha.txt")
     }
 
     // ── 排序 + 列表/网格视图 + 多选 ───────────────────────────────────────────────────────
@@ -161,12 +163,8 @@ class FilesScreenTest {
         waitTag("files-preview-text")
 
         assertEquals("hello alpha", nodeText("files-preview-text"))
-        // The info panel (incl. the SHA-256 line) is assigned on the IO dispatcher AFTER the
-        // preview text (FilesScreen LaunchedEffect: previewText → fileInfo) — wait for it;
-        // reading the SHA row right after the text is a race (flake seen on loaded emulators).
-        waitTag("files-info-sha")
-        // 哈希信息: a real SHA-256 (64 hex chars) is shown.
-        composeRule.onNodeWithTag("files-info-sha").performScrollTo().assertIsDisplayed()
+        openViewerDetails()
+        composeRule.onNodeWithTag("files-info-sha").assertIsDisplayed()
         val sha = nodeText("files-info-sha")
         assertTrue(
             "hash line must be a SHA-256: $sha",
@@ -197,7 +195,7 @@ class FilesScreenTest {
         composeRule.onNodeWithTag("files-entry-note.txt").performClick()
         waitTag("files-preview-text")
         assertEquals("repaired", nodeText("files-preview-text"))
-        waitTag("files-info-sha")
+        openViewerDetails()
     }
 
     @Test
@@ -208,9 +206,9 @@ class FilesScreenTest {
         composeRule.onNodeWithTag("files-entry-work").performScrollTo().performClick()
         waitTag("files-entry-data.bin")
         composeRule.onNodeWithTag("files-entry-data.bin").performClick()
-        waitTag("files-info-sha")
-        composeRule.onNodeWithTag("files-preview-none").assertExists()
+        waitTag("files-preview-none")
         composeRule.onNodeWithTag("files-preview-loading").assertDoesNotExist()
+        openViewerDetails()
     }
 
     @Test
@@ -223,9 +221,8 @@ class FilesScreenTest {
         waitTag("files-entry-long.txt")
         composeRule.onNodeWithTag("files-entry-long.txt").performClick()
         waitTag("files-preview-text")
-        composeRule.onNodeWithTag("files-viewer-content").performScrollToNode(hasTestTag("files-info-sha"))
-        waitTag("files-info-sha")
-        composeRule.onNodeWithTag("files-info-sha").performScrollTo().assertIsDisplayed()
+        openViewerDetails()
+        composeRule.onNodeWithTag("files-info-sha").assertIsDisplayed()
         assertTrue(nodeText("files-info-sha").startsWith("SHA-256："))
     }
 
@@ -243,6 +240,7 @@ class FilesScreenTest {
 
         composeRule.onNodeWithTag("files-entry-a.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-rename").performClick()
         waitTag("files-rename-dialog")
         composeRule.onNodeWithTag("files-rename-field").performTextInput("b.txt")
@@ -273,6 +271,7 @@ class FilesScreenTest {
         // 删除到回收站 (single-file delete goes through the batch path with progress).
         composeRule.onNodeWithTag("files-entry-doomed.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-trash").performClick()
         composeRule.waitUntil(5_000) { nodeText("files-status").contains("完成") }
 
@@ -298,14 +297,46 @@ class FilesScreenTest {
         // 永久删除: trash again, then purge → the trash ends up empty.
         composeRule.onNodeWithTag("files-entry-doomed.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-trash").performClick()
         composeRule.waitUntil(5_000) { nodeText("files-status").contains("完成") }
         composeRule.onNodeWithTag("files-controls-open").performClick()
         composeRule.onNodeWithTag("files-trash-open").performScrollTo().performClick()
         waitTagPrefix("files-trash-entry-")
         composeRule.onAllNodes(tagPrefix("files-trash-purge-"), true).onFirst().performClick()
+        composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains("doomed.txt", substring = true)
+        composeRule.onNodeWithTag("files-trash-cancel").performClick()
+        waitTagPrefix("files-trash-entry-")
+        composeRule.onAllNodes(tagPrefix("files-trash-purge-"), true).onFirst().performClick()
+        composeRule.onNodeWithTag("files-trash-confirm").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(tagPrefix("files-trash-entry-"), true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun emptyTrashConfirmsCountAndDeletesOnlyConfirmedEntries() {
+        val files = container.fileManager
+        val scopeId = files.defaultSource.scopeId
+        for (name in listOf("first.txt", "second.txt", "late.txt")) seed("work/$name", name)
+        files.trash(scopeId, "work/first.txt")
+        files.trash(scopeId, "work/second.txt")
+        composeRule.navigateTo("files")
+        waitTag("files-home-trash")
+        composeRule.onNodeWithTag("files-home-trash").performScrollTo().performClick()
+        waitTagPrefix("files-trash-entry-")
+        composeRule.onNodeWithTag("files-trash-empty").performClick()
+        val expected = composeRule.activity.getString(com.helix.app.R.string.files_empty_trash_confirm, 2)
+        composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains(expected)
+        composeRule.onNodeWithTag("files-trash-cancel").performClick()
+        assertEquals(2, files.listTrash(scopeId).size)
+
+        composeRule.onNodeWithTag("files-trash-empty").performClick()
+        composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains(expected)
+        files.trash(scopeId, "work/late.txt")
+        composeRule.onNodeWithTag("files-trash-confirm").performClick()
+        composeRule.waitUntil(10_000) {
+            files.listTrash(scopeId).map { it.originalRelativePath } == listOf("work/late.txt")
         }
     }
 
@@ -332,12 +363,136 @@ class FilesScreenTest {
         // JVM-tested; the OS chooser is intentionally not driven on-device).
         composeRule.onNodeWithTag("files-entry-share.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-share").assertExists()
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────
 
     /** Seeds a file into the app workspace under [relative] (e.g. "work/note.txt"). */
+    @Test
+    fun copiesAbsolutePathAndFolderFromLongPressMenu() {
+        seed("work/folder/nested/note.txt", "folder copy fixture")
+        composeRule.navigateTo("files")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-controls-open").performClick()
+        composeRule.onNodeWithTag("files-copy-current-directory").assertDoesNotExist()
+        composeRule.onNodeWithTag("files-controls-close").performClick()
+        composeRule.onNodeWithTag("files-entry-work").performClick()
+        waitTag("files-entry-folder")
+        composeRule.onNodeWithTag("files-entry-folder").performClick()
+        waitTag("files-entry-nested")
+        composeRule.onNodeWithTag("files-directory-name").assertTextContains("folder")
+
+        val clipboard = composeRule.activity.getSystemService(android.content.ClipboardManager::class.java)
+        val previous = composeRule.runOnIdle { clipboard.primaryClip }
+        try {
+            composeRule.onNodeWithTag("files-copy-path").performClick()
+            assertEquals(
+                wsRoot.resolve("work/folder").canonicalPath,
+                awaitClipboardText(clipboard, wsRoot.resolve("work/folder").canonicalPath),
+            )
+        } finally {
+            composeRule.runOnIdle {
+                if (previous != null) {
+                    clipboard.setPrimaryClip(previous)
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    clipboard.clearPrimaryClip()
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("files-breadcrumb-crumb-work").performClick()
+        waitTag("files-entry-folder")
+        composeRule.onNodeWithTag("files-entry-folder").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("files-copy-folder").performClick()
+        composeRule.onNodeWithTag("files-dest-cancel").performClick()
+        assertTrue(!wsRoot.resolve("output/folder").exists())
+        composeRule.onNodeWithTag("files-entry-folder").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("files-copy-folder").performClick()
+        waitTag("files-dest-folder-output")
+        composeRule.onNodeWithTag("files-dest-folder-output").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("files-dest-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("files-dest-confirm").performClick()
+        val copied = wsRoot.resolve("output/folder/nested/note.txt")
+        composeRule.waitUntil(10_000) { copied.isFile }
+        assertEquals("folder copy fixture", copied.readText())
+        assertTrue(wsRoot.resolve("work/folder/nested/note.txt").isFile)
+    }
+
+    @Test
+    fun overwriteCopyAndMovePromptOnlyForExistingDestinations() {
+        seed("work/folder/nested.txt", "new")
+        seed("output/folder/nested.txt", "old")
+        seed("work/clean.txt", "move")
+        composeRule.navigateTo("files")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-entry-work").performClick()
+        waitTag("files-entry-folder")
+
+        fun copyFolder() {
+            composeRule.onNodeWithTag("files-entry-folder").performTouchInput { longClick() }
+            composeRule.onNodeWithTag("files-copy-folder").performClick()
+            chooseOverwriteDestination()
+        }
+        copyFolder()
+        waitTag("files-overwrite-dialog")
+        composeRule.onNodeWithText("output/folder/nested.txt", substring = true).assertExists()
+        composeRule.onNodeWithTag("files-overwrite-cancel").performClick()
+        assertEquals("old", wsRoot.resolve("output/folder/nested.txt").readText())
+        copyFolder()
+        waitTag("files-overwrite-dialog")
+        composeRule.onNodeWithTag("files-overwrite-confirm").performClick()
+        composeRule.waitUntil(10_000) {
+            runCatching { wsRoot.resolve("output/folder/nested.txt").readText() }.getOrNull() == "new"
+        }
+        assertTrue(wsRoot.resolve("work/folder/nested.txt").isFile)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithTag("files-batch-progress").fetchSemanticsNodes().isEmpty()
+        }
+
+        composeRule.onNodeWithTag("files-entry-clean.txt").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("files-batch-move").performClick()
+        chooseOverwriteDestination()
+        composeRule.waitUntil(10_000) {
+            wsRoot.resolve("output/clean.txt").isFile && !wsRoot.resolve("work/clean.txt").exists()
+        }
+        composeRule.onNodeWithTag("files-overwrite-dialog").assertDoesNotExist()
+    }
+
+    private fun chooseOverwriteDestination() {
+        waitTag("files-dest-folder-output")
+        composeRule.onNodeWithTag("files-dest-folder-output").performClick()
+        composeRule.onNodeWithTag("files-dest-policy").performClick()
+        composeRule.onNodeWithTag("files-policy-OVERWRITE").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("files-dest-confirm") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("files-dest-confirm").performClick()
+    }
+
+    private fun awaitClipboardText(
+        clipboard: android.content.ClipboardManager,
+        expected: String,
+    ): String? {
+        var value: String? = null
+        composeRule.waitUntil(10_000) {
+            value =
+                composeRule.runOnIdle {
+                    clipboard.primaryClip
+                        ?.getItemAt(0)
+                        ?.text
+                        ?.toString()
+                }
+            value == expected
+        }
+        return value
+    }
+
     private fun seed(
         relative: String,
         content: String,
@@ -380,6 +535,12 @@ class FilesScreenTest {
          * docs/bug-fixes/2026-09-03-jvm-stdlib-calls-missing-on-api29.md.)
          */
         private const val WAIT_TIMEOUT_MS = 30_000L
+    }
+
+    private fun openViewerDetails() {
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
+        composeRule.onNodeWithTag("files-action-details").performClick()
+        waitTag("files-info-sha")
     }
 
     private fun waitTag(

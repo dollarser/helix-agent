@@ -39,6 +39,25 @@ class FilesHomePresentationDeviceTest {
         compose.onNodeWithText(app.getString(R.string.workspace_document_backend), substring = true).assertIsDisplayed()
     }
 
+    @Test fun nestedShortcutReturnsToHomeAfterBackingOutOfChild() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val state = FilesScreenState(app.appContainer.fileManager)
+        state.openLocation(state.localScopeId, "work/common", fromHome = true)
+        state.currentPath = "work/common/child"
+
+        state.goBack()
+        assertEquals("work/common", state.currentPath)
+        assertEquals(false, state.homeOpen)
+        state.goBack()
+        assertEquals(true, state.homeOpen)
+
+        state.openLocation(state.localScopeId)
+        state.currentPath = "work/common"
+        state.goBack()
+        assertEquals("work", state.currentPath)
+        assertEquals(false, state.homeOpen)
+    }
+
     @Test fun manyWorkspacesStayBehindOneEntryAndShortcutsUseDeviceFolders() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
         val container = app.appContainer

@@ -2,12 +2,20 @@ package com.helix.app.ui
 
 import android.os.Build
 import android.os.Environment
+import android.view.KeyEvent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.MainActivity
 import com.helix.app.files.SharedStorageAccess
 import com.helix.core.model.ExecutionTargetType
@@ -59,6 +67,131 @@ class SharedStorageDeviceTest {
                 folder.deleteRecursively()
             }
         }
+
+    @RequiresStorageHostPhase
+    @Test fun downloadsShortcutBackReturnsToHome() =
+        SharedStoragePermissionRule().withGrant {
+            compose.resetDeterministicUiState()
+            val name = "helix-shortcut-${UUID.randomUUID()}"
+
+            @Suppress("DEPRECATION")
+            val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val child = downloads.resolve(name)
+            check(child.mkdirs())
+            try {
+                child.resolve("readme.txt").writeText("shared storage fixture")
+                compose.navigateTo("files")
+                compose.onNodeWithTag("files-quick-Download").performScrollTo().performClick()
+                waitForEntry("files-entry-$name")
+                compose.onNodeWithTag("files-entry-$name").performScrollTo().performClick()
+                waitForEntry("files-entry-readme.txt")
+                pressSystemBack()
+                waitForEntry("files-entry-$name")
+                pressSystemBack()
+                waitForEntry("files-quick-Download")
+                compose.onNodeWithTag("files-quick-Download").assertIsDisplayed()
+            } finally {
+                child.deleteRecursively()
+            }
+        }
+
+    @RequiresStorageHostPhase
+    @Test fun copiesDownloadFolderToHelixInput() =
+        SharedStoragePermissionRule().withGrant {
+            compose.resetDeterministicUiState()
+            val name = "helix-copy-${UUID.randomUUID()}"
+
+            @Suppress("DEPRECATION")
+            val source = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).resolve(name)
+            val target = compose.activity.filesDir.resolve("workspaces/app/input/$name")
+            check(source.mkdirs())
+            try {
+                val file = source.resolve("nested/readme.txt")
+                check(source.resolve("nested").mkdirs())
+                file.writeText("shared copy fixture")
+                compose.navigateTo("files")
+                compose.onNodeWithTag("files-quick-Download").performScrollTo().performClick()
+                waitForEntry("files-entry-actions-$name")
+                compose.onNodeWithTag("files-entry-actions-$name").performScrollTo().performClick()
+                compose.onNodeWithTag("files-copy-to-helix").performClick()
+                compose.onNodeWithTag("files-copy-to-helix-confirm").performClick()
+                waitForEntry("files-status")
+                assertTrue(target.resolve("nested/readme.txt").readText() == "shared copy fixture")
+                assertTrue(file.isFile)
+            } finally {
+                source.deleteRecursively()
+                target.deleteRecursively()
+            }
+        }
+
+    @RequiresStorageHostPhase
+    @Test fun movesWorkspaceFileToNewSharedFolderAndOpensDestination() =
+        SharedStoragePermissionRule().withGrant {
+            compose.resetDeterministicUiState()
+            val folderName = "helix-transfer-${UUID.randomUUID()}"
+            val name = "$folderName.txt"
+            val source = compose.activity.filesDir.resolve("workspaces/app/output/$name")
+            source.parentFile?.mkdirs()
+            source.writeText("cross-location move")
+            @Suppress("DEPRECATION")
+            val destination =
+                Environment
+                    .getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS,
+                    ).resolve(folderName)
+            try {
+                compose.navigateTo("files")
+                compose.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+                waitForEntry("files-entry-output")
+                compose.onNodeWithTag("files-entry-output").performClick()
+                waitForEntry("files-entry-$name")
+                compose.onNodeWithTag("files-entry-$name").performTouchInput { longClick() }
+                compose.onNodeWithTag("files-batch-move").performClick()
+                compose.onNodeWithTag("files-dest-up").performClick()
+                compose.onNodeWithTag("files-dest-location-${SharedStorageAccess.SCOPE_ID}").performClick()
+                waitForEntry("files-dest-folder-Download")
+                compose.onNodeWithTag("files-dest-folder-Download").performScrollTo().performClick()
+                waitForDestinationPath(" / Download")
+                waitForEnabled("files-dest-new-folder")
+                compose.onNodeWithTag("files-dest-new-folder").performClick()
+                compose.onNodeWithTag("files-dest-folder-name").performTextInput(folderName)
+                compose.onNodeWithTag("files-dest-create-folder").performClick()
+                waitForEnabled("files-dest-confirm")
+                waitForDestinationPath("Download/$folderName")
+                compose.onNodeWithTag("files-dest-confirm").performClick()
+                waitForEntry("files-batch-open-destination")
+                compose.onNodeWithTag("files-batch-open-destination").performClick()
+                waitForEntry("files-entry-$name")
+                compose.onNodeWithTag("files-entry-$name").assertIsDisplayed()
+                compose.waitUntil(10_000) {
+                    runCatching { destination.resolve(name).readText() }.getOrNull() == "cross-location move"
+                }
+                assertFalse(source.exists())
+            } finally {
+                source.delete()
+                destination.deleteRecursively()
+            }
+        }
+
+    private fun waitForDestinationPath(path: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(path, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForEnabled(tag: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForEntry(tag: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun pressSystemBack() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    }
 
     @RequiresStorageHostPhase
     @Test fun revokingAppOpRemovesTheManualRootWithoutGrantingAgentAccess() {

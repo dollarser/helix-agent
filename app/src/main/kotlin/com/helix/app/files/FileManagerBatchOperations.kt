@@ -4,6 +4,7 @@ import com.helix.app.R
 import com.helix.app.files.FileManagerService.BatchItem
 import com.helix.app.files.FileManagerService.BatchResult
 import com.helix.app.files.FileManagerService.FileOpResult
+import com.helix.core.workspace.FileScopePath
 
 internal class FileManagerBatchOperations(
     private val files: FileManagerService,
@@ -20,18 +21,19 @@ internal class FileManagerBatchOperations(
      * for a multi-item operation. The completed items are not rolled back (each is an independent
      * atomic store op); the partial-failure list reports exactly what happened.
      */
+    @Suppress("LongParameterList") // Existing batch controls and the confirmed destination fingerprints.
     fun batchMoveOrCopy(
         scopeId: String,
         sources: List<String>,
         destinationDir: String,
         policy: ConflictPolicy,
         move: Boolean,
-        progress: (
-            done: Int,
-            total: Int,
-        ) -> Unit = { _, _ -> },
+        progress: (Int, Int) -> Unit = { _, _ -> },
         shouldCancel: () -> Boolean = { false },
+        confirmedOverwrites: Map<String, TransferExpectation>? = null,
+        targetScopeId: String = scopeId,
     ): BatchResult {
+        val destination = FileScopePath(targetScopeId, destinationDir)
         val total = sources.size
         val items =
             sources.mapIndexed { index, srcRel ->
@@ -39,7 +41,15 @@ internal class FileManagerBatchOperations(
                     if (shouldCancel()) {
                         BatchItem(srcRel, BatchItem.Outcome.SKIPPED, loc(R.string.files_detail_cancelled))
                     } else {
-                        processBatchItem(scopeId, srcRel, destinationDir, policy, move, shouldCancel)
+                        processBatchItem(
+                            scopeId,
+                            srcRel,
+                            destination,
+                            policy,
+                            move,
+                            shouldCancel,
+                            confirmedOverwrites,
+                        )
                     }
                 progress(index + 1, total)
                 item
@@ -51,22 +61,31 @@ internal class FileManagerBatchOperations(
     private fun processBatchItem(
         scopeId: String,
         srcRel: String,
-        destinationDir: String,
+        destination: FileScopePath,
         policy: ConflictPolicy,
         move: Boolean,
         shouldCancel: () -> Boolean,
+        confirmedOverwrites: Map<String, TransferExpectation>?,
     ): BatchItem {
-        val dstRel = joinPath(destinationDir, srcRel.substringAfterLast('/'))
+        val dstRel = joinPath(destination.relativePath, srcRel.substringAfterLast('/'))
+
+        fun transfer(
+            path: String,
+            overwrite: Boolean = false,
+            expected: TransferExpectation? = null,
+        ) = files.moveOrCopy(scopeId, srcRel, path, overwrite, move, shouldCancel, expected, destination.scopeId)
+
         return when (policy) {
             ConflictPolicy.OVERWRITE -> {
-                mapItem(srcRel, files.moveOrCopy(scopeId, srcRel, dstRel, overwrite = true, move, shouldCancel))
+                val expected = confirmedOverwrites?.get(srcRel)
+                mapItem(srcRel, transfer(dstRel, overwrite = confirmedOverwrites == null || expected != null, expected))
             }
 
             ConflictPolicy.RENAME -> {
-                val first = files.moveOrCopy(scopeId, srcRel, dstRel, overwrite = false, move, shouldCancel)
+                val first = transfer(dstRel)
                 if (first is FileOpResult.Conflict) {
-                    val renamed = files.nextAvailableName(scopeId, dstRel)
-                    val second = files.moveOrCopy(scopeId, srcRel, renamed, overwrite = false, move, shouldCancel)
+                    val renamed = files.nextAvailableName(destination.scopeId, dstRel)
+                    val second = transfer(renamed)
                     if (second is FileOpResult.Ok) {
                         BatchItem(srcRel, BatchItem.Outcome.RENAMED, second.destinationRelativePath)
                     } else {
@@ -77,15 +96,8 @@ internal class FileManagerBatchOperations(
                 }
             }
 
-            // ASK (batch) and SKIP: try without overwrite; a conflict is reported, never clobbered.
-            ConflictPolicy.ASK,
-            ConflictPolicy.SKIP,
-            -> {
-                mapItem(
-                    srcRel,
-                    files.moveOrCopy(scopeId, srcRel, dstRel, overwrite = false, move, shouldCancel),
-                    conflictIsSkipped = true,
-                )
+            ConflictPolicy.ASK, ConflictPolicy.SKIP -> {
+                mapItem(srcRel, transfer(dstRel), conflictIsSkipped = true)
             }
         }
     }
@@ -125,10 +137,7 @@ internal class FileManagerBatchOperations(
     fun batchTrash(
         scopeId: String,
         relativePaths: List<String>,
-        progress: (
-            done: Int,
-            total: Int,
-        ) -> Unit = { _, _ -> },
+        progress: (Int, Int) -> Unit = { _, _ -> },
         shouldCancel: () -> Boolean = { false },
     ): BatchResult {
         val total = relativePaths.size

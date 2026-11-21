@@ -670,6 +670,12 @@ class FileManagerServiceTransferTest {
         var overwriteRequested = false
         var missingParent = false
 
+        override fun existingFileUri(
+            scopeId: String,
+            parentPath: String,
+            displayName: String,
+        ): String? = if (displayName in existing) "content://p/tree/$displayName" else null
+
         override fun destinationUri(
             scopeId: String,
             parentPath: String,

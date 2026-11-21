@@ -30,21 +30,28 @@ import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
 @Composable
-@Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
+@Suppress("FunctionName")
 internal fun FilesScreenLayout(
     state: FilesScreenState,
     actions: FilesScreenActions,
     onPermissions: (String) -> Unit,
     openTerminal: ((String) -> Unit)? = null,
 ) {
-    if (state.workspacesOpen) {
-        FilesWorkspaces(state)
-        return
+    when {
+        state.recentOpen -> FilesRecent(state, actions)
+        state.workspacesOpen -> FilesWorkspaces(state)
+        state.homeOpen -> FilesHome(state, actions, onPermissions)
+        else -> FilesDirectoryLayout(state, actions, openTerminal)
     }
-    if (state.homeOpen) {
-        FilesHome(state, actions, onPermissions)
-        return
-    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
+private fun FilesDirectoryLayout(
+    state: FilesScreenState,
+    actions: FilesScreenActions,
+    openTerminal: ((String) -> Unit)?,
+) {
     with(actions) {
         with(state) {
             val visible = visibleEntries
@@ -86,6 +93,18 @@ internal fun FilesScreenLayout(
                 status?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("files-status"))
                 }
+                batchDestination
+                    ?.takeIf { target -> sources.any { it.scopeId == target.scopeId && it.available } }
+                    ?.let { target ->
+                        TextButton(
+                            onClick = {
+                                status = null
+                                batchFailures = emptyList()
+                                openLocation(target.scopeId, target.relativePath)
+                            },
+                            modifier = Modifier.testTag("files-batch-open-destination"),
+                        ) { Text(str(R.string.files_dest_open)) }
+                    }
                 if (batchFailures.isNotEmpty()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -134,7 +153,8 @@ internal fun FilesScreenLayout(
                                 }
                                 if (canMutate) {
                                     TextButton(
-                                        onClick = { emptyTrashPanel() },
+                                        onClick = { requestTrashDeletion() },
+                                        enabled = trashEntries.isNotEmpty(),
                                         modifier = Modifier.testTag("files-trash-empty"),
                                     ) {
                                         Text(str(R.string.files_empty_trash))
@@ -153,7 +173,7 @@ internal fun FilesScreenLayout(
                                     entry,
                                     canMutate,
                                     onRestore = { restoreTrashEntry(it) },
-                                    onPurge = { purgeTrashEntry(it) },
+                                    onPurge = { requestTrashDeletion(it) },
                                 )
                             }
                         }
@@ -188,6 +208,18 @@ internal fun FilesScreenLayout(
                                     selectionMode = selected.isNotEmpty(),
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
+                                    onCopyFolder =
+                                        if (entry.isDirectory && canMutate && !batchBusy) {
+                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
+                                        } else {
+                                            null
+                                        },
+                                    onCopyToHelix =
+                                        if (canCopyToHelix(entry.relativePath)) {
+                                            { requestCopyToHelix(entry.relativePath) }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         }
@@ -205,6 +237,18 @@ internal fun FilesScreenLayout(
                                     selectionMode = selected.isNotEmpty(),
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
+                                    onCopyFolder =
+                                        if (entry.isDirectory && canMutate && !batchBusy) {
+                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
+                                        } else {
+                                            null
+                                        },
+                                    onCopyToHelix =
+                                        if (canCopyToHelix(entry.relativePath)) {
+                                            { requestCopyToHelix(entry.relativePath) }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         }

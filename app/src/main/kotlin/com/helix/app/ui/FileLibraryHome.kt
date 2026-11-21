@@ -3,7 +3,10 @@ package com.helix.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -22,10 +26,12 @@ import com.helix.app.R
 import com.helix.app.files.FileLibrary
 import com.helix.app.files.FileManagerService.FileEntry
 import com.helix.core.workspace.FileScopePath
+import com.helix.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.helix.ui.shared.R as SharedR
 
 @Suppress("TooGenericExceptionCaught")
 internal fun FilesScreenActions.updateLibrary(
@@ -83,7 +89,13 @@ internal fun FileLibraryHome(
         .collectAsStateWithLifecycle()
     LaunchedEffect(actions.fileManager) { actions.updateLibrary { load() } }
     FileLibrarySection(R.string.files_favorites, library.favorites, state, actions)
-    FileLibrarySection(R.string.files_recent_opened, library.recent, state, actions)
+    TextButton(
+        state::openRecent,
+        modifier = Modifier.fillMaxWidth().testTag("files-recent-open"),
+    ) {
+        Text(stringResource(R.string.files_recent_opened), Modifier.weight(1f))
+        Text("›")
+    }
 }
 
 @Composable
@@ -104,23 +116,7 @@ private fun FileLibrarySection(
             )
         }
         (if (expanded) entries else entries.take(4)).forEach { entry ->
-            val path = entry.path
-            val source = state.sources.firstOrNull { it.scopeId == path.scopeId }
-            Row(Modifier.fillMaxWidth()) {
-                TextButton({ actions.openLibraryEntry(entry) }, modifier = Modifier.weight(1f)) {
-                    Column {
-                        Text(if (path.isRoot) source?.displayName ?: path.name else path.name)
-                        Text(
-                            (source?.displayName ?: stringResource(R.string.workspace_unavailable)) + " / " +
-                                path.parent.relativePath,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-                TextButton({ actions.updateLibrary { forget(entry) } }) {
-                    Text(stringResource(R.string.files_library_forget))
-                }
-            }
+            FileLibraryRow(entry, state, actions)
         }
         if (entries.size > 4) {
             TextButton({ expanded = !expanded }) {
@@ -130,8 +126,70 @@ private fun FileLibrarySection(
     }
 }
 
+@Composable
+@Suppress("FunctionName")
+internal fun FilesRecent(
+    state: FilesScreenState,
+    actions: FilesScreenActions,
+) {
+    val library by actions.fileManager.library.state
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(actions.fileManager) { actions.updateLibrary { load() } }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("files-recent-screen")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FileIconButton(R.drawable.ic_user_back, SharedR.string.common_back, "files-recent-back", state::goHome)
+            Text(stringResource(R.string.files_recent_opened), style = MaterialTheme.typography.titleLarge)
+        }
+        state.status?.let { Text(it, Modifier.testTag("files-recent-status")) }
+        IndicatedLazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("files-recent-list")) {
+            if (library.recent.isEmpty()) {
+                item { Text(stringResource(R.string.files_library_empty)) }
+            }
+            items(library.recent, key = { it.reference }) { entry ->
+                FileLibraryRow(entry, state, actions, fromRecent = true)
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun FileLibraryRow(
+    entry: FileLibrary.Entry,
+    state: FilesScreenState,
+    actions: FilesScreenActions,
+    fromRecent: Boolean = false,
+) {
+    val path = entry.path
+    val source = state.sources.firstOrNull { it.scopeId == path.scopeId }
+    Row(Modifier.fillMaxWidth()) {
+        TextButton(
+            { actions.openLibraryEntry(entry, fromRecent) },
+            modifier = Modifier.weight(1f).testTag("files-library-entry-${path.name}"),
+        ) {
+            Column {
+                Text(if (path.isRoot) source?.displayName ?: path.name else path.name)
+                Text(
+                    (source?.displayName ?: stringResource(R.string.workspace_unavailable)) + " / " +
+                        path.parent.relativePath,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        TextButton(
+            { actions.updateLibrary { forget(entry) } },
+            modifier = Modifier.testTag("files-library-forget-${path.name}"),
+        ) {
+            Text(stringResource(R.string.files_library_forget))
+        }
+    }
+}
+
 @Suppress("TooGenericExceptionCaught") // An unavailable reference remains removable; never retarget it.
-private fun FilesScreenActions.openLibraryEntry(entry: FileLibrary.Entry) {
+private fun FilesScreenActions.openLibraryEntry(
+    entry: FileLibrary.Entry,
+    fromRecent: Boolean,
+) {
     val path = entry.path
     scope.launch {
         try {
@@ -147,9 +205,16 @@ private fun FilesScreenActions.openLibraryEntry(entry: FileLibrary.Entry) {
                         FileEntry(path.name, path.relativePath, false, info.sizeBytes, info.mtimeEpochMillis)
                     }
                 }
+            if (fromRecent && (!state.recentOpen || state.openFile != null)) return@launch
             state.replaceSources(sources)
-            state.openLocation(path.scopeId)
-            state.currentPath = if (entry.directory) path.relativePath else path.parent.relativePath
+            state.openLocation(
+                path.scopeId,
+                if (entry.directory) path.relativePath else path.parent.relativePath,
+                fromHome = true,
+            )
+            if (fromRecent) {
+                if (entry.directory) state.returnToRecent = true else state.openRecent()
+            }
             state.openFile = file
             if (entry.directory) updateLibrary { visited(path, true) }
         } catch (cancelled: CancellationException) {
