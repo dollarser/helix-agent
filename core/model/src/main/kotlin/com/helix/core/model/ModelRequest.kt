@@ -81,17 +81,22 @@ data class AssistantToolCall(
     val argumentsJson: String,
 ) {
     init {
-        require(argumentsJson.isNotBlank()) { "tool call arguments must not be blank" }
-        require(argumentsJson.none { it == '\u0000' }) { "tool call arguments must not contain NUL" }
-        val parsed = ModelJson.parse(argumentsJson)
-        require(parsed is JsonNode.Obj) { "tool call arguments must be a JSON object" }
-        require(parsed.entries.size <= MAX_ARGUMENT_ENTRIES) {
-            "tool call arguments have too many entries (max $MAX_ARGUMENT_ENTRIES)"
-        }
+        requireReplayableArguments(argumentsJson)
     }
 
-    internal companion object {
-        const val MAX_ARGUMENT_ENTRIES = 512
+    companion object {
+        internal const val MAX_ARGUMENT_ENTRIES = 512
+
+        /** The pre-dispatch gate must not execute an object that the next request cannot represent. */
+        fun requireReplayableArguments(argumentsJson: String) {
+            require(argumentsJson.isNotBlank()) { "tool call arguments must not be blank" }
+            require(argumentsJson.none { it == '\u0000' }) { "tool call arguments must not contain NUL" }
+            val parsed = ModelJson.parse(argumentsJson)
+            require(parsed is JsonNode.Obj) { "tool call arguments must be a JSON object" }
+            require(parsed.entries.size <= MAX_ARGUMENT_ENTRIES) {
+                "tool call arguments have too many entries (max $MAX_ARGUMENT_ENTRIES)"
+            }
+        }
     }
 }
 
@@ -118,6 +123,7 @@ data class ModelMessage(
     val toolName: ToolName? = null,
     val toolCalls: List<AssistantToolCall> = emptyList(),
     val imageOmission: ToolImageOmission? = null,
+    val isToolError: Boolean = false,
 ) {
     /** Wire text includes a closed observation notice without changing canonical history text. */
     val modelText: String get() = text + imageOmission?.notice.orEmpty()
@@ -143,8 +149,8 @@ data class ModelMessage(
             }
 
             else -> {
-                require(toolCallId == null && toolName == null) {
-                    "only tool result messages may carry toolCallId/toolName"
+                require(toolCallId == null && toolName == null && !isToolError) {
+                    "only tool result messages may carry toolCallId/toolName/isToolError"
                 }
             }
         }

@@ -6,7 +6,7 @@ import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.application.tools.ToolFailureContent
-import com.helix.app.chat.ChatToolMessageEncoder
+import com.helix.app.chat.ChatToolMessages
 import com.helix.app.provider.BuiltInModel
 import com.helix.core.agent.SettledCall
 import com.helix.core.model.AssistantToolCall
@@ -107,7 +107,7 @@ class ResultLogLiveModelDeviceTest {
                 com.helix.app.chat.ModelToolExposureOrder
                     .defaultNames(emptySet()),
             )
-        val messages = originalMessages(failed)
+        val messages = originalMessages(container, failed)
         messages.add(
             1,
             ModelMessage(
@@ -132,11 +132,13 @@ class ResultLogLiveModelDeviceTest {
             ).detail,
         )
 
-    private fun originalMessages(failed: ToolDispatchOutcome.ExecutionFailed): MutableList<ModelMessage> {
+    private fun originalMessages(
+        container: AppContainer,
+        failed: ToolDispatchOutcome.ExecutionFailed,
+    ): MutableList<ModelMessage> {
         val draft =
-            ChatToolMessageEncoder { _, _ -> "fixture" }.toolResultDraft(
+            ChatToolMessages(container.storage, container.toolPipeline) { _, _ -> "fixture" }.toolResultDraft(
                 SettledCall("call", "bash", failed, "turn/call"),
-                readerEnabled = true,
             )
         val original =
             ChatHistoryBuilder

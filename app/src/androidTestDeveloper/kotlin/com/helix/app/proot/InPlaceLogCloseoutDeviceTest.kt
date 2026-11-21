@@ -3,6 +3,7 @@ package com.helix.app.proot
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import com.helix.app.chat.ToolResultReadTool
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolCallState
@@ -20,7 +21,9 @@ import com.helix.runtime.proot.ipc.ProotJobSpec
 import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -59,7 +62,9 @@ class InPlaceLogCloseoutDeviceTest {
             val record = f.run("echo failed-output; echo failed-error >&2; exit 7")
             assertEquals(ProotJobState.FAILED, record.state)
             assertEquals(7, record.exitCode)
+            assertFalse(f.store.hasSavedLogs("turn", "call"))
             f.persist(record)
+            assertTrue(f.store.hasSavedLogs("turn", "call"))
             val saved = (f.read(f.request("saved")) as ToolExecutorResult.Completed).output.jsonObject
             assertEquals("7", saved.getValue("exitCode").toString())
             assertTrue(f.log("saved", "stderr").contains("failed-error"))
@@ -76,6 +81,52 @@ class InPlaceLogCloseoutDeviceTest {
             f.reopen()
             assertTrue(f.log("saved", "stderr").contains("failed-error"))
             assertEquals(1, f.submissions)
+        }
+
+    @Test fun resultPagesRecheckLogVisibilityAndSavedArchive() =
+        withFixture { fixture ->
+            ProotToolModule.wireForTest(fixture.context)
+            val record = fixture.run("echo captured >&2; exit 7")
+            fixture.persist(record)
+            fixture.storage.toolResults.append("failed", "row", "FAILED", "failed", "abcdef")
+            var readerVisible = true
+
+            fun page(offset: Int): JsonObject {
+                val request =
+                    fixture.request("saved").copy(
+                        toolName = ToolResultReadTool.NAME,
+                        args =
+                            buildJsonObject {
+                                put("resultRef", "turn/call")
+                                put("offset", offset)
+                                put("maxCharacters", 2)
+                            },
+                    )
+                val result =
+                    ToolResultReadTool.read(fixture.storage, request) { session ->
+                        assertEquals("session", session)
+                        readerVisible
+                    } as ToolExecutorResult.Completed
+                return result.output.jsonObject
+            }
+            val first = page(0)
+            assertEquals("turn/call", first.getValue("logRef").jsonPrimitive.content)
+            readerVisible = false
+            val second = page(first.getValue("nextOffset").jsonPrimitive.int)
+            assertEquals("cd", second.getValue("content").jsonPrimitive.content)
+            assertFalse("logRef" in second || "logReadTool" in second)
+            readerVisible = true
+            val archive = requireNotNull(fixture.store.readLocal("turn", "call"))
+            val away = File(archive.parentFile, "${archive.name}.away")
+            assertTrue(archive.renameTo(away))
+            try {
+                val last = page(second.getValue("nextOffset").jsonPrimitive.int)
+                assertEquals("ef", last.getValue("content").jsonPrimitive.content)
+                assertFalse("logRef" in last || "logReadTool" in last)
+            } finally {
+                assertTrue(away.renameTo(archive))
+            }
+            assertEquals(1, fixture.submissions)
         }
 
     @Test fun liveObservationAndCancellationDoNotReplayOrRollbackWrites() =
@@ -147,7 +198,7 @@ class InPlaceLogCloseoutDeviceTest {
         var submissions = 0
         private var submitted = false
 
-        private val store get() =
+        val store get() =
             ProotResultStore(storage, File(context.filesDir, "workspaces/app"), File(scratch, "verify"))
 
         init {

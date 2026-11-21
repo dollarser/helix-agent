@@ -1,6 +1,5 @@
 package com.helix.app.chat
 
-import com.helix.app.R
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.application.tools.ToolFailureContent
 import com.helix.core.agent.LocalToolCallBatch
@@ -31,7 +30,8 @@ internal class ChatToolMessageEncoder(
                         put("id", batch.wireId(call.callId))
                         put("localId", call.callId)
                         put("name", call.name)
-                        put("arguments", call.arguments.ifBlank { "{}" })
+                        com.helix.app.agent.ToolHistoryArguments
+                            .persist(this, call.arguments)
                     },
                 )
             }
@@ -47,6 +47,7 @@ internal class ChatToolMessageEncoder(
     fun toolResultDraft(
         settled: SettledCall,
         readerEnabled: Boolean = false,
+        logAvailable: Boolean = false,
     ): TurnMessageDraft {
         val status: String
         val summary: String
@@ -86,7 +87,7 @@ internal class ChatToolMessageEncoder(
                 put("tool", settled.toolName)
                 put("status", status)
                 put("summary", summary)
-                deliveryFacts(this, settled)
+                deliveryFacts(this, settled, logAvailable)
                 visual?.let { image ->
                     put(
                         "visualArtifact",
@@ -129,10 +130,14 @@ internal class ChatToolMessageEncoder(
     private fun deliveryFacts(
         builder: kotlinx.serialization.json.JsonObjectBuilder,
         settled: SettledCall,
+        logAvailable: Boolean,
     ) = with(builder) {
         settled.resultReference?.let {
             put("callRef", it)
-            if (settled.toolName in ToolResultContract.capturedLogTools) {
+            val executed =
+                settled.outcome is ToolDispatchOutcome.Succeeded ||
+                    settled.outcome is ToolDispatchOutcome.ExecutionFailed
+            if (executed && logAvailable && settled.toolName in ToolResultContract.capturedLogTools) {
                 put("logRef", it)
                 put("logReadTool", ToolResultContract.LOG_READ_TOOL)
             }

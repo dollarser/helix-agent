@@ -169,6 +169,17 @@ internal object ProotToolModule {
             )
     }
 
+    fun hasSavedLogs(
+        storage: HelixStorage,
+        turnId: String,
+        callId: String,
+    ): Boolean =
+        ProotResultStore(
+            storage,
+            File(appContext.filesDir, "workspaces/app"),
+            File(appContext.cacheDir, "proot-results"),
+        ).hasSavedLogs(turnId, callId)
+
     private fun foregroundArtifacts(
         storage: HelixStorage,
         call: LinuxRunTool.ParsedLinuxCall,

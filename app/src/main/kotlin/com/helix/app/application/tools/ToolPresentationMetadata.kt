@@ -70,10 +70,12 @@ internal object ToolPresentationMetadata {
      * Invalid presentation metadata degrades to the deterministic UI fallback. Malformed business
      * JSON remains malformed so the existing validation path can reject it honestly.
      */
-    fun extract(rawArgumentsJson: String): Extracted {
+    fun extract(
+        rawArgumentsJson: String,
+        shape: ToolArgumentPreparation.Result = ToolArgumentPreparation.parseObject(rawArgumentsJson),
+    ): Extracted {
         val normalized = rawArgumentsJson.ifBlank { "{}" }
-        val parsed =
-            runCatching { Json.parseToJsonElement(normalized) }.getOrNull() as? JsonObject
+        val parsed = (shape as? ToolArgumentPreparation.Ready)?.args
         return when {
             parsed == null -> {
                 Extracted(rawArgumentsJson, ToolCallPresentation.EMPTY)

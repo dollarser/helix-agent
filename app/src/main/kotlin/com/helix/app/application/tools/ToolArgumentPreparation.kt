@@ -27,12 +27,9 @@ internal object ToolArgumentPreparation {
         ),
     }
 
-    @Suppress("ReturnCount") // Distinct pre-execution failures must keep their actionable diagnosis.
-    fun prepare(
-        raw: String,
-        descriptor: ToolDescriptor?,
-        directory: () -> FileScopePath,
-    ): Result {
+    /** Same object-shape decision for the pre-dispatch gate and the persisted replay marker. */
+    @Suppress("ReturnCount")
+    fun parseObject(raw: String): Result {
         // Some providers omit fragments for no-argument calls. Required fields are checked later.
         val normalized = raw.ifBlank { "{}" }
         try {
@@ -48,7 +45,23 @@ internal object ToolArgumentPreparation {
             }
         if (ToolJsonBudget.violation(parsed, checkNumbers = false) != null) return Rejected.JSON_LIMIT
         if (parsed !is JsonObject) return Rejected.INVALID_JSON_OBJECT
-        if (!FileToolArguments.handles(descriptor)) return Ready(parsed)
+        try {
+            com.helix.core.model.AssistantToolCall
+                .requireReplayableArguments(normalized)
+        } catch (_: IllegalArgumentException) {
+            return Rejected.INVALID_JSON_OBJECT
+        }
+        return Ready(parsed)
+    }
+
+    fun prepare(
+        raw: String,
+        descriptor: ToolDescriptor?,
+        directory: () -> FileScopePath,
+    ): Result {
+        val shape = parseObject(raw)
+        if (shape !is Ready || !FileToolArguments.handles(descriptor)) return shape
+        val parsed = shape.args
 
         // A broken trusted directory lookup is an infrastructure failure, not malformed model input.
         val boundDirectory = directory()

@@ -622,8 +622,6 @@ internal class DefaultAppContainer(
         TimeNowTool.register(toolRegistry, appClock)
         com.helix.app.memory.MemoryTools
             .register(toolRegistry, memory)
-        com.helix.app.chat.ToolResultReadTool
-            .register(toolRegistry, storage)
         com.helix.app.session.SessionDelegationTool
             .register(toolRegistry) { sessionDelegationService }
         com.helix.app.session.SessionCreationTool
@@ -919,6 +917,8 @@ internal class DefaultAppContainer(
                 skills = skillRepository,
                 pluginPromptContext = { session, turn -> pluginService.promptContext(session, turn) },
             ).also {
+                com.helix.app.chat.ToolResultReadTool
+                    .register(it, storage)
                 it.mcpDiscovery.register(toolRegistry, executionOwnership::metadataExecutor)
             }
         }

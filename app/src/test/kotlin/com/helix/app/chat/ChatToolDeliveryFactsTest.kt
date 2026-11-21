@@ -52,7 +52,7 @@ class ChatToolDeliveryFactsTest {
     }
 
     @Test fun savedResultAndSeparateLogIdentitySurviveTheModelHistoryPath() {
-        val page = ToolResultReadTool.page("original/call", "{\"exitCode\":7}", 0, "bash")
+        val page = ToolResultReadTool.page("original/call", "{\"exitCode\":7}", 0, "bash", logAvailable = true)
         val result = BoundToolResult(page.toString(), Sha256("b".repeat(64)), false, 1)
         val draft =
             encoder.toolResultDraft(
@@ -74,6 +74,25 @@ class ChatToolDeliveryFactsTest {
         assertTrue(history.contains("\"logRef\":\"original/call\""))
         assertTrue(history.contains("\"logReadTool\":\"code_linux_job_read_log\""))
         assertTrue(history.contains("\"exitCode\":7"))
+    }
+
+    @Test fun logHandlesAreIndependentOfResultReaderAndRequireAnExecutedCall() {
+        val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "no output")
+        val call = SettledCall("wire", "bash", failure, "turn/local-call")
+        for (available in listOf(false, true)) {
+            val draft = encoder.toolResultDraft(call, readerEnabled = !available, logAvailable = available)
+            val body = Json.parseToJsonElement(draft.content).jsonObject
+            assertEquals(available, "logReadTool" in body)
+            assertEquals(if (available) "turn/local-call" else null, body["logRef"]?.jsonPrimitive?.content)
+            assertEquals("turn/local-call", body.getValue("callRef").jsonPrimitive.content)
+        }
+        val denied = ToolDispatchOutcome.Denied(DispatchOutcomeCode.POLICY_DENIED, "denied")
+        for (outcome in listOf(denied, ToolDispatchOutcome.Cancelled)) {
+            val draft = encoder.toolResultDraft(call.copy(outcome = outcome), logAvailable = true)
+            val body = Json.parseToJsonElement(draft.content).jsonObject
+            assertFalse("logRef" in body)
+            assertFalse("logReadTool" in body)
+        }
     }
 
     @Test fun failedActionDeliversEffectTruthAndLocalIdentityWithoutAFalseResultReaderHandle() {

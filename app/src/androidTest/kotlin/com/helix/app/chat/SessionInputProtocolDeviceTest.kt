@@ -48,6 +48,43 @@ class SessionInputProtocolDeviceTest {
     @Test fun anthropicPreservesToolPairingBeforeSteeringUser() =
         runBlocking { exercise(ProviderProtocol.ANTHROPIC_MESSAGES) }
 
+    @Test fun anthropicReturnsMalformedCallErrorWithOriginalId() =
+        runBlocking {
+            val protocol = ProviderProtocol.ANTHROPIC_MESSAGES
+            fixture(protocol) { session, wire ->
+                wire.exerciseReply = { _, requestNumber ->
+                    if (requestNumber == 1) {
+                        SessionInputProtocolStreams.anthropicTool("time_now", "[]")
+                    } else {
+                        SessionInputProtocolStreams.text(protocol)
+                    }
+                }
+                val chat = compose.container().chatService
+                val turn = compose.awaitAdmittedTurn(chat.sendSubmission(submission(session, "Check the time")).await())
+                compose.waitUntil(20_000) { wire.requestCount >= 2 && !chat.screen.value.isSending }
+                wire.assertHealthy()
+                val storage = compose.container().storage
+                assertEquals(TurnState.COMPLETED.name, storage.turns.resolve(turn).state)
+                assertEquals(
+                    "FAILED",
+                    storage.toolCalls
+                        .listByTurn(turn)
+                        .single()
+                        .state,
+                )
+                val messages =
+                    Json
+                        .parseToJsonElement(wire.request(1))
+                        .jsonObject
+                        .getValue("messages")
+                        .jsonArray
+                val result = messages.flatMap { blocks(it.jsonObject) }.single { it.string("type") == "tool_result" }
+                assertEquals(SessionInputProtocolStreams.CALL_ID, result.string("tool_use_id"))
+                assertEquals("true", result.string("is_error"))
+                assertTrue(result.string("content").contains("INVALID_ARGUMENTS"))
+            }
+        }
+
     private suspend fun exercise(protocol: ProviderProtocol) {
         fixture(protocol) { session, wire ->
             val chat = compose.container().chatService
@@ -149,6 +186,7 @@ class SessionInputProtocolDeviceTest {
         assertEquals("time_now", call.string("name"))
         assertFalse(call.getValue("input").toString().contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
         assertEquals(call.string("id"), result.string("tool_use_id"))
+        assertFalse("is_error" in result)
         assertTrue(result.getValue("content").toString().length > 2)
         assertTrue(content.indexOf(result) < content.indexOf(supplement))
         assertEquals(1, messages.flatMap(::blocks).count { it.string("type") == "tool_result" })

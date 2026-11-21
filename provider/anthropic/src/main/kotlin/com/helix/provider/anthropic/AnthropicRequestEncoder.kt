@@ -321,6 +321,7 @@ public class AnthropicRequestEncoder(
             buildJsonObject {
                 put("type", "tool_result")
                 put("tool_use_id", result.toolCallId!!.value)
+                if (result.isToolError) put("is_error", true)
                 if (result.images.isEmpty()) {
                     put("content", result.modelText)
                 } else {

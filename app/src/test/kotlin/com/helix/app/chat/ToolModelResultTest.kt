@@ -206,7 +206,7 @@ class ToolModelResultTest {
     @Test fun savedExecutionPagesKeepOriginalLogHandleWithoutRepeatingTheAction() {
         for (name in listOf("bash", "code_linux_run", "skills_run", "code_linux_job_start")) {
             val content = "{\"error\":\"${"x".repeat(3000)}\",\"exitCode\":7,\"logTruncated\":true}"
-            val page = ToolResultReadTool.page("original/call", content, 0, name)
+            val page = ToolResultReadTool.page("original/call", content, 0, name, logAvailable = true)
             assertEquals("original/call", page.getValue("logRef").jsonPrimitive.content)
             assertEquals("code_linux_job_read_log", page.getValue("logReadTool").jsonPrimitive.content)
             assertEquals(7, page.getValue("exitCode").jsonPrimitive.int)
@@ -233,6 +233,8 @@ class ToolModelResultTest {
             val page = ToolResultReadTool.page("t/c", body, offset, "bash")
             assertEquals("result_body", page.getValue("paginationScope").jsonPrimitive.content)
             assertFalse(page.getValue("truncated").jsonPrimitive.boolean)
+            assertFalse("logRef" in page)
+            assertFalse("logReadTool" in page)
             assertFalse(page.getValue("logTruncated").jsonPrimitive.boolean)
             val logs = page.getValue("logContent").jsonObject
             assertEquals("absent_from_result_body", logs.getValue("stderr").jsonPrimitive.content)

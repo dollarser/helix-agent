@@ -19,7 +19,9 @@ class ChatHistoryBuilderTest {
                 "callRef":"t/c","logRef":"t/c","logReadTool":"code_linux_job_read_log",
                 "sideEffectFree":false,"requiresReview":true}""",
             )
-        val text = ChatHistoryBuilder.toModelMessagesStrict(listOf(row)).single().text
+        val message = ChatHistoryBuilder.toModelMessagesStrict(listOf(row)).single()
+        assertTrue(message.isToolError)
+        val text = message.text
         assertTrue(text.contains("code_linux_job_read_log"))
         assertTrue(text.contains("t/c"))
         assertTrue(text.contains("\"requiresReview\":true"))

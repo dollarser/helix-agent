@@ -36,6 +36,13 @@ internal object ProotToolModule {
         uid: Int,
     ): Boolean = false
 
+    @Suppress("UnusedParameter", "FunctionOnlyReturningConstant")
+    fun hasSavedLogs(
+        storage: HelixStorage,
+        turnId: String,
+        callId: String,
+    ): Boolean = false
+
     const val AVAILABLE: Boolean = false
 
     @Suppress("UnusedParameter")

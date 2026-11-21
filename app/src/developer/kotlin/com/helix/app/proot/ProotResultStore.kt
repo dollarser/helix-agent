@@ -252,3 +252,27 @@ internal class ProotResultStore(
         }
     }
 }
+
+/** A prepared job or an exit code alone does not establish that either stream was captured. */
+internal fun ProotResultStore.hasSavedLogs(
+    turnId: String,
+    callId: String,
+): Boolean =
+    try {
+        readLocal(turnId, callId)?.let { archive ->
+            java.util.zip.ZipFile(archive).use { zip ->
+                listOf("stdout.txt", "stderr.txt").any { stream ->
+                    val entry = zip.getEntry(stream)
+                    entry != null && !entry.isDirectory && entry.size in 0..ProotEvidenceContent.MAX_BYTES.toLong()
+                }
+            }
+        } == true
+    } catch (_: IllegalArgumentException) {
+        false // No binding for a pre-execution failure.
+    } catch (_: IllegalStateException) {
+        false // Local archive no longer matches its registered identity.
+    } catch (_: com.helix.runtime.proot.ipc.ProotIpcException) {
+        false // Invalid job identity.
+    } catch (_: java.io.IOException) {
+        false
+    }

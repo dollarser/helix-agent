@@ -250,8 +250,7 @@ private fun parseToolCallElement(element: JsonElement): AssistantToolCall {
     return AssistantToolCall(
         ToolCallId(obj.requiredField("id")),
         ToolName(obj.requiredField("name")),
-        // Match dispatch normalization for no-argument calls from current provider adapters.
-        obj.requiredField("arguments").ifBlank { "{}" },
+        ToolHistoryArguments.project(obj, obj.requiredField("arguments")),
     )
 }
 
@@ -292,6 +291,7 @@ private fun parseToolResult(
             text = text,
             toolCallId = ToolCallId(id),
             toolName = ToolName(tool),
+            isToolError = status != "SUCCEEDED",
         )
     } catch (e: IllegalArgumentException) {
         if (strict) failStrict("malformed tool-result row", e)

@@ -76,6 +76,9 @@ class ModelRequestTest {
     @Test
     fun nonToolMessagesCannotCarryCallIdentity() {
         listOf(ModelRole.SYSTEM, ModelRole.USER, ModelRole.ASSISTANT).forEach { role ->
+            assertThrows<IllegalArgumentException>("$role cannot report a tool error") {
+                ModelMessage(role, "text", isToolError = true)
+            }
             assertThrows<IllegalArgumentException>("$role with call identity must be rejected") {
                 ModelMessage(
                     role,

@@ -79,7 +79,7 @@ internal object SessionInputProtocolStreams {
             """{"response":{"status":"completed","usage":{"input_tokens":10,"output_tokens":2}}}""",
         )
 
-    private fun anthropicTool(
+    fun anthropicTool(
         name: String,
         args: String,
     ): String =
