@@ -2,6 +2,7 @@ package com.helix.app.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -230,12 +233,6 @@ private fun FilesRootOptions(
         }
     }
     MenuDivider()
-    FilesMenuRow(stringResource(R.string.files_import_button), "files-import-open") {
-        state.chooseFileOption {
-            state.importResult = null
-            state.importOpen = true
-        }
-    }
     FilesMenuRow(stringResource(R.string.files_saf_button), "files-saf-open") {
         state.chooseFileOption {
             state.safPanelOpen =
@@ -246,6 +243,41 @@ private fun FilesRootOptions(
         stringResource(R.string.files_refresh),
         "files-refresh",
     ) { state.chooseFileOption { state.reloadTick++ } }
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun FileEntryCopyMenu(
+    name: String,
+    expanded: Boolean,
+    setExpanded: (Boolean) -> Unit,
+    copyToHelix: (() -> Unit)?,
+    copyFolder: (() -> Unit)?,
+    select: (() -> Unit)?,
+) {
+    Box {
+        FileIconButton(SharedR.drawable.ic_chat_more, R.string.files_controls, "files-entry-actions-$name") {
+            setExpanded(true)
+        }
+        DropdownMenu(expanded, { setExpanded(false) }) {
+            listOf(
+                Triple(R.string.files_copy_folder, "files-copy-folder", copyFolder),
+                Triple(R.string.files_copy_to_helix, "files-copy-to-helix", copyToHelix),
+                Triple(R.string.files_select, "files-entry-select", select),
+            ).forEach { (label, tag, action) ->
+                if (action != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        onClick = {
+                            setExpanded(false)
+                            action()
+                        },
+                        modifier = Modifier.testTag(tag),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun sortLabel(key: SortKey): Int =

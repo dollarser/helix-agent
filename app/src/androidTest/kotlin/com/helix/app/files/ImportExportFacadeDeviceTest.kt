@@ -349,6 +349,30 @@ class ImportExportFacadeDeviceTest {
             }
     }
 
+    @Test
+    fun exportInspectionLeavesExistingDocumentUntouchedUntilConfirmed() {
+        service = buildService(writableTree = true)
+        val scope = grantStore.grant(TransferTestDocumentsProvider.treeUri(), "Transfer Tree").scopeId
+        val target = ExportTarget.TreeDestination(scope, "")
+        val source = "input/note.txt"
+        val document = Uri.parse(docUri("tnote"))
+        val resolver = context.contentResolver
+        val before = resolver.openInputStream(document)!!.use { it.readBytes() }
+        seed(source, "approved bytes")
+        val existing = requireNotNull(service.inspectExportOverwrite(source, target))
+        assertTrue(existing.label.endsWith("note.txt"))
+        assertTrue(before.contentEquals(resolver.openInputStream(document)!!.use { it.readBytes() }))
+
+        try {
+            val result = service.exportDocument(source, target, ConflictPolicy.ASK, never, existing) { _, _ -> }
+            assertEquals(TransferItemStatus.COMPLETED, result.items.single().status)
+            assertTrue(result.items.single().verified)
+            assertEquals("approved bytes", resolver.openInputStream(document)!!.use { String(it.readBytes()) })
+        } finally {
+            resolver.openOutputStream(document, "wt")!!.use { it.write(before) }
+        }
+    }
+
     // A grant WITHOUT a persisted WRITE permission (read-only) fails closed before any byte is
     // written (HXA-057's re-verification, unchanged).
     @Test

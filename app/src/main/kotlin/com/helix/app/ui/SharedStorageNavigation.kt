@@ -37,7 +37,7 @@ internal fun rememberSharedStorageNavigation(
                     state.replaceSources(sources)
                     if (sources.any { it.scopeId == SharedStorageAccess.SCOPE_ID }) {
                         state.status = null
-                        state.openLocation(SharedStorageAccess.SCOPE_ID, path)
+                        state.openLocation(SharedStorageAccess.SCOPE_ID, path, fromHome = true)
                         state.reloadTick++
                     } else {
                         state.status = permissionRequired

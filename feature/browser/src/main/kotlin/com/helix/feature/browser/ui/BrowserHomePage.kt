@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -39,9 +42,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,11 +78,25 @@ fun BrowserHomePage(
     onOpenUrl: (String) -> Unit,
     onAddSpeedDial: (String, String) -> Unit,
     onRemoveSpeedDial: (String) -> Unit,
-    onSearchClick: () -> Unit,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    searchFieldModifier: Modifier = Modifier,
+    searchSuggestions: @Composable () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var engineMenuExpanded by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val goLabel = stringResource(R.string.browser_go)
+    val submit = {
+        if (query.isNotBlank()) {
+            onSubmit()
+            focus.clearFocus()
+            keyboard?.hide()
+        }
+    }
 
     Column(
         modifier =
@@ -108,9 +132,7 @@ fun BrowserHomePage(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .testTag("browser-home-search")
-                    .clickable { onSearchClick() },
+                    .clip(RoundedCornerShape(24.dp)),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         ) {
@@ -159,20 +181,46 @@ fun BrowserHomePage(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Text(
-                    text = stringResource(R.string.browser_search_or_type_url),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.weight(1f),
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = searchFieldModifier.weight(1f).height(48.dp).testTag("browser-home-search"),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    decorationBox = { input ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.browser_search_or_type_url),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            input()
+                        }
+                    },
                 )
 
-                Text(
-                    text = "🔍",
-                    fontSize = 16.sp,
-                )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .semantics { contentDescription = goLabel }
+                            .clickable(enabled = query.isNotBlank(), role = Role.Button) { submit() }
+                            .testTag("browser-home-go"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("🔍", fontSize = 16.sp)
+                }
             }
         }
 
+        searchSuggestions()
         Spacer(modifier = Modifier.height(36.dp))
 
         // Speed Dial / Quick Navigation Header

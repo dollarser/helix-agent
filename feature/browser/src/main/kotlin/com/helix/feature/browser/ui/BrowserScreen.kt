@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,9 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -93,11 +96,20 @@ fun BrowserScreen(
         controller.enterBrowser()
         ready = true
     }
-    val addressFocusRequester = remember { FocusRequester() }
+
+    val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    var addressFocused by remember { mutableStateOf(false) }
+    var homeSearchFocused by remember(isHomeVisible) { mutableStateOf(false) }
 
     var urlText by remember(selected?.id, selected?.url, isHomeVisible) {
         mutableStateOf(if (isHomeVisible) "" else selected?.url.orEmpty())
+    }
+
+    val submitAddress = {
+        val tabId = selected?.id ?: controller.tryNewTab()
+        tabId?.let { controller.smartNavigate(it, urlText) }
+        Unit
     }
 
     // Modal Sheet & Dialog States
@@ -148,7 +160,8 @@ fun BrowserScreen(
     }
 
     val isTyping =
-        urlText.isNotBlank() && urlText != selected?.url &&
+        (addressFocused || (isHomeVisible && homeSearchFocused)) &&
+            urlText.isNotBlank() && urlText != selected?.url &&
             urlText != BrowserTabController.ABOUT_BLANK
     val suggestions =
         remember(urlText, bookmarks, history, isTyping) {
@@ -170,6 +183,22 @@ fun BrowserScreen(
             }
         }
 
+    val renderSuggestions: @Composable () -> Unit = {
+        if (suggestions.isNotEmpty()) {
+            OmniboxSuggestions(
+                suggestions = suggestions,
+                onSelectSuggestion = { chosenUrl ->
+                    val tabId = selected?.id ?: controller.tryNewTab()
+                    if (tabId != null) {
+                        focus.clearFocus()
+                        keyboard?.hide()
+                        controller.navigate(tabId, chosenUrl)
+                    }
+                },
+            )
+        }
+    }
+
     Box(
         modifier =
             Modifier
@@ -184,17 +213,19 @@ fun BrowserScreen(
             // 1. Omnibox / TopBar
             BrowserTopBar(
                 selectedTab = selected.takeUnless { isHomeVisible },
-                addressFieldModifier = Modifier.focusRequester(addressFocusRequester),
+                addressFieldModifier = Modifier.onFocusChanged { addressFocused = it.isFocused },
                 urlText = urlText,
                 onUrlChange = { urlText = it },
-                onSubmitUrl = {
-                    val tabId = selected?.id ?: controller.tryNewTab()
-                    tabId?.let { controller.smartNavigate(it, urlText) }
-                },
+                onSubmitUrl = submitAddress,
                 onReload = { selected?.let { controller.reload(it.id) } },
                 onStop = { selected?.let { controller.stop(it.id) } },
-                onHome = { controller.showHome() },
+                onHome = {
+                    focus.clearFocus()
+                    keyboard?.hide()
+                    controller.showHome()
+                },
             )
+            if (addressFocused) renderSuggestions()
 
             selected?.originSessionId?.takeUnless { isHomeVisible }?.let { origin ->
                 Row(
@@ -227,17 +258,6 @@ fun BrowserScreen(
                 ) { Text(stringResource(R.string.browser_return_page)) }
             }
 
-            if (suggestions.isNotEmpty()) {
-                OmniboxSuggestions(
-                    suggestions = suggestions,
-                    onSelectSuggestion = { chosenUrl ->
-                        urlText = chosenUrl
-                        val tabId = selected?.id ?: controller.tryNewTab()
-                        tabId?.let { controller.navigate(it, chosenUrl) }
-                    },
-                )
-            }
-
             // 2. Central Web Content or Via-style Home Page
             Box(
                 modifier =
@@ -258,10 +278,11 @@ fun BrowserScreen(
                             },
                             onAddSpeedDial = { title, url -> controller.addSpeedDial(title, url) },
                             onRemoveSpeedDial = { controller.removeSpeedDial(it) },
-                            onSearchClick = {
-                                addressFocusRequester.requestFocus()
-                                keyboard?.show()
-                            },
+                            query = urlText,
+                            onQueryChange = { urlText = it },
+                            onSubmit = submitAddress,
+                            searchFieldModifier = Modifier.onFocusChanged { homeSearchFocused = it.isFocused },
+                            searchSuggestions = { if (homeSearchFocused) renderSuggestions() },
                         )
                     }
 
@@ -291,9 +312,13 @@ fun BrowserScreen(
                 }
             }
 
-            // 3. Downloads Panel
-            if (downloads.isNotEmpty()) {
-                DownloadsPanel(downloads, controller, onChooseSaveLocation)
+            if (downloads.any { it.status != DownloadStatus.SAVED }) {
+                TextButton(
+                    onClick = { showDownloads = true },
+                    modifier = Modifier.testTag("browser-downloads-shortcut"),
+                ) {
+                    Text(stringResource(R.string.browser_downloads_title))
+                }
             }
 
             // 4. Find In Page Floating Bar
@@ -337,6 +362,7 @@ fun BrowserScreen(
 
         // Modals & Sheets
         if (showTabSwitcher) {
+            val recent by controller.recentlyClosed.collectAsStateWithLifecycle()
             BrowserTabSwitcher(
                 state = state,
                 onSelectTab = { controller.select(it) },
@@ -344,12 +370,18 @@ fun BrowserScreen(
                 onNewTab = { isIncognito -> controller.tryNewTab(isIncognito) },
                 onCloseAllTabs = { controller.closeAllTabs() },
                 onDismiss = { showTabSwitcher = false },
+                tabManagement = {
+                    TabManagementActions(recent, state.tabs.size, controller::reopenClosedTab) {
+                        showTabSwitcher = false
+                    }
+                },
             )
         }
 
         if (showDownloads) {
             AlertDialog(
                 onDismissRequest = { showDownloads = false },
+                title = { Text(stringResource(R.string.browser_downloads_title)) },
                 text = {
                     if (downloads.isEmpty()) {
                         Text(stringResource(R.string.browser_downloads_empty))
@@ -625,14 +657,10 @@ private fun DownloadsPanel(
     onSaveClick: (DownloadItem) -> Unit,
 ) {
     val context = LocalContext.current
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).testTag("browser-downloads-list"),
     ) {
-        Text(stringResource(R.string.browser_downloads_title), style = MaterialTheme.typography.labelLarge)
-        downloads.forEach { item ->
+        items(downloads, key = { it.id }) { item ->
             Row(
                 modifier =
                     Modifier
@@ -648,6 +676,12 @@ private fun DownloadsPanel(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (item.status == DownloadStatus.FAILED) {
+                    TextButton(
+                        onClick = { onSaveClick(item) },
+                        modifier = Modifier.testTag("browser-download-retry-${item.id}"),
+                    ) { Text(stringResource(R.string.browser_retry)) }
                 }
                 when (item.status) {
                     DownloadStatus.PENDING_CHOICE -> {

@@ -7,11 +7,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.helix.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
-@Suppress("FunctionName")
+@Suppress("FunctionName", "TooGenericExceptionCaught") // Local, root and SAF reads surface different I/O failures.
 internal fun FilesDirectoryEffects(
     state: FilesScreenState,
     actions: FilesScreenActions,
@@ -19,24 +20,35 @@ internal fun FilesDirectoryEffects(
     with(actions) {
         with(state) {
             // ── Data loading (all file access is containment-enforced by the service; IO off the UI thread) ──
-            LaunchedEffect(selectedScopeId, currentPath, sortKey, reloadTick, trashOpen) {
+            val query = searchQuery.trim()
+            LaunchedEffect(selectedScopeId, currentPath, sortKey, reloadTick, trashOpen, query) {
                 if (trashOpen) return@LaunchedEffect
+                listingLoading = true
                 loadError = null
                 listingTruncated = false
                 entries = emptyList()
                 selected = emptySet()
-                val result =
-                    withContext(Dispatchers.IO) {
-                        runCatching { fileManager.listing(selectedScopeId, currentPath, sortKey) }
-                    }
-                result.fold(
-                    onSuccess = {
-                        entries = it.entries
-                        listingTruncated = it.truncated
-                        selected = emptySet()
-                    },
-                    onFailure = { loadError = it.message ?: str(R.string.files_read_directory_error) },
-                )
+                val scopeId = selectedScopeId
+                val path = currentPath
+                val sort = sortKey
+                try {
+                    if (query.isNotEmpty()) delay(250)
+                    val listing =
+                        withContext(Dispatchers.IO) {
+                            if (query.isEmpty()) {
+                                fileManager.listing(scopeId, path, sort)
+                            } else {
+                                fileManager.searchDirectory(scopeId, path, query, sort) { ensureActive() }
+                            }
+                        }
+                    entries = listing.entries
+                    listingTruncated = listing.truncated
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    loadError = failure.message ?: str(R.string.files_read_directory_error)
+                }
+                listingLoading = false
             }
 
             LaunchedEffect(trashOpen, selectedScopeId, reloadTick) {

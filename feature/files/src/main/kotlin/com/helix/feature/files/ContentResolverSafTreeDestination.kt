@@ -32,6 +32,19 @@ class ContentResolverSafTreeDestination(
     private val resolver: ContentResolver,
     private val grants: SafTreeGrantRegistry,
 ) : SafTreeDestination {
+    override fun existingFileUri(
+        scopeId: String,
+        parentPath: String,
+        displayName: String,
+    ): String? {
+        val (treeUri, parentDocId) = resolveParent(scopeId, parentPath)
+        val existing = children(treeUri, parentDocId).filter { it.displayName == displayName && !it.isDirectory }
+        if (existing.size > 1) throw FileNotFoundException("the destination directory has an ambiguous name")
+        return existing.singleOrNull()?.let {
+            DocumentsContract.buildDocumentUriUsingTree(treeUri, it.documentId).toString()
+        }
+    }
+
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // provider failures map to one stable IOException
     override fun destinationUri(
         scopeId: String,
@@ -40,11 +53,7 @@ class ContentResolverSafTreeDestination(
         mimeType: String,
         overwrite: Boolean,
     ): String {
-        val grant = grants.find(scopeId) ?: throw notAvailable(scopeId)
-        val treeUri = Uri.parse(grant.treeUri)
-        if (treeUri.authority == null) throw notAvailable(scopeId)
-        val rootDocId = treeUriRootDocumentId(grant.treeUri) ?: throw notAvailable(scopeId)
-        val parentDocId = walkToDirectory(treeUri, rootDocId, parentPath)
+        val (treeUri, parentDocId) = resolveParent(scopeId, parentPath)
         val sameName = children(treeUri, parentDocId).filter { it.displayName == displayName && !it.isDirectory }
         return when (sameName.size) {
             1 -> {
@@ -83,6 +92,19 @@ class ContentResolverSafTreeDestination(
                 throw FileNotFoundException("the destination directory has an ambiguous name")
             }
         }
+    }
+
+    private fun resolveParent(
+        scopeId: String,
+        parentPath: String,
+    ): Pair<Uri, String> {
+        val grant = grants.find(scopeId) ?: throw notAvailable(scopeId)
+        val treeUri = Uri.parse(grant.treeUri)
+        val rootDocId =
+            treeUriRootDocumentId(grant.treeUri)?.takeIf { treeUri.authority != null }
+                ?: throw notAvailable(scopeId)
+        val parentDocId = walkToDirectory(treeUri, rootDocId, parentPath)
+        return treeUri to parentDocId
     }
 
     /** Walks to the DIRECTORY at [relativePath] ("" = tree root); ambiguous/missing fails closed. */

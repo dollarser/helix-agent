@@ -12,8 +12,20 @@ import com.helix.app.files.FileManagerService.TrashEntryView
 import com.helix.app.files.FileSource
 import com.helix.app.files.SortKey
 import com.helix.app.files.TransferResult
+import com.helix.core.workspace.FileScopePath
 import com.helix.feature.files.SafTreeSource
 import java.util.concurrent.atomic.AtomicBoolean
+
+internal data class OverwriteConfirmation(
+    val paths: List<String>,
+    val execute: () -> Unit,
+)
+
+internal data class TrashDeletion(
+    val scopeId: String,
+    val entries: List<TrashEntryView>,
+    val emptyAll: Boolean,
+)
 
 /** Composition-owned state; actions and panels share this one instance. */
 internal class FilesScreenState(
@@ -21,6 +33,8 @@ internal class FilesScreenState(
 ) {
     val localScopeId = fileManager.defaultSource.scopeId
     var homeOpen by mutableStateOf(true)
+    var recentOpen by mutableStateOf(false)
+    var returnToRecent by mutableStateOf(false)
     var workspacesOpen by mutableStateOf(false)
     var workspaceQuery by mutableStateOf("")
     val locations get() =
@@ -42,22 +56,29 @@ internal class FilesScreenState(
 
     var sources by mutableStateOf(listOf(fileManager.defaultSource))
     var selectedScopeId by mutableStateOf(sources.first().scopeId)
+    var homeEntryPath by mutableStateOf<String?>(null)
     var currentPath by mutableStateOf("")
     var sortKey by mutableStateOf(SortKey.NAME)
     var viewMode by mutableStateOf(ViewMode.LIST)
     var reloadTick by mutableIntStateOf(0)
     var entries by mutableStateOf<List<FileEntry>>(emptyList())
+    var listingLoading by mutableStateOf(true)
     var loadError by mutableStateOf<String?>(null)
     var listingTruncated by mutableStateOf(false)
     var selected by mutableStateOf<Set<String>>(emptySet())
     var status by mutableStateOf<String?>(null)
+    var batchDestination by mutableStateOf<com.helix.core.workspace.FileScopePath?>(null)
     var batchFailures by mutableStateOf<List<BatchItem>>(emptyList())
     var safPanelOpen by mutableStateOf(false)
     var safLoadFailed by mutableStateOf(false)
     var safSources by mutableStateOf<List<SafTreeSource>>(emptyList())
+    var overwriteConfirmation by mutableStateOf<OverwriteConfirmation?>(null)
+    var overwriteInspectionBusy by mutableStateOf(false)
+    var copyToHelixTarget by mutableStateOf<FileScopePath?>(null)
     var permanentDelete: List<String>? by mutableStateOf(null)
     var trashFromHome by mutableStateOf(false)
     var trashOpen by mutableStateOf(false)
+    var trashDeletion by mutableStateOf<TrashDeletion?>(null)
     var trashEntries by mutableStateOf<List<TrashEntryView>>(emptyList())
     private var openedFile by mutableStateOf<FileEntry?>(null)
     var viewerPage by androidx.compose.runtime.mutableLongStateOf(0L)
@@ -84,13 +105,6 @@ internal class FilesScreenState(
     var batchBusy by mutableStateOf(false)
     var batchLabel by mutableStateOf<String?>(null)
     val cancelFlag = AtomicBoolean(false)
-    var importOpen by mutableStateOf(false)
-    var importMode by mutableStateOf(ImportMode.FILE)
-    var importPolicy by mutableStateOf(ConflictPolicy.ASK)
-    var importBusy by mutableStateOf(false)
-    var importLabel by mutableStateOf<String?>(null)
-    var importResult by mutableStateOf<TransferResult?>(null)
-    val importCancel = AtomicBoolean(false)
     var exportOpen by mutableStateOf(false)
     var exportMode by mutableStateOf(ExportMode.NEW_DOC)
     var exportScopeId by mutableStateOf<String?>(null)
@@ -124,14 +138,14 @@ internal class FilesScreenState(
             openFile = null
             renameTarget = null
             copyMove = null
+            copyToHelixTarget = null
             permanentDelete = null
             conflictTarget = null
             newFolderOpen = false
             newFileOpen = false
             exportFile = null
             exportOpen = false
-            importOpen = false
-            homeOpen = true
+            goHome()
         }
         sources = updated
     }
@@ -139,17 +153,29 @@ internal class FilesScreenState(
     fun openLocation(
         scopeId: String,
         path: String = "",
+        fromHome: Boolean = false,
     ) {
+        batchDestination = null
+        overwriteConfirmation = null
+        trashDeletion = null
+        trashEntries = emptyList()
         selectedScopeId = scopeId
-        currentPath = path
-        selected = emptySet()
-        searchQuery = ""
-        searchOpen = false
+        navigateDirectory(path)
+        homeEntryPath = path.takeIf { fromHome }
+        recentOpen = false
+        returnToRecent = false
         trashOpen = false
         trashFromHome = false
         homeOpen = false
         workspacesOpen = false
         sourcesOpen = false
+    }
+
+    fun navigateDirectory(path: String) {
+        currentPath = path
+        selected = emptySet()
+        searchOpen = false
+        searchQuery = ""
     }
 
     fun openWorkspaces() {
@@ -159,13 +185,27 @@ internal class FilesScreenState(
         workspaceQuery = ""
     }
 
+    fun openRecent() {
+        homeOpen = false
+        workspacesOpen = false
+        recentOpen = true
+        returnToRecent = false
+        status = null
+    }
+
     fun goHome() {
+        recentOpen = false
+        returnToRecent = false
         homeOpen = true
         workspacesOpen = false
     }
 
     fun goBack() {
         when {
+            recentOpen -> {
+                goHome()
+            }
+
             workspacesOpen -> {
                 workspacesOpen = false
                 homeOpen = true
@@ -188,8 +228,12 @@ internal class FilesScreenState(
                 }
             }
 
+            currentPath == homeEntryPath -> {
+                if (returnToRecent) openRecent() else goHome()
+            }
+
             currentPath.isNotEmpty() -> {
-                currentPath = currentPath.substringBeforeLast('/', "")
+                navigateDirectory(currentPath.substringBeforeLast('/', ""))
             }
 
             else -> {
@@ -199,11 +243,6 @@ internal class FilesScreenState(
         }
     }
 
-    private val visible =
-        androidx.compose.runtime.derivedStateOf {
-            entries.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        }
-    val visibleEntries: List<FileEntry> get() = visible.value
     val hasSelectedSource: Boolean get() = sources.any { it.scopeId == selectedScopeId }
     val currentSource: FileSource get() = sources.first { it.scopeId == selectedScopeId }
     val canMutate: Boolean get() = currentSource.available && currentSource.supportsMutation

@@ -4,6 +4,7 @@ import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceLayout
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -80,6 +81,28 @@ class FileManagerServiceTest {
         assertEquals(500, listing.entries.size)
         assertTrue(listing.truncated)
         assertFalse(service.listing(scopeId, "input").truncated)
+    }
+
+    @Test
+    fun recursiveSearchReturnsNamesAndPathsOnlyWithinTheStartingDirectory() {
+        Files.createDirectories(real("work/branch/deep"))
+        Files.writeString(real("work/branch/deep/Needle.txt"), "nested")
+        Files.writeString(real("work/needle.txt"), "direct")
+        Files.writeString(real("input/needle.txt"), "outside")
+        val result = service.searchDirectory(scopeId, "work", "NEEDLE", SortKey.NAME) {}
+        assertEquals(listOf("work/branch/deep/Needle.txt", "work/needle.txt"), result.entries.map { it.relativePath })
+        assertFalse(result.truncated)
+        assertThrows(CancellationException::class.java) {
+            service.searchDirectory(scopeId, "work", "needle", SortKey.NAME) { throw CancellationException() }
+        }
+    }
+
+    @Test
+    fun recursiveSearchReportsTheDirectoryBudgetEvenWhenNothingMatches() {
+        repeat(130) { index -> Files.createDirectories(real("work/folder-$index")) }
+        val result = service.searchDirectory(scopeId, "work", "needle", SortKey.NAME) {}
+        assertTrue(result.entries.isEmpty())
+        assertTrue(result.truncated)
     }
 
     @Test

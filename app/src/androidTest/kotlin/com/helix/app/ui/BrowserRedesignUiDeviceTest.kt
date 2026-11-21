@@ -8,10 +8,15 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.helix.feature.browser.BrowserController
+import com.helix.feature.browser.BrowserTab
+import com.helix.feature.browser.BrowserTabController
 import com.helix.feature.browser.BrowserViewOwner
 import com.helix.feature.browser.ui.BrowserScreen
+import com.helix.feature.browser.ui.BrowserTabSwitcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -22,6 +27,45 @@ import org.junit.Test
 
 class BrowserRedesignUiDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun tabSearchMatchesTitleOrUrlAndBulkCloseRequiresConfirmation() {
+        val tabs =
+            listOf(
+                BrowserTab("docs", url = "https://manual.example/guide", title = "Guide"),
+                BrowserTab("news", url = "https://news.example/weather", title = "Weather"),
+            )
+        var closes = 0
+        compose.setContent {
+            MaterialTheme {
+                BrowserTabSwitcher(
+                    BrowserTabController.State(tabs, selectedId = "docs"),
+                    onSelectTab = {},
+                    onCloseTab = {},
+                    onNewTab = {},
+                    onCloseAllTabs = { closes++ },
+                    onDismiss = {},
+                )
+            }
+        }
+        val search = compose.onNodeWithTag("browser-tab-search")
+        search.performTextInput("WEATHER")
+        compose.onNodeWithTag("browser-tab-news").assertIsDisplayed()
+        compose.onNodeWithTag("browser-tab-docs").assertDoesNotExist()
+        search.performTextClearance()
+        search.performTextInput("manual.example")
+        compose.onNodeWithTag("browser-tab-docs").assertIsDisplayed()
+        compose.onNodeWithTag("browser-tab-news").assertDoesNotExist()
+        search.performTextClearance()
+        search.performTextInput("no match")
+        compose.onNodeWithTag("browser-tab-empty").assertIsDisplayed()
+        compose.onNodeWithTag("browser-tab-close-all").performClick()
+        compose.onNodeWithTag("browser-tab-cancel-close-all").performClick()
+        compose.runOnIdle { assertEquals(0, closes) }
+        compose.onNodeWithTag("browser-tab-close-all").performClick()
+        compose.onNodeWithTag("browser-tab-confirm-close-all").performClick()
+        compose.runOnIdle { assertEquals(1, closes) }
+    }
 
     @Test fun taskPageReturnsOriginalSessionAndRequiresExplicitReopenAfterOwnerReplacement() {
         val context = browserTestContext()
@@ -91,6 +135,42 @@ class BrowserRedesignUiDeviceTest {
     }
 
     @Test
+    fun undoCloseOpensARegularPageWithANewTabIdentity() {
+        val context = browserTestContext()
+        lateinit var controller: BrowserController
+        compose.runOnUiThread { controller = BrowserController(context) }
+        runBlocking { controller.sessionReady.await() }
+        compose.setContent {
+            val activity = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val owner = BrowserViewOwner(activity)
+                controller.attach(owner)
+                onDispose {
+                    controller.detach(owner)
+                    owner.destroy()
+                }
+            }
+            MaterialTheme { BrowserScreen(controller) }
+        }
+        compose.onNodeWithTag("browser-tabs").assertIsDisplayed()
+        val address = "http://127.0.0.1:9/recent-page"
+        lateinit var original: String
+        compose.runOnUiThread { original = controller.openTab(address).tabId }
+        compose.onNodeWithTag("browser-tabs").performClick()
+        compose.onNodeWithTag("browser-tab-close-$original").performClick()
+        compose.onNodeWithTag("browser-tab-recent").assertIsDisplayed()
+        compose.onNodeWithTag("browser-tab-undo").performClick()
+        compose.runOnIdle {
+            val reopened = checkNotNull(controller.state.value.selectedTab)
+            assertEquals(address, reopened.url)
+            assertTrue(original != reopened.id)
+            assertNull(reopened.originSessionId)
+        }
+        compose.onNodeWithTag("browser-tabs").performClick()
+        compose.onNodeWithTag("browser-tab-recent").assertDoesNotExist()
+    }
+
+    @Test
     fun fullTabSwitcherDisablesNormalAndNoHistoryCreation() {
         val context = browserTestContext()
         lateinit var controller: BrowserController
@@ -101,14 +181,17 @@ class BrowserRedesignUiDeviceTest {
         compose.runOnUiThread {
             repeat(8) { controller.newTab() }
         }
-        compose.setContent { MaterialTheme { BrowserScreen(controller) } }
+        lateinit var noHistoryLabel: String
+        compose.setContent {
+            noHistoryLabel =
+                androidx.compose.ui.res
+                    .stringResource(com.helix.feature.browser.R.string.browser_tab_incognito)
+            MaterialTheme { BrowserScreen(controller) }
+        }
         compose.onNodeWithTag("browser-tabs").performClick()
+        compose.onNodeWithTag("browser-tab-limit").assertIsDisplayed()
         compose.onNodeWithTag("browser-tab-new").assertIsNotEnabled()
-        compose.onNodeWithTag("browser-tab-new-no-history").assertIsNotEnabled()
-        compose
-            .onNodeWithText(
-                context.getString(com.helix.feature.browser.R.string.browser_tab_incognito),
-                substring = true,
-            ).assertIsDisplayed()
+        compose.onNodeWithTag("browser-tab-new-no-history").assertIsNotEnabled().assertIsDisplayed()
+        compose.onNodeWithText(compose.runOnIdle { noHistoryLabel }, substring = true).assertIsDisplayed()
     }
 }

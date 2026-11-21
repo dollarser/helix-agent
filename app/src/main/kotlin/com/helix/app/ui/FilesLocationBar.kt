@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
@@ -15,15 +16,22 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
+import com.helix.core.workspace.FileScopePath
 import com.helix.ui.shared.indicatedHorizontalScroll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.helix.ui.shared.R as SharedR
 
 @Composable
@@ -60,19 +68,10 @@ internal fun FilesLocationBar(
                 modifier = Modifier.fillMaxWidth().testTag("files-search-query"),
             )
         }
-        Row(
-            Modifier.indicatedHorizontalScroll(rememberScrollState()).testTag("files-breadcrumb"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BreadcrumbCrumb(stringResource(R.string.files_root_directory), true) { state.currentPath = "" }
-            val parts = state.currentPath.split('/').filter { it.isNotEmpty() }
-            parts.forEachIndexed { index, part ->
-                BreadcrumbCrumb(part, false) { state.currentPath = parts.take(index + 1).joinToString("/") }
-            }
-        }
+        if (!state.trashOpen) FilesCurrentPath(state, actions)
         Text(
             stringResource(R.string.files_current_source, state.currentSource.displayName) + " · " +
-                stringResource(R.string.files_directory_count, state.visibleEntries.size) +
+                stringResource(R.string.files_directory_count, state.entries.size) +
                 if (state.canMutate) "" else stringResource(R.string.files_read_only_suffix),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -80,6 +79,54 @@ internal fun FilesLocationBar(
         )
     }
     if (state.controlsOpen) FilesOptionsDialog(state, actions, openTerminal)
+}
+
+@Composable
+@Suppress("FunctionName", "DEPRECATION")
+private fun FilesCurrentPath(
+    state: FilesScreenState,
+    actions: FilesScreenActions,
+) {
+    val path = FileScopePath(state.selectedScopeId, state.currentPath)
+    val clipboard = LocalClipboardManager.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        key(path) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .indicatedHorizontalScroll(rememberScrollState(), reverseScrolling = true)
+                    .testTag("files-breadcrumb"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("/", Modifier.padding(start = 8.dp))
+                val parts = path.relativePath.split('/').filter { it.isNotEmpty() }
+                val firstNavigable = state.homeEntryPath.orEmpty().count { it == '/' }
+                parts.forEachIndexed { index, part ->
+                    if (index > 0) Text("/")
+                    if (index == parts.lastIndex) {
+                        Text(
+                            part,
+                            Modifier.padding(horizontal = 8.dp).testTag("files-directory-name"),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    } else if (index < firstNavigable) {
+                        Text(part, Modifier.padding(horizontal = 8.dp))
+                    } else {
+                        BreadcrumbCrumb(part) { state.navigateDirectory(parts.take(index + 1).joinToString("/")) }
+                    }
+                }
+            }
+        }
+        FileIconButton(SharedR.drawable.ic_chat_copy, R.string.workspace_copy_location, "files-copy-path") {
+            actions.scope.launch {
+                val text = withContext(Dispatchers.IO) { actions.fileManager.directoryClipboardText(path) }
+                clipboard.setText(AnnotatedString(text))
+                if (text == path.toModelReference()) {
+                    state.status = actions.str(R.string.files_path_reference_copied)
+                }
+            }
+        }
+    }
 }
 
 @Composable

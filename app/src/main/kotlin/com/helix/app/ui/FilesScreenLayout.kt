@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.ui.shared.IndicatedLazyColumn
@@ -30,24 +31,32 @@ import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
 @Composable
-@Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
+@Suppress("FunctionName")
 internal fun FilesScreenLayout(
     state: FilesScreenState,
     actions: FilesScreenActions,
     onPermissions: (String) -> Unit,
     openTerminal: ((String) -> Unit)? = null,
 ) {
-    if (state.workspacesOpen) {
-        FilesWorkspaces(state)
-        return
+    when {
+        state.recentOpen -> FilesRecent(state, actions)
+        state.workspacesOpen -> FilesWorkspaces(state)
+        state.homeOpen -> FilesHome(state, actions, onPermissions)
+        else -> FilesDirectoryLayout(state, actions, openTerminal)
     }
-    if (state.homeOpen) {
-        FilesHome(state, actions, onPermissions)
-        return
-    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
+private fun FilesDirectoryLayout(
+    state: FilesScreenState,
+    actions: FilesScreenActions,
+    openTerminal: ((String) -> Unit)?,
+) {
     with(actions) {
         with(state) {
-            val visible = visibleEntries
+            val visible = entries
+            val searching = searchQuery.isNotBlank()
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("screen-files"),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -74,6 +83,18 @@ internal fun FilesScreenLayout(
                 status?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("files-status"))
                 }
+                batchDestination
+                    ?.takeIf { target -> sources.any { it.scopeId == target.scopeId && it.available } }
+                    ?.let { target ->
+                        TextButton(
+                            onClick = {
+                                status = null
+                                batchFailures = emptyList()
+                                openLocation(target.scopeId, target.relativePath)
+                            },
+                            modifier = Modifier.testTag("files-batch-open-destination"),
+                        ) { Text(str(R.string.files_dest_open)) }
+                    }
                 if (batchFailures.isNotEmpty()) {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -98,7 +119,10 @@ internal fun FilesScreenLayout(
                 }
 
                 if (listingTruncated && !trashOpen) {
-                    Text(str(R.string.files_listing_partial), modifier = Modifier.testTag("files-listing-partial"))
+                    Text(
+                        str(if (searching) R.string.files_search_partial else R.string.files_listing_partial),
+                        modifier = Modifier.testTag("files-listing-partial"),
+                    )
                 }
                 HorizontalDivider()
 
@@ -122,7 +146,8 @@ internal fun FilesScreenLayout(
                                 }
                                 if (canMutate) {
                                     TextButton(
-                                        onClick = { emptyTrashPanel() },
+                                        onClick = { requestTrashDeletion() },
+                                        enabled = trashEntries.isNotEmpty(),
                                         modifier = Modifier.testTag("files-trash-empty"),
                                     ) {
                                         Text(str(R.string.files_empty_trash))
@@ -141,16 +166,24 @@ internal fun FilesScreenLayout(
                                     entry,
                                     canMutate,
                                     onRestore = { restoreTrashEntry(it) },
-                                    onPurge = { purgeTrashEntry(it) },
+                                    onPurge = { requestTrashDeletion(it) },
                                 )
                             }
                         }
+                    } else if (listingLoading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("files-directory-loading"))
                     } else if (loadError != null) {
-                        Text(
-                            loadError.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.testTag("files-error"),
-                        )
+                        Column {
+                            Text(
+                                loadError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("files-error"),
+                            )
+                            TextButton(
+                                onClick = { reloadTick++ },
+                                modifier = Modifier.testTag("files-directory-retry"),
+                            ) { Text(str(SharedR.string.chat_retry)) }
+                        }
                     } else if (visible.isEmpty()) {
                         Text(
                             str(
@@ -172,10 +205,30 @@ internal fun FilesScreenLayout(
                                 val entry = visible[index]
                                 FileRow(
                                     entry,
-                                    selected.contains(entry.relativePath),
-                                    selectionMode = selected.isNotEmpty(),
+                                    selection = if (selected.isEmpty()) null else entry.relativePath in selected,
+                                    parentPath =
+                                        if (searching) {
+                                            searchResultParent(
+                                                entry.relativePath,
+                                                currentPath,
+                                            )
+                                        } else {
+                                            null
+                                        },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
+                                    onCopyFolder =
+                                        if (entry.isDirectory && canMutate && !batchBusy) {
+                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
+                                        } else {
+                                            null
+                                        },
+                                    onCopyToHelix =
+                                        if (canCopyToHelix(entry.relativePath)) {
+                                            { requestCopyToHelix(entry.relativePath) }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         }
@@ -189,10 +242,30 @@ internal fun FilesScreenLayout(
                             items(visible, key = { it.relativePath }) { entry ->
                                 GridFileItem(
                                     entry,
-                                    selected.contains(entry.relativePath),
-                                    selectionMode = selected.isNotEmpty(),
+                                    selection = if (selected.isEmpty()) null else entry.relativePath in selected,
+                                    parentPath =
+                                        if (searching) {
+                                            searchResultParent(
+                                                entry.relativePath,
+                                                currentPath,
+                                            )
+                                        } else {
+                                            null
+                                        },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
+                                    onCopyFolder =
+                                        if (entry.isDirectory && canMutate && !batchBusy) {
+                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
+                                        } else {
+                                            null
+                                        },
+                                    onCopyToHelix =
+                                        if (canCopyToHelix(entry.relativePath)) {
+                                            { requestCopyToHelix(entry.relativePath) }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         }
@@ -249,4 +322,24 @@ internal fun FilesScreenLayout(
             }
         }
     }
+}
+
+internal fun searchResultParent(
+    entryPath: String,
+    searchRoot: String,
+): String? {
+    val path = if (searchRoot.isEmpty()) entryPath else entryPath.removePrefix("$searchRoot/")
+    return path.substringBeforeLast('/', "").ifEmpty { null }
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun FileResultParent(path: String) {
+    Text(
+        path,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

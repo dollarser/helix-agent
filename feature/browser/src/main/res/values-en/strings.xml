@@ -68,6 +68,15 @@
     <string name="browser_tab_switcher_title">Tabs</string>
     <string name="browser_tab_incognito">No history (shared site data)</string>
     <string name="browser_tab_close_all">Close All</string>
+    <string name="browser_tab_search">Search tabs</string>
+    <string name="browser_tab_empty">No open tabs</string>
+    <string name="browser_tab_no_matches">No matching tabs</string>
+    <string name="browser_tab_close_named">Close tab: %1$s</string>
+    <string name="browser_tab_close_all_message">Close all %1$d tabs?</string>
+    <string name="browser_tab_recent">Recently closed</string>
+    <string name="browser_tab_undo">Undo close</string>
+    <string name="browser_tab_limit">%1$d tabs are open. Close a tab to make room.</string>
+    <string name="browser_tab_reopen_failed">Could not reopen the tab. Try again.</string>
     <string name="browser_find_placeholder">Find in page…</string>
     <string name="browser_find_no_matches">No matches</string>
     <string name="browser_scripts_title">User Scripts</string>

@@ -31,6 +31,18 @@ internal class FileManagerExports(
         vararg args: Any,
     ): String = strings(id, args)
 
+    fun inspectOverwrite(
+        file: String,
+        target: ExportTarget.TreeDestination,
+    ): ExportOverwrite? {
+        val access = verifiedWriteAccess(target.scopeId)
+        val name = FileScopePath(workspaceScopeId, file).name
+        val uri = transfers.treeDestination.existingFileUri(target.scopeId, target.parentPath, name) ?: return null
+        val source = access.service.source(target.scopeId)?.displayName ?: target.scopeId
+        val label = listOf(source, target.parentPath, name).filter { it.isNotEmpty() }.joinToString(" / ")
+        return ExportOverwrite(uri, label)
+    }
+
     /**
      * Exports ONE workspace file to [target]. The source must be inside
      * `input/`/`work/`/`output/` (the HXA-044 region gate, unchanged). For a
@@ -52,6 +64,7 @@ internal class FileManagerExports(
         target: ExportTarget,
         policy: ConflictPolicy,
         cancel: SafCancelToken,
+        approvedOverwrite: ExportOverwrite?,
         onProgress: (
             Long,
             Long,
@@ -59,56 +72,10 @@ internal class FileManagerExports(
     ): TransferResult {
         val source = FileScopePath(workspaceScopeId, sourceRelativePath)
         val resolved =
-            when (target) {
-                is ExportTarget.Document -> {
-                    ExportDestinationResolved(target.uri, target.label)
-                }
-
-                is ExportTarget.TreeDestination -> {
-                    val access: SafTreeScopeAccess =
-                        try {
-                            verifiedWriteAccess(target.scopeId)
-                        } catch (e: ScopeNotAvailable) {
-                            return TransferResult(
-                                listOf(
-                                    TransferItem(
-                                        sourceRelativePath,
-                                        loc(R.string.files_transfer_saf_source, target.scopeId),
-                                        TransferItemStatus.FAILED,
-                                        loc(R.string.files_export_detail_saf_not_writable),
-                                    ),
-                                ),
-                                0,
-                            )
-                        }
-                    val destDir = target.parentPath.ifEmpty { loc(R.string.files_transfer_root_dir) }
-                    val scopeName = access.service.source(target.scopeId)?.displayName ?: target.scopeId
-                    val label = loc(R.string.files_transfer_saf_source, "$scopeName/$destDir")
-                    val name = sourceRelativePath.substringAfterLast('/')
-                    val mime =
-                        try {
-                            store.probe(source).mimeType
-                        } catch (e: Exception) {
-                            "application/octet-stream"
-                        }
-                    when (val r = resolveTreeDestination(transfers, access, target, name, mime, policy)) {
-                        is TreeDestinationResolved -> {
-                            ExportDestinationResolved(r.uri, "$label/${r.finalName}")
-                        }
-
-                        is TreeDestinationConflict -> {
-                            ExportDestinationConflict(label, loc(R.string.files_export_detail_saf_exists_conflict))
-                        }
-
-                        is TreeDestinationSkipped -> {
-                            ExportDestinationSkipped(label, loc(R.string.files_export_detail_saf_exists_skipped))
-                        }
-
-                        is TreeDestinationFailure -> {
-                            ExportDestinationFailed(label, r.detail)
-                        }
-                    }
-                }
+            if (approvedOverwrite != null && target is ExportTarget.TreeDestination) {
+                resolveApprovedOverwrite(sourceRelativePath, target, approvedOverwrite)
+            } else {
+                resolveDestination(sourceRelativePath, source, target, policy)
             }
         val (destUri, destLabel) =
             when (resolved) {
@@ -119,6 +86,75 @@ internal class FileManagerExports(
             }
         val outcome = transfers.exportPipeline.exportFile(source, destUri, cancel, onProgress)
         return TransferResult(listOf(mapExportOutcome(outcome, sourceRelativePath, destLabel, destUri, transfers)), 0)
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun resolveApprovedOverwrite(
+        file: String,
+        target: ExportTarget.TreeDestination,
+        approved: ExportOverwrite,
+    ): ExportDestinationOutcome =
+        try {
+            if (inspectOverwrite(file, target)?.uri == approved.uri) {
+                ExportDestinationResolved(approved.uri, approved.label)
+            } else {
+                ExportDestinationConflict(approved.label, loc(R.string.files_overwrite_target_changed))
+            }
+        } catch (_: Exception) {
+            ExportDestinationFailed(approved.label, loc(R.string.files_export_detail_saf_not_writable))
+        }
+
+    @Suppress("LongMethod", "TooGenericExceptionCaught", "SwallowedException")
+    private fun resolveDestination(
+        sourceRelativePath: String,
+        source: FileScopePath,
+        target: ExportTarget,
+        policy: ConflictPolicy,
+    ): ExportDestinationOutcome {
+        return when (target) {
+            is ExportTarget.Document -> {
+                ExportDestinationResolved(target.uri, target.label)
+            }
+
+            is ExportTarget.TreeDestination -> {
+                val access: SafTreeScopeAccess =
+                    try {
+                        verifiedWriteAccess(target.scopeId)
+                    } catch (e: ScopeNotAvailable) {
+                        return ExportDestinationFailed(
+                            loc(R.string.files_transfer_saf_source, target.scopeId),
+                            loc(R.string.files_export_detail_saf_not_writable),
+                        )
+                    }
+                val destDir = target.parentPath.ifEmpty { loc(R.string.files_transfer_root_dir) }
+                val scopeName = access.service.source(target.scopeId)?.displayName ?: target.scopeId
+                val label = loc(R.string.files_transfer_saf_source, "$scopeName/$destDir")
+                val name = sourceRelativePath.substringAfterLast('/')
+                val mime =
+                    try {
+                        store.probe(source).mimeType
+                    } catch (e: Exception) {
+                        "application/octet-stream"
+                    }
+                when (val r = resolveTreeDestination(transfers, access, target, name, mime, policy)) {
+                    is TreeDestinationResolved -> {
+                        ExportDestinationResolved(r.uri, "$label/${r.finalName}")
+                    }
+
+                    is TreeDestinationConflict -> {
+                        ExportDestinationConflict(label, loc(R.string.files_export_detail_saf_exists_conflict))
+                    }
+
+                    is TreeDestinationSkipped -> {
+                        ExportDestinationSkipped(label, loc(R.string.files_export_detail_saf_exists_skipped))
+                    }
+
+                    is TreeDestinationFailure -> {
+                        ExportDestinationFailed(label, r.detail)
+                    }
+                }
+            }
+        }
     }
 
     /** The SAF access with a WRITE-mode re-verified grant (fail closed), or [ScopeNotAvailable]. */

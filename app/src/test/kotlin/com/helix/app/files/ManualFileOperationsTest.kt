@@ -81,6 +81,83 @@ class ManualFileOperationsTest {
         assertEquals("nested", content("destination/moved/sub/file.txt"))
     }
 
+    @Test fun confirmedCrossScopeMoveBindsBothTreesAndPreservesNewerDestination() {
+        val externalRoot = temp.newFolder().toPath()
+        val externalScope = SharedStorageAccess.SCOPE_ID
+        val roots = ScopeRootResolver { if (it == externalScope) externalRoot else root }
+        val store = WorkspaceArtifactStore(roots)
+        store.ensureLayout("manual")
+        val manager =
+            FileManagerService(
+                store,
+                roots,
+                "manual",
+                manual = ManualFileOperations({ NioManualFileBackend(it, roots, it == "manual") {} }, { true }),
+            )
+        put("output/report.txt", "source")
+        Files.writeString(externalRoot.resolve("report.txt"), "existing")
+        val sources = listOf("output/report.txt")
+
+        fun inspect() =
+            manager.inspectBatchOverwrites("manual", sources, "", externalScope).mapValues { it.value.expected }
+
+        fun move(approved: Map<String, TransferExpectation>) =
+            manager.batchMoveOrCopy(
+                "manual",
+                sources,
+                "",
+                ConflictPolicy.OVERWRITE,
+                move = true,
+                confirmedOverwrites = approved,
+                targetScopeId = externalScope,
+            )
+        val approved = inspect()
+        Files.writeString(externalRoot.resolve("report.txt"), "newer")
+        assertEquals(1, move(approved).failures.size)
+        assertEquals("newer", Files.readString(externalRoot.resolve("report.txt")))
+        assertEquals("source", content("output/report.txt"))
+
+        val moved = move(inspect())
+        assertEquals(1, moved.succeeded.size)
+        assertFalse(Files.exists(root.resolve("output/report.txt")))
+        assertEquals("source", Files.readString(externalRoot.resolve("report.txt")))
+    }
+
+    @Test fun crossScopeMoveRefusesAnAliasOfTheSource() {
+        val sharedScope = SharedStorageAccess.SCOPE_ID
+        val safScope = "saf-fixture"
+        val roots = ScopeRootResolver { root }
+        val manager =
+            FileManagerService(
+                WorkspaceArtifactStore(roots),
+                roots,
+                "manual",
+                localPathAlternative = {
+                    com.helix.core.workspace
+                        .FileScopePath(
+                            sharedScope,
+                            "Download",
+                        ).toModelReference()
+                },
+                manual = ManualFileOperations({ NioManualFileBackend(it, roots, false) {} }, { true }),
+            )
+        put("Download/report.txt", "source")
+        assertThrows(IllegalArgumentException::class.java) {
+            manager.inspectBatchOverwrites(sharedScope, listOf("Download/report.txt"), "", safScope)
+        }
+        val move =
+            manager.batchMoveOrCopy(
+                sharedScope,
+                listOf("Download/report.txt"),
+                "",
+                ConflictPolicy.ASK,
+                move = true,
+                targetScopeId = safScope,
+            )
+        assertEquals(1, move.failures.size)
+        assertEquals("source", content("Download/report.txt"))
+    }
+
     @Test fun conflictDoesNotTouchEitherFileAndExplicitOverwriteWorks() {
         put("a", "source")
         put("b", "old")

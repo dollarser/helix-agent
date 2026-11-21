@@ -116,10 +116,6 @@ internal fun FilesHome(
         HelixCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text(stringResource(R.string.files_access), style = MaterialTheme.typography.titleMedium)
-                TextButton({
-                    state.importResult = null
-                    state.importOpen = true
-                }, modifier = Modifier.testTag("files-import-open")) { Text(actions.str(R.string.files_import_button)) }
                 if (actions.fileManager.isRootSupported && !actions.fileManager.isRootGranted) {
                     TextButton(
                         onClick = { actions.requestRoot() },
