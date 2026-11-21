@@ -2,6 +2,7 @@ package com.helix.app.infrastructure.agent
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.helix.app.projects.createProjectFixture
 import com.helix.core.agent.GoalWakeReason
 import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.agent.RunControlConfig
@@ -84,6 +85,22 @@ class RoomTurnLifecycleStoreDeviceTest {
             assertTrue(store.admit(input) is TurnAdmissionResult.Started)
             assertEquals(SessionInputState.APPENDED, storage.sessionInputs.get("input")?.state)
             assertEquals("turn", storage.sessionInputs.get("input")?.consumedTurnId)
+        }
+
+    @Test fun onlyFreshHumanAdmissionAdvancesGlobalProject() =
+        fixture { storage, store ->
+            val id = storage.createProjectFixture("admission project")
+            storage.projects.assign("session", id)
+            val first = command("first-turn", "first-send").copy(userConversationStart = true)
+            assertEquals(TurnAdmissionResult.FreshRejected, store.admit(first.copy(expectedSessionModelId = "changed")))
+            assertNull(storage.projects.lastStartedProject())
+            assertTrue(store.admit(first) is TurnAdmissionResult.Started)
+            assertEquals(id, storage.projects.lastStartedProject()?.id)
+            val second = first.copy(identity = TurnAdmissionIdentity("other", "second", "call-2", "send-2", "fp"))
+            assertTrue(store.admit(second) is TurnAdmissionResult.Started)
+            assertNull(storage.projects.lastStartedProject())
+            assertEquals(TurnAdmissionResult.Deduplicated("first-turn"), store.admit(first))
+            assertNull(storage.projects.lastStartedProject())
         }
 
     @Test fun nonHeadQueueCannotConsumeEvenWhenRevisionAndConfigurationMatch() =

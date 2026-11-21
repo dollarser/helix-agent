@@ -12,11 +12,13 @@ import com.helix.app.R
 import com.helix.app.chat.ArtifactRowUi
 import com.helix.core.workspace.FileScopePath
 
-internal const val FILE_LOCATION_ROUTE = "file-location?reference={reference}"
+internal const val FILE_LOCATION_ROUTE = "file-location?reference={reference}&directory={directory}"
 internal val LocalFileLocation = staticCompositionLocalOf<((FileScopePath) -> Unit)?> { null }
 
-internal fun fileLocationRoute(path: FileScopePath): String =
-    "file-location?reference=${Uri.encode(path.toModelReference())}"
+internal fun fileLocationRoute(
+    path: FileScopePath,
+    directory: Boolean = false,
+): String = "file-location?reference=${Uri.encode(path.toModelReference())}&directory=$directory"
 
 @Composable
 @Suppress("FunctionName")

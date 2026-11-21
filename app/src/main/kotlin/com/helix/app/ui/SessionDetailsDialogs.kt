@@ -30,6 +30,21 @@ import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
 @Composable
+@Suppress("FunctionName", "LongParameterList")
+internal fun SessionDirectoryDialog(
+    files: FileManagerService,
+    onDismiss: () -> Unit,
+    allowIndependent: Boolean = true,
+    initialReference: String? = null,
+    projectDirectory: String? = null,
+    onChoose: suspend (String?) -> Boolean,
+) {
+    WorkspaceDirectoryDialog(files, onDismiss, allowIndependent, initialReference, projectDirectory) { reference, _ ->
+        onChoose(reference)
+    }
+}
+
+@Composable
 // One bounded picker owns navigation, loading and awaited saving; cancellation never reports success.
 @Suppress(
     "FunctionName",
@@ -39,13 +54,19 @@ import com.helix.ui.shared.R as SharedR
     "TooGenericExceptionCaught",
     "SwallowedException",
 )
-internal fun SessionDirectoryDialog(
+internal fun WorkspaceDirectoryDialog(
     files: FileManagerService,
     onDismiss: () -> Unit,
-    allowIndependent: Boolean = true,
-    initialReference: String? = null,
+    allowIndependent: Boolean,
+    initialReference: String?,
     projectDirectory: String? = null,
-    onChoose: suspend (String?) -> Boolean,
+    externalOnly: Boolean = false,
+    writableOnly: Boolean = false,
+    systemPicker: (() -> Unit)? = null,
+    helixRoot: (() -> Unit)? = null,
+    pickerError: Int? = null,
+    pickerBusy: Boolean = false,
+    onChoose: suspend (String?, String?) -> Boolean,
 ) {
     var sources by remember { mutableStateOf(emptyList<FileSource>()) }
     var selectedReference by androidx.compose.runtime.saveable.rememberSaveable(initialReference) {
@@ -56,7 +77,8 @@ internal fun SessionDirectoryDialog(
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
-    var saving by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    val saving = submitting || pickerBusy
     var access by remember { mutableStateOf<com.helix.app.files.WorkspaceAccessReport?>(null) }
     var alternative by remember { mutableStateOf<String?>(null) }
     var truncated by remember { mutableStateOf(false) }
@@ -66,12 +88,17 @@ internal fun SessionDirectoryDialog(
     val choose: (String?) -> Unit = { reference ->
         if (!saving) {
             scope.launch {
-                saving = true
+                submitting = true
                 try {
-                    failed = !onChoose(reference)
+                    val sourceName = sources.firstOrNull { it.scopeId == path?.scopeId }?.displayName
+                    failed = !onChoose(reference, sourceName)
                     if (!failed) onDismiss()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    failed = true
                 } finally {
-                    saving = false
+                    submitting = false
                 }
             }
         }
@@ -84,10 +111,23 @@ internal fun SessionDirectoryDialog(
         truncated = false
         try {
             val location = withContext(Dispatchers.IO) { files.directoryChoices(path) }
-            sources = location.sources
+            sources =
+                location.sources.filter { !writableOnly || it.supportsMutation }.filter { source ->
+                    !externalOnly ||
+                        when (source.kind) {
+                            com.helix.app.files.FileSourceKind.WORKSPACE -> source.registeredRoot != null
+                            com.helix.app.files.FileSourceKind.SAF, com.helix.app.files.FileSourceKind.ALL_FILES -> true
+                            com.helix.app.files.FileSourceKind.ROOT -> false
+                        }
+                }
             entries = location.entries
             access = location.access
-            alternative = location.localAlternative
+            alternative = location.localAlternative.takeUnless { externalOnly }
+            val sourceAvailable = sources.any { it.scopeId == path?.scopeId && it.available }
+            if (externalOnly && path != null && !sourceAvailable) {
+                selectedReference = null
+                return@LaunchedEffect
+            }
             truncated = location.truncated
             ready = true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -101,6 +141,23 @@ internal fun SessionDirectoryDialog(
         title = { Text(stringResource(R.string.chat_directory)) },
         text = {
             Column(Modifier.heightIn(min = 360.dp, max = 360.dp).indicatedVerticalScroll(rememberScrollState())) {
+                if (path == null) {
+                    helixRoot?.let { open ->
+                        TextButton(open, enabled = !saving, modifier = Modifier.testTag("project-helix-folder")) {
+                            Text(stringResource(R.string.project_helix_directory))
+                        }
+                    }
+                }
+                systemPicker?.let { pick ->
+                    TextButton(
+                        pick,
+                        enabled = !saving,
+                        modifier = Modifier.testTag("project-system-folder"),
+                    ) {
+                        Text(stringResource(R.string.project_system_folder))
+                    }
+                }
+                pickerError?.let { Text(stringResource(it)) }
                 val current = path
                 ProjectDirectoryOption(projectDirectory, !saving) { choose(it) }
                 IndependentDirectoryOption(allowIndependent, !saving) { choose(null) }

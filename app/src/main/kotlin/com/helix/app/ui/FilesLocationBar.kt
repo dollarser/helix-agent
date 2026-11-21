@@ -31,6 +31,7 @@ import com.helix.ui.shared.R as SharedR
 internal fun FilesLocationBar(
     state: FilesScreenState,
     actions: FilesScreenActions,
+    openTerminal: ((String) -> Unit)?,
 ) {
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +79,7 @@ internal fun FilesLocationBar(
             modifier = Modifier.testTag("files-source-current"),
         )
     }
-    if (state.controlsOpen) FilesOptionsDialog(state, actions)
+    if (state.controlsOpen) FilesOptionsDialog(state, actions, openTerminal)
 }
 
 @Composable

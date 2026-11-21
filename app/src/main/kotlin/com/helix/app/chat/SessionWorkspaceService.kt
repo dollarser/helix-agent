@@ -1,11 +1,20 @@
 package com.helix.app.chat
 
+import com.helix.app.files.SharedStorageAccess
+import com.helix.core.storage.entity.WorkspaceEntity
 import com.helix.core.storage.repository.WorkspaceRepository
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.resolveFileScopePath
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
+
+private const val PROJECT_LOCATION = "project-location:"
+
+private val WorkspaceEntity.isProjectLocation: Boolean
+    get() = backend == "PATH" && witness?.startsWith(PROJECT_LOCATION) == true
 
 /** Application boundary for user-selected resources. Registration does not grant tool permission. */
 internal class SessionWorkspaceService(
@@ -14,6 +23,38 @@ internal class SessionWorkspaceService(
     private val selectedRoots: ScopeRootResolver = roots,
     private val safIdentity: (FileScopePath) -> String,
 ) {
+    /** A shared-storage project follows its selected volume and canonical directory location. */
+    fun bindProject(path: FileScopePath): String {
+        val selected = source(path)
+        if (!SharedStorageAccess.isScope(selected.scopeId)) return bind(selected.toModelReference())
+        val root = resolveFileScopePath(selected, selectedRoots)
+        val resource =
+            workspaces.register(
+                "PATH",
+                selected.toModelReference(),
+                projectLocation(selected, root),
+                System.currentTimeMillis(),
+            )
+        return FileScopePath(resource.id, "").toModelReference()
+    }
+
+    private fun projectLocation(
+        path: FileScopePath,
+        canonical: Path,
+    ): String {
+        require(SharedStorageAccess.isScope(path.scopeId)) { "Expected a shared storage volume" }
+        requireAccessibleDirectory(canonical)
+        return "$PROJECT_LOCATION${path.scopeId}:$canonical"
+    }
+
+    private fun requireAccessibleDirectory(path: Path) {
+        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(path) ||
+            !Files.isExecutable(path)
+        ) {
+            throw ScopeNotAvailable("Project directory is unavailable")
+        }
+    }
+
     fun bind(reference: String): String {
         val path = FileScopePath.fromModelReference(reference)
         require(path.scopeId != com.helix.app.APP_SCOPE_ID) { "Internal storage is not a working directory" }
@@ -26,7 +67,14 @@ internal class SessionWorkspaceService(
             }
             if (resource.backend == "PATH") {
                 val root = resolveRoot(path.scopeId)
-                workspaces.directoryWitness(resolveFileScopePath(path, ScopeRootResolver { root }))
+                val directory = resolveFileScopePath(path, ScopeRootResolver { root })
+                if (resource.isProjectLocation) {
+                    requireAccessibleDirectory(
+                        directory,
+                    )
+                } else {
+                    workspaces.directoryWitness(directory)
+                }
             } else {
                 safIdentity(source(path))
             }
@@ -71,8 +119,18 @@ internal class SessionWorkspaceService(
         }
         if (resource.ownership == "MANAGED") return workspaces.managedDirectory(scopeId)
         return verify(resource.id) {
-            val root = resolveFileScopePath(FileScopePath.fromModelReference(resource.locator), selectedRoots)
-            require(workspaces.directoryWitness(root) == resource.witness) { "Workspace identity changed" }
+            val locator = FileScopePath.fromModelReference(resource.locator)
+            val root = resolveFileScopePath(locator, selectedRoots)
+            val witness =
+                if (resource.isProjectLocation) {
+                    projectLocation(
+                        locator,
+                        root,
+                    )
+                } else {
+                    workspaces.directoryWitness(root)
+                }
+            require(witness == resource.witness) { "Workspace identity changed" }
             root
         }
     }
@@ -84,8 +142,20 @@ internal class SessionWorkspaceService(
         require(resource.availability == "READY") { "Workspace unavailable" }
         if (resource.ownership == "MANAGED") return path
         val root = FileScopePath.fromModelReference(resource.locator)
-        if (resource.backend == "SAF") {
-            verify(resource.id) { require(safIdentity(root) == resource.witness) { "Workspace document changed" } }
+        when (resource.backend) {
+            "SAF" -> {
+                verify(
+                    resource.id,
+                ) { require(safIdentity(root) == resource.witness) { "Workspace document changed" } }
+            }
+
+            "PATH" -> {
+                resolveFileScopePath(path, ScopeRootResolver { resolveRoot(resource.id) })
+            }
+
+            else -> {
+                throw ScopeNotAvailable("Unsupported workspace backend")
+            }
         }
         val relative = listOf(root.relativePath, path.relativePath).filter(String::isNotEmpty).joinToString("/")
         return FileScopePath(root.scopeId, relative)

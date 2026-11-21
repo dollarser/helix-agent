@@ -48,8 +48,7 @@ internal class RoomConversationScreenReader(
                             title = session.title,
                             directoryRef = session.directoryRef,
                             projectId = storage.projects.forSession(session.id)?.id,
-                            isNewConversation =
-                                lastTurn == null && storage.messages.recentBySession(session.id, 1).isEmpty(),
+                            isNewConversation = storage.projects.hasNoConversationHistory(session.id),
                             workspaceRecovered = workspace.hasNotice(session.id),
                             selectedModel = history.selectedModel(session.providerId, session.modelId),
                             modelBindingIssue = providers.bindings.project(session.providerId, session.modelId),

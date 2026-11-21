@@ -20,11 +20,6 @@ enum class ShellDestination(
         titleRes = R.string.nav_sessions,
         emptyStateRes = R.string.empty_sessions,
     ),
-    Projects(
-        route = "projects",
-        titleRes = R.string.nav_projects,
-        emptyStateRes = R.string.project_empty,
-    ),
     Knowledge(
         route = "knowledge",
         titleRes = R.string.nav_knowledge,

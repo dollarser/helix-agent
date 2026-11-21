@@ -3,7 +3,6 @@ package com.helix.app.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -69,6 +68,42 @@ class ConversationTopBarDeviceTest {
         chat.closeSession()
     }
 
+    @Test fun conversationMenuOpensBoundDirectory(): Unit =
+        runBlocking {
+            compose.resetDeterministicUiState()
+            val container = compose.container()
+            val chat = container.chatService
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
+            compose.onNodeWithTag("chat-conversation-details").performClick()
+            compose.onNodeWithTag("chat-working-directory-open").assertDoesNotExist()
+            compose.onNodeWithTag("chat-conversation-details-close").performClick()
+            assertTrue(chat.saveDraftForGoal("Workspace menu fixture"))
+            val reference = requireNotNull(chat.screen.value.directoryRef)
+            val path =
+                com.helix.core.workspace.FileScopePath
+                    .fromModelReference(reference)
+            val marker = "workspace-marker.txt"
+            val created = container.fileManager.createFile(path.scopeId, path.relativePath, marker)
+            assertTrue(created.toString(), created is com.helix.app.files.FileManagerService.FileOpResult.Ok)
+            val label =
+                container.fileManager
+                    .sources()
+                    .first { it.scopeId == path.scopeId }
+                    .displayName
+            compose.onNodeWithTag("chat-conversation-details").performClick()
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                compose
+                    .onAllNodes(hasTestTag("chat-working-directory-open") and hasText(label))
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            compose.onNodeWithTag("chat-working-directory-open").performScrollTo().performClick()
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                compose.onAllNodesWithTag("files-entry-$marker").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("files-entry-$marker").assertIsDisplayed()
+        }
+
     @Test fun destinationHeadersAndRealExtensionsAreReachable() {
         compose.resetDeterministicUiState()
         val chatBounds = compose.onNodeWithTag("chat-header").getUnclippedBoundsInRoot()
@@ -127,10 +162,8 @@ class ConversationTopBarDeviceTest {
                     .resolve(id)
                     .archivedAt != null,
             )
-            compose
-                .onNode(hasTestTag("chat-restore") and hasAnyAncestor(hasTestTag("chat-session-$id")))
-                .performScrollTo()
-                .performClick()
+            compose.onNodeWithTag("chat-session-menu-$id").performScrollTo().performClick()
+            compose.onNodeWithTag("chat-restore").performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.sessions.value.any { it.id == id && !it.isArchived } }
             compose.onNodeWithTag("chat-session-$id").assertDoesNotExist()
             compose.onNodeWithTag("chat-archive-list-toggle").performClick()

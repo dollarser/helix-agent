@@ -11,7 +11,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,9 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.app.files.FileManagerService
+import com.helix.app.projects.ProjectParentDirectory
 import com.helix.app.projects.ProjectService
 import com.helix.app.ui.ScopedPathText
-import com.helix.app.ui.SessionDirectoryDialog
 import com.helix.core.storage.entity.ProjectEntity
 import com.helix.core.workspace.FileScopePath
 import com.helix.ui.shared.indicatedVerticalScroll
@@ -34,21 +33,26 @@ import com.helix.ui.shared.R as SharedR
 internal fun ProjectEditor(
     service: ProjectService,
     files: FileManagerService,
-    project: ProjectEntity?,
+    parent: ProjectParentDirectory,
+    project: ProjectEntity,
     onDismiss: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(project?.name.orEmpty()) }
-    var description by rememberSaveable { mutableStateOf(project?.description.orEmpty()) }
-    var instructions by rememberSaveable { mutableStateOf(project?.instructions.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(project.name) }
+    var description by rememberSaveable { mutableStateOf(project.description) }
+    var instructions by rememberSaveable { mutableStateOf(project.instructions) }
     var directory by rememberSaveable {
-        mutableStateOf(project?.let { FileScopePath(it.workspaceId, it.relativePath).toModelReference() })
+        mutableStateOf(FileScopePath(project.workspaceId, project.relativePath).toModelReference())
     }
-    var selecting by remember { mutableStateOf(false) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
     val actions = rememberProjectActions()
+    val access =
+        rememberProjectAccess(parent, actions) {
+            onSaved(service.save(project, name, description, instructions, directory))
+        }
     AlertDialog(
         onDismissRequest = { if (!actions.busy) onDismiss() },
-        title = { Text(stringResource(if (project == null) R.string.project_create else R.string.project_settings)) },
+        title = { Text(stringResource(R.string.project_settings)) },
         text = {
             Column(
                 Modifier.heightIn(max = 480.dp).indicatedVerticalScroll(rememberScrollState()),
@@ -73,12 +77,7 @@ internal fun ProjectEditor(
                     )
                 }, modifier = Modifier.testTag("project-instructions"), maxLines = 6)
                 Text(stringResource(R.string.project_instructions_hint))
-                val selectedDirectory = directory
-                if (selectedDirectory == null) {
-                    Text(stringResource(R.string.project_managed_directory))
-                } else {
-                    ScopedPathText(selectedDirectory)
-                }
+                ScopedPathText(directory)
                 TextButton(
                     { selecting = true },
                     enabled = !actions.busy,
@@ -89,7 +88,7 @@ internal fun ProjectEditor(
         },
         confirmButton = {
             TextButton(
-                { actions.run { onSaved(service.save(project, name, description, instructions, directory)) } },
+                { actions.run { access("save", directory, false) } },
                 enabled =
                     !actions.busy && name.isNotBlank() && name.length <= 120 &&
                         description.length <= 2_000 && instructions.length <= 16_000,
@@ -104,11 +103,9 @@ internal fun ProjectEditor(
         },
     )
     if (selecting) {
-        SessionDirectoryDialog(files, {
-            selecting = false
-        }, allowIndependent = false, initialReference = directory) { reference ->
+        ProjectFolderPicker(files, parent, false, directory, onDismiss = { selecting = false }) { reference, _, _ ->
             directory = reference
-            true
+            selecting = false
         }
     }
 }

@@ -84,7 +84,7 @@ class SessionSettingsDeviceTest {
             edit.activeConfigFor(id)?.mode == com.helix.core.model.SessionPermissionMode.FULL_ACCESS
         }
         assertEquals(default, edit.appDefault())
-        chat.newSessionDraft()
+        chat.newUnassignedDraft()
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId != id }
         val next = requireNotNull(chat.screen.value.openSessionId)
         assertEquals(default.mode, (edit.activeConfigFor(next) ?: edit.appDefault()).mode)

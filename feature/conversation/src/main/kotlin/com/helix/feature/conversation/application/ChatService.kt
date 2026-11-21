@@ -695,13 +695,16 @@ class ChatService(
             if (openSessionId != null || preparingDraft) return@launch
             val target = conversationLaunchStore.target()
             val session = (target as? ConversationLaunchTarget.Session)?.let { catalog.selection(it.sessionId) }
+            val defaultProject = if (session == null || session.archived) catalog.lastStartedProject(false) else null
             // Resolve Room off-main, then arbitrate with explicit UI navigation in one UI turn.
             withContext(Dispatchers.Main.immediate) {
                 if (openSessionId != null || preparingDraft) return@withContext
                 if (session != null && !session.archived) {
                     openSession(session.id)
                 } else {
-                    newSessionDraft()
+                    // No user action to authorize a directory check during launch. Restore the
+                    // project identity; persisting the draft revalidates it and its directory.
+                    openSessionDraft(defaultProject?.directory, defaultProject)
                 }
             }
         }
@@ -716,7 +719,13 @@ class ChatService(
     private val sessionDraft: SessionDraft? get() = drafts.current
     private val preparingDraft: Boolean get() = drafts.preparing
 
-    fun newSessionDraft(): String? = openSessionDraft(null)
+    fun newUnassignedDraft(): String? = openSessionDraft(null)
+
+    /** Global entry only. Browsing/opening a draft never advances the durable selection. */
+    suspend fun newGlobalDraft(
+        expectedSessionId: String?,
+        admit: () -> Boolean = { true },
+    ): String? = resolveContextDraft(null, expectedSessionId, admit) { catalog.lastStartedProject(true) }
 
     /** Current selection authority; screen projections may still describe the previous conversation. */
     fun isCurrentConversation(sessionId: String): Boolean = openSessionId == sessionId
@@ -752,7 +761,7 @@ class ChatService(
     ): String? = newContextDraft(projectId, reference, expectedSessionId, admit)
 
     suspend fun newProjectDraft(
-        projectId: String,
+        projectId: String?,
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
     ): String? = newContextDraft(projectId, null, expectedSessionId, admit)
@@ -762,10 +771,17 @@ class ChatService(
         reference: String?,
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
+    ): String? = resolveContextDraft(reference, expectedSessionId, admit) { catalog.projectSelection(projectId) }
+
+    private suspend fun resolveContextDraft(
+        reference: String?,
+        expectedSessionId: String?,
+        admit: () -> Boolean,
+        project: () -> DraftProject?,
     ): String? {
-        val changed = withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openSessionId != expectedSessionId }
+        val changed = withContext(Dispatchers.Main.immediate) { openSessionId != expectedSessionId || !admit() }
         if (changed) return null
-        val selection = withContext(Dispatchers.IO) { catalog.projectSelection(projectId) }
+        val selection = withContext(Dispatchers.IO) { project() }
         val bound = withContext(Dispatchers.IO) { reference?.let(bindSessionDirectory) ?: selection?.directory }
         return withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             if (openSessionId == expectedSessionId && admit()) openSessionDraft(bound, selection) else null
@@ -1139,7 +1155,7 @@ class ChatService(
                         return@withLock false
                     }
                     if (openSessionId != expectedSessionId) return@withLock false
-                    val id = openSessionId ?: openSessionDraft(null) ?: return@withLock false
+                    val id = openSessionId ?: newUnassignedDraft() ?: return@withLock false
                     val old =
                         inputCache.read(id)
                             ?: ChatSubmission(id, 0, idGenerator(), "")

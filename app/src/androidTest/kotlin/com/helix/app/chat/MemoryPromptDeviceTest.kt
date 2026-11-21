@@ -7,7 +7,7 @@ import com.helix.app.application.context.SystemPromptRequest
 import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.memory.MemoryService
-import com.helix.app.projects.ProjectService
+import com.helix.app.projects.createProjectFixture
 import com.helix.core.agent.TrustLevel
 import com.helix.core.model.AgentMode
 import com.helix.core.model.SessionPermissionMode
@@ -35,11 +35,10 @@ class MemoryPromptDeviceTest {
             val root = File(context.cacheDir, id)
             val storage = HelixStorage.open(context, "$id.db", root)
             try {
-                val projects = ProjectService(storage) { it }
-                val first = projects.save(null, "First", "", "FIRST_INSTRUCTIONS", null)
+                val first = storage.createProjectFixture("First", "FIRST_INSTRUCTIONS")
                 val record = requireNotNull(storage.projects.find(first))
                 val shared = FileScopePath(record.workspaceId, record.relativePath).toModelReference()
-                val second = projects.save(null, "Second", "", "SECOND_INSTRUCTIONS", shared)
+                val second = storage.createProjectFixture("Second", "SECOND_INSTRUCTIONS", directory = shared)
                 val a =
                     com.helix.app.projects
                         .createProjectSessionFixture(storage, first, null, null)

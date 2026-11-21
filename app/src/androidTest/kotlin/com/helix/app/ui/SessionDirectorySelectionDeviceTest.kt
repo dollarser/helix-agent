@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -11,8 +12,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
+import com.helix.app.HelixApplication
 import com.helix.app.files.FileManagerService
+import com.helix.app.projects.ui.ProjectCreateDialog
+import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
@@ -23,6 +30,58 @@ import com.helix.ui.shared.R as SharedR
 
 class SessionDirectorySelectionDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun projectCreationSuggestsTheSelectedFolderButKeepsATypedNameOnReselection() =
+        fixture { files ->
+            val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+            val projects = requireNotNull(app.appContainer.projects)
+            val parentDirectory =
+                com.helix.app.projects
+                    .ProjectParentDirectory(app, app.appContainer)
+            compose.setContent {
+                MaterialTheme {
+                    ProjectCreateDialog(
+                        projects,
+                        files,
+                        parentDirectory,
+                        {},
+                        com.helix.app.R.string.nav_projects,
+                        { error("Unexpected match") },
+                        { error("Unexpected save") },
+                    )
+                }
+            }
+            compose.onNodeWithTag("project-save").assertIsNotEnabled()
+            compose.onNodeWithTag("project-instructions").assertDoesNotExist()
+            compose.onNodeWithText(app.getString(com.helix.app.R.string.project_description)).assertDoesNotExist()
+            compose.onNodeWithTag("project-choose-folder").performClick()
+            val source = "session-directory-source-fixture"
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(source).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(source).performScrollTo().performClick()
+            chooseFolder("current")
+            compose.onNodeWithTag("project-name").assertTextContains("current")
+            compose.onNodeWithTag("project-save").assertIsEnabled()
+            compose.onNodeWithTag("project-name").performTextReplacement("My project")
+            Espresso.closeSoftKeyboard()
+            compose.onNodeWithTag("project-choose-folder").performClick()
+            chooseFolder("child")
+            compose.onNodeWithTag("project-name").assertTextContains("My project")
+            compose.onNodeWithTag("project-use-default").performScrollTo().performClick()
+            compose.onNodeWithTag("project-use-default").assertDoesNotExist()
+            compose.onNodeWithTag("project-name").assertTextContains("My project")
+        }
+
+    private fun chooseFolder(name: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(name).performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("session-directory-confirm").assertIsEnabled() }.isSuccess
+        }
+        compose.onNodeWithTag("session-directory-confirm").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("session-directory-confirm").fetchSemanticsNodes().isEmpty()
+        }
+    }
 
     @Test fun currentDirectoryAndBrowsingSurviveRecreationUntilExplicitConfirmation() =
         fixture { files ->
@@ -173,6 +232,7 @@ class SessionDirectorySelectionDeviceTest {
                                 com.helix.app.files.FileSourceKind.WORKSPACE,
                                 true,
                                 workspaceBackend = "PATH",
+                                registeredRoot = FileScopePath("fixture-external", ""),
                             ),
                             com.helix.app.files.FileSource(
                                 "owned",

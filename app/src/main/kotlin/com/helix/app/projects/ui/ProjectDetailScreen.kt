@@ -11,14 +11,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.AppContainer
 import com.helix.app.R
+import com.helix.app.projects.ProjectParentDirectory
 import com.helix.app.ui.FileConversationHandoff
 import com.helix.app.ui.FilesScreen
 import com.helix.app.ui.MemoryDialog
@@ -54,6 +57,23 @@ internal fun ProjectDetailScreen(
     var memoryOpen by androidx.compose.runtime.saveable
         .rememberSaveable(id) { mutableStateOf(false) }
     val actions = rememberProjectActions()
+    val context = LocalContext.current
+    val parent = remember(context, container) { ProjectParentDirectory(context, container) }
+    var expectedSession by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    val directory = FileScopePath(project.workspaceId, project.relativePath).toModelReference()
+    val access =
+        rememberProjectAccess(parent, actions) { operation ->
+            when (operation) {
+                "files" -> {
+                    tab = 1
+                }
+
+                "draft" -> {
+                    check(container.chatService.newProjectDraft(id, expectedSession) != null) { "PROJECT_CHANGED" }
+                    onOpenDraft()
+                }
+            }
+        }
     Column(Modifier.fillMaxSize().testTag("screen-project-detail")) {
         Column(Modifier.padding(12.dp)) {
             Text(project.name, style = MaterialTheme.typography.titleLarge, maxLines = 2)
@@ -94,8 +114,8 @@ internal fun ProjectDetailScreen(
                     )
                 tabs.forEachIndexed { index, label ->
                     TextButton(
-                        { tab = index },
-                        enabled = tab != index,
+                        { if (index == 1) actions.run { access("files", directory, false) } else tab = index },
+                        enabled = tab != index && !actions.busy,
                         modifier = Modifier.testTag("project-tab-$index"),
                     ) { Text(stringResource(label)) }
                 }
@@ -104,9 +124,9 @@ internal fun ProjectDetailScreen(
         when (tab) {
             0 -> {
                 ProjectSessions(service, id, members, project.archivedAt != null, onNew = {
+                    expectedSession = container.chatService.screen.value.openSessionId
                     actions.run {
-                        val expected = container.chatService.screen.value.openSessionId
-                        if (container.chatService.newProjectDraft(id, expected) != null) onOpenDraft()
+                        access("draft", directory, false)
                     }
                 }, onOpenSession)
             }
@@ -134,7 +154,7 @@ internal fun ProjectDetailScreen(
         }
     }
     if (editing) {
-        ProjectEditor(service, container.fileManager, project, { editing = false }) { editing = false }
+        ProjectEditor(service, container.fileManager, parent, project, { editing = false }) { editing = false }
     }
     if (memoryOpen) {
         container.memory?.let { memory ->

@@ -30,6 +30,24 @@ data class ProjectEntity(
     val archivedAt: Long?,
 )
 
+/** A local launch preference, not project membership or a workspace/permission snapshot. */
+@Entity(
+    tableName = "conversation_start_project",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProjectEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["projectId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("projectId")],
+)
+data class ConversationStartProjectEntity(
+    @PrimaryKey val slot: Int,
+    val projectId: String?,
+)
+
 @Entity(
     tableName = "project_sessions",
     foreignKeys = [

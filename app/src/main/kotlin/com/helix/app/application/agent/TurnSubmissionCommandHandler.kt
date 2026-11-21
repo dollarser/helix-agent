@@ -365,6 +365,7 @@ internal class TurnSubmissionCommandHandler(
                             com.helix.core.agent.GoalWakeReason.FOREGROUND_CONTINUATION
                         },
                     expectedSessionModelId = session.modelId,
+                    userConversationStart = directUserRequest || (queuedInput != null && !delegated),
                     queuedInput =
                         queuedInput?.let { accepted ->
                             QueuedAdmissionExpectation(

@@ -1,0 +1,18 @@
+<resources>
+    <string name="draft_choose_project">Choose project</string>
+    <string name="project_choose_existing_folder">Choose an existing folder</string>
+    <string name="project_change_parent">Change default save location for new projects</string>
+    <string name="project_use_default_parent">Use the default save location for new projects</string>
+    <string name="project_target_location">Project location: %1$s</string>
+    <string name="project_created_at">Project created in %1$s</string>
+    <string name="project_invalid_folder_name">This name cannot be used for a folder. Change the name or choose an existing folder.</string>
+    <string name="project_folder_exists">Folder already exists</string>
+    <string name="project_confirm_existing_folder">Use this folder</string>
+    <string name="project_use_contents">The new project will use this folder and the files already in it.</string>
+    <string name="project_already_exists">Project already exists</string>
+    <string name="project_existing_match">“%1$s” already uses this folder. No duplicate project will be created.</string>
+    <string name="project_archived_match">The archived project “%1$s” uses this folder. Open the project to view its details.</string>
+    <string name="project_link_chat">Link this chat</string>
+    <string name="project_system_folder">Select folder in system picker</string>
+    <string name="project_directory_failed">This folder is unavailable. Authorize it again or choose another folder.</string>
+</resources>

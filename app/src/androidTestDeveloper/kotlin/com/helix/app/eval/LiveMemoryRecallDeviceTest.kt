@@ -8,7 +8,7 @@ import com.helix.app.application.context.SystemPromptRequest
 import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.memory.MemoryService
-import com.helix.app.projects.ProjectService
+import com.helix.app.projects.createProjectFixture
 import com.helix.app.projects.createProjectSessionFixture
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ModelEvent
@@ -54,9 +54,8 @@ class LiveMemoryRecallDeviceTest {
             val root = File(app.cacheDir, name)
             val storage = HelixStorage.open(app, "$name.db", root)
             try {
-                val projects = ProjectService(storage) { it }
-                val first = projects.save(null, "First", "", "", null)
-                val second = projects.save(null, "Second", "", "", null)
+                val first = storage.createProjectFixture("First")
+                val second = storage.createProjectFixture("Second")
                 val memory =
                     MemoryService(
                         MarkdownMemoryStore(File(root, "memory").toPath()),

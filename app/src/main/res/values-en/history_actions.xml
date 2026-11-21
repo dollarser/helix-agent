@@ -1,0 +1,5 @@
+<resources>
+    <string name="history_manage_projects">Manage projects</string>
+    <string name="history_create">Create</string>
+    <string name="history_new_unassigned">New chat without a project</string>
+</resources>

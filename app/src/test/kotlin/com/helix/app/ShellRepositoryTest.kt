@@ -9,9 +9,9 @@ class ShellRepositoryTest {
 
     @Test
     fun `shell exposes only primary authority routes`() {
-        assertEquals(13, repository.destinations.size)
+        assertEquals(12, repository.destinations.size)
         assertEquals(
-            13,
+            12,
             repository.destinations
                 .map(ShellDestination::route)
                 .toSet()
@@ -20,7 +20,6 @@ class ShellRepositoryTest {
         assertEquals(
             listOf(
                 "sessions",
-                "projects",
                 "knowledge",
                 "reminders",
                 "tasks",
@@ -44,9 +43,9 @@ class ShellRepositoryTest {
     }
 
     @Test
-    fun `shell exposes fourteen routes when terminal is available`() {
+    fun `shell exposes thirteen routes when terminal is available`() {
         val devRepo = FakeShellRepository(terminalAvailable = true)
-        assertEquals(14, devRepo.destinations.size)
+        assertEquals(13, devRepo.destinations.size)
         assertTrue(ShellDestination.Terminal in devRepo.destinations)
         assertEquals("terminal", ShellDestination.Terminal.route)
     }

@@ -581,7 +581,25 @@ internal class DefaultAppContainer(
 
     override val projects by lazy {
         com.helix.app.projects
-            .ProjectService(storage, sessionWorkspaces::bind)
+            .ProjectService(
+                storage,
+                com.helix.app.projects.projectDirectoryAccess(
+                    storage.workspaces,
+                    sessionWorkspaces,
+                    ScopeRootResolver(::resolveUserSelectedRoot),
+                    { scope ->
+                        com.helix.app.files.SafManualFileBackend(
+                            context.contentResolver,
+                            featureFiles.grantStore,
+                            safTree,
+                            scope,
+                        )
+                    },
+                    fileServices::verifiedLocalDirectory,
+                    com.helix.app.projects
+                        .PublicHelixRoot(appContext, this)::primaryLocation,
+                ),
+            )
     }
 
     override val memory =

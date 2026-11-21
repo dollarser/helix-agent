@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.helix.app.R
 import com.helix.app.files.FileSourceKind
+import com.helix.app.files.SharedStorageAccess
 import com.helix.app.files.SortKey
 import com.helix.core.workspace.FileScopePath
 import com.helix.ui.shared.indicatedVerticalScroll
@@ -46,6 +47,7 @@ private enum class FilesOptionsPage { ROOT, ORDER, VIEW }
 internal fun FilesOptionsDialog(
     state: FilesScreenState,
     actions: FilesScreenActions,
+    openTerminal: ((String) -> Unit)?,
 ) {
     var page by remember { mutableStateOf(FilesOptionsPage.ROOT) }
     val rootScroll = rememberScrollState()
@@ -99,7 +101,7 @@ internal fun FilesOptionsDialog(
                 ) {
                     when (page) {
                         FilesOptionsPage.ROOT -> {
-                            FilesRootOptions(state, actions) { page = it }
+                            FilesRootOptions(state, actions, openTerminal) { page = it }
                         }
 
                         FilesOptionsPage.ORDER -> {
@@ -153,6 +155,7 @@ private fun FilesScreenState.chooseFileOption(action: () -> Unit) {
 private fun FilesRootOptions(
     state: FilesScreenState,
     actions: FilesScreenActions,
+    openTerminal: ((String) -> Unit)?,
     open: (FilesOptionsPage) -> Unit,
 ) {
     FilesMenuRow(
@@ -177,6 +180,15 @@ private fun FilesRootOptions(
         open(FilesOptionsPage.VIEW)
     }
     MenuDivider()
+    val scopeId = state.selectedScopeId
+    val terminalSource =
+        scopeId == "app" || scopeId.startsWith("af-") ||
+            SharedStorageAccess.isScope(scopeId) || state.currentSource.workspaceBackend == "PATH"
+    if (openTerminal != null && !state.trashOpen && terminalSource) {
+        FilesMenuRow(stringResource(R.string.files_open_terminal_here), "files-open-terminal") {
+            state.chooseFileOption { openTerminal("scope:$scopeId:${state.currentPath.ifBlank { "." }}") }
+        }
+    }
     FileFavoriteAction(
         FileScopePath(state.selectedScopeId, state.currentPath),
         true,

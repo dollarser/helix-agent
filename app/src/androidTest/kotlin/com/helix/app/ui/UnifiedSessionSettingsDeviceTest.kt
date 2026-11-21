@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.MainActivity
+import com.helix.app.projects.createProjectFixture
 import com.helix.core.model.AgentMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -92,7 +93,7 @@ class UnifiedSessionSettingsDeviceTest {
             val c = compose.container()
             val chat = c.chatService
             val projects = requireNotNull(c.projects)
-            val project = projects.save(null, "Settings boundary ${UUID.randomUUID()}", "", "", null)
+            val project = c.storage.createProjectFixture("Settings boundary ${UUID.randomUUID()}")
             val row = requireNotNull(c.storage.projects.find(project))
             val id = requireNotNull(chat.newProjectDraft(project, chat.screen.value.openSessionId))
             try {

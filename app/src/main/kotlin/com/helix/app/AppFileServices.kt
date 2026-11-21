@@ -50,7 +50,7 @@ class FeatureFiles(
 /** Builds the existing file/SAF adapters against one workspace and one grant store. */
 @Suppress("LongParameterList")
 internal class AppFileServices(
-    context: Context,
+    private val context: Context,
     scopeRoots: ScopeRootResolver,
     appScopeId: String,
     strings: (Int, Array<out Any>) -> String,
@@ -138,6 +138,26 @@ internal class AppFileServices(
      * explicit user actions (pickers / authorized trees) — no chat message, no Provider call, no
      * Agent scope expansion.
      */
+    internal fun verifiedLocalDirectory(source: com.helix.core.workspace.FileScopePath): String? =
+        if (!source.scopeId.startsWith("saf-")) {
+            null
+        } else {
+            com.helix.app.files
+                .SafManualFileBackend(
+                    context.contentResolver,
+                    safGrantStore,
+                    safTree,
+                    source.scopeId,
+                ).verifiedLocalDirectory(source.relativePath, sharedStorage) { authority ->
+                    val info = context.packageManager.resolveContentProvider(authority, 0)
+                    val flags = info?.applicationInfo?.flags ?: 0
+                    flags and (
+                        android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+                            android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                    ) != 0
+                }
+        }
+
     private val sharedStorage =
         com.helix.app.files
             .SharedStorageAccess(context.applicationContext)
@@ -198,24 +218,7 @@ internal class AppFileServices(
                         com.helix.core.workspace.FileScopePath
                             .fromModelReference(reference),
                     )
-                if (!source.scopeId.startsWith("saf-")) {
-                    null
-                } else {
-                    com.helix.app.files
-                        .SafManualFileBackend(
-                            context.contentResolver,
-                            safGrantStore,
-                            safTree,
-                            source.scopeId,
-                        ).verifiedLocalDirectory(source.relativePath, sharedStorage) { authority ->
-                            val info = context.packageManager.resolveContentProvider(authority, 0)
-                            val flags = info?.applicationInfo?.flags ?: 0
-                            flags and (
-                                android.content.pm.ApplicationInfo.FLAG_SYSTEM or
-                                    android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-                            ) != 0
-                        }
-                }
+                verifiedLocalDirectory(source)
             },
             manual =
                 com.helix.app.files.ManualFileOperations(

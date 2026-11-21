@@ -798,7 +798,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = true)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            val draftId = requireNotNull(fixture.service.newSessionDraft())
+            val draftId = requireNotNull(fixture.service.newUnassignedDraft())
             stageImageAttachment(fixture)
             val pending =
                 fixture.service.screen.value.pendingAttachments

@@ -76,7 +76,13 @@ internal class TurnAdmission(
                 result = TurnAdmissionResult.FreshRejected
                 return@withTransaction
             }
-            result = startFresh(command, spec)
+            val firstUserTurn =
+                command.userConversationStart && storage.projects.hasNoConversationHistory(identity.sessionId)
+            val admission = startFresh(command, spec)
+            if (firstUserTurn && admission is TurnAdmissionResult.Started) {
+                storage.projects.rememberStartedProject(identity.sessionId)
+            }
+            result = admission
         }
         return requireNotNull(result) { "Turn admission produced no decision" }
     }

@@ -54,7 +54,7 @@ class SystemPermissionsNavigationDeviceTest {
                 .none { it.chatSelectable }
         }
         val chat = compose.container().chatService
-        chat.newSessionDraft()
+        chat.newUnassignedDraft()
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.isDraft }
         compose.onNodeWithTag("chat-conversation-details").performClick()
         compose.onNodeWithTag("session-settings-open").performClick()

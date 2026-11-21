@@ -48,14 +48,14 @@ class SessionDraftDeviceTest {
                 try {
                     check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
                     val before = storage.sessions.list().size
-                    chat.newSessionDraft()
+                    chat.newUnassignedDraft()
                     compose.waitUntil(10_000) { chat.screen.value.isDraft }
                     // Suspend the conversation surface while inspecting the service's closed state.
                     compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
                     chat.closeSession()
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId == null }
                     assertEquals(before, storage.sessions.list().size)
-                    chat.newSessionDraft()
+                    chat.newUnassignedDraft()
                     compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
                     compose.waitUntil(10_000) { chat.screen.value.isDraft }
                     chat.bindProviderToSession(provider, "fixture-model-a")

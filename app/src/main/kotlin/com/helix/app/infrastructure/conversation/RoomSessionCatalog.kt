@@ -7,6 +7,8 @@ import com.helix.core.agent.RunControlConfig
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.ProjectEntity
+import com.helix.core.workspace.FileScopePath
 import com.helix.feature.conversation.application.ConversationSessionSelection
 import com.helix.feature.conversation.application.ConversationWorkspace
 import com.helix.feature.conversation.application.DraftProject
@@ -80,15 +82,16 @@ internal class RoomSessionCatalog(
         id?.let {
             val project = requireNotNull(storage.projects.find(it)) { "PROJECT_MISSING" }
             check(project.archivedAt == null) { "PROJECT_ARCHIVED" }
-            val reference =
-                com.helix.core.workspace
-                    .FileScopePath(
-                        project.workspaceId,
-                        project.relativePath,
-                    ).toModelReference()
-            val directory = if (validateDirectory) bindDirectory(reference) else reference
-            DraftProject(project.id, project.revision, directory)
+            project.selection(validateDirectory)
         }
+
+    override fun lastStartedProject(validateDirectory: Boolean): DraftProject? =
+        storage.projects.lastStartedProject()?.selection(validateDirectory)
+
+    private fun ProjectEntity.selection(validateDirectory: Boolean): DraftProject {
+        val reference = FileScopePath(workspaceId, relativePath).toModelReference()
+        return DraftProject(id, revision, if (validateDirectory) bindDirectory(reference) else reference)
+    }
 
     private fun validateProject(selection: DraftProject?) {
         if (selection == null) return
@@ -97,8 +100,7 @@ internal class RoomSessionCatalog(
         check(current.revision == selection.revision) { "PROJECT_CHANGED" }
     }
 
-    override fun isNewConversation(id: String): Boolean =
-        storage.messages.recentBySession(id, 1).isEmpty() && storage.turns.listBySession(id).isEmpty()
+    override fun isNewConversation(id: String): Boolean = storage.projects.hasNoConversationHistory(id)
 
     /** Unsent cached metadata is still a new conversation; accepted input freezes that distinction. */
     override fun selectProject(

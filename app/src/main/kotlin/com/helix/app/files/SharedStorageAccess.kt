@@ -44,12 +44,8 @@ class SharedStorageAccess(
                     if (!directory.isDirectory || directory.toPath() == primary.path.toRealPath()) {
                         return@mapNotNull null
                     }
-                    val hash =
-                        java.security.MessageDigest
-                            .getInstance("SHA-256")
-                            .digest(directory.path.toByteArray())
-                            .joinToString("") { "%02x".format(it) }
-                    SharedStorageDirectory(VOLUME_PREFIX + hash, volume.getDescription(context), directory.toPath())
+                    val volumeId = volume.uuid ?: volume.mediaStoreVolumeName ?: return@mapNotNull null
+                    SharedStorageDirectory(volumeScope(volumeId), volume.getDescription(context), directory.toPath())
                 }
             } else {
                 emptyList()
@@ -64,6 +60,15 @@ class SharedStorageAccess(
     companion object {
         const val SCOPE_ID = "user-shared-storage"
         private const val VOLUME_PREFIX = "user-shared-volume-"
+
+        internal fun volumeScope(volumeId: String): String {
+            val hash =
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(volumeId.toByteArray())
+            // 128 bits keep the volume scope within FileScopePath's 64-character limit.
+            return VOLUME_PREFIX + hash.take(16).joinToString("") { "%02x".format(it) }
+        }
 
         fun isScope(scopeId: String) = scopeId == SCOPE_ID || scopeId.startsWith(VOLUME_PREFIX)
     }

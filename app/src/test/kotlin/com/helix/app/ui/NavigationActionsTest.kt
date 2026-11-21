@@ -23,7 +23,9 @@ class NavigationActionsTest {
         var released = 0
         var navigations = 0
         val completion = NavigationCompletion({ true }, { released++ })
+        assertTrue(completion.isActive())
         completion.invalidate()
+        assertFalse(completion.isActive())
         assertFalse(completion.complete { navigations++ })
         completion.invalidate()
         assertEquals(0, navigations)

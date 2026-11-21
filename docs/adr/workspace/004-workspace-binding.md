@@ -34,12 +34,12 @@ Deciders: project owner (2026-09-27)
 
 - workspaceId 为持久稳定 ID；唯一性由存储约束保证，不依赖截短 ID 不碰撞或难猜测。
 - Path 后端通过规范根身份处理等价路径；SAF 通过 Provider authority、tree/document 标识与实际授权定位，不猜测真实磁盘路径。
-- Android Path 身份读取使用只读原生 inode allocation generation；不使用 NIO `creationTime()` 的 mtime 回退，也不调用可能被系统 seccomp 禁止的 statx。无可靠 allocation identity 的文件系统明确拒绝持久绑定，不降级到仅路径/mtime。这个查询不写外部目录，也不启动新的执行域。
+- 普通会话直接选择目录时，Android Path 身份读取使用只读原生 inode allocation generation；不使用 NIO `creationTime()` 的 mtime 回退，也不调用可能被系统 seccomp 禁止的 statx。无可靠 allocation identity 的文件系统明确拒绝持久绑定，不降级到仅路径/mtime。这个查询不写外部目录，也不启动新的执行域。
 - 相同可确认资源复用身份，多个会话可绑定同一外部项目。无法证明不同 URI 指向同一资源时不虚构等价关系，也不承诺跨 Provider 的全局去重。
 - 主目录可以是已授权根内的子目录。权限匹配包含该子目录边界，不能只比较 scopeId，把整个 SAF tree 或公共目录都当作当前工作目录。
 - 原生文件工具、项目指令、产物、编辑器、终端与 Git 的目录来源一致；执行域不能消费该后端时明确报告不支持。
 
-workspaceId 标识实际工作资源，不等于逻辑 projectId。Project Memory 只能使用显式登记的稳定项目归属；不因路径 hash、同名目录、相同 Git remote 或内容相似自动合并。显式项目登记与成员关系由 [ADR-WORKSPACE-005](005-projects.md) 定义，Workspace 不再保存可选 projectId；跨 checkout 仅在用户明确关联同一项目后共享项目记忆。资源删除后同路径重建不自动继承旧身份；移动/重新授权需验证资源连续性或显式重绑定，原产物引用不被静默改写。
+workspaceId 标识实际工作资源，不等于逻辑 projectId。Project Memory 只能使用显式登记的稳定项目归属；不因路径 hash、同名目录、相同 Git remote 或内容相似自动合并。显式项目登记与成员关系由 [ADR-WORKSPACE-005](005-projects.md) 定义，Workspace 不再保存可选 projectId；跨 checkout 仅在用户明确关联同一项目后共享项目记忆。直接绑定共享存储位置的项目在重开时使用该位置当前的目录，目录缺失时提示重选。其他按分配身份绑定的资源删除后同路径重建不自动继承旧身份；移动/重新授权需验证资源连续性或显式重绑定，原产物引用不被静默改写。
 
 ### 3. 默认私有目录与外部绑定
 
@@ -262,3 +262,7 @@ PreviewDatabaseGate 的只读身份检查、损坏不删除、确认后重建与
 不是旧格式兼容，继续保留。现行 connector/conversation 验收入口移除对已删除 Migration 测试类的引用，
 改为当前基线创建、重开、明确确认重建和 Room 约束测试；历史验收记录与历史 debug 脚本不改写。
 本轮不改变数据库版本、不迁移或清除设备数据库、登录及配置。
+
+### Decision history — 2026-11-22：共享存储项目使用位置绑定
+
+项目通过已授权的共享存储卷与目录位置重新打开，适用于无法提供 inode allocation generation 的公共卷。该契约只适用于项目位置。执行中的调用仍沿用请求绑定、实时权限和目标变化检查。

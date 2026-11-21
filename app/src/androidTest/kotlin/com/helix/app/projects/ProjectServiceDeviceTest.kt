@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.core.workspace.FileScopePath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.filterIsInstance
@@ -24,7 +27,7 @@ class ProjectServiceDeviceTest {
     @Test fun liveRowsTrackCreateRenameArchiveAndRestoreWithoutMembershipChange() =
         fixture { storage ->
             runBlocking {
-                val service = ProjectService(storage) { it }
+                val service = fixtureProjectService(storage)
                 val updates = Channel<ProjectSessionState>(Channel.UNLIMITED)
                 val observer = launch(Dispatchers.Default) { service.sessions.collect { updates.send(it) } }
 
@@ -61,9 +64,9 @@ class ProjectServiceDeviceTest {
     @Test fun activeTurnStillRejectsMembershipChangeUntilDurableCancellation() =
         fixture { storage ->
             runBlocking {
-                val service = ProjectService(storage) { it }
-                val first = service.save(null, "First", "", "", null)
-                val second = service.save(null, "Second", "", "", null)
+                val service = fixtureProjectService(storage)
+                val first = storage.createProjectFixture("First")
+                val second = storage.createProjectFixture("Second")
                 val session =
                     com.helix.app.projects
                         .createProjectSessionFixture(storage, first, null, null)
@@ -84,8 +87,8 @@ class ProjectServiceDeviceTest {
     @Test fun projectSessionsShareDirectoryButMembershipChangesDoNotMoveExistingSessions() =
         fixture { storage ->
             runBlocking {
-                val service = ProjectService(storage) { it }
-                val id = service.save(null, "Project", "", "Shared instructions", null)
+                val service = fixtureProjectService(storage)
+                val id = storage.createProjectFixture("Project", "Shared instructions")
                 val first =
                     com.helix.app.projects
                         .createProjectSessionFixture(storage, id, null, null)
@@ -112,6 +115,132 @@ class ProjectServiceDeviceTest {
             assertEquals(listOf("old"), records.tasks.map { it.id })
             assertTrue(readProjectRecords(storage, emptySet()).tasks.isEmpty())
             assertTrue(readProjectRecords(storage, emptySet()).files.isEmpty())
+        }
+
+    @Test fun concurrentCreationMatchesActualDirectoryRegardlessOfNameOrTreeAlias() =
+        fixture { storage ->
+            ProjectDirectoryFixture(storage).use { f ->
+                runBlocking {
+                    val title = "同名 Project"
+                    val results = List(3) { async(Dispatchers.IO) { f.service.create(title, f.parent) } }.awaitAll()
+                    val created = results.filterIsInstance<ProjectCreationResult.Created>().single()
+                    assertEquals(
+                        2,
+                        results.filterIsInstance<ProjectCreationResult.Matched>().count {
+                            it.project.id ==
+                                created.projectId
+                        },
+                    )
+                    assertEquals(listOf(title), f.backend.children(f.projects))
+                    assertEquals(FileScopePath(f.scope, "${f.projects}/$title").toModelReference(), created.reference)
+                    val alias = f.grant("root/${f.projects}/$title")
+                    val selected = ProjectDirectoryTarget.Existing(FileScopePath(alias, "").toModelReference())
+                    val match = f.service.create("Different display name", selected) as ProjectCreationResult.Matched
+                    assertEquals(created.projectId, match.project.id)
+                    f.backend.create("${f.projects}/elsewhere", true)
+                    val other =
+                        ProjectDirectoryTarget.Existing(
+                            FileScopePath(f.scope, "${f.projects}/elsewhere").toModelReference(),
+                        )
+                    val separate = f.service.create(title, other) as ProjectCreationResult.Created
+                    val row = requireNotNull(storage.projects.find(separate.projectId))
+                    assertEquals(
+                        "PROJECT_ALREADY_EXISTS",
+                        runCatching {
+                            f.service.save(row, title, "", "", selected.reference)
+                        }.exceptionOrNull()?.message,
+                    )
+                }
+            }
+        }
+
+    @Test fun differentlyNamedConcurrentSelectionsCreateOneProjectAndReturnItsStoredName() =
+        fixture { storage ->
+            ProjectDirectoryFixture(storage).use { f ->
+                runBlocking {
+                    val path = "${f.projects}/shared"
+                    f.backend.create(path, true)
+                    val selected = ProjectDirectoryTarget.Existing(FileScopePath(f.scope, path).toModelReference())
+                    val results =
+                        listOf("First", "Second").map { name ->
+                            async(Dispatchers.IO) { f.service.create(name, selected) }
+                        }
+                    val decisions = results.awaitAll()
+                    val created = decisions.filterIsInstance<ProjectCreationResult.Created>().single()
+                    val match = decisions.filterIsInstance<ProjectCreationResult.Matched>().single()
+                    assertEquals(created.projectId, match.project.id)
+                    assertEquals(listOf(match.project), storage.projects.admissionCandidates())
+                    f.service.archive(match.project, true)
+                    val archived = f.service.create("Third", selected) as ProjectCreationResult.Matched
+                    assertEquals(created.projectId, archived.project.id)
+                    assertNotNull(archived.project.archivedAt)
+                }
+            }
+        }
+
+    @Test fun missingRegisteredFolderIsNotRecreatedAndDoesNotBlockOtherLocations() =
+        fixture { storage ->
+            ProjectDirectoryFixture(storage).use { f ->
+                runBlocking {
+                    val old = f.service.create("lost", f.parent) as ProjectCreationResult.Created
+                    val row = requireNotNull(storage.projects.find(old.projectId))
+                    f.service.save(row, "Renamed", "", "", null)
+                    f.backend.delete("${f.projects}/lost")
+                    assertTrue(runCatching { f.service.create("lost", f.parent) }.isFailure)
+                    assertTrue(f.backend.stat("${f.projects}/lost") == null)
+                    val alias = f.grant("root/${f.projects}")
+                    val parent = ProjectDirectoryTarget.UnderParent(FileScopePath(alias, "").toModelReference())
+                    assertTrue(f.service.create("elsewhere", parent) is ProjectCreationResult.Created)
+                    assertEquals(2, storage.projects.admissionCandidates().size)
+                }
+            }
+        }
+
+    @Test fun folderConsentCannotCreateReplacementOrCrossTargetAndNeverOverwritesFiles() =
+        fixture { storage ->
+            ProjectDirectoryFixture(storage).use { f ->
+                runBlocking {
+                    f.backend.create("${f.projects}/keep", true)
+                    f.backend.create("${f.projects}/keep/marker", false)
+                    val pending = f.service.create("keep", f.parent) as ProjectCreationResult.NeedsConfirmation
+                    assertTrue(storage.projects.named("keep").isEmpty())
+                    assertTrue(runCatching { f.service.create("different", f.parent, pending.confirmation) }.isFailure)
+                    assertTrue(f.backend.stat("${f.projects}/different") == null)
+                    f.writable = false
+                    assertTrue(runCatching { f.service.create("keep", f.parent, pending.confirmation) }.isFailure)
+                    f.writable = true
+                    assertTrue(
+                        f.service.create("keep", f.parent, pending.confirmation) is ProjectCreationResult.Created,
+                    )
+                    assertNotNull(f.backend.stat("${f.projects}/keep/marker"))
+                    f.backend.create("${f.projects}/gone", true)
+                    val gone = f.service.create("gone", f.parent) as ProjectCreationResult.NeedsConfirmation
+                    f.backend.delete("${f.projects}/gone")
+                    assertTrue(runCatching { f.service.create("gone", f.parent, gone.confirmation) }.isFailure)
+                    assertTrue(f.backend.stat("${f.projects}/gone") == null)
+                    f.backend.create("${f.projects}/not-folder", false)
+                    for (invalid in listOf("not-folder", "../outside", "a/b", "a\\b", ".", "..")) {
+                        assertTrue(runCatching { f.service.create(invalid, f.parent) }.isFailure)
+                    }
+                    val private = storage.workspaces.defaultDirectory("fixture-private", 1L)
+                    for (invalid in listOf(private, "scope:app:.")) {
+                        assertTrue(
+                            runCatching {
+                                f.service.create(
+                                    "forbidden",
+                                    ProjectDirectoryTarget.Existing(invalid),
+                                )
+                            }.isFailure,
+                        )
+                    }
+                    assertEquals(
+                        1,
+                        storage.projects.projects
+                            .first()
+                            .size,
+                    )
+                }
+            }
         }
 
     private fun complete(

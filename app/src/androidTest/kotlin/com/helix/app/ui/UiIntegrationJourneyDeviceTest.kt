@@ -18,7 +18,7 @@ class UiIntegrationJourneyDeviceTest {
         prepareChatLayoutLanguage(compose)
         try {
             listOf(
-                "projects" to "screen-projects",
+                PROJECT_MANAGEMENT_ROUTE to "screen-projects",
                 "knowledge" to "knowledge-search",
                 "tasks" to "screen-tasks",
                 "artifacts" to "screen-artifacts",

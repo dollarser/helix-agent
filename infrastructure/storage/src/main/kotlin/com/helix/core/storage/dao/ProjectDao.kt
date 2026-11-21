@@ -14,11 +14,39 @@ interface ProjectDao {
     @Query("SELECT * FROM projects ORDER BY updatedAt DESC, id")
     fun observe(): Flow<List<ProjectEntity>>
 
+    @Query(
+        "SELECT p.* FROM conversation_start_project d JOIN projects p ON p.id = d.projectId " +
+            "WHERE d.slot = 1 AND p.archivedAt IS NULL",
+    )
+    fun lastStartedProject(): ProjectEntity?
+
+    @Query(
+        "SELECT NOT EXISTS(SELECT 1 FROM turns WHERE sessionId = :sessionId) " +
+            "AND NOT EXISTS(SELECT 1 FROM messages WHERE sessionId = :sessionId)",
+    )
+    fun hasNoConversationHistory(sessionId: String): Boolean
+
+    @Query(
+        "INSERT OR REPLACE INTO conversation_start_project(slot, projectId) VALUES (1, " +
+            "(SELECT p.id FROM project_sessions s JOIN projects p ON p.id = s.projectId " +
+            "WHERE s.sessionId = :sessionId AND p.archivedAt IS NULL))",
+    )
+    fun rememberStartedProject(sessionId: String)
+
+    @Query("DELETE FROM conversation_start_project WHERE projectId = :projectId")
+    fun forgetStartedProject(projectId: String)
+
     @Query("SELECT * FROM project_sessions")
     fun observeMemberships(): Flow<List<ProjectSessionEntity>>
 
     @Query("SELECT * FROM projects WHERE workspaceId = :workspaceId ORDER BY createdAt, id")
     fun forWorkspace(workspaceId: String): List<ProjectEntity>
+
+    @Query("SELECT * FROM projects ORDER BY id")
+    fun admissionCandidates(): List<ProjectEntity>
+
+    @Query("SELECT * FROM projects WHERE name = :name ORDER BY id")
+    fun named(name: String): List<ProjectEntity>
 
     @Query("SELECT * FROM projects WHERE id = :id")
     fun find(id: String): ProjectEntity?

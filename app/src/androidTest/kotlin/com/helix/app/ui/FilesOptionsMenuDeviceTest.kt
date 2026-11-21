@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
+import com.helix.app.R
+import com.helix.app.files.SharedStorageAccess
 import com.helix.app.files.SortKey
 import com.helix.core.workspace.FileScopePath
 import org.junit.Assert.assertEquals
@@ -55,22 +57,9 @@ class FilesOptionsMenuDeviceTest {
                 openLocation("app", "work")
                 sources = sources.map { it.copy(cleanupEligible = true) }
             }
-        compose.setContent {
-            MaterialTheme {
-                val actions =
-                    FilesScreenActions(
-                        state,
-                        container.fileManager,
-                        container.safTree,
-                        container.featureFiles,
-                        rememberCoroutineScope(),
-                        app,
-                        app.resources,
-                    )
-                FilesLocationBar(state, actions)
-            }
-        }
+        showDirectory(app, state)
         compose.onNodeWithTag("files-controls-open").performClick()
+        compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
         compose.onNodeWithTag("files-sort-open").assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag("files-sort-NAME").assertIsSelected().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("files-newfile").assertDoesNotExist()
@@ -101,6 +90,76 @@ class FilesOptionsMenuDeviceTest {
         compose.runOnIdle {
             assertEquals("work", state.currentPath)
             assertEquals("app", state.selectedScopeId)
+        }
+    }
+
+    @Test fun terminalMenuOpensCurrentDirectoryOnlyForSupportedSources() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val manager = app.appContainer.fileManager
+        val state = FilesScreenState(manager)
+        val supported = listOf("app", "af-test", SharedStorageAccess.SCOPE_ID, "workspace-path")
+        state.sources =
+            (supported + "workspace-saf").map { id ->
+                manager.defaultSource.copy(
+                    scopeId = id,
+                    supportsMutation = id == "app",
+                    workspaceBackend =
+                        when (id) {
+                            "workspace-path" -> "PATH"
+                            "workspace-saf" -> "SAF"
+                            else -> null
+                        },
+                )
+            }
+        state.openLocation("app")
+        val opened = mutableListOf<String>()
+        showDirectory(app, state) { opened.add(it) }
+        supported.forEach { id ->
+            val path = if (id == "app") "" else "work/nested"
+            compose.runOnIdle { state.openLocation(id, path) }
+            compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+            compose.onNodeWithTag("files-controls-open").performClick()
+            compose
+                .onNodeWithTag("files-open-terminal")
+                .performScrollTo()
+                .assertTextContains(app.getString(R.string.files_open_terminal_here))
+                .performClick()
+            compose.onNodeWithTag("files-options-dialog").assertDoesNotExist()
+        }
+        compose.runOnIdle {
+            assertEquals(listOf("scope:app:.") + supported.drop(1).map { "scope:$it:work/nested" }, opened)
+            state.openLocation("workspace-saf")
+        }
+        compose.onNodeWithTag("files-controls-open").performClick()
+        compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+        compose.onNodeWithTag("files-controls-close").performClick()
+        compose.runOnIdle { state.openLocation("app") }
+        compose.onNodeWithTag("files-controls-open").performClick()
+        compose.onNodeWithTag("files-trash-open").performScrollTo().performClick()
+        compose.onNodeWithTag("files-controls-open").performClick()
+        compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+    }
+
+    private fun showDirectory(
+        app: HelixApplication,
+        state: FilesScreenState,
+        openTerminal: ((String) -> Unit)? = null,
+    ) {
+        val container = app.appContainer
+        compose.setContent {
+            MaterialTheme {
+                val actions =
+                    FilesScreenActions(
+                        state,
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        rememberCoroutineScope(),
+                        app,
+                        app.resources,
+                    )
+                FilesScreenLayout(state, actions, onPermissions = {}, openTerminal = openTerminal)
+            }
         }
     }
 

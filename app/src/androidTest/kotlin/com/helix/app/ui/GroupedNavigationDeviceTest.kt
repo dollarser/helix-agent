@@ -227,6 +227,7 @@ class GroupedNavigationDeviceTest {
             assertEquals(1, allOpened)
         }
         compose.onNodeWithTag("navigation-sessions").assertDoesNotExist()
+        compose.onNodeWithTag("navigation-projects").assertDoesNotExist()
         compose.onNodeWithTag("navigation-git").assertDoesNotExist()
         compose.onNodeWithTag("navigation-setup").assertDoesNotExist()
         compose.onNodeWithTag("navigation-group-configure").assertDoesNotExist()

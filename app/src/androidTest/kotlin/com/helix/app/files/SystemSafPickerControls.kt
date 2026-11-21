@@ -9,13 +9,18 @@ import org.junit.Assert.assertTrue
 internal class SystemSafPickerControls {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
-    fun selectExactFolder(folder: String) {
+    fun selectExactFolder(
+        folder: String,
+        requireVisibleFolder: Boolean = true,
+    ) {
         val automation = instrumentation.uiAutomation
         automation.serviceInfo =
             automation.serviceInfo.apply {
                 flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             }
-        awaitNode { it.text?.toString() == folder }
+        // Some DocumentsUI versions expose the current directory only in the confirmation.
+        // Nothing is granted by opening it; below we verify its exact folder before pressing Allow.
+        if (requireVisibleFolder) awaitNode { it.text?.toString() == folder }
         val select =
             awaitNode {
                 it.viewIdResourceName?.endsWith(":id/action_menu_select") == true ||
@@ -32,7 +37,10 @@ internal class SystemSafPickerControls {
         assertTrue(
             "Grant confirmation must name the exact approved folder",
             find(confirmation) {
-                it.viewIdResourceName == "android:id/message" && it.text?.toString()?.contains(folder) == true
+                it.viewIdResourceName == "android:id/message" &&
+                    Regex(
+                        "(?<![\\p{L}\\p{N}_-])${Regex.escape(folder)}(?![\\p{L}\\p{N}_-])",
+                    ).containsMatchIn(it.text?.toString().orEmpty())
             } != null,
         )
         assertTrue(allow.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -47,12 +55,14 @@ internal class SystemSafPickerControls {
             }
             Thread.sleep(100)
         }
-        error("Expected exact-folder picker control did not become available")
+        val owner = instrumentation.uiAutomation.rootInActiveWindow?.packageName
+        error("Expected DocumentsUI control unavailable in foreground package $owner")
     }
 
     fun closeOwnedPicker() {
         val automation = instrumentation.uiAutomation
-        repeat(5) {
+        val deadline = SystemClock.elapsedRealtime() + 15_000
+        while (SystemClock.elapsedRealtime() < deadline) {
             val owner = automation.rootInActiveWindow?.packageName?.toString()
             if (owner != null && !owner.endsWith(".documentsui")) return
             if (owner != null) {
@@ -62,7 +72,7 @@ internal class SystemSafPickerControls {
                     ),
                 )
             }
-            Thread.sleep(200)
+            Thread.sleep(500)
         }
         val owner = automation.rootInActiveWindow?.packageName?.toString()
         assertTrue("Owned picker must be closed", owner != null && !owner.endsWith(".documentsui"))

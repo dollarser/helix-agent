@@ -3,14 +3,21 @@ package com.helix.feature.conversation.presentation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,8 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.feature.conversation.R
@@ -39,6 +49,7 @@ import com.helix.feature.conversation.presentation.SessionSearchUiState
 import com.helix.ui.shared.IndicatedLazyColumn
 import com.helix.ui.shared.NavigationMenuIcon
 import com.helix.ui.shared.UiLabels
+import com.helix.ui.shared.R as SharedR
 
 // The Compose DSL keeps each section in one composable; detekt's LongMethod and
 // CyclomaticComplexMethod do not model UI composition well (each item/branch is
@@ -63,14 +74,18 @@ internal fun SessionListSection(
     focusSearch: Boolean = false,
     readFailed: Boolean = false,
     onRetryRead: () -> Unit = {},
+    sections: LazyListScope.() -> Unit = {},
+    rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit = { _, _ -> },
+    searchAction: @Composable () -> Unit = {},
+    hitContext: @Composable (String) -> Unit = {},
+    searchProjects: LazyListScope.(String) -> Unit = {},
+    projectMatches: Boolean = false,
 ) {
     var archivedOnly by rememberSaveable { mutableStateOf(false) }
     val visibleSessions = sessions.filter { it.isArchived == archivedOnly }
-    val searchFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusSearch) {
-        if (focusSearch) searchFocusRequester.requestFocus()
-    }
-    BackHandler(archivedOnly) { archivedOnly = false }
+    var focusRequested by rememberSaveable(focusSearch) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    BackHandler(archivedOnly && !search.isSearching) { archivedOnly = false }
     IndicatedLazyColumn(
         modifier = Modifier.fillMaxSize().padding(8.dp).testTag("chat-session-list"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -103,27 +118,39 @@ internal fun SessionListSection(
             }
         }
         item(key = "search") {
-            OutlinedTextField(
-                value = search.query,
-                onValueChange = onSearch,
-                placeholder = { Text(stringResource(R.string.chat_session_search_hint)) },
-                trailingIcon = {
-                    if (search.isSearching) {
-                        TextButton(
-                            onClick = { onSearch("") },
-                            modifier = Modifier.testTag("chat-session-search-clear"),
-                        ) {
-                            Text(stringResource(R.string.chat_session_search_clear))
+            val searchFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(focusSearch) {
+                if (focusSearch && !focusRequested) {
+                    searchFocusRequester.requestFocus()
+                    focusRequested = true
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = search.query,
+                    onValueChange = onSearch,
+                    placeholder = { Text(stringResource(R.string.chat_session_search_hint)) },
+                    trailingIcon = {
+                        if (search.isSearching) {
+                            TextButton(
+                                onClick = { onSearch("") },
+                                modifier = Modifier.testTag("chat-session-search-clear"),
+                            ) {
+                                Text(stringResource(R.string.chat_session_search_clear))
+                            }
                         }
-                    }
-                },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(searchFocusRequester)
-                        .testTag("chat-session-search-field"),
-                singleLine = true,
-            )
+                    },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .focusRequester(searchFocusRequester)
+                            .testTag("chat-session-search-field"),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                )
+                searchAction()
+            }
         }
         if (readFailed && !search.isSearching) {
             item(key = "directory-read-error") {
@@ -132,10 +159,16 @@ internal fun SessionListSection(
             }
         }
         if (search.isSearching) {
+            searchProjects(search.query)
+            if (search.loading) {
+                item(key = "search-loading") {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().testTag("chat-session-search-loading"))
+                }
+            }
             if (search.failed) {
                 item(key = "search-read-error") {
                     Text(stringResource(com.helix.ui.shared.R.string.local_list_read_failed))
-                    TextButton({ onSearch(search.query) }) {
+                    TextButton({ onSearch(search.query) }, Modifier.testTag("chat-session-search-retry")) {
                         Text(stringResource(com.helix.ui.shared.R.string.chat_retry))
                     }
                 }
@@ -150,7 +183,8 @@ internal fun SessionListSection(
                     )
                 }
             }
-            if (search.hits.isEmpty() && !search.failed && !search.loading) {
+            val hasMatches = projectMatches || search.hits.isNotEmpty()
+            if (!hasMatches && !search.failed && !search.loading) {
                 item(key = "search-empty") {
                     Text(
                         stringResource(R.string.chat_session_search_empty),
@@ -170,7 +204,7 @@ internal fun SessionListSection(
                             modifier = Modifier.testTag("chat-session-search-group-active"),
                         )
                     }
-                    items(activeHits, key = { it.sessionId }) { hit -> SessionSearchHitRow(hit, onOpen) }
+                    items(activeHits, key = { it.sessionId }) { hit -> SessionSearchHitRow(hit, onOpen, hitContext) }
                 }
                 if (archivedHits.isNotEmpty()) {
                     item(key = "search-group-archived") {
@@ -180,10 +214,11 @@ internal fun SessionListSection(
                             modifier = Modifier.testTag("chat-session-search-group_archived"),
                         )
                     }
-                    items(archivedHits, key = { it.sessionId }) { hit -> SessionSearchHitRow(hit, onOpen) }
+                    items(archivedHits, key = { it.sessionId }) { hit -> SessionSearchHitRow(hit, onOpen, hitContext) }
                 }
             }
         } else {
+            sections()
             if (needsProvider && !archivedOnly) {
                 item(key = "provider-setup") {
                     OutlinedButton(onModels, Modifier.testTag("chat-setup-provider")) {
@@ -209,60 +244,93 @@ internal fun SessionListSection(
             }
             items(visibleSessions, key = { it.id }) { session ->
                 Surface(shape = MaterialTheme.shapes.medium) {
-                    Column(
+                    Row(
                         modifier =
                             Modifier
                                 .testTag("chat-session-${session.id}")
                                 .clickable { onOpen(session.id) }
-                                .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                session.title.ifBlank { stringResource(R.string.chat_new_session) },
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                UiLabels.formatTime(session.createdAt),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                        val noProvider = stringResource(R.string.chat_no_provider)
-                        val archivedSuffix = stringResource(R.string.chat_archived_suffix)
-                        Text(
-                            buildString {
-                                append(session.providerName ?: noProvider)
-                                if (session.model != null) append(" · ${session.model}")
-                                if (session.isArchived) append(archivedSuffix)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        FlowRow {
-                            TextButton({ onRename(session.id) }) { Text(stringResource(R.string.chat_rename)) }
-                            TextButton(
-                                onClick = { if (session.isArchived) onRestore(session.id) else onArchive(session.id) },
-                                modifier = Modifier.testTag(if (session.isArchived) "chat-restore" else "chat-archive"),
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    stringResource(
-                                        if (session.isArchived) R.string.chat_restore else R.string.chat_archive,
-                                    ),
+                                    session.title.ifBlank { stringResource(R.string.chat_new_session) },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    UiLabels.formatTime(session.createdAt),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
+                            val noProvider = stringResource(R.string.chat_no_provider)
+                            val archivedSuffix = stringResource(R.string.chat_archived_suffix)
+                            Text(
+                                buildString {
+                                    append(session.providerName ?: noProvider)
+                                    if (session.model != null) append(" · ${session.model}")
+                                    if (session.isArchived) append(archivedSuffix)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        SessionRowMenu(session, onRename, onArchive, onRestore, rowActions)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun SessionRowMenu(
+    session: SessionRowUi,
+    onRename: (String) -> Unit,
+    onArchive: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    rowActions: @Composable (String, () -> Unit) -> Unit,
+) {
+    var expanded by remember(session.id) { mutableStateOf(false) }
+    val dismiss = { expanded = false }
+    val title = session.title.ifBlank { stringResource(R.string.chat_new_session) }
+    Box {
+        IconButton({ expanded = true }, Modifier.testTag("chat-session-menu-${session.id}")) {
+            Icon(
+                painterResource(SharedR.drawable.ic_more_vertical),
+                stringResource(R.string.chat_session_actions, title),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.chat_rename)) },
+                onClick = {
+                    dismiss()
+                    onRename(session.id)
+                },
+            )
+            rowActions(session.id, dismiss)
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (session.isArchived) R.string.chat_restore else R.string.chat_archive))
+                },
+                modifier = Modifier.testTag(if (session.isArchived) "chat-restore" else "chat-archive"),
+                onClick = {
+                    dismiss()
+                    if (session.isArchived) onRestore(session.id) else onArchive(session.id)
+                },
+            )
         }
     }
 }
@@ -273,6 +341,7 @@ internal fun SessionListSection(
 private fun SessionSearchHitRow(
     hit: SessionSearchHitUi,
     onOpen: (String) -> Unit,
+    hitContext: @Composable (String) -> Unit,
 ) {
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(
@@ -290,6 +359,7 @@ private fun SessionSearchHitRow(
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
+            hitContext(hit.sessionId)
             hit.messageSnippet?.let { snippet ->
                 Text(
                     snippet,

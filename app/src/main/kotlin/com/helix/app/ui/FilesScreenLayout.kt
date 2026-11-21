@@ -52,19 +52,7 @@ internal fun FilesScreenLayout(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("screen-files"),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FilesLocationBar(state, actions)
-                val terminalSource =
-                    selectedScopeId == "app" || selectedScopeId.startsWith("af-") ||
-                        com.helix.app.files.SharedStorageAccess
-                            .isScope(selectedScopeId) ||
-                        sources.any { it.scopeId == selectedScopeId && it.workspaceBackend == "PATH" }
-                if (terminalSource && !trashOpen && openTerminal != null) {
-                    TextButton(onClick = {
-                        openTerminal("scope:$selectedScopeId:${currentPath.ifBlank { "." }}")
-                    }, modifier = Modifier.testTag("files-open-terminal")) {
-                        Text(str(R.string.terminal_open))
-                    }
-                }
+                FilesLocationBar(state, actions, openTerminal)
 
                 // 长操作进度/取消 + 状态 + 部分失败清单.
                 if (batchBusy) {

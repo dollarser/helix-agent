@@ -262,7 +262,7 @@ class FileManagerService internal constructor(
             )
 
     /**
-     * The browsable sources (HXA-046 + HXA-057): the workspace (always, mutable) + any enabled
+     * The browsable sources (HXA-046 + HXA-057): the workspace (always, mutable) + currently granted
      * all-files roots (developer, read-only) + live SAF and manual shared-storage capabilities.
      * A SAF grant whose provider no longer answers / whose root changed is re-verified here and
      * omitted (fail closed: a source the resolver cannot resolve is never offered for browsing).
@@ -940,6 +940,7 @@ data class FileSource(
     val available: Boolean = true,
     val cleanupEligible: Boolean = false,
     val ownerSessionId: String? = null,
+    val registeredRoot: FileScopePath? = null,
 )
 
 /** File-list sort keys (HXA-046: 名称/时间/大小排序). */

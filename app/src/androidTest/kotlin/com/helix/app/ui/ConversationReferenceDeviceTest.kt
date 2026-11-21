@@ -39,7 +39,7 @@ class ConversationReferenceDeviceTest {
                 )
             }
 
-            chat.newSessionDraft()
+            chat.newUnassignedDraft()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                 chat.screen.value.isDraft &&
                     chat.screen.value.openSessionId != null &&

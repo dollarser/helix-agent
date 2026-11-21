@@ -6,12 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsNavigationTest {
-    @Test fun projectDetailKeepsProjectEntrySelectedWithoutMatchingUnrelatedRoutes() {
-        val entry = DrawerEntry("projects", com.helix.app.R.string.nav_projects)
-        assertTrue(entry.matches("projects"))
-        assertTrue(entry.matches("project/project-123"))
-        assertFalse(entry.matches("project-other"))
-        assertFalse(entry.matches("sessions"))
+    @Test fun projectManagementAndDetailsSelectAllConversations() {
+        (conversationListRoutes + listOf(PROJECT_MANAGEMENT_ROUTE, "project/project-123")).forEach {
+            assertTrue(isConversationHistoryRoute(it))
+        }
+        assertFalse(isConversationHistoryRoute("project-other"))
+        assertFalse(isConversationHistoryRoute("sessions"))
     }
 
     @Test fun storageAndDiagnosticsAreExplainedSettingsEntries() {

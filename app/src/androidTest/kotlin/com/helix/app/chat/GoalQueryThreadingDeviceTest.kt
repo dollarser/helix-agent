@@ -73,7 +73,7 @@ class GoalQueryThreadingDeviceTest {
             } finally {
                 withContext(Dispatchers.Main) {
                     if (previous.isDraft) {
-                        service.newSessionDraft()
+                        service.newUnassignedDraft()
                     } else {
                         previous.openSessionId?.let(service::openSession) ?: service.closeSession()
                     }

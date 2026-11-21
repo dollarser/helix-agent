@@ -1,0 +1,5 @@
+<resources>
+    <string name="history_manage_projects">管理项目</string>
+    <string name="history_create">新建</string>
+    <string name="history_new_unassigned">新建无项目会话</string>
+</resources>

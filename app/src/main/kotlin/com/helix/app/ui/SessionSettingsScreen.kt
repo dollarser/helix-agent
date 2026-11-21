@@ -44,6 +44,7 @@ internal fun SessionSettingsScreen(
     accountEntry: @Composable (() -> Unit) -> Unit = {},
     skills: com.helix.extensions.skills.SkillRepository? = null,
     projects: com.helix.app.projects.ProjectService? = null,
+    projectParent: com.helix.app.projects.ProjectParentDirectory,
     onProject: (String) -> Unit = {},
     providerService: ProviderService,
     permissionEdit: SessionPermissionEditService,
@@ -187,6 +188,7 @@ internal fun SessionSettingsScreen(
                 com.helix.app.projects.ui.ConversationProjectContext(
                     it,
                     files,
+                    projectParent,
                     chatService,
                     screen,
                     onProject,

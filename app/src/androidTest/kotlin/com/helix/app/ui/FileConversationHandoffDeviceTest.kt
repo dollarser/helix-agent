@@ -22,7 +22,7 @@ class FileConversationHandoffDeviceTest {
             compose.resetDeterministicUiState()
             val chat = compose.container().chatService
             var current: String? = null
-            compose.runOnIdle { current = chat.newSessionDraft() }
+            compose.runOnIdle { current = chat.newUnassignedDraft() }
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == current }
             val file = compose.activity.filesDir.resolve("workspaces/app/work/handoff-${UUID.randomUUID()}.txt")
             file.parentFile?.mkdirs()
@@ -76,7 +76,7 @@ class FileConversationHandoffDeviceTest {
             compose.resetDeterministicUiState()
             val chat = compose.container().chatService
             var original: String? = null
-            compose.runOnIdle { original = chat.newSessionDraft() }
+            compose.runOnIdle { original = chat.newUnassignedDraft() }
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == original }
             val failure = runCatching { chat.newDirectoryDraft("scope:ws-missing:work", original) }
             assertTrue(failure.isFailure)
@@ -90,12 +90,12 @@ class FileConversationHandoffDeviceTest {
             val chat = compose.container().chatService
             var original: String? = null
             var replacement: String? = null
-            compose.runOnIdle { original = chat.newSessionDraft() }
+            compose.runOnIdle { original = chat.newUnassignedDraft() }
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == original }
             var navigated = false
             val handoff = FileConversationHandoff(chat) { navigated = true }
             compose.runOnIdle {
-                replacement = chat.newSessionDraft()
+                replacement = chat.newUnassignedDraft()
             }
             assertFalse(handoff.attach("content://unavailable", original, false))
             assertFalse(handoff.attach("content://unavailable", original, true))

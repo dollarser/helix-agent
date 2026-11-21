@@ -30,6 +30,8 @@ interface SessionCatalog {
 
     fun persistDraft(draft: SessionDraft)
 
+    fun lastStartedProject(validateDirectory: Boolean): DraftProject?
+
     fun projectSelection(
         id: String?,
         validateDirectory: Boolean = true,

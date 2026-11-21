@@ -56,6 +56,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.helix.app.allfiles.AllFilesModule
 import com.helix.app.language.AppLanguageStore
+import com.helix.app.projects.ProjectParentDirectory
+import com.helix.app.projects.ui.ProjectConversationList
+import com.helix.app.projects.ui.projectRoute
 import com.helix.app.root.RootModule
 import com.helix.app.ui.AppAgentDefaultsScreen
 import com.helix.app.ui.AppConversationRoute
@@ -77,6 +80,7 @@ import com.helix.app.ui.FirstLaunchNoticeScreen
 import com.helix.app.ui.GitStatusScreenDestination
 import com.helix.app.ui.GroupedNavigation
 import com.helix.app.ui.ModelsConnectionsScreen
+import com.helix.app.ui.PROJECT_MANAGEMENT_ROUTE
 import com.helix.app.ui.PermissionsSafetyScreen
 import com.helix.app.ui.RuntimeSetupScreen
 import com.helix.app.ui.SETTINGS_AUDIT_ROUTE
@@ -95,6 +99,8 @@ import com.helix.app.ui.TasksScreen
 import com.helix.app.ui.commandDetailRoute
 import com.helix.app.ui.completionFor
 import com.helix.app.ui.configurePluginFrom
+import com.helix.app.ui.conversationListRoutes
+import com.helix.app.ui.drawerDraftAction
 import com.helix.app.ui.mobileUseSettingsDestination
 import com.helix.app.ui.navigateFrom
 import com.helix.app.ui.openSection
@@ -106,8 +112,6 @@ import com.helix.app.ui.tasksTurnRoute
 import com.helix.core.model.ProviderProvisioningKind
 import com.helix.feature.browser.BrowserViewOwner
 import com.helix.feature.browser.ui.BrowserScreen
-import com.helix.feature.conversation.application.SessionHistoryActions
-import com.helix.feature.conversation.presentation.ConversationHistoryScreen
 import com.helix.ui.shared.HelixTheme
 import com.helix.ui.shared.HelixUiDesign
 import kotlinx.coroutines.CancellationException
@@ -341,6 +345,9 @@ class MainActivity : ComponentActivity() {
  * destinations keep their honest empty states. ADR-0006: the UI shows only the
  * product name “Helix” — never a distribution/edition label.
  */
+private fun androidx.navigation.NavBackStackEntry?.routeWithoutQuery(defaultRoute: String): String =
+    (this?.destination?.route ?: defaultRoute).substringBefore("?")
+
 private fun drawerDirection(direction: androidx.compose.ui.unit.LayoutDirection): Int =
     if (direction == androidx.compose.ui.unit.LayoutDirection.Rtl) -1 else 1
 
@@ -389,8 +396,9 @@ internal fun HelixApp(container: AppContainer) {
         .GoalReminderNavigation(container.chatService, navController, departure)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val newFromDrawer = drawerDraftAction(container.chatService, navController, departure)
     val currentEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = (currentEntry?.destination?.route ?: repository.initialDestination.route).substringBefore("?")
+    val currentRoute = currentEntry.routeWithoutQuery(repository.initialDestination.route)
     val currentDestination = repository.destinations.firstOrNull { it.route == currentRoute }
     val currentSecondaryTitle = secondaryRouteTitle(currentRoute)
     val drawerIdentity =
@@ -457,10 +465,7 @@ internal fun HelixApp(container: AppContainer) {
                         scope.launch { drawerState.close() }
                     },
                     onNewConversation = {
-                        leavePage {
-                            container.chatService.newSessionDraft()
-                            navController.openSection(ShellDestination.Sessions.route)
-                        }
+                        newFromDrawer()
                         scope.launch { drawerState.close() }
                     },
                     onAllConversations = {
@@ -562,8 +567,13 @@ internal fun HelixApp(container: AppContainer) {
                         }
                         composable(
                             com.helix.app.ui.FILE_LOCATION_ROUTE,
-                            arguments = listOf(navArgument("reference") { type = NavType.StringType }),
+                            arguments =
+                                listOf(
+                                    navArgument("reference") { type = NavType.StringType },
+                                    navArgument("directory") { type = NavType.BoolType },
+                                ),
                         ) { entry ->
+                            val directory = entry.arguments?.getBoolean("directory") == true
                             val path =
                                 com.helix.core.workspace.FileScopePath.fromModelReference(
                                     requireNotNull(entry.arguments?.getString("reference")),
@@ -572,23 +582,29 @@ internal fun HelixApp(container: AppContainer) {
                                 container.fileManager,
                                 container.safTree,
                                 container.featureFiles,
-                                initialDirectory = path.parent,
-                                initialFile = path,
+                                terminalAvailable = container.manualTerminal != null,
+                                initialDirectory = if (directory) path else path.parent,
+                                initialFile = path.takeUnless { directory },
                                 handoff =
                                     com.helix.app.ui.FileConversationHandoff(container.chatService) {
                                         navigateToConversationRoot()
                                     },
                             )
                         }
+                        composable(PROJECT_MANAGEMENT_ROUTE) { entry ->
+                            ProjectManagementDestination(container, application, navController, entry)
+                        }
                         composable(com.helix.app.projects.ui.PROJECT_ROUTE) { entry ->
                             com.helix.app.projects.ui.ProjectDetailScreen(
                                 container,
                                 requireNotNull(entry.arguments?.getString("projectId")),
                                 onOpenSession = { id ->
-                                    container.chatService.openSession(id)
-                                    navigateToConversationRoot()
+                                    navController.completionFor(entry).complete {
+                                        container.chatService.openSession(id)
+                                        navController.navigateFrom(entry, ShellDestination.Sessions.route)
+                                    }
                                 },
-                                onOpenDraft = { navigateToConversationRoot() },
+                                onOpenDraft = { navController.navigateFrom(entry, ShellDestination.Sessions.route) },
                                 onDeleted = { navController.returnFrom(entry) },
                                 onOpenTask = {
                                     navController.navigateFrom(
@@ -605,46 +621,29 @@ internal fun HelixApp(container: AppContainer) {
                                 },
                             )
                         }
-                        composable(CONVERSATION_HISTORY_ROUTE) {
-                            ConversationHistoryScreen(
-                                directory = container.chatService.directory,
-                                actions =
-                                    SessionHistoryActions(
-                                        container.chatService::archiveSession,
-                                        container.chatService::restoreSession,
-                                        container.chatService::renameSession,
-                                    ),
-                                focusSearch = false,
-                                onOpenConversation = { sessionId ->
-                                    container.chatService.openSession(sessionId)
-                                    navigateToConversationRoot()
-                                },
-                                onNewConversation = {
-                                    container.chatService.newSessionDraft()
-                                    navigateToConversationRoot()
-                                },
-                            )
-                        }
-                        composable(CONVERSATION_SEARCH_ROUTE) {
-                            ConversationHistoryScreen(
-                                directory = container.chatService.directory,
-                                actions =
-                                    SessionHistoryActions(
-                                        container.chatService::archiveSession,
-                                        container.chatService::restoreSession,
-                                        container.chatService::renameSession,
-                                    ),
-                                focusSearch = true,
-                                onOpenConversation = { sessionId ->
-                                    container.chatService.openSession(sessionId)
-                                    navigateToConversationRoot()
-                                },
-                                onNewConversation = {
-                                    container.chatService.newSessionDraft()
-                                    navigateToConversationRoot()
-                                },
-                            )
-                        }
+                        conversationListRoutes
+                            .forEach { route ->
+                                composable(route) { entry ->
+                                    ProjectConversationList(
+                                        container,
+                                        entry.arguments?.getString("projectId"),
+                                        focusSearch = route == CONVERSATION_SEARCH_ROUTE,
+                                        onProject = { id ->
+                                            navController.navigateFrom(entry, "$CONVERSATION_HISTORY_ROUTE/$id") {
+                                                launchSingleTop = false
+                                            }
+                                        },
+                                        onManageProjects = {
+                                            navController.navigateFrom(entry, PROJECT_MANAGEMENT_ROUTE)
+                                        },
+                                        onDetails = { navController.navigateFrom(entry, projectRoute(it)) },
+                                        completion = { navController.completionFor(entry) },
+                                        openChat = {
+                                            navController.navigateFrom(entry, ShellDestination.Sessions.route)
+                                        },
+                                    )
+                                }
+                            }
                         composable(EXPERTS_ROUTE) { entry ->
                             DestinationScreen(
                                 ShellDestination.Extensions,
@@ -673,6 +672,10 @@ internal fun HelixApp(container: AppContainer) {
                                 permissionEdit = container.sessionPermissionEdit,
                                 files = container.fileManager,
                                 projects = container.projects,
+                                projectParent =
+                                    remember(container, application) {
+                                        ProjectParentDirectory(application, container)
+                                    },
                                 onProject = {
                                     navController.navigateFrom(
                                         entry,
@@ -828,6 +831,38 @@ internal fun HelixApp(container: AppContainer) {
 }
 
 @Composable
+@Suppress("FunctionName")
+private fun ProjectManagementDestination(
+    container: AppContainer,
+    application: HelixApplication,
+    navController: NavController,
+    entry: androidx.navigation.NavBackStackEntry,
+) {
+    container.projects?.let { service ->
+        com.helix.app.projects.ui.ProjectsScreen(
+            service,
+            container.fileManager,
+            remember(container, application) { ProjectParentDirectory(application, container) },
+            onOpen = { id -> navController.navigateFrom(entry, projectRoute(id)) },
+            onCreated = { id ->
+                val chat = container.chatService
+                val completion = navController.completionFor(entry)
+                try {
+                    val expected = chat.screen.value.openSessionId
+                    val draft = chat.newProjectDraft(id, expected, completion::isActive)
+                    draft != null &&
+                        completion.complete {
+                            navController.navigateFrom(entry, ShellDestination.Sessions.route)
+                        }
+                } finally {
+                    completion.invalidate()
+                }
+            },
+        )
+    }
+}
+
+@Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "LongParameterList")
 // Exhaustive shell destination dispatch.
 private fun DestinationScreen(
@@ -947,6 +982,18 @@ private fun DestinationScreen(
                 onAgentDefaults = { navController.navigateFrom(sourceEntry, SETTINGS_DEFAULTS_ROUTE) },
                 onPermissions = { navController.navigateFrom(sourceEntry, SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
                 onSessionSettings = { navController.navigateFrom(sourceEntry, CONVERSATION_SETTINGS_ROUTE) },
+                projects = container.projects,
+                projectParent = remember(container, application) { ProjectParentDirectory(application, container) },
+                onOpenProject = { id ->
+                    navController.navigateFrom(sourceEntry, projectRoute(id))
+                },
+                onOpenWorkingDirectory = { path ->
+                    navController.navigateFrom(
+                        sourceEntry,
+                        com.helix.app.ui
+                            .fileLocationRoute(path, directory = true),
+                    )
+                },
                 onGit = { navController.navigateFrom(sourceEntry, ShellDestination.Git.route) },
                 onOpenCommandDetail = { turnId, callId ->
                     navController.navigateFrom(sourceEntry, commandDetailRoute(turnId, callId))
@@ -1101,18 +1148,6 @@ private fun DestinationScreen(
             }
         }
 
-        ShellDestination.Projects -> {
-            container.projects?.let { service ->
-                com.helix.app.projects.ui.ProjectsScreen(service, container.fileManager) { id ->
-                    navController.navigateFrom(
-                        sourceEntry,
-                        com.helix.app.projects.ui
-                            .projectRoute(id),
-                    )
-                }
-            }
-        }
-
         ShellDestination.Setup -> {
             CapabilityReadinessScreen(
                 container,
@@ -1196,7 +1231,7 @@ private fun PermissionsScreenDestination(
             },
         filePermissions =
             if (AllFilesModule.AVAILABLE) {
-                { AllFilesModule.render(container.profileStore) }
+                { AllFilesModule.render() }
             } else {
                 null
             },
