@@ -177,12 +177,20 @@ private fun FilesDirectoryLayout(
                                 )
                             }
                         }
+                    } else if (listingLoading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("files-directory-loading"))
                     } else if (loadError != null) {
-                        Text(
-                            loadError.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.testTag("files-error"),
-                        )
+                        Column {
+                            Text(
+                                loadError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("files-error"),
+                            )
+                            TextButton(
+                                onClick = { reloadTick++ },
+                                modifier = Modifier.testTag("files-directory-retry"),
+                            ) { Text(str(SharedR.string.chat_retry)) }
+                        }
                     } else if (visible.isEmpty()) {
                         Text(
                             str(

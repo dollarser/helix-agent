@@ -455,6 +455,7 @@ class FilesScreenTest {
             composeRule.onAllNodesWithTag("files-batch-progress").fetchSemanticsNodes().isEmpty()
         }
 
+        waitTag("files-entry-clean.txt")
         composeRule.onNodeWithTag("files-entry-clean.txt").performTouchInput { longClick() }
         composeRule.onNodeWithTag("files-batch-move").performClick()
         chooseOverwriteDestination()

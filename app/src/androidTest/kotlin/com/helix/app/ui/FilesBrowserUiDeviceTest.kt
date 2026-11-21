@@ -113,6 +113,33 @@ class FilesBrowserUiDeviceTest {
         }
     }
 
+    @Test
+    fun unavailableDirectoryCanBeRetriedAfterItReappears() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-retry-${System.nanoTime()}")
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}"),
+                    )
+                }
+            }
+            waitTag("files-directory-retry")
+            compose.onNodeWithTag("files-empty").assertDoesNotExist()
+            check(folder.mkdirs())
+            compose.onNodeWithTag("files-directory-retry").performClick()
+            waitTag("files-empty")
+            compose.onNodeWithTag("files-error").assertDoesNotExist()
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test fun closingReaderPreservesDirectoryScrollPosition() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
         val container = app.appContainer

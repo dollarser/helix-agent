@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -28,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.feature.browser.BrowserController
 import com.helix.feature.browser.BrowserTabController
 import com.helix.feature.browser.BrowserViewOwner
+import com.helix.feature.browser.DownloadRequest
 import com.helix.feature.browser.engine.SearchEngines
 import com.helix.feature.browser.ui.BrowserScreen
 import kotlinx.coroutines.runBlocking
@@ -45,20 +47,21 @@ class BrowserSearchInputUiDeviceTest {
     private var exited = false
 
     @Test
-    fun homeSearchFocusesAddressAndImeSubmitsTypedQuery() {
+    fun homeSearchKeepsFocusInPlaceAndImeSubmitsTypedQuery() {
         launchBrowser()
-        compose.onNodeWithTag("browser-go").assertIsNotEnabled()
-        compose.onNodeWithTag("browser-home-search").performClick()
-        compose.onNodeWithTag("browser-url-field").assertIsFocused()
-        awaitKeyboard(true)
-        // Digits commit directly with either Latin or the daily emulator's pinyin IME.
-        InstrumentationRegistry.getInstrumentation().sendStringSync("12345")
-        compose.onNodeWithTag("browser-url-field").assertTextEquals("12345")
-        compose.onNodeWithTag("browser-url-field").performTextInput(" 中文")
-        compose.onNodeWithTag("browser-url-field").assertTextEquals("12345 中文")
-        compose.onNodeWithTag("browser-url-field").performImeAction()
-        awaitUrl("https://www.bing.com/search?q=12345+%E4%B8%AD%E6%96%87")
+        compose.onNodeWithTag("browser-home-go").assertIsNotEnabled()
+        val search = compose.onNodeWithTag("browser-home-search")
+        search.performClick().assertIsFocused()
         compose.onNodeWithTag("browser-url-field").assertIsNotFocused()
+        awaitKeyboard(true)
+        // Digits commit directly with either Latin or pinyin IME.
+        InstrumentationRegistry.getInstrumentation().sendStringSync("12345")
+        search.assertTextEquals("12345")
+        search.performTextInput(" 中文")
+        search.assertTextEquals("12345 中文")
+        search.performImeAction()
+        awaitUrl("https://www.bing.com/search?q=12345+%E4%B8%AD%E6%96%87")
+        search.assertDoesNotExist()
         awaitKeyboard(false)
         Espresso.pressBack()
         compose.runOnIdle { org.junit.Assert.assertTrue(exited) }
@@ -69,7 +72,7 @@ class BrowserSearchInputUiDeviceTest {
     fun whitespaceImeSubmissionKeepsCurrentPage() {
         launchBrowser()
         compose.onNodeWithTag("browser-home-search").performClick()
-        val address = compose.onNodeWithTag("browser-url-field")
+        val address = compose.onNodeWithTag("browser-home-search")
         address.performTextInput("   ")
         address.performImeAction()
         awaitUrl(BrowserTabController.ABOUT_BLANK)
@@ -83,20 +86,20 @@ class BrowserSearchInputUiDeviceTest {
         compose.onNodeWithTag("browser-search-engine-duckduckgo").performClick()
         compose.waitUntil(5_000) { controller.preferences.value.searchEngineId == "duckduckgo" }
         compose.onNodeWithTag("browser-home-search").performClick()
-        compose.onNodeWithTag("browser-url-field").performTextInput("draft query")
+        compose.onNodeWithTag("browser-home-search").performTextInput("draft query")
         awaitKeyboard(true)
         Espresso.pressBack()
         awaitKeyboard(false)
-        compose.onNodeWithTag("browser-url-field").assertTextEquals("draft query")
+        compose.onNodeWithTag("browser-home-search").assertTextEquals("draft query")
         awaitUrl(BrowserTabController.ABOUT_BLANK)
         compose.onNodeWithTag("browser-search-engine").performClick()
         Espresso.pressBack()
         compose.runOnIdle { assertEquals("duckduckgo", controller.preferences.value.searchEngineId) }
-        compose.onNodeWithTag("browser-url-field").assertTextEquals("draft query")
+        compose.onNodeWithTag("browser-home-search").assertTextEquals("draft query")
         awaitUrl(BrowserTabController.ABOUT_BLANK)
         compose.onNodeWithTag("browser-home-search").performClick()
         awaitKeyboard(true)
-        compose.onNodeWithTag("browser-go").performClick()
+        compose.onNodeWithTag("browser-home-go").performClick()
         awaitUrl("https://duckduckgo.com/?q=draft+query")
         awaitKeyboard(false)
     }
@@ -117,6 +120,28 @@ class BrowserSearchInputUiDeviceTest {
         awaitUrl(BrowserTabController.ABOUT_BLANK)
         compose.onNodeWithTag("browser-home-search").performClick()
         awaitKeyboard(true)
+    }
+
+    @Test
+    fun downloadQueueStaysInScrollablePanel() {
+        launchBrowser()
+        compose.runOnIdle {
+            repeat(12) { index ->
+                controller.requestDownload(
+                    DownloadRequest("https://fixture.invalid/$index.txt", "$index.txt", "text/plain", 16),
+                )
+            }
+        }
+        val queue = controller.downloads.value
+        assertEquals(12, queue.size)
+        val shortcut = compose.onNodeWithTag("browser-downloads-shortcut")
+        compose.onNodeWithTag("browser-download-${queue.first().id}").assertDoesNotExist()
+        shortcut.performClick()
+        compose.onNodeWithTag("browser-downloads-list").performScrollToIndex(queue.lastIndex)
+        compose.onNodeWithTag("browser-download-save-${queue.last().id}").assertExists()
+        Espresso.pressBack()
+        shortcut.assertExists()
+        compose.onNodeWithTag("browser-downloads-list").assertDoesNotExist()
     }
 
     private fun launchBrowser() {

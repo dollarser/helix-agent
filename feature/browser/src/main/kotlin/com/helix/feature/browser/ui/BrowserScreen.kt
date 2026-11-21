@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,10 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,11 +93,15 @@ fun BrowserScreen(
         controller.enterBrowser()
         ready = true
     }
-    val addressFocusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
 
     var urlText by remember(selected?.id, selected?.url, isHomeVisible) {
         mutableStateOf(if (isHomeVisible) "" else selected?.url.orEmpty())
+    }
+
+    val submitAddress = {
+        val tabId = selected?.id ?: controller.tryNewTab()
+        tabId?.let { controller.smartNavigate(it, urlText) }
+        Unit
     }
 
     // Modal Sheet & Dialog States
@@ -184,13 +188,9 @@ fun BrowserScreen(
             // 1. Omnibox / TopBar
             BrowserTopBar(
                 selectedTab = selected.takeUnless { isHomeVisible },
-                addressFieldModifier = Modifier.focusRequester(addressFocusRequester),
                 urlText = urlText,
                 onUrlChange = { urlText = it },
-                onSubmitUrl = {
-                    val tabId = selected?.id ?: controller.tryNewTab()
-                    tabId?.let { controller.smartNavigate(it, urlText) }
-                },
+                onSubmitUrl = submitAddress,
                 onReload = { selected?.let { controller.reload(it.id) } },
                 onStop = { selected?.let { controller.stop(it.id) } },
                 onHome = { controller.showHome() },
@@ -258,10 +258,9 @@ fun BrowserScreen(
                             },
                             onAddSpeedDial = { title, url -> controller.addSpeedDial(title, url) },
                             onRemoveSpeedDial = { controller.removeSpeedDial(it) },
-                            onSearchClick = {
-                                addressFocusRequester.requestFocus()
-                                keyboard?.show()
-                            },
+                            query = urlText,
+                            onQueryChange = { urlText = it },
+                            onSubmit = submitAddress,
                         )
                     }
 
@@ -291,9 +290,13 @@ fun BrowserScreen(
                 }
             }
 
-            // 3. Downloads Panel
-            if (downloads.isNotEmpty()) {
-                DownloadsPanel(downloads, controller, onChooseSaveLocation)
+            if (downloads.any { it.status != DownloadStatus.SAVED }) {
+                TextButton(
+                    onClick = { showDownloads = true },
+                    modifier = Modifier.testTag("browser-downloads-shortcut"),
+                ) {
+                    Text(stringResource(R.string.browser_downloads_title))
+                }
             }
 
             // 4. Find In Page Floating Bar
@@ -356,6 +359,7 @@ fun BrowserScreen(
         if (showDownloads) {
             AlertDialog(
                 onDismissRequest = { showDownloads = false },
+                title = { Text(stringResource(R.string.browser_downloads_title)) },
                 text = {
                     if (downloads.isEmpty()) {
                         Text(stringResource(R.string.browser_downloads_empty))
@@ -631,14 +635,10 @@ private fun DownloadsPanel(
     onSaveClick: (DownloadItem) -> Unit,
 ) {
     val context = LocalContext.current
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).testTag("browser-downloads-list"),
     ) {
-        Text(stringResource(R.string.browser_downloads_title), style = MaterialTheme.typography.labelLarge)
-        downloads.forEach { item ->
+        items(downloads, key = { it.id }) { item ->
             Row(
                 modifier =
                     Modifier

@@ -11,7 +11,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
-@Suppress("FunctionName")
+@Suppress("FunctionName", "TooGenericExceptionCaught") // Local, root and SAF reads surface different I/O failures.
 internal fun FilesDirectoryEffects(
     state: FilesScreenState,
     actions: FilesScreenActions,
@@ -21,22 +21,24 @@ internal fun FilesDirectoryEffects(
             // ── Data loading (all file access is containment-enforced by the service; IO off the UI thread) ──
             LaunchedEffect(selectedScopeId, currentPath, sortKey, reloadTick, trashOpen) {
                 if (trashOpen) return@LaunchedEffect
+                listingLoading = true
                 loadError = null
                 listingTruncated = false
                 entries = emptyList()
                 selected = emptySet()
-                val result =
-                    withContext(Dispatchers.IO) {
-                        runCatching { fileManager.listing(selectedScopeId, currentPath, sortKey) }
-                    }
-                result.fold(
-                    onSuccess = {
-                        entries = it.entries
-                        listingTruncated = it.truncated
-                        selected = emptySet()
-                    },
-                    onFailure = { loadError = it.message ?: str(R.string.files_read_directory_error) },
-                )
+                val scopeId = selectedScopeId
+                val path = currentPath
+                val sort = sortKey
+                try {
+                    val listing = withContext(Dispatchers.IO) { fileManager.listing(scopeId, path, sort) }
+                    entries = listing.entries
+                    listingTruncated = listing.truncated
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    loadError = failure.message ?: str(R.string.files_read_directory_error)
+                }
+                listingLoading = false
             }
 
             LaunchedEffect(trashOpen, selectedScopeId, reloadTick) {

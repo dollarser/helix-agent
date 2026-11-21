@@ -62,6 +62,7 @@ internal class FilesScreenState(
     var viewMode by mutableStateOf(ViewMode.LIST)
     var reloadTick by mutableIntStateOf(0)
     var entries by mutableStateOf<List<FileEntry>>(emptyList())
+    var listingLoading by mutableStateOf(true)
     var loadError by mutableStateOf<String?>(null)
     var listingTruncated by mutableStateOf(false)
     var selected by mutableStateOf<Set<String>>(emptySet())
