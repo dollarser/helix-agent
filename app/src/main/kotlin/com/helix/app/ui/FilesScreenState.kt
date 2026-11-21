@@ -160,18 +160,22 @@ internal class FilesScreenState(
         trashDeletion = null
         trashEntries = emptyList()
         selectedScopeId = scopeId
-        currentPath = path
+        navigateDirectory(path)
         homeEntryPath = path.takeIf { fromHome }
         recentOpen = false
         returnToRecent = false
-        selected = emptySet()
-        searchQuery = ""
-        searchOpen = false
         trashOpen = false
         trashFromHome = false
         homeOpen = false
         workspacesOpen = false
         sourcesOpen = false
+    }
+
+    fun navigateDirectory(path: String) {
+        currentPath = path
+        selected = emptySet()
+        searchOpen = false
+        searchQuery = ""
     }
 
     fun openWorkspaces() {
@@ -229,7 +233,7 @@ internal class FilesScreenState(
             }
 
             currentPath.isNotEmpty() -> {
-                currentPath = currentPath.substringBeforeLast('/', "")
+                navigateDirectory(currentPath.substringBeforeLast('/', ""))
             }
 
             else -> {

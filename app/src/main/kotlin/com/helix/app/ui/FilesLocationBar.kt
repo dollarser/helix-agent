@@ -111,7 +111,7 @@ private fun FilesCurrentPath(
                     } else if (index < firstNavigable) {
                         Text(part, Modifier.padding(horizontal = 8.dp))
                     } else {
-                        BreadcrumbCrumb(part) { state.currentPath = parts.take(index + 1).joinToString("/") }
+                        BreadcrumbCrumb(part) { state.navigateDirectory(parts.take(index + 1).joinToString("/")) }
                     }
                 }
             }

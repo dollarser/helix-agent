@@ -153,6 +153,35 @@ class FilesBrowserUiDeviceTest {
     }
 
     @Test
+    fun navigatingBreadcrumbClearsThePreviousDirectorySearch() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-crumb-${System.nanoTime()}")
+        try {
+            check(folder.resolve("parent/child").mkdirs())
+            folder.resolve("parent/visible.txt").writeText("Parent file")
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}/parent/child"),
+                    )
+                }
+            }
+            compose.onNodeWithTag("files-search-open").performClick()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("unmatched")
+            waitTag("files-empty")
+            compose.onNodeWithTag("files-breadcrumb-crumb-parent").performScrollTo().performClick()
+            compose.onNodeWithTag("files-search-query").assertDoesNotExist()
+            waitTag("files-entry-visible.txt")
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun unavailableDirectoryCanBeRetriedAfterItReappears() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
         val container = app.appContainer

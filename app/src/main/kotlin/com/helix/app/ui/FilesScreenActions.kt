@@ -179,8 +179,7 @@ internal class FilesScreenActions(
     fun onEntry(entry: FileEntry) {
         with(state) {
             if (entry.isDirectory) {
-                currentPath = entry.relativePath
-                searchQuery = ""
+                navigateDirectory(entry.relativePath)
             } else {
                 openFile = entry
             }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -130,6 +131,27 @@ class BrowserSearchInputUiDeviceTest {
         awaitUrl(BrowserTabController.ABOUT_BLANK)
         compose.onNodeWithTag("browser-home-search").performClick()
         awaitKeyboard(true)
+    }
+
+    @Test
+    fun homepageSuggestionsStayBelowTheFocusedField() {
+        launchBrowser()
+        val url = "https://fixture.invalid/guide"
+        compose.runOnUiThread { controller.addBookmark("Fixture manual", url) }
+        compose.waitUntil(5_000) { controller.bookmarks.value.any { it.url == url } }
+        val search = compose.onNodeWithTag("browser-home-search")
+        search.performClick()
+        awaitKeyboard(true)
+        val before = search.fetchSemanticsNode().boundsInRoot.top
+        search.performTextInput("fixture")
+        val suggestion = compose.onNodeWithText("Fixture manual")
+        assertEquals(before, search.fetchSemanticsNode().boundsInRoot.top, 1f)
+        org.junit.Assert.assertTrue(
+            suggestion.fetchSemanticsNode().boundsInRoot.top >= search.fetchSemanticsNode().boundsInRoot.bottom,
+        )
+        suggestion.performClick()
+        awaitUrl(url)
+        awaitKeyboard(false)
     }
 
     @Test

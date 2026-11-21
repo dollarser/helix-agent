@@ -82,6 +82,8 @@ fun BrowserHomePage(
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    searchFieldModifier: Modifier = Modifier,
+    searchSuggestions: @Composable () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var engineMenuExpanded by remember { mutableStateOf(false) }
@@ -182,7 +184,7 @@ fun BrowserHomePage(
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("browser-home-search"),
+                    modifier = searchFieldModifier.weight(1f).height(48.dp).testTag("browser-home-search"),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -218,6 +220,7 @@ fun BrowserHomePage(
             }
         }
 
+        searchSuggestions()
         Spacer(modifier = Modifier.height(36.dp))
 
         // Speed Dial / Quick Navigation Header
