@@ -8,11 +8,12 @@ import android.provider.DocumentsContract.Document
 import com.helix.core.storage.content.DocumentReadAccess
 import com.helix.core.storage.content.DocumentStorage
 
-/** One explicitly selected tree, read-only and transient. Never persists/mints an OS grant. */
+/** Reads one library within its actual OS-granted tree. Never acquires a grant or writes. */
 internal class LibraryRestoreTree(
     private val resolver: ContentResolver,
     private val tree: Uri,
     flags: Int,
+    private val libraryId: String = DocumentsContract.getTreeDocumentId(tree),
 ) : DocumentReadAccess {
     private data class Node(
         val reference: String,
@@ -29,7 +30,7 @@ internal class LibraryRestoreTree(
 
     override fun list(directory: String): List<DocumentStorage.File> {
         require(directory in setOf("notes", "sources") || directory.matches(Regex("originals/[A-Za-z0-9_-]{1,100}")))
-        var parent = DocumentsContract.getTreeDocumentId(tree)
+        var parent = libraryId
         for (segment in directory.split('/')) {
             val matching = children(parent).filter { it.name == segment }
             require(matching.size <= 1)
@@ -56,17 +57,7 @@ internal class LibraryRestoreTree(
         require(maxBytes in 1..16 * 1024 * 1024)
         val node = requireNotNull(observed[reference])
         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, reference)
-        val output = java.io.ByteArrayOutputStream()
-        requireNotNull(resolver.openInputStream(uri)).use { input ->
-            val buffer = ByteArray(8192)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                require(output.size() + count <= maxBytes)
-                output.write(buffer, 0, count)
-            }
-        }
-        val bytes = output.toByteArray()
+        val bytes = requireNotNull(resolver.openInputStream(uri)).use { it.readLibraryBytes(maxBytes) }
         return DocumentStorage.File(reference, node.name, bytes, DocumentStorage.hash(bytes))
     }
 

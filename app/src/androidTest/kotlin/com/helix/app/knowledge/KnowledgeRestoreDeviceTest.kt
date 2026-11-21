@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,13 +47,15 @@ class KnowledgeRestoreDeviceTest {
                 val registry = Registry()
                 render(service, registry)
                 openRestore()
-                compose.onNodeWithTag("knowledge-restore-select").performClick()
                 compose.runOnIdle {
                     registry.deliver(
                         Activity.RESULT_OK,
                         Intent().setData(tree).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
                     )
                 }
+                compose.onNodeWithTag("knowledge-restore-dialog").assertIsDisplayed()
+                assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
+                compose.onNodeWithTag("knowledge-restore-confirm").performClick()
                 compose.waitUntil(15_000) { target.notes.value.size == 1 && target.items.value.size == 1 }
                 val completed = context.getString(R.string.knowledge_restore_complete)
                 compose.waitUntil(10_000) { compose.onAllNodesWithText(completed).fetchSemanticsNodes().isNotEmpty() }
@@ -67,8 +70,7 @@ class KnowledgeRestoreDeviceTest {
                 val original = knowledgeOriginal(target, target.get("source")!!, 0)
                 assertEquals("original bytes", original.bytes.toString(Charsets.UTF_8))
                 assertEquals(before.hash, source.read(before.reference, 4096).hash)
-                val selection = Intent().setData(tree).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                assertEquals(2, service.restoreLibrary(selection))
+                assertEquals(2, service.restoreBackup(source))
                 assertEquals(1, target.notes.value.size)
                 assertEquals(1, registry.launches)
                 capture("library-restore-complete.png")
@@ -77,19 +79,66 @@ class KnowledgeRestoreDeviceTest {
 
     @Test fun dismissAndCanceledPickerNeverImportOrSend() =
         runBlocking {
-            fixture { _, target, service ->
+            fixture { tree, target, service ->
                 val registry = Registry()
                 render(service, registry)
                 openRestore()
+                compose.runOnIdle {
+                    registry.deliver(
+                        Activity.RESULT_OK,
+                        Intent().setData(tree).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    )
+                }
                 compose.onNodeWithTag("knowledge-restore-close").performClick()
-                assertEquals(0, registry.launches)
+                assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
                 openRestore()
-                compose.onNodeWithTag("knowledge-restore-select").performClick()
                 compose.runOnIdle { registry.deliver(Activity.RESULT_CANCELED, null) }
                 compose.waitForIdle()
-                assertEquals(1, registry.launches)
+                assertEquals(2, registry.launches)
                 assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
                 compose.onNodeWithTag("knowledge-restore-dialog").assertDoesNotExist()
+            }
+        }
+
+    @Test fun existingPublicAccessOnlyOffersImportWithoutLaunchingPermissionUi() =
+        runBlocking {
+            fixture { _, target, service ->
+                org.junit.Assume.assumeTrue(service.publicRestoreSource() != null)
+                val registry = Registry()
+                render(service, registry)
+                compose.onNodeWithTag("knowledge-library-more").performClick()
+                compose.onNodeWithTag("knowledge-restore-library").performClick()
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithTag("knowledge-restore-confirm").fetchSemanticsNodes().isNotEmpty()
+                }
+                assertEquals(0, registry.launches)
+                compose.onNodeWithTag("knowledge-restore-close").performClick()
+                assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
+            }
+        }
+
+    @Test fun missingPublicAccessRequestsSystemPermissionWithoutStartingImport() =
+        runBlocking {
+            fixture { _, target, service ->
+                org.junit.Assume.assumeTrue(service.publicRestoreSource() == null)
+                org.junit.Assume.assumeFalse(
+                    com.helix.app.files
+                        .SharedStorageAccess(context)
+                        .isGranted(),
+                )
+                val registry = Registry()
+                render(service, registry)
+                compose.onNodeWithTag("knowledge-library-more").performClick()
+                compose.onNodeWithTag("knowledge-restore-library").performClick()
+                compose.waitUntil(10_000) { registry.launches == 1 }
+                assertTrue(registry.systemPermissionRequested)
+                compose.onNodeWithTag("knowledge-restore-dialog").assertDoesNotExist()
+                compose.runOnIdle { registry.deliver(Activity.RESULT_CANCELED, null) }
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithTag("knowledge-restore-dialog").fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithTag("knowledge-restore-confirm").assertDoesNotExist()
+                assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
             }
         }
 
@@ -97,7 +146,7 @@ class KnowledgeRestoreDeviceTest {
         runBlocking {
             fixture { tree, target, service ->
                 try {
-                    service.restoreLibrary(Intent().setData(tree))
+                    service.restoreBackup(LibraryRestoreTree(resolver, tree, 0))
                     org.junit.Assert.fail("Expected missing selection grant")
                 } catch (_: IllegalArgumentException) {
                     assertTrue(target.notes.value.isEmpty() && target.items.value.isEmpty())
@@ -122,15 +171,15 @@ class KnowledgeRestoreDeviceTest {
 
     private fun openRestore() {
         compose.onNodeWithTag("knowledge-library-more").performClick()
-        compose.onNodeWithTag("knowledge-restore-library").performClick()
-        compose.onNodeWithTag("knowledge-restore-dialog").assertIsDisplayed()
+        compose.onNodeWithTag("knowledge-restore-other").performClick()
     }
 
     private suspend fun fixture(action: suspend (Uri, KnowledgeStore, KnowledgeService) -> Unit) {
-        check(context.packageName.endsWith(".asrvalidation"))
         val suffix = UUID.randomUUID().toString()
-        val oldName = "restore-old-$suffix"
-        val targetName = "restore-target-$suffix"
+        val oldName = "knowledge-restore-old-$suffix"
+        val targetName = "knowledge-restore-target-$suffix"
+        requireKnowledgeFixture(context, oldName)
+        requireKnowledgeFixture(context, targetName)
         val old = KnowledgeStore(context, oldName)
         old.saveNote(KnowledgeNote("note", "Synthetic", "# Synthetic restored", 1, 2))
         val original = old.documents.save("originals/source", "0.txt", "original bytes".toByteArray())
@@ -222,7 +271,8 @@ class KnowledgeRestoreDeviceTest {
     }
 
     private class Registry : ActivityResultRegistry() {
-        var launches = 0
+        @Volatile var launches = 0
+        var systemPermissionRequested = false
         private var code = 0
 
         override fun <I, O> onLaunch(
@@ -231,8 +281,11 @@ class KnowledgeRestoreDeviceTest {
             input: I,
             options: ActivityOptionsCompat?,
         ) {
-            launches++
+            systemPermissionRequested =
+                (input as? Intent)?.action == android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION ||
+                contract is androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
             code = requestCode
+            launches++
         }
 
         fun deliver(

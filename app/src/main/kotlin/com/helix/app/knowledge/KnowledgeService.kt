@@ -48,6 +48,7 @@ class KnowledgeService(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO + knowledgeStorageFailure { storageError.value = true })
     private val mutation = Mutex()
+    private val application = context.applicationContext
     private val resolver = context.contentResolver
     private val documentChanges = Channel<Unit>(Channel.CONFLATED)
     private val documentObserver =
@@ -104,14 +105,20 @@ class KnowledgeService(
 
     suspend fun recoverSave(token: String) = withContext(Dispatchers.IO) { store.recoverSaveAsNote(token) }
 
-    suspend fun restoreLibrary(selection: Intent): Int =
+    internal suspend fun publicRestoreSource(): com.helix.core.storage.content.DocumentReadAccess? =
         withContext(Dispatchers.IO) {
-            mutation.withLock {
-                try {
-                    store.restoreLibrary(LibraryRestoreTree(resolver, requireNotNull(selection.data), selection.flags))
-                } finally {
-                    refresh()
-                }
+            val root =
+                com.helix.app.projects.PublicHelixRoot(
+                    application,
+                    (application as HelixApplication).awaitAppContainer(),
+                )
+            root.directDirectory()?.let(::DirectLibraryRestore) ?: root.documentUri("library")?.let {
+                LibraryRestoreTree(
+                    resolver,
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    libraryId = android.provider.DocumentsContract.getDocumentId(it),
+                )
             }
         }
 

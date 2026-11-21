@@ -13,8 +13,10 @@
     <string name="knowledge_refresh_references">Refresh references</string>
     <string name="knowledge_refresh_references_warning">Replace frozen references with current sources. Keep the body, mark it draft and discard generated suggestions. Missing or processing sources block this action.</string>
     <string name="knowledge_restore_library">Restore existing library</string>
-    <string name="knowledge_restore_description">Select the old library folder. Import into the current shared library; the original stays unchanged and is not synced.</string>
-    <string name="knowledge_restore_select">Select old library folder</string>
+    <string name="knowledge_restore_description">Import the contents of %1$s into the current library? Matching items are kept; conflicting content is not overwritten.</string>
+    <string name="knowledge_restore_select">Restore from another folder</string>
+    <string name="knowledge_restore_selected_folder">the selected folder</string>
+    <string name="knowledge_restore_confirm">Import library</string>
     <string name="knowledge_restore_busy">Restoring…</string>
     <string name="knowledge_restore_complete">Library restored.</string>
     <string name="knowledge_restore_access_failed">Cannot access the folder. Select it again.</string>

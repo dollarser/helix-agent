@@ -129,7 +129,7 @@ private fun KnowledgeLibraryMenu(
     section: String,
     onSelectSources: () -> Unit,
     onDetails: () -> Unit,
-    onRestore: () -> Unit,
+    onRestore: (Boolean) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
@@ -153,7 +153,11 @@ private fun KnowledgeLibraryMenu(
             }
             KnowledgeMenuAction(R.string.knowledge_restore_library, "knowledge-restore-library") {
                 menu = false
-                onRestore()
+                onRestore(false)
+            }
+            KnowledgeMenuAction(R.string.knowledge_restore_select, "knowledge-restore-other") {
+                menu = false
+                onRestore(true)
             }
         }
     }
