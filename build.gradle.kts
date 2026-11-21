@@ -441,13 +441,6 @@ subprojects {
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
             }
 
-            // HXA-045: the all-files roots store persists its registry with the same pinned
-            // kotlinx-serialization JsonElement API as :feature:files (implementation-scoped, so it
-            // is not visible transitively through the :feature:files project dependency).
-            if (path == ":feature:files-allfiles") {
-                dependencies.add("implementation", kotlinxSerializationJsonDependency.get())
-            }
-
             // HXA-060: the browser feature owns the System WebView (AGENTS: "WebView is owned
             // by the browser feature"; doc 09 §3.2). The first UI-bearing android library:
             // Compose is enabled module-locally (the app keeps its own wiring) and

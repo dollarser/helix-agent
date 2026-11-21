@@ -252,7 +252,7 @@ private fun FilePermissionEntries(
             stringResource(R.string.permissions_files_help),
             null,
             "permission-files",
-            stringResource(R.string.permissions_configure),
+            stringResource(R.string.permissions_view_folders),
             onAction = it,
         )
     }

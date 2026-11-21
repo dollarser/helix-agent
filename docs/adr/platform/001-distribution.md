@@ -21,6 +21,8 @@ Standard 是完整产品体验，不是只读或聊天试用版。consumer/devel
 
 “全部能力”指可用的能力集合，不是授权全放行：会话审批预设、目录/文件范围、LAN origin、Android 权限、Root/Shizuku 授权、执行域准备及物理容量仍分别检查；不自动创建授权、安装运行环境、连接服务或消费账号。运行环境继续按已接受的首次使用准备流程执行。
 
+Developer 的所有文件访问以 Android 实时授权为准。获得 `MANAGE_EXTERNAL_STORAGE` 后，固定公共目录表中的 `af-<key>` 自动可用；列举与解析均复核系统授权。未知 scope、越界路径及系统保护目录仍受限制，每次工具调用继续经过 Policy 与 Approval。
+
 developer 单 APK 包含私有进程 Runtime，consumer 排除对应组件。其他能力原则上保留在渠道允许范围，不因笼统“风险较高”删除。渠道差异落在 manifest、依赖、Capability 和 listing，不分叉 Agent Core、用户数据或主要 UI。
 
 Google Play、国内商店与直接分发是产品目标；上架仅以真实审核/可下载证据声明。限制能力必须记录目标渠道、具体约束、受影响组件与不能通过披露/授权保留的理由；优先完成合法声明和审核，必要时保留 SAF/MediaStore 或确定性自动化替代。
@@ -89,3 +91,5 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - 2026-11-05：Owner 要求 Developer 不再区分权限模式，只保留 Advanced 全部渠道能力，并取消用户选择。将运行时可切换档位改为只读渠道身份，移除侧栏、权限设置、运行环境与手动终端的档位开关和风险确认；不更改会话审批、具体范围授权、系统授权或首次使用准备边界。Consumer 继续固定 Standard；已有偏好不参与能力决策，不增加迁移/兼容层。验证以本轮实际 Debug 结果为准，不据此宣称 Release/真机通过。
 
 - 2026-11-06：Owner 要求首次打开期间先阅读必要说明，再自主配置可选权限，以利用初始化等待时间；数据不兼容与恢复失败始终优先，重置确认独立。保留旧已读状态，不新增保活服务。参考 [Tasker 后台运行说明](https://tasker.joaoapps.com/userguide/en/faqs/faq-problem.html)及 [Android Doze / App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby)、[前台服务启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)，仅借鉴按用途引导和真实状态，不承诺绕过系统限制。
+
+- 2026-11-22：Owner 取消 Developer 的逐目录二次勾选。目录表定义可识别的 scope，系统 grant 决定其当前可用性；移除持久开关，保留会话工具授权和路径包含性检查。

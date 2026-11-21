@@ -381,7 +381,7 @@ internal class DefaultAppContainer(
                 appScopeRoot
             } else {
                 // HXA-045: an all-files scope (af-<root>) resolves ONLY in the developer flavor,
-                // and only while MANAGE_EXTERNAL_STORAGE is granted and the root enabled
+                // and only while MANAGE_EXTERNAL_STORAGE is granted and the scope belongs to the catalog
                 // (AllFilesModule.resolveScopeRoot is the fail-closed seam; the consumer no-op
                 // always returns null). The resolved path never reaches the model (doc 10);
                 // containment stays enforced by resolveFileScopePath downstream.
@@ -417,7 +417,7 @@ internal class DefaultAppContainer(
                 ).directoryIdentity(path.relativePath)
         }
 
-    /** Dynamic OS grant and enabled-root check; scope resolution independently checks the selected resource. */
+    /** Dynamic OS grant and catalog lookup; scope resolution independently checks the selected resource. */
     private fun directWorkspaceRoots(): List<java.io.File> =
         listOf("app", "managed").map { java.io.File(appContext.filesDir.canonicalFile, "workspaces/$it") } +
             AllFilesModule.allFilesSources().mapNotNull { AllFilesModule.resolveScopeRoot(it.scopeId)?.toFile() } +
@@ -615,8 +615,7 @@ internal class DefaultAppContainer(
     }
 
     init {
-        // HXA-045: initialize the all-files module (developer flavor builds the roots registry;
-        // consumer is a no-op). Runs before any tool can resolve an af- scope.
+        // Initialize localized Developer scope labels.
         AllFilesModule.init(context)
         // The first real tool (HXA-035): `time_now` — the canonical L0 no-approval path.
         TimeNowTool.register(toolRegistry, appClock)

@@ -1,5 +1,6 @@
 package com.helix.app.ui
 
+import android.os.Build
 import android.os.Environment
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -7,7 +8,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.allfiles.AllFilesModule
-import com.helix.app.profile.ChannelSafetyProfileStore
 import com.helix.ui.shared.HelixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -22,17 +22,15 @@ class AllFilesPromptDeviceTest {
         assumeTrue(AllFilesModule.AVAILABLE)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val before = Environment.isExternalStorageManager()
+        val before = Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()
         AllFilesModule.init(context)
-        val profile = ChannelSafetyProfileStore(com.helix.core.model.SafetyProfile.ADVANCED)
-        compose.setContent { HelixTheme { AllFilesModule.render(profile) } }
+        compose.setContent { HelixTheme { AllFilesModule.render() } }
         val description = context.resources.getIdentifier("allfiles_description", "string", context.packageName)
         compose
             .onNodeWithTag("allfiles-explanation")
             .assertIsDisplayed()
             .assertTextEquals(context.getString(description))
-        compose.onNodeWithTag("allfiles-advanced-required").assertDoesNotExist()
-        assertEquals(before, Environment.isExternalStorageManager())
+        assertEquals(before, Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
         compose.waitForIdle()
         android.os.SystemClock.sleep(400)
         val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())

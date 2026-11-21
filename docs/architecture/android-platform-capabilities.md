@@ -29,7 +29,7 @@
 
 - `WorkspaceScope`：会话私有目录，默认作用域。
 - `DocumentTreeScope`：用户通过 SAF 选择并持久授权的目录。
-- `SharedStorageScope`：用户开启 All files access 后，再在 Helix 内选择的根目录；不是默认整个 `/storage/emulated/0`。
+- `SharedStorageScope`：Developer 在系统授予 All files access 期间可解析的固定公共目录，每个目录对应一个 `af-<key>` scope。
 - `BrowserTabScope`：一个受 Helix 管理的标签页及其当前导航代次。
 - `AutomationSessionScope`：由会话插件选择、全局应用范围及显示/共享配置派生的执行范围；没有额外产品 TTL 或动作数配额。
 - `RootSessionScope`：单次用户开启、短时有效；默认只允许高层 Root 工具。
@@ -95,7 +95,7 @@ All files access 的正确流程：
 1. App 解释用途、可访问范围和风险。
 2. 跳转 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`。
 3. 返回后调用 `Environment.isExternalStorageManager()` 验证。
-4. 用户在 Helix 内选择一个或多个可供 Agent 使用的根目录。
+4. Developer 直接列出固定目录表中的 scope。列举和解析时实时检查系统授权；撤权后立即停止提供这些 scope。
 5. 每次 ToolCall 仍做 scope、风险和审批检查。
 
 该权限并不允许访问其他 App 的所有私有目录，`Android/data` 等位置仍受平台限制。文档和 UI 不得宣称“获得手机全部文件”。

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allfiles_description">Access shared storage, excluding other apps\' private folders and Android/data. The agent is limited to your enabled folders and session permissions.</string>
+    <string name="allfiles_description">With system access, the agent can use the listed shared folders. Other apps\' private folders and Android/data stay protected. Session permissions apply to each operation.</string>
     <string name="allfiles_open_settings">Grant in system settings</string>
-    <string name="allfiles_roots_title">Helix roots</string>
+    <string name="allfiles_roots_title">Supported shared folders</string>
     <string name="allfiles_state_denied">System status: not granted</string>
     <string name="allfiles_state_granted">System status: granted</string>
     <string name="allfiles_state_lost">System status: expired</string>

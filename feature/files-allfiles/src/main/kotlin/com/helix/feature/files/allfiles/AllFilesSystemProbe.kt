@@ -11,4 +11,7 @@ package com.helix.feature.files.allfiles
  */
 fun interface AllFilesSystemProbe {
     fun isExternalStorageManager(): Boolean
+
+    fun availableRoots(): List<AllFilesRoot> =
+        if (isExternalStorageManager()) AllFilesRootCatalog.ROOTS else emptyList()
 }
