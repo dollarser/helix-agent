@@ -562,7 +562,8 @@
     <string name="chat_directory_choose">Choose this directory</string>
     <string name="chat_directory_parent">Parent directory</string>
     <string name="files_home">File home</string>
-    <string name="files_search">Search names in this listing</string>
+    <string name="files_search">Search names in this folder and its subfolders</string>
+    <string name="files_search_partial">Some results may be missing. Narrow the search or open a subfolder and search again.</string>
     <string name="files_search_empty">No matching files</string>
     <string name="files_directory_count">Listed items: %1$d</string>
     <string name="files_refresh">Refresh</string>
@@ -855,7 +856,7 @@
     <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d / %8$d. Input after usage calibration: %9$d; context window: %10$d.</string>
     <string name="command_detail_running_note">Live output is a bounded preview. The completed command record is authoritative.</string>
     <string name="command_log_unavailable">Live output is unavailable. The preview is retained; command status and final results update separately.</string>
-    <string name="files_listing_partial">Partial directory listing. Sorting and search apply only to displayed entries.</string>
+    <string name="files_listing_partial">Partial directory listing. Sorting applies to displayed entries.</string>
     <string name="tasks_job_query">Query</string>
     <string name="tasks_job_cancel">Request stop</string>
     <string name="tasks_job_collect">Collect result</string>

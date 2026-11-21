@@ -563,7 +563,8 @@
     <string name="chat_directory_choose">选择此目录</string>
     <string name="chat_directory_parent">上一级</string>
     <string name="files_home">文件首页</string>
-    <string name="files_search">搜索当前列表中的文件名</string>
+    <string name="files_search">搜索当前文件夹及其子文件夹中的名称</string>
+    <string name="files_search_partial">部分搜索结果可能未显示。可缩小搜索范围，或进入子文件夹后再搜索。</string>
     <string name="files_search_empty">没有匹配的文件</string>
     <string name="files_directory_count">当前列表 · %1$d 项</string>
     <string name="files_refresh">刷新</string>
@@ -855,7 +856,7 @@
     <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d / %8$d. Input after usage calibration: %9$d; context window: %10$d.</string>
     <string name="command_detail_running_note">实时输出为有界预览；最终结果以命令结束后的记录为准。</string>
     <string name="command_log_unavailable">实时输出暂不可用；已有预览保留，命令状态与最终结果单独更新。</string>
-    <string name="files_listing_partial">目录内容较多，仅显示部分条目；排序和搜索仅针对已显示内容</string>
+    <string name="files_listing_partial">目录内容较多，仅显示部分条目，排序仅针对已显示内容</string>
     <string name="tasks_job_query">查询</string>
     <string name="tasks_job_cancel">请求停止</string>
     <string name="tasks_job_collect">收取结果</string>

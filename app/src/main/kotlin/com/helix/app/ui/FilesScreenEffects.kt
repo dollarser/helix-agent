@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.helix.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -19,7 +20,8 @@ internal fun FilesDirectoryEffects(
     with(actions) {
         with(state) {
             // ── Data loading (all file access is containment-enforced by the service; IO off the UI thread) ──
-            LaunchedEffect(selectedScopeId, currentPath, sortKey, reloadTick, trashOpen) {
+            val query = searchQuery.trim()
+            LaunchedEffect(selectedScopeId, currentPath, sortKey, reloadTick, trashOpen, query) {
                 if (trashOpen) return@LaunchedEffect
                 listingLoading = true
                 loadError = null
@@ -30,7 +32,15 @@ internal fun FilesDirectoryEffects(
                 val path = currentPath
                 val sort = sortKey
                 try {
-                    val listing = withContext(Dispatchers.IO) { fileManager.listing(scopeId, path, sort) }
+                    if (query.isNotEmpty()) delay(250)
+                    val listing =
+                        withContext(Dispatchers.IO) {
+                            if (query.isEmpty()) {
+                                fileManager.listing(scopeId, path, sort)
+                            } else {
+                                fileManager.searchDirectory(scopeId, path, query, sort) { ensureActive() }
+                            }
+                        }
                     entries = listing.entries
                     listingTruncated = listing.truncated
                 } catch (cancelled: CancellationException) {

@@ -1,6 +1,9 @@
 package com.helix.app.ui
 
 import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.Offset
@@ -26,16 +29,23 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.app.export.SessionExportFixture
 import com.helix.feature.browser.BrowserController
 import com.helix.feature.browser.BrowserTabController
 import com.helix.feature.browser.BrowserViewOwner
 import com.helix.feature.browser.DownloadRequest
+import com.helix.feature.browser.DownloadStatus
 import com.helix.feature.browser.engine.SearchEngines
 import com.helix.feature.browser.ui.BrowserScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** Exercises the home entry and the actual IME without modifying the daily browser's storage. */
 class BrowserSearchInputUiDeviceTest {
@@ -142,6 +152,103 @@ class BrowserSearchInputUiDeviceTest {
         Espresso.pressBack()
         shortcut.assertExists()
         compose.onNodeWithTag("browser-downloads-list").assertDoesNotExist()
+    }
+
+    @Test
+    fun failedDownloadCanCancelThePickerThenRetryIntoAChosenDocument() {
+        launchBrowser()
+        SessionExportFixture().use { documents ->
+            ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
+                server.soTimeout = 15_000
+                val response =
+                    FutureTask {
+                        replyToDownload(server, "503 Service Unavailable", "")
+                        replyToDownload(server, "200 OK", "Recovered download")
+                    }
+                thread(isDaemon = true, name = "download-retry-fixture") { response.run() }
+                val failedDocument = documents.create("normal")
+                val retryDocument = documents.create("normal")
+                compose.runOnIdle {
+                    controller.requestDownload(
+                        DownloadRequest(
+                            "http://127.0.0.1:${server.localPort}/sample.txt",
+                            "sample.txt",
+                            "text/plain",
+                            -1,
+                        ),
+                    )
+                }
+                val id =
+                    queuedDownload.id
+                compose.onNodeWithTag("browser-downloads-shortcut").performClick()
+                downloadPicker(
+                    "browser-download-save-$id",
+                    Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(failedDocument)),
+                )
+                compose.waitUntil(10_000) {
+                    queuedDownload.status == DownloadStatus.FAILED
+                }
+                val retryTag = "browser-download-retry-$id"
+                downloadPicker(retryTag, Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null))
+                assertEquals(
+                    DownloadStatus.FAILED,
+                    queuedDownload.status,
+                )
+                downloadPicker(
+                    retryTag,
+                    Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(retryDocument)),
+                )
+                compose.waitUntil(10_000) {
+                    queuedDownload.status == DownloadStatus.SAVED
+                }
+                response.get(5, TimeUnit.SECONDS)
+                assertEquals("", documents.read(failedDocument))
+                assertEquals("Recovered download", documents.read(retryDocument))
+                assertEquals(
+                    null,
+                    queuedDownload.detail,
+                )
+                compose.onNodeWithTag(retryTag).assertDoesNotExist()
+            }
+        }
+    }
+
+    private val queuedDownload get() = controller.downloads.value.single()
+
+    private fun downloadPicker(
+        tag: String,
+        result: Instrumentation.ActivityResult,
+    ) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val filter =
+            IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addDataType("*/*")
+            }
+        val monitor = instrumentation.addMonitor(filter, result, true)
+        try {
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitForIdle()
+            assertEquals(1, monitor.hits)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    private fun replyToDownload(
+        server: ServerSocket,
+        status: String,
+        body: String,
+    ) {
+        server.accept().use { socket ->
+            socket.soTimeout = 5_000
+            val input = socket.getInputStream().bufferedReader()
+            check(input.readLine().startsWith("GET /sample.txt "))
+            while (!input.readLine().isNullOrEmpty()) Unit
+            socket.getOutputStream().write(
+                "HTTP/1.1 $status\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
+            )
+        }
     }
 
     private fun launchBrowser() {

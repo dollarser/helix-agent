@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.ui.shared.IndicatedLazyColumn
@@ -54,7 +55,8 @@ private fun FilesDirectoryLayout(
 ) {
     with(actions) {
         with(state) {
-            val visible = visibleEntries
+            val visible = entries
+            val searching = searchQuery.isNotBlank()
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp).testTag("screen-files"),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -129,7 +131,10 @@ private fun FilesDirectoryLayout(
                 }
 
                 if (listingTruncated && !trashOpen) {
-                    Text(str(R.string.files_listing_partial), modifier = Modifier.testTag("files-listing-partial"))
+                    Text(
+                        str(if (searching) R.string.files_search_partial else R.string.files_listing_partial),
+                        modifier = Modifier.testTag("files-listing-partial"),
+                    )
                 }
                 HorizontalDivider()
 
@@ -212,8 +217,16 @@ private fun FilesDirectoryLayout(
                                 val entry = visible[index]
                                 FileRow(
                                     entry,
-                                    selected.contains(entry.relativePath),
-                                    selectionMode = selected.isNotEmpty(),
+                                    selection = if (selected.isEmpty()) null else entry.relativePath in selected,
+                                    parentPath =
+                                        if (searching) {
+                                            searchResultParent(
+                                                entry.relativePath,
+                                                currentPath,
+                                            )
+                                        } else {
+                                            null
+                                        },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
                                     onCopyFolder =
@@ -241,8 +254,16 @@ private fun FilesDirectoryLayout(
                             items(visible, key = { it.relativePath }) { entry ->
                                 GridFileItem(
                                     entry,
-                                    selected.contains(entry.relativePath),
-                                    selectionMode = selected.isNotEmpty(),
+                                    selection = if (selected.isEmpty()) null else entry.relativePath in selected,
+                                    parentPath =
+                                        if (searching) {
+                                            searchResultParent(
+                                                entry.relativePath,
+                                                currentPath,
+                                            )
+                                        } else {
+                                            null
+                                        },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
                                     onCopyFolder =
@@ -313,4 +334,24 @@ private fun FilesDirectoryLayout(
             }
         }
     }
+}
+
+internal fun searchResultParent(
+    entryPath: String,
+    searchRoot: String,
+): String? {
+    val path = if (searchRoot.isEmpty()) entryPath else entryPath.removePrefix("$searchRoot/")
+    return path.substringBeforeLast('/', "").ifEmpty { null }
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun FileResultParent(path: String) {
+    Text(
+        path,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

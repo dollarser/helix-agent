@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -108,6 +109,44 @@ class FilesBrowserUiDeviceTest {
             assertEquals(0, folder.resolve("created.txt").length())
             compose.onNodeWithTag("files-trash-back").performClick()
             compose.onNodeWithTag("files-home-trash").performScrollTo().assertIsDisplayed()
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun searchShowsNestedPathsAndOpensTheMatchingFile() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-search-${System.nanoTime()}")
+        val root = folder.resolve("inside")
+        try {
+            check(root.resolve("branch/deep").mkdirs())
+            root.resolve("branch/deep/needle.txt").writeText("Nested match")
+            folder.resolve("needle-outside.txt").writeText("Outside this search")
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}/inside"),
+                    )
+                }
+            }
+            waitTag("files-entry-branch")
+            compose.onNodeWithTag("files-search-open").performClick()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("NEEDLE")
+            waitTag("files-entry-needle.txt")
+            compose.onNodeWithText("branch/deep", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("files-entry-needle-outside.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-entry-needle.txt").performClick()
+            waitTag("files-preview-text")
+            compose.onNodeWithTag("files-preview-close").performClick()
+            compose.onNodeWithTag("files-entry-needle.txt").assertIsDisplayed()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("")
+            waitTag("files-entry-branch")
+            compose.onNodeWithTag("files-entry-needle.txt").assertDoesNotExist()
         } finally {
             folder.deleteRecursively()
         }

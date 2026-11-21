@@ -70,7 +70,7 @@ internal fun FilesLocationBar(
         if (!state.trashOpen) FilesCurrentPath(state, actions)
         Text(
             stringResource(R.string.files_current_source, state.currentSource.displayName) + " · " +
-                stringResource(R.string.files_directory_count, state.visibleEntries.size) +
+                stringResource(R.string.files_directory_count, state.entries.size) +
                 if (state.canMutate) "" else stringResource(R.string.files_read_only_suffix),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

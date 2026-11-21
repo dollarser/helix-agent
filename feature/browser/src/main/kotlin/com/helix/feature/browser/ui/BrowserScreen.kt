@@ -655,6 +655,12 @@ private fun DownloadsPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (item.status == DownloadStatus.FAILED) {
+                    TextButton(
+                        onClick = { onSaveClick(item) },
+                        modifier = Modifier.testTag("browser-download-retry-${item.id}"),
+                    ) { Text(stringResource(R.string.browser_retry)) }
+                }
                 when (item.status) {
                     DownloadStatus.PENDING_CHOICE -> {
                         TextButton(

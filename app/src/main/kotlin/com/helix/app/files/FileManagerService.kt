@@ -13,6 +13,7 @@ import com.helix.feature.files.SafCancelToken
 import com.helix.feature.files.SafGrantStore
 import com.helix.feature.files.SafImportExportAccess
 import com.helix.feature.files.SafTreeScopeAccess
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileNotFoundException
 import java.nio.file.FileAlreadyExistsException
@@ -378,6 +379,61 @@ class FileManagerService internal constructor(
             }
         return DirectoryListing(entries.sortedWith(comparatorFor(sort)), listed.truncated)
     }
+
+    /** Searches only descendants of the selected directory through the existing scoped listing. */
+    internal fun searchDirectory(
+        scopeId: String,
+        relativePath: String,
+        query: String,
+        sort: SortKey,
+        checkCancelled: () -> Unit,
+    ): DirectoryListing {
+        val matches = mutableListOf<FileEntry>()
+        val pending = ArrayDeque<String>()
+        pending.addLast(relativePath)
+        var queuedDirectories = 1
+        var truncated = false
+        while (pending.isNotEmpty()) {
+            checkCancelled()
+            val path = pending.removeFirst()
+            val directory = if (path == relativePath) listing(scopeId, path) else searchChildListing(scopeId, path)
+            if (directory == null) {
+                truncated = true
+                continue
+            }
+            truncated = truncated || directory.truncated
+            for (entry in directory.entries) {
+                checkCancelled()
+                if (entry.name.contains(query, ignoreCase = true)) matches.add(entry)
+                if (matches.size > MAX_LIST_ENTRIES) {
+                    return DirectoryListing(
+                        matches.take(MAX_LIST_ENTRIES).sortedWith(comparatorFor(sort)),
+                        truncated = true,
+                    )
+                }
+                if (entry.isDirectory && queuedDirectories < MAX_SEARCH_DIRECTORIES) {
+                    pending.addLast(entry.relativePath)
+                    queuedDirectories++
+                } else if (entry.isDirectory) {
+                    truncated = true
+                }
+            }
+        }
+        return DirectoryListing(matches.sortedWith(comparatorFor(sort)), truncated)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // An unreadable descendant only makes search partial.
+    private fun searchChildListing(
+        scopeId: String,
+        path: String,
+    ): DirectoryListing? =
+        try {
+            listing(scopeId, path)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
     private fun rootList(
         relativePath: String,
@@ -1029,6 +1085,7 @@ class FileManagerService internal constructor(
         const val VIEWER_IMAGE_BYTES = 8L * 1024 * 1024
         const val ROOT_SCOPE_ID = "root"
         const val MAX_LIST_ENTRIES = 500
+        private const val MAX_SEARCH_DIRECTORIES = 128
         const val DEFAULT_PREVIEW_BYTES = 64L * 1024
         const val MAX_IMAGE_PREVIEW_BYTES = 4L * 1024 * 1024
         const val MAX_HASH_BYTES = 64L * 1024 * 1024

@@ -92,16 +92,25 @@ internal fun FilesSelectionLayout(
                 Text(stringResource(R.string.files_read_directory_error))
                 TextButton({ state.reloadTick++ }) { Text(stringResource(SharedR.string.chat_retry)) }
             }
-            if (state.listingTruncated) Text(stringResource(R.string.files_listing_partial))
+            val searching = state.searchQuery.isNotBlank()
+            if (state.listingTruncated) {
+                Text(stringResource(if (searching) R.string.files_search_partial else R.string.files_listing_partial))
+            }
             IndicatedLazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(state.visibleEntries, key = { it.relativePath }) { entry ->
-                    FileRow(entry, false, selectionMode = false, onToggle = {}, onClick = {
-                        if (entry.isDirectory) {
-                            actions.onEntry(entry)
-                        } else {
-                            selected(FileScopePath(state.selectedScopeId, entry.relativePath))
-                        }
-                    })
+                items(state.entries, key = { it.relativePath }) { entry ->
+                    FileRow(
+                        entry,
+                        selection = null,
+                        onToggle = {},
+                        onClick = {
+                            if (entry.isDirectory) {
+                                actions.onEntry(entry)
+                            } else {
+                                selected(FileScopePath(state.selectedScopeId, entry.relativePath))
+                            }
+                        },
+                        parentPath = if (searching) searchResultParent(entry.relativePath, state.currentPath) else null,
+                    )
                 }
             }
         }
