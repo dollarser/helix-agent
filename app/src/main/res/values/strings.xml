@@ -137,7 +137,7 @@
     <string name="approval_decision_source_policy">策略引擎</string>
     <string name="approval_decision_source_user">用户</string>
     <string name="approval_input_inline_json">内联 JSON 值（%1$s 字节）</string>
-    <string name="approval_limits_value">超时 %1$s s · 内存 %2$s MiB · 输出上限 %3$s KiB · 并发 1</string>
+    <string name="approval_limits_value">超时 %1$s s · JS 堆 %2$s MiB · 输出上限 %3$s KiB</string>
     <string name="approval_limits_proot">超时 %1$s s（停止进程组）· 输出上限 8 MiB · 可访问网络和 Helix 私有数据；请只批准信任的命令</string>
     <string name="approval_input_proot_files">%1$s 个文件（快照复制，不挂载真实 Workspace）</string>
     <string name="approval_source_builtin">内置工具</string>
@@ -147,6 +147,7 @@
     <string name="approval_target_local_android">本机（主应用进程）</string>
     <string name="approval_target_local_cli">本机（Helix Subscriptions 应用）</string>
     <string name="approval_target_local_proot">本机 Linux 环境</string>
+    <string name="approval_target_native_quickjs">本机（QuickJS 私有进程，共享应用 UID）</string>
     <string name="approval_target_local_quickjs">本机（隔离 QuickJS 进程）</string>
     <string name="approval_target_local_root">本机（限时 RootService 进程）</string>
     <string name="approval_terminal_op_failed">审批操作失败：记录已不存在或已决定</string>
@@ -594,7 +595,7 @@
     <string name="context_compacted">上下文已压缩，原始消息和附件仍保留。</string>
     <string name="context_compacted_usage">压缩后输入估算：%1$s tokens\n模型上下文上限：%2$s tokens</string>
     <string name="background_tasks_empty">暂无任务</string>
-    <string name="background_tasks_hint">这里只显示当前会话的任务。跨会话进度可在侧栏“全部任务”查看；查看结果不会再次执行。</string>
+    <string name="background_tasks_hint">这里只显示当前会话的任务。跨会话进度可在「设置 → 更多工具 → 全部任务」查看。查看结果不会再次执行。</string>
     <string name="background_tasks_active">进行中</string>
     <string name="background_tasks_results">待回收</string>
     <string name="background_tasks_history">已回收</string>
@@ -794,7 +795,6 @@
     <string name="permissions_settings_unavailable">此设备没有可打开的对应设置页面，请从系统设置管理权限。</string>
     <string name="permissions_granted">已启用</string>
     <string name="permissions_not_granted">未启用</string>
-    <string name="permissions_manage">设置访问权限</string>
     <string name="permissions_back">返回权限</string>
     <string name="provider_tool_calls_unverified">工具调用 未验证</string>
     <string name="provider_model_metadata_source">视觉、推理及上下文：服务端声明</string>
@@ -1041,6 +1041,7 @@
     <string name="workspace_binding_help">切换只影响后续请求，不移动已有文件、不改变项目归属，也不授予额外权限。已有调用、审批和产物仍使用原目录。文档目录不支持直接运行本地终端或 Git。</string>
     <string name="workspace_document_backend">系统文档目录</string>
     <string name="workspace_path_backend">本地文件目录</string>
+    <string name="workspace_inspection_failed">未能检查目录，请重试以确认访问状态。</string>
     <string name="workspace_unavailable">目录不可用，请重新选择来源；旧调用不会自动重定向。</string>
     <string name="workspace_operation_checks">可用；每次修改仍检查具体文件能力和当前权限。</string>
     <string name="workspace_read_only">当前没有可用的修改能力。</string>
@@ -1377,7 +1378,6 @@
     <string name="nav_group_tools">工具</string>
     <string name="provider_model_input_hint">输入模型名称，或从下拉列表选择。</string>
     <string name="settings_permissions_intro">系统授权决定 Helix 能访问什么；操作规则决定 Agent 何时需要你确认。</string>
-    <string name="settings_system_permissions_hint">管理通知、文件访问、无障碍、Shizuku 和 Root 等系统授权。</string>
     <string name="settings_default_permissions_hint">仅影响新会话；当前会话请在会话设置中调整。</string>
     <string name="settings_lan_summary">管理允许连接的局域网服务地址。</string>
     <string name="settings_egress_summary">管理向外部服务发送敏感内容的限时授权。</string>
@@ -1436,7 +1436,6 @@
     <string name="device_access_accessibility_disconnected">已授权 · 未连接</string>
     <string name="device_access_accessibility_restore">恢复连接</string>
     <string name="device_access_accessibility_restore_help">在系统设置中关闭后重新开启 Helix 无障碍，然后返回。若仍未连接，请重启设备后再试。手机操作配置会保留。</string>
-    <string name="device_access_backend_ready">可用</string>
     <string name="device_access_root_reconnect">连接已启用的功能</string>
     <string name="device_access_status_checking">正在检查…</string>
     <string name="device_access_status_failed">暂时无法确认状态</string>
@@ -1633,6 +1632,7 @@
     <string name="settings_proot_verified">已准备</string>
     <string name="settings_proot_not_installed">首次使用时自动准备</string>
     <string name="settings_proot_update_required">需要更新</string>
+    <string name="settings_proot_reset_required">需要重置；继续前请确认受影响的数据</string>
     <string name="settings_proot_damaged">安装异常，需要修复</string>
     <string name="knowledge_storage_unavailable">共享资料暂时无法读取或保存，请稍后重试。未保存的内容不会显示为已保存。</string>
     <string name="knowledge_storage_retry">重试</string>

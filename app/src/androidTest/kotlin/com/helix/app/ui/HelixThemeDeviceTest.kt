@@ -161,7 +161,7 @@ class HelixThemeDeviceTest {
             listOf(
                 "files" to "screen-files",
                 "tasks" to "screen-tasks",
-                "settings/permissions/system" to "screen-permissions",
+                "settings/system-permissions" to "screen-permissions",
                 "browser" to "screen-browser",
                 "settings" to "screen-settings",
             )

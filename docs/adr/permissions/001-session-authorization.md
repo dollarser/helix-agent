@@ -748,3 +748,7 @@ Android `AccessibilityNodeInfo.text` 可能是空编辑框正在显示的提示�
 ## Decision history — 2026-11-22：Developer 全文件目录随系统授权可用
 
 Owner 取消所有文件访问后的逐目录勾选。固定 `af-<key>` 目录随实时 grant 可解析，移除全局目录开关。系统授权不产生工具调用批准。
+
+## Decision history — 2026-11-22：设置中的授权管理入口
+
+设置菜单并列展示「授权管理」和「权限与安全」。前者管理 Android 系统授权，后者管理 Agent 操作规则。无障碍服务全部获准且已连接时显示「已授权」；已获准但断连时保留恢复入口。

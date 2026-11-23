@@ -71,6 +71,15 @@ class GroupedNavigationDeviceTest {
         settingsDrawerEntries.forEach { entry ->
             compose.onNodeWithTag("navigation-${entry.route}").performScrollTo().assertIsDisplayed()
         }
+        moreToolEntries.forEach { compose.onNodeWithTag("navigation-${it.route}").assertDoesNotExist() }
+        compose.onNodeWithTag("navigation-more-tools").performScrollTo().performClick()
+        moreToolEntries.forEach {
+            compose
+                .onNodeWithTag(
+                    "navigation-${it.route}",
+                ).performScrollTo()
+                .assertIsDisplayed()
+        }
         compose
             .onNodeWithTag("navigation-settings/permissions")
             .performScrollTo()
@@ -169,7 +178,14 @@ class GroupedNavigationDeviceTest {
             .performClick()
         val drawerDestinations =
             ShellDestination.entries.filter {
-                it != ShellDestination.Sessions && it != ShellDestination.Git && it != ShellDestination.Setup
+                it !in
+                    setOf(
+                        ShellDestination.Sessions,
+                        ShellDestination.Git,
+                        ShellDestination.Setup,
+                        ShellDestination.Tasks,
+                        ShellDestination.Artifacts,
+                    )
             }
         drawerDestinations.forEach { destination ->
             compose.onNodeWithTag("drawer-profile").assertDoesNotExist()

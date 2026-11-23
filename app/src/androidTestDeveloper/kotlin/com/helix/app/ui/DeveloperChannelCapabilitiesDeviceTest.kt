@@ -17,17 +17,21 @@ class DeveloperChannelCapabilitiesDeviceTest {
         compose.resetDeterministicUiState()
         val container = compose.container()
         val networkBefore = container.providerService.networkOperations.value
-        val providersBefore = container.providerService.rows.value
+
+        fun providerRecords() =
+            container.providerService.rows.value
+                .map { it.copy(builtInCatalog = null) }
+        val providersBefore = providerRecords()
         compose.navigateTo("settings/permissions")
         assertEquals(SafetyProfile.ADVANCED, container.profileStore.profile)
         compose.onNodeWithTag("settings-profile-options").assertDoesNotExist()
         compose.onNodeWithTag("settings-risk-dialog").assertDoesNotExist()
-        compose.onNodeWithTag("settings-system-permissions").assertExists()
+        compose.onNodeWithTag("settings-system-permissions").assertDoesNotExist()
         compose.onNodeWithTag("settings-lan-options").assertExists()
         compose.onNodeWithTag("settings-egress-options").assertExists()
         captureChatLayout(compose.activity, "fixed-channel-permissions")
         assertEquals(networkBefore, container.providerService.networkOperations.value)
-        assertEquals(providersBefore, container.providerService.rows.value)
+        assertEquals(providersBefore, providerRecords())
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         compose.navigateTo("settings/permissions")

@@ -23,7 +23,7 @@ class SystemBarInsetsDeviceTest {
                 "setup",
                 "settings",
                 "setup/readiness",
-                "settings/permissions/system",
+                "settings/system-permissions",
                 "settings/audit",
             ).forEach { route ->
                 compose.navigateTo(route)

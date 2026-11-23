@@ -70,5 +70,6 @@ internal fun ProotInstallationStatus.labelRes(): Int =
         ProotInstallationStatus.NOT_PREPARED -> R.string.settings_proot_not_installed
         ProotInstallationStatus.PREPARED -> R.string.settings_proot_verified
         ProotInstallationStatus.UPDATE_REQUIRED -> R.string.settings_proot_update_required
-        ProotInstallationStatus.DAMAGED, ProotInstallationStatus.RESET_REQUIRED -> R.string.settings_proot_damaged
+        ProotInstallationStatus.DAMAGED -> R.string.settings_proot_damaged
+        ProotInstallationStatus.RESET_REQUIRED -> R.string.settings_proot_reset_required
     }

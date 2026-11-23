@@ -145,10 +145,6 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
                 SETUP_RUNTIME_ROUTE to emptyList()
             }
 
-            SETTINGS_SYSTEM_PERMISSIONS_ROUTE -> {
-                SETTINGS_PERMISSIONS_ROUTE to listOf("settings-system-permissions")
-            }
-
             else -> {
                 route to emptyList()
             }
@@ -191,6 +187,9 @@ private fun AndroidComposeTestRule<*, *>.navigatePrimary(route: String) {
         }
         waitForIdle()
     }
+    if (moreToolEntries.any { it.route == route }) {
+        onNodeWithTag("navigation-more-tools").performScrollTo().performClick()
+    }
     onNodeWithTag(destinationTag).performScrollTo().performClick()
     if (permanentTestNavigation()) {
         waitForIdle()
@@ -211,7 +210,8 @@ private fun AndroidComposeTestRule<*, *>.openTestNavigation() {
 
 private fun drawerGroupForRoute(route: String): String? =
     when (route) {
-        "tasks", "artifacts", "git", "knowledge", "reminders" -> "navigation-group-work"
+        "git", "knowledge", "reminders" -> "navigation-group-work"
+        "tasks", "artifacts" -> "navigation-group-settings"
         SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE, SETUP_RUNTIME_ROUTE -> "navigation-group-settings"
         "files", "browser", "terminal" -> "navigation-group-tools"
         else -> if (route == "settings" || route.startsWith("settings/")) "navigation-group-settings" else null

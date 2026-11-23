@@ -1,6 +1,7 @@
 package com.helix.app.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -14,6 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import com.helix.app.HelixApplication
@@ -204,7 +209,46 @@ class SessionDirectorySelectionDeviceTest {
                 ).assertIsDisplayed()
         }
 
-    private fun fixture(block: (FileManagerService) -> Unit) {
+    @Test fun directoryIsRecheckedOnResumeAndInspectionErrorsCanBeRetried() {
+        val reject =
+            java.util.concurrent.atomic
+                .AtomicBoolean(false)
+        val owner =
+            object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val message = context.getString(com.helix.app.R.string.workspace_inspection_failed)
+        fixture(beforeSources = { check(!reject.get()) }) { files ->
+            compose.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    MaterialTheme { SessionWorkspaceSection(files, "scope:fixture:current", true) {} }
+                }
+            }
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodesWithText("External folder / current").fetchSemanticsNodes().isNotEmpty() }
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                reject.set(true)
+            }
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(context.getString(com.helix.app.R.string.workspace_unavailable)).assertDoesNotExist()
+            reject.set(false)
+            compose.onNodeWithText(context.getString(SharedR.string.chat_retry)).performClick()
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodesWithText("External folder / current").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(message).assertDoesNotExist()
+        }
+    }
+
+    private fun fixture(
+        beforeSources: () -> Unit = {},
+        block: (FileManagerService) -> Unit,
+    ) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "directory-selection-")
         Files.createDirectories(root.resolve("current/child"))
@@ -225,6 +269,7 @@ class SessionDirectorySelectionDeviceTest {
                             { true },
                         ),
                     workspaceSources = {
+                        beforeSources()
                         listOf(
                             com.helix.app.files.FileSource(
                                 "fixture",

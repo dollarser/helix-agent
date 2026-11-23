@@ -170,6 +170,7 @@ internal fun ProjectCreateDialog(
             existingAction,
             onArchived,
             onExisting,
+            actions,
             back = {
                 result = null
                 confirming = false
@@ -279,16 +280,33 @@ private fun ProjectDecisionDialog(
     title: Int,
     action: Int,
     tag: String,
+    actions: ProjectActions,
     back: () -> Unit,
     proceed: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = back,
+        onDismissRequest = { if (!actions.busy) back() },
         title = { Text(stringResource(title)) },
-        text = { Column(Modifier.indicatedVerticalScroll(rememberScrollState())) { content() } },
-        confirmButton = { TextButton(proceed, modifier = Modifier.testTag(tag)) { Text(stringResource(action)) } },
-        dismissButton = { TextButton(back) { Text(stringResource(SharedR.string.common_cancel)) } },
+        text = {
+            Column(Modifier.indicatedVerticalScroll(rememberScrollState())) {
+                content()
+                actions.directoryError?.let { Text(stringResource(it)) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                proceed,
+                enabled = !actions.busy,
+                modifier = Modifier.testTag(tag),
+            ) { Text(stringResource(action)) }
+        },
+        dismissButton = {
+            TextButton(
+                back,
+                enabled = !actions.busy,
+            ) { Text(stringResource(SharedR.string.common_cancel)) }
+        },
     )
 }
 
@@ -300,6 +318,7 @@ private fun ProjectCreationDecision(
     existingAction: Int,
     onArchived: (String) -> Unit,
     onExisting: (String) -> Unit,
+    actions: ProjectActions,
     back: () -> Unit,
     confirm: (ProjectDirectoryConfirmation) -> Unit,
 ) {
@@ -309,6 +328,7 @@ private fun ProjectCreationDecision(
                 R.string.project_folder_exists,
                 R.string.project_confirm_existing_folder,
                 "project-confirm-folder",
+                actions = actions,
                 back = back,
                 proceed = { confirm(decision.confirmation) },
             ) {
@@ -324,6 +344,7 @@ private fun ProjectCreationDecision(
                 R.string.project_already_exists,
                 if (archived) R.string.project_open else existingAction,
                 "project-use-existing",
+                actions = actions,
                 back = back,
                 proceed = { (if (archived) onArchived else onExisting)(project.id) },
             ) {

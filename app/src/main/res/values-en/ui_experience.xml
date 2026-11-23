@@ -1,4 +1,5 @@
 <resources>
+    <string name="nav_more_tools">More tools</string>
     <string name="plugins_tab_add">Import</string>
     <string name="plugins_discover_intro">Find plugins for your tasks and review their contents before installing.</string>
     <string name="plugins_add_intro">Import a plugin package or paste MCP configuration, then review and install.</string>

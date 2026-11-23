@@ -211,6 +211,7 @@ private fun drawerGroups(destinations: List<ShellDestination>): Map<Int, List<Dr
     val navigationDestinations =
         destinations
             .filter { it !in setOf(ShellDestination.Sessions, ShellDestination.Git, ShellDestination.Setup) }
+            .filterNot { it == ShellDestination.Tasks || it == ShellDestination.Artifacts }
             .sortedBy { drawerGroupOrder.indexOf(it.navigationGroup()) }
     return navigationDestinations.groupBy { it.navigationGroup() }.mapValues { (group, entries) ->
         when (group) {
@@ -240,10 +241,9 @@ private fun ShellDestination.workDrawerEntry() =
         route,
         titleRes,
         when (this) {
-            ShellDestination.Tasks -> R.string.nav_tasks_description
             ShellDestination.Knowledge -> R.string.knowledge_nav_description
             ShellDestination.Reminders -> R.string.reminder_nav
-            else -> R.string.nav_artifacts_description
+            else -> null
         },
     )
 

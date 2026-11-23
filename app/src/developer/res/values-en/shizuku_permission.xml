@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shizuku_not_granted">Not authorized</string>
+    <string name="device_access_authorized">Authorized</string>
+    <string name="shizuku_manage_permission">Manage authorization</string>
+</resources>

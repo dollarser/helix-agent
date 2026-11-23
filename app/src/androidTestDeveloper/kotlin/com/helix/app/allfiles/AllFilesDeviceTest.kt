@@ -116,7 +116,7 @@ class AllFilesDeviceTest {
     @Test
     fun consentScreenShowsLiveStateAndTheSettingsJumpWhenDenied() {
         composeRule.resetDeterministicUiState()
-        composeRule.navigateTo("settings/permissions/system")
+        composeRule.navigateTo("settings/system-permissions")
         composeRule.onNodeWithTag("permission-files").performScrollTo().performClick()
 
         composeRule.onNodeWithTag("allfiles-explanation").performScrollTo().assertIsDisplayed()

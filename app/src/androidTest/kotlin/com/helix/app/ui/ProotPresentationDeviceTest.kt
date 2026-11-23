@@ -32,6 +32,14 @@ import java.util.concurrent.atomic.AtomicReference
 class ProotPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun resetRequiredIsNotPresentedAsRepairableDamage() {
+        assertEquals(
+            com.helix.app.R.string.settings_proot_reset_required,
+            ProotInstallationStatus.RESET_REQUIRED.labelRes(),
+        )
+        assertEquals(com.helix.app.R.string.settings_proot_damaged, ProotInstallationStatus.DAMAGED.labelRes())
+    }
+
     @Test fun passiveStatusDoesNotOpenMaintenance() {
         val queried = AtomicInteger()
         val opened = AtomicInteger()

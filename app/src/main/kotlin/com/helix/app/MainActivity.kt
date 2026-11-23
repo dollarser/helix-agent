@@ -724,19 +724,13 @@ internal fun HelixApp(container: AppContainer) {
                         composable(SETTINGS_DEFAULTS_ROUTE) {
                             AppAgentDefaultsScreen(container.runControlStore, container.chatService)
                         }
-                        composable(SETTINGS_PERMISSIONS_ROUTE) { entry ->
+                        composable(SETTINGS_PERMISSIONS_ROUTE) {
                             PermissionsSafetyScreen(
                                 profileStore = container.profileStore,
                                 egressRules = container.egressRules,
                                 lanScopeStore = container.lanScopeStore,
                                 sessionPermissionEdit = container.sessionPermissionEdit,
                                 toolPipeline = container.toolPipeline,
-                                onSystemPermissions = {
-                                    navController.navigateFrom(
-                                        entry,
-                                        SETTINGS_SYSTEM_PERMISSIONS_ROUTE,
-                                    )
-                                },
                             )
                         }
                         composable(SETTINGS_SYSTEM_PERMISSIONS_ROUTE) { entry ->

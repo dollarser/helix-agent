@@ -18,15 +18,43 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.helix.app.R
 import com.helix.app.files.FileManagerService
 import com.helix.app.files.FileSource
+import com.helix.app.files.WorkspaceAccessReport
 import com.helix.core.workspace.FileScopePath
 import com.helix.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.helix.ui.shared.R as SharedR
+
+private data class WorkspaceObservation(
+    val source: FileSource? = null,
+    val access: WorkspaceAccessReport? = null,
+    val issue: Int? = null,
+)
+
+@Suppress("TooGenericExceptionCaught") // Provider errors are not evidence of a missing source.
+private fun observeWorkspace(files: FileManagerService, reference: String): WorkspaceObservation {
+    var source: FileSource? = null
+    return try {
+        val scope = FileScopePath.fromModelReference(reference).scopeId
+        source = files.sources().firstOrNull { it.scopeId == scope }
+        if (source?.available == true) {
+            WorkspaceObservation(source, files.inspectWorkspace(reference))
+        } else {
+            WorkspaceObservation(source, issue = R.string.workspace_unavailable)
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        WorkspaceObservation(source, issue = R.string.workspace_inspection_failed)
+    }
+}
 
 /** Bounded, wrapping directory details; storage access stays behind the Files application facade. */
 @Composable
@@ -40,27 +68,18 @@ internal fun SessionWorkspaceSection(
     projectName: String? = null,
     onChoose: () -> Unit,
 ) {
-    var source by remember(reference) { mutableStateOf<FileSource?>(null) }
-    var loaded by remember(reference) { mutableStateOf(false) }
-    var access by remember(reference) { mutableStateOf<com.helix.app.files.WorkspaceAccessReport?>(null) }
-    LaunchedEffect(reference) {
-        source =
-            try {
-                val scope = reference?.let { FileScopePath.fromModelReference(it).scopeId }
-                val observed =
-                    withContext(Dispatchers.IO) {
-                        val report = reference?.let(files::inspectWorkspace)
-                        files.sources().firstOrNull { it.scopeId == scope } to report
-                    }
-                access = observed.second
-                observed.first
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
+    var observed by remember(files, reference) { mutableStateOf(WorkspaceObservation()) }
+    var retry by remember(reference) { mutableStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, files, reference, retry) {
+        if (reference != null) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                observed = WorkspaceObservation()
+                observed = withContext(Dispatchers.IO) { observeWorkspace(files, reference) }
             }
-        loaded = true
+        }
     }
+    val source = observed.source
     var menu by remember(reference) { mutableStateOf(false) }
     var details by remember(reference) { mutableStateOf(false) }
     val path = reference?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() }
@@ -79,8 +98,12 @@ internal fun SessionWorkspaceSection(
             true,
             subtitleMaxLines = 2,
         )
-        if (reference != null && loaded && source?.available != true) {
-            Text(stringResource(R.string.workspace_unavailable), color = MaterialTheme.colorScheme.error)
+        val issue = observed.issue
+        if (issue != null) {
+            Text(stringResource(issue), color = MaterialTheme.colorScheme.error)
+            if (issue == R.string.workspace_inspection_failed) {
+                TextButton({ retry++ }) { Text(stringResource(SharedR.string.chat_retry)) }
+            }
         } else if (source?.supportsMutation == false) {
             Text(stringResource(R.string.workspace_read_only))
         }
@@ -118,7 +141,7 @@ internal fun SessionWorkspaceSection(
         )
     }
     if (details) {
-        SessionLocationDetails(reference, source, loaded, access) { details = false }
+        SessionLocationDetails(reference, observed) { details = false }
     }
 }
 
@@ -126,9 +149,7 @@ internal fun SessionWorkspaceSection(
 @Suppress("FunctionName")
 private fun SessionLocationDetails(
     reference: String?,
-    source: FileSource?,
-    loaded: Boolean,
-    access: com.helix.app.files.WorkspaceAccessReport?,
+    observed: WorkspaceObservation,
     onDismiss: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -145,7 +166,7 @@ private fun SessionLocationDetails(
                 }
                 Text(stringResource(R.string.workspace_directory_purpose))
                 Text(stringResource(R.string.workspace_internal_storage_help))
-                WorkspaceAccessDetails(source, reference != null, loaded, access)
+                WorkspaceAccessDetails(observed)
                 Text(stringResource(R.string.workspace_binding_help))
             }
         },
@@ -157,12 +178,9 @@ private fun SessionLocationDetails(
 
 @Composable
 @Suppress("FunctionName")
-private fun WorkspaceAccessDetails(
-    source: FileSource?,
-    hasReference: Boolean,
-    loaded: Boolean,
-    access: com.helix.app.files.WorkspaceAccessReport?,
-) {
+private fun WorkspaceAccessDetails(observed: WorkspaceObservation) {
+    val source = observed.source
+    val access = observed.access
     val backend = source?.workspaceBackend
     if (backend != null) {
         Text(
@@ -177,14 +195,20 @@ private fun WorkspaceAccessDetails(
             ),
         )
     }
-    if (hasReference && loaded) {
-        val status =
-            when {
-                source?.available != true -> R.string.workspace_unavailable
-                source?.supportsMutation == true -> R.string.workspace_operation_checks
-                else -> R.string.workspace_read_only
-            }
-        Text(stringResource(status))
+    if (observed.issue != null) {
+        Text(stringResource(observed.issue))
+    } else if (access != null) {
+        Text(
+            stringResource(
+                if (source?.supportsMutation ==
+                    true
+                ) {
+                    R.string.workspace_operation_checks
+                } else {
+                    R.string.workspace_read_only
+                },
+            ),
+        )
     }
     WorkspaceAccessText(access)
     if (access?.directPath == true) Text(stringResource(R.string.workspace_private_build_help))

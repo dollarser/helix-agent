@@ -6,6 +6,7 @@
 
 | 专题 | 保留内容 | 设计与实施承接 |
 | --- | --- | --- |
+| [用自然语言设置 Helix（2026-11-22）](agent-assisted-settings-2026-11-22.md) | Codex、Gemini CLI 配置范围，Shizuku 官方流程与第三方 MCP 边界 | 会话设置工具、授权管理导航及应用偏好扩展建议 |
 | [插件提示与管理体验（2026-10-16）](plugin-guidance-and-management-2026-10-16.md) | 工具/必要指导/Skill/参考资料加载，竞品取舍，统一管理入口 | [HXA-298](../../completion-records/HXA-298.md)；当前实现与验证独立记账，保留插件及授权边界 |
 | [数据库与会话存储审查（2026-10-16）](session-storage-review-2026-10-16.md) | 53 张表职责、正文/执行/上下文边界，Codex/Claude Code/OpenCode/OpenHands 对照；搜索及 GC 查询证据 | 会话查询改进候选、HXA-287/288/294 设计输入；只读审查，不改变当前实施顺序 |
 | [会话管理：竞品核对、首版与重构承接（2026-10-16）](session-management-2026-10-16.md) | Codex/Claude Code/OpenHands，现有 UI 与模型工具的差距；历史/引用、授权与投递回执 | [HXA-295](../../development/tasks/HXA-295.md)、[Harness 第 23.10 节](../../architecture/harness-refactor-plan.md#2310-会话管理与受控任务投递)；首版与后续跨会话扩展分别验收 |

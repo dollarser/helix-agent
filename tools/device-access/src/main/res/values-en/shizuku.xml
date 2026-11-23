@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shizuku_request_unavailable">Could not request authorization. Open Shizuku, check that its service is running, and try again.</string>
+</resources>

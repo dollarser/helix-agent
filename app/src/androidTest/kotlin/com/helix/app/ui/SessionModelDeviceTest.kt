@@ -1,10 +1,13 @@
 package com.helix.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.helix.app.MainActivity
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
@@ -95,8 +98,22 @@ class SessionModelDeviceTest {
                             .contains("\"model\":\"fixture-model-b\""),
                     )
                     chat.setReasoning(ReasoningEffort.MEDIUM)
-                    compose.onNodeWithTag("chat-model-menu").performClick()
-                    compose.onNodeWithTag("chat-model-$alternate-fixture-model-c").performClick()
+                    compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                        chat.screen.value.modelSelectionSnapshot
+                            ?.reasoning == ReasoningEffort.MEDIUM &&
+                            !chat.screen.value.isSending
+                    }
+                    val source = service.rows.value.single { it.id == alternate }
+                    assertTrue(source.visibleInModelPicker && "fixture-model-c" in source.conversationModels)
+                    assertTrue(source.modelSelectable("fixture-model-c"))
+                    val candidate = "chat-model-$alternate-fixture-model-c"
+                    compose.onNodeWithTag("chat-model-menu").assertIsEnabled().performClick()
+                    compose.onNodeWithTag("chat-model-list").performScrollToNode(hasTestTag(candidate))
+                    compose
+                        .onNodeWithTag(candidate)
+                        .assertIsDisplayed()
+                        .assertIsEnabled()
+                        .performClick()
                     compose.runOnIdle {
                         assertEquals(
                             "fixture-model-b",
@@ -135,7 +152,9 @@ class SessionModelDeviceTest {
                             ).await()
                     assertEquals(SessionModelSelectionResult.SESSION_CHANGED, stale)
                     compose.waitForIdle()
-                    assertEquals("fixture-model-c", storage.sessions.resolve(id).modelId)
+                    val activeSession = storage.sessions.resolve(id)
+                    assertEquals(alternate, activeSession.providerId)
+                    assertEquals("fixture-model-c", activeSession.modelId)
                     assertTrue(
                         server.lastChatRequest
                             .get()

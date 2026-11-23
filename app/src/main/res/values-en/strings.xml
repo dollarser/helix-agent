@@ -136,7 +136,7 @@
     <string name="approval_decision_source_policy">Policy engine</string>
     <string name="approval_decision_source_user">User</string>
     <string name="approval_input_inline_json">Inline JSON value (%1$s bytes)</string>
-    <string name="approval_limits_value">Timeout %1$s s · memory %2$s MiB · output limit %3$s KiB · concurrency 1</string>
+    <string name="approval_limits_value">Timeout %1$s s · JS heap %2$s MiB · output limit %3$s KiB</string>
     <string name="approval_limits_proot">Timeout %1$s s (stop process group) · Output limit 8 MiB · Can access network and Helix private data; approve only trusted commands</string>
     <string name="approval_input_proot_files">%1$s files (snapshot copy, real Workspace never mounted)</string>
     <string name="approval_source_builtin">Built-in tool</string>
@@ -146,6 +146,7 @@
     <string name="approval_target_local_android">This device (main app process)</string>
     <string name="approval_target_local_cli">This device (Helix Subscriptions app)</string>
     <string name="approval_target_local_proot">Local Linux environment</string>
+    <string name="approval_target_native_quickjs">This device (QuickJS private process, app UID)</string>
     <string name="approval_target_local_quickjs">This device (isolated QuickJS process)</string>
     <string name="approval_target_local_root">This device (short-lived RootService process)</string>
     <string name="approval_terminal_op_failed">Approval operation failed: the record no longer exists or is already decided.</string>
@@ -593,7 +594,7 @@
     <string name="context_compacted">Context compacted. Original messages and attachments are preserved.</string>
     <string name="context_compacted_usage">Estimated input after compaction: %1$s tokens\nModel context limit: %2$s tokens</string>
     <string name="background_tasks_empty">No tasks yet</string>
-    <string name="background_tasks_hint">Only tasks from this session are shown. Use All tasks in the sidebar for other sessions. Viewing results does not rerun them.</string>
+    <string name="background_tasks_hint">Only tasks from this session are shown. For tasks across sessions, open Settings → More tools → All tasks. Viewing results does not rerun them.</string>
     <string name="background_tasks_active">Active</string>
     <string name="background_tasks_results">Uncollected</string>
     <string name="background_tasks_history">Collected</string>
@@ -778,7 +779,6 @@
     <string name="permissions_settings_unavailable">This settings page is unavailable. Manage access in system settings.</string>
     <string name="permissions_granted">Enabled</string>
     <string name="permissions_not_granted">Not enabled</string>
-    <string name="permissions_manage">Manage access</string>
     <string name="permissions_back">Back to permissions</string>
     <string name="provider_tool_calls_unverified">Tool calls unverified</string>
     <string name="provider_model_metadata_source">Vision, reasoning and context: server-declared</string>
@@ -1041,6 +1041,7 @@
     <string name="workspace_binding_help">Changes apply to future requests without moving existing files, changing project membership or granting access. Existing calls, approvals and artifacts keep their original directory. Document-provider folders cannot directly run terminal or Git operations.</string>
     <string name="workspace_document_backend">System document directory</string>
     <string name="workspace_path_backend">Local file directory</string>
+    <string name="workspace_inspection_failed">Could not check this directory. Retry to verify access.</string>
     <string name="workspace_unavailable">Directory unavailable. Select the source again; existing calls keep their original target.</string>
     <string name="workspace_operation_checks">Available; each change still checks file capabilities and current permission.</string>
     <string name="workspace_read_only">No modification capability is currently available.</string>
@@ -1377,7 +1378,6 @@
     <string name="nav_group_tools">Tools</string>
     <string name="provider_model_input_hint">Type a model name or choose from the dropdown.</string>
     <string name="settings_permissions_intro">System permissions control what Helix can access; action rules control when the Agent needs confirmation.</string>
-    <string name="settings_system_permissions_hint">Manage notifications, file access, accessibility, Shizuku and Root permissions.</string>
     <string name="settings_default_permissions_hint">Applies to new conversations. Change the current conversation in its settings.</string>
     <string name="settings_lan_summary">Manage allowed local network service addresses.</string>
     <string name="settings_egress_summary">Manage time-limited approvals for sending sensitive content to external services.</string>
@@ -1436,7 +1436,6 @@
     <string name="device_access_accessibility_disconnected">Authorized · Not connected</string>
     <string name="device_access_accessibility_restore">Restore connection</string>
     <string name="device_access_accessibility_restore_help">Turn Helix accessibility off and on in Android settings, then return. If it still does not connect, restart the device and try again. Mobile Use configuration is retained.</string>
-    <string name="device_access_backend_ready">Available</string>
     <string name="device_access_root_reconnect">Reconnect enabled features</string>
     <string name="device_access_status_checking">Checking…</string>
     <string name="device_access_status_failed">Unable to check status</string>
@@ -1633,6 +1632,7 @@
     <string name="settings_proot_verified">Prepared</string>
     <string name="settings_proot_not_installed">Prepared automatically on first use</string>
     <string name="settings_proot_update_required">Update required</string>
+    <string name="settings_proot_reset_required">Reset required; review the data affected before continuing</string>
     <string name="settings_proot_damaged">Installation needs repair</string>
     <string name="knowledge_storage_unavailable">Shared documents are temporarily unavailable. Try again later. Unsaved edits have not been saved.</string>
     <string name="knowledge_storage_retry">Retry</string>

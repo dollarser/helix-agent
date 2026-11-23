@@ -114,7 +114,7 @@ class ConversationTopBarDeviceTest {
             val bounds = compose.onNodeWithTag("shell-top-bar").getUnclippedBoundsInRoot()
             assertEquals(height, bounds.bottom - bounds.top)
         }
-        listOf("setup", "setup/readiness", "settings/permissions/system", "settings/audit").forEach { route ->
+        listOf("setup", "setup/readiness", "settings/system-permissions", "settings/audit").forEach { route ->
             compose.navigateTo(route)
             compose.onNodeWithTag("navigate-back").assertIsDisplayed()
             compose.onNodeWithTag("open-navigation").assertDoesNotExist()

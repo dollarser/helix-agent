@@ -24,7 +24,7 @@ Owner 授权参考 WorkBuddy 移动版迁移工具名、描述和常见操作方
 | `device_cancel_reminder` | `id`, `revision` | 必须先在同一会话查询，原子重检持久修订后取消 |
 | `device_open_page` | `route` 枚举 | 向原生 UI 请求导航；账号路由进入设置顶部账号区 |
 
-页面枚举为 `home/settings/permissions/session/account/models/memoryLibrary/reminders/tasks/plugins`。不接受任意路由和任意 params，不提供不存在的 WorkBuddy 页面。`navigation-requested` 表示已排入应用内导航请求，不是渲染验收。
+页面枚举为 `home/settings/permissions/systemPermissions/session/account/models/memoryLibrary/reminders/tasks/plugins`。`permissions` 前往「权限与安全」管理 Agent 规则，`systemPermissions` 前往「授权管理」查看 Android 授权并由用户操作。不接受任意路由和任意 params，不提供不存在的 WorkBuddy 页面。`navigation-requested` 表示已排入应用内导航请求，不是渲染验收。
 
 ## 与参考产品的有意差异
 

@@ -1,10 +1,10 @@
 package com.helix.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
 import com.helix.app.MainActivity
 import org.junit.Rule
 import org.junit.Test
@@ -35,8 +35,13 @@ class UiIntegrationJourneyDeviceTest {
                 SETUP_RUNTIME_ROUTE to "screen-setup-runtime",
             ).forEach { (route, tag) ->
                 compose.navigateTo(route)
-                if (route == "knowledge") {
-                    compose.onNodeWithTag("knowledge-list").performScrollToNode(hasTestTag(tag))
+                if (route == "knowledge" &&
+                    compose.onAllNodesWithTag("knowledge-back").fetchSemanticsNodes().isNotEmpty()
+                ) {
+                    compose.onNodeWithTag("knowledge-back").performClick()
+                }
+                compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                    compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag(tag).assertIsDisplayed()
                 compose.waitForIdle()

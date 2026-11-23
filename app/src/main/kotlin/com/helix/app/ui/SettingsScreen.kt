@@ -3,11 +3,9 @@ package com.helix.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -118,11 +116,7 @@ internal fun AppAgentDefaultsScreen(
     }
 }
 
-/**
- * Single primary home for Helix safety/authorization. Android grants are a child page reached via
- * [onSystemPermissions]; capability/readiness pages only deep-link here instead of duplicating the
- * same management controls.
- */
+/** Agent approval and safety settings. */
 @Composable
 @Suppress("FunctionName", "LongMethod", "LongParameterList")
 internal fun PermissionsSafetyScreen(
@@ -131,7 +125,6 @@ internal fun PermissionsSafetyScreen(
     lanScopeStore: com.helix.app.network.LanScopeStore?,
     sessionPermissionEdit: SessionPermissionEditService?,
     toolPipeline: ToolPipeline?,
-    onSystemPermissions: () -> Unit,
 ) {
     val profile by profileStore.flow.collectAsStateWithLifecycle()
 
@@ -144,19 +137,6 @@ internal fun PermissionsSafetyScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(R.string.settings_permissions_intro), style = MaterialTheme.typography.bodyMedium)
-        SettingsGroup {
-            Text(
-                stringResource(R.string.settings_system_permissions_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(stringResource(R.string.settings_system_permissions_hint), style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(
-                onClick = onSystemPermissions,
-                modifier = Modifier.fillMaxWidth().testTag("settings-system-permissions"),
-            ) {
-                Text(stringResource(R.string.permissions_manage))
-            }
-        }
 
         if (sessionPermissionEdit != null && toolPipeline != null) {
             SessionPermissionSection(sessionPermissionEdit, toolPipeline)

@@ -66,8 +66,7 @@ class HierarchicalNavigationDeviceTest {
     }
 
     @Test fun headerBackHonorsInnerPermissionPageBeforePoppingRoute() {
-        compose.navigateTo("settings/permissions")
-        compose.onNodeWithTag("settings-system-permissions").performScrollTo().performClick()
+        compose.navigateTo(SETTINGS_SYSTEM_PERMISSIONS_ROUTE)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("screen-permissions").fetchSemanticsNodes().isNotEmpty() }
         if (com.helix.app.allfiles.AllFilesModule.AVAILABLE) {
             compose.onNodeWithTag("permission-files").performScrollTo().performClick()
@@ -77,7 +76,7 @@ class HierarchicalNavigationDeviceTest {
             compose.onNodeWithTag("permission-files").assertDoesNotExist()
         }
         compose.onNodeWithTag("navigate-back").performClick()
-        compose.onNodeWithTag("screen-settings-permissions").assertIsDisplayed()
+        compose.onNodeWithTag("chat-composer").assertIsDisplayed()
     }
 
     @Test fun openDrawerConsumesBackWithoutClosingProviderCategory() {
