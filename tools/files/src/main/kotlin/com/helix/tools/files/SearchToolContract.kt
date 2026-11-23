@@ -22,6 +22,8 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 internal object SearchToolContract {
+    const val MAX_OFFSET = 20_000
+
     fun descriptor(content: Boolean): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(if (content) "grep" else "glob"),
@@ -106,7 +108,7 @@ internal object SearchToolContract {
                         "offset",
                         filesMetaToolsIntObject(
                             0,
-                            20_000,
+                            MAX_OFFSET,
                             0,
                             "Omit initially; then copy nextOffset. Counts matches, not bytes; each page rescans.",
                         ),

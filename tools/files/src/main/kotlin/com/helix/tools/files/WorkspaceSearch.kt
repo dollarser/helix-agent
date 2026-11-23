@@ -45,16 +45,24 @@ internal class WorkspaceSearch(
     private var more = false
 
     fun run(): JsonObject {
-        require(pattern.isNotBlank() && pattern.length <= 256)
-        require(!content || (query.isNotEmpty() && query.length <= 256 && '\n' !in query && '\r' !in query))
-        require(skip in 0..20_000 && limit in 1..100 && excludes.size <= 8)
-        require(store.stat(base).isDirectory) { "Search root is not a directory" }
-        PathGlob.matches(pattern, "", ignoreCase)
-        excludes.forEach { PathGlob.matches(it, "", ignoreCase) }
+        validateSearch()
         walk()
         // Provider calls can finish after cancellation/deadline, including an empty final listing.
         checkpoint()
-        return buildJsonObject {
+        return result()
+    }
+
+    private fun validateSearch() {
+        require(pattern.isNotBlank() && pattern.length <= 256)
+        require(!content || (query.isNotEmpty() && query.length <= 256 && '\n' !in query && '\r' !in query))
+        require(skip in 0..SearchToolContract.MAX_OFFSET && limit in 1..100 && excludes.size <= 8)
+        require(store.stat(base).isDirectory) { "Search root is not a directory" }
+        PathGlob.matches(pattern, "", ignoreCase)
+        excludes.forEach { PathGlob.matches(it, "", ignoreCase) }
+    }
+
+    private fun result(): JsonObject =
+        buildJsonObject {
             put("path", JsonPrimitive(base.toModelReference()))
             put("matches", JsonArray(matches))
             put("truncated", JsonPrimitive(truncated || more))
@@ -63,10 +71,10 @@ internal class WorkspaceSearch(
             put("skippedContentFiles", JsonPrimitive(omitted))
             put("complete", JsonPrimitive(!truncated && !more && unreadable == 0 && omitted == 0))
             put("offset", JsonPrimitive(skip))
-            if (more) put("nextOffset", JsonPrimitive(skip + matches.size))
-            put("pagination", JsonPrimitive("rescan; changes may shift results; narrow root/pattern at scan limits"))
+            val nextOffset = skip + matches.size
+            if (more && nextOffset <= SearchToolContract.MAX_OFFSET) put("nextOffset", JsonPrimitive(nextOffset))
+            put("pagination", JsonPrimitive("rescan; results may shift; narrow search at scan or offset limits"))
         }
-    }
 
     private fun checkpoint() {
         if (call.cancel.isCancelled()) throw SearchCancelled()

@@ -248,6 +248,24 @@ class WorkspaceSearchTest {
         assertEquals("true", last.getValue("complete").jsonPrimitive.content)
     }
 
+    @Test fun grepContinuationStopsAtTheLargestAcceptedOffset() {
+        write("dense.txt", "hit\n".repeat(20_003))
+        val first = result(true, "query" to "hit", "offset" to 19_999, "maxResults" to 1)
+        val next =
+            first
+                .getValue("nextOffset")
+                .jsonPrimitive.content
+                .toInt()
+        assertEquals(20_000, next)
+        val input = args("query" to "hit", "offset" to next, "maxResults" to 2)
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(GrepTool.descriptor().inputSchema, input))
+        val final = (execute(true, input) as ToolExecutorResult.Completed).output.jsonObject
+        assertEquals(2, final.getValue("matches").jsonArray.size)
+        assertEquals("true", final.getValue("truncated").jsonPrimitive.content)
+        assertEquals("false", final.getValue("complete").jsonPrimitive.content)
+        assertFalse(final.containsKey("nextOffset"))
+    }
+
     @Test fun binaryAndOversizeDoNotBecomeFalseCompleteAbsence() {
         write("binary", "\u0000needle")
         write("large", "x".repeat(262145))
