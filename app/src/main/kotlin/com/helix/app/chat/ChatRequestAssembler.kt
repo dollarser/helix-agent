@@ -11,6 +11,7 @@ import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.app.goal.GoalLifecycleService
 import com.helix.app.goal.GoalLifecycleTools
 import com.helix.app.infrastructure.agent.AutomaticRecoveryPolicy
+import com.helix.app.infrastructure.agent.activeResponseReview
 import com.helix.app.infrastructure.chat.AttachmentStagingSupport
 import com.helix.app.infrastructure.chat.ImageReferenceVerifier
 import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
@@ -33,6 +34,7 @@ import com.helix.core.model.ModelRole
 import com.helix.core.model.ModelToolSchema
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.VisionLimits
+import com.helix.core.model.hasRequestBoundary
 import com.helix.core.storage.HelixStorage
 import com.helix.extensions.plugin.contentContributions
 import com.helix.extensions.plugin.preferredTools
@@ -254,8 +256,8 @@ internal class ChatRequestAssembler(
                 systemPrompt.build(request, systemPromptFacts.collect(request), contents)
             }
         val history = persistedHistory(sessionId, turnId, retryTurnId, system, directory, continuation = true)
-        require(history.messages.lastOrNull()?.role in setOf(ModelRole.TOOL, ModelRole.USER)) {
-            "a continuation must end with settled tool results or a user input"
+        require(history.messages.hasRequestBoundary()) {
+            "a continuation must end with settled tool results, a user input or an answer review"
         }
         val target = modelTarget(sessionId, turnId)
         val config = providerService.storedConfig(target.first)
@@ -295,7 +297,7 @@ internal class ChatRequestAssembler(
         control: RunControlConfig,
         previous: TurnContextRequest,
     ): TurnContextRequest =
-        if (previous.messages.lastOrNull()?.role == ModelRole.TOOL) {
+        if (previous.responseReview || previous.messages.lastOrNull()?.role == ModelRole.TOOL) {
             buildBackfillRequest(sessionId, turnId, control, retryTurnId)
         } else {
             buildRequest(sessionId, turnId, retryTurnId, control)
@@ -417,6 +419,8 @@ internal class ChatRequestAssembler(
         val messageRefs: List<com.helix.core.model.MessageRefEntry> = emptyList(),
         val checkpoint: Long? = null,
         val snapshot: com.helix.core.agent.ContextSourceSnapshot? = null,
+        val reviewKind: String? = null,
+        val reviewToolAvailable: Boolean = false,
     )
 
     private fun bindHistory(
@@ -428,6 +432,24 @@ internal class ChatRequestAssembler(
             messageRefs = history.messageRefs,
             checkpoint = history.checkpoint,
             historySnapshot = history.snapshot,
+            responseReview = history.reviewKind != null,
+            reviewArguments =
+                history.reviewKind?.substringAfter('|')?.let {
+                    kotlinx.serialization.json.Json
+                        .parseToJsonElement(it) as kotlinx.serialization.json.JsonObject
+                },
+            nativeWebSearch = request.nativeWebSearch && history.reviewKind == null,
+            tools =
+                if (history.reviewKind == null) {
+                    request.tools
+                } else {
+                    request.tools.filter {
+                        history.reviewToolAvailable && it.bindingRef?.let { binding ->
+                            val key = ChatHistoryBuilder.REVIEW_PREFIX + binding.owner + "." + it.name.value
+                            key == history.reviewKind.substringBefore('|')
+                        } == true
+                    }
+                },
         )
 
     private suspend fun persistedHistory(
@@ -442,22 +464,11 @@ internal class ChatRequestAssembler(
             com.helix.app.agent.ContextHistory
                 .load(storage, sessionId)
         val checkpoint = snapshot.checkpoint
-        val rows =
-            snapshot.rows.map { row ->
-                ChatHistoryBuilder.PersistedRow(
-                    row.turnId,
-                    row.role,
-                    row.kind,
-                    snapshot.contents.getValue(row.id),
-                    row.id,
-                )
-            }
         val predecessorId = currentTurnId?.let { storage.turns.resolve(it).recoveryFromTurnId }
-        val historyRows =
-            RecoveryContextPolicy.modelHistoryRows(
-                ChatHistoryBuilder.rowsForTurn(rows, retryTurnId, currentTurnId.takeIf { continuation }),
-                predecessorId,
-            )
+        val turnRows = currentTurnId?.takeIf { continuation }?.let(storage.messages::byTurn).orEmpty()
+        val review = activeResponseReview(turnRows)
+        val filtered = snapshot.copy(rows = reviewHistoryRows(snapshot.rows, review?.id))
+        val historyRows = historyRows(filtered, retryTurnId, currentTurnId.takeIf { continuation }, predecessorId)
         val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows, directory)
         // USER rows that produce a message: non-blank content (the builder's own rule) — the
         // count must match the history's USER messages exactly, or the pairing would attach an
@@ -481,15 +492,41 @@ internal class ChatRequestAssembler(
                 target.second ?: config.model,
                 userImages,
                 historyRows,
-                imageVerifier::imageReferencesFor,
+                responseReview = review != null,
+                imagesFor = imageVerifier::imageReferencesFor,
             )
         val selected = selectHistoryMessages(system, sessionId, predecessorId, checkpoint, restored)
         return History(
             messages = selected,
+            reviewKind = review?.kind,
+            reviewToolAvailable =
+                review != null && reviewSaveAvailable(storage, review, turnRows),
             messageIds = userRows.mapNotNull { it.messageId }.toSet(),
             messageRefs = toMessageRefs(historyRows),
             checkpoint = checkpoint?.coveredThrough,
-            snapshot = canonicalSnapshot(snapshot, currentTurnId, predecessorId, directory),
+            snapshot = canonicalSnapshot(filtered, currentTurnId, predecessorId, directory),
+        )
+    }
+
+    private fun historyRows(
+        snapshot: com.helix.app.agent.ContextHistory.Snapshot,
+        retryTurnId: String?,
+        continuationTurnId: String?,
+        predecessorId: String?,
+    ): List<ChatHistoryBuilder.PersistedRow> {
+        val rows =
+            snapshot.rows.map { row ->
+                ChatHistoryBuilder.PersistedRow(
+                    row.turnId,
+                    row.role,
+                    row.kind,
+                    snapshot.contents.getValue(row.id),
+                    row.id,
+                )
+            }
+        return RecoveryContextPolicy.modelHistoryRows(
+            ChatHistoryBuilder.rowsForTurn(rows, retryTurnId, continuationTurnId),
+            predecessorId,
         )
     }
 
@@ -537,15 +574,7 @@ internal class ChatRequestAssembler(
             RecoverySummaryBuilder.unresolvedEffectWarning(storage, sessionId, predecessorId)?.let {
                 ModelMessage(ModelRole.SYSTEM, it)
             }
-        val history =
-            if (checkpoint == null) {
-                // Control notices may follow tool results in older persisted rounds. Keep the
-                // provider history ending on the actual result, never a SYSTEM notice.
-                restored.filter { it.role == ModelRole.SYSTEM } + restored.filter { it.role != ModelRole.SYSTEM }
-            } else {
-                restored.filter { it.role == ModelRole.SYSTEM } + ContextCompaction.summaryMessage(checkpoint) +
-                    restored.filter { it.role != ModelRole.SYSTEM }
-            }
+        val history = orderedChatHistory(restored, checkpoint?.let(ContextCompaction::summaryMessage))
         return system.modelMessages() + listOfNotNull(recovery, unresolved) + history
     }
 
@@ -585,3 +614,15 @@ internal class ChatRequestAssembler(
             "session has no provider"
         }
 }
+
+internal fun orderedChatHistory(
+    messages: List<ModelMessage>,
+    summary: ModelMessage? = null,
+): List<ModelMessage> =
+    messages.filter { it.leadingSystem } + listOfNotNull(summary) + messages.filterNot { it.leadingSystem }
+
+internal fun reviewHistoryRows(
+    rows: List<com.helix.core.storage.entity.MessageEntity>,
+    activeMarkerId: String?,
+): List<com.helix.core.storage.entity.MessageEntity> =
+    rows.filterNot { it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX) && it.id != activeMarkerId }

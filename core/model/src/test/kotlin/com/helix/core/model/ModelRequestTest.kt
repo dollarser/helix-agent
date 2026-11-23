@@ -124,6 +124,12 @@ class ModelRequestTest {
                     ),
             )
         }
+        val review = ModelMessage(ModelRole.SYSTEM, "review", responseReviewControl = true)
+        assertThrows<IllegalArgumentException>("review requires a delivered answer") {
+            ModelRequest("m", listOf(user, review))
+        }
+        val answer = ModelMessage(ModelRole.ASSISTANT, "answer")
+        assertEquals(review, ModelRequest("m", listOf(user, answer, review)).messages.last())
         // Tool-final is legal (the next model call after a tool result).
         val toolFinal =
             ModelRequest(

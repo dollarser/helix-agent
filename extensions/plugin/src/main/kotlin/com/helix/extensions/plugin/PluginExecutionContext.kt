@@ -115,3 +115,33 @@ fun PluginRegistry.imageScopes(sessionId: String): List<UserScope> =
     selectedRuntimes(sessionId).mapNotNull {
         it.imageScope(sessionId)
     }
+
+/** Native contribution evaluated only at a normal final answer with its exact exposed binding. */
+interface PluginResponseReview {
+    val reviewTool: String
+
+    fun reviewInstructions(
+        sessionId: String,
+        calls: List<PluginReviewCall>,
+    ): PluginReviewOffer?
+}
+
+data class PluginReviewOffer(
+    val instructions: String,
+    val requiredArguments: kotlinx.serialization.json.JsonObject,
+)
+
+data class PluginReviewCall(
+    val name: String,
+    val succeeded: Boolean,
+    val arguments: String,
+    val result: () -> String?,
+)
+
+fun PluginRegistry.responseReviews(sessionId: String): List<Pair<String, PluginResponseReview>> =
+    selectedRuntimes(sessionId).mapNotNull { plugin ->
+        (plugin as? PluginResponseReview)?.takeIf { plugin.configurationError() == null }?.let {
+            com.helix.tools.framework
+                .bindingOwner("plugin", plugin.manifest.name) to it
+        }
+    }

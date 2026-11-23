@@ -7,6 +7,7 @@ import com.helix.core.agent.HeadlessLoopFixture
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ModelEvent
 import com.helix.core.workspace.FileScopePath
+import com.helix.extensions.mobileuse.MobileUsePlugin
 import com.helix.extensions.mobileuse.automation.AutomationGlobalAction
 import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.helix.extensions.mobileuse.automation.AutomationToolPort
@@ -53,7 +54,7 @@ class PluginPromptWireTest {
             val catalog = Catalog()
             val tools = ToolRegistry()
             val plugins = PluginRegistry(tools, catalog)
-            val mobile = MobileFixture()
+            val mobile = MobileFixture(temporary.root)
             plugins.register(mobile)
             val root = temporary.root.toPath()
             val skills =
@@ -102,11 +103,25 @@ class PluginPromptWireTest {
                 assertFalse(system.contains("# Android UI task"))
                 assertEquals(state, enabled, wire["tools"]?.jsonArray?.isNotEmpty() == true)
                 assertFalse(encoded.contains("Observation chooses ready Root"))
+                assertWorkflowExposure(state, enabled, system, names)
                 assertSkillEligibility(skills, skillKey, enabled)
                 if (enabled) assertMobileCallContract(wire, system)
                 assertTrue(loop.dispatched.isEmpty())
             }
         }
+
+    private fun assertWorkflowExposure(
+        state: String,
+        enabled: Boolean,
+        system: String,
+        names: Set<String>,
+    ) {
+        for (name in listOf("ui_workflow_lookup", "ui_workflow_save")) {
+            assertEquals(state, enabled, name in system)
+            assertEquals(state, enabled, name in names)
+        }
+        assertFalse(system.contains("memory_write"))
+    }
 
     private fun systemContent(wire: JsonObject): String {
         val message =
@@ -127,8 +142,13 @@ class PluginPromptWireTest {
         if (enabled) {
             val document = skills.read(key, "s", "t")
             assertTrue(document.body.contains("Leave backend selection automatic"))
+            assertTrue(document.body.contains("ui_workflow_lookup"))
+            assertTrue(document.body.contains("ui_workflow_save"))
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
             assertTrue(details.contains("Use ui_device and current tool results"))
+            val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
+            assertTrue(workflow.contains("candidates"))
+            assertTrue(workflow.contains("expectedRevision"))
             assertFalse(details.contains("host prefers ready Root"))
             assertTrue(skills.listForModel("s", "t").single().enabled)
         } else {
@@ -208,7 +228,9 @@ class PluginPromptWireTest {
         }
     }
 
-    private class MobileFixture : HelixPlugin {
+    private class MobileFixture(
+        private val directory: java.io.File,
+    ) : HelixPlugin {
         private val assets =
             generateSequence(Path.of("").toAbsolutePath()) { it.parent }
                 .map { it.resolve("extensions/mobile-use/src/main/assets/plugins/mobile-use") }
@@ -220,11 +242,15 @@ class PluginPromptWireTest {
                 SkillLoader().loadBuiltIn(
                     Files.readString(assets.resolve("skills/android-ui-task/SKILL.md")),
                     "android-ui-task",
-                    listOf("android-ui-reference.md", "vision-and-gestures.md", "completion-and-display.md")
-                        .associate { name ->
-                            "references/$name" to
-                                Files.readString(assets.resolve("skills/android-ui-task/references/$name"))
-                        },
+                    listOf(
+                        "android-ui-reference.md",
+                        "vision-and-gestures.md",
+                        "completion-and-display.md",
+                        "workflow-memory.md",
+                    ).associate { name ->
+                        "references/$name" to
+                            Files.readString(assets.resolve("skills/android-ui-task/references/$name"))
+                    },
                 ),
             )
         var failure: String? = null
@@ -239,9 +265,11 @@ class PluginPromptWireTest {
 
                 override fun globalAction(action: AutomationGlobalAction) = error("No device execution")
             }
-        private val automation =
-            AutomationTools(port, ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!))
+        private val origin = ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!)
+        private val automation = AutomationTools(port, origin)
 
-        override fun tools() = automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) }
+        override fun tools() =
+            automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) } +
+                MobileUsePlugin.workflowBindings(origin, directory, { null }, { "No device execution" })
     }
 }

@@ -43,6 +43,7 @@ internal class ToolVisualFeedback(
         model: String,
         messages: List<ModelMessage>,
         rows: List<ChatHistoryBuilder.PersistedRow>,
+        responseReview: Boolean = false,
         imagesFor: suspend (String) -> List<ImageReference>,
     ): List<ModelMessage> {
         val toolRows = rows.filter { it.role == ModelRole.TOOL.name && it.kind == ChatHistoryBuilder.KIND_TOOL_RESULT }
@@ -55,11 +56,16 @@ internal class ToolVisualFeedback(
                     .orEmpty()
                     .filter { it.purpose == AttachmentPurpose.TOOL_OBSERVATION }
             }
+        if (responseReview || bound.all { it.isEmpty() }) {
+            val observed = toolIndices.filterIndexed { index, _ -> bound[index].isNotEmpty() }.toSet()
+            return messages.mapIndexed { index, message ->
+                if (index in observed) note(message, ToolImageOmission.RESPONSE_REVIEW) else message
+            }
+        }
         var remaining =
             ToolImageWindow.remaining(
                 messages.flatMap { it.images }.map { artifactFor(it.ref.value).size },
             )
-        if (bound.all { it.isEmpty() }) return messages
         val selected =
             ToolImageWindow.select(
                 turnId,

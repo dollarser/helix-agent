@@ -5,7 +5,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.helix.core.model.Clock
 import com.helix.core.policy.AutomationSessionScope
 import com.helix.extensions.mobileuse.R
+import com.helix.extensions.mobileuse.tools.toToolOutcome
+import com.helix.tools.framework.ToolExecutorResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -332,7 +335,13 @@ class AutomationNodeActionExecutorTest {
         node = ActionFakeNode(editable = true, canImeEnter = false)
         token = issue(node, emptyList(), generation = 6)
         assertEquals(
-            AutomationActionStatus.ACTION_NOT_SUPPORTED,
+            AutomationActionStatus.IME_ENTER_UNAVAILABLE,
+            executor
+                .execute(node, session, 6, AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token))
+                .status,
+        )
+        assertEquals(
+            AutomationActionStatus.IME_ENTER_UNAVAILABLE,
             executor
                 .execute(
                     node,
@@ -343,6 +352,56 @@ class AutomationNodeActionExecutorTest {
         )
         assertTrue(node.performedActions.isEmpty())
         assertEquals(0, node.imeEnterCount)
+    }
+
+    @Test
+    fun failedImeAfterTextDispatchRetiresToken() {
+        val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false)
+        val token = issue(node, emptyList(), generation = 6)
+        val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
+        val result = executor.execute(node, session, 6, request)
+        assertEquals(AutomationActionStatus.TEXT_SET_IME_REJECTED, result.status)
+        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
+        assertFalse(receipt.sideEffectFree)
+        assertFalse(receipt.requiresReview)
+        assertTrue(receipt.detail.contains("acknowledged text insertion"))
+        assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), node.performedActions)
+        assertEquals(1, node.imeEnterCount)
+        assertEquals(NodeTokenLookupStatus.RETIRED, registry.lookup(token).status)
+    }
+
+    @Test
+    fun rejectedStandaloneImeReturnsAnObservableFailureWithoutInsertingText() {
+        val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false)
+        val token = issue(node, emptyList(), generation = 6)
+        val result =
+            executor.execute(
+                node,
+                session,
+                6,
+                AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token),
+            )
+        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
+        assertEquals(AutomationActionStatus.IME_ENTER_REJECTED, result.status)
+        assertFalse(receipt.requiresReview)
+        assertFalse(receipt.sideEffectFree)
+        assertTrue(receipt.detail.contains("did not insert text"))
+        assertTrue(node.performedActions.isEmpty())
+        assertEquals(1, node.imeEnterCount)
+    }
+
+    @Test
+    fun lostImeAcknowledgementPreservesAcknowledgedTextAndParksTheCall() {
+        val node = ActionFakeNode(editable = true, canImeEnter = true, throwAfterIme = true)
+        val token = issue(node, emptyList(), generation = 6)
+        val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
+        val result = executor.execute(node, session, 6, request)
+        assertEquals(AutomationActionStatus.TEXT_SET_IME_UNKNOWN, result.status)
+        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
+        assertTrue(receipt.requiresReview)
+        assertFalse(receipt.sideEffectFree)
+        assertTrue(receipt.detail.contains("acknowledged text insertion"))
+        assertEquals(NodeTokenLookupStatus.RETIRED, registry.lookup(token).status)
     }
 
     @Test
@@ -872,6 +931,8 @@ private class ActionFakeNode(
     override val accessibilityDataSensitive: Boolean = false,
     private val children: List<ActionFakeNode> = emptyList(),
     private val performResult: Boolean = true,
+    private val imeResult: Boolean = performResult,
+    private val throwAfterIme: Boolean = false,
     private val throwAfterAction: Boolean = false,
     override val range: AutomationNodeRange? = null,
     override val canSetProgress: Boolean = false,
@@ -908,8 +969,8 @@ private class ActionFakeNode(
 
     override fun imeEnter(): Boolean {
         imeEnterCount += 1
-        check(!throwAfterAction) { "lost IME acknowledgement after platform entry" }
-        return performResult
+        check(!throwAfterAction && !throwAfterIme) { "lost IME acknowledgement after platform entry" }
+        return imeResult
     }
 
     override fun setProgress(value: Float): Boolean {

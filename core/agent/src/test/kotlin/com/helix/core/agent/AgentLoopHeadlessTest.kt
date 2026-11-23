@@ -16,6 +16,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentLoopHeadlessTest {
+    @Test fun reviewArgumentsConstrainOnlyTheOfferedCreate() {
+        val fixed = """{"expectedRevision":"new","packageName":"com.example","goal":"open-note"}"""
+        val scope =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(fixed) as kotlinx.serialization.json.JsonObject
+        assertTrue(matchesReviewArguments(fixed, scope))
+        for (key in listOf("new", "com.example", "open-note")) {
+            assertFalse(matchesReviewArguments(fixed.replace(key, "other"), scope))
+        }
+        assertFalse(matchesReviewArguments("{}", scope))
+        assertFalse(matchesReviewArguments("not-json", scope))
+    }
+
     @Test fun terminalAnswerRetainsModelTextWithoutAddingWrappersOrExtractingASubstring() =
         runBlocking {
             for (answer in listOf("False", "7.25 L", "**Result:**\n\nA normal explanation remains intact.")) {
@@ -27,6 +40,98 @@ class AgentLoopHeadlessTest {
                 assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)), result)
                 assertEquals(answer, fixture.journal.currentStream().text)
                 assertEquals(AgentLoopEvent.TextChanged("turn", answer), fixture.events.last())
+            }
+        }
+
+    @Test fun finalReviewOpensOnlyOnceAndRejectsExtraCallsBeforeDispatch() =
+        runBlocking {
+            for (mode in listOf("decline", "invalid", "transport")) {
+                val fixture =
+                    HeadlessLoopFixture { index ->
+                        when (index) {
+                            0 -> {
+                                calls(false)
+                            }
+
+                            1 -> {
+                                listOf(ModelEvent.TextDelta("original answer"), ModelEvent.Completed("stop"))
+                            }
+
+                            2 -> {
+                                if (mode == "transport") {
+                                    listOf(ModelEvent.Error(com.helix.core.model.ModelErrorCode.TRANSPORT, false))
+                                } else if (mode == "invalid") {
+                                    calls(
+                                        false,
+                                    )
+                                } else {
+                                    listOf(ModelEvent.TextDelta("no reusable route"), ModelEvent.Completed("stop"))
+                                }
+                            }
+
+                            else -> {
+                                error("Unexpected model request")
+                            }
+                        }
+                    }
+                var retained: String? = null
+                val boundary =
+                    object : AgentInputBoundary {
+                        override suspend fun openResponseReview(
+                            exposed: List<com.helix.core.model.ModelToolSchema>,
+                        ): Boolean {
+                            check(retained == null)
+                            retained = fixture.journal.currentStream().text
+                            fixture.journal.runtime.closeSummary("review")
+                            fixture.responseReview = true
+                            return true
+                        }
+
+                        override suspend fun appendBeforeRequest(
+                            sessionId: String,
+                            turnId: String,
+                        ) = false
+
+                        override suspend fun requestStarting(
+                            sessionId: String,
+                            turnId: String,
+                            modelCallId: String,
+                            messageIds: Set<String>,
+                        ) = Unit
+
+                        override suspend fun finishResponse(
+                            sessionId: String,
+                            turnId: String,
+                        ): ResponseInputBoundary {
+                            fixture.journal.runtime.terminalize(TurnState.COMPLETED)
+                            return ResponseInputBoundary.TERMINAL
+                        }
+                    }
+                val result =
+                    fixture.loop().runToolLoop(
+                        "s",
+                        fixture.journal,
+                        "p",
+                        null,
+                        fixture.control,
+                        inputDelivery = boundary,
+                    )
+                assertEquals("original answer", retained)
+                assertEquals(3, fixture.requests.size)
+                assertEquals(1, fixture.dispatched.size)
+                val terminal =
+                    if (mode == "transport") {
+                        ModelStreamTerminal(TurnState.COMPLETED, null, "TRANSPORT")
+                    } else if (mode == "invalid") {
+                        ModelStreamTerminal(
+                            TurnState.COMPLETED,
+                            null,
+                            "RESPONSE_REVIEW_TOOL_INVALID",
+                        )
+                    } else {
+                        ModelStreamTerminal(TurnState.COMPLETED, null)
+                    }
+                assertEquals(TurnLoopResult.Terminal(terminal), result)
             }
         }
 

@@ -5,12 +5,14 @@ import android.util.Base64
 import com.helix.app.AppContainer
 import com.helix.app.account.BuiltInAccountWire
 import com.helix.app.provider.BuiltInModel
+import com.helix.core.model.ToolImageOmission
 import com.helix.provider.api.wire.WireClient
 import com.helix.provider.api.wire.WireRequest
 import com.helix.provider.api.wire.WireResponse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,6 +26,7 @@ internal class OwnedVisualRequestProbe(
     private val c: AppContainer,
     private val session: String,
     private val nonce: String,
+    private val onAcceptedRequest: (String, String, JsonObject) -> Unit = { _, _, _ -> },
 ) {
     private val factory =
         c.providerService.javaClass
@@ -59,7 +62,10 @@ internal class OwnedVisualRequestProbe(
                 var status: Int? = null
                 try {
                     // Pass the exact same WireRequest/body to the real delegate; no scripted responses.
-                    return delegate.open(request).also { status = it.status }
+                    return delegate.open(request).also {
+                        status = it.status
+                        if (it.status in 200..299) onAcceptedRequest(turn.id, modelCall.id, body)
+                    }
                 } finally {
                     rows +=
                         buildJsonObject {
@@ -67,6 +73,7 @@ internal class OwnedVisualRequestProbe(
                             put("modelCallId", modelCall.id)
                             put("ownedPromptPresent", true)
                             put("encodedDecodableImages", images)
+                            put("toolImageOmissions", ownedToolImageOmissions(messages, turn.id))
                             put("responseStatus", status)
                             put("originalRequestDelegated", true)
                         }
@@ -96,6 +103,64 @@ internal class OwnedVisualRequestProbe(
     fun restore() {
         check(field.get(factory) === wire) { "Visual transport changed concurrently; do not overwrite it" }
         field.set(factory, original)
+    }
+}
+
+/** Read only host-framed tool results; never count mentions in prompts, tool args or ordinary result text. */
+internal fun ownedToolImageOmissions(
+    messages: JsonArray,
+    turn: String,
+): JsonArray {
+    val imageCalls = mutableSetOf<String>()
+    val rows = mutableListOf<JsonObject>()
+    for (item in messages) {
+        val message = item.jsonObject
+        when (message["role"]?.jsonPrimitive?.content) {
+            "assistant" -> {
+                imageCalls.addAll(imageCallIds(message))
+            }
+
+            "tool" -> {
+                val wire = message["tool_call_id"]?.jsonPrimitive?.content
+                if (wire != null && wire in imageCalls) boundOmission(message, turn, wire)?.let(rows::add)
+            }
+        }
+    }
+    return JsonArray(rows)
+}
+
+private fun imageCallIds(message: JsonObject): List<String> =
+    (message["tool_calls"] as? JsonArray)
+        .orEmpty()
+        .map { it.jsonObject }
+        .filter { call ->
+            (call["function"] as? JsonObject)?.get("name")?.jsonPrimitive?.content in
+                setOf("ui_screenshot", "view_image")
+        }.mapNotNull { it["id"]?.jsonPrimitive?.content }
+
+private fun boundOmission(
+    message: JsonObject,
+    turn: String,
+    wire: String,
+): JsonObject? {
+    val content = (message["content"] as? JsonPrimitive)?.content.orEmpty()
+    val omission = ToolImageOmission.entries.singleOrNull { content.endsWith(it.notice) } ?: return null
+    val facts = content.removeSuffix(omission.notice).substringAfterLast("\nDelivery facts: ", "")
+    val ref =
+        runCatching {
+            Json
+                .parseToJsonElement(facts)
+                .jsonObject["callRef"]
+                ?.jsonPrimitive
+                ?.content
+        }.getOrNull()
+    return ref?.takeIf { it.startsWith("$turn/") && it.length > turn.length + 1 }?.let { callRef ->
+        buildJsonObject {
+            put("callRef", callRef)
+            put("wireCallId", wire)
+            put("reason", omission.name)
+            put("encodedImagesInToolResult", 0)
+        }
     }
 }
 

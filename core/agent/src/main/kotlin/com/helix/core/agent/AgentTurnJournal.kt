@@ -56,6 +56,9 @@ interface AgentTurnJournal {
 
 /** A single semantic input boundary; the host linearizes it with the terminal transaction. */
 interface AgentInputBoundary {
+    /** Optional native follow-up after a successful answer. The host must retain the answer before continuing. */
+    suspend fun openResponseReview(exposed: List<com.helix.core.model.ModelToolSchema>): Boolean = false
+
     suspend fun appendBeforeRequest(
         sessionId: String,
         turnId: String,

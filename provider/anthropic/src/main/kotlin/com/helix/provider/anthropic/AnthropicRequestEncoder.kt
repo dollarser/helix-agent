@@ -161,6 +161,12 @@ public class AnthropicRequestEncoder(
                         rawRuns += Run.tool(toolRun)
                         toolRun = ArrayList()
                     }
+                    if (message.responseReviewControl) {
+                        // The actual instruction is top-level system. Mark its position so the
+                        // delivered assistant answer is not treated as a response prefill.
+                        val continuation = "[Host continuation: apply the system review instruction.]"
+                        rawRuns += Run.single(ModelMessage(ModelRole.USER, continuation))
+                    }
                 }
 
                 ModelRole.TOOL -> {

@@ -284,6 +284,7 @@ data class BufferedModelToolCall(
 data class ModelStreamTerminal(
     val state: TurnState,
     val errorCode: String?,
+    val reviewFailure: String? = null,
 )
 
 /** Agent-loop exit: either a real terminal or a durable-review park request. */

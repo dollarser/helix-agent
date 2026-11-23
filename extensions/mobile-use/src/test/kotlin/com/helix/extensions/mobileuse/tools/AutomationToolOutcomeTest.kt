@@ -138,14 +138,25 @@ class AutomationToolOutcomeTest {
     }
 
     @Test fun knownRefusalsAndUncertainEffectsRetainTheirOriginalRecoveryTruth() {
-        val uncertain = setOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        val uncertain =
+            setOf(
+                AutomationActionStatus.ACTION_FAILED,
+                AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
+                AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
+            )
+        val dispatched =
+            uncertain +
+                setOf(
+                    AutomationActionStatus.IME_ENTER_REJECTED,
+                    AutomationActionStatus.TEXT_SET_IME_REJECTED,
+                )
         AutomationActionStatus.entries.filter { it != AutomationActionStatus.SUCCEEDED }.forEach { status ->
             val result = AutomationActionResult(status).toToolOutcome()
             assertTrue("$status", result is ToolExecutorResult.Failed)
             val failed = result as ToolExecutorResult.Failed
             assertTrue(failed.detail.startsWith(status.name))
-            assertEquals(status !in uncertain, failed.sideEffectFree)
-            assertEquals(status in uncertain, failed.requiresReview)
+            assertEquals(status.name, status !in dispatched, failed.sideEffectFree)
+            assertEquals(status.name, status in uncertain, failed.requiresReview)
         }
     }
 

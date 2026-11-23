@@ -113,6 +113,17 @@ class AnthropicRequestEncoderTest {
         text: String,
     ) = ModelMessage(ModelRole.TOOL, text, emptyList(), ToolCallId(id), ToolName(name))
 
+    @Test fun reviewKeepsOriginalAnswerAndDoesNotPrefillAnAssistantContinuation() {
+        val marker = ModelMessage(ModelRole.SYSTEM, "verify actual results", responseReviewControl = true)
+        val messages = listOf(user("task"), assistant("delivered answer"), marker)
+        val body = parsed(encoder.encode(ModelRequest("m", messages)))
+        val wire = arr(body, "messages").map { it.jsonObject }
+        assertEquals(listOf("user", "assistant", "user"), wire.map { str(it, "role") })
+        assertTrue(wire[1].toString().contains("delivered answer"))
+        assertTrue(wire.last().toString().contains("Host continuation"))
+        assertTrue(body.getValue("system").toString().contains(marker.text))
+    }
+
     private fun schema(
         name: String,
         schemaJson: String,

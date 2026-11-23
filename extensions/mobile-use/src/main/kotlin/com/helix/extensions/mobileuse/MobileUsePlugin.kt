@@ -1,13 +1,16 @@
 package com.helix.extensions.mobileuse
 
 import android.content.Context
+import com.helix.core.policy.AutomationSessionScope
 import com.helix.core.policy.UserScope
 import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.helix.extensions.mobileuse.automation.PermissionCenterAutomationToolPort
 import com.helix.extensions.mobileuse.tools.AutomationTools
+import com.helix.extensions.mobileuse.tools.workflowReviewInstructions
 import com.helix.extensions.plugin.HelixPlugin
 import com.helix.extensions.plugin.PluginManifest
 import com.helix.extensions.plugin.PluginManifestReader
+import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolBinding
 import com.helix.tools.framework.ToolOrigin
 
@@ -26,7 +29,16 @@ class MobileUsePlugin(
     private val callActive: (String, String) -> Boolean = { _, _ -> false },
     private val enabled: () -> Boolean = { true },
 ) : HelixPlugin,
-    com.helix.extensions.plugin.PluginApprovalPresentation {
+    com.helix.extensions.plugin.PluginApprovalPresentation,
+    com.helix.extensions.plugin.PluginResponseReview {
+    override val reviewTool = com.helix.extensions.mobileuse.tools.MobileUseWorkflowTools.SAVE
+
+    override fun reviewInstructions(
+        sessionId: String,
+        calls: List<com.helix.extensions.plugin.PluginReviewCall>,
+    ): com.helix.extensions.plugin.PluginReviewOffer? =
+        workflowReviewInstructions(permissionCenter.conversationGrant(sessionId)?.scope, calls)
+
     override val manifest: PluginManifest =
         context.assets.open(MANIFEST_ASSET).use { PluginManifestReader.parse(it.readBytes()) }
 
@@ -42,6 +54,7 @@ class MobileUsePlugin(
                     "references/android-ui-reference.md",
                     "references/vision-and-gestures.md",
                     "references/completion-and-display.md",
+                    "references/workflow-memory.md",
                 ).associateWith { path ->
                     context.assets
                         .open("plugins/mobile-use/skills/android-ui-task/$path")
@@ -64,6 +77,13 @@ class MobileUsePlugin(
             runtimeId = requireNotNull(manifest.helixRuntimeId) { "Mobile Use manifest has no Helix runtime binding" },
         )
     private val automation = AutomationTools(PermissionCenterAutomationToolPort(permissionCenter), origin)
+    private val workflowTools =
+        workflowBindings(
+            origin,
+            context.applicationContext.noBackupFilesDir,
+            { session -> permissionCenter.conversationGrant(session)?.scope },
+            { call -> if (enabled()) permissionCenter.admissionError(call) else "MOBILE_USE_DISABLED" },
+        )
     private val device =
         com.helix.extensions.mobileuse.tools.AutomationDeviceTools(
             com.helix.extensions.mobileuse.automation
@@ -134,6 +154,8 @@ class MobileUsePlugin(
     override val dataOrigin = com.helix.core.policy.DataOrigin.ACCESSIBILITY
     override val preferredTools =
         setOf(
+            "ui_workflow_lookup",
+            "ui_workflow_save",
             "ui_apps",
             "ui_launch",
             "ui_snapshot",
@@ -183,7 +205,7 @@ class MobileUsePlugin(
         } +
             device.descriptors().map { descriptor ->
                 ToolBinding(descriptor, present(descriptor.name.value, device.executor(descriptor.name.value)))
-            }
+            } + workflowTools
 
     private fun present(
         toolName: String,
@@ -235,6 +257,20 @@ class MobileUsePlugin(
         }
 
     companion object {
+        fun workflowBindings(
+            origin: ToolOrigin.PluginOrigin,
+            noBackupDirectory: java.io.File,
+            scope: (String) -> AutomationSessionScope?,
+            admissionError: (ExecutableToolCall) -> String?,
+        ): List<ToolBinding> =
+            com.helix.extensions.mobileuse.tools
+                .MobileUseWorkflowTools(
+                    origin,
+                    MobileUseWorkflowStore(java.io.File(noBackupDirectory, "mobile-use/workflows")),
+                    scope,
+                    admissionError,
+                ).bindings()
+
         const val PLUGIN_ID = "mobile-use"
         const val RUNTIME_ID = "mobile-use"
         const val MANIFEST_ASSET = "plugins/mobile-use/plugin.json"

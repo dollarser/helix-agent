@@ -53,7 +53,17 @@ class HeadlessLoopFixture(
     private val summaries = ContextSummaryFormat("Summarize.", "Preserve facts.")
     var tools = listOf(ModelToolSchema(ToolName("read"), "Read a fixture value", "{\"type\":\"object\"}"))
 
-    private fun context() = TurnContextRequest("fixture", journal.history.toList(), tools, 512, ReasoningEffort.OFF)
+    var responseReview = false
+
+    private fun context() =
+        TurnContextRequest(
+            "fixture",
+            journal.history.toList(),
+            tools,
+            512,
+            ReasoningEffort.OFF,
+            responseReview = responseReview,
+        )
 
     private val provider =
         object : ModelProvider {

@@ -70,6 +70,12 @@ interface TurnRoundStore {
         nextModelCallId: String,
     ): ToolResultsCommitReceipt
 
+    fun openResponseReview(
+        checkpoint: TurnTerminalCheckpoint,
+        notice: TurnMessageDraft,
+        nextModelCallId: String,
+    ): Boolean = false
+
     fun appendSteeringBeforeRequest(
         checkpoint: TurnTerminalCheckpoint,
         draft: TurnSteeringInput,

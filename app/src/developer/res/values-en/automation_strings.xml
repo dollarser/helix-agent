@@ -42,4 +42,12 @@
     <string name="automation_enable_accessibility">App discovery is available. Enable Helix Accessibility using the button below to unlock screen reading, taps and screenshots. Root and Shizuku are optional.</string>
     <string name="automation_grant_privileged">Enabled · privileged screen control</string>
     <string name="automation_privileged_guidance">Root/Shizuku support screen observation, gestures and exact-target clicks without Helix Accessibility. Full-screen capture requires whole-phone scope; app-only capture uses Accessibility on Android 14+. Semantic node tools still need Accessibility.</string>
+    <string name="mobile_use_workflows">Saved workflows</string>
+    <string name="mobile_use_workflows_empty">No saved workflows</string>
+    <string name="mobile_use_workflow_working">Working…</string>
+    <string name="mobile_use_workflow_changed">This workflow changed or was removed. Review the current list.</string>
+    <string name="mobile_use_workflow_list_failed">Couldn’t load saved workflows.</string>
+    <string name="mobile_use_workflow_delete_failed">Couldn’t confirm deletion. Reopen the list to check.</string>
+    <string name="mobile_use_workflow_step">%1$d. %2$s</string>
+    <string name="mobile_use_workflow_verify">Verify: %1$s</string>
 </resources>

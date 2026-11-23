@@ -151,9 +151,9 @@ internal object ContextCompaction {
                 put("sourceCallId", sourceCallId)
                 val current = plan.retainedRequest
                 val messages =
-                    current.messages.filter { it.role == ModelRole.SYSTEM } +
+                    current.messages.filter { it.leadingSystem } +
                         summaryMessage(ContextCheckpoint(plan.coveredThrough, summary)) +
-                        current.messages.filter { it.role != ModelRole.SYSTEM }
+                        current.messages.filterNot { it.leadingSystem }
                 put("estimatedInputTokens", current.copy(messages = messages).inputTokens())
             }.toString()
         storage.messages.append(id, sessionId, turnId, ModelRole.ASSISTANT.name, KIND, json)

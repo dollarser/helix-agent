@@ -162,6 +162,26 @@ class AutomationToolsTest {
         )
     }
 
+    @Test fun selectorSchemasRejectUnsupportedMatchModesInsteadOfSilentlyMatchingExactly() {
+        for (name in listOf(AutomationTools.FIND, AutomationTools.CLICK_MATCH, AutomationTools.WAIT)) {
+            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+            val selector =
+                if (name ==
+                    AutomationTools.WAIT
+                ) {
+                    args("condition" to "present", "text" to "Save")
+                } else {
+                    args("text" to "Save")
+                }
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, selector))
+            for (mode in listOf("exact", "contains", "regex")) {
+                val input = JsonObject(selector + ("match" to JsonPrimitive(mode)))
+                val result = ToolSchemaValidator.validate(schema, input)
+                assertEquals("$name/$mode", mode != "regex", result == ToolSchemaValidation.Valid)
+            }
+        }
+    }
+
     @Test fun pollingIsOptionalDocumentedAndStrictlyBounded() {
         for (name in listOf(AutomationTools.WAIT, AutomationTools.CLICK_MATCH)) {
             val descriptor = tools.descriptors().single { it.name.value == name }
@@ -952,12 +972,35 @@ class AutomationToolsTest {
     }
 
     @Test
+    fun imeCapabilityRefusalProjectsRecoveryWithoutAutomaticReplay() {
+        port.actionResult = AutomationActionResult(AutomationActionStatus.IME_ENTER_UNAVAILABLE)
+        val combined =
+            buildJsonObject {
+                put("token", JsonPrimitive(TOKEN))
+                put("text", JsonPrimitive("query"))
+                put("submit", JsonPrimitive(true))
+            }
+        val calls = listOf(AutomationTools.SET_TEXT to combined, AutomationTools.IME_ENTER to args("token" to TOKEN))
+        for ((name, input) in calls) {
+            val failed = execute(name, input) as ToolExecutorResult.Failed
+            assertTrue(failed.sideEffectFree)
+            assertFalse(failed.requiresReview)
+            val facts = listOf("canImeEnter=false", "dispatched neither", "editableValue", "without submit", "verify")
+            for (fact in facts) {
+                assertTrue(failed.detail.contains(fact))
+            }
+        }
+        assertEquals(2, port.nodeRequests.size)
+        assertEquals(0, port.snapshots)
+    }
+
+    @Test
     fun uncertainPlatformOutcomesNeverAdvertiseSafeTechnicalRetry() {
         for (status in listOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)) {
             port.actionResult = AutomationActionResult(status)
             for (name in listOf(AutomationTools.CLICK, AutomationTools.BACK, AutomationTools.HOME)) {
                 val result = execute(name, args("token" to TOKEN)) as ToolExecutorResult.Failed
-                assertEquals(status.name, result.detail)
+                assertTrue(result.detail.startsWith("${status.name} Read-only observation:"))
                 assertFalse(result.sideEffectFree)
                 assertTrue(result.requiresReview)
             }

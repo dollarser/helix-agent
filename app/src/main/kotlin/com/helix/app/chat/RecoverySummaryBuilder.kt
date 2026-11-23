@@ -1,8 +1,14 @@
 package com.helix.app.chat
 
+import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.UnresolvedEffectPolicy
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.ToolCallEntity
+import com.helix.tools.framework.bindingOwner
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Bounded model-visible facts for a successor Turn; never another persisted conversation row. */
 internal object RecoverySummaryBuilder {
@@ -11,11 +17,13 @@ internal object RecoverySummaryBuilder {
     private const val MAX_SUMMARY_CHARS = 512
 
     data class ToolFact(
+        val id: String,
         val name: String,
         val state: String,
         val resultStatus: String? = null,
         val resultSummary: String? = null,
         val reviewDecision: String? = null,
+        val workflowLookup: JsonObject? = null,
     )
 
     fun build(
@@ -32,11 +40,13 @@ internal object RecoverySummaryBuilder {
             storage.toolCalls.listByTurn(predecessorTurnId).takeLast(MAX_CALLS).map { call ->
                 val result = storage.toolResults.byToolCall(call.id)
                 ToolFact(
+                    id = call.id,
                     name = call.name,
                     state = call.state,
                     resultStatus = result?.status,
                     resultSummary = result?.summary,
                     reviewDecision = reviews[call.id]?.decision,
+                    workflowLookup = if (call.id in reviews) null else unresolvedWorkflowLookup(storage, call),
                 )
             }
         return format(predecessorTurnId, state, turn.errorCode, calls)
@@ -94,7 +104,7 @@ internal object RecoverySummaryBuilder {
                 } else {
                     appendLine("Tool facts (durable, in original order):")
                     calls.takeLast(MAX_CALLS).forEach { fact ->
-                        append("- ")
+                        append("- call=${fact.id} ")
                         append(fact.name)
                         append(" [")
                         append(fact.state)
@@ -111,6 +121,7 @@ internal object RecoverySummaryBuilder {
                             append(" review=")
                             append(review)
                         }
+                        fact.workflowLookup?.let { append(" workflow lookup key=$it") }
                         appendLine()
                     }
                 }
@@ -124,6 +135,46 @@ internal object RecoverySummaryBuilder {
             }
         return text.take(MAX_CHARS)
     }
+
+    private val workflowReviewPrefix =
+        ChatHistoryBuilder.REVIEW_PREFIX + bindingOwner("plugin", "mobile-use") + ".ui_workflow_save|"
+
+    private fun unresolvedWorkflowLookup(
+        storage: HelixStorage,
+        call: ToolCallEntity,
+    ): JsonObject? {
+        if (call.name != "ui_workflow_save" || call.state !in setOf("NEEDS_REVIEW", "INTERRUPTED")) return null
+        val rows = storage.messages.byTurn(call.turnId)
+        val model = storage.modelCalls.listByTurn(call.turnId).find { it.id == call.modelCallId }
+        val step = rows.singleOrNull { it.id == model?.toolMessageId }
+        val marker =
+            rows.singleOrNull {
+                step != null && it.sequence < step.sequence && it.role == "SYSTEM" &&
+                    it.kind.startsWith(workflowReviewPrefix)
+            }
+        return marker?.let { workflowLookup(it.kind, call.argsJson) }
+    }
+
+    private fun workflowLookup(
+        kind: String,
+        argsJson: String,
+    ): JsonObject? {
+        val required = parseObject(kind.removePrefix(workflowReviewPrefix)).orEmpty()
+        val args = parseObject(argsJson).orEmpty()
+        val pkg = required["packageName"]
+        return if (pkg is JsonPrimitive && pkg.isString && pkg == args["packageName"]) {
+            JsonObject(required.filter { (key, value) -> key in setOf("packageName", "goal") && value == args[key] })
+        } else {
+            null
+        }
+    }
+
+    private fun parseObject(text: String): JsonObject? =
+        try {
+            Json.parseToJsonElement(text) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        }
 
     private fun bounded(value: String): String = value.replace('\n', ' ').take(MAX_SUMMARY_CHARS)
 }

@@ -506,7 +506,10 @@ class AutomationDeviceToolsTest {
                 .points.size,
         )
         port.result = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        val observations = port.observations
         val failed = execute("ui_gesture", args) as ToolExecutorResult.Failed
+        assertEquals(observations + 1, port.observations)
+        assertTrue(failed.detail.endsWith("Effect unknown."))
         assertFalse(failed.sideEffectFree)
         assertTrue(failed.requiresReview)
     }

@@ -11,7 +11,11 @@ internal class TurnInputBoundaryAdapter(
     private val coordinator: TurnRoundCoordinator,
     private val delivery: TurnInputDelivery,
     private val idGenerator: () -> String,
+    private val review: (List<com.helix.core.model.ModelToolSchema>) -> com.helix.core.agent.TurnMessageDraft?,
 ) : AgentInputBoundary {
+    override suspend fun openResponseReview(exposed: List<com.helix.core.model.ModelToolSchema>): Boolean =
+        review(exposed)?.let { coordinator.openResponseReview(it, idGenerator()) } == true
+
     override suspend fun appendBeforeRequest(
         sessionId: String,
         turnId: String,

@@ -7,7 +7,11 @@ import com.helix.core.model.ToolVersion
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolOrigin
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,6 +79,15 @@ class MobileUseToolContractsTest {
         assertTrue(document.catalogEntry.contentHash != updated.catalogEntry.contentHash)
     }
 
+    @Test fun shippedSaveExampleIsAcceptedByTheCurrentWorkflowFormat() {
+        val root = java.io.File("src/main/assets/plugins/mobile-use/skills/android-ui-task/references")
+        val reference = root.resolve("workflow-memory.md").readText()
+        val example = reference.substringAfter("```json\n").substringBefore("\n```")
+        val args = Json.parseToJsonElement(example).jsonObject
+        assertTrue(args.getValue("expectedRevision").jsonPrimitive.content == "new")
+        MobileWorkflowFormat.validate(JsonObject(args - "expectedRevision"))
+    }
+
     @Test fun displayReleaseGuidanceDoesNotPromiseActivityDestructionOrConfirmedRetention() {
         val text =
             java.io
@@ -95,6 +108,11 @@ class MobileUseToolContractsTest {
         assertTrue(required.toByteArray().size < 2048)
         listOf(
             "Read android-ui-task",
+            "skill selector from the current request",
+            "ui_workflow_lookup",
+            "candidates",
+            "ui_workflow_save",
+            "expectedRevision",
             "ACTION_OUTCOME_UNKNOWN",
             "actual attached pixels",
             "originatingHelixPackage",
@@ -109,6 +127,7 @@ class MobileUseToolContractsTest {
             "ui_click_match",
             "pollMillis",
         ).forEach { assertTrue("Missing workflow detail: $it", reference.contains(it)) }
+        assertFalse(required.contains("snapshotHash"))
         assertFalse(required.contains("submit=true"))
         assertFalse(required.contains("pollMillis"))
     }

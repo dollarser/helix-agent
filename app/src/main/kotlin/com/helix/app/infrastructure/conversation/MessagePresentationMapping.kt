@@ -14,11 +14,25 @@ internal fun messagePresentationFact(row: MessageEntity): MessagePresentationFac
         row.sequence,
         row.role,
         when (row.kind) {
-            ChatHistoryBuilder.KIND_TEXT -> PresentationMessageKind.TEXT
-            ChatHistoryBuilder.KIND_TOOL_PROGRESS -> PresentationMessageKind.TOOL_PROGRESS
-            ChatHistoryBuilder.KIND_TOOL_CALLS -> PresentationMessageKind.TOOL_CALLS
-            UserQuestionService.KIND -> PresentationMessageKind.USER_QUESTION
-            else -> PresentationMessageKind.OTHER
+            ChatHistoryBuilder.KIND_TEXT -> {
+                PresentationMessageKind.TEXT
+            }
+
+            ChatHistoryBuilder.KIND_TOOL_PROGRESS, ChatHistoryBuilder.REVIEW_NOTE -> {
+                PresentationMessageKind.TOOL_PROGRESS
+            }
+
+            ChatHistoryBuilder.KIND_TOOL_CALLS -> {
+                PresentationMessageKind.TOOL_CALLS
+            }
+
+            UserQuestionService.KIND -> {
+                PresentationMessageKind.USER_QUESTION
+            }
+
+            else -> {
+                PresentationMessageKind.OTHER
+            }
         },
         row.supersededBy != null,
     )

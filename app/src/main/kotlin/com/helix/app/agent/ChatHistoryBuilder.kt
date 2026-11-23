@@ -47,6 +47,8 @@ import kotlinx.serialization.json.JsonPrimitive
 object ChatHistoryBuilder {
     /** Plain text message (user or assistant). */
     const val KIND_TEXT = "TEXT"
+    const val REVIEW_NOTE = "plugin_review_note"
+    const val REVIEW_PREFIX = "plugin_response_review."
 
     /** Display copy of text already carried by the same response's canonical tool step. */
     const val KIND_TOOL_PROGRESS = "TOOL_PROGRESS"
@@ -96,7 +98,7 @@ object ChatHistoryBuilder {
                     null
                 }
 
-                KIND_TOOL_PROGRESS -> {
+                KIND_TOOL_PROGRESS, REVIEW_NOTE -> {
                     require(!strict || row.role == ModelRole.ASSISTANT.name) { "tool progress must be assistant text" }
                     null
                 }
@@ -138,9 +140,19 @@ object ChatHistoryBuilder {
                 }
 
                 else -> {
-                    textMessage(row)
+                    reviewOrText(row, controlTurnId)
                 }
             }
+        }
+
+    private fun reviewOrText(
+        row: PersistedRow,
+        controlTurnId: String?,
+    ): ModelMessage? =
+        if (row.kind?.startsWith(REVIEW_PREFIX) == true && currentControlNotice(row, controlTurnId)) {
+            row.content?.let { ModelMessage(ModelRole.SYSTEM, it, responseReviewControl = true) }
+        } else {
+            textMessage(row)
         }
 
     private fun currentControlNotice(

@@ -186,6 +186,7 @@ internal class ConversationComposition(
             refreshScreen = { chatService.refreshScreen() },
             onTextChanged = { turn, text -> chatService.publishModelText(turn, text) },
             beforeModelStream = scheduledModelGuard::verify,
+            plugins = toolPipeline.plugins,
             inputDelivery =
                 object : TurnInputDelivery {
                     override suspend fun prepareSteering(

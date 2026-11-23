@@ -25,7 +25,12 @@ import com.helix.core.model.Clock
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.storage.HelixStorage
+import com.helix.extensions.plugin.responseReviews
 import com.helix.provider.api.ProviderDescriptor
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Android composition and Goal-time ownership only; the sole model/tool loop lives in Core. */
 @Suppress("LongParameterList") // Existing application dependencies are wired once into narrow Core ports.
@@ -41,6 +46,7 @@ internal class AgentLoopHost(
     strings: (Int, Array<out Any>) -> String,
     refreshScreen: () -> Unit,
     onTextChanged: (String, String) -> Unit,
+    private val plugins: com.helix.extensions.plugin.PluginRegistry? = null,
     private val inputDelivery: TurnInputDelivery? = null,
     private val beforeModelStream: (suspend (String, String, ProviderDescriptor, ModelRequest) -> Unit)? = null,
 ) : TurnLoopRunner {
@@ -140,7 +146,7 @@ internal class AgentLoopHost(
                     coordinator,
                     it,
                     idGenerator,
-                )
+                ) { exposed -> pluginReviewNotice(storage, plugins, sessionId, coordinator.id, exposed) }
             },
         )
     }
@@ -162,4 +168,64 @@ internal class AgentLoopHost(
             liveHandles.clearGoalTime(turnId, timer)
         }
     }
+}
+
+private fun pluginReviewNotice(
+    storage: HelixStorage,
+    plugins: com.helix.extensions.plugin.PluginRegistry?,
+    sessionId: String,
+    turnId: String,
+    exposed: List<com.helix.core.model.ModelToolSchema>,
+): com.helix.core.agent.TurnMessageDraft? {
+    val reviews = plugins?.responseReviews(sessionId).orEmpty()
+    return reviews.firstNotNullOfOrNull { (owner, review) ->
+        val schema = exposed.singleOrNull { it.name.value == review.reviewTool && it.bindingRef?.owner == owner }
+        if (schema == null) return@firstNotNullOfOrNull null
+        val ownedNames = exposed.filter { it.bindingRef?.owner == owner }.map { it.name.value }.toSet()
+        val manifests = mutableMapOf<String, Set<String>>()
+        val turnCalls =
+            storage.toolCalls.listByTurn(turnId).filter { call ->
+                val callId = call.modelCallId ?: return@filter false
+                call.name in ownedNames && call.name in
+                    manifests.getOrPut(callId) {
+                        val manifest = storage.modelCalls.resolve(callId).requestManifest
+                        exposedOwnerNames(manifest, owner)
+                    }
+            }
+        val facts =
+            turnCalls.map { call ->
+                val result = storage.toolResults.byToolCall(call.id)
+                com.helix.extensions.plugin.PluginReviewCall(
+                    call.name,
+                    call.state == "COMPLETED" && result?.status == "SUCCEEDED",
+                    call.argsJson,
+                ) {
+                    result?.let(storage.toolResults::readContent)
+                }
+            }
+        review.reviewInstructions(sessionId, facts)?.let { offer ->
+            com.helix.core.agent.TurnMessageDraft(
+                com.helix.core.model.ModelRole.SYSTEM,
+                ChatHistoryBuilder.REVIEW_PREFIX + owner + "." + schema.name.value + "|" + offer.requiredArguments,
+                offer.instructions,
+            )
+        }
+    }
+}
+
+/** CompactManifestCodec stores exposed name, canonical name, version, hash, owner, revision and incarnation. */
+private fun exposedOwnerNames(
+    manifest: String?,
+    owner: String,
+): Set<String> {
+    val bindings = manifest?.let { Json.parseToJsonElement(it).jsonObject["tools"] as? JsonArray } ?: return emptySet()
+    return bindings
+        .mapNotNull { item ->
+            val fields = item as? JsonArray ?: return@mapNotNull null
+            fields
+                .getOrNull(1)
+                ?.jsonPrimitive
+                ?.content
+                ?.takeIf { fields.getOrNull(4)?.jsonPrimitive?.content == owner }
+        }.toSet()
 }

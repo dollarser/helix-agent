@@ -89,6 +89,7 @@ internal fun MobileUseSettings(
                     }
                 }
             }
+            MobileUseWorkflowSettings(context)
             TextButton({ advanced = !advanced }, Modifier.testTag("mobile-use-advanced")) {
                 Text(stringResource(R.string.mobile_use_advanced_configuration))
             }

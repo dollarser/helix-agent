@@ -20,12 +20,14 @@ class RecoverySummaryBuilderTest {
                 calls =
                     listOf(
                         RecoverySummaryBuilder.ToolFact(
+                            id = "first",
                             name = "write",
                             state = "COMPLETED",
                             resultStatus = "SUCCEEDED",
                             resultSummary = "ok",
                         ),
                         RecoverySummaryBuilder.ToolFact(
+                            id = "second",
                             name = "remote.post",
                             state = "INTERRUPTED",
                             resultStatus = null,
@@ -37,8 +39,8 @@ class RecoverySummaryBuilderTest {
 
         assertTrue(text.startsWith("[RecoverySummary]"))
         assertTrue(text.contains("Previous Turn: old-turn"))
-        assertTrue(text.contains("write [COMPLETED] result=SUCCEEDED: ok"))
-        assertTrue(text.contains("remote.post [INTERRUPTED] review=ACKNOWLEDGED_UNKNOWN"))
+        assertTrue(text.contains("call=first write [COMPLETED] result=SUCCEEDED: ok"))
+        assertTrue(text.contains("call=second remote.post [INTERRUPTED] review=ACKNOWLEDGED_UNKNOWN"))
         assertTrue(text.contains("Do not blindly replay"))
         assertFalse(text.contains("arguments"))
         assertTrue(text.length <= 12_000)

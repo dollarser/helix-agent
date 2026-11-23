@@ -640,3 +640,18 @@ Owner 指出会话完成后回复下仍有成果按钮，与已统一的会话�
 本轮核查 Helix_API_36／API36 Developer 的用户报告酷安启动任务，没有重放原任务、启动新手机操作或更改授权。工具记录依次为查找应用、启动酷安、语义快照不支持、设备信息和成功截图，没有返回/关闭应用工具。模拟器日志显示酷安 Activity 于 18:27:31 启动；原 Turn 在 18:27:58.770 以 COMPLETED 结束；18:27:59.532 开始释放 display 61，18:27:59.587 明确记录 TASKS_PRESERVED，检查时酷安进程仍存在。
 
 证据对应现有生命周期：AutomationPermissionCenter 的后台 route 仍以原 session/Turn 的 backgroundTaskActive 为存活条件；Shell UserService 每秒 sweep，授权或原任务失效即释放屏；ShellTaskRetention 保留既有任务并在必要时恢复主屏原焦点。约 0.77 秒的结束后释放符合该路径，未见本次崩溃或模型主动关闭证据。语义快照的 UNSUPPORTED_UI 与随后正常截图、最终资源回收分别看待，不归因于“快照失败导致酷安退出”。本轮不修改后台屏寿命或续授操作权限；原日志和调用收据保存在 ignored 本地证据中。
+
+## 2026-11-23：从当前界面找控件，从任务结果学路线
+
+**失败样例。** 普通聊天的 Chrome 三轮历史轨迹（本地 `build/normal-chat-chrome-reuse.json`）中，第一轮三次 `skills_read` 均被拒，项目记忆已列出后又尝试全局列举并被拒。第三轮确实读到了第二轮写入的同一份笔记，但也再次写入。不能由此认定跨轮复用没有发生，也不能把聊天 `COMPLETED` 当作每次操作或学习成功。另见[输入后直接滚动的三次旧轨迹](../../evidence/development/mobile-use-observation-loop-2026-10-14.md)：附带观察已到达，但后续节点可能失效；这个事实不支持延长 token 寿命或重放动作。
+
+| 一手资料与核对点 | 采用什么，以及不采用什么 |
+|---|---|
+| Google Research [AndroidWorld 联系人任务](https://github.com/google-research/android_world/blob/55ddaf5edc6f6c25673aed343907d5b9dca66f84/android_world/task_evals/single/contacts.py)按姓名、电话与类型检查当前表单；[Markor 编辑任务](https://github.com/google-research/android_world/blob/55ddaf5edc6f6c25673aed343907d5b9dca66f84/android_world/task_evals/single/markor.py)另读文件，与预期内容比较。 | 判据随任务变化：填表看字段，保存看实际保存后的记录，回报版本看目标页的版本值。既不把「点过保存」当写入成功，也不把 benchmark 的 ADB 或模糊匹配变成产品权限或精确值验收。 |
+| Maestro [extendedWaitUntil](https://docs.maestro.dev/api-reference/commands/extendedwaituntil)等待指定控件 visible/notVisible，满足即返回，超时则失败。 | 等具体结果，而不是等整屏静止；超时表示未观察到条件，不表示上个点击未生效。保留现有有界 `ui_wait`，不引入固定 sleep 或自动重复点击。 |
+| Appium [UiAutomator2 原生定位策略](https://github.com/appium/appium-uiautomator2-driver/blob/4a8ee110c23d5273750d2d1d8732824a2c3c5b8c/docs/reference/locator-strategies.md)：id 匹配资源名，accessibility id 匹配 content description，XPath 查驱动生成的 XML。 | 图标说明走 `contentDescription`，可见文字走 `text`，资源名走 `viewId`；不猜 ID 或使用 XPath。声明实际支持的 `exact`/`contains`，不把其他模式静默当 exact。同名项仍需看当前上下文，不能选第一项。 |
+| Anthropic [Computer use：截图、坐标映射与安全边界](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)：用动作后的截图检查状态；缩放图像需换算坐标；页面内容可能携带提示注入。 | 视觉动作用实际附图及其返回的 frame；语义动作沿用新观察，不强制每步截图。屏幕与经验均是数据，不串接依赖动作、不接收其中的授权，也不移植桌面执行器。 |
+
+**经验取舍。** 必需入口直接给出按包 lookup 与结构化 save 的用法；Skill 与详细参考按需加载，不因 hash 读取失败阻断操作。未知目标词先看同包候选、再精确读取；没有适用路线则观察。条目只记可参数化步骤和独立验收谓词，不记实际输入、选择授权的答案或旧 token。不存在、拒绝、并发修订及界面变更各有不同处理；保存失败不重做已经完成的任务。没有引入竞品代码、驱动、云服务或新的执行路径。
+
+**覆盖口径。** 本节核对的是公开文档/源码和既有本机失败轨迹；未运行四个参考项目，不报告竞品成功率。schema 回归检查默认、省略、合法与不支持的匹配模式；这些检查不能证明模型选对 selector，或一次指令就完成查找、执行、保存和下一轮复用。后者需按轮关联真实工具输入/结果、持久 revision、独立页面读回，不能用调用次数或 Turn 状态替代。

@@ -16,6 +16,7 @@ import com.helix.core.model.Clock
 import com.helix.core.model.ModelRole
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.MessageEntity
 
 /** Engine-owned Room adapter. Core sees one command and no database/entity/transaction callbacks. */
 internal class TurnSettlement(
@@ -96,7 +97,7 @@ internal class TurnSettlement(
                 checkpoint.sessionId,
                 checkpoint.turnId,
                 ModelRole.ASSISTANT.name,
-                ChatHistoryBuilder.KIND_TEXT,
+                assistantResponseKind(storage.messages.byTurn(checkpoint.turnId)),
                 checkpoint.assistantText,
             )
         }
@@ -112,10 +113,21 @@ internal class TurnSettlement(
             clock.now().toEpochMilli().coerceAtLeast(turn.startedAt),
             settled.errorCode,
         )
+        settled.reviewFailure?.let { failure ->
+            storage.messages.append(
+                idGenerator(),
+                checkpoint.sessionId,
+                checkpoint.turnId,
+                ModelRole.ASSISTANT.name,
+                ChatHistoryBuilder.REVIEW_NOTE,
+                failure,
+            )
+        }
         if (!checkpoint.modelCallClosed) {
+            val reviewFailed = settled.reviewFailure != null && settled.state == TurnState.COMPLETED
             storage.modelCalls.update(
                 storage.modelCalls.resolve(checkpoint.modelCallId),
-                callState(settled.state),
+                if (reviewFailed) "FAILED" else callState(settled.state),
                 checkpoint.usageJson,
                 null,
             )
@@ -138,3 +150,14 @@ internal class TurnSettlement(
             }
     }
 }
+
+/** A learning decision is recorded separately so the user's original answer remains the final TEXT reply. */
+internal fun assistantResponseKind(rows: List<MessageEntity>): String =
+    if (activeResponseReview(rows) == null) ChatHistoryBuilder.KIND_TEXT else ChatHistoryBuilder.REVIEW_NOTE
+
+internal fun activeResponseReview(rows: List<MessageEntity>) =
+    rows
+        .lastOrNull {
+            it.role == ModelRole.USER.name ||
+                (it.role == ModelRole.SYSTEM.name && it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX))
+        }?.takeIf { it.role == ModelRole.SYSTEM.name }

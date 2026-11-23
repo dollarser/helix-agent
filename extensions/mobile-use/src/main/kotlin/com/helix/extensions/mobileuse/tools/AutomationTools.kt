@@ -157,7 +157,8 @@ class AutomationTools(
                                 ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
                             }
                         }
-                    if (shouldObserveAfter(name, call.args)) {
+                    val uncertain = result is ToolExecutorResult.Failed && result.requiresReview
+                    if (uncertain || shouldObserveAfter(name, call.args)) {
                         AutomationPostActionObservation(boundPort::snapshot, ::snapshotJson).attach(result, call)
                     } else {
                         result
@@ -654,7 +655,7 @@ class AutomationTools(
                 "viewId" to str(512),
                 "className" to str(512),
                 "clickable" to bool(),
-                "match" to str(8),
+                "match" to AutomationToolSchemas.textMatch,
                 "checkable" to bool(),
                 "checked" to bool(),
                 "maxResults" to integer(1, 50),
@@ -672,7 +673,7 @@ class AutomationTools(
                 "viewId" to str(512),
                 "className" to str(512),
                 "clickable" to bool(),
-                "match" to str(8),
+                "match" to AutomationToolSchemas.textMatch,
                 "checkable" to bool(),
                 "checked" to bool(),
                 "maxResults" to

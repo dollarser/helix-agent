@@ -8,12 +8,19 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.helix.app.R
 import com.helix.app.automation.MobileUseSettings
+import com.helix.app.automation.MobileUseWorkflowDialog
+import com.helix.app.automation.MobileUseWorkflowSettingsState
+import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
 import com.helix.extensions.mobileuse.config.MobileUseGrantStore
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -143,6 +150,38 @@ class AutomationSettingsAuthorizationDeviceTest {
         compose.onNodeWithTag("mobile-use-reload").performScrollTo().performClick()
         waitForScope()
         compose.onNodeWithTag("mobile-use-save-settings").assertIsEnabled()
+    }
+
+    @Test fun workflowDetailsDeleteOnlyTheReviewedRevision() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val workflow =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(
+                    """{"steps":[{"action":"tap","role":"list"}],"verify":{"predicate":"visible","role":"item"}}""",
+                ).jsonObject
+        val first = MobileUseWorkflowEntry("org.example", "open-list", "first", workflow)
+        val second = MobileUseWorkflowEntry("org.example", "open-list", "second", workflow)
+        val current =
+            java.util.concurrent.atomic
+                .AtomicReference<MobileUseWorkflowEntry?>(first)
+        val state =
+            MobileUseWorkflowSettingsState({ listOfNotNull(current.get()) }, { current.compareAndSet(it, null) })
+        kotlinx.coroutines.runBlocking { state.reload() }
+        compose.setContent { MaterialTheme { MobileUseWorkflowDialog(state) {} } }
+        compose.onNodeWithText(first.goal).performClick()
+        val step = context.getString(R.string.mobile_use_workflow_step, 1, "tap · list")
+        compose.onNodeWithText(step).assertIsDisplayed()
+        val delete = context.getString(R.string.files_delete)
+        current.set(second)
+        compose.onNodeWithText(delete).performClick()
+        val changed = context.getString(R.string.mobile_use_workflow_changed)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(changed).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(current.get() === second)
+        compose.onNodeWithText(second.goal).performClick()
+        compose.onNodeWithText(delete).performClick()
+        val empty = context.getString(R.string.mobile_use_workflows_empty)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(empty).fetchSemanticsNodes().isNotEmpty() }
+        assertNull(current.get())
     }
 
     private fun waitForScope() {

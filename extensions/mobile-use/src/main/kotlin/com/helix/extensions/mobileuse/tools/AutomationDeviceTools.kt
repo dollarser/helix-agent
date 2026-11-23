@@ -159,46 +159,79 @@ class AutomationDeviceTools(
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 AutomationTermination.beforeDispatch(call)?.let { return it }
                 return try {
-                    when (name) {
-                        DEVICE -> {
-                            ToolExecutorResult.Completed(deviceJson(port.forCall(call).observe()))
-                        }
+                    val result =
+                        when (name) {
+                            DEVICE -> {
+                                ToolExecutorResult.Completed(deviceJson(port.forCall(call).observe()))
+                            }
 
-                        APPS -> {
-                            apps(call)
-                        }
+                            APPS -> {
+                                apps(call)
+                            }
 
-                        LAUNCH -> {
-                            port.forCall(call).launch(text(call.args, "packageName"), call).toToolOutcome()
-                        }
+                            LAUNCH -> {
+                                port.forCall(call).launch(text(call.args, "packageName"), call).toToolOutcome()
+                            }
 
-                        SYSTEM -> {
-                            val requested = text(call.args, "action").uppercase(Locale.ROOT)
-                            val action = AutomationGlobalAction.valueOf(requested)
-                            actions.forCall(call).globalAction(action).toToolOutcome()
-                        }
+                            SYSTEM -> {
+                                val requested = text(call.args, "action").uppercase(Locale.ROOT)
+                                val action = AutomationGlobalAction.valueOf(requested)
+                                actions.forCall(call).globalAction(action).toToolOutcome()
+                            }
 
-                        GESTURE -> {
-                            port
-                                .forCall(
-                                    call,
-                                ).gesture(text(call.args, "frame"), gestureStrokes(call.args), call)
-                                .toToolOutcome(coordinateAction = true)
-                        }
+                            GESTURE -> {
+                                port
+                                    .forCall(
+                                        call,
+                                    ).gesture(text(call.args, "frame"), gestureStrokes(call.args), call)
+                                    .toToolOutcome(coordinateAction = true)
+                            }
 
-                        SCREENSHOT -> {
-                            screenshot(call)
-                        }
+                            SCREENSHOT -> {
+                                screenshot(call)
+                            }
 
-                        else -> {
-                            ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
+                            else -> {
+                                ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
+                            }
                         }
+                    if (result is ToolExecutorResult.Failed && result.requiresReview &&
+                        name in setOf(LAUNCH, SYSTEM, GESTURE)
+                    ) {
+                        inspectUnknownDeviceAction(result, call)
+                    } else {
+                        result
                     }
                 } catch (_: IllegalArgumentException) {
                     ToolExecutorResult.Failed("AUTOMATION_ARGUMENT_INVALID", sideEffectFree = name != SCREENSHOT)
                 }
             }
         }
+
+    private fun inspectUnknownDeviceAction(
+        failure: ToolExecutorResult.Failed,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult.Failed {
+        if (AutomationTermination.beforeDispatch(call) != null) return failure
+        val observed =
+            try {
+                port.forCall(call).observe()
+            } catch (_: RuntimeException) {
+                null
+            }
+        val target = observed?.frame?.target
+        val fact =
+            when {
+                target == null -> "Current target unavailable."
+                call.args["packageName"] == JsonPrimitive(target.packageName) -> "The requested package is visible."
+                else -> "An authorized display target is visible."
+            }
+        return if (AutomationTermination.beforeDispatch(call) == null) {
+            failure.copy(detail = "${failure.detail} $fact Effect unknown.")
+        } else {
+            failure
+        }
+    }
 
     private fun apps(call: ExecutableToolCall): ToolExecutorResult {
         val packageName = call.args["packageName"]?.jsonPrimitive?.content

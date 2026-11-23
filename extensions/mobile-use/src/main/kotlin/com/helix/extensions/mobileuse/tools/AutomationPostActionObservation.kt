@@ -31,13 +31,24 @@ internal class AutomationPostActionObservation(
         result: ToolExecutorResult,
         call: ExecutableToolCall,
     ): ToolExecutorResult {
-        if (result !is ToolExecutorResult.Completed ||
-            result.output.jsonObject["status"]
-                ?.jsonPrimitive
-                ?.content != "DISPATCHED"
-        ) {
-            return result
+        if (result is ToolExecutorResult.Failed && result.requiresReview) {
+            val read = observe(call)
+            val fact = read.observation?.let { observedFact(call, it) }.orEmpty()
+            return result.copy(detail = "${result.detail} Read-only observation: ${read.status}.$fact Effect unknown.")
         }
+        return if (result is ToolExecutorResult.Completed &&
+            result.output.jsonObject["status"] == JsonPrimitive("DISPATCHED")
+        ) {
+            attachDispatched(result, call)
+        } else {
+            result
+        }
+    }
+
+    private fun attachDispatched(
+        result: ToolExecutorResult.Completed,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult.Completed {
         val read = observe(call)
         val status = read.status
         val fields = result.output.jsonObject.toMutableMap()
@@ -54,15 +65,35 @@ internal class AutomationPostActionObservation(
                 )
             fields["actionHint"] =
                 JsonPrimitive(
-                    "Input dispatched; effect remains UNVERIFIED. Earlier tokens/frames are invalid. " +
-                        "Read the attached observation and use only its fresh tokens for the next action. " +
-                        "If truncated, use ui_snapshot/ui_find and check completeness " +
-                        "before absence/count/uniqueness claims. " +
-                        "Loading may continue; verify the effect. " +
-                        "Never blindly replay an uncertain action.",
+                    "Input dispatched; effect UNVERIFIED. Read the attached observation and use fresh tokens. " +
+                        "Loading may continue. Check completeness before absence/count claims. Never blindly replay. " +
+                        "If the requested outcome is verified and the reusable route is new or changed, " +
+                        "use ui_workflow_save when permitted. Do not save private values.",
                 )
         }
         return result.copy(output = JsonObject(fields))
+    }
+
+    private fun observedFact(
+        call: ExecutableToolCall,
+        observation: JsonObject,
+    ): String {
+        val nodes = observation["nodes"]?.jsonArray ?: return ""
+        val requestedText = call.args["text"]
+        return when {
+            call.toolName == AutomationTools.SET_TEXT && requestedText != null &&
+                nodes.any { it.jsonObject["editableValue"] == requestedText } -> {
+                " An observed editable field contains the requested value."
+            }
+
+            call.args["packageName"] != null && call.args["packageName"] == observation["packageName"] -> {
+                " The requested package is visible."
+            }
+
+            else -> {
+                ""
+            }
+        }
     }
 
     private fun observe(call: ExecutableToolCall): ObservationRead {

@@ -71,6 +71,27 @@ class ToolVisualFeedbackTest {
             )
         }
 
+    @Test fun responseReviewKeepsUserImagesAndToolEvidenceWithoutReloadingToolPixels() =
+        runBlocking {
+            val fixture = Fixture()
+            val userImage = ImageReference(ArtifactRef("user"), "image/png")
+            val user = ModelMessage(ModelRole.USER, "inspect", images = listOf(userImage))
+            val receipt = fixture.messages.single().copy(text = "verified action; source=image")
+            fixture.messages = listOf(user, receipt)
+            val projected = fixture.restore(responseReview = true)
+            assertEquals(user, projected.first())
+            assertEquals(receipt, projected.last().withoutVisualProjection())
+            assertEquals(com.helix.core.model.ToolImageOmission.RESPONSE_REVIEW, projected.last().imageOmission)
+            assertTrue(projected.last().images.isEmpty())
+            assertEquals(0, fixture.imageReads)
+            assertTrue(
+                fixture.consent.pending.value
+                    .isEmpty(),
+            )
+            fixture.relationPresent = false
+            assertEquals(fixture.messages, fixture.restore(responseReview = true))
+        }
+
     @Test fun rejectedDisclosurePreservesReceiptButExplicitlyOmitsPixels() =
         runBlocking {
             val fixture = Fixture()
@@ -409,6 +430,7 @@ class ToolVisualFeedbackTest {
         suspend fun restore(
             turn: String = "turn",
             config: ProviderConfig = config(),
+            responseReview: Boolean = false,
         ) = projector.restore(
             "s",
             turn,
@@ -416,6 +438,7 @@ class ToolVisualFeedbackTest {
             "vision",
             messages,
             rows,
+            responseReview,
         ) { id ->
             imageReads++
             listOf(ImageReference(ArtifactRef("image"), "image/png", ImageBinding("s", id, hash)))

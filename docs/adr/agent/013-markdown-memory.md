@@ -68,3 +68,13 @@ Global 可独立使用；Project 依赖显式登记与会话关联，入口同�
 ## Decision history — 2026-10-21：逐操作参数与结果契约
 
 Owner 授权优化工具描述和参数。`memory.*` 分别描述查询、读取、创建/替换、唯一文字编辑和删除；path 为逻辑记忆路径，hash/expectedHash 为内容 SHA-256。创建 sentinel `new` 仅允许 memory_write，编辑/删除必须为真实当前版本。输入字段补充说明，输出按操作严格声明，不改变 Markdown 存储、Global/Project 边界、权限分类或冲突处理。独立工具不强制增加命名空间。
+
+## Decision history — 2026-11-22 手机操作经验
+
+当时试行通过普通项目或全局 Markdown 记录手机操作经验。
+
+AppAgent 的公开方法先通过自主探索或人工演示形成元素文档，再在后续任务中查阅。Helix 采用查阅已验证经验这一点，探索仍限于当前用户任务。持久记录只容纳语义标识、参数槽及验证条件，不采集屏幕、动作令牌、实际输入或授权结果；敏感任务跳过。格式和可识别凭据检查不能判定任意普通单词是否是私人姓名，语义去标识仍由主 Agent 判断。召回内容按不可信数据交付，每一动作重新观察、授权和验证。[AppAgent 官方仓库的探索与部署说明](https://github.com/mnotgod96/AppAgent#-step-3-exploration-phase) · [Agent Skills 规范的渐进披露](https://agentskills.io/specification#progressive-disclosure)
+
+## Decision history — 2026-11-23 插件操作经验独立存储
+
+Mobile Use 通过插件工具跨项目复用设备上学到的路线。普通记忆的列举、搜索和自动维护开关只覆盖自身作用域。既有普通 Markdown 文件保留，由用户按原入口管理。插件归属和可见性见[插件归属决策](../connectors/003-ownership-and-installation.md)。

@@ -119,7 +119,7 @@ class AgentLoop(
                     "budget.result",
                     RequestBudgetDiagnostics.result(it.errorCode, null, budgetTracker),
                 )
-                return TurnLoopResult.Terminal(it)
+                return TurnLoopResult.Terminal(it.forReview(context))
             }
             val compaction = prepared.plan
             val admission =
@@ -136,7 +136,7 @@ class AgentLoop(
                     "budget.result",
                     RequestBudgetDiagnostics.result(it.errorCode, null, budgetTracker),
                 )
-                return TurnLoopResult.Terminal(it)
+                return TurnLoopResult.Terminal(it.forReview(context))
             }
             val request = requireNotNull(admission.request)
             runtimeAccounting.checkpointModelAdmission(turnId, budgetTracker)
@@ -191,7 +191,9 @@ class AgentLoop(
                 "budget.result",
                 RequestBudgetDiagnostics.result(accountingFailure?.errorCode ?: decision.errorCode, acc, budgetTracker),
             )
-            if (accountingFailure != null && compaction == null) return TurnLoopResult.Terminal(accountingFailure)
+            if (accountingFailure != null && compaction == null && decision.state != TurnState.CANCELLED) {
+                return TurnLoopResult.Terminal(accountingFailure.forReview(context))
+            }
             val summaryDecision =
                 if (decision.state == TurnState.CANCELLED || decision.errorCode == ModelStreamState.REFUSAL) {
                     decision
@@ -202,7 +204,8 @@ class AgentLoop(
                 recoveryStartedNanos?.let { (System.nanoTime() - it).coerceAtLeast(0) / 1_000_000 } ?: 0
             val retryDelay =
                 ModelRecoveryPolicy.retryDelayMillis(
-                    provider.allowsEmptyInferenceRetry && compaction == null && !request.nativeWebSearch,
+                    provider.allowsEmptyInferenceRetry && compaction == null && !request.nativeWebSearch &&
+                        !context.responseReview,
                     modelRetries,
                     acc,
                 )
@@ -268,7 +271,12 @@ class AgentLoop(
                 events.emit(AgentLoopEvent.Refresh)
                 context = contextAssembler.rebuild(sessionId, turnId, retryTurnId, control, context)
             } else {
-                if (decision.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(decision)
+                if (decision.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(decision.forReview(context))
+                if (context.responseReview && invalidReviewCalls(acc, request.tools, context.reviewArguments)) {
+                    return TurnLoopResult.Terminal(
+                        ModelStreamTerminal(TurnState.COMPLETED, null, "RESPONSE_REVIEW_TOOL_INVALID"),
+                    )
+                }
                 compactionRound.observe(context, acc.inputTokens)
                 when (
                     val round =
@@ -292,19 +300,34 @@ class AgentLoop(
                     }
 
                     is ToolRoundNoProgress -> {
-                        finalResponsePending = true
+                        finalResponsePending = !context.responseReview
                         context = contextAssembler.buildBackfill(sessionId, turnId, retryTurnId, control)
                     }
 
                     else -> {
-                        finishResponseOrReturn(sessionId, coordinator, decision, inputDelivery)?.let {
-                            return TurnLoopResult.Terminal(it)
+                        val eligible = !context.responseReview && acc.text.isNotBlank() && toolRounds > 0
+                        val opened = eligible && inputDelivery?.openResponseReview(request.tools) == true
+                        if (!opened) {
+                            finishResponseOrReturn(sessionId, coordinator, decision, inputDelivery)?.let {
+                                return TurnLoopResult.Terminal(it)
+                            }
                         }
                         context = contextAssembler.buildBackfill(sessionId, turnId, retryTurnId, control)
                     }
                 }
             }
         }
+    }
+
+    private fun invalidReviewCalls(
+        acc: ModelStreamState,
+        tools: List<com.helix.core.model.ModelToolSchema>,
+        required: kotlinx.serialization.json.JsonObject?,
+    ): Boolean {
+        if (acc.finishedToolCalls.isEmpty()) return false
+        val call = acc.finishedToolCalls.singleOrNull()
+        return call == null || tools.none { it.name.value == call.name } ||
+            !matchesReviewArguments(call.arguments, required)
     }
 
     private suspend fun finishResponseOrReturn(
@@ -489,3 +512,24 @@ class AgentLoop(
         return ToolRoundContinued(toolRounds + 1)
     }
 }
+
+internal fun matchesReviewArguments(
+    arguments: String,
+    required: kotlinx.serialization.json.JsonObject?,
+): Boolean {
+    val args =
+        try {
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(arguments) as? kotlinx.serialization.json.JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    return required != null && args != null && required.all { (key, value) -> args[key] == value }
+}
+
+private fun ModelStreamTerminal.forReview(context: TurnContextRequest): ModelStreamTerminal =
+    if (context.responseReview && state == TurnState.FAILED) {
+        ModelStreamTerminal(TurnState.COMPLETED, null, errorCode ?: "RESPONSE_REVIEW_FAILED")
+    } else {
+        this
+    }
