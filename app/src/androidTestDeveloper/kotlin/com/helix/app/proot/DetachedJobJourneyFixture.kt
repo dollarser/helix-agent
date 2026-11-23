@@ -37,9 +37,11 @@ internal class DetachedJobJourneyFixture(
         script: String,
         prepareArguments: (JsonObject) -> JsonObject = { it },
     ) {
-        ensureInstalledRuntime(app)
         check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
-        check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
+        if (ProotToolModule.verifyNow() !is ProotRuntimeAvailability.Verified) {
+            ensureInstalledRuntime(app)
+            check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
+        }
         storage.sessions.create(id, job.title, null, null, System.currentTimeMillis())
         permission(SessionPermissionMode.FULL_ACCESS)
         storage.turns.start(id, id, System.currentTimeMillis())
@@ -98,6 +100,10 @@ internal class DetachedJobJourneyFixture(
     }
 
     override fun close() {
+        if (storage.sessions.find(id) == null) {
+            output.deleteRecursively()
+            return
+        }
         try {
             if (storage.auditEvents.listByCorrelation(id).none { it.type == "proot.job_prepared" }) return
             val binding = ProotJobBindingStore(storage).resolveDetached(id, id)

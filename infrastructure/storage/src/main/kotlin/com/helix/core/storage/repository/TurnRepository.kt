@@ -57,6 +57,11 @@ class TurnRepository(
 
     fun listBySession(sessionId: String): List<TurnEntity> = dao.listBySession(sessionId)
 
+    fun countForDeletion(sessionId: String): Int {
+        check(admissionBlockers(sessionId).isEmpty()) { "SESSION_ACTIVE_STOP_REQUIRED" }
+        return dao.countBySession(sessionId)
+    }
+
     fun byIds(ids: Collection<String>): List<TurnEntity> = ids.distinct().chunked(500).flatMap(dao::byIds)
 
     fun backgroundMetadata(ids: Collection<String>): List<com.helix.core.storage.entity.BackgroundTurnMetadata> =

@@ -85,7 +85,13 @@ class DetachedJobToolsTest {
         assertEquals(1, descriptor.version.value)
         val script =
             requireNotNull(
-                ApprovalUiMapper.codeExecutionUi(descriptor, buildJsonObject { put("script", "printf hello") }),
+                ApprovalUiMapper.codeExecutionUi(
+                    descriptor,
+                    buildJsonObject {
+                        put("script", "printf hello")
+                        put("leaseSeconds", 1800)
+                    },
+                ),
             )
         val argv =
             requireNotNull(
@@ -94,10 +100,12 @@ class DetachedJobToolsTest {
                     buildJsonObject { put("argv", buildJsonArray { add(JsonPrimitive("pwd")) }) },
                 ),
             )
-        assertTrue(script.online)
-        assertTrue(argv.online)
+        assertEquals(com.helix.feature.conversation.R.string.approval_yes, script.networkRes)
+        assertEquals(com.helix.feature.conversation.R.string.approval_yes, argv.networkRes)
+        assertEquals(listOf("1800"), script.limitsArgs)
+        assertEquals(listOf("300"), argv.limitsArgs)
         assertEquals("printf hello", script.code)
-        assertEquals("pwd", argv.code)
+        assertEquals("""["pwd"]""", argv.code)
     }
 
     @Test fun leaseSchemaIsSeparateFromTheSubmitDeadlineAndControlOnlyAcceptsOriginalCallId() {

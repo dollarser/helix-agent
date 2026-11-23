@@ -1062,11 +1062,14 @@ class ChatService(
     }
 
     /** Fail closed before an irreversible privacy erase; active work must be stopped first. */
-    fun preparePermanentDeletion(sessionId: String) {
+    fun requireIdleForDeletion(sessionId: String) {
         synchronized(turnGate) {
             check(turnEngine.liveExecution.active(sessionId) == null) { "SESSION_ACTIVE_STOP_REQUIRED" }
-            revokeGoalIntent(sessionId)
         }
+    }
+
+    fun onSessionPermanentlyDeleted(sessionId: String) {
+        synchronized(turnGate) { revokeGoalIntent(sessionId) }
         if (openSessionId == sessionId) {
             openSessionId = null
             conversationLaunchStore.selectNewDraft()

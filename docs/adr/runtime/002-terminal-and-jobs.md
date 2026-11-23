@@ -224,3 +224,9 @@ HXA-240 API36 实测暴露 `/opt` guest 路径缺少 Android sphal namespace；�
 ## Decision history — 2026-11-12：同步 MediaCodec 生命周期修复
 
 固定 FFmpeg 9.0.2 载荷增加可复建、逐文件 SHA 绑定的窄补丁：不再为 global-header 先发 dummy EOS 后 flush encoder。Android 仅定义 decoder flush，真实编码包及原 extradata BSF 保留配置数据。同步模式仍执行同步 API，未通过改成 async 或弱化输出验证掩盖失败。原始源码树保持不变，补丁树独立校验，制品身份锁显式更新，LGPL/组件/ABI/25MB门槛不变。
+
+## Decision history — 2026-11-23：永久删除会话时终止独立后台 Job
+
+普通 Turn 结束后，独立 PRoot Job 继续使用原会话、Turn 和工具调用绑定。永久删除该会话时，宿主按原执行身份查找仍受管的 Job，通过原 Runtime 请求停止并核实退出，之后才擦除绑定。若仍在退出、无法确认身份或无法证明进程已退出，保留会话及原绑定供重试。删除期间新进入的 Turn 须重新检查。此过程不依赖 Goal、提醒或当前工作目录。归档不触发清理。
+
+[Hermes Agent 的会话关闭](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/run_agent.py#L4299-L4326)按会话筛选已登记进程；[Codex 的进程管理器](https://github.com/openai/codex/blob/ccf9be8cc458bd6b8336fe84d68d8893f2691a5e/codex-rs/core/src/unified_exec/process_manager.rs#L1797-L1813)终止所属命令。这两个关闭入口均无逐项确认物理退出的保证。Helix 的额外核验沿用自身 Runtime 契约，因为永久删除会擦除日后核对退出所需的绑定。

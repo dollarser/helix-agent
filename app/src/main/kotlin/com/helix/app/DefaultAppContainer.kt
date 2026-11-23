@@ -1201,6 +1201,7 @@ internal class DefaultAppContainer(
             a2a = a2aService,
             skills = skillRepository,
             chat = chatService,
+            stopSessionJobs = { ProotToolModule.stopSessionJobsForDeletion(context, storage, it, executionOwnership) },
             cleanProviderEvidence = { after ->
                 com.helix.app.provider.SubscriptionProviderModule
                     .cleanReplayEvidence(context, storage, after)

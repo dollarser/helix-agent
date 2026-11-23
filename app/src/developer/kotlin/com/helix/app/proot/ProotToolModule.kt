@@ -51,6 +51,14 @@ internal object ProotToolModule {
         uid: Int,
     ): Boolean = ScriptJobPeer.accepts(context, job, pid, uid)
 
+    /** Blocking, off-main-thread preflight after the caller has excluded active session Turns. */
+    fun stopSessionJobsForDeletion(
+        context: Context,
+        storage: HelixStorage,
+        sessionId: String,
+        ownership: com.helix.tools.framework.ExecutionOwnership,
+    ) = DetachedJobDeletion.stopSession(context, storage, sessionId, ownership)
+
     const val AVAILABLE: Boolean = true
 
     // The supervisor normalizes its Context to applicationContext in its constructor;

@@ -50,6 +50,24 @@ class PrivacyDeletionDeviceTest {
     }
 
     @Test
+    fun turnStartingAndFinishingDuringJobCleanupPreservesSessionUntilRetry() {
+        val storage = openStorage("privacy-race")
+        try {
+            val session = storage.sessions.create("owner", "A", null, null, 1L).id
+            val initial = storage.turns.countForDeletion(session)
+            val turn = storage.turns.start("new-turn", session, 2L)
+            assertThrows(IllegalStateException::class.java) { storage.deleteSessionPermanently(session, initial) }
+            storage.turns.updateState(turn, com.helix.core.model.TurnState.INTERRUPTED, 0, 3L, null)
+            assertThrows(IllegalStateException::class.java) { storage.deleteSessionPermanently(session, initial) }
+            assertTrue(storage.turns.find(turn.id) != null)
+            storage.deleteSessionPermanently(session, storage.turns.countForDeletion(session))
+            assertTrue(storage.sessions.find(session) == null)
+        } finally {
+            storage.close()
+        }
+    }
+
+    @Test
     fun missingSessionFailsWithoutDeletingAnyBody() {
         val storage = openStorage("privacy-missing")
         storage.sessions.create("session-kept", "kept", null, null, 1L)

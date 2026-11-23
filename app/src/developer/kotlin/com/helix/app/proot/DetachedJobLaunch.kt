@@ -189,7 +189,7 @@ internal class DetachedJobLaunch(
         }
 
     companion object {
-        private val NO_START_REFUSALS =
+        internal val NO_START_REFUSALS =
             setOf(
                 "JOURNAL_FULL",
                 "RUNTIME_NOT_READY",

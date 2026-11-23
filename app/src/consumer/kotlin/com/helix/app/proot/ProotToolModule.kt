@@ -55,6 +55,14 @@ internal object ProotToolModule {
     fun observeCommandLog(binding: CommandJobBindingFacts) = kotlinx.coroutines.flow.emptyFlow<CommandLiveOutput>()
 
     @Suppress("UnusedParameter")
+    fun stopSessionJobsForDeletion(
+        context: Context,
+        storage: HelixStorage,
+        sessionId: String,
+        ownership: com.helix.tools.framework.ExecutionOwnership,
+    ) = Unit
+
+    @Suppress("UnusedParameter")
     fun backgroundJobs(storage: HelixStorage): List<BackgroundJobUi> = emptyList()
 
     @Suppress("UnusedParameter")

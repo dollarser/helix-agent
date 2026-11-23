@@ -413,6 +413,8 @@ class ToolCallReviewRepositoryTest {
         override fun byClientRequestId(clientRequestId: String): TurnEntity? =
             turns.values.firstOrNull { it.clientRequestId == clientRequestId }
 
+        override fun countBySession(sessionId: String): Int = listBySession(sessionId).size
+
         override fun listBySession(sessionId: String): List<TurnEntity> =
             turns.values.filter { it.sessionId == sessionId }
 

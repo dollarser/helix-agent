@@ -34,8 +34,7 @@ internal suspend fun finishOwnedSkillModelRun(
                     .flatMap { container.storage.toolCalls.listByTurn(it.id) }
                     .map { ToolCallState.valueOf(it.state) },
             )
-            container.chatService.preparePermanentDeletion(session)
-            container.storage.deleteSessionPermanently(session)
+            container.privacyDeletionService.deleteSession(session)
         }
         try {
             container.skillRepository
