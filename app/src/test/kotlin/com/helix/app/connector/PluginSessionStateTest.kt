@@ -35,25 +35,15 @@ class PluginSessionStateTest {
         )
         assertNull(selectionIssueLabel(ready.copy(selected = true)))
         assertNull(selectionIssueLabel(ready.copy(selected = true, ready = false, totalComponents = 2)))
-        assertNull(
-            selectionIssueLabel(
-                ready.copy(
-                    selected = true,
-                    ready = false,
-                    readyComponents = 0,
-                    setupReason = PluginSetupReason.HOST_UNAVAILABLE,
-                ),
-            ),
+        val blocked = ready.copy(selected = true, ready = false, readyComponents = 0)
+        assertEquals(R.string.plugin_setup_generic, selectionIssueLabel(blocked))
+        assertEquals(
+            R.string.plugin_setup_host,
+            selectionIssueLabel(blocked.copy(setupReason = PluginSetupReason.HOST_UNAVAILABLE)),
         )
-        assertNull(
-            selectionIssueLabel(
-                ready.copy(
-                    selected = true,
-                    ready = false,
-                    readyComponents = 0,
-                    setupReason = PluginSetupReason.CONNECTION,
-                ),
-            ),
+        assertEquals(
+            R.string.plugin_setup_connection,
+            selectionIssueLabel(blocked.copy(setupReason = PluginSetupReason.CONNECTION)),
         )
     }
 

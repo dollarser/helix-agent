@@ -3,7 +3,6 @@ package com.helix.app.connector
 import com.helix.extensions.plugin.PluginPackageReader
 import com.helix.extensions.skills.SkillImportService
 import org.junit.Assert.assertEquals
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,9 +12,8 @@ import java.util.zip.ZipFile
 class ConnectorSuppliedArchiveTest {
     @Test
     fun inspectProductionReaderAndSkillImporter() {
-        val source = System.getenv("HELIX_CONNECTOR_SAMPLE_ZIP")
-        assumeTrue("requires a local sample", !source.isNullOrBlank())
-        val bundle = PluginPackageReader().readZip(Path.of(requireNotNull(source)))
+        val source = connectorAcceptanceInput("HELIX_CONNECTOR_SAMPLE_ZIP")
+        val bundle = PluginPackageReader().readZip(Path.of(source))
         assertEquals(
             setOf("dingtalk-doc", "dingtalk-shared", "mcp-installer", "wecom-unified"),
             bundle.skills
@@ -29,7 +27,7 @@ class ConnectorSuppliedArchiveTest {
             "sample: skills=${bundle.skills.size}, endpoints=${bundle.endpoints.size}, " +
                 "diagnostics=${bundle.diagnostics}",
         )
-        assertMcpEnvelopeImported(requireNotNull(source))
+        assertMcpEnvelopeImported(source)
         val outcomes = mutableMapOf<String, String>()
         val root = Files.createTempDirectory("connector-sample-")
         try {

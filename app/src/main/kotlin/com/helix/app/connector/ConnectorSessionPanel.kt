@@ -31,6 +31,7 @@ import com.helix.app.R
 import com.helix.app.plugin.PluginService
 import com.helix.app.plugin.PluginSessionRow
 import com.helix.app.plugin.PluginSetupReason
+import com.helix.app.plugin.pluginSetupExplanation
 import com.helix.ui.shared.SharedSheet
 import kotlinx.coroutines.launch
 import com.helix.feature.conversation.R as ConversationR
@@ -51,6 +52,7 @@ internal fun selectionIssueLabel(row: PluginSessionRow): Int? {
         !row.enabled -> R.string.connector_inactive
         row.setupReason == PluginSetupReason.MOBILE_CONFIGURATION -> R.string.mobile_use_configuration_error
         row.setupReason == PluginSetupReason.MOBILE_BACKEND -> R.string.mobile_use_needs_access
+        row.readyComponents == 0 -> pluginSetupExplanation(row.setupReason ?: PluginSetupReason.CONTENT)
         else -> null
     }
 }
