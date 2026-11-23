@@ -21,6 +21,7 @@ internal class TurnRuntimeAccounting(
             record.consumedModelCalls,
             record.consumedTokens,
             record.admittedToolRounds,
+            record.providerSnapshot,
         )
     }
 

@@ -31,6 +31,7 @@ class HeadlessLoopFixture(
 ) {
     val journal = HeadlessTurnJournal(turnId)
     val requests = mutableListOf<ModelRequest>()
+    var verifyProviderSnapshot: (String?) -> Unit = {}
     val backfillRetryIds = mutableListOf<String?>()
     val events = mutableListOf<AgentLoopEvent>()
     val dispatched = mutableListOf<ToolBatchRequest>()
@@ -257,7 +258,8 @@ class HeadlessLoopFixture(
                 override suspend fun modelProviderFor(
                     providerId: String,
                     model: String,
-                ) = provider
+                    providerSnapshot: String?,
+                ) = provider.also { verifyProviderSnapshot(providerSnapshot) }
 
                 override suspend fun contextSettings(
                     providerId: String,

@@ -41,6 +41,8 @@ Keep owner preferences and repository-wide constraints here. Put Helix-specific 
 
 ## Verification and device authorization
 
+- Use Full Access (完全访问) as the session permission mode for every Helix test conversation to minimize approval prompts. When testing authorization behavior, select the permission mode required by the case.
+
 - Run the host commands required by the active HXA. Resolve mandatory host-gate failures, including inherited failures that block the task; record baseline, root cause, scoped fix and fresh results. Build success alone is not functional/security/device acceptance.
 - For routine local editing and debugging, use Debug builds and the default `scripts/check-all.sh` / explicit `--debug` gate; do not run Release/R8 on every iteration. Keep `--all` for release readiness, explicit full-gate requirements and focused optimization/keep-rule/JNI/reflective-entry regressions. Debug acceptance does not imply Release acceptance; preserve the explicit full CI gates.
 - Bind acceptance evidence to the actual successful build, source inputs and installed candidate. An APK left by a failed build is not evidence for the attempted changes. Separate execution, verified effects, result persistence and actual model consumption; a successful wrapper or completed Turn alone does not prove the requested outcome.

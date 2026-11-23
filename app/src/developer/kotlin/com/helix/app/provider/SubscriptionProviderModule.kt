@@ -156,6 +156,21 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
         com.helix.app.localmodel
             .LocalRuntimeCalls("HelixAccountStatus", capacity = 1)
 
+    override suspend fun accountState(
+        context: Context,
+        providerId: String,
+    ): ManagedAccountSnapshot? {
+        val target = ManagedSubscriptionCatalog.find(providerId) ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(3000L) {
+            accountQueries.call {
+                CliRuntimeSupervisor(context, bindTimeoutMillis = 2500L).accountState(target.platform)?.toSnapshot()
+            }
+        }
+    }
+
+    private fun com.helix.runtime.cli.client.CliAccountState.toSnapshot() =
+        ManagedAccountSnapshot(ManagedAccountSnapshot.State.valueOf(state), revision)
+
     override suspend fun accountStates(context: Context): Map<String, ManagedAccountSnapshot> =
         kotlinx.coroutines
             .withTimeoutOrNull(3000L) {
@@ -163,10 +178,7 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
                     when (val result = CliRuntimeSupervisor(context, bindTimeoutMillis = 2500L).verify()) {
                         is CliRuntimeVerification.Verified -> {
                             result.status.accounts.mapKeys { "subscription-${it.key}" }.mapValues { (_, account) ->
-                                ManagedAccountSnapshot(
-                                    state = ManagedAccountSnapshot.State.valueOf(account.state),
-                                    revision = account.revision,
-                                )
+                                account.toSnapshot()
                             }
                         }
 

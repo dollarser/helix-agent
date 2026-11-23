@@ -17,6 +17,8 @@ class DevicePageToolTest {
         try {
             assertTrue(run("permissions") is ToolExecutorResult.Completed)
             assertEquals(com.helix.app.ui.SETTINGS_PERMISSIONS_ROUTE, DevicePageTool.pending.value?.route)
+            assertTrue(run("systemPermissions") is ToolExecutorResult.Completed)
+            assertEquals(com.helix.app.ui.SETTINGS_SYSTEM_PERMISSIONS_ROUTE, DevicePageTool.pending.value?.route)
             assertTrue(run("session") is ToolExecutorResult.Completed)
             assertEquals(com.helix.app.ui.CONVERSATION_SETTINGS_ROUTE, DevicePageTool.pending.value?.route)
         } finally {

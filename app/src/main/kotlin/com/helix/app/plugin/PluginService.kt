@@ -259,6 +259,7 @@ class PluginService(
                     browserHostAvailable(),
                     installed.count { it.id in selected },
                 ),
+                skillFacts.model.filter { it.enabled }.map { it.key },
             )
         }
     }

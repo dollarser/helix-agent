@@ -45,6 +45,8 @@ data class ModelFailureDiagnostic(
         ACCOUNT_STATE_UNAVAILABLE,
         INVALID_HTTP_PROTOCOL,
         INVALID_CONFIGURATION,
+        DEPLOYMENT_INPUT_TOO_LARGE,
+        DEPLOYMENT_UNSUPPORTED_MEDIA,
         DNS,
         TLS,
         CONNECTION,

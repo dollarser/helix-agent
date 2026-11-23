@@ -34,7 +34,8 @@ internal object HelixSettingsApplyTool {
                 "Change THIS session's mode/model/reasoning defaults for future inputs through normal tool " +
                     "authorization. The running turn retains its original configuration. " +
                     "Pending inputs must drain first. " +
-                    "Use settings_inspect to find configured models. Cannot grant permissions, enable native " +
+                    "An active session accepts its existing provider/model only. " +
+                    "Cannot grant permissions, enable native " +
                     "QuickJS, change profile, or create credentials. No separate settings confirmation is needed.",
             inputSchema =
                 Json
@@ -100,7 +101,8 @@ internal object HelixSettingsApplyTool {
                         )
                     } else {
                         ToolExecutorResult.Failed(
-                            "SETTINGS_NOT_APPLIED: re-inspect models/session; pending inputs must drain first.",
+                            "SETTINGS_NOT_APPLIED: check session settings and pending inputs. " +
+                                "Changing provider or model requires an idle session.",
                             sideEffectFree = true,
                         )
                     }

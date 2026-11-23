@@ -180,7 +180,7 @@ class ProgressiveSkillModelDeviceTest {
 
                                     "workflow" -> {
                                         c.pluginService.selectFromUser(session, "bundled-plugin:chat-reply", true)
-                                        "Read chat-reply using skills_list then skills_read with its exact hash. " +
+                                        "List skills, then read chat-reply with its current skill selector. " +
                                             "Use only this synthetic message: 'Can we meet at 3pm?'. " +
                                             "Draft exactly 'Yes, see you at 3pm.' for review. " +
                                             "Do not inspect phone, send messages or write files."

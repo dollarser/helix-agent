@@ -70,8 +70,8 @@ internal object NativeApprovalDisplay {
                 ConversationR.string.approval_provider_label,
                 card.providerMcpId ?: label(ConversationR.string.approval_builtin_no_provider_mcp),
             ),
-            line(ConversationR.string.approval_network_origin, card.networkOrigin ?: label(ApprovalCardUi.NO_EGRESS)),
-            line(ConversationR.string.approval_data_residence, card.residence ?: label(ApprovalCardUi.NO_EGRESS)),
+            line(ConversationR.string.approval_network_origin, card.networkOrigin ?: label(card.absentEgressRes)),
+            line(ConversationR.string.approval_data_residence, card.residence ?: label(card.absentEgressRes)),
             line(ConversationR.string.approval_data_category, label(card.dataCategoryRes)),
             card.boundedRule?.let {
                 label(
@@ -88,7 +88,7 @@ internal object NativeApprovalDisplay {
                     line(ConversationR.string.approval_execution_limits, label(it.limitsRes, it.limitsArgs)),
                     line(
                         ConversationR.string.approval_online,
-                        label(if (it.online) ConversationR.string.approval_yes else ConversationR.string.approval_no),
+                        label(it.networkRes),
                     ),
                     it.code,
                 ).joinToString("\n")

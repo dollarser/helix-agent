@@ -72,7 +72,7 @@ object BuiltInSkills {
                 Record source, name and snapshotHash from the actual installed result. New snapshots are disabled.
                 When the user requests it to be usable, call skills_enable with the actual SkillKey and requested scope,
                 then skills_read to verify discovery and loading. Use the normal authorization path, not a separate manual wizard.
-                The host binds the calling session; omit sessionId on list/read/read_resource.
+                The host supplies the calling session. Select a readable Skill using the skill option in the current tool schema.
                 For an interrupted result, query skills_list for the exact hash before proposing any retry.
                 Do not fetch unrelated sources, execute bundled scripts during installation, import credentials or mutate snapshots.
                 Unknown software/source installation or execution needs its concrete risk review; plain text creation does not.

@@ -13,26 +13,39 @@ import org.junit.Test
 
 /** Real Room query regression; host compilation does not claim that this device test ran. */
 class FutureSessionDefaultsDeviceTest {
-    @Test fun activeSettingsCallChangesFutureDefaultsWithoutMutatingFrozenRuntime() =
+    @Test fun activeSettingsCallCanOnlyChangeControlsForTheBoundModel() =
         withDatabase { db ->
             assertEquals(0, db.sessionDao().selectModel("s", "p", "model-b"))
-            assertEquals(1, db.sessionDao().selectFutureModel("s", "p", "model-b", "t", "c"))
-            assertEquals("model-b", db.sessionDao().byId("s")?.modelId)
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "p", "model-b", "t", "c"))
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "other", "model-a", "t", "c"))
+            assertEquals(true, db.sessionDao().canApplyFutureControls("s", "p", "model-a", "t", "c"))
+            assertEquals("model-a", db.sessionDao().byId("s")?.modelId)
             assertEquals("RUNNING_TOOL", db.turnDao().byId("t")?.state)
             assertEquals("model-a", db.turnRuntimeRecordDao().byTurn("t")?.modelId)
         }
 
     @Test fun wrongCallStoppedTurnAndArchivedSessionCannotChangeDefaults() =
         withDatabase { db ->
-            assertEquals(0, db.sessionDao().selectFutureModel("s", "p", "model-b", "t", "other"))
-            assertEquals(0, db.sessionDao().selectFutureModel("s", "p", "model-b", "foreign", "c"))
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "p", "model-a", "t", "other"))
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "p", "model-a", "foreign", "c"))
             db.toolCallDao().updateState("c", "COMPLETED")
-            assertEquals(0, db.sessionDao().selectFutureModel("s", "p", "model-b", "t", "c"))
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "p", "model-a", "t", "c"))
             db.toolCallDao().updateState("c", "RUNNING")
             assertEquals(1, db.turnDao().updateState("t", "RUNNING_TOOL", 0, "CANCELLING", 0, null, "USER_STOP"))
-            assertEquals(0, db.sessionDao().selectFutureModel("s", "p", "model-b", "t", "c"))
+            assertEquals(false, db.sessionDao().canApplyFutureControls("s", "p", "model-a", "t", "c"))
             db.sessionDao().archive("s", 2)
             assertEquals("model-a", db.sessionDao().byId("s")?.modelId)
+        }
+
+    @Test fun activeUnboundSessionCannotBindUntilItsTurnEnds() =
+        withDatabase { db ->
+            db.sessionDao().insert(SessionEntity("unbound", "Fixture", null, null, 1, null))
+            db.turnDao().insert(TurnEntity("active", "unbound", "WAITING_MODEL", 0, 1, null, null))
+            assertEquals(0, db.sessionDao().bindProvider("unbound", "p", "model-a"))
+            db.turnDao().updateState("active", "WAITING_MODEL", 0, "COMPLETED", 0, 2, null)
+            assertEquals(1, db.sessionDao().bindProvider("unbound", "p", "model-a"))
+            assertEquals(1, db.sessionDao().selectModel("unbound", "p", "model-b"))
+            assertEquals("model-b", db.sessionDao().byId("unbound")?.modelId)
         }
 
     @Test fun latestStartupQueryReturnsOneTurnPerLiveSession() =

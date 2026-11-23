@@ -33,9 +33,16 @@ class ToolModelResultTest {
         for (offset in listOf(
             kotlinx.serialization.json.JsonPrimitive(-1),
             kotlinx.serialization.json.JsonPrimitive(0.5),
+            kotlinx.serialization.json.JsonPrimitive(2147483648L),
         )) {
+            val args = kotlinx.serialization.json.JsonObject(input + ("offset" to offset))
+            assertTrue(
+                com.helix.tools.framework.ToolSchemaValidator
+                    .validate(ToolResultReadTool.descriptor.inputSchema, args)
+                    is com.helix.tools.framework.ToolSchemaValidation.Invalid,
+            )
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-                ToolResultReadTool.requestedOffset(kotlinx.serialization.json.JsonObject(input + ("offset" to offset)))
+                ToolResultReadTool.requestedOffset(args)
             }
         }
     }

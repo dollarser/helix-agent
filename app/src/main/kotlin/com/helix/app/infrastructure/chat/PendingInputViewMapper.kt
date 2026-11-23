@@ -13,6 +13,7 @@ internal fun SessionInputRecord.toPendingInputView(): PendingInputView? =
                 revision = revision,
                 delivery = delivery,
                 needsAttention = state == SessionInputState.NEEDS_ATTENTION,
+                blockedReason = blockedReason,
                 knowledgeReferences = knowledgeReferences,
                 delegationSourceSessionId = delegation?.sourceSessionId,
             )

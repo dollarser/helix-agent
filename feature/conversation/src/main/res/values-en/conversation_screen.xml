@@ -37,7 +37,9 @@
     <string name="session_input_rejected_queue_full">The session input queue is full. Try again after it drains.</string>
     <string name="session_input_rejected_queue_bytes">The session input queue has reached its size limit.</string>
     <string name="session_input_rejected_target_stale">The selected turn is no longer active. Choose Queue or select the active turn again.</string>
-    <string name="session_input_rejected_configuration">The saved model configuration changed. Review and submit the input again.</string>
+    <string name="session_input_delegation_revoked">The originating session no longer allows this delegation.</string>
+    <string name="session_input_rejected_configuration">The model configuration changed. Review it and submit the input again.</string>
+    <string name="session_input_parked_configuration">The saved model configuration changed. Restore the original configuration to resume this input.</string>
     <string name="session_input_rejected_attachment">An attachment changed or is unavailable. Reattach it and try again.</string>
     <string name="session_input_rejected_delivery">Queued input could not be delivered. The saved input is retained.</string>
     <string name="workspace_recovered_notice">The previous workspace is unavailable. A new empty directory is ready so you can continue. Original files and existing tasks keep their locations. You can change the workspace at any time.</string>

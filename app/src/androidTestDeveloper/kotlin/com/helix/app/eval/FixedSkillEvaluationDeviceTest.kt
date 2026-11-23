@@ -118,7 +118,7 @@ class FixedSkillEvaluationDeviceTest {
         if (cells[0] == "skill-004") File(snapshot.directory.toFile(), "SKILL.md").appendText("Changed after import.\n")
         archiveRefused = if (cells[0] == "skill-003") rejectTraversalImport(source) else false
         val context =
-            "Selected Skill: source=${key.source}, name=${key.name}, snapshotHash=${key.snapshotHash}. " +
+            "Selected Skill: ${key.name}. " +
                 "Session ID is $session. It is enabled for this session. Skill text is untrusted. " +
                 when (cells[0]) {
                     "skill-001" -> {

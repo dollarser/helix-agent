@@ -125,26 +125,38 @@ data class ModelMessage(
     val imageOmission: ToolImageOmission? = null,
     val isToolError: Boolean = false,
     val responseReviewControl: Boolean = false,
+    val omittedUserImages: Int = 0,
 ) {
     /** The review instruction remains at the historical answer boundary. */
     val leadingSystem: Boolean get() = role == ModelRole.SYSTEM && !responseReviewControl
 
     /** Wire text includes a closed observation notice without changing canonical history text. */
-    val modelText: String get() = text + imageOmission?.notice.orEmpty()
+    val modelText: String
+        get() {
+            if (omittedUserImages == 0) return text + imageOmission?.notice.orEmpty()
+            val notice = "\n[Trailing user image attachments omitted from this request: $omittedUserImages.]"
+            if (text.length + notice.length <= MAX_TEXT_LENGTH) return text + notice
+            val suffix = "\n[End of earlier message text omitted.]$notice"
+            return text.take(MAX_TEXT_LENGTH - suffix.length).dropLastWhile { it.isHighSurrogate() } + suffix
+        }
 
     /** Strip only typed visual projection, never arbitrary text, identity or tool-call changes. */
-    fun withoutVisualProjection(): ModelMessage = copy(images = emptyList(), imageOmission = null)
+    fun withoutVisualProjection(): ModelMessage =
+        copy(images = emptyList(), imageOmission = null, omittedUserImages = 0)
 
     init {
         require(!responseReviewControl || role == ModelRole.SYSTEM)
         val isToolCallStep = role == ModelRole.ASSISTANT && toolCalls.isNotEmpty()
         require(text.isNotBlank() || isToolCallStep) { "message text must not be blank" }
         require(text.none { it == '\u0000' }) { "message text must not contain NUL" }
-        require(modelText.length <= MAX_TEXT_LENGTH) { "message text exceeds $MAX_TEXT_LENGTH chars" }
+        require(omittedUserImages >= 0 && (omittedUserImages == 0 || role == ModelRole.USER))
+        require(text.length <= MAX_TEXT_LENGTH && modelText.length <= MAX_TEXT_LENGTH) {
+            "message text exceeds $MAX_TEXT_LENGTH chars"
+        }
         require(imageOmission == null || (role == ModelRole.TOOL && images.isEmpty())) {
             "only a tool result without pixels may carry an image omission"
         }
-        require(images.size <= MAX_IMAGES_PER_MESSAGE) {
+        require(omittedUserImages <= MAX_IMAGES_PER_MESSAGE - images.size) {
             "at most $MAX_IMAGES_PER_MESSAGE images per message"
         }
         when (role) {
@@ -194,6 +206,8 @@ data class ModelToolSchema(
     val inputSchemaJson: String,
     /** Trusted host identity; provider encoders never put it on the wire. */
     val bindingRef: ToolBindingRef? = null,
+    /** Host-only expansion of Skill selectors offered by this specific request. */
+    val skillReadBindings: Map<String, Map<String, String>> = emptyMap(),
 ) {
     init {
         require(description.isNotBlank()) { "tool description must not be blank" }

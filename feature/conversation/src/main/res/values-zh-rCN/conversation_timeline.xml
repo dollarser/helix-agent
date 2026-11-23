@@ -36,6 +36,10 @@
     <string name="approval_network_origin">网络 origin</string>
     <string name="approval_no">否</string>
     <string name="approval_no_permanent_allow">仅对本次操作生效。</string>
+    <string name="approval_network_isolated_bridge">不能直接联网；桥接工具调用须分别授权</string>
+    <string name="approval_network_native">可使用应用权限直接联网</string>
+    <string name="approval_network_native_bridge">可使用应用权限直接联网；桥接工具调用须分别授权</string>
+    <string name="approval_egress_unspecified">执行前未指定</string>
     <string name="approval_online">联网</string>
     <string name="approval_scope">作用域</string>
     <string name="approval_scope_unscoped">无作用域（unscoped）</string>

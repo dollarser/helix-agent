@@ -9,6 +9,7 @@ data class LoopUsageSnapshot(
     val consumedModelCalls: Int,
     val consumedTokens: Long,
     val admittedToolRounds: Int,
+    val providerSnapshot: String? = null,
 )
 
 interface AgentLoopAccounting {
@@ -46,11 +47,15 @@ interface RequestProvenanceStore {
     )
 }
 
+/** The admitted configuration cannot safely instantiate a client from the current provider record. */
+class ProviderBindingChangedException : IllegalStateException("Turn provider configuration changed")
+
 /** Reuses the existing protocol-neutral ModelProvider; no new vendor or HTTP interface. */
 interface AgentModelAccess {
     suspend fun modelProviderFor(
         providerId: String,
         model: String,
+        providerSnapshot: String?,
     ): ModelProvider
 
     suspend fun contextSettings(

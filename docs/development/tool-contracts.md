@@ -10,7 +10,7 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 | --- | --- | --- |
 | Goal 生命周期 | `goal_create`、`goal_get`、`goal_update`、`goal_report` | 创建、查询、更新统一；保留原持久身份、修订、结算与用户请求要求 |
 | 设置查询 | `settings_inspect` | 无参数，只返回当前设置、可选模型及能力可用性 |
-| 设置修改 | `settings_apply` | 走普通授权，只改变后续输入默认值，不改变当前 Turn |
+| 设置修改 | `settings_apply` | 走普通授权，调整后续输入默认值；运行中的会话只接受原 Provider/model |
 | 工具发现与结果 | `tools_search`, `tools_read_result` | 结果读取与发现归组；读取不重执行原工具 |
 | 用户澄清 | `ask_user` | 保留独立短名，立即返回待答；回答不替代审批 |
 | 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 保留既有公开短名及同一作用域实现/权限链路 |
@@ -51,3 +51,20 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 - 新增 10 个测试方法，应用层方法分别在两渠道执行；Consumer Debug 1427 项、Developer Debug 1562 项，各有 5 项既有条件跳过，均零失败/错误。Android 工具模块 63 项、存储模块 243 项，均零失败/错误/跳过。
 - 初次完整门禁在 lint 分析 DevicePageToolTest 时出现内部 FIR 错误；保留原失败日志，固定源码后重跑 `:app:lintConsumerDebug` 通过，随后完整门禁通过。没有禁用 lint、跳过测试或修改基线；根因尚未确定，不把重跑通过当成已定位原因。
 - 本地忽略的 `build/tool-contracts-*` 保存日志、构建指纹与源码绑定；只在主机验收通过后记录最终候选。后续只补充文档，没有修改应用/测试源码。
+
+## 2026-11-23 模型接口审查范围
+
+按生产装配而非 UI 名称盘点：`DefaultAppContainer` 与 `AppWorkspaceTools`、`AppAndroidTools`、`registerSessionRuntimeTools`，以及各渠道模块和本轮已交付的插件绑定。注册≠当前选中、就绪、暴露或获权。以下为族级检查和需要保留的差异，不是所有工具的真机通过记录。
+
+| 工具族 | 模型需要选择；宿主不应让模型代填的事实 |
+| --- | --- |
+| 工具发现、结果与日志、时间 | 目录过滤不等于日志来源；工具结果引用不等于作业 ID。结果分页不重跑工具，原始截断不因分页而消失。 |
+| 会话、委托、设置、澄清、Goal、Plan、Todo | 区分当前会话与显式目标；当前 caller/Turn 取自执行上下文。跨会话授权、CAS 和用户回答不得臆造。 |
+| 记忆、知识、会话引用 | 各自保留来源身份和正文版本；片段、页游标和稳定引用不能互换。缺少整库访问不等于固定引用过期。 |
+| 工作区/设备文件、归档、图像、文档 | 路径、内容版本、快照与渲染页的用途不同；当前目录和读取窗口不是写入授权。 |
+| Android 系统、通知/日历、提醒、分享、Root、Mobile Use | 系统许可、包/display、节点版本、动作后观察来自各自宿主；动作回执不是用户目标已完成的证明。 |
+| 浏览器、网络读取与搜索 | 当前页面不等于目标 URL，检索片段不等于正文，供应商原生搜索不是 Dispatcher 本地调用。 |
+| QuickJS、PRoot、命令与作业 | 运行身份、目录映射、作业状态、产物和独立日志分别保留；未知效果不能自动重放。 |
+| Skill、插件安装、MCP、Connector 与 A2A | 来源命名、固定 revision/请求绑定和远端任务身份分开；外部描述、成功文本或资源不授予本地执行权。 |
+
+采用 [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling) 的原则：由代码填入可确定的参数，保留模型真正需要选择的信息。参考 [Codex CLI](https://developers.openai.com/codex/cli/features/) 和 [Claude Code tools reference](https://code.claude.com/docs/en/tools-reference) 区分工具发现、文件读取、编辑、命令与审批；不据此更换平台执行机制。历史发现/日志混淆样本见[工具发现跟进](tool-discovery-followup.md)，当前分页和错误恢复决定见[工具 ADR](../adr/tools/001-descriptor-contract.md)。

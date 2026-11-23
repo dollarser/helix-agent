@@ -35,6 +35,34 @@ object CliStatusHandshakeClient {
         }
     }
 
+    fun accountState(
+        binder: IBinder,
+        provider: CliModelProvider,
+    ): CliAccountState? {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(CliRuntimeProtocol.DESCRIPTOR)
+            data.writeString(provider.wireId)
+            if (binder.transact(CliRuntimeProtocol.TRANSACTION_ACCOUNT_STATE, data, reply, 0)) {
+                require(reply.dataAvail() > 0 && reply.readInt() == CliRuntimeProtocol.REPLY_OK)
+                require(reply.readString() == provider.wireId)
+                val state = requireNotNull(reply.readString())
+                require(reply.dataAvail() > 0)
+                CliAccountState(state, reply.readString()).also { require(reply.dataAvail() == 0) }
+            } else {
+                null
+            }
+        } catch (_: RemoteException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
+    }
+
     private fun decodeReply(reply: Parcel): Outcome =
         when (reply.readInt()) {
             CliRuntimeProtocol.REPLY_OK -> {

@@ -103,13 +103,13 @@ class SessionBindProviderTest {
         override fun referenceDirectory(): List<com.helix.core.storage.ReferenceSessionSummary> = error("not used")
 
         // Binding-only fixture has no active tools, so future-default admission must fail closed.
-        override fun selectFutureModel(
+        override fun canApplyFutureControls(
             id: String,
             providerId: String,
             modelId: String,
             turnId: String,
             toolCallId: String,
-        ): Int = 0
+        ): Boolean = false
 
         override fun selectModel(
             id: String,

@@ -132,11 +132,11 @@ private fun ApprovalCardFields(card: ApprovalCardUi) {
     )
     FieldLine(
         stringResource(R.string.approval_network_origin),
-        card.networkOrigin ?: stringResource(ApprovalCardUi.NO_EGRESS),
+        card.networkOrigin ?: stringResource(card.absentEgressRes),
     )
     FieldLine(
         stringResource(R.string.approval_data_residence),
-        card.residence ?: stringResource(ApprovalCardUi.NO_EGRESS),
+        card.residence ?: stringResource(card.absentEgressRes),
     )
     FieldLine(stringResource(R.string.approval_data_category), stringResource(card.dataCategoryRes))
     card.boundedRule?.let { rule ->
@@ -237,11 +237,7 @@ private fun CodeExecutionBlock(execution: CodeExecutionUi) {
     )
     FieldLine(
         stringResource(R.string.approval_online),
-        if (execution.online) {
-            stringResource(R.string.approval_yes)
-        } else {
-            stringResource(R.string.approval_no)
-        },
+        stringResource(execution.networkRes),
         tag = "approval-card-online",
     )
     FieldLine(

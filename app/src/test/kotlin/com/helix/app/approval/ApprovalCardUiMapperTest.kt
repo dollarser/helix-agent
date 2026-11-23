@@ -30,7 +30,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -326,8 +325,33 @@ class ApprovalCardUiMapperTest {
         // The fixed §4.1 limits are displayed (the model cannot change them; HXA-069: res id + args).
         assertEquals(R.string.approval_limits_value, e.limitsRes)
         assertEquals(listOf("10", "64", "256"), e.limitsArgs)
-        // 联网：否 (offline) — the QuickJS backend has no network.
-        assertFalse("QuickJS must render as offline", e.online)
+        // Default isolated execution has neither direct network nor a tool bridge.
+        assertEquals(ConversationR.string.approval_no, e.networkRes)
+    }
+
+    @Test
+    fun quickJsNetworkDistinguishesNativeAccessFromAuthorizedBridgeCalls() {
+        fun network(
+            access: String,
+            bridge: Boolean,
+        ) = requireNotNull(
+            ApprovalUiMapper.codeExecutionUi(
+                CodeJavascriptRunTool.descriptor(),
+                buildJsonObject {
+                    put("code", "return 1")
+                    put("access", access)
+                    put("toolBridge", bridge)
+                },
+            ),
+        ).networkRes
+        assertEquals(ConversationR.string.approval_no, network("isolated", false))
+        assertEquals(ConversationR.string.approval_network_isolated_bridge, network("isolated", true))
+        assertEquals(ConversationR.string.approval_network_native, network("native", false))
+        assertEquals(ConversationR.string.approval_network_native_bridge, network("native", true))
+        assertEquals(
+            R.string.approval_target_native_quickjs,
+            ApprovalUiMapper.targetLabel(ExecutionTargetType.LOCAL_QUICKJS, true),
+        )
     }
 
     @Test
@@ -390,8 +414,31 @@ class ApprovalCardUiMapperTest {
                 terminalDetail = null,
             )
         assertNotNull("buildCard must attach the code-execution section for the JS tool", card.codeExecution)
-        // No egress → the card renders the explicit 无出网 (联网：否 is covered by codeExecution.online=false).
+        // No egress → the card renders the explicit 无出网.
         assertNull(card.networkOrigin)
+    }
+
+    @Test
+    fun referencedProotScriptHasUnspecifiedEgressEvenWithoutInlineCode() {
+        val descriptor = CodeJavascriptRunTool.descriptor().copy(executionTarget = ExecutionTargetType.LOCAL_PROOT)
+        val card =
+            ApprovalUiMapper.buildCard(
+                approvalId = "a-skill",
+                binding = jsBinding().copy(executionTarget = descriptor.executionTarget),
+                state = ApprovalCardState.PENDING,
+                descriptor = descriptor,
+                arguments = buildJsonObject { put("path", "scripts/query.sh") },
+                profile = SafetyProfile.STANDARD,
+                dataOrigin = DataOrigin.WORKSPACE,
+                egressOrigin = null,
+                egressResidence = null,
+                egressCategory = null,
+                boundedRule = null,
+                confirmationDetail = "",
+                terminalDetail = null,
+            )
+        assertNull(card.codeExecution)
+        assertEquals(ConversationR.string.approval_egress_unspecified, card.absentEgressRes)
     }
 
     @Test

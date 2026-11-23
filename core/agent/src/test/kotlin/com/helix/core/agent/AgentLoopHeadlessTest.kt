@@ -347,6 +347,20 @@ class AgentLoopHeadlessTest {
             assertEquals(1, fixture.dispatched.size)
         }
 
+    @Test fun bindingDriftStopsBeforeAnyModelOrToolSubmission() =
+        runBlocking {
+            val fixture = HeadlessLoopFixture { error("must not reach model") }
+            fixture.restored = LoopUsageSnapshot("fixture", 0, 0, 0, "admitted")
+            fixture.verifyProviderSnapshot = {
+                assertEquals("admitted", it)
+                throw ProviderBindingChangedException()
+            }
+            val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+            assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "PROTOCOL")), result)
+            assertTrue(fixture.requests.isEmpty())
+            assertTrue(fixture.dispatched.isEmpty())
+        }
+
     @Test fun resumedLedgerDoesNotResetModelCallBudget() =
         runBlocking {
             val fixture = HeadlessLoopFixture { listOf(ModelEvent.TextDelta("done"), ModelEvent.Completed("stop")) }

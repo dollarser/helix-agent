@@ -11,6 +11,7 @@ data class PendingInputView(
     val needsAttention: Boolean,
     val knowledgeReferences: List<KnowledgeReference> = emptyList(),
     val delegationSourceSessionId: String? = null,
+    val blockedReason: String? = null,
 ) {
     val canEdit: Boolean get() = delegationSourceSessionId == null
     val canSend: Boolean get() = needsAttention || (canEdit && delivery == SessionInputDelivery.QUEUE)

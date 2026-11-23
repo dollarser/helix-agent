@@ -510,10 +510,9 @@ class ChatService(
             reportFailure = { Log.w("SessionWork", "Session drain failed", it) },
             recoverInputs = { session ->
                 AutomaticInputRecovery(inputRecoveryStore, clock, { candidate ->
-                    sessionInputDelivery.revalidate(
+                    sessionInputDelivery.validateRecovery(
                         InputDeliveryKey(candidate.inputId, candidate.sessionId, candidate.revision),
-                        parkFailure = false,
-                    ) != null
+                    )
                 }, { str(R.string.session_input_recovery_ended) }).recover(session)
             },
         )
@@ -1245,31 +1244,42 @@ class ChatService(
         providerId: String,
         modelId: String,
     ) {
-        workScope.launch {
-            val sessionId = openSessionId ?: return@launch
+        val sessionId = openSessionId ?: return
+        sessionActions.submit {
+            if (sessionId != openSessionId) return@submit
             if (providers.source(providerId, modelId)?.let {
                     it.chatSelectable && modelId in it.conversationModels
                 } != true
             ) {
                 setBlocked(str(ConversationR.string.chat_blocked_provider_untested))
-                return@launch
+                return@submit
             }
-            sessionDraft?.takeIf { it.session.id == sessionId }?.let {
-                drafts.model(it.session.id, providerId, modelId)
+            val draft = sessionDraft?.takeIf { it.session.id == sessionId }
+            if (modelSelectionBusy(sessionId, draft != null)) {
+                setBlocked(str(SessionModelSelectionResult.BUSY.messageRes))
+                return@submit
+            }
+            draft?.let {
+                if (drafts.modelAndReasoning(it, providerId, modelId, it.control.reasoning) == null) {
+                    setBlocked(str(SessionModelSelectionResult.BUSY.messageRes))
+                    return@submit
+                }
                 conversationLaunchStore.selectDraftModel(providerId, modelId)
                 refreshScreen()
-                return@launch
+                return@submit
             }
-            if (turnGateHolds(sessionId)) return@launch // a turn in flight owns the session's target
             try {
                 catalog.bindProvider(sessionId, providerId, modelId)
                 conversationLaunchStore.selectDraftModel(providerId, modelId)
             } catch (_: IllegalArgumentException) {
-                // Swallowed deliberately: the IAE message carries the internal session id,
-                // and the user-visible label stays the one stable, path-free sentence
-                // (ADR-0014 §7: no raw internals in user-visible errors).
-                setBlocked(str(R.string.chat_blocked_session_bound))
-                return@launch
+                val reason =
+                    if (turnGateHolds(sessionId)) {
+                        SessionModelSelectionResult.BUSY.messageRes
+                    } else {
+                        R.string.chat_blocked_session_bound
+                    }
+                setBlocked(str(reason))
+                return@submit
             }
             refreshScreen()
         }
@@ -1322,7 +1332,6 @@ class ChatService(
                 )
             )
 
-    @Suppress("TooGenericExceptionCaught") // A failed local transaction is an explicit receipt, never a success.
     private fun commitModelSelection(
         requestedSession: String?,
         providerId: String,
@@ -1351,24 +1360,42 @@ class ChatService(
                 )
             if (rejection != null) return@synchronized rejection
             if (actual == target) return@synchronized SessionModelSelectionResult.APPLIED
-            val sessionId = requireNotNull(requestedSession)
-            try {
-                val next =
-                    if (draft != null) {
-                        drafts.modelAndReasoning(draft, providerId, modelId, nextReasoning)
-                            ?: return@synchronized SessionModelSelectionResult.BUSY
-                    } else {
-                        current.copy(reasoning = nextReasoning).also {
-                            check(catalog.persistSettings(sessionId, providerId, modelId, it, null))
-                        }
-                    }
-                if (openSessionId == sessionId) _runControl.value = next
-                conversationLaunchStore.selectDraftModel(providerId, modelId)
-                SessionModelSelectionResult.APPLIED
-            } catch (_: Exception) {
-                SessionModelSelectionResult.FAILED
-            }
+            saveModelSelection(
+                requireNotNull(requestedSession),
+                draft,
+                providerId,
+                modelId,
+                current.copy(reasoning = nextReasoning),
+            )
         }
+
+    /** Caller holds turnGate and has validated the requested selection. */
+    @Suppress("TooGenericExceptionCaught") // A failed local transaction is an explicit receipt, never a success.
+    private fun saveModelSelection(
+        sessionId: String,
+        draft: SessionDraft?,
+        providerId: String,
+        modelId: String,
+        control: RunControlConfig,
+    ): SessionModelSelectionResult {
+        return try {
+            val next =
+                if (draft != null) {
+                    drafts.modelAndReasoning(draft, providerId, modelId, control.reasoning)
+                        ?: return SessionModelSelectionResult.BUSY
+                } else {
+                    check(catalog.persistSettings(sessionId, providerId, modelId, control, null))
+                    control
+                }
+            if (openSessionId == sessionId) _runControl.value = next
+            conversationLaunchStore.selectDraftModel(providerId, modelId)
+            SessionModelSelectionResult.APPLIED
+        } catch (_: IllegalArgumentException) {
+            if (turnGateHolds(sessionId)) SessionModelSelectionResult.BUSY else SessionModelSelectionResult.FAILED
+        } catch (_: Exception) {
+            SessionModelSelectionResult.FAILED
+        }
+    }
 
     private fun validateModelSelection(
         requestedSession: String?,

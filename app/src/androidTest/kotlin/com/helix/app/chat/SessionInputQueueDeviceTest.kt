@@ -201,7 +201,7 @@ class SessionInputQueueDeviceTest {
 
     @Test fun changedCitationCannotBeSentByAnOlderConfirmation() =
         runBlocking {
-            fixture { chat, session, _, _, requests ->
+            fixture(needsReferences = true) { chat, session, _, _, requests ->
                 val library = (compose.activity.application as com.helix.app.HelixApplication).knowledge
                 val id = library.noteService.createEmptyTestNote("Synthetic confirmation")
                 try {
@@ -462,7 +462,7 @@ class SessionInputQueueDeviceTest {
     @Test
     fun parkedConversationReferenceRequiresFreshDisclosureBeforeResume() =
         runBlocking {
-            fixture { chat, session, entered, release, requests ->
+            fixture(needsReferences = true) { chat, session, entered, release, requests ->
                 val first = chat.sendSubmission(submission(session, "first")).await()
                 val firstTurn = compose.awaitAdmittedTurn(first)
                 assertTrue(entered.await(10, TimeUnit.SECONDS))
@@ -537,7 +537,7 @@ class SessionInputQueueDeviceTest {
                 val resume = chat.resumeSessionInput(parked.inputId, parked.revision).await()
                 assertTrue(resume is ChatSubmissionOutcome.Rejected)
                 compose.waitUntil(15_000) {
-                    storage.sessionInputs.get(parked.inputId)?.blockedReason == "INPUT_REVALIDATION_FAILED"
+                    storage.sessionInputs.get(parked.inputId)?.blockedReason == "INPUT_CONFIGURATION_CHANGED"
                 }
                 val final = requireNotNull(storage.sessionInputs.get(parked.inputId))
                 assertEquals(SessionInputState.NEEDS_ATTENTION, final.state)
@@ -594,7 +594,7 @@ class SessionInputQueueDeviceTest {
                 val resume = chat.resumeSessionInput(parked.inputId, parked.revision).await()
                 assertTrue(resume is ChatSubmissionOutcome.Rejected)
                 compose.waitUntil(15_000) {
-                    storage.sessionInputs.get(parked.inputId)?.blockedReason == "INPUT_REVALIDATION_FAILED"
+                    storage.sessionInputs.get(parked.inputId)?.blockedReason == "INPUT_ATTACHMENT_CHANGED"
                 }
                 val final = requireNotNull(storage.sessionInputs.get(parked.inputId))
                 assertEquals(SessionInputState.NEEDS_ATTENTION, final.state)
@@ -610,7 +610,7 @@ class SessionInputQueueDeviceTest {
             }
         }
 
-    @Test fun normalCompletionEndsUnrecoverableQueueWhenProviderEndpointChanged() =
+    @Test fun normalCompletionParksQueueWhenProviderEndpointChanged() =
         runBlocking {
             fixture { chat, session, entered, release, requests ->
                 val first = chat.sendSubmission(submission(session, "first")).await()
@@ -639,7 +639,7 @@ class SessionInputQueueDeviceTest {
                 )
                 release.countDown()
                 compose.waitUntil(15_000) {
-                    storage.sessionInputs.get(queued.clientRequestId)?.state == SessionInputState.FAILED &&
+                    storage.sessionInputs.get(queued.clientRequestId)?.state == SessionInputState.NEEDS_ATTENTION &&
                         !chat.screen.value.isSending
                 }
                 val parked = requireNotNull(storage.sessionInputs.get(queued.clientRequestId))
@@ -648,8 +648,11 @@ class SessionInputQueueDeviceTest {
                     "COMPLETED",
                     storage.turns.resolve(firstTurn).state,
                 )
-                assertEquals("INPUT_REVALIDATION_FAILED", parked.blockedReason)
-                assertRecoveryEnded(storage, parked)
+                assertEquals("INPUT_CONFIGURATION_CHANGED", parked.blockedReason)
+                val displayed = chat.pendingInputViews(session).await().single { it.inputId == parked.inputId }
+                assertTrue(displayed.needsAttention)
+                assertEquals(parked.blockedReason, displayed.blockedReason)
+                assertNull(storage.auditEvents.find("input-recovery:${parked.inputId}"))
                 assertEquals(queued.text, storage.sessionInputs.readText(parked))
                 assertNull(parked.consumedTurnId)
                 assertNull(parked.messageId)
@@ -704,7 +707,7 @@ class SessionInputQueueDeviceTest {
                     "COMPLETED",
                     storage.turns.resolve(firstTurn).state,
                 )
-                assertEquals("INPUT_REVALIDATION_FAILED", parked.blockedReason)
+                assertEquals("INPUT_ATTACHMENT_CHANGED", parked.blockedReason)
                 assertRecoveryEnded(storage, parked)
                 assertEquals(queued.text, storage.sessionInputs.readText(parked))
                 assertEquals(listOf(attachmentId), parked.attachments.map { it.artifactId })

@@ -1,9 +1,18 @@
 package com.helix.core.agent
 
+import com.helix.core.model.ModelFailureDiagnostic
+
 /** Retry the current empty inference request, never replay a tool or a partial model stream. */
 object ModelRecoveryPolicy {
     const val DIAGNOSTIC_TYPE = "model.automatic_retry"
     const val MAX_RETRIES = 5
+
+    /** The account check ran locally before a managed generation or external tool could start. */
+    fun beforeAccountDispatch(stream: ModelStreamState): Boolean =
+        stream.failureDiagnostic?.let {
+            it.stage == ModelFailureDiagnostic.Stage.CONFIGURATION &&
+                it.reason == ModelFailureDiagnostic.Reason.ACCOUNT_STATE_UNAVAILABLE
+        } == true
 
     fun retryDelayMillis(
         directInference: Boolean,

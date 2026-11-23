@@ -1,5 +1,10 @@
 package com.helix.app.provider
 
+import com.helix.core.model.ModelMessage
+import com.helix.core.model.ModelRole
+import com.helix.provider.api.RequestEncoder
+import com.helix.provider.api.historicalToolPreview
+import com.helix.provider.api.omitToolPixelsForSize
 import com.helix.provider.api.wire.WireRequest
 import com.helix.provider.api.wire.WireRequestRejectedException
 import kotlinx.serialization.json.Json
@@ -11,11 +16,83 @@ import kotlinx.serialization.json.longOrNull
 
 /** Deployment limits, not claims about the upstream model or other OpenAI endpoints. */
 internal object HilexLunaRequestContract {
+    private const val INPUT_BYTE_LIMIT = 250_000L
+
+    /** Leave room for a second recent observation, tools and text; final admission uses the entire body. */
+    fun screenshotByteTarget(
+        provider: String?,
+        model: String?,
+    ): Int? =
+        if (provider == BuiltInModel.PROVIDER_ID && model == BuiltInModel.MODEL_ID) {
+            (INPUT_BYTE_LIMIT / 4 * 3 / 4).toInt()
+        } else {
+            null
+        }
+
+    /** Budget the per-send projection only. Calls, current results and durable history keep their identities. */
+    fun budgetToolHistory(
+        encoder: RequestEncoder,
+        responses: Boolean,
+    ) = RequestEncoder { request ->
+        var encoded = encoder.encode(request)
+        if (request.model != BuiltInModel.MODEL_ID) return@RequestEncoder encoded
+        var excess = excessBytes(encoded, responses)
+        if (excess <= 0) return@RequestEncoder encoded
+        val messages = request.messages.toMutableList()
+        val latestBatch =
+            maxOf(
+                0,
+                messages.indexOfLast { it.toolCalls.isNotEmpty() },
+                messages.indexOfLast { it.role == ModelRole.USER },
+            )
+
+        fun omitImage(index: Int) {
+            messages[index] = omitToolPixelsForSize(messages[index]) ?: return
+            encoded = encoder.encode(request.copy(messages = messages.toList()))
+            excess = excessBytes(encoded, responses)
+        }
+        val observations =
+            messages.indices.filter {
+                messages[it].role == ModelRole.TOOL && messages[it].images.isNotEmpty()
+            }
+        for (index in observations.takeWhile { it < latestBatch }) {
+            omitImage(index)
+            if (excess <= 0) return@RequestEncoder encoded
+        }
+        // Preserve the latest batch's full text and prefer its pixels over older output detail.
+        if (shortenHistoricalResults(messages, latestBatch, excess)) {
+            encoded = encoder.encode(request.copy(messages = messages.toList()))
+            excess = excessBytes(encoded, responses)
+        }
+        for (index in observations.dropWhile { it < latestBatch }) {
+            if (excess <= 0) break
+            omitImage(index)
+        }
+        encoded
+    }
+
+    private fun excessBytes(
+        encoded: String,
+        responses: Boolean,
+    ): Long {
+        val body = Json.parseToJsonElement(encoded) as JsonObject
+        return try {
+            val normalized = normalizeBody(body, responses)
+            framedSize(normalized, body, responses) - INPUT_BYTE_LIMIT
+        } catch (_: WireRequestRejectedException) {
+            // Final admission owns the unsupported-media diagnostic. Do not alter the request to make it pass.
+            0L
+        }
+    }
+
     fun normalize(request: WireRequest): WireRequest {
         if (request.method != "POST" || request.url !in ENDPOINTS) return request
         val body = Json.parseToJsonElement(requireNotNull(request.body).toString(Charsets.UTF_8)) as JsonObject
         return if ((body["model"] as? JsonPrimitive)?.contentOrNull == BuiltInModel.MODEL_ID) {
             val encoded = normalizeBody(body, request.url == BuiltInModel.RESPONSES_URL)
+            if (framedSize(encoded, body, request.url == BuiltInModel.RESPONSES_URL) > INPUT_BYTE_LIMIT) {
+                throw WireRequestRejectedException(WireRequestRejectedException.Reason.INPUT_TOO_LARGE)
+            }
             WireRequest(request.method, request.url, request.headers, encoded)
         } else {
             request
@@ -39,13 +116,16 @@ internal object HilexLunaRequestContract {
         if (!responses && hasTools(body, messages)) {
             fields["reasoning_effort"] = JsonPrimitive("none")
         }
-        val encoded = JsonObject(fields).toString().toByteArray(Charsets.UTF_8)
-        // Applies the documented gateway framing formula to the client wire payload.
-        // Server normalization can change bytes; server admission remains authoritative.
-        if (encoded.size.toLong() + 4096L + (messages?.size ?: 1) * 64L > 250000L) {
-            throw WireRequestRejectedException(WireRequestRejectedException.Reason.INPUT_TOO_LARGE)
-        }
-        return encoded
+        return JsonObject(fields).toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun framedSize(
+        encoded: ByteArray,
+        body: JsonObject,
+        responses: Boolean,
+    ): Long {
+        val messages = body[if (responses) "input" else "messages"] as? JsonArray
+        return encoded.size.toLong() + 4096L + (messages?.size ?: 1) * 64L
     }
 
     private fun hasTools(
@@ -95,3 +175,30 @@ internal object HilexLunaRequestContract {
 
     private val ENDPOINTS = setOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL)
 }
+
+private fun shortenHistoricalResults(
+    messages: MutableList<ModelMessage>,
+    latestBatch: Int,
+    excess: Long,
+): Boolean {
+    var remaining = excess
+    var changed = false
+    for (index in 0 until latestBatch) {
+        val message = messages[index]
+        historicalToolPreview(message, 512)?.let { preview ->
+            messages[index] = preview
+            changed = true
+            // Both protocols encode imageless tool text as a JSON string, including escaping and UTF-8.
+            remaining -= jsonTextBytes(message.modelText) - jsonTextBytes(preview.modelText)
+        }
+        if (remaining <= 0) break
+    }
+    return changed
+}
+
+private fun jsonTextBytes(text: String): Long =
+    JsonPrimitive(text)
+        .toString()
+        .toByteArray(Charsets.UTF_8)
+        .size
+        .toLong()

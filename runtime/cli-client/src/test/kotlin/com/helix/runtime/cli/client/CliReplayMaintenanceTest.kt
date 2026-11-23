@@ -41,6 +41,21 @@ class CliReplayMaintenanceTest {
         assertEquals(null, CliModelRequestCodec.decodeEnvelope(CliModelRequestCodec.encode(request)).replayOwner)
     }
 
+    @Test fun boundAccountRevisionRoundTripsAndChangesJobIdentity() {
+        val request = ModelRequest("model", listOf(ModelMessage(ModelRole.USER, "hello")))
+        val revision =
+            java.util.UUID
+                .randomUUID()
+                .toString()
+        val bytes = CliModelRequestCodec.encode(request, accountRevision = revision)
+        assertEquals(revision, CliModelRequestCodec.decodeEnvelope(bytes).accountRevision)
+        val unbound = CliModelRequestCodec.encode(request)
+        assertNotEquals(CliReplayMaintenance.hash(unbound), CliReplayMaintenance.hash(bytes))
+        assertThrows(IllegalArgumentException::class.java) {
+            CliModelRequestCodec.decodeEnvelope(bytes.decodeToString().replace(revision, "invalid").encodeToByteArray())
+        }
+    }
+
     @Test fun invalidOwnerAndWrongProviderAreRejected() {
         val request = ModelRequest("model", listOf(ModelMessage(ModelRole.USER, "hello")))
         assertThrows(IllegalArgumentException::class.java) {

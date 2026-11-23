@@ -18,21 +18,22 @@ import java.io.IOException
 import java.time.Instant
 
 internal object KnowledgeReadTools {
-    private val failures =
-        setOf(
-            "KNOWLEDGE_REFERENCE_REQUIRED",
-            "KNOWLEDGE_LIBRARY_ACCESS_DISABLED",
-            "KNOWLEDGE_LIBRARY_ACCESS_REVOKED",
-            "KNOWLEDGE_NOT_SHARED",
-            "KNOWLEDGE_REFERENCE_CHANGED",
-            "KNOWLEDGE_SOURCE_UNAVAILABLE",
-            "KNOWLEDGE_TEXT_UNAVAILABLE",
-            "KNOWLEDGE_CONTENT_BLOCKED",
-            "KNOWLEDGE_SOURCE_CHANGED",
-            "KNOWLEDGE_REVISION_REQUIRED",
-            "KNOWLEDGE_CURSOR_REQUIRES_SELECTION",
-            "KNOWLEDGE_CURSOR_CHANGED",
-            "KNOWLEDGE_ORIGINAL_UNVERIFIED",
+    // Only host-defined codes and advice reach the model; exception messages may contain source data.
+    private val recovery =
+        mapOf(
+            "KNOWLEDGE_REFERENCE_REQUIRED" to "Copy referenceInputId and referenceHash from the selected manifest.",
+            "KNOWLEDGE_LIBRARY_ACCESS_DISABLED" to "Library access is disabled. Use an explicitly shared reference.",
+            "KNOWLEDGE_LIBRARY_ACCESS_REVOKED" to "Access changed during the read. No content was returned.",
+            "KNOWLEDGE_NOT_SHARED" to "Choose an item in the selected manifest; do not expand its scope.",
+            "KNOWLEDGE_REFERENCE_CHANGED" to "Ask for a fresh selection; do not substitute a different revision.",
+            "KNOWLEDGE_SOURCE_CHANGED" to "The revision changed. Obtain a fresh selection or search result.",
+            "KNOWLEDGE_SOURCE_UNAVAILABLE" to "The requested source or page is unavailable.",
+            "KNOWLEDGE_TEXT_UNAVAILABLE" to "No readable text is available for this request.",
+            "KNOWLEDGE_CONTENT_BLOCKED" to "The content cannot be returned; do not retry through another scope.",
+            "KNOWLEDGE_REVISION_REQUIRED" to "Pass contentHash from the preceding knowledge_read page.",
+            "KNOWLEDGE_CURSOR_REQUIRES_SELECTION" to "A cursor is only valid for the same selected-reference search.",
+            "KNOWLEDGE_CURSOR_CHANGED" to "Restart the same selected search without cursor; do not edit a cursor.",
+            "KNOWLEDGE_ORIGINAL_UNVERIFIED" to "Re-extract or reimport the original to verify its identity.",
         )
 
     interface Library {
@@ -161,13 +162,10 @@ internal object KnowledgeReadTools {
                 } catch (_: KnowledgeReadStopped) {
                     if (call.cancel.isCancelled()) ToolExecutorResult.Cancelled else ToolExecutorResult.TimedOut
                 } catch (invalid: IllegalArgumentException) {
-                    val reason = invalid.message?.takeIf { it in failures } ?: "KNOWLEDGE_INVALID_REQUEST"
+                    val reason = invalid.message
                     val detail =
-                        if (reason == "KNOWLEDGE_ORIGINAL_UNVERIFIED") {
-                            "$reason: re-extract or reimport the original to verify its identity."
-                        } else {
-                            "$reason: selected revision unavailable; reselect if changed."
-                        }
+                        recovery[reason]?.let { "$reason: $it" }
+                            ?: "KNOWLEDGE_INVALID_REQUEST: check arguments against this tool's schema and scope."
                     ToolExecutorResult.Failed(detail, sideEffectFree = true)
                 } catch (failure: IOException) {
                     unavailable(call, failure)

@@ -52,8 +52,7 @@ object SkillTools {
                 name = LIST,
                 description =
                     "List bounded Skill discovery metadata and enablement state; never loads " +
-                        "instructions or resources. Uninstalled Workspace drafts are not listed. " +
-                        "The host supplies the current session; omit sessionId.",
+                        "instructions or resources. Uninstalled Workspace drafts are not listed.",
                 inputSchema = schema(LIST_INPUT),
                 outputSchema = schema(LIST_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
@@ -63,8 +62,7 @@ object SkillTools {
                 name = READ,
                 description =
                     "Read one enabled, hash-pinned Skill instruction document; Skill text never " +
-                        "grants authority. Send source, name, ownerId and snapshotHash; omit sessionId because " +
-                        "the host supplies the current session. Never guess a session ID or send an empty one.",
+                        "grants authority. Select the Skill from this request. The host binds its version and session.",
                 inputSchema = schema(KEY_INPUT),
                 outputSchema = schema(READ_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
@@ -75,7 +73,7 @@ object SkillTools {
                 description =
                     "Read one bounded reference, asset or script from an enabled, hash-pinned Skill snapshot. " +
                         "Use the exact Skill-root path, including references/, assets/ or scripts/. " +
-                        "The host supplies the current session; omit sessionId.",
+                        "Select the Skill from this request.",
                 inputSchema = schema(RESOURCE_INPUT),
                 outputSchema = schema(RESOURCE_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
@@ -316,8 +314,6 @@ object SkillTools {
         """{
           "type":"object",
           "properties":{
-            "sessionId":{"type":"string","minLength":1,"maxLength":128,
-              "description":"Host binds the current caller. Omit this field; never guess or send an empty ID."},
             "offset":{"type":"integer","minimum":0,"maximum":1000000},
             "limit":{"type":"integer","minimum":1,"maximum":256}
           },
@@ -328,9 +324,7 @@ object SkillTools {
         "source":{"type":"string","enum":["BUILT_IN","USER_IMPORTED","PROJECT"]},
         "name":{"type":"string","minLength":1,"maxLength":64},
         "snapshotHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},
-        "ownerId":{"type":"string","pattern":"^[A-Za-z0-9_.-]{0,128}$"},
-        "sessionId":{"type":"string","minLength":1,"maxLength":128,
-          "description":"Host binds the current caller. Omit this field; never guess or send an empty ID."}
+        "ownerId":{"type":"string","pattern":"^[A-Za-z0-9_.-]{0,128}$"}
         """
     private const val KEY_INPUT =
         """{

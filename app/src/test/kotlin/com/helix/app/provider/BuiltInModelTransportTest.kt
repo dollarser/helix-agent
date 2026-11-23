@@ -4,11 +4,13 @@ import com.helix.app.account.BuiltInAccountWire
 import com.helix.app.account.testAccount
 import com.helix.core.agent.ModelStreamState
 import com.helix.core.model.ArtifactRef
+import com.helix.core.model.AssistantToolCall
 import com.helix.core.model.ImageBinding
 import com.helix.core.model.ImageReference
 import com.helix.core.model.ImageReselectionRequiredException
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
@@ -19,6 +21,8 @@ import com.helix.core.model.ProviderConnection
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.model.ProviderTransport
+import com.helix.core.model.ReasoningEffort
+import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolName
 import com.helix.core.model.TurnState
 import com.helix.feature.conversation.presentation.ChatStatusLabels
@@ -611,6 +615,209 @@ class BuiltInModelTransportTest {
             assertEquals(1, requests.size)
         }
 
+    private fun loopbackConfig(): ProviderConfig =
+        ProviderConfig(
+            "custom",
+            "test",
+            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+            NormalizedEndpoint.parse("http://127.0.0.1:${server.address.port}/original"),
+            "bound-model",
+            mapOf("x-org" to "original-organization"),
+            com.helix.core.model
+                .SecretAlias("original-alias"),
+            "{}",
+        )
+
+    @Test fun boundSnapshotRoundTripsControlCharactersInTheDisplayName() {
+        val config = loopbackConfig().copy(displayName = "Source\u000cName")
+        ProviderTurnSnapshot.requireTarget(ProviderTurnSnapshot.encode(config, config.model), config)
+    }
+
+    @Test fun boundApiSendsOnlyToAdmittedPathAndRejectsRevokedConfiguration() =
+        runBlocking {
+            val original = loopbackConfig()
+            val replacement =
+                original.copy(
+                    connection =
+                        original.connection.copy(
+                            transport =
+                                original.network.copy(
+                                    endpoint =
+                                        NormalizedEndpoint.parse(
+                                            "http://127.0.0.1:${server.address.port}/replacement",
+                                        ),
+                                ),
+                        ),
+                )
+            val snapshot = ProviderTurnSnapshot.encode(original, original.model)
+            var current = original
+            val paths = CopyOnWriteArrayList<String>()
+            reply = {
+                paths += it.requestURI.path
+                respond(it, 200, TEXT_STREAM)
+            }
+            val input = ModelRequest(original.model, request.messages)
+
+            fun bind(config: ProviderConfig): BoundModelProvider {
+                ProviderTurnSnapshot.requireTarget(snapshot, config)
+                val adapter =
+                    com.helix.provider.openai.chat.OpenAiChatProvider(
+                        config,
+                        { "fixture" },
+                        http,
+                    ) { error("no image") }
+                return BoundModelProvider(adapter, config.model, configurationCurrent = {
+                    config.permitsBoundSend(current, true, true)
+                }) { null }
+            }
+            val bound = bind(original)
+            assertTrue(bound.stream(input).toList().any { it is ModelEvent.Completed })
+            current = replacement
+            assertTrue(bound.stream(input).toList().any { it is ModelEvent.Completed })
+
+            suspend fun assertConfigurationFailure(candidate: BoundModelProvider) {
+                val error = candidate.stream(input).toList().single() as ModelEvent.Error
+                assertEquals(ModelErrorCode.PROTOCOL, error.code)
+                assertEquals(ModelFailureDiagnostic.Stage.CONFIGURATION, error.diagnostic?.stage)
+                assertEquals(ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION, error.diagnostic?.reason)
+                assertFalse(error.retryable)
+            }
+            org.junit.Assert.assertThrows(
+                com.helix.core.agent.ProviderBindingChangedException::class.java,
+            ) { bind(replacement) }
+            current = replacement.copy(headers = emptyMap())
+            assertConfigurationFailure(bound)
+            current = replacement.copy(connection = replacement.connection.copy(auth = ProviderAuth.None))
+            assertConfigurationFailure(bound)
+            assertEquals(List(2) { "/original/chat/completions" }, paths)
+            assertTrue(requests.all { it.second.contains("bound-model") })
+        }
+
+    @Test fun sizeRecoveryRechecksBoundHeaderAuthorizationBeforeSending() =
+        runBlocking {
+            val config = loopbackConfig()
+            var current = config
+            val adapter =
+                com.helix.provider.openai.chat.OpenAiChatProvider(
+                    config,
+                    { "fixture" },
+                    http,
+                ) { error("no image") }
+            val bound =
+                BoundModelProvider(adapter, config.model, configurationCurrent = {
+                    config.permitsBoundSend(current, true, true)
+                }) { null }
+            reply = {
+                current = config.copy(headers = emptyMap())
+                respond(it, 413, "too large")
+            }
+            val input = historicalAction(5_000, ReasoningEffort.OFF).copy(model = config.model)
+            val failure = bound.stream(input).toList().single() as ModelEvent.Error
+            assertEquals(ModelFailureDiagnostic.Stage.CONFIGURATION, failure.diagnostic?.stage)
+            assertEquals(1, requests.size)
+        }
+
+    private fun historicalAction(
+        chars: Int,
+        reasoning: ReasoningEffort,
+    ): ModelRequest {
+        val call = AssistantToolCall(ToolCallId("already-done"), ToolName("echo"), "{}")
+        return request.copy(
+            reasoning = reasoning,
+            messages =
+                request.messages +
+                    listOf(
+                        ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(call)),
+                        ModelMessage(
+                            ModelRole.TOOL,
+                            "已".repeat(chars) + "\nDelivery facts: completed",
+                            toolCallId = call.id,
+                            toolName = call.name,
+                        ),
+                        ModelMessage(ModelRole.USER, "verify without repeating"),
+                    ),
+        )
+    }
+
+    @Test fun localAndHttpSizeRejectionsRecoverOnBothAuthenticatedProtocols() =
+        runBlocking {
+            for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
+                val chat = effort == ReasoningEffort.OFF
+                val url = if (chat) BuiltInModel.GENERATION_URL else BuiltInModel.RESPONSES_URL
+                val success = if (chat) TEXT_STREAM else RESPONSE_COMPLETED
+                for (localRejection in listOf(true, false)) {
+                    requests.clear()
+                    originalUrls.clear()
+                    val input = historicalAction(if (localRejection) 85_000 else 5_000, effort)
+                    reply = { exchange ->
+                        if (!localRejection &&
+                            requests.size == 1
+                        ) {
+                            respond(exchange, 413, "too large")
+                        } else {
+                            respond(exchange, 200, success)
+                        }
+                    }
+                    val events = provider.stream(input).toList()
+                    assertEquals(events.toString(), 1, events.filterIsInstance<ModelEvent.Completed>().size)
+                    assertFalse(events.any { it is ModelEvent.Error })
+                    assertFalse(events.any { it is ModelEvent.ToolCallStarted || it is ModelEvent.ToolCallFinished })
+                    assertEquals(List(if (localRejection) 1 else 2) { url }, originalUrls)
+                    if (!localRejection) {
+                        val sizes = requests.map { it.second.toByteArray().size }
+                        assertTrue(sizes.last() < sizes.first())
+                    }
+                    assertTrue(requests.all { (headers, _) -> headers.keys.any { it.equals("Authorization", true) } })
+                    val body = requests.last().second
+                    assertEquals(2, "already-done".toRegex().findAll(body).count())
+                    assertTrue(body.contains("Do not replay effects"))
+                    assertTrue(body.contains("Delivery facts: completed"))
+                    assertTrue(body.contains("verify without repeating"))
+                    assertFalse(input.messages[2].text.contains("omitted"))
+                }
+            }
+        }
+
+    @Test fun second413AndIrreducible413KeepServerEvidence() =
+        runBlocking {
+            for ((input, attempts) in listOf(historicalAction(5_000, ReasoningEffort.OFF) to 2, request to 1)) {
+                requests.clear()
+                reply = {
+                    it.responseHeaders.add("X-Request-Id", "size-${requests.size}")
+                    respond(it, 413, "too large")
+                }
+                val failure = provider.stream(input).toList().single() as ModelEvent.Error
+                assertEquals(attempts, requests.size)
+                assertEquals(413, failure.diagnostic?.httpStatus)
+                assertEquals("size-$attempts", failure.diagnostic?.requestId)
+                assertFalse(failure.retryable)
+            }
+        }
+
+    @Test fun irreducibleLocalRejectionProtectsLatestToolResultOnBothProtocols() =
+        runBlocking {
+            for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
+                val history = historicalAction(85_000, effort)
+                val input = history.copy(messages = history.messages.dropLast(1))
+                val failure = provider.stream(input).toList().single() as ModelEvent.Error
+                assertEquals(ModelFailureDiagnostic.Reason.DEPLOYMENT_INPUT_TOO_LARGE, failure.diagnostic?.reason)
+                assertEquals(null, failure.diagnostic?.httpStatus)
+                assertFalse(failure.retryable)
+                assertTrue(requests.isEmpty())
+            }
+        }
+
+    @Test fun permissionFailureOnReducedSendRemainsTerminal() =
+        runBlocking {
+            reply = { respond(it, if (requests.size == 1) 413 else 403, "denied") }
+            val result = provider.stream(historicalAction(5_000, ReasoningEffort.MEDIUM)).toList()
+            val failure = result.single() as ModelEvent.Error
+            assertEquals(ModelErrorCode.AUTH, failure.code)
+            assertEquals(403, failure.diagnostic?.httpStatus)
+            assertFalse(failure.retryable)
+            assertEquals(2, requests.size)
+        }
+
     private fun respond(
         exchange: HttpExchange,
         status: Int,
@@ -627,6 +834,10 @@ class BuiltInModelTransportTest {
     }
 
     private companion object {
+        const val RESPONSE_COMPLETED =
+            "event: response.completed\n" +
+                "data: {\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
+
         const val LUNA_RESPONSE_TOOL_STREAM =
             """event: response.output_item.added
 data: {"output_index":0,"item":{"type":"function_call","call_id":"c1","name":"echo"}}

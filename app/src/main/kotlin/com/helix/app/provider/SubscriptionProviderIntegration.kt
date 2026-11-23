@@ -46,6 +46,11 @@ internal interface SubscriptionProviderIntegration {
 
     fun isManaged(providerId: String): Boolean
 
+    suspend fun accountState(
+        context: Context,
+        providerId: String,
+    ): ManagedAccountSnapshot? = null
+
     suspend fun accountStates(context: Context): Map<String, ManagedAccountSnapshot> = emptyMap()
 
     suspend fun probe(

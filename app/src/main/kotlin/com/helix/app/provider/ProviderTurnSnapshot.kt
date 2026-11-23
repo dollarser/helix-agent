@@ -1,7 +1,13 @@
 package com.helix.app.provider
 
+import com.helix.core.model.ProviderAuth
+import com.helix.core.model.ProviderHeaders
 import com.helix.provider.api.ProviderCapabilities
 import com.helix.provider.api.ProviderConfig
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Canonical Turn-bound provider facts shared by admission, steering revalidation and review resume. */
 internal object ProviderTurnSnapshot {
@@ -15,41 +21,65 @@ internal object ProviderTurnSnapshot {
         config: ProviderConfig,
         modelId: String?,
     ): String {
-        val capabilitiesJson =
+        val capabilities =
             runCatching {
-                (
+                val caps =
                     if (BuiltInModel.owns(config.id)) {
                         BuiltInModel.capabilitiesFor(modelId ?: config.model)
                     } else {
                         ProviderCapabilities.parse(config.capabilitySnapshot)
                     }
-                ).let { caps ->
-                    ",\"capabilities\":${ProviderCapabilities.toJsonString(caps)}"
-                }
-            }.getOrDefault("")
-        return buildString {
-            append("{\"displayName\":\"")
-            append(jsonEscape(config.displayName))
-            append("\",\"transportIdentity\":\"")
-            append(jsonEscape(config.transport.cacheKey))
-            append("\",\"model\":\"")
-            append(jsonEscape(modelId ?: config.model))
-            append("\"")
-            if (BuiltInModel.owns(config.id)) {
-                append(",\"providerId\":\"")
-                append(jsonEscape(config.id))
-                append("\"")
-            }
-            append(capabilitiesJson)
-            append("}")
+                Json.parseToJsonElement(ProviderCapabilities.toJsonString(caps))
+            }.getOrNull()
+        return kotlinx.serialization.json
+            .buildJsonObject {
+                put("displayName", JsonPrimitive(config.displayName))
+                put("transportIdentity", JsonPrimitive(config.transport.cacheKey))
+                put("bindingHash", JsonPrimitive(bindingHash(config)))
+                put("model", JsonPrimitive(modelId ?: config.model))
+                if (BuiltInModel.owns(config.id)) put("providerId", JsonPrimitive(config.id))
+                capabilities?.let { put("capabilities", it) }
+            }.toString()
+    }
+
+    fun requireTarget(
+        snapshot: String,
+        config: ProviderConfig,
+    ) {
+        if (!matchesTarget(snapshot, config)) {
+            throw com.helix.core.agent
+                .ProviderBindingChangedException()
         }
     }
 
-    private fun jsonEscape(value: String): String =
-        value
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
+    private fun matchesTarget(
+        snapshot: String,
+        config: ProviderConfig,
+    ): Boolean {
+        val fields =
+            try {
+                Json.parseToJsonElement(snapshot) as? JsonObject
+            } catch (_: IllegalArgumentException) {
+                null
+            } ?: return false
+
+        fun matches(
+            key: String,
+            expected: String,
+        ) = fields[key] == JsonPrimitive(expected)
+        return matches("transportIdentity", config.transport.cacheKey) && matches("model", config.model) &&
+            matches("bindingHash", bindingHash(config))
+    }
+
+    // Includes the credential reference only. Rotation creates a fresh alias; never read credential bytes.
+    private fun bindingHash(config: ProviderConfig): String {
+        val auth =
+            when (val binding = config.auth) {
+                ProviderAuth.ManagedAccount -> "managed"
+                ProviderAuth.None -> "none"
+                is ProviderAuth.Secret -> "secret:${binding.alias.value}"
+            }
+        val fields = listOf(config.id, config.provisioning.name, auth, ProviderHeaders.toStorageString(config.headers))
+        return analysisHash(JsonArray(fields.map { JsonPrimitive(it) }).toString())
+    }
 }

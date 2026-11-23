@@ -15,7 +15,7 @@ data class CliAccountState(
     val revision: String? = null,
 ) {
     init {
-        require(state in setOf("LOGGED_IN", "LOGGED_OUT", "CREDENTIAL_ERROR"))
+        require(state in setOf("LOGGED_IN", "LOGGED_OUT", "CREDENTIAL_ERROR", "UNAVAILABLE"))
         require((state == "LOGGED_IN") == (revision != null))
         require(revision == null || REVISION.matches(revision))
     }

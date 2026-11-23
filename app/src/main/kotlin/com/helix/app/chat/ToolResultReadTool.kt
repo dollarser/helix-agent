@@ -86,7 +86,7 @@ internal object ToolResultReadTool {
                                 "description":"Exact resultRef from a previous result in this conversation, not a file path."
                             },
                             "offset":{
-                                "type":"integer","minimum":0,"default":0,
+                                "type":"integer","minimum":0,"maximum":2147483647,"default":0,
                                 "description":"Unicode code-point offset, not bytes. Omit initially; then copy nextOffset."
                             },
                             "maxCharacters":{
@@ -202,10 +202,7 @@ internal object ToolResultReadTool {
         maxCharacters: Int = PAGE_CHARACTERS,
         logAvailable: Boolean = false,
     ): JsonObject {
-        require(maxCharacters in 1..MAX_PAGE_CHARACTERS)
-        val count = content.codePointCount(0, content.length)
-        require(offset in 0..count)
-        val end = minOf(count.toLong(), offset.toLong() + maxCharacters).toInt()
+        val page = textPage(content, offset, maxCharacters)
         return buildJsonObject {
             put("contentKind", "tool_result")
             put("paginationScope", "result_body")
@@ -235,13 +232,28 @@ internal object ToolResultReadTool {
                 (execution?.get("exitCode") as? JsonPrimitive)?.intOrNull?.let { put("exitCode", it) }
                 (execution?.get("logTruncated") as? JsonPrimitive)?.booleanOrNull?.let { put("logTruncated", it) }
             }
+            page.forEach { (key, value) -> put(key, value) }
+            if ("nextOffset" in page) put("readHint", PAGINATION_HINT)
+        }
+    }
+
+    /** Identity, source status and continuation instructions belong to the requesting tool. */
+    fun textPage(
+        content: String,
+        offset: Int,
+        maxCharacters: Int = PAGE_CHARACTERS,
+    ): JsonObject {
+        require(maxCharacters in 1..MAX_PAGE_CHARACTERS)
+        val count = content.codePointCount(0, content.length)
+        require(offset in 0..count)
+        val end = minOf(count.toLong(), offset.toLong() + maxCharacters).toInt()
+        return buildJsonObject {
             put("offset", offset)
             put("totalCharacters", count)
             put("content", content.substring(content.offsetByCodePoints(0, offset), content.offsetByCodePoints(0, end)))
             put("truncated", end < count)
             if (end < count) {
                 put("nextOffset", end)
-                put("readHint", PAGINATION_HINT)
             }
         }
     }

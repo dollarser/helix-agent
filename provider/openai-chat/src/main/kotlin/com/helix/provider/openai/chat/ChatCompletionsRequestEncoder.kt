@@ -191,13 +191,13 @@ public class ChatCompletionsRequestEncoder(
                     if (message.images.isEmpty()) {
                         // An assistant tool-call step may be textless (its content IS the
                         // calls): the wire accepts `content: null` then.
-                        if (message.text.isEmpty()) JsonNull else JsonPrimitive(message.text)
+                        if (message.modelText.isEmpty()) JsonNull else JsonPrimitive(message.modelText)
                     } else {
                         buildJsonArray {
                             add(
                                 buildJsonObject {
                                     put("type", JsonPrimitive("text"))
-                                    put("text", JsonPrimitive(message.text))
+                                    put("text", JsonPrimitive(message.modelText))
                                 },
                             )
                             message.images.forEach { image ->

@@ -192,7 +192,7 @@ public class ResponsesRequestEncoder(
                         add(
                             buildJsonObject {
                                 put("type", textPartType(message.role))
-                                put("text", message.text)
+                                put("text", message.modelText)
                             },
                         )
                         if (message.role == ModelRole.USER) {

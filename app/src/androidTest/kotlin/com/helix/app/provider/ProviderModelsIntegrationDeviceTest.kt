@@ -234,6 +234,29 @@ class ProviderModelsIntegrationDeviceTest {
             }
         }
 
+    @Test fun unavailableBoundAccountBlocksOnlyThatAttemptAndRecoversWithoutBulkRefresh() =
+        runBlocking {
+            Fixture(managed = true).use { f ->
+                check(f.service.runConnectionTest("p", "b") is ProbeOutcome.Ok)
+                val bound = f.service.modelProviderFor("p", "b")
+                val request = ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "next")))
+                val reads = f.accountReads
+                val bulk = f.bulkReads
+                val generations = f.generations
+                f.accountUnavailable = true
+                val failure = bound.stream(request).toList().single() as ModelEvent.Error
+                assertEquals(ModelErrorCode.TRANSPORT, failure.code)
+                assertEquals("ACCOUNT_STATE_UNAVAILABLE", failure.diagnostic?.reason?.name)
+                assertTrue(failure.retryable)
+                assertEquals(generations, f.generations)
+                f.accountUnavailable = false
+                bound.stream(request).toList()
+                assertEquals(generations + 1, f.generations)
+                assertEquals(reads + 2, f.accountReads)
+                assertEquals(bulk, f.bulkReads)
+            }
+        }
+
     @Test fun accountChangeRejectsAnInFlightModelProbe() =
         runBlocking {
             Fixture(managed = true).use { f ->
@@ -568,6 +591,9 @@ class ProviderModelsIntegrationDeviceTest {
         val catalogRequests = java.util.concurrent.CopyOnWriteArrayList<WireRequest>()
         var generationFailure: ModelErrorCode? = null
         var capabilityFailure: ModelErrorCode? = null
+        var accountUnavailable = false
+        var accountReads = 0
+        var bulkReads = 0
         var login = ManagedAccountSnapshot(ManagedAccountSnapshot.State.LOGGED_IN, FIRST_LOGIN)
         var probePause: suspend () -> Unit = {}
         val service: ProviderService
@@ -620,7 +646,15 @@ class ProviderModelsIntegrationDeviceTest {
             val hooks =
                 ManagedProviderHooks(
                     isManaged = { managed && it == "p" },
-                    accounts = { mapOf("p" to login) },
+                    account = { id ->
+                        check(id == "p")
+                        accountReads++
+                        if (accountUnavailable) null else login
+                    },
+                    accounts = {
+                        bulkReads++
+                        mapOf("p" to login)
+                    },
                     probe = { config, _ ->
                         probed += config.model
                         probePause()

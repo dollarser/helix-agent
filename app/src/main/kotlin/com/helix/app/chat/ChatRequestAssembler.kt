@@ -7,6 +7,7 @@ import com.helix.app.application.context.PromptContentContributions
 import com.helix.app.application.context.SystemPromptContext
 import com.helix.app.application.context.SystemPromptRequest
 import com.helix.app.application.tools.FileToolArguments
+import com.helix.app.application.tools.SkillReadArguments
 import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.app.goal.GoalLifecycleService
 import com.helix.app.goal.GoalLifecycleTools
@@ -327,6 +328,14 @@ internal class ChatRequestAssembler(
                     goalMode = control.mode == AgentMode.GOAL,
                 )
             }
+        val skillSelectors =
+            SkillReadArguments.selectors(
+                snapshot?.readableSkills ?: toolPipeline.skills
+                    ?.listForModel(sessionId, turnId)
+                    .orEmpty()
+                    .filter { it.enabled }
+                    .map { it.key },
+            )
         val tools =
             modelTools(
                 sessionId,
@@ -334,6 +343,7 @@ internal class ChatRequestAssembler(
                 turn?.let(AutomaticRecoveryPolicy::isInspection) == true,
                 goalNames,
                 directSkillToolNames(contributions),
+                skillSelectors,
             )
         return tools to
             PromptContentContributions.sections(
@@ -341,6 +351,7 @@ internal class ChatRequestAssembler(
                 toolPipeline.mcpDiscovery.catalog(sessionId),
                 snapshot?.readiness,
                 tools.map { it.name.value }.toSet(),
+                skillSelectors,
             )
     }
 
@@ -350,6 +361,7 @@ internal class ChatRequestAssembler(
         recoveryOnly: Boolean,
         goalNames: Set<String>,
         skillNames: Set<String>,
+        skillSelectors: Map<String, com.helix.extensions.skills.SkillKey>,
     ): List<ModelToolSchema> {
         val preferred =
             toolPipeline.plugins?.preferredTools(sessionId).orEmpty() +
@@ -395,7 +407,7 @@ internal class ChatRequestAssembler(
                     preferred = preferred,
                 )
             }.map { descriptor ->
-                ToolModelSchemaProjection.project(descriptor).copy(
+                ToolModelSchemaProjection.project(descriptor, skillSelectors).copy(
                     bindingRef = bindings.single { it.descriptor == descriptor }.ref,
                 )
             }
@@ -411,7 +423,7 @@ internal class ChatRequestAssembler(
      * fails the turn closed (ADR-0014 §4: 「发送、重试、恢复前重验 hash；变化或缺失即失败关闭」).
      * The TOTAL base64 of all images in the request is bounded by
      * [VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES] — the strictest provider request-size
-     * bound — and an over-budget conversation fails closed with an actionable error.
+     * bound. Current USER input has priority over optional historical pixels.
      */
     private data class History(
         val messages: List<ModelMessage>,
@@ -477,19 +489,20 @@ internal class ChatRequestAssembler(
             historyRows.filter { row ->
                 row.role == ModelRole.USER.name && row.messageId != null && !row.content.isNullOrBlank()
             }
-        val userMessages = messages.filter { it.role == ModelRole.USER }
-        require(userRows.size == userMessages.size) {
-            "history USER rows and USER messages diverge — image binding refused"
-        }
-        val userImages = restoreUserImages(messages, userRows)
         val target = modelTarget(sessionId, currentTurnId)
         val config = providerService.storedConfig(target.first)
+        val model = target.second ?: config.model
+        val userImages =
+            restoreUserImages(
+                messages,
+                userRows,
+                setOfNotNull(currentTurnId, retryTurnId),
+                { providerService.capabilitiesFor(config.id, model)?.vision == true },
+                imageVerifier::verifiedImagesFor,
+            )
         val restored =
             ToolVisualFeedback(storage, providerService, toolVisionConsent).restore(
-                sessionId,
-                currentTurnId,
-                config,
-                target.second ?: config.model,
+                ToolVisualFeedback.Target(sessionId, currentTurnId, config, target.second ?: config.model),
                 userImages,
                 historyRows,
                 responseReview = review != null,
@@ -548,20 +561,6 @@ internal class ChatRequestAssembler(
             )
         }
 
-    private suspend fun restoreUserImages(
-        messages: List<ModelMessage>,
-        userRows: List<ChatHistoryBuilder.PersistedRow>,
-    ): List<ModelMessage> {
-        var userRow = 0
-        return messages.map { message ->
-            if (message.role == ModelRole.USER) {
-                message.copy(images = imageVerifier.imageReferencesFor(userRows[userRow++].messageId.orEmpty()))
-            } else {
-                message
-            }
-        }
-    }
-
     private fun selectHistoryMessages(
         system: PromptSnapshot,
         sessionId: String,
@@ -613,6 +612,45 @@ internal class ChatRequestAssembler(
         requireNotNull(storage.sessions.resolve(sessionId).providerId) {
             "session has no provider"
         }
+}
+
+/** Reserve the current input (including a retry's original USER row), then fill from newest history. */
+internal suspend fun restoreUserImages(
+    messages: List<ModelMessage>,
+    userRows: List<ChatHistoryBuilder.PersistedRow>,
+    currentTurns: Set<String>,
+    visionAvailable: suspend () -> Boolean,
+    verifiedImagesFor: suspend (String) -> List<ImageReferenceVerifier.ImageBindingFacts>,
+): List<ModelMessage> {
+    val indices = messages.indices.filter { messages[it].role == ModelRole.USER }
+    require(indices.size == userRows.size) { "history USER rows and USER messages diverge — image binding refused" }
+    val (current, historical) = userRows.indices.partition { userRows[it].turnId in currentTurns }
+    val output = messages.toMutableList()
+    var remaining = VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES.toLong()
+    for (index in current) {
+        val images = verifiedImagesFor(requireNotNull(userRows[index].messageId))
+        remaining -= images.sumOf { it.base64Bytes }
+        require(remaining >= 0) { "Current user images exceed the per-request budget" }
+        output[indices[index]] = messages[indices[index]].copy(images = images.map { it.reference })
+    }
+    var vision: Boolean? = null
+    for (index in historical.asReversed()) {
+        val images = verifiedImagesFor(requireNotNull(userRows[index].messageId))
+        if (images.isEmpty()) continue
+        val available = vision ?: visionAvailable().also { vision = it }
+        // Keep a prefix so persisted attachment labels still identify each visible image in order.
+        val selected =
+            buildList {
+                for (image in images) {
+                    if (!available || image.base64Bytes > remaining) break
+                    add(image.reference)
+                    remaining -= image.base64Bytes
+                }
+            }
+        output[indices[index]] =
+            messages[indices[index]].copy(images = selected, omittedUserImages = images.size - selected.size)
+    }
+    return output
 }
 
 internal fun orderedChatHistory(

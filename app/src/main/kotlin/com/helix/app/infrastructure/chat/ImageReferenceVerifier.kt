@@ -24,18 +24,13 @@ internal class ImageReferenceVerifier(
      * request-wide base64 budget is enforced. Any miss throws [IllegalArgumentException] and
      * the turn fails closed; there is no silent drop and no raw fallback.
      */
-    suspend fun imageReferencesFor(messageId: String): List<ImageReference> {
-        val bindings = storage.messageAttachments.listByMessage(messageId)
-        if (bindings.isEmpty()) return emptyList()
-        var totalBase64 = 0L
-        val images = ArrayList<ImageReference>(bindings.size)
-        for (binding in bindings) {
-            val facts = verifiedImageBinding(binding) ?: continue // a text binding is not an image
-            totalBase64 += facts.base64Bytes
-            images += facts.reference
-        }
-        require(totalBase64 <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES) {
-            "the session's image data exceeds the per-request budget — start a new session to send more images"
+    suspend fun imageReferencesFor(messageId: String): List<ImageReference> =
+        verifiedImagesFor(messageId).map { it.reference }
+
+    suspend fun verifiedImagesFor(messageId: String): List<ImageBindingFacts> {
+        val images = storage.messageAttachments.listByMessage(messageId).mapNotNull { verifiedImageBinding(it) }
+        require(images.sumOf { it.base64Bytes } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES) {
+            "the message's images exceed the per-request budget"
         }
         return images
     }
@@ -46,7 +41,7 @@ internal class ImageReferenceVerifier(
      * is, and an [IllegalArgumentException] (the turn fails closed) when the artifact changed or
      * vanished — the ADR's re-verify-before-send/retry/restore rule.
      */
-    private data class ImageBindingFacts(
+    data class ImageBindingFacts(
         val reference: ImageReference,
         val base64Bytes: Long,
     )

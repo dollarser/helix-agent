@@ -254,6 +254,7 @@ internal class EngineLoopFixture(
                 override suspend fun modelProviderFor(
                     providerId: String,
                     model: String,
+                    providerSnapshot: String?,
                 ) = provider
 
                 override suspend fun contextSettings(

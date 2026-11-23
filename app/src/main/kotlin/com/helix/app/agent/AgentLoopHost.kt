@@ -72,7 +72,8 @@ internal class AgentLoopHost(
                     override suspend fun modelProviderFor(
                         providerId: String,
                         model: String,
-                    ) = providerService.modelProviderFor(providerId, model)
+                        providerSnapshot: String?,
+                    ) = providerService.modelProviderFor(providerId, model, providerSnapshot)
 
                     override suspend fun contextSettings(
                         providerId: String,

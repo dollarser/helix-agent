@@ -253,7 +253,7 @@ public class AnthropicRequestEncoder(
                         addToolResultBlock(result, resolver)
                     }
                     run.userMessages.forEach { user ->
-                        addTextBlock(user.text)
+                        addTextBlock(user.modelText)
                         user.images.forEach { image -> addImageBlock(image, resolver) }
                     }
                 }
@@ -267,7 +267,7 @@ public class AnthropicRequestEncoder(
                     put("role", "user")
                     putJsonArray("content") {
                         run.userMessages.forEach { user ->
-                            addTextBlock(user.text)
+                            addTextBlock(user.modelText)
                             user.images.forEach { image -> addImageBlock(image, resolver) }
                         }
                     }
@@ -292,10 +292,10 @@ public class AnthropicRequestEncoder(
         return buildJsonObject {
             put("role", role)
             if (isPlain) {
-                put("content", message.text)
+                put("content", message.modelText)
             } else {
                 putJsonArray("content") {
-                    addTextBlock(message.text)
+                    addTextBlock(message.modelText)
                     message.toolCalls.forEach { call ->
                         addToolUseBlock(call, toolNames)
                     }

@@ -211,7 +211,10 @@ class SkillRepository(
                         require(it.size <= resourceLimitBytes) { "Skill resource exceeds the read limit" }
                     }
                 } else {
-                    readBounded(resourcePath(record.directory, relativePath))
+                    val expected = requireNotNull(record.fileHashes[relativePath]) { "Unknown skill resource" }
+                    readBounded(resourcePath(record.directory, relativePath)).also {
+                        require(sha256(it) == expected) { "SKILL_SNAPSHOT_CHANGED" }
+                    }
                 }
             val text = decodeUtf8OrNull(bytes)
             SkillResource(
@@ -378,7 +381,8 @@ class SkillRepository(
             val loaded = SkillLoader().load(snapshot.directory, SkillSource.USER_IMPORTED)
             val document = loaded.copy(catalogEntry = loaded.catalogEntry.copy(ownerId = snapshot.ownerId))
             val key = document.catalogEntry.toKey(snapshot.snapshotHash)
-            records[key] = SkillRecord(document, snapshot.directory)
+            records[key] =
+                SkillRecord(document, snapshot.directory, preview.files.associate { it.relativePath to it.sha256 })
             key
         }
 
@@ -471,7 +475,8 @@ class SkillRepository(
                         require(preview.snapshotHash == container.fileName.toString())
                         val loaded = SkillLoader().load(directory, SkillSource.USER_IMPORTED)
                         val document = loaded.copy(catalogEntry = loaded.catalogEntry.copy(ownerId = ownerId))
-                        records[document.catalogEntry.toKey(preview.snapshotHash)] = SkillRecord(document, directory)
+                        records[document.catalogEntry.toKey(preview.snapshotHash)] =
+                            SkillRecord(document, directory, preview.files.associate { it.relativePath to it.sha256 })
                     }
                 }
         }
@@ -693,6 +698,7 @@ class SkillRepository(
     private data class SkillRecord(
         val document: SkillDocument,
         val directory: Path?,
+        val fileHashes: Map<String, String> = emptyMap(),
     )
 
     companion object {

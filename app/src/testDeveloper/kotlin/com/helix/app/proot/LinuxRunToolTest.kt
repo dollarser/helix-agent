@@ -292,7 +292,7 @@ class LinuxRunToolTest {
         // The FULL script (审批 UI 必须展示完整 script), not truncated.
         assertEquals("git log -1 && echo done", e.code)
         // ADR-RUNTIME-001: the runtime shares the developer app network permission.
-        assertTrue(e.online)
+        assertEquals(com.helix.feature.conversation.R.string.approval_yes, e.networkRes)
         // The limits line names the fixed deadline and execution boundary.
         // (HXA-069 localization merge: the card fields are string-resource IDs +
         // args resolved by the UI; the JVM test asserts the resource wiring.)
@@ -321,8 +321,16 @@ class LinuxRunToolTest {
             com.helix.app.approval.ApprovalUiMapper
                 .codeExecutionUi(d, args)
         assertTrue(ui != null)
-        assertEquals("python3 -c print(1)", ui!!.code)
-        assertTrue(ui.online)
+        assertEquals("""["python3","-c","print(1)"]""", ui!!.code)
+        val joined =
+            requireNotNull(
+                com.helix.app.approval.ApprovalUiMapper.codeExecutionUi(
+                    d,
+                    buildJsonObject { put("argv", jsonArrayOf("python3", "-c print(1)")) },
+                ),
+            )
+        assertFalse(joined.codeSha256Short == ui.codeSha256Short)
+        assertEquals(com.helix.feature.conversation.R.string.approval_yes, ui.networkRes)
         assertEquals(ApprovalCardUi.NO_INPUT, ui.inputSourceRes)
     }
 

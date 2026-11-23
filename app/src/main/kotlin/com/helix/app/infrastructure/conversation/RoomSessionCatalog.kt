@@ -225,7 +225,7 @@ internal class RoomSessionCatalog(
                     storage.sessions.selectModel(sessionId, providerId, modelId)
                     true
                 } else {
-                    storage.sessions.selectFutureModel(
+                    storage.sessions.canApplyFutureControls(
                         sessionId,
                         providerId,
                         modelId,

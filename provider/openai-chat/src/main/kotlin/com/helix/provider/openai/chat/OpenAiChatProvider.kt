@@ -5,6 +5,7 @@ import com.helix.provider.api.CredentialLookup
 import com.helix.provider.api.ProviderConfig
 import com.helix.provider.api.ProviderDescriptor
 import com.helix.provider.api.ProviderToolNames
+import com.helix.provider.api.RequestEncoder
 import com.helix.provider.api.StreamDecoder
 import com.helix.provider.api.WireModelProvider
 import com.helix.provider.api.resolveCredential
@@ -32,6 +33,7 @@ public class OpenAiChatProvider(
     credentials: CredentialLookup,
     wire: WireClient,
     imageResolver: ImageResolver,
+    adaptEncoder: (RequestEncoder) -> RequestEncoder,
 ) : WireModelProvider(
         descriptor =
             ProviderDescriptor(
@@ -42,11 +44,18 @@ public class OpenAiChatProvider(
             ),
         credentials = credentials,
         wire = wire,
-        encoder = ChatCompletionsRequestEncoder(imageResolver),
+        encoder = adaptEncoder(ChatCompletionsRequestEncoder(imageResolver)),
         newDecoder = { ChatCompletionsStreamDecoder() },
         secretAlias = (config.auth as? com.helix.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
     ) {
+    public constructor(
+        config: ProviderConfig,
+        credentials: CredentialLookup,
+        wire: WireClient,
+        imageResolver: ImageResolver,
+    ) : this(config, credentials, wire, imageResolver, { it })
+
     init {
         require(config.protocol == ProviderProtocol.OPENAI_CHAT_COMPLETIONS) {
             "OpenAiChatProvider requires protocol OPENAI_CHAT_COMPLETIONS, got ${config.protocol}"

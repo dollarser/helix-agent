@@ -18,6 +18,9 @@ import com.helix.core.agent.TurnTerminalCheckpoint
 import com.helix.core.model.Clock
 import com.helix.core.model.CompactManifestCodec
 import com.helix.core.model.MessageRefEntry
+import com.helix.core.model.ModelErrorCode
+import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.TurnState
 import kotlinx.coroutines.withContext
@@ -74,7 +77,12 @@ class AgentLoop(
                 Entry.BACKFILL -> contextAssembler.buildBackfill(sessionId, turnId, retryTurnId, control)
             }
         runtimeRecord?.let { require(context.model == it.modelId) { "Turn runtime model drift" } }
-        val provider = models.modelProviderFor(providerId, context.model)
+        val provider =
+            try {
+                models.modelProviderFor(providerId, context.model, runtimeRecord?.providerSnapshot)
+            } catch (_: ProviderBindingChangedException) {
+                return configurationChanged(coordinator)
+            }
         var manualCommandPending = ContextCommands.parseCompact(context.messages.lastOrNull()) != null
         var compactionRound = compactionCycles.create(sessionId, turnId, providerId, context)
         var toolRounds = runtimeRecord?.admittedToolRounds ?: 0
@@ -202,10 +210,12 @@ class AgentLoop(
                 }
             val recoveryElapsed =
                 recoveryStartedNanos?.let { (System.nanoTime() - it).coerceAtLeast(0) / 1_000_000 } ?: 0
+            val mayRetry =
+                ModelRecoveryPolicy.beforeAccountDispatch(acc) ||
+                    (provider.allowsEmptyInferenceRetry && !request.nativeWebSearch)
             val retryDelay =
                 ModelRecoveryPolicy.retryDelayMillis(
-                    provider.allowsEmptyInferenceRetry && compaction == null && !request.nativeWebSearch &&
-                        !context.responseReview,
+                    mayRetry && compaction == null && !context.responseReview,
                     modelRetries,
                     acc,
                 )
@@ -215,7 +225,7 @@ class AgentLoop(
                     ModelFailureDiagnostics.record(
                         decision.errorCode,
                         acc,
-                        provider.allowsEmptyInferenceRetry && !request.nativeWebSearch,
+                        mayRetry,
                         retryDelay,
                         modelRetries,
                     ),
@@ -397,6 +407,27 @@ class AgentLoop(
                 )
             }
         return CompactManifestCodec.encodeCompact(manifest)
+    }
+
+    private suspend fun configurationChanged(coordinator: AgentTurnJournal): TurnLoopResult.Terminal {
+        val state = coordinator.currentStream()
+        state.apply(
+            ModelEvent.Error(
+                ModelErrorCode.PROTOCOL,
+                false,
+                ModelFailureDiagnostic(
+                    ModelFailureDiagnostic.Stage.CONFIGURATION,
+                    ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION,
+                    adapterRetryable = false,
+                ),
+            ),
+        )
+        val outcome = state.terminal(execution.isCancelled(coordinator.id))
+        coordinator.recordDiagnostic(
+            ModelFailureDiagnostics.TYPE,
+            ModelFailureDiagnostics.record(outcome.errorCode, state, false, null, 0),
+        )
+        return TurnLoopResult.Terminal(outcome)
     }
 
     @Suppress("LongParameterList")

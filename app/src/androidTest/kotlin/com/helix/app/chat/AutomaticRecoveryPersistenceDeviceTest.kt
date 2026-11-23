@@ -7,6 +7,7 @@ import com.helix.app.infrastructure.agent.createRoomTurnEngine
 import com.helix.core.model.Clock
 import com.helix.core.model.TurnState
 import com.helix.core.model.input.InputConfiguration
+import com.helix.core.model.input.InputRecoveryValidation
 import com.helix.core.model.input.SessionInputDelivery
 import com.helix.core.model.input.SessionInputSpec
 import com.helix.core.storage.HelixStorage
@@ -38,7 +39,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 fun recovery() =
                     AutomaticInputRecovery(RoomInputRecoveryStore(storage, Any()), clock, {
                         checks++
-                        true
+                        InputRecoveryValidation.Ready
                     }, { "Ended" })
                 recovery().recover("session")
                 assertEquals(SessionInputState.PENDING, storage.sessionInputs.get("input")?.state)
@@ -104,7 +105,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 val engine = createRoomTurnEngine(storage, clock, idGenerator = { UUID.randomUUID().toString() })
                 AutomaticInputRecovery(RoomInputRecoveryStore(storage, engine.executionGate), clock, {
                     engine.requestCancel("parent", "session", false, false, "USER_STOP")
-                    true
+                    InputRecoveryValidation.Ready
                 }, { "Ended" }).recover("session")
                 assertEquals("USER_STOP", storage.turns.resolve("parent").errorCode)
                 assertEquals(before, storage.sessionInputs.get("input"))
@@ -126,7 +127,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                             input().copy(revision = original.revision + 1, text = "User replacement"),
                         ),
                     )
-                    false
+                    InputRecoveryValidation.AttachmentChanged
                 }, { "Ended" }).recover("session")
                 val current = requireNotNull(storage.sessionInputs.get("input"))
                 assertEquals(original.revision + 1, current.revision)
@@ -144,7 +145,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 val before = storage.sessionInputs.get("input")
                 AutomaticInputRecovery(RoomInputRecoveryStore(storage, Any()), clock, {
                     storage.sessions.archive("session", 3)
-                    true
+                    InputRecoveryValidation.Ready
                 }, { "Ended" }).recover("session")
                 assertEquals(before, storage.sessionInputs.get("input"))
                 assertTrue(storage.messages.listBySession("session").isEmpty())

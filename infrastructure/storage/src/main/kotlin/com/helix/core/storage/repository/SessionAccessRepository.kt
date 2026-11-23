@@ -143,7 +143,6 @@ class SessionAccessRepository(
     fun archive(
         caller: SessionHistoryCaller,
         access: SessionAccess,
-        expectedArchived: Boolean,
     ): Boolean {
         require(caller.toolName in setOf("session_archive", "session_restore") && access.manageMetadata)
         validate(caller, access)
@@ -155,8 +154,8 @@ class SessionAccessRepository(
             caller.turnId,
             caller.callId,
             caller.toolName,
-            expectedArchived,
-            archivedAt,
+            expectedArchived = archivedAt == null,
+            archivedAt = archivedAt,
         ) ==
             1
     }

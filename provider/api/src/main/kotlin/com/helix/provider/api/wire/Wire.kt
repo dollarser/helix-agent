@@ -125,15 +125,21 @@ public class WireRequestRejectedException(
     public val reason: Reason = Reason.INVALID_REQUEST,
 ) : IllegalArgumentException(reason.guidance) {
     public enum class Reason(
+        public val diagnosticReason: com.helix.core.model.ModelFailureDiagnostic.Reason,
         public val guidance: String,
     ) {
         UNSUPPORTED_MEDIA(
+            com.helix.core.model.ModelFailureDiagnostic.Reason.DEPLOYMENT_UNSUPPORTED_MEDIA,
             "This media type or reference is not supported by this deployment; " +
                 "use a supported image attachment or select another model.",
         ),
         INPUT_TOO_LARGE(
+            com.helix.core.model.ModelFailureDiagnostic.Reason.DEPLOYMENT_INPUT_TOO_LARGE,
             "Input exceeds this deployment's byte limit; compact the conversation or select another model.",
         ),
-        INVALID_REQUEST("The deployment cannot accept this request; check the model configuration."),
+        INVALID_REQUEST(
+            com.helix.core.model.ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION,
+            "The deployment cannot accept this request; check the model configuration.",
+        ),
     }
 }

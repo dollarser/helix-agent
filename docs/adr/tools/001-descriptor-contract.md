@@ -253,3 +253,7 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 ### Decision history — 2026-11-17：Mobile Use 技能渐进披露
 
 普通节点任务不再先强制加载完整长参考。`android-ui-task/SKILL.md` 保留当前授权/display、token 失效、按需动作后观察、不重放与效果/返回核验等共同决策；语义边界、视觉/手势和交接/display 细节分别按触发条件经 `skills_read_resource` 读取。现有参考内容保留并分组，资源继续进入 SkillLoader 的同一内容 hash，权限与调用机制不变。参考 [Agent Skills specification](https://agentskills.io/specification) 的按需资源结构与 [Anthropic authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) 的渐进披露原则，不拷贝其产品实现。真实节点 A/B 与此前点击观察实验分开，不能仅用正文变短推断任务更快或质量不降。
+
+### Decision history — 2026-11-23：读取的首段默认值和续读身份
+
+`session_read` 首段省略 `offset` 即从零开始；显式偏移仍需是非负、可表示的精确整数。消息 ID、正文哈希、引用及目标会话授权不推导。续读提示沿用同一个工具、身份、作用域和 `nextOffset`，不误用 `tools_read_result` 的 `resultRef`。只有保存的工具回执可自称 `tool_result`。知识库失败提示区分缺页版本、游标失配、内容不可交付与权限失效，不回显来源正文，也不自动重试或扩大授权。

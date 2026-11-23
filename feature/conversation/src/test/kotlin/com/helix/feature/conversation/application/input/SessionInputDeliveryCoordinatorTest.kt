@@ -6,6 +6,8 @@ import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.input.InputConfiguration
+import com.helix.core.model.input.InputRecoveryValidation
+import com.helix.core.model.input.KnowledgeReference
 import com.helix.core.model.input.SessionInputDelivery
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -46,7 +48,37 @@ class SessionInputDeliveryCoordinatorTest {
             assertEquals(listOf(fixture.key), fixture.store.parked)
         }
 
+    @Test fun recoveryWaitsForOriginalConfigurationAndAuthority() =
+        runBlocking {
+            val fixture = Fixture()
+
+            suspend fun waits(reason: String) {
+                assertEquals(InputRecoveryValidation.Wait(reason), fixture.coordinator.validateRecovery(fixture.key))
+            }
+            fixture.store.model = "other"
+            waits("INPUT_CONFIGURATION_CHANGED")
+            fixture.store.model = "model"
+            fixture.skillsAvailable = false
+            waits("SKILL_ACTIVATION_UNAVAILABLE")
+            fixture.skillsAvailable = true
+            val reference = KnowledgeReference("NOTE", "note", "Note", "a".repeat(64), 1)
+            fixture.store.input = fixture.store.input.copy(knowledgeReferences = listOf(reference))
+            fixture.toolsAvailable = false
+            waits("REFERENCE_TOOLS_REQUIRED")
+            fixture.toolsAvailable = true
+            fixture.referenceValid = false
+            waits("KNOWLEDGE_REFERENCE_CHANGED")
+            fixture.referenceValid = true
+            assertEquals(InputRecoveryValidation.Ready, fixture.coordinator.validateRecovery(fixture.key))
+            fixture.store.loadFailure = IllegalArgumentException("SESSION_DELEGATION_REVOKED")
+            waits("SESSION_DELEGATION_REVOKED")
+            assertTrue(fixture.store.parked.isEmpty())
+        }
+
     private class Fixture {
+        var skillsAvailable = true
+        var referenceValid = true
+        var toolsAvailable = true
         val control = RunControlConfig(AgentMode.ACT, true, TurnBudgets(maxOutputTokens = 1000))
         val key = InputDeliveryKey("input", "session", 7)
         val store =
@@ -81,15 +113,16 @@ class SessionInputDeliveryCoordinatorTest {
                 },
                 Any(),
                 {},
-                { true },
-                { _, _, _ -> true },
-                { _, _ -> true },
+                { referenceValid },
+                { _, _, _ -> toolsAvailable },
+                { _, _ -> skillsAvailable },
             )
     }
 
     private class Store(
-        val input: AcceptedInputSnapshot,
+        var input: AcceptedInputSnapshot,
     ) : SessionInputDeliveryStore {
+        var model = "model"
         var targetSnapshot = "provider-facts"
         var loadFailure: RuntimeException? = null
         val targets = mutableListOf<String>()
@@ -103,7 +136,7 @@ class SessionInputDeliveryCoordinatorTest {
             }
         }
 
-        override fun selection(sessionId: String) = InputSessionSelection("provider", "model")
+        override fun selection(sessionId: String) = InputSessionSelection("provider", model)
 
         override fun headSteer(
             sessionId: String,

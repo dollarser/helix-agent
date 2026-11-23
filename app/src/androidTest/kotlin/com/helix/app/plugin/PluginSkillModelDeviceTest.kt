@@ -56,7 +56,7 @@ class PluginSkillModelDeviceTest {
                 c.chatService.sendTestMessage(
                     id,
                     "This is a read-only plugin documentation check. Call skills_list, find chat-reply, " +
-                        "then call skills_read with its exact source/name/snapshotHash/ownerId. " +
+                        "then call skills_read with its current skill selector. " +
                         "Report its first Markdown heading. " +
                         "Do not call any phone tool, send messages, or modify files.",
                 )

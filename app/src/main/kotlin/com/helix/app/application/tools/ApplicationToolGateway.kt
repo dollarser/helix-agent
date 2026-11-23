@@ -172,14 +172,16 @@ internal class ApplicationToolGateway(
             val descriptor = ref?.let(toolPipeline.registry::resolveBinding)?.descriptor
             val shape = ToolArgumentPreparation.parseObject(call.arguments)
             val extracted = ToolPresentationMetadata.extract(call.arguments, shape)
-            val arguments =
-                if (shape is ToolArgumentPreparation.Ready && directory != null &&
-                    FileToolArguments.handles(descriptor)
-                ) {
-                    FileToolArguments.bindRequest(extracted.businessArgumentsJson, directory, descriptor?.name?.value)
-                } else {
-                    extracted.businessArgumentsJson
+            var arguments = extracted.businessArgumentsJson
+            if (shape is ToolArgumentPreparation.Ready) {
+                if (SkillReadArguments.handles(descriptor)) {
+                    val schema = exposedTools.single { it.name.value == call.name }
+                    arguments = SkillReadArguments.bind(schema, arguments)
                 }
+                if (directory != null && FileToolArguments.handles(descriptor)) {
+                    arguments = FileToolArguments.bindRequest(arguments, directory, descriptor?.name?.value)
+                }
+            }
             call.copy(
                 arguments = arguments,
                 presentation = extracted.presentation,

@@ -1,6 +1,9 @@
 package com.helix.app.provider
 
 import com.helix.core.model.Clock
+import com.helix.core.model.ModelErrorCode
+import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.ProviderTransport
 import com.helix.core.model.ReasoningEffort
@@ -26,8 +29,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -71,42 +72,29 @@ class ProviderService(
         ),
 ) {
     private val _contextRevision = MutableStateFlow(0L)
-    private val accountSync = Mutex()
+    private val accountObservation =
+        ManagedAccountObservation(storage, testStatus.accounts, managed, ::recordAccount, ::refreshNow)
     val sourceGroups: List<com.helix.core.model.ProviderProvisioningKind>
         get() = ProviderChannelPolicy.groups(managedAccountsEnabled)
 
-    /** Local readiness handshake only; it never sends a generation request. */
-    suspend fun refreshManagedAccounts() =
-        withContext(Dispatchers.IO) {
-            accountSync.withLock {
-                if (!managedAccountsEnabled) return@withLock
-                val sources = storage.providerConfigs.list().filter { managed.isManaged(it.id) }
-                if (sources.isEmpty()) return@withLock
-                val observed =
-                    try {
-                        managed.accounts()
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        emptyMap()
-                    }
-                sources.forEach { source ->
-                    val previous = testStatus.accounts.read(source.id)
-                    val next =
-                        observed[source.id]
-                            ?: ManagedAccountSnapshot(ManagedAccountSnapshot.State.UNAVAILABLE, previous.revision)
-                    if (next != previous) {
-                        probeGate.mutate(source.id) {
-                            if (next.invalidates(previous)) invalidateAccountEvidence(source)
-                            testStatus.accounts.save(source.id, next)
-                        }
-                    }
-                }
-                refreshNow()
-            }
-        }
+    suspend fun refreshManagedAccounts() {
+        if (managedAccountsEnabled) accountObservation.refreshAll()
+    }
 
     /** Caller owns the provider mutation gate. Preferences and existing sessions are retained. */
+    private suspend fun recordAccount(
+        source: ProviderConfigEntity,
+        previous: ManagedAccountSnapshot,
+        next: ManagedAccountSnapshot,
+    ) {
+        if (next != previous) {
+            probeGate.mutate(source.id) {
+                if (next.invalidates(previous)) invalidateAccountEvidence(source)
+                testStatus.accounts.save(source.id, next)
+            }
+        }
+    }
+
     private fun invalidateAccountEvidence(source: ProviderConfigEntity) {
         rowUi(source).knownModels.forEach { model ->
             val settings = contextSettingsStore.read(source.id, source.transportIdentity, model)
@@ -129,12 +117,6 @@ class ProviderService(
                 authKind = source.authKind,
             ),
         )
-    }
-
-    private suspend fun managedAccountFor(providerId: String): ManagedAccountSnapshot? {
-        if (!managed.isManaged(providerId)) return null
-        refreshManagedAccounts()
-        return testStatus.accounts.read(providerId)
     }
 
     suspend fun discoverModels(
@@ -197,7 +179,7 @@ class ProviderService(
             factory,
             probeGate,
             ::storedConfig,
-            ::managedAccountFor,
+            accountObservation::read,
             builtInModels,
             testStatus,
             ::refreshNow,
@@ -213,7 +195,7 @@ class ProviderService(
             clock,
             probeGate,
             ::storedConfig,
-            ::managedAccountFor,
+            accountObservation::read,
             ::metadataFor,
             { _contextRevision.value++ },
             ::refresh,
@@ -288,7 +270,7 @@ class ProviderService(
                 _contextRevision.value++
             },
             { _networkOperations.value += 1 },
-            ::managedAccountFor,
+            accountObservation::read,
         )
 
     /**
@@ -567,11 +549,28 @@ class ProviderService(
     suspend fun modelProviderFor(
         providerId: String,
         modelId: String? = null,
+        providerSnapshot: String? = null,
     ): ModelProvider {
-        val account = managedAccountFor(providerId)
-        val stored = storedConfig(providerId)
+        val account =
+            if (managed.isManaged(providerId)) {
+                testStatus.accounts.read(providerId).takeIf { it.ready } ?: accountObservation.read(providerId)
+            } else {
+                null
+            }
+        val stored =
+            try {
+                storedConfig(providerId)
+            } catch (error: IllegalArgumentException) {
+                if (providerSnapshot != null) {
+                    throw com.helix.core.agent
+                        .ProviderBindingChangedException()
+                }
+                throw error
+            }
         val config = stored.copy(model = modelId ?: stored.model)
+        providerSnapshot?.let { ProviderTurnSnapshot.requireTarget(it, config) }
         if (config.transport is ProviderTransport.Network) _networkOperations.value += 1
+        val selectableAtBinding = chatSelectable(providerId)
         val provider = factory.create(config)
         val catalogIdentity = testStatus.builtInCatalog.identity()
         return BoundModelProvider(provider, config.model, conversationAllowed = {
@@ -582,12 +581,53 @@ class ProviderService(
                     if (testStatus.builtInCatalog.identity() == catalogIdentity) builtInModels.refresh(true)
                 }
             }
-        }) {
-            val observed = managedAccountFor(providerId)
-            val current = storedConfig(providerId)
-            observed == account && (observed == null || observed.ready) && chatSelectable(providerId) &&
-                current.connection == stored.connection && current.headers == stored.headers
+        }, configurationCurrent = {
+            configurationStillUsable(stored, selectableAtBinding)
+        }, subscriptionAccount = account?.revision?.let(::BoundSubscriptionAccount)) {
+            accountRejection(providerId, account, catalogIdentity)
         }
+    }
+
+    private suspend fun configurationStillUsable(
+        stored: ProviderConfig,
+        selectableAtBinding: Boolean,
+    ): Boolean {
+        val current =
+            try {
+                storedConfig(stored.id)
+            } catch (_: IllegalArgumentException) {
+                return false
+            }
+        val selectable = chatSelectable(stored.id)
+        val edited =
+            statusFor(stored.id) == ConnectionTestStatus.Untested && stored.id in testStatus.changedConfigurations
+        return stored.permitsBoundSend(current, selectable, selectableAtBinding && (selectable || edited))
+    }
+
+    private suspend fun accountRejection(
+        providerId: String,
+        account: ManagedAccountSnapshot?,
+        catalogIdentity: List<String>,
+    ): ModelEvent.Error? {
+        val observed = accountObservation.read(providerId)
+        if (observed?.state in setOf(ManagedAccountSnapshot.State.UNKNOWN, ManagedAccountSnapshot.State.UNAVAILABLE)) {
+            return ModelEvent.Error(
+                ModelErrorCode.TRANSPORT,
+                true,
+                ModelFailureDiagnostic(
+                    ModelFailureDiagnostic.Stage.CONFIGURATION,
+                    ModelFailureDiagnostic.Reason.ACCOUNT_STATE_UNAVAILABLE,
+                    adapterRetryable = true,
+                ),
+            )
+        }
+        val failedCheck = statusFor(providerId) as? ConnectionTestStatus.Failed
+        val denied = !BuiltInModel.owns(providerId) && failedCheck?.code == com.helix.core.model.ModelErrorCode.AUTH
+        val catalog = testStatus.builtInCatalog
+        val bundledCurrent =
+            !BuiltInModel.owns(providerId) || (catalog.accountAvailable() && catalog.identity() == catalogIdentity)
+        val accountCurrent = observed?.revision == account?.revision && observed?.ready != false
+        return if (denied || !accountCurrent || !bundledCurrent) ModelEvent.Error(ModelErrorCode.AUTH, false) else null
     }
 
     private fun conversationProhibited(

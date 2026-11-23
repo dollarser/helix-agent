@@ -63,6 +63,8 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 
 ## Decision history
 
+- **2026-11-23**　当前 Turn 最近两条工具观察共享用户图使用后的剩余预算。优先装入最新的可披露截图，按原调用顺序返回各条工具结果及省略原因。这样在连续两次截图只能容纳一张时，模型可以看到操作后的画面。参考 Anthropic 示例对旧工具截图的清理顺序。[Computer Use 示例](https://github.com/anthropics/anthropic-quickstarts/blob/main/computer-use-demo/computer_use_demo/loop.py)
+
 - 2026-10-14：真实抖音旅程发现后台`view_image`等待图片披露600秒，下一model call尚未发网，而浮窗持续显示处理中。补充精确原Turn的只读提示及工具/Skill路由指导；不改变披露身份、有效期、取消、拒绝或出网门禁。详见[本轮证据](../../evidence/development/autonomous-app-and-stability-2026-10-14.md)。
 
 - **2026-09-29**：所有者明确接受并授权完善需求与实现；从浏览器截图扩为通用 view_image＋共享工具观察，修正 Responses 原生输出假设，增加数据披露和逐请求绑定。实施与证据见 [HXA-225 主机完成记录](../../completion-records/HXA-225.md)；设备和真实识别仍需独立证据，不是接受即完成。

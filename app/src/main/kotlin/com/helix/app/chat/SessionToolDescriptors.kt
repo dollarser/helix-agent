@@ -112,7 +112,8 @@ internal object SessionToolDescriptors {
             }
 
             "session_archive", "session_restore" -> {
-                "Organize an explicitly authorized target. Supply exact expectedArchived status. " +
+                "Organize this conversation or an explicitly authorized target. " +
+                    "Already in the requested state returns applied=false. " +
                     "Does not stop work, revoke access or delete history."
             }
 
@@ -135,11 +136,7 @@ internal object SessionToolDescriptors {
                 "session_read" -> {
                     """"messageId":$STRING_ID,"contentHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},
                 "referenceOrdinal":{"type":"integer","minimum":0,"maximum":0},
-                "offset":{"type":"integer","minimum":0}"""
-                }
-
-                "session_archive", "session_restore" -> {
-                    "\"expectedArchived\":{\"type\":\"boolean\"}"
+                "offset":{"type":"integer","minimum":0,"maximum":2147483647,"default":0}"""
                 }
 
                 "session_rename" -> {
@@ -193,9 +190,8 @@ internal object SessionToolDescriptors {
     private fun requiredFields(name: String): List<String> =
         when (name) {
             "session_search" -> listOf("query")
-            "session_read" -> listOf("messageId", "contentHash", "offset")
+            "session_read" -> listOf("messageId", "contentHash")
             "session_rename" -> listOf("expectedTitle", "title")
-            "session_archive", "session_restore" -> listOf("expectedArchived")
             else -> emptyList()
         }
 }

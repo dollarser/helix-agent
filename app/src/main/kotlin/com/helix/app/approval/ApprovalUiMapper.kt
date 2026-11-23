@@ -1,6 +1,7 @@
 package com.helix.app.approval
 
 import com.helix.app.R
+import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.SafetyProfile
@@ -91,13 +92,30 @@ object ApprovalUiMapper {
     ): String? = if (isMcp) serverId else null
 
     /** 目标: the isolation boundary the tool runs in — a string-resource ID (HXA-069). */
-    fun targetLabel(target: ExecutionTargetType): Int =
+    fun targetLabel(
+        target: ExecutionTargetType,
+        native: Boolean = false,
+    ): Int =
         when (target) {
-            ExecutionTargetType.LOCAL_ANDROID -> R.string.approval_target_local_android
-            ExecutionTargetType.LOCAL_QUICKJS -> R.string.approval_target_local_quickjs
-            ExecutionTargetType.LOCAL_PROOT -> R.string.approval_target_local_proot
-            ExecutionTargetType.LOCAL_CLI_RUNTIME -> R.string.approval_target_local_cli
-            ExecutionTargetType.LOCAL_ROOT -> R.string.approval_target_local_root
+            ExecutionTargetType.LOCAL_ANDROID -> {
+                R.string.approval_target_local_android
+            }
+
+            ExecutionTargetType.LOCAL_QUICKJS -> {
+                if (native) R.string.approval_target_native_quickjs else R.string.approval_target_local_quickjs
+            }
+
+            ExecutionTargetType.LOCAL_PROOT -> {
+                R.string.approval_target_local_proot
+            }
+
+            ExecutionTargetType.LOCAL_CLI_RUNTIME -> {
+                R.string.approval_target_local_cli
+            }
+
+            ExecutionTargetType.LOCAL_ROOT -> {
+                R.string.approval_target_local_root
+            }
         }
 
     /** Concrete operation label; permission reasons and affected scope are displayed separately. */
@@ -243,7 +261,7 @@ object ApprovalUiMapper {
                 inputSourceArgs = input.args,
                 limitsRes = limits.res,
                 limitsArgs = limits.args,
-                online = false,
+                networkRes = quickJsNetwork(arguments),
             )
         }
         // PRoot (HXA-085, doc local-code-execution §6.5): the FULL explicit script
@@ -251,8 +269,9 @@ object ApprovalUiMapper {
         // execution boundary. ADR-RUNTIME-001 PRoot shares host network permissions;
         // tool schema versions do not determine the execution domain network boundary.
         val script = stringArg(arguments, "script")?.takeIf { it.isNotBlank() }
-        val argv = (arguments["argv"] as? JsonArray)?.map { (it as JsonPrimitive).content }
+        val argv = (arguments["argv"] as? JsonArray)?.toString()
         val inputs = prootInputs(descriptor, arguments)
+        val limits = prootLimitsLabel(descriptor, arguments)
         return when {
             script != null -> {
                 CodeExecutionUi(
@@ -260,27 +279,52 @@ object ApprovalUiMapper {
                     codeSha256Short = sha256Short(script),
                     inputSourceRes = inputs.res,
                     inputSourceArgs = inputs.args,
-                    limitsRes = prootLimitsLabel(arguments).res,
-                    limitsArgs = prootLimitsLabel(arguments).args,
-                    online = descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT,
+                    limitsRes = limits.res,
+                    limitsArgs = limits.args,
+                    networkRes = ConversationR.string.approval_yes,
                 )
             }
 
             argv != null -> {
                 CodeExecutionUi(
-                    code = argv.joinToString(" "),
-                    codeSha256Short = sha256Short(argv.joinToString(" ")),
+                    code = argv,
+                    codeSha256Short = sha256Short(argv),
                     inputSourceRes = inputs.res,
                     inputSourceArgs = inputs.args,
-                    limitsRes = prootLimitsLabel(arguments).res,
-                    limitsArgs = prootLimitsLabel(arguments).args,
-                    online = descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT,
+                    limitsRes = limits.res,
+                    limitsArgs = limits.args,
+                    networkRes = ConversationR.string.approval_yes,
                 )
             }
 
             else -> {
                 null
             }
+        }
+    }
+
+    private fun absentEgressLabel(
+        descriptor: ToolDescriptor,
+        arguments: JsonObject,
+    ): Int {
+        if (descriptor.operationClass != ToolOperationClass.CODE_EXECUTION) return ApprovalCardUi.NO_EGRESS
+        val canUseNetwork =
+            when (descriptor.executionTarget) {
+                ExecutionTargetType.LOCAL_PROOT -> true
+                ExecutionTargetType.LOCAL_QUICKJS -> quickJsNetwork(arguments) != ConversationR.string.approval_no
+                else -> false
+            }
+        return if (canUseNetwork) ConversationR.string.approval_egress_unspecified else ApprovalCardUi.NO_EGRESS
+    }
+
+    private fun quickJsNetwork(arguments: JsonObject): Int {
+        val native = stringArg(arguments, "access") == "native"
+        val bridge = arguments["toolBridge"] == JsonPrimitive(true)
+        return when {
+            native && bridge -> ConversationR.string.approval_network_native_bridge
+            native -> ConversationR.string.approval_network_native
+            bridge -> ConversationR.string.approval_network_isolated_bridge
+            else -> ConversationR.string.approval_no
         }
     }
 
@@ -316,13 +360,15 @@ object ApprovalUiMapper {
     /** The fixed PRoot limits line: the per-call deadline (default 60 s) + the output cap +
      * the structural offline boundary — a string-resource ID + arg.
      */
-    private fun prootLimitsLabel(arguments: JsonObject): ApprovalLabel {
+    private fun prootLimitsLabel(
+        descriptor: ToolDescriptor,
+        arguments: JsonObject,
+    ): ApprovalLabel {
+        val detached = descriptor.name.value == SessionToolEffectClassifier.LINUX_JOB_START
+        val field = if (detached) "leaseSeconds" else "timeoutSeconds"
         val deadline =
-            if ("timeoutSeconds" !in arguments) {
-                60L
-            } else {
-                requireNotNull(ToolJsonNumbers.longOrNull(arguments["timeoutSeconds"]))
-            }
+            arguments[field]?.let { requireNotNull(ToolJsonNumbers.longOrNull(it)) }
+                ?: if (detached) 300L else 60L
         return ApprovalLabel(R.string.approval_limits_proot, listOf(deadline.toString()))
     }
 
@@ -467,7 +513,7 @@ object ApprovalUiMapper {
             state = state,
             sourceRes = source.res,
             sourceArgs = source.args,
-            targetRes = targetLabel(descriptor.executionTarget),
+            targetRes = targetLabel(descriptor.executionTarget, stringArg(arguments, "access") == "native"),
             scope = binding.scopeRef,
             arguments = CanonicalArgs.canonicalize(arguments),
             operationRes = operationRes,
@@ -481,6 +527,7 @@ object ApprovalUiMapper {
             boundedRule = boundedRule,
             codeOrCommand = codeOrCommand(arguments),
             codeExecution = codeExecutionUi(descriptor, arguments),
+            absentEgressRes = absentEgressLabel(descriptor, arguments),
             expectedImpact = expectedImpact(descriptor.description),
             verifierRes = VERIFIER_TEXT,
             confirmationDetail = confirmationDetail,

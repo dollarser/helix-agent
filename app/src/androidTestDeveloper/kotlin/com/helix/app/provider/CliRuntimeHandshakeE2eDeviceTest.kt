@@ -61,6 +61,10 @@ class CliRuntimeHandshakeE2eDeviceTest {
         assertEquals(CliRuntimeProtocol.VERSION, status.protocolVersion)
         assertEquals("arm64-v8a", status.abi)
         assertEquals("NOT_REGISTERED", status.agentBackendState)
+        for (provider in com.helix.runtime.cli.client.CliModelProvider.entries) {
+            val observed = CliRuntimeSupervisor(context).accountState(provider)
+            assertEquals(status.accounts.getValue(provider.wireId), observed)
+        }
     }
 
     @Test fun fixedModelJobIsDurableAndNeverBlindlyResubmitted() {

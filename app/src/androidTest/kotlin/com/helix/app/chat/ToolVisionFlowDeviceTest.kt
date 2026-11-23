@@ -225,10 +225,7 @@ class ToolVisionFlowDeviceTest {
                 val rows = fixture.history()
                 val projected =
                     fixture.feedback.restore(
-                        "s",
-                        "turn",
-                        fixture.config,
-                        "vision",
+                        ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                         ChatHistoryBuilder.toModelMessages(rows),
                         rows,
                     ) { id -> listOf(fixture.image(id)) }
@@ -307,10 +304,7 @@ class ToolVisionFlowDeviceTest {
                     val projected =
                         kotlinx.coroutines.withTimeout(2000) {
                             fixture.feedback.restore(
-                                "s",
-                                "turn",
-                                fixture.config,
-                                "vision",
+                                ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                                 ChatHistoryBuilder.toModelMessages(rows),
                                 rows,
                             ) { id -> listOf(fixture.image(id)) }
@@ -356,10 +350,7 @@ class ToolVisionFlowDeviceTest {
             val pending =
                 async(start = CoroutineStart.UNDISPATCHED) {
                     fixture.feedback.restore(
-                        "s",
-                        "turn",
-                        fixture.config,
-                        "vision",
+                        ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                         ChatHistoryBuilder.toModelMessages(rows),
                         rows,
                     ) { id -> listOf(fixture.image(id)) }

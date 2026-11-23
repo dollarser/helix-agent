@@ -124,10 +124,8 @@ object AttachmentContext {
     }
 
     /**
-     * The model-visible description of an attached image (HXA-055). The pixels travel as the
-     * message's image part; this block is the STABLE, deterministic label the model pairs with
-     * that image (name, type, normalized size, the bound hash) — identical on the first send and
-     * on every history reconstruction, so `model-visible ⇔ persisted` holds for images too.
+     * Stable attachment metadata for the first send and subsequent history reconstruction.
+     * The request assembler selects the pixels available in each request.
      */
     private fun StringBuilder.appendImageBlock(
         index: Int,
@@ -143,7 +141,7 @@ object AttachmentContext {
             append("归一化文件：${block.sizeBytes} 字节\n")
         }
         append("SHA-256（归一化内容）：${block.sha256}\n")
-        append("图片像素作为本条消息的图片输入随文发送（端上已归一化并剥离 EXIF 元数据）。")
+        append("图片已在端上归一化并剥离 EXIF 元数据。")
         block.source?.let { append("\n归一化图片路径（已绑定来源）：${it.toModelReference()}") }
     }
 }

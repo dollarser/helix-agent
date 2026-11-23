@@ -37,10 +37,7 @@ internal class ToolVisualFeedback(
     )
 
     suspend fun restore(
-        sessionId: String,
-        turnId: String?,
-        config: ProviderConfig,
-        model: String,
+        target: Target,
         messages: List<ModelMessage>,
         rows: List<ChatHistoryBuilder.PersistedRow>,
         responseReview: Boolean = false,
@@ -68,13 +65,13 @@ internal class ToolVisualFeedback(
             )
         val selected =
             ToolImageWindow.select(
-                turnId,
+                target.turnId,
                 toolRows.indices.map { if (bound[it].isNotEmpty()) toolRows[it].turnId else null },
             )
         val output = messages.toMutableList()
-        val target = Target(sessionId, turnId, config, model)
-        val vision = visionAvailable(config.id, model)
-        for (index in toolRows.indices.filter { bound[it].isNotEmpty() }) {
+        val vision = visionAvailable(target.config.id, target.model)
+        // Spend the remaining image budget on the freshest observations first, preserving transcript order.
+        for (index in toolRows.indices.reversed().filter { bound[it].isNotEmpty() }) {
             val messageIndex = toolIndices[index]
             val message = messages[messageIndex]
             val projected =
@@ -89,7 +86,7 @@ internal class ToolVisualFeedback(
         return output
     }
 
-    private data class Target(
+    data class Target(
         val sessionId: String,
         val turnId: String?,
         val config: ProviderConfig,

@@ -28,7 +28,7 @@ import java.util.UUID
 class MemoryPromptDeviceTest {
     @Test
     @Suppress("LongMethod") // Keep both project identities, production prompt checks and fixture cleanup together.
-    fun projectsSharingADirectoryDoNotShareMemoryOrInstructions(): Unit =
+    fun sessionsSharingADirectoryRetainSeparateProjectMemoryAndInstructions(): Unit =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val id = "project-memory-prompt-${UUID.randomUUID()}"
@@ -38,13 +38,15 @@ class MemoryPromptDeviceTest {
                 val first = storage.createProjectFixture("First", "FIRST_INSTRUCTIONS")
                 val record = requireNotNull(storage.projects.find(first))
                 val shared = FileScopePath(record.workspaceId, record.relativePath).toModelReference()
-                val second = storage.createProjectFixture("Second", "SECOND_INSTRUCTIONS", directory = shared)
+                val second = storage.createProjectFixture("Second", "SECOND_INSTRUCTIONS")
                 val a =
                     com.helix.app.projects
                         .createProjectSessionFixture(storage, first, null, null)
                 val b =
                     com.helix.app.projects
-                        .createProjectSessionFixture(storage, second, null, null)
+                        .createProjectSessionFixture(storage, first, null, null)
+                // Moving a session changes membership and retains its working directory.
+                storage.projects.assign(b, second)
                 val memory =
                     MemoryService(
                         MarkdownMemoryStore(File(root, "memory").toPath()),

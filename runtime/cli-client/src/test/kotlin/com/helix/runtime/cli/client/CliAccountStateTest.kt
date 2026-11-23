@@ -12,6 +12,7 @@ class CliAccountStateTest {
                 "codex" to CliAccountState("LOGGED_IN", REVISION),
                 "claude" to CliAccountState("LOGGED_OUT"),
                 "grok" to CliAccountState("CREDENTIAL_ERROR"),
+                "copilot" to CliAccountState("UNAVAILABLE"),
             )
         assertEquals(expected, CliAccountState.decode(CliAccountState.encode(expected)))
     }
@@ -22,6 +23,7 @@ class CliAccountStateTest {
                 """{"codex":{"state":"LOGGED_IN","revision":null}}""",
                 """{"codex":{"state":"LOGGED_IN","revision":"not-a-revision"}}""",
                 """{"other":{"state":"LOGGED_OUT","revision":null}}""",
+                """{"codex":{"state":"UNAVAILABLE","revision":"$REVISION"}}""",
                 """{"codex":{"state":"LOGGED_OUT","revision":null,"extra":"fixture"}}""",
             )
         invalid.forEach { text ->

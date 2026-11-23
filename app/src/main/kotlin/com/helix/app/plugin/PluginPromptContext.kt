@@ -6,4 +6,5 @@ import com.helix.extensions.plugin.PluginContentContribution
 data class PluginPromptContext(
     val contributions: List<PluginContentContribution>,
     val readiness: PluginReadinessContext,
+    val readableSkills: List<com.helix.extensions.skills.SkillKey>,
 )

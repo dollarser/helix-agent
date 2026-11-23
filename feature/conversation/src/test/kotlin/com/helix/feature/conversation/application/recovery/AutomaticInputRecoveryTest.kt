@@ -3,6 +3,7 @@ package com.helix.feature.conversation.application.recovery
 import com.helix.core.model.Clock
 import com.helix.core.model.input.InputRecoveryClaim
 import com.helix.core.model.input.InputRecoveryStore
+import com.helix.core.model.input.InputRecoveryValidation
 import com.helix.core.model.input.RecoveryInputCandidate
 import com.helix.core.model.input.SessionInputDelivery
 import kotlinx.coroutines.CancellationException
@@ -19,7 +20,7 @@ class AutomaticInputRecoveryTest {
             val original = store.current
             AutomaticInputRecovery(store, clock, {
                 store.current = it.copy(revision = it.revision + 1)
-                false
+                InputRecoveryValidation.AttachmentChanged
             }, { "Ended" }).recover("session")
             assertEquals(original, store.failed.single())
             assertEquals(original.revision + 1, store.current.revision)
@@ -32,6 +33,15 @@ class AutomaticInputRecoveryTest {
             AutomaticInputRecovery(store, clock, { error("must not retry") }, { "Ended" }).recover("session")
             assertEquals(listOf(store.current), store.failed)
             assertTrue(store.resumed.isEmpty())
+        }
+
+    @Test fun configurationChangeDiscoveredAfterClaimKeepsItsReasonWithoutTerminalNotice() =
+        runBlocking {
+            val store = Store()
+            val wait = InputRecoveryValidation.Wait("INPUT_CONFIGURATION_CHANGED")
+            AutomaticInputRecovery(store, clock, { wait }, { error("no notice") }).recover("session")
+            assertEquals(listOf("INPUT_CONFIGURATION_CHANGED"), store.parked)
+            assertTrue(store.failed.isEmpty() && store.resumed.isEmpty())
         }
 
     @Test fun cancellationKeepsTheDurableClaimWithoutInventingFailure() =
@@ -67,6 +77,18 @@ class AutomaticInputRecoveryTest {
         ): Boolean {
             resumed += input
             return input == current
+        }
+
+        val parked = mutableListOf<String>()
+
+        override fun park(
+            input: RecoveryInputCandidate,
+            reason: String,
+            at: Long,
+        ): Boolean {
+            if (input != current) return false
+            parked += reason
+            return true
         }
 
         override fun fail(

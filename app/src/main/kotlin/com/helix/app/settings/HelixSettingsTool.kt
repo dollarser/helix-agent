@@ -1,6 +1,8 @@
 package com.helix.app.settings
 
 import com.helix.app.AppContainer
+import com.helix.app.provider.ProviderRowUi
+import com.helix.app.provider.reasoningOptionsFor
 import com.helix.core.model.Capability
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ToolName
@@ -29,7 +31,7 @@ internal object HelixSettingsTool {
             name = ToolName("settings_inspect"),
             version = ToolVersion(1),
             description =
-                "Inspect this session's saved mode/model/reasoning, configured selectable models " +
+                "Inspect this session's saved mode/model/reasoning, up to 40 selectable chat models " +
                     "and device capability availability. Takes no arguments and changes nothing. " +
                     "Use settings_apply for authorized future-input changes, or device_open_page for navigation. " +
                     "Capability availability is not tool authorization. " +
@@ -86,8 +88,8 @@ internal object HelixSettingsTool {
         buildJsonObject {
             call.sessionId?.let { sessionId ->
                 app.storage.sessions.find(sessionId)?.let { session ->
-                    put("currentProviderId", session.providerId)
-                    put("currentModel", session.modelId)
+                    session.providerId?.let { put("currentProviderId", it) }
+                    session.modelId?.let { put("currentModel", it) }
                 }
                 app.storage.sessionRunControls.forSession(sessionId)?.let { control ->
                     put("currentMode", control.mode.name)
@@ -102,6 +104,8 @@ internal object HelixSettingsTool {
                     "Advanced adds Linux/terminal on developer builds, without granting permissions. " +
                     "Use tools_search for optional tools. Missing tools may not need Advanced. " +
                     "DENIED/LOST requires user permission action; UNAVAILABLE means platform/build unavailable. " +
+                    "Use device_open_page with route systemPermissions to show the user Android grant controls. " +
+                    "Have the user confirm in the system UI and check the resulting state. " +
                     "GRANTED is platform availability, not per-call scope authorization.",
             )
             put(
@@ -117,26 +121,25 @@ internal object HelixSettingsTool {
                     }
                 },
             )
-            put(
-                "models",
-                buildJsonArray {
-                    app.providerService.rows.value.filter { it.chatSelectable }.take(40).forEach { row ->
-                        add(
-                            buildJsonObject {
-                                put("providerId", row.id)
-                                put("displayName", row.displayName)
-                                put("model", row.model)
-                                put(
-                                    "reasoning",
-                                    buildJsonArray {
-                                        val efforts = app.providerService.reasoningOptions(row.id, row.model)
-                                        efforts.forEach { add(it.name) }
-                                    },
-                                )
-                            },
-                        )
-                    }
-                },
-            )
+            put("models", selectableModels(app.providerService.rows.value))
+        }
+
+    internal fun selectableModels(rows: List<ProviderRowUi>) =
+        buildJsonArray {
+            var count = 0
+            for (row in rows.filter { it.chatSelectable }) {
+                for (model in row.conversationModels.filter(row::modelSelectable)) {
+                    add(
+                        buildJsonObject {
+                            put("providerId", row.id)
+                            put("displayName", row.displayName)
+                            put("model", model)
+                            put("reasoning", buildJsonArray { row.reasoningOptionsFor(model).forEach { add(it.name) } })
+                        },
+                    )
+                    count++
+                    if (count == 40) return@buildJsonArray
+                }
+            }
         }
 }

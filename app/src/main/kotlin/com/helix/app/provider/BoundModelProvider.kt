@@ -2,12 +2,24 @@ package com.helix.app.provider
 
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import com.helix.core.model.ModelRequest
+import com.helix.core.model.ProviderProvisioningKind
+import com.helix.core.model.ProviderTransport
 import com.helix.provider.api.ModelProvider
+import com.helix.provider.api.ProviderConfig
+import com.helix.provider.api.SizeRetryAuthorization
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
+
+internal class BoundSubscriptionAccount(
+    val revision: String,
+) : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<BoundSubscriptionAccount>
+}
 
 /** A Turn uses one exact target for ordinary requests, compaction and tool backfill. */
 internal class BoundModelProvider(
@@ -15,7 +27,9 @@ internal class BoundModelProvider(
     private val model: String,
     private val conversationAllowed: suspend () -> Boolean = { true },
     private val onFailure: (ModelEvent.Error) -> Unit = {},
-    private val accountCurrent: suspend () -> Boolean,
+    private val configurationCurrent: suspend () -> Boolean = { true },
+    private val subscriptionAccount: BoundSubscriptionAccount? = null,
+    private val accountRejection: suspend () -> ModelEvent.Error?,
 ) : ModelProvider by delegate {
     init {
         require(delegate.descriptor.model == model)
@@ -23,11 +37,63 @@ internal class BoundModelProvider(
 
     override fun stream(request: ModelRequest): Flow<ModelEvent> =
         flow {
-            when {
-                request.model != model -> emit(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))
-                !accountCurrent() -> emit(ModelEvent.Error(ModelErrorCode.AUTH, false))
-                !conversationAllowed() -> emit(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))
-                else -> emitAll(delegate.stream(request).onEach { if (it is ModelEvent.Error) onFailure(it) })
+            val denied = rejection(request)
+            if (denied != null) {
+                emit(denied)
+            } else {
+                emitAll(
+                    delegate
+                        .stream(request)
+                        .flowOn(
+                            SizeRetryAuthorization { rejection(request) } +
+                                (subscriptionAccount ?: kotlin.coroutines.EmptyCoroutineContext),
+                        ).onEach { if (it is ModelEvent.Error) onFailure(it) },
+                )
             }
         }
+
+    private suspend fun rejection(request: ModelRequest): ModelEvent.Error? {
+        if (request.model != model) return ModelEvent.Error(ModelErrorCode.PROTOCOL, false)
+        return accountRejection() ?: when {
+            !configurationCurrent() -> {
+                ModelEvent.Error(
+                    ModelErrorCode.PROTOCOL,
+                    false,
+                    ModelFailureDiagnostic(
+                        ModelFailureDiagnostic.Stage.CONFIGURATION,
+                        ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION,
+                        adapterRetryable = false,
+                    ),
+                )
+            }
+
+            !conversationAllowed() -> {
+                ModelEvent.Error(ModelErrorCode.PROTOCOL, false)
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+}
+
+/** Only an already-admitted, user-configured network client can retain its original endpoint. */
+internal fun ProviderConfig.permitsBoundSend(
+    current: ProviderConfig,
+    selectable: Boolean,
+    admittedEndpoint: Boolean,
+): Boolean {
+    val sameAuthority = id == current.id && auth == current.auth && headers == current.headers
+    if (!sameAuthority || provisioning != current.provisioning) return false
+    val customNetwork =
+        provisioning == ProviderProvisioningKind.USER_CONFIGURED &&
+            transport is ProviderTransport.Network && current.transport is ProviderTransport.Network
+    return if (transport ==
+        current.transport
+    ) {
+        selectable
+    } else {
+        admittedEndpoint && customNetwork && protocol == current.protocol
+    }
 }

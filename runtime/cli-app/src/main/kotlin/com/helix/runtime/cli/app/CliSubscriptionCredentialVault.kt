@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.system.Os
 import android.system.OsConstants
+import com.helix.runtime.cli.client.CliAccountState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -62,31 +63,23 @@ internal data class CliCredentialSnapshot(
     val revision: String,
 )
 
+internal class SubscriptionAccountChanged : IllegalStateException("Subscription login changed")
+
 /** Token vault owned by the subscription module; same-UID developer code is trusted (ADR-0049). */
 internal class CliSubscriptionCredentialVault(
     private val store: CliSecretStore,
+    private val expectedRevision: String? = null,
 ) {
     constructor(context: Context) : this(AndroidCliSecretStore(context))
 
     fun save(
         provider: CliSubscriptionProvider,
         session: CliSubscriptionSession,
-    ) = synchronized(LOCK) { write(provider, session, UUID.randomUUID().toString()) }
-
-    private fun write(
-        provider: CliSubscriptionProvider,
-        session: CliSubscriptionSession,
-        revision: String,
-    ) {
-        val encoded = CliCredentialCodec.encode(session, revision)
-        require(encoded.encodeToByteArray().size <= CliCredentialCodec.MAX_CREDENTIAL_BYTES) {
-            "credential blob exceeds limit"
-        }
-        store.put(alias(provider), encoded)
-    }
+    ) = synchronized(LOCK) { store.write(provider, session, UUID.randomUUID().toString()) }
 
     fun snapshot(provider: CliSubscriptionProvider): CliCredentialSnapshot =
         synchronized(LOCK) {
+            if (expectedRevision != null && !contains(provider)) throw SubscriptionAccountChanged()
             val encoded = store.get(alias(provider))
             val session = CliCredentialCodec.decode(encoded)
             val revision =
@@ -98,6 +91,7 @@ internal class CliSubscriptionCredentialVault(
                     .content
             com.helix.runtime.cli.client
                 .CliAccountState("LOGGED_IN", revision)
+            if (expectedRevision != null && revision != expectedRevision) throw SubscriptionAccountChanged()
             CliCredentialSnapshot(session, revision)
         }
 
@@ -113,7 +107,7 @@ internal class CliSubscriptionCredentialVault(
             check(contains(provider)) { "Subscription login changed" }
             val current = snapshot(provider)
             check(current.revision == expected.revision) { "Subscription login changed" }
-            if (current == expected) write(provider, session, current.revision)
+            if (current == expected) store.write(provider, session, current.revision)
         }
     }
 
@@ -128,31 +122,45 @@ internal class CliSubscriptionCredentialVault(
         if (contains(provider) && snapshot(provider) == expected) store.delete(alias(provider))
     }
 
-    fun publicAccounts(): Map<String, com.helix.runtime.cli.client.CliAccountState> =
+    fun publicAccount(provider: CliSubscriptionProvider): CliAccountState =
         synchronized(LOCK) {
-            CliSubscriptionProvider.entries.associate { provider ->
-                val account =
-                    if (!contains(provider)) {
-                        com.helix.runtime.cli.client
-                            .CliAccountState("LOGGED_OUT")
-                    } else {
-                        runCatching {
-                            com.helix.runtime.cli.client
-                                .CliAccountState("LOGGED_IN", snapshot(provider).revision)
-                        }.getOrElse {
-                            com.helix.runtime.cli.client
-                                .CliAccountState("CREDENTIAL_ERROR")
-                        }
-                    }
-                provider.wireId to account
+            try {
+                if (contains(provider)) {
+                    CliAccountState("LOGGED_IN", snapshot(provider).revision)
+                } else {
+                    CliAccountState("LOGGED_OUT")
+                }
+            } catch (_: IllegalArgumentException) {
+                CliAccountState("CREDENTIAL_ERROR")
+            } catch (_: java.io.IOException) {
+                CliAccountState("UNAVAILABLE")
+            } catch (_: GeneralSecurityException) {
+                CliAccountState("UNAVAILABLE")
+            } catch (_: java.security.ProviderException) {
+                CliAccountState("UNAVAILABLE")
+            } catch (_: SecurityException) {
+                CliAccountState("UNAVAILABLE")
             }
         }
 
-    fun publicStates(): Map<String, String> = publicAccounts().mapValues { it.value.state }
+    fun publicAccounts(): Map<String, CliAccountState> =
+        synchronized(LOCK) { CliSubscriptionProvider.entries.associate { it.wireId to publicAccount(it) } }
 
     private companion object {
         val LOCK = Any()
     }
+}
+
+private fun CliSecretStore.write(
+    provider: CliSubscriptionProvider,
+    session: CliSubscriptionSession,
+    revision: String,
+) {
+    val encoded = CliCredentialCodec.encode(session, revision)
+    require(encoded.encodeToByteArray().size <= CliCredentialCodec.MAX_CREDENTIAL_BYTES) {
+        "credential blob exceeds limit"
+    }
+    put(alias(provider), encoded)
 }
 
 private fun alias(provider: CliSubscriptionProvider) = "subscription-${provider.wireId}"
@@ -192,18 +200,24 @@ private object CliCredentialCodec {
             com.helix.runtime.cli.client
                 .CliAccountState("LOGGED_IN", revision)
         }
+
+        fun string(key: String) = value[key]?.jsonPrimitive?.also { require(it.isString) }?.content
         return CliSubscriptionSession(
-            value.getValue("accessToken").jsonPrimitive.content,
-            value.getValue("refreshToken").jsonPrimitive.content,
-            value["idToken"]?.jsonPrimitive?.content,
-            value.getValue("expiresAtEpochMillis").jsonPrimitive.long,
-            value["accountId"]?.jsonPrimitive?.content,
+            requireNotNull(string("accessToken")),
+            requireNotNull(string("refreshToken")),
+            string("idToken"),
+            value
+                .getValue("expiresAtEpochMillis")
+                .jsonPrimitive
+                .also { require(!it.isString) }
+                .long,
+            string("accountId"),
         )
     }
 }
 
 /** AES-256-GCM files under this Runtime's private directory; the key never leaves AndroidKeyStore. */
-private class AndroidCliSecretStore(
+internal class AndroidCliSecretStore(
     context: Context,
 ) : CliSecretStore {
     private val directory = File(context.filesDir, "subscription-secrets")
@@ -233,8 +247,13 @@ private class AndroidCliSecretStore(
     }
 
     override fun get(name: String): String {
-        val source = file(name).also { require(it.isFile) { "credential is not stored" } }
-        require(source.length() in (IV_BYTES + 1)..MAX_ENCRYPTED_BYTES) { "credential blob size is invalid" }
+        val source = file(name)
+        require(
+            java.nio.file.Files
+                .size(source.toPath()) in (IV_BYTES + 1)..MAX_ENCRYPTED_BYTES,
+        ) {
+            "credential blob size is invalid"
+        }
         val bytes = source.readBytes()
         require(bytes.size > IV_BYTES) { "credential blob is corrupt" }
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -253,7 +272,18 @@ private class AndroidCliSecretStore(
         check(!target.exists() || target.delete()) { "failed to delete credential" }
     }
 
-    override fun contains(name: String): Boolean = file(name).isFile
+    override fun contains(name: String): Boolean =
+        try {
+            val attributes =
+                java.nio.file.Files.readAttributes(
+                    file(name).toPath(),
+                    java.nio.file.attribute.BasicFileAttributes::class.java,
+                )
+            require(attributes.isRegularFile) { "credential is not a regular file" }
+            true
+        } catch (_: java.nio.file.NoSuchFileException) {
+            false
+        }
 
     private fun file(name: String): File {
         require(name.length in 1..64 && name.all { it.isLetterOrDigit() || it == '-' })

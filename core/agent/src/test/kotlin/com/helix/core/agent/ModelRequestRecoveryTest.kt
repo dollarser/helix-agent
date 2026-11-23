@@ -2,6 +2,7 @@ package com.helix.core.agent
 
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.TurnState
 import kotlinx.coroutines.runBlocking
@@ -54,6 +55,40 @@ class ModelRequestRecoveryTest {
             assertEquals(18, fixture.requests.size)
             assertEquals(12, fixture.dispatched.sumOf { it.calls.size })
             assertEquals(5, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+        }
+
+    @Test fun subscriptionRetriesLocalAccountPreflightOnly() =
+        runBlocking {
+            for (stage in listOf(ModelFailureDiagnostic.Stage.CONFIGURATION, ModelFailureDiagnostic.Stage.HTTP)) {
+                val fixture =
+                    HeadlessLoopFixture { index ->
+                        if (index == 0) {
+                            val diagnostic =
+                                ModelFailureDiagnostic(
+                                    stage,
+                                    ModelFailureDiagnostic.Reason.ACCOUNT_STATE_UNAVAILABLE,
+                                    adapterRetryable = true,
+                                )
+                            listOf(ModelEvent.Error(ModelErrorCode.TRANSPORT, true, diagnostic))
+                        } else {
+                            listOf(ModelEvent.TextDelta("recovered"), ModelEvent.Completed("stop"))
+                        }
+                    }
+                val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+                val preflight = stage == ModelFailureDiagnostic.Stage.CONFIGURATION
+                val terminal =
+                    if (preflight) {
+                        ModelStreamTerminal(
+                            TurnState.COMPLETED,
+                            null,
+                        )
+                    } else {
+                        ModelStreamTerminal(TurnState.FAILED, "TRANSPORT")
+                    }
+                assertEquals(TurnLoopResult.Terminal(terminal), result)
+                assertEquals(if (preflight) 2 else 1, fixture.requests.size)
+                assertTrue(fixture.dispatched.isEmpty())
+            }
         }
 
     @Test fun authenticationErrorDoesNotRetry() =

@@ -144,13 +144,13 @@ class SkillToolsDeviceTest {
         execute(
             container,
             SkillTools.ENABLE,
-            "{$keyArgs,\"scope\":\"SESSION\",\"sessionId\":\"device-session\"}",
+            "{$keyArgs,\"scope\":\"SESSION\"}",
         )
         val read =
             execute(
                 container,
                 SkillTools.READ,
-                "{$keyArgs,\"sessionId\":\"device-session\"}",
+                "{$keyArgs}",
             )
         assertEquals("untrusted", read.getValue("trust").jsonPrimitive.content)
         assertTrue(
@@ -164,7 +164,7 @@ class SkillToolsDeviceTest {
             execute(
                 container,
                 SkillTools.READ_RESOURCE,
-                "{$keyArgs,\"path\":\"references/guide.txt\",\"sessionId\":\"device-session\"}",
+                "{$keyArgs,\"path\":\"references/guide.txt\"}",
             )
         assertEquals("device guide", resource.getValue("content").jsonPrimitive.content)
         assertEquals("utf-8", resource.getValue("encoding").jsonPrimitive.content)

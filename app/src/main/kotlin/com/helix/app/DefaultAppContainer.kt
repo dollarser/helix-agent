@@ -252,6 +252,7 @@ internal class DefaultAppContainer(
                     ManagedProviderHooks(
                         providerIds = SubscriptionProviderModule.providerIds,
                         isManaged = SubscriptionProviderModule::isManaged,
+                        account = { SubscriptionProviderModule.accountState(appContext, it) },
                         accounts = { SubscriptionProviderModule.accountStates(appContext) },
                         probe = SubscriptionProviderModule::probe,
                         openAccount = { providerId ->
