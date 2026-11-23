@@ -15,6 +15,7 @@ import com.helix.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.boolean
@@ -101,11 +102,12 @@ class PdfReadingDeviceTest {
                 )
             ) {
                 assertTrue(textOrImage.metadata["textExtractionSupported"]!!.jsonPrimitive.boolean)
-                assertTrue(
-                    textOrImage.metadata["text"]!!
+                val fullText =
+                    textOrImage.metadata
+                        .getValue("text")
                         .jsonPrimitive.content
-                        .contains("PDF_PAGE_2_EXPECTED"),
-                )
+                assertTrue(fullText.contains("PDF_PAGE_2_EXPECTED"))
+                assertFinalPageContinuation(reader, fullText)
             } else {
                 assertFalse(textOrImage.metadata["textExtractionSupported"]!!.jsonPrimitive.boolean)
                 assertTrue(
@@ -228,6 +230,27 @@ class PdfReadingDeviceTest {
         }
     }
 
+    private fun assertFinalPageContinuation(
+        reader: AndroidDocumentParser,
+        fullText: String,
+    ) {
+        val limit = 8
+        val first = parse(reader, "fixture.pdf", 2, "read") { put("limit", limit) }.metadata
+        val prefix = first.getValue("text").jsonPrimitive.content
+        assertEquals(fullText.take(limit), prefix)
+        assertTrue(first.getValue("truncated").jsonPrimitive.boolean)
+        assertFalse(first.getValue("eof").jsonPrimitive.boolean)
+        val nextOffset = first.getValue("nextOffset").jsonPrimitive.int
+        assertEquals(prefix.length, nextOffset)
+
+        val last = parse(reader, "fixture.pdf", 2, "read") { put("offset", nextOffset) }.metadata
+        assertEquals(nextOffset, last.getValue("offset").jsonPrimitive.int)
+        assertFalse(last.getValue("truncated").jsonPrimitive.boolean)
+        assertTrue(last.getValue("eof").jsonPrimitive.boolean)
+        assertFalse("nextOffset" in last)
+        assertEquals(fullText, prefix + last.getValue("text").jsonPrimitive.content)
+    }
+
     private fun parse(
         reader: AndroidDocumentParser,
         path: String,
@@ -235,12 +258,14 @@ class PdfReadingDeviceTest {
         operation: String,
         expired: Boolean = false,
         region: FloatArray? = null,
+        range: JsonObjectBuilder.() -> Unit = {},
     ): com.helix.extensions.documents.DocumentResult {
         val call =
             call().copy(
                 args =
                     buildJsonObject {
                         put("page", page)
+                        range()
                         region?.let { area -> putJsonArray("region") { area.forEach { add(it) } } }
                     },
                 deadline = if (expired) Instant.EPOCH else Instant.now().plusSeconds(20),

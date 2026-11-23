@@ -234,14 +234,7 @@ class DocumentReaderService : Service() {
             },
         )
         put("pageCount", pageCount)
-        put(
-            "textExtractionSupported",
-            Build.VERSION.SDK_INT >= 35 ||
-                (
-                    Build.VERSION.SDK_INT >= 31 && android.os.ext.SdkExtensions
-                        .getExtensionVersion(Build.VERSION_CODES.S) >= 13
-                ),
-        )
+        put("textExtractionSupported", supportsTextExtraction())
         put("truncated", text.truncated)
         put("partial", operation != "inspect")
         put(
@@ -274,9 +267,17 @@ class DocumentReaderService : Service() {
                 putJsonArray("region") { values.forEach { add(it) } }
             }
             if (number < pageCount) put("nextPage", number + 1)
-            put("eof", number == pageCount)
+            put("eof", number == pageCount && !text.truncated)
         }
     }
+
+    private fun supportsTextExtraction(): Boolean =
+        Build.VERSION.SDK_INT >= 35 ||
+            (
+                Build.VERSION.SDK_INT >= 31 &&
+                    android.os.ext.SdkExtensions
+                        .getExtensionVersion(Build.VERSION_CODES.S) >= 13
+            )
 
     private fun renderEmbedded(
         bytes: ByteArray,

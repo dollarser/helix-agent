@@ -52,7 +52,12 @@ class ScannedPdfLiveModelDeviceTest {
             val root = File(app.cacheDir, "scanned-live-${UUID.randomUUID()}").apply { mkdirs() }
             try {
                 val file = File(root, "synthetic.pdf")
-                rasterPdf(file)
+                val code =
+                    kotlin.random.Random
+                        .nextInt(1_000_000)
+                        .toString()
+                        .padStart(6, '0')
+                rasterPdf(file, code)
                 val reader = AndroidDocumentParser(app) { _, _ -> file }
                 val revision =
                     java.security.MessageDigest
@@ -73,11 +78,15 @@ class ScannedPdfLiveModelDeviceTest {
                 val text = reader.parse(call, snapshot, "read")
                 assertTrue(
                     "Raster fixture must not contain a native text layer",
-                    !text.metadata.toString().contains("742913"),
+                    text.metadata["status"] == JsonPrimitive("CONTENT_UNAVAILABLE") &&
+                        (text.metadata["text"] as? JsonPrimitive)?.let { it.isString && it.content.isBlank() } == true,
                 )
                 val png = requireNotNull(reader.parse(call, snapshot, "view").image)
                 val ref = ArtifactRef("synthetic-raster-page")
                 val config = app.awaitAppContainer().providerService.storedConfig(BuiltInModel.PROVIDER_ID)
+                args.getString("helix.expectedModel")?.let { expected ->
+                    org.junit.Assert.assertEquals("Unexpected vision model", expected, config.model)
+                }
                 val source =
                     VisionImageSource { requested, destination ->
                         require(requested.ref == ref && requested.mediaType == "image/png")
@@ -114,18 +123,21 @@ class ScannedPdfLiveModelDeviceTest {
                             }
                         }
                 }
-                assertTrue("Real model must read raster-only digits", answer.contains("742913"))
+                assertTrue("Real model must read raster-only digits", answer.toString().trim() == code)
                 println("SYNTHETIC_RASTER_PDF_REAL_MODEL_VERIFIED componentOnly=true")
             } finally {
                 root.deleteRecursively()
             }
         }
 
-    private fun rasterPdf(target: File) {
+    private fun rasterPdf(
+        target: File,
+        code: String,
+    ) {
         val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(Color.WHITE)
         Canvas(bitmap).drawText(
-            "CODE 742913",
+            "CODE $code",
             30f,
             210f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
