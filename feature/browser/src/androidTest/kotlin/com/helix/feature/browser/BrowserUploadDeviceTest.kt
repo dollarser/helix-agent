@@ -48,8 +48,9 @@ class BrowserUploadDeviceTest {
         fixture.scenario.onActivity {
             tab = fixture.controller.newTab()
             fixture.controller.navigate(tab, "data:text/html,<h1>Warmup</h1>")
+            it.setContentView(requireNotNull(fixture.controller.hostView(tab)))
         }
-        Thread.sleep(300)
+        awaitCommit(0)
         fixture.scenario.onActivity {
             fixture.controller.hostView(tab)!!.loadDataWithBaseURL(
                 url,
@@ -68,7 +69,22 @@ class BrowserUploadDeviceTest {
         ) {
             Thread.sleep(50)
         }
-        assertTrue(bridge.snapshot(tab).nodes.any { it.value == "none" })
+        val snapshot = bridge.snapshot(tab)
+        assertTrue(
+            "Upload fixture unavailable: ${snapshot.message}, nodes=${snapshot.nodeCount}",
+            snapshot.nodes.any { it.value == "none" },
+        )
+    }
+
+    private fun awaitCommit(after: Long) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            val page = requireNotNull(fixture.controller.tab(tab))
+            check(page.error == null) { "Upload fixture navigation failed" }
+            if (!page.isLoading && page.navigationGeneration > after) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Upload fixture navigation did not commit")
     }
 
     @After
@@ -135,6 +151,7 @@ class BrowserUploadDeviceTest {
         assertTrue(changed.await(5, TimeUnit.SECONDS))
         assertEquals("live-dom-changed", bridge.upload(original) { true }.action.reason)
         val beforeReload = request()
+        val generation = requireNotNull(fixture.controller.tab(tab)).navigationGeneration
         fixture.scenario.onActivity {
             fixture.controller.hostView(tab)!!.loadDataWithBaseURL(
                 url,
@@ -144,7 +161,7 @@ class BrowserUploadDeviceTest {
                 null,
             )
         }
-        Thread.sleep(300)
+        awaitCommit(generation)
         assertEquals(ActionStatus.REFUSED, bridge.upload(beforeReload) { true }.action.status)
     }
 }
