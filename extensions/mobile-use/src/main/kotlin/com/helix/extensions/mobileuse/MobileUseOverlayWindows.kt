@@ -93,24 +93,7 @@ internal class MobileUseOverlayWindows(
                 setText(if (expanded) R.string.mobile_overlay_collapse else R.string.mobile_overlay_details)
             }
         }
-    private val approveButton =
-        Button(service).apply {
-            setText(R.string.mobile_overlay_approve)
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            backgroundTintList =
-                android.content.res.ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-                    intArrayOf(0xff2367c9.toInt(), 0xff566071.toInt()),
-                )
-            setOnClickListener { decide(true) }
-        }
-    private val denyButton =
-        Button(service).apply {
-            setText(R.string.mobile_overlay_deny)
-            isAllCaps = false
-            setOnClickListener { decide(false) }
-        }
+    private val actions = LinearLayout(service)
     private val approvalPanel =
         LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
@@ -131,9 +114,6 @@ internal class MobileUseOverlayWindows(
         approvalContent.addView(expandButton, LinearLayout.LayoutParams(-1, dp(48)))
         approvalContent.addView(approvalDetails)
         approvalPanel.addView(contentScroll, LinearLayout.LayoutParams(-1, -2))
-        val actions = LinearLayout(service)
-        actions.addView(denyButton, LinearLayout.LayoutParams(0, dp(48), 1f))
-        actions.addView(approveButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         approvalPanel.addView(actions)
         controls.addView(approvalPanel, LinearLayout.LayoutParams(-1, -2))
         controls.addView(takeOverButton, LinearLayout.LayoutParams(-1, -2))
@@ -176,6 +156,12 @@ internal class MobileUseOverlayWindows(
         val next = pending.firstOrNull()
         val resize = (approval != null) != (next != null)
         if (approval?.id != next?.id) {
+            // Removing the touched child cancels its gesture before the new request gets controls.
+            actions.removeAllViews()
+            if (next != null) {
+                addDecisionButton(next.id, approve = false)
+                addDecisionButton(next.id, approve = true)
+            }
             submitted = null
             expanded = false
             expandButton.setText(R.string.mobile_overlay_details)
@@ -193,8 +179,7 @@ internal class MobileUseOverlayWindows(
         )
         updateText(approvalSummary, next?.summary.orEmpty())
         updateText(approvalDetails, next?.let { it.summary + "\n" + it.details }.orEmpty())
-        approveButton.isEnabled = !stopping && next != null && submitted != next.id
-        denyButton.isEnabled = approveButton.isEnabled
+        setDecisionButtonsEnabled(!stopping && next != null && submitted != next.id)
         returnButton.setText(R.string.mobile_overlay_view_chat)
         return resize
     }
@@ -206,13 +191,33 @@ internal class MobileUseOverlayWindows(
         if (view.text.toString() != value) view.text = value
     }
 
-    private fun decide(approve: Boolean) {
-        val current = approval ?: return
-        if (submitted == current.id || !approveButton.isEnabled) return
-        submitted = current.id
-        approveButton.isEnabled = false
-        denyButton.isEnabled = false
-        review(current.id, approve)
+    private fun addDecisionButton(
+        approvalId: String,
+        approve: Boolean,
+    ) {
+        val button = Button(service)
+        button.setText(if (approve) R.string.mobile_overlay_approve else R.string.mobile_overlay_deny)
+        button.isAllCaps = false
+        if (approve) {
+            button.setTextColor(Color.WHITE)
+            button.backgroundTintList =
+                android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
+                    intArrayOf(0xff2367c9.toInt(), 0xff566071.toInt()),
+                )
+        }
+        button.setOnClickListener {
+            if (button.parent === actions && button.isEnabled && approval?.id == approvalId) {
+                submitted = approvalId
+                setDecisionButtonsEnabled(false)
+                review(approvalId, approve)
+            }
+        }
+        actions.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f))
+    }
+
+    private fun setDecisionButtonsEnabled(enabled: Boolean) {
+        for (index in 0 until actions.childCount) actions.getChildAt(index).isEnabled = enabled
     }
 
     fun hide() {

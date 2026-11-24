@@ -76,8 +76,9 @@ internal class MobileUseOverlay(
                     .isOccupied()
             ) {
                 displayed = owner
-                val label = overlayLabel(state.allowed(), snapshot)
-                windows?.show(service.getString(label), !state.allowed(), snapshot?.approvals.orEmpty())
+                val stopping = !state.allowed() || snapshot?.state == TurnState.CANCELLING
+                val label = overlayLabel(stopping, snapshot)
+                windows?.show(service.getString(label), stopping, snapshot?.approvals.orEmpty())
             } else {
                 displayed = null
                 detach()
@@ -214,7 +215,8 @@ internal class MobileUseOverlay(
         } else {
             check(handler.post(remove)) { "MOBILE_USE_WINDOW_CLEANUP_REJECTED" }
             try {
-                check(removed.await(500, TimeUnit.MILLISECONDS)) { "MOBILE_USE_WINDOW_CLEANUP_TIMED_OUT" }
+                // Unregistration may already be destroying the renderer and removing windows on the main thread.
+                check(removed.await(5, TimeUnit.SECONDS)) { "MOBILE_USE_WINDOW_CLEANUP_TIMED_OUT" }
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw IllegalStateException("MOBILE_USE_WINDOW_CLEANUP_INTERRUPTED", interrupted)
@@ -227,11 +229,11 @@ internal class MobileUseOverlay(
 private const val RESTORE_DELAY_MILLIS = 150L
 
 private fun overlayLabel(
-    allowed: Boolean,
+    stopping: Boolean,
     snapshot: com.helix.extensions.plugin.PluginTaskSnapshot?,
 ): Int =
     when {
-        !allowed || snapshot?.state == TurnState.CANCELLING -> R.string.mobile_overlay_stopping
+        stopping -> R.string.mobile_overlay_stopping
         snapshot?.awaitingApproval == true -> R.string.mobile_overlay_approval
         snapshot?.awaitingDataDisclosure == true -> R.string.mobile_overlay_image_confirmation
         snapshot?.state in setOf(TurnState.WAITING_MODEL, TurnState.RECEIVING_MODEL) -> R.string.mobile_overlay_thinking

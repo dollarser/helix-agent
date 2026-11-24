@@ -7,6 +7,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.inspector.WindowInspector
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.core.model.CancelSignal
@@ -21,6 +27,7 @@ import com.helix.extensions.mobileuse.automation.AutomationSnapshotStatus
 import com.helix.extensions.mobileuse.automation.AutomationStopReason
 import com.helix.extensions.mobileuse.automation.AutomationStroke
 import com.helix.extensions.mobileuse.automation.HelixAccessibilityService
+import com.helix.extensions.plugin.PluginTaskApproval
 import com.helix.extensions.plugin.PluginTaskHost
 import com.helix.extensions.plugin.PluginTaskIdentity
 import com.helix.extensions.plugin.PluginTaskSnapshot
@@ -57,6 +64,103 @@ class MobileUseOverlayDeviceTest {
             .AtomicBoolean()
     private var activeRegistration: AutoCloseable? = null
     private var imageDisclosurePending = false
+    private val hostSnapshot = AtomicReference<PluginTaskSnapshot?>()
+    private val decisions = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Boolean>>()
+
+    @Test fun replacingApprovalDuringPressRequiresFreshGestureForNewRequest() {
+        withOverlay { overlay, _ ->
+            for (approve in listOf(false, true)) {
+                val first = PluginTaskApproval("first-$approve", "First", "Original request", "")
+                val second = PluginTaskApproval("second-$approve", "Second", "Replacement request", "")
+                val label = if (approve) R.string.mobile_overlay_approve else R.string.mobile_overlay_deny
+                hostSnapshot.set(PluginTaskSnapshot(TurnState.WAITING_MODEL, true, listOf(first, second)))
+                overlay.showApproval(identity)
+                waitUntil { visibleTextEnabled(first.summary) == true }
+                waitUntil { controlBounds(label) != null }
+                val bounds = requireNotNull(controlBounds(label))
+                val down = SystemClock.uptimeMillis()
+                decisions.clear()
+                injectTouch(bounds, down, MotionEvent.ACTION_DOWN)
+                try {
+                    hostSnapshot.set(PluginTaskSnapshot(TurnState.WAITING_MODEL, true, listOf(second)))
+                    overlay.refreshSurface()
+                    waitUntil { visibleTextEnabled(second.summary) == true }
+                } finally {
+                    injectTouch(bounds, down, MotionEvent.ACTION_UP)
+                }
+                instrumentation.waitForIdleSync()
+                assertTrue(decisions.isEmpty())
+                waitUntil { controlBounds(label) != null }
+                val fresh = requireNotNull(controlBounds(label))
+                shell("input tap ${fresh.centerX()} ${fresh.centerY()}")
+                waitUntil { decisions.isNotEmpty() }
+                assertEquals(listOf(second.id to approve), decisions.toList())
+            }
+        }
+    }
+
+    @Test fun hostCancellingDisablesTakeoverAndPendingApprovalButKeepsNavigation() {
+        withOverlay { overlay, stopped ->
+            val card = PluginTaskApproval("pending", "Request", "Pending request", "")
+            val active = PluginTaskSnapshot(TurnState.WAITING_MODEL, true, listOf(card))
+            hostSnapshot.set(active)
+            overlay.showApproval(identity)
+            waitUntil { visibleTextEnabled(context.getString(R.string.mobile_overlay_approve)) == true }
+            hostSnapshot.set(active.copy(state = TurnState.CANCELLING))
+            overlay.refreshSurface()
+            waitUntil { visibleTextEnabled(context.getString(R.string.mobile_overlay_stopping)) == true }
+            val disabled =
+                listOf(R.string.mobile_overlay_take_over, R.string.mobile_overlay_approve, R.string.mobile_overlay_deny)
+            for (label in disabled) {
+                assertEquals(false, visibleTextEnabled(context.getString(label)))
+                val bounds = requireNotNull(controlBounds(label))
+                shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+            }
+            val chat = requireNotNull(controlBounds(R.string.mobile_overlay_view_chat))
+            shell("input tap ${chat.centerX()} ${chat.centerY()}")
+            waitUntil { returned.get() == identity }
+            assertNull(stopped.get())
+            assertTrue(decisions.isEmpty())
+        }
+    }
+
+    private fun visibleTextEnabled(text: String): Boolean? {
+        var enabled: Boolean? = null
+        instrumentation.runOnMainSync {
+            val views = ArrayList<View>()
+            WindowInspector.getGlobalWindowViews().forEach { root ->
+                root.findViewsWithText(views, text, View.FIND_VIEWS_WITH_TEXT)
+            }
+            enabled =
+                views
+                    .filterIsInstance<TextView>()
+                    .firstOrNull { it.isShown && it.text.toString() == text }
+                    ?.isEnabled
+        }
+        return enabled
+    }
+
+    private fun injectTouch(
+        bounds: Rect,
+        down: Long,
+        action: Int,
+    ) {
+        val event =
+            MotionEvent.obtain(
+                down,
+                SystemClock.uptimeMillis(),
+                action,
+                bounds.exactCenterX(),
+                bounds.exactCenterY(),
+                0,
+            )
+        try {
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue(automation.injectInputEvent(event, true))
+        } finally {
+            event.recycle()
+        }
+    }
 
     @Test fun imageDisclosureWaitIsShownWithoutBecomingToolApprovalOrCancellation() {
         imageDisclosurePending = true
@@ -506,10 +610,13 @@ class MobileUseOverlayDeviceTest {
                         task: PluginTaskIdentity,
                         approvalId: String,
                         approve: Boolean,
-                    ) = Unit
+                    ) {
+                        assertEquals(identity, task)
+                        decisions.add(approvalId to approve)
+                    }
 
                     override fun snapshot(task: PluginTaskIdentity) =
-                        PluginTaskSnapshot(
+                        hostSnapshot.get() ?: PluginTaskSnapshot(
                             TurnState.WAITING_MODEL,
                             awaitingDataDisclosure = imageDisclosurePending,
                         )
@@ -532,8 +639,19 @@ class MobileUseOverlayDeviceTest {
                 com.helix.extensions.mobileuse.automation.AutomationRuntimePresentation,
             >(presentation) { it.close() }
         val registration = AutomationRuntimePresentationFactory.register(resource)
+        val originalSwitch = shell("settings get secure accessibility_enabled").trim()
         activeRegistration = registration
-        try {
+        val restore =
+            AutoCloseable {
+                activeRegistration = null
+                AutoCloseable { restoreSecureSetting("accessibility_enabled", originalSwitch) }.use {
+                    restoreSecureSetting("enabled_accessibility_services", original)
+                }
+                instrumentation.waitForIdleSync()
+            }
+        val stop = AutoCloseable { AutomationServiceController.stop(AutomationStopReason.USER_STOP) }
+        val cleanup = AutoCloseable { restore.use { registration.use { stop.close() } } }
+        cleanup.use {
             context.startActivity(
                 Intent(context, OverlayFixtureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
@@ -546,18 +664,15 @@ class MobileUseOverlayDeviceTest {
             }
             instrumentation.waitForIdleSync()
             block(requireNotNull(overlay.get()), stopped)
-        } finally {
-            AutomationServiceController.stop(AutomationStopReason.USER_STOP)
-            registration.close()
-            activeRegistration = null
-            if (enabled.isEmpty()) {
-                shell("settings delete secure enabled_accessibility_services")
-            } else {
-                shell("settings put secure enabled_accessibility_services $enabled")
-            }
-            shell("settings put secure accessibility_enabled ${if (enabled.isEmpty()) 0 else 1}")
-            instrumentation.waitForIdleSync()
         }
+    }
+
+    private fun restoreSecureSetting(
+        name: String,
+        value: String,
+    ) {
+        if (value == "null") shell("settings delete secure $name") else shell("settings put secure $name $value")
+        assertEquals(value, shell("settings get secure $name").trim())
     }
 
     private fun call() =
