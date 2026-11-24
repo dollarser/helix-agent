@@ -37,6 +37,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.helix.app.R
+import com.helix.app.tool.PermissionRequestStatus
 import com.helix.ui.shared.indicatedVerticalScroll
 
 /** System grants only: never creates an Agent scope or an approval rule. */
@@ -144,12 +145,8 @@ fun SystemPermissionsScreen(
             allFiles = allFiles,
             onAllFiles = {
                 if (Build.VERSION.SDK_INT >= 30) {
-                    open(
-                        Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            "package:${context.packageName}".toUri(),
-                        ),
-                    )
+                    val status = allFilesSettingsPage(context.packageName).launch(context::startActivity)
+                    unavailable = status == PermissionRequestStatus.UNAVAILABLE
                 } else {
                     appSettings()
                 }

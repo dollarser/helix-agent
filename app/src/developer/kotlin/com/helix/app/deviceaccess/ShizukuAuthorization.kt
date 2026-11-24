@@ -13,16 +13,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.helix.app.R
-import com.helix.tools.deviceaccess.DeviceAccess
+import com.helix.tools.deviceaccess.ShizukuGrant
 import com.helix.tools.deviceaccess.ShizukuPermissionActivity
+import com.helix.tools.deviceaccess.readShizukuGrant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun readShizukuGrant(): ShizukuGrantState =
-    when {
-        !DeviceAccess.shizukuReady() -> ShizukuGrantState.UNAVAILABLE
-        DeviceAccess.shizukuGranted() -> ShizukuGrantState.GRANTED
-        else -> ShizukuGrantState.REQUIRED
+private fun readShizukuGrantState(): ShizukuGrantState =
+    when (readShizukuGrant()) {
+        ShizukuGrant.GRANTED -> ShizukuGrantState.GRANTED
+        ShizukuGrant.DENIED -> ShizukuGrantState.REQUIRED
+        else -> ShizukuGrantState.UNAVAILABLE
     }
 
 @Composable
@@ -30,7 +31,7 @@ private fun readShizukuGrant(): ShizukuGrantState =
 internal fun ShizukuAuthorization(context: Context) {
     var state by remember { mutableStateOf(ShizukuGrantState.CHECKING) }
     com.helix.app.ui.ForegroundRefresh(context) {
-        state = withContext(Dispatchers.IO) { readShizukuGrant() }
+        state = withContext(Dispatchers.IO) { readShizukuGrantState() }
     }
     ShizukuPermissionCard(context, state)
 }
@@ -45,7 +46,14 @@ internal fun ShizukuPermissionCard(
     Column(Modifier.testTag("permission-shizuku")) {
         com.helix.app.ui.SystemPermissionCard(
             title = stringResource(R.string.device_access_shizuku_title),
-            description = stringResource(R.string.device_access_shizuku_help),
+            description =
+                stringResource(
+                    if (state == ShizukuGrantState.UNAVAILABLE) {
+                        R.string.shizuku_check_manager
+                    } else {
+                        R.string.device_access_shizuku_help
+                    },
+                ),
             status = stringResource(state.status),
             tag = "permission-shizuku-manage",
             actionLabel = stringResource(state.action),

@@ -11,6 +11,9 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 | Goal 生命周期 | `goal_create`、`goal_get`、`goal_update`、`goal_report` | 创建、查询、更新统一；保留原持久身份、修订、结算与用户请求要求 |
 | 设置查询 | `settings_inspect` | 无参数，只返回当前设置、可选模型及能力可用性 |
 | 设置修改 | `settings_apply` | 走普通授权，调整后续输入默认值；运行中的会话只接受原 Provider/model |
+| 供应商配置 | `provider_setup` | 预填自定义服务表单或进入指定订阅账号界面。用户在原生流程填写 Key、保存或登录 |
+| 系统权限申请 | `device_request_permission` | 向前台提交指定权限的申请。Android 决定是否展示运行时权限框；返回后仍未获准时，用户可选择前往应用设置 |
+| 系统权限查询 | `device_permission_status` | 只读查询指定权限；用户返回后可在不弹窗的情况下复核 |
 | 工具发现与结果 | `tools_search`, `tools_read_result` | 结果读取与发现归组；读取不重执行原工具 |
 | 用户澄清 | `ask_user` | 保留独立短名，立即返回待答；回答不替代审批 |
 | 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 保留既有公开短名及同一作用域实现/权限链路 |

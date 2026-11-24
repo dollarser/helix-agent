@@ -48,6 +48,30 @@ class SessionToolEffectClassifierTest {
         }
     }
 
+    @Test fun setupAndPermissionPromptsRequireDeviceAuthorization() {
+        val classifier = SessionToolEffectClassifier { null }
+        val provider =
+            com.helix.app.provider.ProviderSetupTool
+                .descriptor()
+        for (tool in listOf(provider, DevicePermissionTool.descriptor())) {
+            assertFalse(tool.operationClass.isReviewModeAdmitted)
+            assertEquals(
+                setOf(OperationEffect.DEVICE_SYSTEM_MUTATION),
+                classifier.classify(request("{}"), tool).footprint.effects,
+            )
+        }
+    }
+
+    @Test fun permissionStatusIsAnIdempotentReadWithNoGatedEffects() {
+        val tool = DevicePermissionStatusTool.descriptor()
+        assertEquals(ToolOperationClass.READ_ONLY, tool.operationClass)
+        assertTrue(tool.operationClass.isReviewModeAdmitted)
+        assertEquals(Idempotency.IDEMPOTENT, tool.idempotency)
+        val footprint = SessionToolEffectClassifier { null }.classify(request("{}"), tool).footprint
+        assertTrue(footprint.effects.isEmpty())
+        assertTrue(footprint.undeterminedEffects.isEmpty())
+    }
+
     @Test fun nativeSearchDoesNotGrantExternalScope() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         for (tool in listOf(

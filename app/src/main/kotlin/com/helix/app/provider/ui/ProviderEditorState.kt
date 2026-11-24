@@ -11,6 +11,43 @@ import kotlinx.coroutines.launch
 internal class ProviderEditorState(
     private val scope: kotlinx.coroutines.CoroutineScope? = null,
 ) : ViewModel() {
+    var requestedSetup by mutableStateOf<com.helix.app.provider.ProviderSetup?>(null)
+
+    fun startNew(
+        template: com.helix.provider.catalog.ProviderTemplate,
+        session: com.helix.app.provider.ProviderDraftSaveSession,
+        prefill: com.helix.app.provider.ProviderSetup.Custom? = null,
+    ) {
+        row = null
+        models =
+            ProviderModelsEditorState(
+                com.helix.app.provider
+                    .ProviderModelSelection(),
+            ).apply {
+                addingModel = true
+                manual = prefill?.model.orEmpty()
+            }
+        saveSession = session
+        form =
+            ProviderForm(
+                providerId = null,
+                template = template,
+                protocol = prefill?.protocol ?: template.protocol,
+                fields =
+                    ProviderForm.FormFields(
+                        name = prefill?.name ?: template.displayName,
+                        endpoint = prefill?.endpoint ?: template.defaultEndpoint?.full.orEmpty(),
+                        model = "",
+                        headerName = "",
+                        headerValue = "",
+                        apiKey = "",
+                    ),
+                preservedHeaders = template.defaultHeaders,
+                hasStoredKey = false,
+                error = null,
+            )
+    }
+
     var form by mutableStateOf<ProviderForm?>(null)
     var row: com.helix.app.provider.ProviderRowUi? = null
     var models: ProviderModelsEditorState? = null

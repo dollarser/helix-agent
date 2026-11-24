@@ -11,7 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.helix.app.R
 
-/** Host-owned special permission; neither a plugin nor a tool call opens the settings screen. */
+/** Host-owned special permission; only the Android settings screen can change the grant. */
 @Composable
 @Suppress("FunctionName")
 internal fun OverlaySystemPermission(

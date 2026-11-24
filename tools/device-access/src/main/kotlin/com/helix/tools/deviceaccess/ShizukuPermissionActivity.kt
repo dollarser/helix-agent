@@ -1,7 +1,6 @@
 package com.helix.tools.deviceaccess
 
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
 import rikka.shizuku.Shizuku
@@ -12,21 +11,28 @@ class ShizukuPermissionActivity : Activity() {
         super.onCreate(savedInstanceState)
         try {
             if (savedInstanceState != null) return
-            check(Shizuku.pingBinder())
-            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-                if (Shizuku.shouldShowRequestPermissionRationale()) {
-                    startActivity(
-                        requireNotNull(packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")),
-                    )
-                } else {
-                    Shizuku.requestPermission(REQUEST)
-                }
+            when (readShizukuGrant()) {
+                ShizukuGrant.GRANTED -> return
+                ShizukuGrant.DENIED -> requestGrant()
+                else -> showUnavailable()
             }
         } catch (_: RuntimeException) {
-            Toast.makeText(this, R.string.shizuku_request_unavailable, Toast.LENGTH_LONG).show()
+            showUnavailable()
         } finally {
             finish()
         }
+    }
+
+    private fun requestGrant() {
+        if (Shizuku.shouldShowRequestPermissionRationale()) {
+            startActivity(requireNotNull(packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")))
+        } else {
+            Shizuku.requestPermission(REQUEST)
+        }
+    }
+
+    private fun showUnavailable() {
+        Toast.makeText(this, R.string.shizuku_request_unavailable, Toast.LENGTH_LONG).show()
     }
 
     private companion object {

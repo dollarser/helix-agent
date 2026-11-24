@@ -776,6 +776,7 @@
     <string name="permissions_listener">Read notifications</string>
     <string name="permissions_app_settings">Other permissions and app settings</string>
     <string name="permissions_files">Agent file folders</string>
+    <string name="permissions_open_app_settings">Open app settings</string>
     <string name="permissions_settings_unavailable">This settings page is unavailable. Manage access in system settings.</string>
     <string name="permissions_granted">Enabled</string>
     <string name="permissions_not_granted">Not enabled</string>

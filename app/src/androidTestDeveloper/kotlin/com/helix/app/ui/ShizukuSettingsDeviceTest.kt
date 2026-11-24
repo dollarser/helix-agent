@@ -51,6 +51,7 @@ class ShizukuSettingsDeviceTest {
             R.string.device_access_shizuku_unavailable,
             R.string.device_access_shizuku_open,
         )
+        compose.onNodeWithText(app.getString(R.string.shizuku_check_manager)).assertExists()
         verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)
         verify(ShizukuGrantState.GRANTED, R.string.device_access_authorized, R.string.shizuku_manage_permission)
         verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)

@@ -104,7 +104,8 @@ internal object HelixSettingsTool {
                     "Advanced adds Linux/terminal on developer builds, without granting permissions. " +
                     "Use tools_search for optional tools. Missing tools may not need Advanced. " +
                     "DENIED/LOST requires user permission action; UNAVAILABLE means platform/build unavailable. " +
-                    "Use device_open_page with route systemPermissions to show the user Android grant controls. " +
+                    "Use device_request_permission for a specific Android grant. " +
+                    "Use provider_setup for a custom provider form or subscription sign-in. " +
                     "Have the user confirm in the system UI and check the resulting state. " +
                     "GRANTED is platform availability, not per-call scope authorization.",
             )

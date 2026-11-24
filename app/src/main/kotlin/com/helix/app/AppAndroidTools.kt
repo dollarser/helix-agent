@@ -20,6 +20,10 @@ internal object AppAndroidTools {
     ) {
         com.helix.app.tool.DevicePageTool
             .register(toolRegistry)
+        com.helix.app.tool.DevicePermissionTool
+            .register(toolRegistry, context.applicationContext)
+        com.helix.app.tool.DevicePermissionStatusTool
+            .register(toolRegistry, context.applicationContext)
         // HXA-064+: Android URI/settings + clipboard/share tools.
         // The production port (AndroidSystemBridgeImpl) is Context-backed: it builds the real
         // Intent / ClipboardManager calls and gates clipboard read/write on visible-foreground.

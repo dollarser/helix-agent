@@ -34,6 +34,49 @@ class McpToolDiscoveryTest {
         assertTrue(discovery.search("s", "剪贴板", 8).any { it.name.value == "device_clipboard_read" })
     }
 
+    @Test fun providerSetupAndPermissionRequestsCanBeFoundByIntent() {
+        val provider =
+            com.helix.app.provider.ProviderSetupTool
+                .descriptor()
+        val permission =
+            com.helix.app.tool.DevicePermissionTool
+                .descriptor()
+        val status =
+            com.helix.app.tool.DevicePermissionStatusTool
+                .descriptor()
+        listOf(
+            provider,
+            permission,
+            status,
+            com.helix.app.tool.DevicePageTool
+                .descriptor(),
+        ).forEach(::registerFixture)
+        assertEquals(listOf(status), discovery.search("s", "权限状态", 1))
+        for (query in listOf("供应商", "API Key", "订阅登录")) {
+            assertEquals(listOf(provider), discovery.search("s", query, 1))
+        }
+        for (query in listOf("麦克风权限", "录音权限", "Shizuku权限")) {
+            assertEquals(setOf(permission, status), discovery.search("s", query, 8).toSet())
+            assertEquals(listOf(status), discovery.search("s", "查询$query", 1))
+            assertEquals(listOf(permission), discovery.search("s", "申请$query", 1))
+        }
+        for (query in listOf("申请无障碍", "申请发送通知权限", "申请读取通知权限")) {
+            assertEquals(listOf(permission), discovery.search("s", query, 1))
+        }
+        for (query in listOf("查询发送通知权限", "查询读取通知权限")) {
+            assertEquals(listOf(status), discovery.search("s", query, 1))
+        }
+    }
+
+    @Test fun providerDiscoveryIndexesSubscriptionsOfferedByTheBuild() {
+        val provider =
+            com.helix.app.provider.ProviderSetupTool
+                .descriptor(listOf("subscription-codex"))
+        registerFixture(provider)
+        assertEquals(listOf(provider), discovery.search("s", "Codex", 1))
+        assertTrue(discovery.search("s", "Copilot", 1).isEmpty())
+    }
+
     @Test fun standaloneQuestionToolKeepsItsShortNameAndDiscoveryCategory() {
         registerFixture(
             com.helix.app.chat.UserQuestionTool

@@ -12,6 +12,7 @@
 | 记录索引 | `python3 scripts/generate-completion-index.py`，文档门禁检查生成结果是否过期 |
 | 有外部依赖的发行验收 | `assetGate` 需要指定待发行 runtime assets；实际分发的第三方制品需核对锁定哈希与法律义务，不能用无资产的主机门禁代替。旧独立 CLI APK 下载门禁已退役，最终主 APK 使用现行 integrated Runtime 边界检查 |
 | 设备与长稳 | `run-*`、`accept-hxa-*` 保留稳定入口及既有 HXA 参数；不由 check-all 自动调用 |
+| Android 权限工具 | [test-runtime-permission-tools.py](test-runtime-permission-tools.py) 在已安装 Developer Debug 和测试 APK 的 `Helix_API_36` 上运行。用 `--serial` 指定模拟器；两轮用例操作录音与日历系统授权并复核实际状态，结束时重置这两项测试授权。 |
 | 临时调试 | 一次性编辑器按日期放入 `scripts/local/debug/YYYY-MM-DD/`（忽略）；需维护的诊断/测试工具经审查后跟踪；产物写入 build |
 
 有效历史验收保留或迁入稳定入口；失效改写器与冗余兼容入口经授权按逐路径清单退役，旧命令从记录的Git提交恢复。一次性编辑脚本禁止在最终源码重复执行。设备操作遵守[根 AGENTS 授权范围](../AGENTS.md#verification-and-device-authorization)：项目模拟器有常设授权，真机与外部服务另行判断。隔离 runner 仍须自建独占实例并按所有权清理；日常模拟器更新按根规则执行，不套用独占实例自动关闭流程。`__pycache__/` 已由全局 gitignore 规则忽略，不提交解释器缓存。

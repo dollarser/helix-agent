@@ -34,6 +34,7 @@ internal object DevicePageTool {
     data class Request(
         val id: String,
         val route: String,
+        val providerSetup: com.helix.app.provider.ProviderSetup? = null,
     )
 
     val pending = MutableStateFlow<Request?>(null)

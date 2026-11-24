@@ -374,6 +374,8 @@ internal fun HelixApp(container: AppContainer) {
         }
     com.helix.app.ui
         .DevicePageNavigation(navController, departure)
+    com.helix.app.ui
+        .ForegroundPermissionRequests()
     com.helix.app.reminder.ReminderNavigation(
         (androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication).reminders,
         navController,
@@ -1286,12 +1288,17 @@ private fun ShellTopBar(
     }
 }
 
-private fun ShellDestination.navigationRoute(): String =
-    if (this == ShellDestination.Models) "$route?source={source}" else route
+internal fun ShellDestination.navigationRoute(): String =
+    if (this == ShellDestination.Models) "$route?source={source}&setupId={setupId}" else route
 
-private fun ShellDestination.navigationArguments(): List<androidx.navigation.NamedNavArgument> =
+internal fun ShellDestination.navigationArguments(): List<androidx.navigation.NamedNavArgument> =
     if (this == ShellDestination.Models) {
         listOf(
+            navArgument("setupId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
             navArgument("source") {
                 type = NavType.StringType
                 nullable = true

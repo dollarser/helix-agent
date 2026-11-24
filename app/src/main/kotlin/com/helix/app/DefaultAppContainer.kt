@@ -805,6 +805,8 @@ internal class DefaultAppContainer(
             },
             skills = skillRepository,
         )
+        com.helix.app.provider.ProviderSetupTool
+            .register(toolRegistry)
         com.helix.app.settings.HelixSettingsTool
             .register(toolRegistry) { this }
         AppAndroidTools.register(

@@ -368,6 +368,8 @@ class SessionToolEffectClassifier(
                     "session_restore" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                     "settings_apply" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                     "device_open_settings" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    "device_request_permission" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    "provider_setup" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                 )
 
         const val LINUX_RUN: String = "code_linux_run"

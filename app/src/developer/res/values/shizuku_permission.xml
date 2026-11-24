@@ -3,4 +3,5 @@
     <string name="shizuku_not_granted">未授权</string>
     <string name="device_access_authorized">已授权</string>
     <string name="shizuku_manage_permission">管理授权</string>
+    <string name="shizuku_check_manager">请打开 Shizuku 管理器检查服务状态，然后返回此页查看授权。</string>
 </resources>

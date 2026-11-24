@@ -3,4 +3,5 @@
     <string name="shizuku_not_granted">Not authorized</string>
     <string name="device_access_authorized">Authorized</string>
     <string name="shizuku_manage_permission">Manage authorization</string>
+    <string name="shizuku_check_manager">Open Shizuku to check its service, then return here to check authorization.</string>
 </resources>
