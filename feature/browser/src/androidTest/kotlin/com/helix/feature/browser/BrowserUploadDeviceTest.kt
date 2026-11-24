@@ -56,8 +56,9 @@ class BrowserUploadDeviceTest {
                 url,
                 "<input id='file' type='file' accept='.txt'><input id='result' value='none'>" +
                     "<script>var changes=0;document.getElementById('file').onchange=function(){changes++;" +
-                    "var f=this.files[0];document.getElementById('result').value=" +
-                    "f.name+':'+f.size+':'+changes;};</script>",
+                    "var f=this.files[0],reader=new FileReader();reader.onload=function(){" +
+                    "document.getElementById('result').value=f.name+':'+f.size+':'+changes+':'+" +
+                    "reader.result.split(',')[1];};reader.readAsDataURL(f);};</script>",
                 "text/html",
                 "UTF-8",
                 null,
@@ -110,7 +111,14 @@ class BrowserUploadDeviceTest {
         val result = bridge.upload(request()) { true }
         assertEquals(result.action.reason, ActionStatus.PERFORMED, result.action.status)
         assertEquals(content.size, result.sizeBytes)
-        assertTrue(bridge.snapshot(tab).nodes.any { it.value == "fixture.txt:${content.size}:1" })
+        val encoded = android.util.Base64.encodeToString(content, android.util.Base64.NO_WRAP)
+        val expected = "fixture.txt:${content.size}:1:$encoded"
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (bridge.snapshot(tab).nodes.any { it.value == expected }) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Selected file bytes or change count did not match the source")
     }
 
     @Test

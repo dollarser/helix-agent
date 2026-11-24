@@ -54,7 +54,7 @@
 | 范围 | 边界与入口 |
 | --- | --- |
 | 架构重构 | 完整 Turn 宿主、内容/预算、装配/输入契约，以及 conversation、共享 UI 与 Room 模块迁移均已有有界交付；后续仅按[蓝图 24.1](../architecture/harness-refactor-plan.md#241-结论基线与范围)的证据边界及[渐进路线](../architecture/harness-refactor-plan.md#245-分阶段实施路线)选择仍有收益的纵切。已完成内容不重做，不把网页、MCP Resources 等新能力当结构前置 |
-| 功能新增 | Fetch/浏览器搜索、API Search 接线、MCP 二进制产物及跨会话查询/创建/投递已有有界交付；付费 Search 实接、第三方 MCP 服务/二进制模型消费、一般自主完成可靠性与动态网站质量等按[功能任务](roadmap.md#功能新增与能力扩展)的剩余范围分别推进；生产子 Agent、远程、hooks/LSP、模型 PTY 等仍依[候选索引](candidate-decisions.md)进入条件，建议不等于已授权实施 |
+| 功能新增 | Fetch/浏览器搜索、API Search 接线、MCP 二进制产物及跨会话查询/创建/投递已有有界交付；真实模型已分别从本地 MCP 提供的 PNG 和 JPEG 中准确读出盲测短码。DeepSeek Search 生产执行器已完成真实 API 查询。Tavily 已按官方接口与离线用例验收。第三方生产 MCP、其他二进制类型、一般自主完成可靠性与动态网站质量按[功能任务](roadmap.md#功能新增与能力扩展)的剩余范围分别推进；生产子 Agent、远程、hooks/LSP、模型 PTY 等仍依[候选索引](candidate-decisions.md)进入条件，建议不等于已授权实施 |
 | 验证与缺陷 | 已有文件搜索、设备交互等尚缺的验收与已知失败见[验证任务](roadmap.md#缺陷修复与验证收尾)；不把待验证写成未实现，不用文档整理关闭 pending |
 | 服务与账号 | Notion/Linear 既定测试已结案，Claude/Grok 付费账号暂缓；新账号/付费额度/真实外部副作用需当前明确授权，配置缺失与无效分别处理 |
 | 系统与资源 | 多设备/OEM/API 扩展与长期稳定性验收已由 Owner 关闭、未执行部分不算通过；单设备取消、恢复与实际失败仍保留。已有资源结果不外推，见[资源复核](../evidence/development/resource-gate-review-2026-10-12.md)及[原生引用调查](../evidence/development/native-reference-release-trace.md) |

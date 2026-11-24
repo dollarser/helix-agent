@@ -18,6 +18,19 @@
 
 设备状态 **not requested**：本次没有启动/使用模拟器，没有安装到设备，没有调用真实模型。设备测试仅编译，上一轮设备结果不计入本次通过。
 
+## 2026-11-24 标准版发送通知权限验收
+
+`consumerDebug`（`com.helix.agent`）的 `device_permission_status` 和 `device_request_permission` 均使用 `permission=notifications`。在 `emulator-5590` 上依次运行 `Helix_API_36_test` 和 `Helix_API_29`。两个系统分别核对本地候选和已安装 APK 的 SHA-256。每个直接用例通过 `adb -s emulator-5590 shell am instrument` 调用 `ConsumerNotificationJourney#direct`，对照 Android 通知状态并记录启动的 Intent。
+
+| 系统 | 初始未授权：查询、申请、系统确认、复查 | 初始已授权：查询、申请、启动页面数 |
+|---|---|---|
+| API 29 | `not-granted` → `request-launched`；仅启动一次 `android.settings.APP_NOTIFICATION_SETTINGS`，`Settings.EXTRA_APP_PACKAGE` 等于 `com.helix.agent`。在 Helix 通知设置打开开关后复查为 `granted`。通过。 | `granted`、`already-granted`、0。通过。 |
+| API 36 | `not-granted` → `request-launched`；仅启动一次系统运行时权限申请，在通知弹窗选择允许后复查为 `granted`。通过。 | `granted`、`already-granted`、0。通过。 |
+
+API 36 另通过一次性回环安全桥及应用登录流程建立会话，以完全访问模式运行 `gpt-6-luna`。三个独立 Turn 分别查询、申请、再次查询，工具回执依次为 `not-granted`、`request-launched`、`granted`。每个 Turn 的工具结果已持久化并校验，其后完成的模型调用引用了该结果。申请回复提示仍需系统确认，复查回复确认已开启。首次申请时测试 Activity 过早退出，复查仍为未授权；修正夹具以等待 Android 权限实际生效后，重新执行申请和独立复查通过。API 29 的验收范围为直接调用。
+
+本地证据目录为 `build/notification-acceptance/standard-5590/`。其中 `29-consumer-direct-*`、`36-consumer-direct-*` 记录断言和系统界面，`36-consumer-agent-*.proof.json` 记录工具与模型消费，`answers.json` 保存最终答复，`login/receipt.json` 保存脱敏登录结果。两次设备运行使用各自记录的应用候选，安装摘要见各 API 的 `*-app.sha256` 和 `*-test.sha256`。
+
 ## 复验命令
 
 ```sh

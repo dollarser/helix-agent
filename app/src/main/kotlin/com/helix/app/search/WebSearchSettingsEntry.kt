@@ -2,6 +2,7 @@
 
 package com.helix.app.search
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -12,6 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,46 +26,94 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.helix.app.HelixApplication
 import com.helix.app.R
+import com.helix.app.ui.SettingsDisclosure
 import com.helix.tools.android.WebSearchProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class SearchForm(
-    val settings: WebSearchSettings,
-    enabled: Boolean,
-    savedKeys: Map<WebSearchProvider, Boolean>,
+private class SavedStandalone(
+    settings: WebSearchSettings,
 ) {
-    var nativeOpenAiEnabled by mutableStateOf(settings.nativeOpenAiEnabled)
-    var savedKeys by mutableStateOf(savedKeys)
-    var provider by mutableStateOf(settings.provider)
-    var enabled by mutableStateOf(enabled)
-    var hasKey by mutableStateOf(savedKeys[settings.provider] == true)
-    var key by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var failed by mutableStateOf(false)
+    val provider = settings.provider
+    val enabled = settings.enabled
+    val savedKeys = WebSearchProvider.entries.associateWith(settings::hasKey)
 }
+
+private class SearchSettingsState(
+    val settings: WebSearchSettings,
+) {
+    val nativeSave = SearchSave()
+    val standaloneSave = SearchSave()
+    var standalone by mutableStateOf(SavedStandalone(settings))
+    var nativeEnabled by mutableStateOf(settings.nativeOpenAiEnabled)
+}
+
+private class SearchSave {
+    var busy by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+
+    fun <T> submit(
+        scope: CoroutineScope,
+        write: () -> T,
+        onSaved: (T) -> Unit,
+    ) {
+        if (busy) return
+        busy = true
+        failed = false
+        scope.launch {
+            try {
+                searchSettingsAttempt { write() }.onSuccess(onSaved).onFailure { failed = true }
+            } finally {
+                busy = false
+            }
+        }
+    }
+}
+
+private val WebSearchProvider.brand: String
+    get() =
+        when (this) {
+            WebSearchProvider.TAVILY -> "Tavily"
+            WebSearchProvider.DEEPSEEK -> "DeepSeek"
+        }
 
 @Composable
 internal fun WebSearchSettingsEntry() {
     val app = LocalContext.current.applicationContext as HelixApplication
-    com.helix.app.ui.SettingsDisclosure(stringResource(R.string.web_search_title), "settings-web-search") {
-        var form by remember { mutableStateOf<SearchForm?>(null) }
-        var failed by remember { mutableStateOf(false) }
-        var reload by remember { mutableStateOf(0) }
-        LaunchedEffect(reload) {
-            failed = false
-            searchSettingsAttempt {
-                val store = WebSearchSettings.create(app, app.awaitAppContainer().storage.secrets)
-                SearchForm(store, store.enabled, WebSearchProvider.entries.associateWith(store::hasKey))
-            }.onSuccess { form = it }.onFailure { failed = true }
+    WebSearchSettingsEntry { WebSearchSettings.create(app, app.awaitAppContainer().storage.secrets) }
+}
+
+@Composable
+internal fun WebSearchSettingsEntry(loadSettings: suspend () -> WebSearchSettings) {
+    var saved by remember(loadSettings) { mutableStateOf<SearchSettingsState?>(null) }
+    var failed by remember(loadSettings) { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(loadSettings, reload) {
+        failed = false
+        searchSettingsAttempt { SearchSettingsState(loadSettings()) }
+            .onSuccess { saved = it }
+            .onFailure { failed = true }
+    }
+    val state = saved
+    val summary =
+        state?.let {
+            stringResource(
+                R.string.web_search_summary,
+                if (it.standalone.enabled) it.standalone.provider.brand else stringResource(R.string.web_search_off),
+                stringResource(if (it.nativeEnabled) R.string.web_search_on else R.string.web_search_off),
+            )
         }
-        Text(stringResource(R.string.web_search_help))
-        val loaded = form
+    // A submitted write can finish and update the summary after the editor is collapsed.
+    val scope = rememberCoroutineScope()
+    SettingsDisclosure(stringResource(R.string.web_search_title), "settings-web-search", summary) {
         when {
-            loaded != null -> {
-                SearchSettingsForm(loaded)
+            state != null -> {
+                SearchEditors(state, scope)
             }
 
             failed -> {
@@ -79,83 +129,114 @@ internal fun WebSearchSettingsEntry() {
 }
 
 @Composable
-private fun SearchSettingsForm(form: SearchForm) {
-    Text(stringResource(R.string.native_search_help))
-    Row {
-        Text(stringResource(R.string.native_search_enabled))
-        Switch(
-            enabled = !form.busy,
-            checked = form.nativeOpenAiEnabled,
-            onCheckedChange = { form.nativeOpenAiEnabled = it },
-            modifier = Modifier.testTag("native-openai-search"),
-        )
-    }
-    Row {
-        WebSearchProvider.entries.forEach { provider ->
-            TextButton(enabled = !form.busy, onClick = {
-                form.provider = provider
-                form.hasKey = form.savedKeys[provider] == true
-                form.key = ""
-                form.enabled = false
-            }) {
-                Text((if (form.provider == provider) "✓ " else "") + provider.name)
+private fun SearchEditors(
+    state: SearchSettingsState,
+    scope: CoroutineScope,
+) {
+    val context = LocalContext.current
+    val savedMessage = stringResource(R.string.web_search_saved)
+
+    fun showSaved() = Toast.makeText(context, savedMessage, Toast.LENGTH_SHORT).show()
+
+    NativeSearchEditor(state.nativeEnabled, state.nativeSave.busy, state.nativeSave.failed) { enabled ->
+        if (enabled != state.nativeEnabled) {
+            state.nativeSave.submit(scope, { state.settings.saveNativeOpenAi(enabled) }) {
+                state.nativeEnabled = enabled
+                showSaved()
             }
         }
     }
+    StandaloneSearchEditor(state.standalone, state.standaloneSave.busy, state.standaloneSave.failed) {
+        provider,
+        enabled,
+        key,
+        remove,
+        ->
+        state.standaloneSave.submit(scope, {
+            if (remove) state.settings.removeKey(provider) else state.settings.save(enabled, key, provider)
+            SavedStandalone(state.settings)
+        }) {
+            state.standalone = it
+            showSaved()
+        }
+    }
+}
+
+@Composable
+private fun NativeSearchEditor(
+    saved: Boolean,
+    busy: Boolean,
+    failed: Boolean,
+    onSave: (Boolean) -> Unit,
+) {
+    var enabled by remember(saved) { mutableStateOf(saved) }
+    Row {
+        Text(stringResource(R.string.native_search_enabled))
+        Switch(
+            enabled = !busy,
+            checked = enabled,
+            onCheckedChange = { enabled = it },
+            modifier = Modifier.testTag("native-openai-search"),
+        )
+    }
+    Text(stringResource(R.string.native_search_help))
+    if (failed) Text(stringResource(R.string.web_search_save_error))
+    Button(enabled = !busy && enabled != saved, onClick = { onSave(enabled) }) {
+        Text(stringResource(R.string.native_search_save))
+    }
+}
+
+@Composable
+private fun StandaloneSearchEditor(
+    saved: SavedStandalone,
+    busy: Boolean,
+    failed: Boolean,
+    onApply: (WebSearchProvider, Boolean, String, Boolean) -> Unit,
+) {
+    var provider by remember(saved) { mutableStateOf(saved.provider) }
+    var enabled by remember(saved) { mutableStateOf(saved.enabled) }
+    var key by remember(saved) { mutableStateOf("") }
+    val hasKey = saved.savedKeys[provider] == true
     Row {
         Text(stringResource(R.string.web_search_enabled))
-        Switch(enabled = !form.busy, checked = form.enabled, onCheckedChange = { form.enabled = it })
+        Switch(
+            enabled = !busy,
+            checked = enabled,
+            onCheckedChange = { enabled = it },
+            modifier = Modifier.testTag("web-search-enabled"),
+        )
+    }
+    Text(stringResource(R.string.web_search_help))
+    Row {
+        WebSearchProvider.entries.forEach { option ->
+            TextButton(enabled = !busy, onClick = {
+                if (provider != option) {
+                    provider = option
+                    enabled = false
+                    key = ""
+                }
+            }) {
+                Text((if (provider == option) "✓ " else "") + option.brand)
+            }
+        }
     }
     OutlinedTextField(
-        value = form.key,
-        onValueChange = { form.key = it },
-        enabled = !form.busy,
-        label = { Text(stringResource(if (form.hasKey) R.string.web_search_replace_key else R.string.web_search_key)) },
+        value = key,
+        onValueChange = { key = it },
+        enabled = !busy,
+        label = { Text(stringResource(if (hasKey) R.string.web_search_replace_key else R.string.web_search_key)) },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         singleLine = true,
         modifier = Modifier.testTag("web-search-key"),
     )
-    if (form.failed) Text(stringResource(R.string.web_search_save_error))
-    SearchSettingsActions(form)
-}
-
-@Composable
-private fun SearchSettingsActions(form: SearchForm) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val savedMessage = stringResource(R.string.web_search_saved)
-
-    fun apply(remove: Boolean) {
-        scope.launch {
-            form.busy = true
-            form.failed = false
-            searchSettingsAttempt {
-                if (remove) {
-                    form.settings.removeKey(form.provider)
-                } else {
-                    form.settings.save(form.enabled, form.key, form.provider)
-                    form.settings.saveNativeOpenAi(form.nativeOpenAiEnabled)
-                }
-                Triple(form.settings.enabled, form.settings.hasKey, form.settings.nativeOpenAiEnabled)
-            }.onSuccess { (enabled, hasKey, nativeEnabled) ->
-                form.nativeOpenAiEnabled = nativeEnabled
-                form.enabled = enabled
-                form.hasKey = hasKey
-                form.savedKeys = form.savedKeys + (form.provider to hasKey)
-                form.key = ""
-                android.widget.Toast
-                    .makeText(context, savedMessage, android.widget.Toast.LENGTH_SHORT)
-                    .show()
-            }.onFailure { form.failed = true }
-            form.busy = false
-        }
-    }
+    if (failed) Text(stringResource(R.string.web_search_save_error))
+    val changed = provider != saved.provider || enabled != saved.enabled || key.isNotEmpty()
     Button(
-        enabled = !form.busy && (!form.enabled || form.hasKey || form.key.isNotBlank()),
-        onClick = { apply(false) },
+        enabled = !busy && changed && (!enabled || hasKey || key.isNotBlank()),
+        onClick = { onApply(provider, enabled, key, false) },
     ) { Text(stringResource(R.string.web_search_save)) }
-    TextButton(enabled = !form.busy && form.hasKey, onClick = { apply(true) }) {
+    TextButton(enabled = !busy && hasKey, onClick = { onApply(provider, false, "", true) }) {
         Text(stringResource(R.string.web_search_remove_key))
     }
 }

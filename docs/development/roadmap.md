@@ -1,6 +1,6 @@
 # 开发任务索引
 
-核对日期：2026-11-18。
+任务索引基线：2026-11-18。2026-11-24 已按原卡复核 MCP 图片消费、动态表单与上传、文件检索及跨会话找回。
 
 Owner 已关闭多设备与长期稳定性补测；历史未覆盖项保留事实，但不再作为本轮执行队列，也不记为通过。单设备必要功能与失败修复、真实外部服务前置分别处理，范围见 [status](status.md#仍开放与未启动)。
 
@@ -20,9 +20,9 @@ Owner 已关闭多设备与长期稳定性补测；历史未覆盖项保留事�
 
 | 任务 | 状态 | 范围 | 规格或证据 |
 | --- | --- | --- | --- |
-| HXA-290 | Fetch/浏览器搜索真实模型有界通过，API Search 接线及离线/设备通过；付费实接与一般可靠性开放 | 网页搜索与正文读取工作流 | [任务](tasks/HXA-290.md) / [有界证据](../evidence/development/continue-delivery-2026-11-08.md) |
-| HXA-291 | 文本真实模型有界通过；二进制协议/本机持久化通过，二进制引用进入下一请求已验证；真实模型理解及第三方服务待验 | MCP Resources 发现、读取与引用 | [任务](tasks/HXA-291.md) / [有界证据](../evidence/development/continue-delivery-2026-11-08.md) |
-| HXA-292 | 表单替换/追加、选择、按键、提交与上传已实现；动态页面与设备组合按任务证据区分 | Browser 表单与 Mobile Use 动作契约 | [任务](tasks/HXA-292.md) |
+| HXA-290 | Fetch/浏览器搜索真实模型有界通过，API Search 接线及离线/设备通过；DeepSeek 生产执行器实接通过，Tavily 已按官方契约验收，一般可靠性开放 | 网页搜索与正文读取工作流 | [任务](tasks/HXA-290.md) / [有界证据](../evidence/development/continue-delivery-2026-11-08.md) |
+| HXA-291 | 文本及单张 PNG、JPEG 已通过真实模型验证，两种图像盲测均答对随机短码；其他二进制类型、跨模型可靠性和第三方生产服务待验 | MCP Resources 发现、读取与引用 | [任务](tasks/HXA-291.md) / [有界证据](../evidence/development/continue-delivery-2026-11-08.md) |
+| HXA-292 | API36 本地动态页面回归 16/16，覆盖表单、文件附加、DOM 重排与同 URL 重载；真实网站与模型的一般可靠性仍开放 | Browser 表单与 Mobile Use 动作契约 | [任务](tasks/HXA-292.md) |
 
 ## 架构重构
 
@@ -45,7 +45,7 @@ Owner 已关闭多设备与长期稳定性补测；历史未覆盖项保留事�
 | HXA-232 | 实现已交付；恢复效果与故障矩阵待验 | 自主恢复与最小人工介入 | [任务规格](tasks/HXA-232.md) |
 | HXA-234 | 收尾验收 | R2-A 中立 Core 与上下文等价迁移 | [任务规格](tasks/HXA-234.md) |
 | HXA-235 | 收尾验收 | R3 插件安装、组件归属与会话生命周期 | [任务规格](tasks/HXA-235.md) |
-| HXA-236 | 收尾验收 | J1 原执行身份观察与有界等待 | [任务规格](tasks/HXA-236.md) |
+| HXA-236 | 并发等待、停止与跨会话隔离 JVM 专项 15/15；进程恢复、会话删除的设备证据见原卡 | J1 原执行身份观察与有界等待 | [任务规格](tasks/HXA-236.md) |
 | HXA-237 | 收尾验收 | 订阅引导、Codex 客户端版本与移动终端体验 | [任务规格](tasks/HXA-237.md) |
 | HXA-238 | 收尾验收 | 执行锁收窄与 Provider 表单反馈 | [任务规格](tasks/HXA-238.md) |
 | HXA-239 | 收尾验收 | 输入框选模、指令光标与权限快捷切换 | [任务规格](tasks/HXA-239.md) |
@@ -53,8 +53,8 @@ Owner 已关闭多设备与长期稳定性补测；历史未覆盖项保留事�
 | HXA-248 | 主机及有界模型旅程已交付；完整组合与恢复矩阵待验 | J2 同执行 AUTO 与用户后台释放 | [任务规格](tasks/HXA-248.md) |
 | HXA-271 | 阶段实现与有界验收已交付；进程恢复/视觉等明确余项 pending | 会话执行交互与信息层级 | [任务](tasks/HXA-271.md) |
 | HXA-283 | 旧 PDF 入口已由284接替；原卡验收余项未单独结案 | 有界 PDF 读取与总结 | [任务](tasks/HXA-283.md) |
-| HXA-289 | 原生有界能力与双渠道真实 SAF 已验证；Luna 自主定位与独立搜索专项单轮通过，效率与外部协议覆盖仍有边界 | Workspace 路径匹配与文件内容搜索 | [任务](tasks/HXA-289.md) |
-| HXA-295 | A/B/C 已交付，Debug 与模拟器有界验收通过；真实自然找回单样本已通过；普遍发现质量等边界见原记录 | 会话查询、管理、幂等创建与 Queue/Steer 投递 | [任务](tasks/HXA-295.md) / [B/C 证据](../evidence/development/session-management-cross-session-2026-11-12.md) |
+| HXA-289 | 双渠道 SAF 和分页边界已验证；Luna 经 glob/read/grep 找到目标路径与随机标记，效率与外部协议覆盖仍有边界 | Workspace 路径匹配与文件内容搜索 | [任务](tasks/HXA-289.md) |
+| HXA-295 | A/B/C 已交付；API36 上 Luna 三组随机样本均找到已授权签发消息并答对，未授权干扰项均未进入模型请求；一般发现质量仍开放 | 会话查询、管理、幂等创建与 Queue/Steer 投递 | [任务](tasks/HXA-295.md) / [B/C 证据](../evidence/development/session-management-cross-session-2026-11-12.md) |
 | HXA-309 | 主机/模拟器已交付；11-18真机通知/详情与强停恢复通过，其他组合有界 | 本机备忘与任务提醒 | [任务](tasks/HXA-309.md) / [证据](../evidence/development/local-reminders-2026-10-19.md) |
 | HXA-310 | 主机/模拟器/下载已交付；11-18真机生成及Owner口述/朗读正常，耳机/普遍质量未确认 | 本机回复主动朗读 | [任务](tasks/HXA-310.md) / [证据](../evidence/development/read-aloud-2026-10-19.md) |
 

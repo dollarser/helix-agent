@@ -47,7 +47,7 @@ extensions.configure<SpotlessExtension> {
         target(
             fileTree(projectDir) {
                 include("**/src/**/*.kt")
-                exclude("**/build/**")
+                exclude("**/build/**", "scripts/local/**")
             },
         )
         ktlint(libs.versions.ktlint.get())

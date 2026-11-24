@@ -1731,11 +1731,15 @@
     <string name="workspace_change_directory">Change directory</string>
     <string name="workspace_internal_storage_help">Helix manages internal storage; its location cannot be changed manually. Changing the working directory keeps existing files in their original locations. View or export them in Files.</string>
     <string name="web_search_title">Web Search</string>
-    <string name="web_search_help">Browser search uses existing browser tools without an API key. API search sends queries to the selected provider and may incur charges: Tavily Basic consumes credits; DeepSeek Search is billed per successful nonempty search. Configure your own key and billing limits before enabling. Switching provider turns this form off until saved.</string>
+    <string name="web_search_summary">Standalone search: %1$s · OpenAI native search: %2$s</string>
+    <string name="web_search_on">On</string>
+    <string name="web_search_off">Off</string>
+    <string name="native_search_save">Save OpenAI native search settings</string>
+    <string name="web_search_help">Queries go to the selected provider. Tavily Basic uses credits. DeepSeek charges for successful, nonempty searches. Set your account spending limit before enabling search. After switching providers, enable and save your choice. Browser search requires no key.</string>
     <string name="web_search_enabled">Enable standalone search API</string>
     <string name="web_search_key">Selected provider API key</string>
     <string name="web_search_replace_key">Replace saved key (optional)</string>
-    <string name="web_search_save">Save</string>
+    <string name="web_search_save">Save standalone search settings</string>
     <string name="web_search_remove_key">Remove selected API key and disable standalone search</string>
     <string name="web_search_save_error">Could not load or save settings. Reopen and try again.</string>
     <string name="web_search_loading">Loading settings…</string>
@@ -1747,7 +1751,7 @@
     <string name="provider_settings_models">Models</string>
     <string name="provider_settings_saved">Saved</string>
     <string name="native_search_enabled">Allow OpenAI native web search</string>
-    <string name="native_search_help">After saving, each request checks whether the current OpenAI Responses model may search the public web autonomously. Session search restrictions still apply. Only official api.openai.com is supported; the model is unchanged and compatible endpoints are excluded. A request may search multiple times: search calls plus model tokens are billed (currently US$10 per 1,000 searches; actual account pricing applies). Model-generated queries are sent to search services. Turning this off affects later requests; an in-flight search may already be billed.</string>
+    <string name="native_search_help">Official OpenAI Responses models can send model-generated queries to search services. A request may search several times. Search calls (US$10 per 1,000, subject to account pricing) and model usage are billed separately. Changes apply to subsequent requests and respect session search restrictions.</string>
     <string name="provider_key_hide_to_replace">Hide to enter a replacement</string>
     <string name="provider_models_save_connection_first">Save the connection before testing models</string>
     <string name="provider_save_review_required">Some settings may have changed. Close and reopen this service to review before saving again.</string>
