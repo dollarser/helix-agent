@@ -58,8 +58,11 @@ class MobileUseOverlayLabelDeviceTest {
                 windows!!.show("Fixture", false)
             }
             val labels =
-                listOf(R.string.mobile_overlay_take_over, R.string.mobile_overlay_view_chat)
-                    .map(configured::getString)
+                listOf(
+                    R.string.mobile_overlay_take_over,
+                    R.string.mobile_overlay_view_chat,
+                    R.string.mobile_overlay_move,
+                ).map(configured::getString)
             val deadline = SystemClock.elapsedRealtime() + 5000
             var measured = false
             while (!measured && SystemClock.elapsedRealtime() < deadline) {

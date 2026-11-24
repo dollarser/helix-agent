@@ -99,6 +99,47 @@ class MobileUseOverlayDeviceTest {
         }
     }
 
+    @Test fun movingAndTogglingDetailsRequireANewDecisionGesture() {
+        withOverlay { overlay, stopped ->
+            val card = PluginTaskApproval("move", "Read file", "Target: file", "Original arguments")
+            hostSnapshot.set(PluginTaskSnapshot(TurnState.WAITING_MODEL, true, listOf(card)))
+            overlay.showApproval(identity)
+            waitUntil { controlBounds(R.string.mobile_overlay_approve) != null }
+            assertEquals(null, visibleTextEnabled(card.details))
+            val move = R.string.mobile_overlay_move
+            val original = requireNotNull(controlBounds(move))
+            val status = context.getString(R.string.mobile_overlay_approval)
+            for (action in listOf(move, R.string.mobile_overlay_details, R.string.mobile_overlay_collapse, move)) {
+                val approve = requireNotNull(controlBounds(R.string.mobile_overlay_approve))
+                val down = SystemClock.uptimeMillis()
+                injectTouch(approve, down, MotionEvent.ACTION_DOWN)
+                try {
+                    val node =
+                        automation.windows
+                            .flatMap { window ->
+                                window.root?.findAccessibilityNodeInfosByText(context.getString(action)).orEmpty()
+                            }.first { it.isVisibleToUser && it.isClickable }
+                    if (action == move) assertTrue(node.contentDescription.toString().contains(status))
+                    assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                    instrumentation.waitForIdleSync()
+                } finally {
+                    injectTouch(approve, down, MotionEvent.ACTION_UP)
+                }
+                if (action == R.string.mobile_overlay_details) assertEquals(true, visibleTextEnabled(card.details))
+                if (action == R.string.mobile_overlay_collapse) assertNull(visibleTextEnabled(card.details))
+                if (action != move) assertTrue(requireNotNull(controlBounds(move)).top > original.top)
+                assertTrue(decisions.isEmpty())
+            }
+            // WindowManager publishes the moved accessibility bounds after the click returns.
+            waitUntil { controlBounds(move) == original }
+            assertNull(stopped.get())
+            assertNull(returned.get())
+            val fresh = requireNotNull(controlBounds(R.string.mobile_overlay_approve))
+            shell("input tap ${fresh.centerX()} ${fresh.centerY()}")
+            waitUntil { decisions.toList() == listOf(card.id to true) }
+        }
+    }
+
     @Test fun hostCancellingDisablesTakeoverAndPendingApprovalButKeepsNavigation() {
         withOverlay { overlay, stopped ->
             val card = PluginTaskApproval("pending", "Request", "Pending request", "")
@@ -722,7 +763,7 @@ class MobileUseOverlayDeviceTest {
             for (x in dp(12) until dp(150) step 3) {
                 val a = before.getPixel(x, y)
                 val b = after.getPixel(x, y)
-                if (Color.red(a) == 240 && Color.red(b) in 80..220 && Color.green(b) < Color.green(a)) return true
+                if (Color.red(a) == 240 && Color.red(b) in 0..70 && Color.green(b) < Color.green(a)) return true
             }
         }
         return false

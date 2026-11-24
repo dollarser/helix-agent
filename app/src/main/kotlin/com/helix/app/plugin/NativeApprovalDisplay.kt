@@ -6,6 +6,9 @@ import com.helix.app.approval.ApprovalUiMapper
 import com.helix.extensions.plugin.PluginTaskApproval
 import com.helix.feature.conversation.presentation.ApprovalCardUi
 import com.helix.feature.conversation.presentation.approvalProfileLabel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.helix.feature.conversation.R as ConversationR
 
 /** The same immutable request-time card facts as chat, localized for trusted native surfaces. */
@@ -27,12 +30,37 @@ internal object NativeApprovalDisplay {
                 com.helix.feature.conversation.presentation.ToolPurpose
                     .actionRes(card.toolName),
             ),
-            com.helix.feature.conversation.presentation.ApprovalArgumentPreview
-                .text(card.arguments) +
-                card.networkOrigin?.let { "\n$it" }.orEmpty(),
+            listOfNotNull(
+                context.getString(
+                    ConversationR.string.approval_field_line,
+                    label(ConversationR.string.approval_target),
+                    concreteTarget(card) ?: label(card.targetRes),
+                ),
+                label(card.operationRes, card.operationArgs.map { label(it) }),
+                card.networkOrigin,
+            ).joinToString("\n"),
             details,
         )
     }
+
+    /** Only known identity fields, never commands, entered text, URL queries or a generic JSON fallback. */
+    internal fun concreteTarget(card: ApprovalCardUi): String? {
+        val field =
+            when (card.toolName) {
+                "ui_launch", "ui_apps" -> "packageName"
+                "read", "write", "edit" -> "path"
+                else -> return null
+            }
+        val args = Json.parseToJsonElement(card.arguments) as? JsonObject
+        val target = (args?.get(field) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return target?.takeIf {
+            it.isNotBlank() &&
+                it.none { ch -> Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT.toInt() } &&
+                if (field == "packageName") PACKAGE_NAME.matches(it) else "://" !in it && '?' !in it && '#' !in it
+        }
+    }
+
+    private val PACKAGE_NAME = Regex("[a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
     @Suppress("SpreadOperator")
     private fun details(

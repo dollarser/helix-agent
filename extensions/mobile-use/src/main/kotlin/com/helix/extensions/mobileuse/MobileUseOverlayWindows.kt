@@ -32,7 +32,7 @@ internal class MobileUseOverlayWindows(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             background =
                 GradientDrawable().apply {
-                    setColor(0x55000000)
+                    setColor(0xee000000.toInt())
                     cornerRadius = dp(12).toFloat()
                 }
         }
@@ -52,6 +52,15 @@ internal class MobileUseOverlayWindows(
             ellipsize = android.text.TextUtils.TruncateAt.END
             minimumHeight = dp(48)
             setOnClickListener { returnToConversation() }
+        }
+    private var bottom = false
+    private val moveButton =
+        Button(service).apply {
+            setText(R.string.mobile_overlay_move)
+            setSingleLine()
+            minimumHeight = dp(48)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setOnClickListener { move() }
         }
     private var approval: PluginTaskApproval? = null
     private var submitted: String? = null
@@ -80,7 +89,7 @@ internal class MobileUseOverlayWindows(
                 widthMeasureSpec: Int,
                 heightMeasureSpec: Int,
             ) {
-                val limit = dp((service.resources.configuration.screenHeightDp - 280).coerceIn(48, 240))
+                val limit = dp((service.resources.configuration.screenHeightDp - 328).coerceIn(48, 240))
                 super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST))
             }
         }.apply { addView(approvalContent) }
@@ -88,6 +97,7 @@ internal class MobileUseOverlayWindows(
         Button(service).apply {
             setText(R.string.mobile_overlay_details)
             setOnClickListener {
+                refreshDecisionGestures()
                 expanded = !expanded
                 approvalDetails.visibility = if (expanded) View.VISIBLE else View.GONE
                 setText(if (expanded) R.string.mobile_overlay_collapse else R.string.mobile_overlay_details)
@@ -118,6 +128,7 @@ internal class MobileUseOverlayWindows(
         controls.addView(approvalPanel, LinearLayout.LayoutParams(-1, -2))
         controls.addView(takeOverButton, LinearLayout.LayoutParams(-1, -2))
         controls.addView(returnButton, LinearLayout.LayoutParams(-1, -2))
+        controls.addView(moveButton, LinearLayout.LayoutParams(-1, -2))
     }
 
     // Remove a partially attached pair, then propagate the platform failure.
@@ -142,7 +153,10 @@ internal class MobileUseOverlayWindows(
                 throw error
             }
         }
-        if (status.text.toString() != text) status.text = text
+        if (status.text.toString() != text) {
+            status.text = text
+            describeMove()
+        }
         takeOverButton.isEnabled = !stopping
         status.visibility = View.VISIBLE
         controls.visibility = View.VISIBLE
@@ -178,10 +192,34 @@ internal class MobileUseOverlayWindows(
                 }.orEmpty(),
         )
         updateText(approvalSummary, next?.summary.orEmpty())
-        updateText(approvalDetails, next?.let { it.summary + "\n" + it.details }.orEmpty())
+        updateText(approvalDetails, next?.details.orEmpty())
         setDecisionButtonsEnabled(!stopping && next != null && submitted != next.id)
         returnButton.setText(R.string.mobile_overlay_view_chat)
         return resize
+    }
+
+    private fun move() {
+        if (!added) return
+        refreshDecisionGestures()
+        bottom = !bottom
+        manager.updateViewLayout(status, parameters(statusLayer = true))
+        manager.updateViewLayout(controls, parameters(statusLayer = false))
+        describeMove()
+    }
+
+    private fun describeMove() {
+        // A non-touchable status window is not reliably traversable. Mirror its text on one reachable control.
+        val action = if (bottom) R.string.mobile_overlay_move_top else R.string.mobile_overlay_move_bottom
+        moveButton.contentDescription = service.getString(action, status.text)
+    }
+
+    private fun refreshDecisionGestures() {
+        val id = approval?.id ?: return
+        val enabled = actions.getChildAt(0)?.isEnabled == true
+        actions.removeAllViews()
+        addDecisionButton(id, approve = false)
+        addDecisionButton(id, approve = true)
+        setDecisionButtonsEnabled(enabled)
     }
 
     private fun updateText(
@@ -280,8 +318,15 @@ internal class MobileUseOverlayWindows(
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 // Android 12+ treats application overlays as untrusted touch occluders.
-                if (statusLayer && service !is AccessibilityService) alpha = 0.6f
-                gravity = Gravity.TOP or if (statusLayer) Gravity.START else Gravity.END
+                if (statusLayer && service !is AccessibilityService && android.os.Build.VERSION.SDK_INT >= 31) {
+                    alpha =
+                        service
+                            .getSystemService(android.hardware.input.InputManager::class.java)
+                            .maximumObscuringOpacityForTouch
+                            .coerceAtMost(0.8f)
+                }
+                gravity =
+                    (if (bottom) Gravity.BOTTOM else Gravity.TOP) or if (statusLayer) Gravity.START else Gravity.END
                 x = dp(8)
                 y = dp(if (approval != null && !statusLayer) 96 else 48)
                 setTitle(if (statusLayer) "Mobile Use status" else "Mobile Use controls")
@@ -291,7 +336,7 @@ internal class MobileUseOverlayWindows(
     private fun compactControlsWidth(): Int {
         // Measure both localized labels at the current user font scale, including native padding.
         val pixels =
-            listOf(takeOverButton, returnButton).maxOf { button ->
+            listOf(takeOverButton, returnButton, moveButton).maxOf { button ->
                 val rendered = button.transformationMethod?.getTransformation(button.text, button) ?: button.text
                 maxOf(
                     button.minimumWidth.toFloat(),

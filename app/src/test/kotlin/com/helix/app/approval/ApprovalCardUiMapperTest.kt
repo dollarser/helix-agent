@@ -268,6 +268,37 @@ class ApprovalCardUiMapperTest {
     }
 
     @Test
+    fun mobileOverlayDistinguishesRequestTargetsWithoutProjectingFreeText() {
+        fun card(
+            tool: String,
+            path: String,
+        ) = ApprovalUiMapper.buildCard(
+            approvalId = "overlay-target",
+            binding = jsBinding().copy(toolName = tool),
+            state = ApprovalCardState.PENDING,
+            descriptor = plainDescriptor().copy(name = ToolName(tool)),
+            arguments =
+                buildJsonObject {
+                    put("path", path)
+                    put("text", "private contents")
+                },
+            profile = SafetyProfile.STANDARD,
+            dataOrigin = DataOrigin.WORKSPACE,
+            egressOrigin = null,
+            egressResidence = null,
+            egressCategory = null,
+            boundedRule = null,
+            confirmationDetail = "",
+            terminalDetail = null,
+        )
+        val display = com.helix.app.plugin.NativeApprovalDisplay
+        assertEquals("notes/a", display.concreteTarget(card("write", "notes/a")))
+        assertEquals("notes/b", display.concreteTarget(card("write", "notes/b")))
+        assertNull(display.concreteTarget(card("write", "https://private/?token=secret")))
+        assertNull(display.concreteTarget(card("bash", "not-a-target")))
+    }
+
+    @Test
     fun codeOrCommandExtractsStringArguments() {
         assertEquals(
             "print(1)",
