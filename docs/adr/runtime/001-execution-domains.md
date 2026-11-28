@@ -106,3 +106,7 @@ PRoot 适配返回安装状态事实和显式维护入口的打开结果；Andro
 ## Decision history — 2026-11-27：移除 Linux Job 快照模式
 
 Owner 要求同步和后台 Linux Job 只在获准工作区原位执行。保留原件可另存结果，附件导入单独调研。[Claude Code 工作区写入](https://code.claude.com/docs/en/sandboxing) · [Codex CLI 工作目录](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
+
+## Decision history — 2026-11-29：运行时模块负责检查打包输入
+
+Developer 通过现有模块依赖引入 PRoot。`:runtime:proot-app` 在准备制品时检查主机加载器、guest 工具与库，并校验锁定 tar 的大小、摘要及 XZ 往返；Standard 的构建图不需要这些输入。[Codex CLI 平台包构建器](https://github.com/openai/codex/blob/065e18b04021008e2e7d504db8dc50275f589f73/codex-cli/scripts/build_npm_package.py)同样由平台包核对目标原生组件，主 CLI 声明平台包依赖。摘要与往返校验沿用 Helix 的 RootFS 制品契约。

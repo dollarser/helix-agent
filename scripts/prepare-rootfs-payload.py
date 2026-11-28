@@ -12,9 +12,16 @@ MAX_RAW_BYTES = 256 * 1024 * 1024
 MAX_ENCODED_BYTES = 64 * 1024 * 1024
 
 
-def prepare(assets, destination):
+def prepare(assets, destination, native_loader):
+    for required in (native_loader, assets / 'proot/proot', assets / 'proot/loader',
+                     assets / 'proot/lib/libtalloc.so.2', assets / 'proot/lib/libandroid-shmem.so'):
+        if not required.is_file():
+            raise FileNotFoundError(f"Missing {required.name}; run scripts/build-proot-assets.sh")
     lock = json.loads((assets / "runtime-lock.json").read_text())
-    component = next(item for item in lock["components"] if item["id"] == "alpine-rootfs")
+    components = [item for item in lock["components"] if item["id"] == "alpine-rootfs"]
+    if len(components) != 1:
+        raise ValueError("Expected exactly one locked alpine-rootfs component")
+    component = components[0]
     name = component["url"].rsplit("/", 1)[-1].removesuffix(".gz")
     if Path(name).name != name or not name.endswith(".tar"):
         raise ValueError("Expected a locked raw tar filename")
@@ -53,6 +60,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("native_loader", type=Path)
     args = parser.parse_args()
-    result = prepare(args.assets, args.destination)
+    result = prepare(args.assets, args.destination, args.native_loader)
     print(f"RootFS XZ payload verified: {result.name} ({result.stat().st_size} bytes)")
