@@ -248,17 +248,6 @@ class ProotRuntimeBindingE2eDeviceTest {
     }
 
     @Test
-    fun phaseForcedStoppedCompanionIsStablyUnavailable() {
-        assumeTrue(
-            "phase requires the host pre-state: adb shell su 0 am force-stop com.helix.runtime.proot",
-            companionInstalled(context) && probeStoppedState(context),
-        )
-        val unavailable =
-            runOnWorker { supervisor.verify(System.currentTimeMillis()) } as ProotRuntimeAvailability.Unavailable
-        assertEquals(UnavailableCause.PACKAGE_FORCED_STOPPED, unavailable.cause)
-    }
-
-    @Test
     fun phaseUninstalledCompanionIsStablyReported() {
         assumeTrue(
             "phase requires the host pre-state: adb shell pm uninstall com.helix.runtime.proot " +

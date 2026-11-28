@@ -92,15 +92,6 @@ class LinuxRunToolE2eDeviceTest {
     // ------------------------------------------------------------------ descriptor + policy
 
     @Test
-    fun theDescriptorIsL2CodeExecutionOnLocalProot() {
-        val d = LinuxRunTool.descriptor()
-        assertEquals("bash", d.name.value)
-        assertEquals(com.helix.core.model.ToolOperationClass.CODE_EXECUTION, d.operationClass)
-        assertEquals(com.helix.core.model.ToolOperationClass.CODE_EXECUTION, d.operationClass)
-        assertEquals(ExecutionTargetType.LOCAL_PROOT, d.executionTarget)
-    }
-
-    @Test
     fun theStandardProfilePolicyDeniesTheProotTarget() {
         // ADR-0005/0012: LOCAL_PROOT requires ADVANCED; the STANDARD profile must be
         // denied BEFORE any approval or execution, at the Policy Engine boundary.

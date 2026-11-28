@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Integrated runtime follow-up: kill only the live private process of the RUNNING Job."""
+from pathlib import Path
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import uuid
+
+from instrumentation_junit import require_passed
+
+PACKAGE = 'com.helix.agent.developer'
+RUNNER = PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner'
+CLASS = 'com.helix.app.proot.ProotLifecycleE2eDeviceTest'
+SETUP = 'phaseAwaitJobWhileTheHostKillsTheCompanion'
+VERIFY = 'phaseQueryTheOrphanedJobByJobId'
+PROCESS = PACKAGE + ':proot'
+
+
+def require_method(raw, method):
+    if set(require_passed(raw)) != {(CLASS, method)}:
+        raise ValueError(f'Expected exactly {CLASS}#{method}')
+
+
+def kill_running(marker, shell):
+    match = re.fullmatch(r'([1-9][0-9]*) (job_[0-9a-f]{12}) (exec-lc-[0-9a-f]+) ([0-9a-f]{64}) ([1-9][0-9]*)', marker)
+    if not match:
+        raise ValueError('Missing or invalid RUNNING Job identity')
+    pid, job = match.group(1, 2)
+    if int(pid) <= 1 or shell('pidof ' + PROCESS) != pid:
+        raise ValueError('Expected exactly the original private process')
+    # Same UID, exact cmdline checked at signal time. No package force-stop, root or wildcard kill.
+    shell(f'''run-as {PACKAGE} sh -c 'test "$(tr -d "\\000" < /proc/{pid}/cmdline)" = "{PROCESS}" && kill -9 {pid}' ''')
+    return job
+
+
+def verify(serial, output):
+    if not re.fullmatch(r'emulator-[0-9]+', serial):
+        raise ValueError('Expected serial from the owned emulator runner')
+    target = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
+    owner = json.loads((output / 'owner.json').read_text())
+
+    def require_owner():
+        if owner['serial'] != serial or owner['pid'] <= 1:
+            raise ValueError('Owned emulator identity mismatch')
+        os.kill(owner['pid'], 0)
+        names = subprocess.check_output([*target, 'emu', 'avd', 'name'], text=True, timeout=10).splitlines()
+        if names[:1] != [owner['avd']]:
+            raise ValueError('Owned emulator AVD mismatch')
+
+    require_owner()
+    adb = [*target, 'shell']
+    token = uuid.uuid4().hex
+    marker = 'no_backup/proot-death-' + token
+
+    def shell(command):
+        return subprocess.check_output([*adb, command], text=True, timeout=10).strip()
+
+    def instrument(method, *extra):
+        return [*adb, 'am', 'instrument', '-w', '-r', '-e', 'class', CLASS + '#' + method,
+                '-e', 'prootDeathRun', token, *extra, RUNNER]
+
+    setup = output / 'proot-death-setup.txt'
+    with setup.open('x') as log, subprocess.Popen(instrument(SETUP), stdout=log, stderr=subprocess.STDOUT) as proc:
+        try:
+            until = time.monotonic() + 160
+            while time.monotonic() < until and proc.poll() is None:
+                identity = shell(f"run-as {PACKAGE} sh -c 'if test -f {marker}; then cat {marker}; fi'")
+                if identity:
+                    break
+                time.sleep(0.25)
+            else:
+                raise RuntimeError('Setup did not publish its RUNNING identity; inspect proot-death-setup.txt')
+            (output / 'proot-death-running.txt').write_text(identity + '\n')
+            require_owner()
+            job = kill_running(identity, shell)
+            if proc.wait(timeout=60) != 0:
+                raise RuntimeError('Runtime death setup failed')
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    require_method(setup.read_text(), SETUP)  # Includes positive Binder death observation, not just adb exit.
+    verify_log = output / 'proot-death-query.txt'
+    with verify_log.open('x') as log:
+        subprocess.run(instrument(VERIFY, '-e', 'job_id', job), stdout=log, stderr=subprocess.STDOUT,
+                       check=True, timeout=120)
+    require_method(verify_log.read_text(), VERIFY)
+    print(f'Reconciled original {job} after private process death')
+
+
+if __name__ == '__main__':
+    verify(sys.argv[1], Path(sys.argv[2]))

@@ -1,13 +1,20 @@
 package com.helix.app.proot
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.core.model.CancelSignal
+import com.helix.runtime.proot.client.ProotConnection
 import com.helix.runtime.proot.client.ProotJobClient
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
+import com.helix.runtime.proot.core.LiveJobWorkspace
+import com.helix.runtime.proot.ipc.ProotJobCommand
+import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,23 +31,11 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * HXA-086 lifecycle matrix, main-app side. The host-side states an app
- * process cannot create (fresh reinstall, idle-kill, force-stop, mid-job
- * kills, wake-lock sampling) are driven by `scripts/accept-hxa-086-lifecycle.sh`,
- * which runs these methods as phases. Every phase also runs standalone in
- * the full suite: the kill-bracketed phases are assumed off without their
- * host marker arguments, and the state phases assert against the OBSERVED
- * companion state (dual branch).
- *
- * The long-job phases write `LIFECYCLE-JOB-ID` (the job id) into the app's
- * filesDir — same uid as the companion, host-readable by the script — to feed
- * the post-death reconciliation phase (`phaseQueryTheOrphanedJobByJobId`, job
- * id passed as the `job_id` argument).
- */
+/** Host-bracketed lifecycle cases; the integrated runner drives the two private-process death phases. */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")
 class ProotLifecycleE2eDeviceTest {
@@ -52,6 +47,10 @@ class ProotLifecycleE2eDeviceTest {
 
     @Before
     fun warm() {
+        if (InstrumentationRegistry.getArguments().containsKey("prootDeathRun")) {
+            if (!supervisor.installationReady()) ensureInstalledRuntime(context)
+            return
+        }
         org.junit.Assume.assumeTrue(
             "host-bracketed lifecycle class: run via scripts/accept-hxa-086-lifecycle.sh",
             androidx.test.platform.app.InstrumentationRegistry
@@ -200,105 +199,95 @@ class ProotLifecycleE2eDeviceTest {
         }
     }
 
-    /**
-     * Host-bracketed phase: the acceptance script schedules the companion
-     * kill (`su 0 pkill -9`) ~6 s after instrumentation starts and marks the
-     * run with `-e companion_kill 1`. The client must settle in a STABLE,
-     * non-success, job-id-reconciled outcome — never a crash and never a
-     * silent success:
-     *  - `Unavailable(DEAD_OBJECT)` when the binder dies under a held
-     *    transaction, or
-     *  - `Terminal(ORPHANED)` when the next poll re-opens the connection
-     *    (the designed HXA-083 cold-rebind recovery) and the fresh companion
-     *    sweep reconciles the job by pid+starttime.
-     * Standalone (no marker) it is assumed off: an app process cannot kill
-     * another uid's companion on its own.
-     */
+    private fun deathRun(): String {
+        val run = InstrumentationRegistry.getArguments().getString("prootDeathRun")
+        org.junit.Assume.assumeTrue("Requires the integrated runtime host driver", run != null)
+        return requireNotNull(run).also { require(it.matches(Regex("[0-9a-f]{32}"))) }
+    }
+
     @Test
     fun phaseAwaitJobWhileTheHostKillsTheCompanion() {
-        org.junit.Assume.assumeTrue(
-            "host-bracketed phase: run via scripts/accept-hxa-086-lifecycle.sh (companion kill is scheduled there)",
-            androidx.test.platform.app.InstrumentationRegistry
-                .getArguments()
-                .getString("companion_kill") == "1",
-        )
-        runOnWorker(timeoutMs = 180_000L) {
-            markRan("e2e-lc-ran-await")
-            val (spec, specArchive) = sleepSpec(90L)
-            val (inputPfd, outputPfd) = pfdPair(specArchive)
-            val submit = jobClient.submit(spec, inputPfd, outputPfd)
-            val accepted =
-                submit as? com.helix.runtime.proot.client.ProotJobClient.SubmitOutcome.Accepted
-                    ?: error("the job must be accepted, got: $submit")
-            val jobId = accepted.record.jobId
-            File(context.filesDir, "LIFECYCLE-JOB-ID").writeText(jobId)
-            val outcome = jobClient.awaitTerminal(jobId, pollIntervalMs = 500L, timeoutMs = 120_000L)
-            when (outcome) {
-                is com.helix.runtime.proot.client.ProotJobClient.AwaitOutcome.Unavailable -> {
-                    assertEquals(
-                        com.helix.runtime.proot.ipc.UnavailableCause.DEAD_OBJECT,
-                        outcome.cause,
-                    )
-                }
-
-                is com.helix.runtime.proot.client.ProotJobClient.AwaitOutcome.Terminal -> {
-                    assertEquals(
-                        "a mid-job companion death must reconcile ORPHANED, got: ${outcome.record.state}",
-                        com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
-                        outcome.record.state,
-                    )
-                }
-
-                else -> {
-                    error(
-                        "the host kill must surface as a stable non-success outcome, got: $outcome",
-                    )
-                }
+        val run = deathRun()
+        runOnWorker {
+            // Keep a distinct connection so submit/query can close their own connections.
+            val observer = ProotRuntimeSupervisor(context)
+            val binder = (observer.openConnection() as ProotConnection.Opened).binder
+            try {
+                val death = CountDownLatch(1)
+                binder.linkToDeath({ death.countDown() }, 0)
+                publishRunningJob(run)
+                assertTrue("Host did not kill the held runtime Binder", death.await(45, TimeUnit.SECONDS))
+            } finally {
+                observer.closeConnection()
             }
-            Unit
         }
     }
 
-    /**
-     * The reconciliation phase: after the host killed main app and/or the
-     * companion mid-job and the companion was re-warmed (user repair entry),
-     * the job record must have settled ORPHANED by job id — the journal is
-     * the only truth, nothing is replayed.
-     */
+    private fun deathWorkspace(run: String): File =
+        File(context.filesDir, "workspaces/app/proot-death-$run").canonicalFile
+
+    private fun publishRunningJob(run: String) {
+        val workspace = deathWorkspace(run)
+        check(workspace.mkdirs())
+        val (base, archive) = sleepSpec(90L)
+        val spec =
+            base.copy(
+                workspacePath = workspace.path,
+                workspaceWitness = LiveJobWorkspace.witness(workspace),
+                command = ProotJobCommand.Script("echo started >> starts; sleep 90"),
+            )
+        val (input, output) = pfdPair(archive)
+        val accepted = jobClient.submit(spec, input, output) as ProotJobClient.SubmitOutcome.Accepted
+        assertEquals(spec.jobId, accepted.record.jobId)
+        val until = SystemClock.elapsedRealtime() + 30_000
+        val starts = File(workspace, "starts")
+        while (starts.length() == 0L && SystemClock.elapsedRealtime() < until) Thread.sleep(100)
+        assertEquals(listOf("started"), starts.readLines())
+        val record = (jobClient.query(spec.jobId) as ProotJobClient.JobStateOutcome.Ok).record
+        assertEquals(ProotJobState.RUNNING, record.state)
+        val processes = context.getSystemService(ActivityManager::class.java).runningAppProcesses
+        val runtime =
+            processes.single {
+                it.processName == context.packageName + ":proot" && it.uid == android.os.Process.myUid()
+            }
+        val ready = File(context.noBackupFilesDir, "proot-death-$run")
+        val tmp = File(context.noBackupFilesDir, "proot-death-$run.tmp")
+        tmp.writeText(
+            listOf(runtime.pid, spec.jobId, spec.executionId, spec.inputManifestSha256, record.createdAtEpochMs)
+                .joinToString(" "),
+        )
+        check(tmp.renameTo(ready))
+    }
+
     @Test
     fun phaseQueryTheOrphanedJobByJobId() {
-        val jobId =
-            androidx.test.platform.app.InstrumentationRegistry
-                .getArguments()
-                .getString("job_id")
-        org.junit.Assume.assumeTrue(
-            "host-bracketed phase: the script passes the orphaned job id as the `job_id` argument",
-            jobId != null,
-        )
-        markRan("e2e-lc-ran-orphan")
-        runOnWorker(timeoutMs = 60_000L) {
-            val start = System.currentTimeMillis()
-            var record: com.helix.runtime.proot.ipc.ProotJobRecord? = null
-            while (System.currentTimeMillis() - start < 45_000L) {
-                val q = jobClient.query(jobId!!)
-                if (q is com.helix.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok) {
-                    record = q.record
-                    if (q.record.state.isTerminal) break
-                }
-                Thread.sleep(1_000L)
-            }
-            assertNotNull("the job must be queryable by id after the re-warm: $record", record)
-            val state = record!!.state
-            assertTrue(
-                "a mid-job kill must settle ORPHANED (or CANCELLED by the stop path), got: $state",
-                state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED ||
-                    state == com.helix.runtime.proot.ipc.ProotJobState.CANCELLED,
-            )
-            if (state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED) {
-                assertEquals("ORPHANED never carries an exit code", null, record!!.exitCode)
-            }
-            Unit
+        val run = deathRun()
+        val ready = File(context.noBackupFilesDir, "proot-death-$run")
+        val fields = ready.readText().split(" ")
+        check(fields.size == 5)
+        val jobId = fields[1]
+        val execution = fields[2]
+        val hash = fields[3]
+        val created = fields[4]
+        assertEquals(jobId, InstrumentationRegistry.getArguments().getString("job_id"))
+        runOnWorker {
+            val terminal =
+                jobClient.awaitTerminal(jobId, pollIntervalMs = 200L, timeoutMs = 30_000L) as
+                    ProotJobClient.AwaitOutcome.Terminal
+            val record = terminal.record
+            assertEquals(jobId, record.jobId)
+            assertEquals(execution, record.executionId)
+            assertEquals(hash, record.inputManifestSha256)
+            assertEquals(created.toLong(), record.createdAtEpochMs)
+            assertEquals(ProotJobState.ORPHANED, record.state)
+            assertEquals(null, record.exitCode)
+            assertNotNull(record.terminalCommit)
+            assertEquals(record, (jobClient.query(jobId) as ProotJobClient.JobStateOutcome.Ok).record)
         }
+        val workspace = deathWorkspace(run)
+        assertEquals(listOf("started"), File(workspace, "starts").readLines())
+        check(workspace.deleteRecursively())
+        check(ready.delete())
     }
 
     /** A 12 s job awaited to SUCCEEDED: the wake-lock sampler samples during it. */
