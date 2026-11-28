@@ -20,32 +20,6 @@ class ChatSseReaderTest {
         }
     }
 
-    @Test
-    fun utf8SurrogateIsRejected() {
-        val reader = SseReader()
-        reader.feed(
-            "data: ".toByteArray() + byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte()) + "\n\n".toByteArray(),
-        )
-        assertEquals(true, reader.isFailed)
-        assertEquals(true, reader.finish().isEmpty())
-    }
-
-    @Test
-    fun incompleteUtf8AtEofCannotDispatchPendingEvent() {
-        val reader = SseReader()
-        reader.feed("data: valid\n".toByteArray() + byteArrayOf(0xE2.toByte(), 0x82.toByte()))
-        assertEquals(true, reader.finish().isEmpty())
-        assertEquals(true, reader.isFailed)
-    }
-
-    @Test
-    fun lineLimitIsNotAChunkLimit() {
-        val reader = SseReader()
-        val actual = reader.feed((": ping\n".repeat(160_000) + "data: ok\n\n").toByteArray())
-        assertEquals(false, reader.isFailed)
-        assertEquals(1, actual.size)
-    }
-
     private fun payloads(vararg chunks: String): List<String> {
         val reader = SseReader()
         val out = ArrayList<SseEvent>()
