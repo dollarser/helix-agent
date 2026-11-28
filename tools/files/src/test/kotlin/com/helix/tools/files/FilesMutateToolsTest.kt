@@ -352,6 +352,19 @@ class FilesMutateToolsTest {
     }
 
     @Test
+    fun moveRejectsInternalDestinationBeforeOverwriting() {
+        val root = freshScope("internalDestination")
+        write(root, "work/a.txt", "payload")
+        val destination = "scope:ws:.helix/metadata.json"
+        val metadata = root.resolve(".helix/metadata.json")
+        val before = Files.readAllBytes(metadata).toList()
+        val result = moveExec(store(root), copyArgs(srcRef, destination, overwrite = true))
+        assertEquals("destination must be a user file or directory, outside .helix/: $destination", failed(result))
+        assertEquals(before, Files.readAllBytes(metadata).toList())
+        assertEquals("payload", String(Files.readAllBytes(root.resolve("work/a.txt"))))
+    }
+
+    @Test
     fun moveConflictFailsClosedAndKeepsTheSource() {
         val root = freshScope("m2")
         write(root, "work/a.txt", "src")
@@ -429,6 +442,10 @@ class FilesMutateToolsTest {
                 override fun isCancelled(): Boolean = true
             }
         assertEquals(ToolExecutorResult.Cancelled, copyExec(store(root), copyArgs(srcRef, dstRef), cancelled))
+        assertEquals(
+            ToolExecutorResult.Cancelled,
+            FilesMoveTool.executor(store(root)).execute(call(FilesMoveTool.NAME, buildJsonObject {}, cancelled)),
+        )
         assertEquals(ToolExecutorResult.Cancelled, deleteExec(store(root), deleteArgs(srcRef), cancelled))
     }
 

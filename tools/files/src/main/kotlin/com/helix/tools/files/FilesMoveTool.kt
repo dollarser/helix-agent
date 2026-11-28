@@ -9,7 +9,6 @@ import com.helix.core.workspace.SymlinkEscapesRoot
 import com.helix.core.workspace.SymlinkInPath
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceQuota
-import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDiscoveryHints
@@ -17,8 +16,6 @@ import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
@@ -48,82 +45,31 @@ object FilesMoveTool {
             discovery = ToolDiscoveryHints(category = "files"),
         )
 
+    @Suppress("SwallowedException")
     fun executor(store: WorkspaceArtifactStore): ToolExecutor =
-        object : ToolExecutor {
-            override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-                return runMove(store, call)
-            }
-
-            // distinct refusals; sanitized failure messages
-            @Suppress("ReturnCount", "SwallowedException", "LongMethod")
-            private fun runMove(
-                store: WorkspaceArtifactStore,
-                call: ExecutableToolCall,
-            ): ToolExecutorResult {
-                val source = filesMutateToolsRefArg(call.args, "source")
-                val destination = filesMutateToolsRefArg(call.args, "destination")
-                if (source == null || destination == null) {
-                    return ToolExecutorResult.Failed("invalid 'files_move' arguments")
-                }
-                val srcRegion = filesMutateToolsUserRegionOf(source)
-                if (srcRegion == null) {
-                    return ToolExecutorResult.Failed(
-                        "source must be a user file or directory, outside .helix/: ${source.toModelReference()}",
-                    )
-                }
-                val dstRegion = filesMutateToolsUserRegionOf(destination)
-                if (dstRegion == null) {
-                    return ToolExecutorResult.Failed(
-                        "destination must be a user file or directory, " +
-                            "outside .helix/: ${destination.toModelReference()}",
-                    )
-                }
-                return try {
-                    val st = store.stat(destination)
-                    if (st.isDirectory) {
-                        return ToolExecutorResult.Failed(
-                            "destination is a directory, not a file: ${destination.toModelReference()}",
-                        )
-                    }
-                    val out =
-                        store.moveFile(
-                            source,
-                            destination,
-                            dstRegion,
-                            filesMutateToolsBoolArg(call.args, "overwrite"),
-                        )
-                    ToolExecutorResult.Completed(
-                        buildJsonObject {
-                            put("source", JsonPrimitive(source.toModelReference()))
-                            put("destination", JsonPrimitive(destination.toModelReference()))
-                            put("sizeBytes", JsonPrimitive(out.sizeBytes))
-                            put("sha256", JsonPrimitive(out.sha256))
-                            put("overwritten", JsonPrimitive(out.overwritten))
-                            put("usageBytesAfter", JsonPrimitive(out.usageBytesAfter))
-                        },
-                    )
-                } catch (e: FileAlreadyExistsException) {
-                    ToolExecutorResult.Failed("destination already exists; pass overwrite=true to replace it")
-                } catch (e: FileNotFoundException) {
-                    ToolExecutorResult.Failed("source not found: ${source.toModelReference()}")
-                } catch (e: WorkspaceQuota.QuotaExceeded) {
-                    ToolExecutorResult.Failed("workspace quota exceeded; the move was not performed")
-                } catch (e: SymlinkInPath) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: SymlinkEscapesRoot) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: ScopeNotAvailable) {
-                    ToolExecutorResult.Failed("scope not available: ${e.message}")
-                } catch (e: com.helix.core.workspace.WorkspaceMutationUncertain) {
-                    ToolExecutorResult.Failed(
-                        "Move outcome requires review; inspect ${source.toModelReference()} and " +
-                            destination.toModelReference(),
-                        requiresReview = true,
-                    )
-                } catch (e: IOException) {
-                    ToolExecutorResult.Failed("workspace I/O failure; the move was not performed")
-                }
+        copyMoveExecutor(NAME) { request ->
+            try {
+                request.execute(store, store::moveFile)
+            } catch (e: FileAlreadyExistsException) {
+                ToolExecutorResult.Failed("destination already exists; pass overwrite=true to replace it")
+            } catch (e: FileNotFoundException) {
+                ToolExecutorResult.Failed("source not found: ${request.source.toModelReference()}")
+            } catch (e: WorkspaceQuota.QuotaExceeded) {
+                ToolExecutorResult.Failed("workspace quota exceeded; the move was not performed")
+            } catch (e: SymlinkInPath) {
+                ToolExecutorResult.Failed("path rejected: ${e.message}")
+            } catch (e: SymlinkEscapesRoot) {
+                ToolExecutorResult.Failed("path rejected: ${e.message}")
+            } catch (e: ScopeNotAvailable) {
+                ToolExecutorResult.Failed("scope not available: ${e.message}")
+            } catch (e: com.helix.core.workspace.WorkspaceMutationUncertain) {
+                ToolExecutorResult.Failed(
+                    "Move outcome requires review; inspect ${request.source.toModelReference()} and " +
+                        request.destination.toModelReference(),
+                    requiresReview = true,
+                )
+            } catch (e: IOException) {
+                ToolExecutorResult.Failed("workspace I/O failure; the move was not performed")
             }
         }
 
