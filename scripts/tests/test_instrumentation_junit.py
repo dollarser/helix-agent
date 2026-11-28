@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from instrumentation_junit import parse, require_passed, to_xml
+from instrumentation_junit import parse, require_passed, summary_passed, to_xml
 
 
 def event(code, name='method'):
@@ -11,6 +11,12 @@ def event(code, name='method'):
 
 
 class InstrumentationXmlTest(unittest.TestCase):
+    def test_nonempty_junit_only(self):
+        self.assertTrue(summary_passed("\nOK (2 tests)\n"))
+        for output in ("BUILD SUCCESSFUL", "OK (0 tests)", "FAILURES!!!\nTests run: 1, Failures: 1",
+                       "OK (2 tests)\nINSTRUMENTATION_FAILED", "OK (1 test)\nProcess crashed"):
+            self.assertFalse(summary_passed(output), output)
+
     def test_cli_accepts_raw_results_and_rejects_summary_only(self):
         script = Path(__file__).resolve().parents[1] / 'instrumentation_junit.py'
         for raw, code in [(event(1) + event(0) + 'INSTRUMENTATION_CODE: -1\n', 0), ('OK (1 test)', 1)]:

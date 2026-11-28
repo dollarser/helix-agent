@@ -3,6 +3,12 @@ import re
 import xml.etree.ElementTree as ET
 
 
+def summary_passed(output):
+    return bool(re.search(r"^OK \([1-9][0-9]* tests?\)", output, re.M)) and not any(
+        marker in output for marker in ("FAILURES!!!", "INSTRUMENTATION_FAILED", "Process crashed")
+    )
+
+
 def parse(raw):
     bundle, records, started = {}, {}, set()
     for line in raw.splitlines():
