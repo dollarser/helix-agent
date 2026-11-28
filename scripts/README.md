@@ -53,7 +53,7 @@ Reusable entry points live directly in `scripts/`; logs and generated evidence b
 
 Use `--help` for runner arguments. Retired dated shims are recovered through Git provenance; retained callers use stable paths. Use the project-emulator standing authorization or current explicit physical-device authorization in [AGENTS](../AGENTS.md#verification-and-device-authorization); always select the verified target serial. Owned runners retain their exclusive-process requirements. Successful helper tests do not constitute device acceptance.
 
-`scripts/debug/` contains retained diagnostics and task-specific fixtures. Consult its README before execution; promote supported utilities here. Repository-wide tracking and deletion rules live in [Git 跟踪与留存](../docs/development/README.md#git-跟踪与留存), including the distinction between ignored outputs and irreplaceable local evidence.
+`scripts/debug/` contains retained diagnostics and task-specific fixtures. Consult [its README](debug/README.md) before execution; promote supported utilities here. Repository-wide tracking and deletion rules live in [Git 跟踪与留存](../docs/development/README.md#git-跟踪与留存), including the distinction between ignored outputs and irreplaceable local evidence.
 
 ## Experimental Gradle projects
 

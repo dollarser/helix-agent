@@ -1,6 +1,6 @@
 # 当前实施状态
 
-更新：2026-11-28。本页只维护当前能力、事实来源与开放边界；当前对话决定工作范围，操作范围遵循当前任务与 AGENTS 的有效授权。历史命令、统计和安装流水留在原任务/证据，不在这里重复。
+更新：2026-11-29。本页只维护当前能力、事实来源与开放边界；当前对话决定工作范围，操作范围遵循当前任务与 AGENTS 的有效授权。历史命令、统计和安装流水留在原任务/证据，不在这里重复。
 
 ## 当前能力与唯一说明入口
 
@@ -23,50 +23,6 @@
 
 审计页支持对已脱敏工具调用字段进行全历史关键词分批检索，保留会话/工具/日期筛选；留存命令输出可跨会话分页搜索，系统日志搜索限当前 Helix 进程的有界快照。定时结果可在权限允许时发送无正文通知，点击仅审阅记录，不重放任务。
 
-## 最新验收及未通过项
-
-2026-11-28 工具链复核完成。[审批](../adr/permissions/003-dispatch-and-audit.md)按已绑定的内置执行器展示实际代码和运行限制；[MCP 发现](../adr/mcp/001-client-and-discovery.md)按目录来源 ID 精确筛选；[后台命令](../adr/runtime/002-terminal-and-jobs.md)已校正显式时长、提交前失败的结算、ORPHANED 恢复与 AUTO 输出上限。两渠道完整 Debug 主机门禁通过。API 36 Developer Debug 在干净的应用测试数据上通过 5/5，覆盖审批前查看完整脚本、发现与禁用、后台注册及输出收取、等待不延长租期、运行时死亡后保留未知结果。已核对实装摘要并保留日用主包。旧模拟器数据中两条夹具安装前已为零字节，重新生成后同步关机、重启校验一致；原损坏原因未确定。本轮设备使用受控夹具。证据位于本地 `build/contract-review-20261128/` 的 `verified-debug.log`、`accepted.sha256` 和 `device-accepted/clean-baseline/`。
-
-2026-11-28 [HXA-288](../completion-records/HXA-288.md) 归档。两渠道共享存储按卷定位在 API 36 各通过 22 项、API 29 各通过 19 项（仅主共享卷）。API 36 Developer Debug 正式聊天中，Luna 的四次 `bash` 首调用均成功，实际输出、持久答复和界面文本逐项相符。执行角色识别维持现有实现，理由见[架构收尾裁决](../evidence/development/architecture-closeout.md)。
-
-2026-11-25 [Core 与上下文](../completion-records/HXA-234.md)、[原身份 Job 观察](../completion-records/HXA-236.md)、[执行容量与表单](../completion-records/HXA-238.md)按各卡功能范围归档。Core 回放源码摘要与最终 Debug 工作树一致；主应用与 PRoot 双死亡后，两次恢复读到同一条原 Job 记录，guest 仅启动一次。
-
-API 36 正式聊天中，Luna 依据截图与 frame 点击目标一次，并准确报告新 frame；复用旧帧的动作被拒绝。点击后才出现的视觉短码盲读两轮精确匹配 1/2。动态表单替换按钮后，模型重新观察并提交，服务端只收到一次请求，最终答复准确返回随机回执。API 35 浏览器向 httpbin 提交的字段与服务端回显逐字一致。[Mobile Use 与浏览器验收](../completion-records/HXA-292.md)
-
-[恢复](../completion-records/HXA-232.md)的 PRoot 停止超时和本地模型提交确认前取消均已设备实测。已修复订阅 Runtime 关闭时中断终态写入的问题。API 36 真实 Codex 请求在途停止，原 Turn、ModelCall 和 Runtime Job 均持久化为 `CANCELLED`，延时复查无续发。普通聊天停止已验收，无需上游回执。[插件生命周期](../completion-records/HXA-235.md)已归档。两个在途调用逐个退出，最后一个退出后才清理凭据。[HXA-125](../completion-records/HXA-125.md) 已按 Notion、Linear 两个服务结案，两家旧凭据在厂商撤销后均从 HTTP 200 变为 401。见[既有厂商撤销记录](mcp-oauth-acceptance.md)。
-
-2026-11-25 API 36 连续两次强杀后，[Goal](../completion-records/HXA-232.md) 预算每轮只结算一次，耗尽后拒绝第三轮，增额并解除阻塞后才获准。[子分支](../completion-records/HXA-236.md) 持有父 Job 句柄时，查询、等待、取消和收取均被拒，父会话仍能控制原 Job。该设备用例 1/1 通过。
-
-同日独立 API 36 上，[插件](../completion-records/HXA-235.md) 撤销、卸载和取消用例 4/4 通过。[执行容量](../completion-records/HXA-238.md) 用例中，JS 进程死亡后，原终端与四个 PRoot Job 继续占槽；取消一个 Job 并释放容量后，新 Job 获准并返回预期输出。
-
-2026-11-25 [有界 PDF 读取与总结](../completion-records/HXA-283.md)归档。日用 API 36 上，Luna 在正式聊天中读取三页合成 PDF，最终请求包含三页回执。逐项核对最终回答的跨页决策、数值和页码，10/10 通过。此前的扫描页六位码盲读为独立样本。
-
-2026-11-25 [Workspace 搜索与目录选择](../completion-records/HXA-289.md)归档。会话和项目的工作目录选择器可按名称或目录标识筛选，确认前可辨认同名来源。日用 API 36 Developer Debug 的选择器 9 项、文件页来源显示 1 项均通过，覆盖精确选择、不可用状态和浏览后取消。Luna 在两种文件布局中各只读两份文件并准确回答。
-
-2026-11-25 [Advanced 媒体任务](../completion-records/HXA-240.md)按快照产物发布范围归档。API 36 Developer Debug 的正式 Luna 聊天发布 `mirror.png`，独立解码核对 3,132 个像素，后续模型请求引用原工具回填，终答文件名、尺寸和完整摘要均匹配。原位同目录输出样本失败。
-
-2026-11-25 [输入框草稿与权限](../completion-records/HXA-239.md)在日用 API 36 通过同一次主进程死亡复测：冷启动后两个会话各自恢复原草稿及权限，零消息、零 Turn。
-
-2026-11-25 [会话执行交互](../completion-records/HXA-271.md)按已有设备证据归档。OnePlus/API 34 上两个进程中断场景已实跑，Qwen 截图和坐标动作 2/2；后续 API 36 已验证插件配置引导及浮窗手势。第三方账号任务需另行指定。
-
-2026-11-25 按既有证据归档三项：[J2 同执行等待与后台释放](../completion-records/HXA-248.md)、[受控跨会话查证与投递](../completion-records/HXA-295.md)、[本机提醒](../completion-records/HXA-309.md)。提醒的系统重启与强制 Doze 取自 10-19 模拟器记录，通知与强停恢复取自 11-18 真机记录。
-
-2026-11-25 单设备进程中断恢复专项已收尾。API 36 上真实 Luna 在归档回执已入库、尚未入库时均自动读回并只返回请求的回执号；单独询问缺少回执的原调用是否成功时，准确返回 `UNKNOWN`。最终候选 3/3 通过，每例只移动一次，无需手动继续。HXA-232 已归档。最终 Developer Debug 上，订阅与 PRoot 在主进程强杀后各重开两次，均在首次人工点击前自动确认原结果，每个原调用仅一份产物。双渠道 Debug 门禁通过，同一 Developer APK 已覆盖安装至日用 Helix_API_36。详见 [HXA-232](../completion-records/HXA-232.md#修复恢复答复的精确格式)。
-
-2026-11-18 UTC 已发布 v0.0.12 开发预览，包含近期账号、模型目录、附件和 UI 收尾。当前发布的本地主机、双渠道核心/R8、签名安装及分发证据见[发布记录](../evidence/development/v0.0.12-publication-2026-11-18.md)；不扩大到多设备、长稳或商店正式发行。
-
-Owner 已人工确认真实注册、邮箱密码登录、免密码改名、人机验证后手动发码、密码重置及新密码登录成功。注册、邮箱绑定和找回密码共用单卡验证页，proof 绑定用途与账号上下文并在发码时一次性消费。账号交互最终 Debug 门禁、API 36 Developer 的 28 项设备用例和 14 次窄屏／大字体复测通过。[账号任务](tasks/HXA-307.md#2026-11-19-账号交互统一与免密码改名)
-
-用户页及通知、用量、资料、改密和找回密码页面共用导航窗口。API 36 导航与布局回归 26 项及录屏复测通过。模型目录缓存与刷新、保留历史选模及长标题布局通过 24 项核心与 9 项 UI 回归；会话列表保留目录绑定，隐藏内部目录引用。[账号导航](tasks/HXA-307.md#用户页返回闪烁) · [模型目录](tasks/HXA-307.md#2026-11-18-目录刷新与历史选择) · [会话列表](ui-prototype-integration.md#实际安装入口复核与内部路径隐藏2026-11-18)
-
-附件按需读取通过真实模型回归，封闭目录内未登记快照可在启动时回收。附件候选通过 Debug/Release 主机门禁、API 29/34/36 共 123 项 Debug 回归及 Consumer Release 4 项冒烟。API 31–34/S Extensions 13+ 的 PDF 文本提取分支缺正向设备证据，已随扩展矩阵关闭补测。[附件验收](../completion-records/HXA-049.md#2026-11-18-后续收尾)
-
-API 36 的生产额度读取及云 TTS→ASR 固定句往返通过。冻结 WAV 经账号 HTTP ASR 识别，严格比对 10/10；旧失败音频未复测。Owner 真机手测口述与朗读正常。[云端语音](tasks/HXA-307.md#2026-11-21-同句新音频的云识别基线) · [本机朗读](tasks/HXA-310.md)
-
-Luna 通过四项固定真实业务基线。API 36 正式聊天中，DeepSeek 独立搜索返回的来源进入最终回答；内置 Luna 原生搜索开启时保存 Android 官网引用，关闭时三次请求均无原生搜索。Tavily 按官方协议通过离线用例。API 35 正式聊天已完成 Hugging Face 官方 MCP 资源读取、审批、落库和后续消费，准确回答正文中的两个事实。API 36 同图换模对照两款本地模型各 0/1。此前内置模型分别读对本机 PNG、JPEG 的随机短码。[搜索](../completion-records/HXA-290.md) · [MCP Resources](../completion-records/HXA-291.md)
-
-Codex 订阅已按真实目录、正式文本聊天和在途停止结案，用户侧引导和移动终端按已验设备范围归档。[订阅](../completion-records/HXA-190.md) · [引导与终端](../completion-records/HXA-237.md)
-
 ## 仍开放与未启动
 
 | 范围 | 剩余条件 |
@@ -75,6 +31,24 @@ Codex 订阅已按真实目录、正式文本聊天和在途停止结案，用�
 | 单设备功能与恢复 | 按受影响路径核实明确的取消、恢复及资源故障。Owner 已关闭多设备／OEM／API 扩展与长期稳定性补测，未实测的组合保留为未覆盖。[资源复核](../evidence/development/resource-gate-review-2026-10-12.md) |
 | 未启动的扩展 | 生产子 Agent、远程、hooks/LSP、模型 PTY 等仍需独立需求与决策。[候选索引](candidate-decisions.md) |
 | 正式发行 | 选定渠道、正式签名与升级身份后，再做候选包验收及提交准备。OAuth 自有 HTTPS/App Link 也依赖发行身份。[发行与外部条件](roadmap.md#发行与外部条件) |
+
+## 最新验收及未通过项
+
+**11-29 模块职责重构**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 集成回归 28/28，覆盖 Goal 容量复查与实际发送的搜索配置边界、会话切换、回答后重开草稿与附件，以及文件服务授权。独立 SAF 9/9，包含空游标与零行结果的区分；共享存储授权和撤权各 1/1。日用 `Helix_API_36` 已覆盖安装，实装摘要与设备回归 APK 一致。最终构建、逐项设备回执和安装记录位于 `build/modularity-20261129/receipt-checked/`。
+
+**11-28 工具链**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 干净基线 5/5，覆盖完整脚本[审批](../adr/permissions/003-dispatch-and-audit.md)、[MCP 发现](../adr/mcp/001-client-and-discovery.md)与禁用、[后台命令](../adr/runtime/002-terminal-and-jobs.md)注册与收取、等待不续租、运行时死亡后保留未知结果。旧模拟器两条夹具在安装前已为零字节，原因未明；重建后重启校验一致。该轮使用受控夹具。构建、实装摘要与设备证据在 `build/contract-review-20261128/` 下的 `verified-debug.log`、`accepted.sha256` 和 `device-accepted/clean-baseline/`。
+
+| 领域 | 已验范围与边界 | 证据 |
+| --- | --- | --- |
+| 工作区与命令 | 两渠道主共享卷定位在 API 36 各通过 22 项、API 29 各通过 19 项。API 36 Developer 正式聊天四次 `bash` 首调用的输出、持久答复和界面均相符；目录选择器 9 项、文件来源显示 1 项通过，两种布局均只读两份文件并答对 | [HXA-288](../completion-records/HXA-288.md) · [架构收尾裁决](../evidence/development/architecture-closeout.md) · [Workspace 搜索与目录选择](../completion-records/HXA-289.md) |
+| 媒体与 PDF | API 36 Developer 正式聊天发布快照，3,132 像素、后续请求和终答均核对通过；**原位同目录输出样本失败**。API 36 三页 PDF 回执进入最终请求，跨页回答 10/10，扫描页盲读为独立样本。附件按需读取通过真实模型回归，Debug/Release 主机、API 29/34/36 共 123 项 Debug 及 Consumer Release 4 项冒烟通过。**API 31–34/S Extensions 13+ 的 PDF 文本提取缺正向设备证据，补测已关闭** | [Advanced 媒体任务](../completion-records/HXA-240.md) · [有界 PDF 读取与总结](../completion-records/HXA-283.md) · [附件验收](../completion-records/HXA-049.md#2026-11-18-后续收尾) |
+| 手机操作与浏览器 | API 36 Luna 按截图点击并报告新帧，旧帧被拒；**点击后短码盲读 1/2**。按钮替换后重新观察，服务端只收到一次提交，随机回执正确。API 35 httpbin 回显与提交一致。OnePlus/API 34 两个中断场景实测，Qwen 截图与坐标动作 2/2；API 36 已验插件引导和浮窗手势。第三方账号任务需另行指定 | [Mobile Use 与浏览器验收](../completion-records/HXA-292.md) · [会话执行交互](../completion-records/HXA-271.md) |
+| 搜索与模型 | Luna 四项真实业务基线通过。API 36 DeepSeek 来源进入终答，Luna 原生搜索开启时留存引用、关闭时三次均未调用。Tavily 仅验离线协议。API 35 正式聊天获批读取并持久化 Hugging Face MCP 资源，随后答对两项事实。**API 36 两款本地模型同图各 0/1**；此前内置模型读对 PNG、JPEG 短码 | [搜索](../completion-records/HXA-290.md) · [MCP Resources](../completion-records/HXA-291.md) |
+| 恢复与停止 | API 36 Luna 在回执已入库、未入库及单问未知结果三例均准确回复（3/3），无重复移动。Developer Debug 强杀后订阅与 PRoot 各重开两次，人工点击前确认原结果，各仅一份产物。PRoot 停止超时、本地模型提交确认前取消已实测；API 36 真实 Codex 在途停止后三层记录均为 `CANCELLED`，无续发。连续两次强杀后 Goal 每轮仅结算一次，耗尽拒绝第三轮，增额解阻后才获准 | [恢复](../completion-records/HXA-232.md) · [HXA-232](../completion-records/HXA-232.md#修复恢复答复的精确格式) · [订阅](../completion-records/HXA-190.md) |
+| 执行与凭据 | Core 回放摘要匹配最终 Debug 源码；双进程死亡后两次恢复同一 Job，guest 只启动一次。API 36 子分支访问父 Job 被拒（1/1）；JS 死亡后终端及四个 Job 继续占槽，释放一槽后新 Job 成功。插件撤销、卸载和取消 4/4，在途调用全部退出后才清凭据。Notion、Linear 厂商撤销旧凭据后均由 HTTP 200 转为 401 | [Core 与上下文](../completion-records/HXA-234.md) · [原身份 Job 观察](../completion-records/HXA-236.md) · [执行容量与表单](../completion-records/HXA-238.md) · [插件生命周期](../completion-records/HXA-235.md) · [HXA-125](../completion-records/HXA-125.md) · [既有厂商撤销记录](mcp-oauth-acceptance.md) |
+| 会话与提醒 | API 36 强杀后两个会话各自恢复草稿及权限，零消息、零 Turn。引导、终端、后台等待、跨会话查证及投递按既有范围归档。提醒重启与强制 Doze 见 10-19 模拟器记录，通知与强停恢复见 11-18 真机记录 | [输入框草稿与权限](../completion-records/HXA-239.md) · [引导与终端](../completion-records/HXA-237.md) · [J2 同执行等待与后台释放](../completion-records/HXA-248.md) · [受控跨会话查证与投递](../completion-records/HXA-295.md) · [本机提醒](../completion-records/HXA-309.md) |
+| 账号与语音 | Owner 实测注册、登录、免密码改名、验证后发码、重置及新密码登录。Debug 门禁、API 36 Developer 28 项账号用例及 14 次布局复测通过；导航 26 项及录屏、目录 24 项核心和 9 项 UI 回归通过。API 36 生产额度读取与 TTS→ASR 往返通过，冻结 WAV 严格比对 10/10；**旧失败音频未复测**。Owner 真机口述与朗读正常 | [账号任务](tasks/HXA-307.md#2026-11-19-账号交互统一与免密码改名) · [账号导航](tasks/HXA-307.md#用户页返回闪烁) · [模型目录](tasks/HXA-307.md#2026-11-18-目录刷新与历史选择) · [会话列表](ui-prototype-integration.md#实际安装入口复核与内部路径隐藏2026-11-18) · [云端语音](tasks/HXA-307.md#2026-11-21-同句新音频的云识别基线) · [本机朗读](tasks/HXA-310.md) |
+| 开发预览 | 11-18 UTC 发布 v0.0.12，证据覆盖本地主机、双渠道核心/R8、签名安装和分发；多设备、长稳与商店正式发行在范围外 | [发布记录](../evidence/development/v0.0.12-publication-2026-11-18.md) |
 
 ## 查阅方式
 

@@ -31,7 +31,7 @@
 - `evidence/`：验收过程、外部材料和诊断快照，不记录当前 Agent 分工。
 - `research/`：`modules/` 保存综合判断，`topics/` 保存有日期/范围的专项输入；已被承接的旧设计归历史证据。见 [research/README.md](research/README.md)，研究结论不是任务授权。`references/` 只保存外部来源与机制参考，产品使用说明归 `product/`。
 - `bug-fixes/`、`postmortems/`：只保存值得跨任务长期复用的缺陷机制/事故；普通当轮修复归 HXA 记录，不默认一 bug 一文件。
-- 根目录 `reviews/`：只保存**时间点项目审查报告**；实施计划、模型交接、Wave playbook 完成后必须把有效内容迁入 ADR/HXA/evidence 并删除。
+- 根目录 [reviews/](../reviews/README.md)：只保存**时间点项目审查报告**；实施计划、模型交接、Wave playbook 完成后必须把有效内容迁入 ADR/HXA/evidence 并删除。
 
 同一信息只保留一个当前入口：**实施事实在 status，工作范围在当前请求/HXA，长期决定在功能 ADR，执行结果在 completion record，审查证据在 reviews/evidence。** 不再维护独立 next-work-plan 或按模型命名的 handoff/playbook。历史占用记录不等于当前事实；实际仍运行的任务和并行改动必须保留。编码须遵守根目录 [AGENTS.md](../AGENTS.md)。
 
