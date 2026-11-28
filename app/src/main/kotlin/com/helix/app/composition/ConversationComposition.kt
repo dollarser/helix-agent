@@ -259,11 +259,11 @@ internal class ConversationComposition(
             storage,
             clock,
             idGenerator,
-            contextFits = { session, objective ->
+            contextFits = { session, goal ->
                 requestAssembler.contextFits(
                     session,
-                    sessionRunControls.ensure(session, clock.now().toEpochMilli()),
-                    objective,
+                    sessionRunControls.forSession(session) ?: sessionRunControls.defaultSnapshot(),
+                    goal,
                 )
             },
             turnGate = turnEngine.executionGate,

@@ -41,8 +41,8 @@ internal data class ProjectPromptFacts(
 )
 
 internal data class GoalPromptFacts(
-    val turnId: String,
-    val runId: String,
+    val turnId: String?,
+    val runId: String?,
     val goalId: String,
     val objective: String,
     val criteria: List<String>,

@@ -8,17 +8,22 @@ import com.helix.app.MainActivity
 import com.helix.app.agent.ContextCompaction
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.chat.textAnswerStream
+import com.helix.app.infrastructure.agent.GoalTurnStart
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.sendTestMessage
+import com.helix.app.test.FixtureGoalRunCoordinator
 import com.helix.app.test.settleFixtureTerminal
 import com.helix.app.test.startFixtureTurn
+import com.helix.core.agent.GoalWakeReason
 import com.helix.core.agent.ModelStreamTerminal
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
+import com.helix.core.model.GoalBudgets
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.SystemClock
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.provider.api.ProbeOutcome
@@ -29,6 +34,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,6 +45,74 @@ import java.util.UUID
 
 class ChatCompactionFlowDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun goalCapacityRecheckCountsRequirementsWithoutStartingATurn() =
+        runBlocking {
+            compose.resetDeterministicUiState()
+            val container = compose.container()
+            val chat = container.chatService
+            val storage = container.storage
+            val providers = container.providerService
+            val model = "fixture-model-a"
+            LoopbackModelServer(LoopbackModelServer.Mode.OPENAI_LISTED).use { server ->
+                server.start()
+                val provider =
+                    providers.create(
+                        ProviderDraft(
+                            null,
+                            "Capacity repair",
+                            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                            NormalizedEndpoint.parse("http://127.0.0.1:${server.port}/v1"),
+                            model,
+                            "{}",
+                            false,
+                        ),
+                        null,
+                    )
+                check(providers.runConnectionTest(provider) is ProbeOutcome.Ok)
+                val session = chat.createSession("Capacity repair", provider, model)
+                try {
+                    chat.openSession(session)
+                    compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
+                    val (goal, turnId) = blockedGoalWithRequirements(session)
+                    server.lastChatRequest.set(null)
+                    val calls = storage.modelCalls.listByTurn(turnId)
+                    val messages = storage.messages.listBySession(session)
+                    providers.saveContextSettings(provider, model, ProviderContextSettings(manualWindow = 8192))
+                    assertFalse(chat.recheckGoalBlocker(goal))
+                    assertEquals("BLOCKED", storage.goals.resolve(goal).state)
+                    providers.saveContextSettings(provider, model, ProviderContextSettings(manualWindow = 200_000))
+                    assertEquals(200_000L, providers.contextSettings(provider, model).window)
+                    assertTrue("Large-window recheck must resolve on the first call", chat.recheckGoalBlocker(goal))
+                    assertEquals("PAUSED", storage.goals.resolve(goal).state)
+                    assertEquals(1, storage.goalRuns.listByGoal(goal).size)
+                    assertEquals(listOf(turnId), storage.turns.listBySession(session).map { it.id })
+                    assertEquals(calls, storage.modelCalls.listByTurn(turnId))
+                    assertEquals(messages, storage.messages.listBySession(session))
+                    assertNull(server.lastChatRequest.get())
+                } finally {
+                    chat.closeSession()
+                    storage.sessions.archive(session, System.currentTimeMillis())
+                    providers.delete(provider)
+                }
+            }
+        }
+
+    private fun blockedGoalWithRequirements(session: String): Pair<String, String> {
+        val storage = compose.container().storage
+        val coordinator = FixtureGoalRunCoordinator(storage, SystemClock()) { UUID.randomUUID().toString() }
+        val goal = coordinator.create("Verify", List(32) { "验".repeat(1000) }, GoalBudgets())
+        val start =
+            GoalTurnStart(
+                goal,
+                GoalWakeReason.USER_OPEN,
+                TurnStartSpec(session, "t-$goal", "m-$goal", "{}", "Verify"),
+                TurnBudgets(256),
+            )
+        val turn = requireNotNull(coordinator.start(start)).coordinator
+        turn.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
+        return goal to turn.id
+    }
 
     @Test fun automaticSummaryContinuesTheOriginalRequest() = exercise(manual = false)
 

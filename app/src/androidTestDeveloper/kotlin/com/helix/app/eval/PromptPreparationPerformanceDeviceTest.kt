@@ -77,9 +77,9 @@ class PromptPreparationPerformanceDeviceTest {
             val started = System.nanoTime()
             val request =
                 if (iteration % 2 == 0) {
-                    assembler.buildRequest(session, turn, turn, control)
+                    assembler.build(session, turn, turn, control)
                 } else {
-                    assembler.buildBackfillRequest(session, turn, control, turn)
+                    assembler.buildBackfill(session, turn, turn, control)
                 }
             val elapsed = System.nanoTime() - started
             assertTrue(request.tools.isNotEmpty())

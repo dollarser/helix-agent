@@ -152,3 +152,7 @@ DSH 的 `update_goal` 要求模型提交 ID 和修订，服务在任一不匹配
 ## Decision history — 2026-11-27：自然语言调整 Goal 轮数
 
 采用 DSH 的模型可见 `action`、`goal_id`、`revision` 和 `max_goal_rounds`。只改轮数时，`goal_update` 例如 `{"goal_id":"g1","revision":3,"action":"edit","max_goal_rounds":7}`。DSH 从当前运行和顶层用户事件取得编辑资格。Helix 对应使用当前会话、Turn 和实际送入模型的直接输入，取消由模型在 `user_request` 中复述用户原文的步骤。原先的子串比较无法区分“改为 7”与误填的 70。轮数表示总上限，保留已用轮数、冲突重读及结算规则。Codex 的更新工具仅接收状态；Helix 采用 DSH 的编辑方式，以保留用户通过聊天调整轮数的能力。[DSH 更新工具](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts) · [DSH 来源检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/authority.ts) · [Codex Goal 工具](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs)
+
+## Decision history — 2026-11-29：容量复查采用发送投影
+
+[DeepSeek Harness token meter](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/llm/token-meter/src/index.ts#L130-L181) 以请求头、工具和当前消息估算占用；仅在请求条件匹配时沿用提供方用量。[OpenCode 的溢出判断](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/session/compaction.ts#L32-L47) 也在比较用量前预留输出空间，但缓冲算法不同。Helix 的窗口阻塞复查使用当前会话模型、同一工具/原生搜索筛选、历史、目标要求和计划，以目标正文作为默认继续输入，按发送时的内容裁剪、输出预留、硬上限和同模型历史用量下限判断。它没有新 Turn，也不借用旧 Turn 的权限或 Job 观察。通过只允许解除该阻塞，不启动模型或试做压缩；用户改写的输入、实际 Turn 绑定、恢复上下文及发送时的配置仍须重新准入。该估算不是提供方已接收请求的证明。

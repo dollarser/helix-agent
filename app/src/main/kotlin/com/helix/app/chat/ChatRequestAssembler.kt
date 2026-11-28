@@ -2,6 +2,7 @@ package com.helix.app.chat
 
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.ContextCompaction
+import com.helix.app.agent.ContextPressure
 import com.helix.app.agent.RecoveryContextPolicy
 import com.helix.app.application.context.PromptContentContributions
 import com.helix.app.application.context.SystemPromptContext
@@ -21,6 +22,7 @@ import com.helix.app.provider.ProviderService
 import com.helix.app.search.NativeWebSearchAdmission
 import com.helix.app.skills.directSkillToolNames
 import com.helix.app.tool.ToolPipeline
+import com.helix.core.agent.ContextCapacity
 import com.helix.core.agent.ContextCheckpoint
 import com.helix.core.agent.ModePolicy
 import com.helix.core.agent.PromptSection
@@ -31,13 +33,14 @@ import com.helix.core.agent.TurnContextAssembler
 import com.helix.core.agent.TurnContextRequest
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.VisionLimits
 import com.helix.core.model.hasRequestBoundary
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.SessionWorkspaceEntity
+import com.helix.core.storage.mapping.StoredGoal
+import com.helix.core.workspace.FileScopePath
 import com.helix.extensions.plugin.contentContributions
 import com.helix.extensions.plugin.preferredTools
 
@@ -79,7 +82,7 @@ internal class ChatRequestAssembler(
     private val systemPrompt = SystemPromptContext(packagedPromptTemplates)
     private val systemPromptFacts = StoredSystemPromptFactsProvider(storage, projectInstructionsReader, memory)
 
-    private fun com.helix.core.storage.entity.SessionWorkspaceEntity.snapshot() =
+    private fun SessionWorkspaceEntity.snapshot() =
         com.helix.core.agent
             .WorkspaceBindingSnapshot(sessionId, workspaceId, relativePath, revision)
 
@@ -89,212 +92,104 @@ internal class ChatRequestAssembler(
         turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-    ): TurnContextRequest = buildRequest(sessionId, turnId, retryTurnId, control)
+    ): TurnContextRequest = buildRequest(sessionId, turnId, retryTurnId, control, continuation = false)
 
     override suspend fun buildBackfill(
         sessionId: String,
         turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-    ): TurnContextRequest = buildBackfillRequest(sessionId, turnId, control, retryTurnId)
+    ): TurnContextRequest = buildRequest(sessionId, turnId, retryTurnId, control, continuation = true)
 
     /** Read-only repair preflight; the ordinary send path still performs its full admission. */
     suspend fun contextFits(
         sessionId: String,
         control: RunControlConfig,
-        prompt: String,
+        goal: StoredGoal,
     ): Boolean =
         try {
-            contextFitsChecked(sessionId, control, prompt)
+            val target = modelTarget(sessionId, null)
+            val request = buildGoalPreview(target, control, goal)
+            val settings = providerService.contextSettings(target.config.id, target.model)
+            val projected = ContextCapacity.projectRequest(request, settings)
+            val floor = ContextPressure.inputFloor(storage, sessionId, null, target.model)
+            ContextCapacity.requestFailure(projected, maxOf(projected.inputTokens(), floor), settings.window) == null
         } catch (_: com.helix.core.agent.ContextCapacityException) {
             false
         }
 
-    private suspend fun contextFitsChecked(
-        sessionId: String,
+    internal suspend fun buildGoalPreview(
+        target: ToolVisualFeedback.Target,
         control: RunControlConfig,
-        prompt: String,
-    ): Boolean {
-        val config = providerService.storedConfig(sessionProviderId(sessionId))
-        val model = storage.sessions.resolve(sessionId).modelId ?: config.model
-        val binding = storage.workspaces.binding(sessionId)
-        val directory =
-            binding?.let {
-                com.helix.core.workspace
-                    .FileScopePath(it.workspaceId, it.relativePath)
-            }
-                ?: FileToolArguments.directory(
-                    attachmentStaging.workspaceScopeId,
-                    storage.sessions.resolve(sessionId).directoryRef,
-                )
-        val (tools, contents) = requestSurface(sessionId, null, control)
-        val system =
-            SystemPromptRequest(
-                sessionId = sessionId,
-                turnId = null,
-                directory = directory,
-                mode = control.mode,
-                toolNames = tools.map { it.name.value }.toSet(),
-            ).let { request ->
-                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
-            }
-        val request =
-            TurnContextRequest(
-                model,
-                persistedHistory(sessionId, null, null, system).messages,
-                tools,
-                control.budgets.maxOutputTokens,
-                com.helix.core.model.ReasoningEffort.OFF,
-                system,
-                directory = directory,
-                workspaceBinding = binding?.snapshot(),
-            )
-        val settings = providerService.contextSettings(config.id, model)
-        val bounded =
-            request.copy(
-                messages = request.messages + ModelMessage(ModelRole.USER, prompt),
-                maxOutputTokens = minOf(request.maxOutputTokens, settings.window / 4),
-            )
-        val projected =
-            com.helix.core.agent.ContextCompiler
-                .projectContent(bounded, settings)
-        return com.helix.core.agent.ContextCapacity.failure(
-            projected.messages.size,
-            projected.inputTokens(),
-            projected.maxOutputTokens,
-            com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
-            settings.window,
-        ) == null
+        goal: StoredGoal,
+    ): TurnContextRequest {
+        require(target.turnId == null)
+        return assemble(target, null, control, continuation = false, previewGoal = goal)
     }
 
-    /**
-     * Builds the model request from PERSISTED rows: the session's
-     * user/assistant history (ChatHistoryBuilder) — for a retry, the retried
-     * turn's own assistant rows are excluded but its user message is kept, so
-     * the request ends with the same USER message the user is retrying.
-     */
-    suspend fun buildRequest(
+    private suspend fun buildRequest(
         sessionId: String,
         turnId: String,
         retryTurnId: String?,
         control: RunControlConfig,
-    ): TurnContextRequest {
-        val binding = storage.workspaces.binding(sessionId)
-        val directory =
-            binding?.let {
-                com.helix.core.workspace
-                    .FileScopePath(it.workspaceId, it.relativePath)
-            }
-                ?: FileToolArguments.directory(
-                    attachmentStaging.workspaceScopeId,
-                    storage.sessions.resolve(sessionId).directoryRef,
-                )
-        val target = modelTarget(sessionId, turnId)
-        val config = providerService.storedConfig(target.first)
-        val model = target.second ?: config.model
-        val searchNames =
-            NativeWebSearchAdmission.directNames(
-                model,
-                config,
-                nativeWebSearchEnabled(),
-                providerService.builtInModels::declaresNativeSearch,
-            )
-        val (tools, contents) = requestSurface(sessionId, turnId, control, searchNames)
-        val system =
-            SystemPromptRequest(
-                sessionId = sessionId,
-                turnId = turnId,
-                directory = directory,
-                mode = control.mode,
-                toolNames = tools.map { it.name.value }.toSet(),
-            ).let { request ->
-                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
-            }
-        val history = persistedHistory(sessionId, turnId, retryTurnId, system)
-        require(history.messages.lastOrNull()?.role == ModelRole.USER) {
-            "the request must end with the user message"
-        }
-        return TurnContextRequest(
-            model = model,
-            messages = history.messages,
-            tools = tools,
-            maxOutputTokens = control.budgets.maxOutputTokens,
-            reasoning =
-                providerService.resolveReasoning(
-                    config.id,
-                    model,
-                    control.reasoning,
-                ),
-            prompt = system,
-            directory = directory,
-            workspaceBinding = binding?.snapshot(),
-        ).let { bindHistory(NativeWebSearchAdmission.apply(it, searchNames), history) }
-            .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
-    }
+        continuation: Boolean,
+    ): TurnContextRequest = assemble(modelTarget(sessionId, turnId), retryTurnId, control, continuation)
 
-    /**
-     * The next model request of a tool loop (roadmap HXA-037 back-fill): the FULL
-     * persisted history, which now ends with the just-settled TOOL result rows —
-     * `model-visible ⇔ persisted`: every message the model sees was persisted FIRST
-     * (doc 11 section 4: no model-visible input without a persisted event).
-     */
-    suspend fun buildBackfillRequest(
-        sessionId: String,
-        turnId: String,
+    private suspend fun assemble(
+        target: ToolVisualFeedback.Target,
+        retryTurnId: String?,
         control: RunControlConfig,
-        retryTurnId: String? = null,
+        continuation: Boolean,
+        previewGoal: StoredGoal? = null,
     ): TurnContextRequest {
+        val sessionId = target.sessionId
+        val turnId = target.turnId
         val binding = storage.workspaces.binding(sessionId)
-        val directory =
-            binding?.let {
-                com.helix.core.workspace
-                    .FileScopePath(it.workspaceId, it.relativePath)
-            }
-                ?: FileToolArguments.directory(
-                    attachmentStaging.workspaceScopeId,
-                    storage.sessions.resolve(sessionId).directoryRef,
-                )
-        val target = modelTarget(sessionId, turnId)
-        val config = providerService.storedConfig(target.first)
-        val model = target.second ?: config.model
+        val directory = requestDirectory(sessionId, binding)
         val searchNames =
             NativeWebSearchAdmission.directNames(
-                model,
-                config,
+                target.model,
+                target.config,
                 nativeWebSearchEnabled(),
                 providerService.builtInModels::declaresNativeSearch,
             )
-        val (tools, contents) = requestSurface(sessionId, turnId, control, searchNames)
-        val system =
-            SystemPromptRequest(
-                sessionId = sessionId,
-                turnId = turnId,
-                directory = directory,
-                mode = control.mode,
-                toolNames = tools.map { it.name.value }.toSet(),
-            ).let { request ->
-                systemPrompt.build(request, systemPromptFacts.collect(request), contents)
+        val (tools, contents) = requestSurface(sessionId, turnId, control, searchNames, previewGoal != null)
+        val system = requestPrompt(sessionId, turnId, directory, control, tools, contents, previewGoal)
+        val history = persistedHistory(target, retryTurnId, system, continuation)
+        val messages =
+            previewGoal?.let { history.messages + ModelMessage(ModelRole.USER, it.objective) } ?: history.messages
+        if (continuation) {
+            require(messages.hasRequestBoundary()) {
+                "a continuation must end with settled tool results, a user input or an answer review"
             }
-        val history = persistedHistory(sessionId, turnId, retryTurnId, system, continuation = true)
-        require(history.messages.hasRequestBoundary()) {
-            "a continuation must end with settled tool results, a user input or an answer review"
+        } else {
+            require(messages.lastOrNull()?.role == ModelRole.USER) {
+                "the request must end with the user message"
+            }
         }
         return TurnContextRequest(
-            model = model,
-            messages = history.messages,
+            model = target.model,
+            messages = messages,
             tools = tools,
             maxOutputTokens = control.budgets.maxOutputTokens,
             reasoning =
                 providerService.resolveReasoning(
-                    config.id,
-                    model,
+                    target.config.id,
+                    target.model,
                     control.reasoning,
                 ),
             prompt = system,
             directory = directory,
             workspaceBinding = binding?.snapshot(),
         ).let { bindHistory(NativeWebSearchAdmission.apply(it, searchNames), history) }
-            .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
+            .let { request ->
+                // Job evidence needs an actual Turn identity for its authorization check.
+                if (turnId == null) {
+                    request
+                } else {
+                    JobObservationContext(storage, toolPipeline).include(request, sessionId, turnId, control, profile())
+                }
+            }
     }
 
     override suspend fun rebuild(
@@ -305,17 +200,42 @@ internal class ChatRequestAssembler(
         previous: TurnContextRequest,
     ): TurnContextRequest =
         if (previous.responseReview || previous.messages.lastOrNull()?.role == ModelRole.TOOL) {
-            buildBackfillRequest(sessionId, turnId, control, retryTurnId)
+            buildBackfill(sessionId, turnId, retryTurnId, control)
         } else {
-            buildRequest(sessionId, turnId, retryTurnId, control)
+            build(sessionId, turnId, retryTurnId, control)
         }
+
+    private fun requestDirectory(
+        sessionId: String,
+        binding: SessionWorkspaceEntity?,
+    ): FileScopePath =
+        binding?.let { FileScopePath(it.workspaceId, it.relativePath) }
+            ?: FileToolArguments.directory(
+                attachmentStaging.workspaceScopeId,
+                storage.sessions.resolve(sessionId).directoryRef,
+            )
+
+    private fun requestPrompt(
+        sessionId: String,
+        turnId: String?,
+        directory: FileScopePath,
+        control: RunControlConfig,
+        tools: List<ModelToolSchema>,
+        contents: List<PromptSection>,
+        previewGoal: StoredGoal?,
+    ): PromptSnapshot {
+        val toolNames = tools.map { it.name.value }.toSet()
+        val request = SystemPromptRequest(sessionId, turnId, directory, control.mode, toolNames)
+        return systemPrompt.build(request, systemPromptFacts.collect(request, previewGoal), contents)
+    }
 
     /** All content consumes the same actually admitted tool snapshot, never another Registry. */
     private fun requestSurface(
         sessionId: String,
         turnId: String?,
         control: RunControlConfig,
-        directSearchNames: Set<String> = emptySet(),
+        directSearchNames: Set<String>,
+        previewBoundGoal: Boolean,
     ): Pair<List<ModelToolSchema>, List<PromptSection>> {
         val turn = turnId?.let(storage.turns::resolve)
         require(turn == null || turn.sessionId == sessionId)
@@ -329,8 +249,9 @@ internal class ChatRequestAssembler(
                 emptySet()
             } else {
                 val binding = turn?.takeIf { it.endedAt == null }?.let { storage.goalTurnBindings.byTurn(it.id) }
+                val activeBinding = binding != null && storage.goalRuns.resolve(binding.runId).endedAt == null
                 GoalLifecycleTools.directNames(
-                    boundRun = binding != null && storage.goalRuns.resolve(binding.runId).endedAt == null,
+                    boundRun = previewBoundGoal || activeBinding,
                     unfinished = storage.goalControls.hasUnfinished(sessionId, GoalLifecycleService.TERMINAL),
                     goalMode = control.mode == AgentMode.GOAL,
                 )
@@ -470,12 +391,13 @@ internal class ChatRequestAssembler(
         )
 
     private suspend fun persistedHistory(
-        sessionId: String,
-        currentTurnId: String?,
+        target: ToolVisualFeedback.Target,
         retryTurnId: String?,
         system: PromptSnapshot,
         continuation: Boolean = false,
     ): History {
+        val sessionId = target.sessionId
+        val currentTurnId = target.turnId
         val snapshot =
             com.helix.app.agent.ContextHistory
                 .load(storage, sessionId)
@@ -493,20 +415,17 @@ internal class ChatRequestAssembler(
             historyRows.filter { row ->
                 row.role == ModelRole.USER.name && row.messageId != null && !row.content.isNullOrBlank()
             }
-        val target = modelTarget(sessionId, currentTurnId)
-        val config = providerService.storedConfig(target.first)
-        val model = target.second ?: config.model
         val userImages =
             restoreUserImages(
                 messages,
                 userRows,
                 setOfNotNull(currentTurnId, retryTurnId),
-                { providerService.capabilitiesFor(config.id, model)?.vision == true },
+                { providerService.capabilitiesFor(target.config.id, target.model)?.vision == true },
                 imageVerifier::verifiedImagesFor,
             )
         val restored =
             ToolVisualFeedback(storage, providerService, toolVisionConsent).restore(
-                ToolVisualFeedback.Target(sessionId, currentTurnId, config, target.second ?: config.model),
+                target,
                 userImages,
                 historyRows,
                 responseReview = review != null,
@@ -598,23 +517,22 @@ internal class ChatRequestAssembler(
         }
 
     /** Future Session defaults never retarget an already-admitted model/tool loop. */
-    private fun modelTarget(
+    private suspend fun modelTarget(
         sessionId: String,
         turnId: String?,
-    ): Pair<String, String?> {
+    ): ToolVisualFeedback.Target {
         val runtime = turnId?.let(storage.turnRuntimeRecords::find)
-        if (runtime != null) {
-            require(storage.turns.resolve(runtime.turnId).sessionId == sessionId)
-            return runtime.providerId to runtime.modelId
-        }
-        val session = storage.sessions.resolve(sessionId)
-        return requireNotNull(session.providerId) to session.modelId
+        val (providerId, modelId) =
+            if (runtime != null) {
+                require(storage.turns.resolve(runtime.turnId).sessionId == sessionId)
+                runtime.providerId to runtime.modelId
+            } else {
+                val session = storage.sessions.resolve(sessionId)
+                requireNotNull(session.providerId) { "session has no provider" } to session.modelId
+            }
+        val config = providerService.storedConfig(providerId)
+        return ToolVisualFeedback.Target(sessionId, turnId, config, modelId ?: config.model)
     }
-
-    private fun sessionProviderId(sessionId: String): String =
-        requireNotNull(storage.sessions.resolve(sessionId).providerId) {
-            "session has no provider"
-        }
 }
 
 /** Reserve the current input (including a retry's original USER row), then fill from newest history. */

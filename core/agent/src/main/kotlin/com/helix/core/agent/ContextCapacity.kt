@@ -1,32 +1,33 @@
 package com.helix.core.agent
 
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
 
 /** Shared by task and summary admission; inputs remain estimates, not exact provider tokenization. */
 object ContextCapacity {
-    /** History already includes its system prompt, summaries and recovery notices. */
-    fun forContinuation(
-        assembled: TurnContextRequest,
-        text: String,
-        inputLimit: Long,
+    /** Shared read-only first stage; neither estimates nor a repair check authorize sending. */
+    fun projectRequest(
+        request: TurnContextRequest,
+        settings: com.helix.provider.api.ProviderContextSettings,
+        inputScale: Double = 1.0,
+    ): TurnContextRequest =
+        ContextCompiler.projectContent(
+            request.copy(maxOutputTokens = minOf(request.maxOutputTokens, settings.window / 4)),
+            settings,
+            inputScale,
+        )
+
+    fun requestFailure(
+        projected: TurnContextRequest,
+        input: Long,
         window: Long,
-    ): String? {
-        val request =
-            assembled.copy(
-                messages = assembled.messages + ModelMessage(ModelRole.USER, text),
-            )
-        return failure(
-            request.messages.size,
-            request.inputTokens(),
-            minOf(request.maxOutputTokens, window / 4),
-            inputLimit,
+    ): String? =
+        failure(
+            projected.messages.size,
+            input,
+            projected.maxOutputTokens,
+            com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
             window,
         )
-    }
 
     /** Pressure signal; the first automatic attempt must also pass the compaction feasibility check. */
     fun shouldCompact(

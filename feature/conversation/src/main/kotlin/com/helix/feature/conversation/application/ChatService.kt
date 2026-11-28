@@ -558,6 +558,9 @@ class ChatService(
     // (sendNow): atomic visibility keeps fresh opens visible to racing sends, and
     // compare-and-set prevents a stale failed lookup from clearing a newer selection.
     private val screenNavigationGate = Any()
+
+    // Protected by screenNavigationGate. Same-session screen reads do not change the navigation owner.
+    private var navigationRevision = 0L
     private val screenReadRevision =
         java.util.concurrent.atomic
             .AtomicLong()
@@ -568,6 +571,7 @@ class ChatService(
         get() = openSession.get()
         set(value) {
             synchronized(screenNavigationGate) {
+                navigationRevision++
                 screenReadRevision.incrementAndGet()
                 openSession.set(value)
             }
@@ -3814,12 +3818,12 @@ class ChatService(
             synchronized(screenNavigationGate) {
                 val id = openSessionId ?: return null
                 if (sessionDraft?.session?.id == id) return null
-                id to screenReadRevision.get()
+                id to navigationRevision
             }
         // A failed read propagates. Only a successful missing-row read can close this identity.
         val exists = catalog.selection(captured.first) != null
         return synchronized(screenNavigationGate) {
-            if (openSessionId != captured.first || screenReadRevision.get() != captured.second ||
+            if (openSessionId != captured.first || navigationRevision != captured.second ||
                 sessionDraft?.session?.id == captured.first
             ) {
                 return@synchronized null
@@ -3827,7 +3831,7 @@ class ChatService(
             if (exists) {
                 captured.first
             } else {
-                if (openSession.compareAndSet(captured.first, null)) screenReadRevision.incrementAndGet()
+                openSessionId = null
                 null
             }
         }
@@ -3972,11 +3976,7 @@ class ChatService(
             }
             val applied = applyPersistedScreen(snapshot)
             if (!applied || !snapshot.sessionMissing) return@synchronized
-            if (screenReadRevision.get() == request.history.revision &&
-                openSession.compareAndSet(request.history.sessionId, null)
-            ) {
-                screenReadRevision.incrementAndGet()
-            }
+            if (screenReadRevision.get() == request.history.revision) openSessionId = null
         }
     }
 

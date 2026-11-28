@@ -51,30 +51,17 @@ class ContextCompactionRound(
         return maxOf(calibrated, source.inputFloor(request.model))
     }
 
-    private suspend fun capacityFailure(request: TurnContextRequest): String? =
-        ContextCapacity.failure(
-            request.messages.size,
-            admissionInput(request),
-            request.maxOutputTokens,
-            com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
-            settings.window,
-        )
-
     @Suppress("ReturnCount") // Terminal latch, projection failure, successful continuation and summary admission.
     override suspend fun prepare(request: TurnContextRequest): PreparedContext {
         currentCoroutineContext().ensureActive()
         terminalFailure?.let { return PreparedContext(null, null, it, request) }
         val bounded =
             try {
-                ContextCompiler.projectContent(
-                    request.copy(maxOutputTokens = minOf(request.maxOutputTokens, settings.window / 4)),
-                    settings,
-                    inputScale,
-                )
+                ContextCapacity.projectRequest(request, settings, inputScale)
             } catch (failure: ContextCapacityException) {
                 return failedPreparation(request, failure.code)
             }
-        val hardFailure = capacityFailure(bounded)
+        val hardFailure = ContextCapacity.requestFailure(bounded, admissionInput(bounded), settings.window)
         ordinaryRequestFit = hardFailure == null
         // A successful checkpoint permits progress even if the pressure trigger remains true.
         // Only an ordinary model call resets this allowance; the hard window is still enforced.
