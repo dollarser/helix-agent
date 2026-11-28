@@ -8,7 +8,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,16 +30,12 @@ import kotlinx.coroutines.launch
 internal fun UserQuestionDialog(container: AppContainer) {
     val service = container.userQuestions ?: return
     val screen by container.chatService.screen.collectAsStateWithLifecycle()
-    var questions by remember { mutableStateOf(emptyList<UserQuestionService.Question>()) }
-    val questionCalls = screen.toolTimeline.filter { it.toolName == "ask_user" }
-    LaunchedEffect(screen.openSessionId, questionCalls, screen.isSending) {
-        // Keep the current card while refreshing; session filtering below prevents stale display.
-        val session = screen.openSessionId ?: return@LaunchedEffect
-        service.answerChanges(session).collect { questions = service.pending(session) }
+    val session = screen.openSessionId ?: return
+    val questions by remember(service, session) { service.observePending(session) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    questions.firstOrNull { it.sessionId == session && screen.pendingDisclosure == null }?.let { question ->
+        QuestionDialogContent(container, service, question)
     }
-    val question =
-        questions.firstOrNull { it.sessionId == screen.openSessionId && screen.pendingDisclosure == null } ?: return
-    QuestionDialogContent(container, service, question) { questions = it }
 }
 
 @Composable
@@ -49,7 +44,6 @@ private fun QuestionDialogContent(
     container: AppContainer,
     service: UserQuestionService,
     question: UserQuestionService.Question,
-    updateQuestions: (List<UserQuestionService.Question>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var draft by rememberSaveable(
@@ -68,7 +62,6 @@ private fun QuestionDialogContent(
             scope.launch {
                 try {
                     service.dismiss(question)
-                    updateQuestions(service.pending(question.sessionId))
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -108,7 +101,6 @@ private fun QuestionDialogContent(
                 scope.launch {
                     try {
                         failed = !service.answer(question, draft, container.chatService)
-                        updateQuestions(service.pending(question.sessionId))
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: IllegalArgumentException) {

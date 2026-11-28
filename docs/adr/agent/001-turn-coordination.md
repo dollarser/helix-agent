@@ -588,3 +588,7 @@ Owner 要求聊天不显示 Call ID、snapshotHash 等内部字段，也不在�
 ## Decision history — 2026-11-28：命令说明与调用标题
 
 OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可直接展示命令。Gemini CLI Shell 的可选说明附在命令与目录之后，确认界面使用实际命令。Codex 的执行记录按命令和运行事件展示动作及状态。Helix 的手机时间线沿用单标题与展开详情：仅命令启动入口接受可选说明；普通工具用实际目标生成标题，命令缺省时也能辨认操作。说明随工具字段提供。[OpenCode TUI](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/cli/cmd/tui/routes/session/index.tsx) · [Gemini CLI Shell](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts) · [Codex 命令渲染](https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/tui/src/exec_cell/render.rs)
+
+## Decision history — 2026-11-29：观察会话的待答问题
+
+[DeepSeek Harness 问题投影](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/interaction/user-questions/src/projection.ts#L235-L326) 按调用身份将会话事件折叠为待答和已结算的问题；不依赖界面当前显示哪些工具行。[OpenCode 的问题服务](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/question/index.ts#L105-L169) 也按请求 ID 列出、答复和拒绝待答问题，但其内存表不作为 Android 进程恢复的依据。Helix 的对应事实是 Room 中未被替换的问题/忽略记录、原 `ask_user` 调用成功和最新答复投递状态。服务直接观察这些事实；退出再进入或切换会话不会依赖发送状态或时间线窗口重新发现问题。已撤回或失败的答复以新尝试身份可重答，已受理或暂停投递不重复提问。展示和忽略均不代表回答或授权。

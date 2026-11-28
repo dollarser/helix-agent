@@ -76,13 +76,11 @@ class SessionInputRepository internal constructor(
         return run?.let { database.goalTurnBindingDao().turnsForGoal(it.goalId) } ?: listOf(turnId)
     }
 
-    fun latestAttempt(
+    fun observeQuestionRows(
         sessionId: String,
-        baseId: String,
-    ): SessionInputRecord? = transaction { dao.latestAttempt(sessionId, baseId)?.record() }
-
-    fun observeAnswerRevision(sessionId: String): kotlinx.coroutines.flow.Flow<Long> =
-        dao.observeAnswerRevision(sessionId)
+        kind: String,
+        dismissed: String,
+    ) = dao.observeQuestionRows(sessionId, kind, dismissed)
 
     fun observeDeliveryRevision(sessionId: String): kotlinx.coroutines.flow.Flow<Long> =
         dao.observeDeliveryRevision(sessionId)

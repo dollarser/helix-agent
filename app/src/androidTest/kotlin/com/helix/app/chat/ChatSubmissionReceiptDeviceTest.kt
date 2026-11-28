@@ -652,21 +652,42 @@ class ChatSubmissionReceiptDeviceTest {
                     val answerText = "Which output format?\n$value"
                     compose.onNodeWithText(compose.activity.getString(R.string.user_question_send)).performClick()
                     compose.waitUntil(15_000) {
-                        container.storage.sessionInputs
-                            .get("answer:$questionId")
-                            ?.consumedTurnId != null &&
-                            !chat.screen.value.isSending
+                        val turnId =
+                            container.storage.sessionInputs
+                                .get("answer:$questionId")
+                                ?.consumedTurnId
+                        turnId != null &&
+                            container.storage.turns
+                                .resolve(turnId)
+                                .state in setOf("COMPLETED", "FAILED", "CANCELLED")
                     }
-                    assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
                     val answer = requireNotNull(container.storage.sessionInputs.get("answer:$questionId"))
+                    val turnId = requireNotNull(answer.consumedTurnId)
+                    compose.waitUntil(15_000) {
+                        container.storage.turns.listBySession(session).any {
+                            it.id == turnId && it.state in setOf("COMPLETED", "FAILED", "CANCELLED")
+                        }
+                    }
+                    val turn =
+                        container.storage.turns
+                            .listBySession(session)
+                            .single { it.id == turnId }
+                    assertEquals("Answer turn failed with ${turn.errorCode}", "COMPLETED", turn.state)
+                    assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
                     assertEquals(
                         answerText,
                         container.storage.sessionInputs.readText(answer),
                     )
                     assertTrue(questions.pending(session).isEmpty())
+                    compose.onNodeWithTag("chat-input").assertTextEquals(draft.text)
                     compose.onNodeWithTag("chat-new-session").performClick()
                     compose.waitUntil(10_000) {
                         chat.screen.value.isDraft && chat.screen.value.openSessionId != session
+                    }
+                    // Let Compose switch buffers before reopening the original session from the service.
+                    compose.waitUntil(10_000) {
+                        val input = compose.onAllNodesWithTag("chat-input").fetchSemanticsNodes().singleOrNull()
+                        input?.config?.getOrNull(SemanticsProperties.EditableText)?.text == ""
                     }
                     chat.openSession(session)
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
@@ -705,7 +726,9 @@ class ChatSubmissionReceiptDeviceTest {
                     assertEquals(ids, chat.loadComposerDraft(session)?.attachmentIds)
                     compose.waitUntil(10_000) { chat.currentStagedAttachmentIds(session) == ids }
                     assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
-                    compose.onNodeWithTag("chat-pending-remove-${ids.single()}").performClick()
+                    val removeTag = "chat-pending-remove-${ids.single()}"
+                    compose.waitUntil(10_000) { compose.onAllNodesWithTag(removeTag).fetchSemanticsNodes().size == 1 }
+                    compose.onNodeWithTag(removeTag).performClick()
                     compose.waitUntil(10_000) { chat.currentStagedAttachmentIds(session).isEmpty() }
                     compose.onNodeWithTag("chat-new-session").performClick()
                     compose.waitUntil(10_000) {

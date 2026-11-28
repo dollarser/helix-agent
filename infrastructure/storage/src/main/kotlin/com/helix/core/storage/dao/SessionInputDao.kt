@@ -50,25 +50,27 @@ interface SessionInputDao {
     )
     fun revokeSkillActivations(turnIds: List<String>): Int
 
-    /** Exact producer family, not LIKE: ids containing SQL wildcard characters stay literal. */
+    /** One Room snapshot: question visibility, originating call settlement and latest answer attempt. */
     @Query(
-        "SELECT * FROM session_inputs WHERE sessionId = :sessionId " +
-            "AND (inputId = :baseId OR instr(inputId, :baseId || ':retry:') = 1) " +
-            "ORDER BY sequence DESC LIMIT 1",
+        """SELECT q.*, a.state AS answerState, a.sequence AS answerSequence FROM messages q
+        LEFT JOIN session_inputs a ON a.inputId = (
+            SELECT i.inputId FROM session_inputs i WHERE i.sessionId = q.sessionId AND
+            (i.inputId = 'answer:' || q.id OR instr(i.inputId, 'answer:' || q.id || ':retry:') = 1)
+            ORDER BY i.sequence DESC LIMIT 1)
+        WHERE q.sessionId = :sessionId AND q.kind = :kind AND q.supersededBy IS NULL
+        AND NOT EXISTS (SELECT 1 FROM messages d WHERE d.id = 'dismiss:' || q.id
+            AND d.sessionId = q.sessionId AND d.kind = :dismissed AND d.supersededBy IS NULL)
+        AND (q.turnId IS NULL OR EXISTS (SELECT 1 FROM tool_calls c WHERE c.turnId = q.turnId
+            AND c.name = 'ask_user' AND c.state = 'COMPLETED'
+            AND q.id = 'question:' || q.sessionId || ':' || q.turnId || ':' || c.id))
+        ORDER BY q.sequence""",
     )
-    fun latestAttempt(
+    fun observeQuestionRows(
         sessionId: String,
-        baseId: String,
-    ): SessionInputEntity?
+        kind: String,
+        dismissed: String,
+    ): kotlinx.coroutines.flow.Flow<List<QuestionRow>>
 
-    /** Answer delivery changes independently of the chat timeline. */
-    @Query(
-        "SELECT COALESCE(SUM(revision + 1), 0) FROM session_inputs " +
-            "WHERE sessionId = :sessionId AND substr(inputId, 1, 7) = 'answer:'",
-    )
-    fun observeAnswerRevision(sessionId: String): kotlinx.coroutines.flow.Flow<Long>
-
-    /** Includes request publication, which does not change the editable input revision. */
     @Query(
         "SELECT COALESCE(SUM(revision + 1), 0) + COUNT(requestModelCallId) FROM session_inputs " +
             "WHERE sessionId = :sessionId",
@@ -204,4 +206,10 @@ interface SessionInputDao {
 data class SessionDelegationParent(
     val sessionId: String,
     val turnId: String,
+)
+
+data class QuestionRow(
+    @androidx.room.Embedded val message: com.helix.core.storage.entity.MessageEntity,
+    val answerState: String?,
+    val answerSequence: Long?,
 )
