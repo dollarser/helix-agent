@@ -61,7 +61,7 @@ python3 scripts/run-agent-eval-host.py --output build/eval-baseline-unique
 
 runner 对确定的 JVM 类强制重新执行，保存新生成 XML、源码 manifest、运行条件、JSON/Markdown 报告。输出目录必须不存在；Gradle 失败、XML 缺失/跳过、源码执行期间变化都不会生成 PASS。没有设备/网络/模型访问。
 
-设备授权后可按 core-device manifest 的 `class#method` 选择器交给现有 owned acceptance runner，保留独占设备规则和 APK hash；只有实际执行结果才可导入：
+设备授权后可按 core-device manifest 的 `class#method` 选择器交给 `scripts/run-owned-emulator.py` 的 `--classes`，用 `--raw-results` 保留逐方法回执。按本轮选定的 AVD、渠道、主包与测试包运行，记录构建来源和 APK hash；只有实际执行结果才可导入：
 
 ```bash
 python3 scripts/run-agent-eval.py junit --root build/device-eval --context build/device-eval/context.json --manifest evals/trajectory/core-device.json --input build/device-eval/results.xml --output build/device-eval/envelopes.json
@@ -69,9 +69,9 @@ python3 scripts/run-agent-eval.py junit --root build/device-eval --context build
 
 JUnit adapter 读取真实 testcase failure/error/skipped，不从 `BUILD SUCCESSFUL` 或空日志推定通过。指标不足时为空；断言覆盖和轨迹计数是不同证据。
 
-2026-09-27 补充的本地模拟器入口为 `scripts/debug/2026-09-27/run-hxa227-final-trajectories.py --run-id <unique-id>`，按 API29/API36 × consumer/developer 串行运行十个 selector，保留每组合的八个 case。复跑时按 AGENTS 核对项目模拟器预授权范围及两渠道 APK/test APK，真实模型访问另按服务授权与有效配置处理。`scripts/instrumentation_junit.py` 从 `am instrument -r` 的 start/terminal bundles 生成真实 JUnit，拒绝缺失、重复、空输出或 runner 崩溃。
+2026-09-27 的 [HXA-227 设备记录](../evidence/development/hxa227-device-baseline-2026-09-27.md) 保留了当时的四组矩阵（API 29/36 × Consumer/Developer）、十个方法、八类 case，以及日期脚本的复现命令。该编排使用当时的 AVD 名称、端口和证据目录。新的设备验证使用上述通用入口。`scripts/instrumentation_junit.py` 从原始状态生成 JUnit，校验每个方法的开始、结束及 runner 结算。
 
-当前全量类基线与核心轨迹分别报告。全量 runner 按类隔离；逐类清理后等待 Android task 销毁完成，失败保留系统日志。`audit-hxa227-baseline.py` 检查完整清单、原始逐方法状态、source manifest、APK hash 与 owned emulator 关闭状态。专用分阶段/soak runner 和条件跳过不计 PASS；具体制品、执行范围及结果见[设备补充证据](../evidence/development/hxa227-device-baseline-2026-09-27.md)。
+共享设备类基线与核心轨迹分别报告。[设备基线工具](../../scripts/device_baseline/README.md)默认发现 `app/src/androidTest/kotlin` 中的共享测试类，逐类隔离执行。HXA-227 当时的清单、逐方法状态、源码与 APK 身份及模拟器关闭记录见同一份设备记录。
 
 ## A/B
 

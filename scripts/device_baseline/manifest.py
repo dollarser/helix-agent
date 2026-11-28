@@ -157,11 +157,11 @@ def get_git_commit(repo_root: str) -> str:
 
 def main():
     repo_root = next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file())
-    parser = argparse.ArgumentParser(description="Generate androidTest class manifest")
+    parser = argparse.ArgumentParser(description="Generate a test class manifest from one Android test source root")
     parser.add_argument(
         "--source-root",
         default=str(repo_root / "app/src/androidTest/kotlin"),
-        help="Root directory of androidTest source code",
+        help="Single source root to scan (default: app/src/androidTest/kotlin, shared app tests only)",
     )
     parser.add_argument(
         "--output-classes",
