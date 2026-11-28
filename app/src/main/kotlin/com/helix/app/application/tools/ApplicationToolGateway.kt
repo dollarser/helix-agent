@@ -292,7 +292,7 @@ internal class ApplicationToolGateway(
                     }
                     observer.settled(p.callId, sideEffectUnknown = unknown)
                     if (unknown) reviewCallIds += p.callId
-                    publishFinishedCall(p.callId)
+                    emit(ToolPresentationFact.CallFinished(turn.id, p.callId))
                 } catch (failure: Exception) {
                     val first = settlementFailure
                     if (first == null) settlementFailure = failure else first.addSuppressed(failure)
@@ -357,8 +357,6 @@ internal class ApplicationToolGateway(
                     as? ToolDispatchOutcome.ExecutionFailed
             )?.requiresReview == true
     }
-
-    private fun publishFinishedCall(callId: String) = emit(ToolPresentationFact.CallFinished(callId))
 
     private fun emit(fact: ToolPresentationFact) = publishToolProjection(fact.callId) { presentation.publish(fact) }
 

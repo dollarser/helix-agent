@@ -39,7 +39,10 @@ internal class NativeApprovalProjection {
         entries.entries.removeIf { it.value.turnId == turnId }
     }
 
-    fun finishCall(callId: String) {
-        entries.entries.removeIf { it.value.callId == callId }
+    fun finishCall(
+        turnId: String,
+        callId: String,
+    ) {
+        entries.entries.removeIf { it.value.turnId == turnId && it.value.callId == callId }
     }
 }

@@ -128,7 +128,7 @@ class ConversationWorkspaceDetailsDeviceTest {
         private val unusedHistory =
             object : ConversationHistoryReader {
                 override fun positionForCall(
-                    sessionId: String,
+                    turnId: String,
                     callId: String,
                 ): Nothing = error("History is not part of this fixture")
 

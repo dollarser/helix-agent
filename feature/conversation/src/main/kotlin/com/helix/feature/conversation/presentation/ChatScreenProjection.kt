@@ -200,9 +200,9 @@ class ChatScreenProjection(
                 )
             }
         val scoped = scopedLiveRows(snapshot.liveTurns, persisted, liveRows)
-        val liveByCall = scoped.associateBy { it.callId }
+        val liveByCall = scoped.associateByTo(linkedMapOf()) { it.identity }
         return persisted.map { row ->
-            val live = liveByCall[row.callId] ?: return@map row
+            val live = liveByCall.remove(row.identity) ?: return@map row
             row.copy(
                 card = live.card,
                 prootRecoveryBusy = live.prootRecoveryBusy,
@@ -216,7 +216,7 @@ class ChatScreenProjection(
                 startedAtElapsedMs = live.startedAtElapsedMs,
                 resultSummary = live.resultSummary ?: row.resultSummary,
             )
-        } + scoped.filter { live -> persisted.none { it.callId == live.callId } }
+        } + liveByCall.values
     }
 
     fun turnUiFor(
@@ -250,9 +250,13 @@ fun scopedLiveRows(
                 TurnState.entries.firstOrNull { it.name == turn.state }?.isTerminal == false
             }.map { it.id }
             .toSet()
-    val selected = persisted.map { it.callId }.toSet()
+    val selected = persisted.map { it.identity }.toSet()
     return live.filter {
-        it.turnId in owned && (it.callId in selected || it.turnId in active || it.card != null || it.prootRecoveryBusy)
+        it.turnId in owned &&
+            (
+                it.identity in selected || (it.turnId in active && !it.state.isTerminal) ||
+                    it.card?.state == ApprovalCardState.PENDING || it.prootRecoveryBusy
+            )
     }
 }
 

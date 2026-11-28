@@ -33,6 +33,7 @@ data class ToolTimelineRow(
     val startedAtElapsedMs: Long? = null,
     val originalJob: ToolTitleSource? = null,
 ) {
+    internal val identity get() = turnId to callId
     internal val timelineKey get() = "tool-${turnId.length}:$turnId$callId"
 }
 

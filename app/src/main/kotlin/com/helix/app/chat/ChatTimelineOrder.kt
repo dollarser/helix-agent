@@ -13,15 +13,10 @@ import kotlinx.serialization.json.JsonPrimitive
 internal object ChatTimelineOrder {
     fun positions(
         storage: HelixStorage,
-        sessionId: String,
-    ): Map<String, ToolTimelinePosition> = positions(storage, storage.messages.recentBySession(sessionId, 256))
-
-    fun positions(
-        storage: HelixStorage,
         history: List<com.helix.core.storage.entity.MessageEntity>,
-    ): Map<String, ToolTimelinePosition> =
+    ): Map<Pair<String, String>, ToolTimelinePosition> =
         history
-            .filter { it.kind == ChatHistoryBuilder.KIND_TOOL_CALLS && it.role == "ASSISTANT" }
+            .filter { it.kind == ChatHistoryBuilder.KIND_TOOL_CALLS && it.role == "ASSISTANT" && it.turnId != null }
             .flatMap { row ->
                 val content =
                     try {
@@ -51,7 +46,8 @@ internal object ChatTimelineOrder {
                             ?.takeIf { it.isString }
                             ?.content
                             ?.takeIf { it.isNotBlank() }
-                    (localId ?: call.id.value) to ToolTimelinePosition(row.sequence, index)
+                    val identity = requireNotNull(row.turnId) to (localId ?: call.id.value)
+                    identity to ToolTimelinePosition(row.sequence, index)
                 }
             }.toMap()
 }

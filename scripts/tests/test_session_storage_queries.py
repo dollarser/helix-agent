@@ -178,12 +178,26 @@ class SessionStorageQueriesTest(unittest.TestCase):
                         modelCallId=f"model{number}", callIndex=0)
         self.insert("turns", id="manual", sessionId="old", state="COMPLETED", startedAt=400)
         self.insert("tool_calls", id="direct", turnId="manual", callId="direct", ordinal=0)
-        sql = query("ToolCallDao", "recentBySession")
-        args = dict(sessionId="old", fromSequence=10, throughSequence=100, limit=200)
+        sql = query("ToolCallDao", "inMessageWindow")
+        args = dict(sessionId="old", fromSequence=10, throughSequence=100)
         self.assertEqual(["tool20"], [r["id"] for r in self.db.execute(sql, args)])
         args.update(fromSequence=200, throughSequence=9223372036854775807)
-        self.assertEqual(["direct", "tool300"], [r["id"] for r in self.db.execute(sql, args)])
+        self.assertEqual(["tool300", "direct"], [r["id"] for r in self.db.execute(sql, args)])
 
+
+    def test_201_calls_expand_and_contract_with_the_original_message_window(self):
+        self.insert("turns", id="turn", sessionId="old", state="RUNNING_TOOL")
+        for i in range(201):
+            self.insert("messages", id=f"m{i}", sessionId="old", sequence=i, turnId="turn",
+                        role="ASSISTANT", kind="TOOL_CALLS")
+            self.insert("model_calls", id=f"model{i}", turnId="turn", ordinal=i, toolMessageId=f"m{i}")
+            self.insert("tool_calls", id=f"local{i}", turnId="turn", callId=f"wire{i}", ordinal=i,
+                        modelCallId=f"model{i}", callIndex=0, state="COMPLETED")
+        sql = query("ToolCallDao", "inMessageWindow")
+        for first, last in ((101, 200), (1, 200), (0, 200), (0, 99), (101, 200)):
+            through = 9223372036854775807 if last == 200 else last
+            rows = self.db.execute(sql, dict(sessionId="old", fromSequence=first, throughSequence=through))
+            self.assertEqual([f"local{i}" for i in range(first, last + 1)], [r["id"] for r in rows])
 
     def test_settled_callback_turns_obey_window_but_review_and_direct_calls_remain(self):
         for number, state in enumerate(("COMPLETED", "NEEDS_REVIEW", "RUNNING", "COMPLETED")):
@@ -194,8 +208,8 @@ class SessionStorageQueriesTest(unittest.TestCase):
             self.insert("tool_calls", id=identity, turnId=identity, callId=identity, ordinal=0, state=state)
         self.insert("turns", id="direct-parent", sessionId="old", state="COMPLETED", startedAt=4)
         self.insert("tool_calls", id="direct", turnId="direct-parent", callId="direct", ordinal=0, state="COMPLETED")
-        sql = query("ToolCallDao", "recentBySession")
-        args = dict(sessionId="old", fromSequence=3, throughSequence=9223372036854775807, limit=200)
+        sql = query("ToolCallDao", "inMessageWindow")
+        args = dict(sessionId="old", fromSequence=3, throughSequence=9223372036854775807)
         self.assertEqual({"callback1", "callback2", "callback3", "direct"},
                          {row["id"] for row in self.db.execute(sql, args)})
         args.update(throughSequence=3)

@@ -55,6 +55,7 @@ sealed interface ToolDisplayEvent {
     ) : ToolDisplayEvent
 
     data class CallFinished(
+        val turnId: String,
         val callId: String,
     ) : ToolDisplayEvent
 

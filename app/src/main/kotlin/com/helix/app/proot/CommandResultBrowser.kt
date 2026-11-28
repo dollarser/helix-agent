@@ -37,7 +37,7 @@ internal object CommandResultBrowser {
                 .getOrNull()
                 ?.let { it.directoryRef ?: APP_SCOPE_ID }
                 ?: APP_SCOPE_ID
-        val result = storage.toolResults.byToolCall(call.callId)
+        val result = storage.toolResults.byToolCall(call.id)
         val content = runCatching { result?.let { storage.toolResults.readContent(it, 4 * 1024 * 1024) } }
         val browse =
             if (call.name in COMMAND_TOOL_NAMES) {

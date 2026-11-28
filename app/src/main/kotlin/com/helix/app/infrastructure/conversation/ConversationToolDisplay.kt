@@ -68,7 +68,7 @@ internal fun ToolPresentationFact.toConversationDisplay(): ToolDisplayEvent =
         }
 
         is ToolPresentationFact.CallFinished -> {
-            ToolDisplayEvent.CallFinished(callId)
+            ToolDisplayEvent.CallFinished(turnId, callId)
         }
 
         is ToolPresentationFact.TurnFinished -> {

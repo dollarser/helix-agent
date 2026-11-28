@@ -75,6 +75,7 @@ internal sealed interface ToolPresentationFact {
     }
 
     data class CallFinished(
+        val turnId: String,
         override val callId: String,
     ) : ToolPresentationFact
 
