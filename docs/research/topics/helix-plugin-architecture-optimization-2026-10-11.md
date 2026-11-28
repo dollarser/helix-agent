@@ -22,7 +22,7 @@ HXA-272～279 已有界交付，事实入口见 [status](../../development/statu
 | 多来源 tools_search 与 HXA-252 发现提示 | 在已有发现投影上降低选择与上下文成本 |
 | 本地异步 Job 与取消结算 | 外部长任务按真实 provider 接入，不新增平行任务框架 |
 
-依据：[HXA-225](../../completion-records/HXA-225.md)、[HXA-235](../../development/tasks/HXA-235.md)、[HXA-251](../../completion-records/HXA-251.md)、[视觉 ADR](../../adr/agent/011-tool-multimodal-vision-feedback.md)。当前状态以实时任务和 ADR 为准；历史调研快照不恢复已关闭缺口。
+依据：[HXA-225](../../completion-records/HXA-225.md)、[HXA-235](../../completion-records/HXA-235.md)、[HXA-251](../../completion-records/HXA-251.md)、[视觉 ADR](../../adr/agent/011-tool-multimodal-vision-feedback.md)。当前状态以实时任务和 ADR 为准；历史调研快照不恢复已关闭缺口。
 
 ## 2 调研结论的采用与取舍
 
@@ -334,7 +334,7 @@ CUA 的 JS REPL / Code Mode 是另一项设计选择。若 Helix 以后提供脚
 | --- | --- | --- |
 | 原生 Skill 仍要求 published tools，并由 descriptor 反查拼接正文 | [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt) | HXA-272 统一内容贡献；HXA-278 再改变长正文装载策略 |
 | Skill 元数据未类型化调用资格，read 主要核对启停/来源 | [SkillDocument](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillDocument.kt)、[SkillLoader](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt)、[SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) | HXA-273 统一用户/模型资格和真实激活入口 |
-| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt)、[HXA-271](../../development/tasks/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
+| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt)、[HXA-271](../../completion-records/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
 | 包读取已有格式分支、局部诊断、stdio/host app/未知组件提示 | [PluginPackageReader](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginPackage.kt)、[PluginInstallationService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginInstallationService.kt) | HXA-275 完整化组件矩阵与样例；保持现有安装 owner |
 | Browser 仍直接注册12工具；内部已有 tab/owner 生命周期，没有模型标签列表或条件等待工具 | [BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt)、[BrowserController](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) | HXA-276 收敛贡献；HXA-277 明确资源；HXA-279 增加有界交互 |
 | HelixPlugin 未统一资源释放接口，但领域生命周期已有；Mobile Use 仍为原生 ToolBinding | [HelixPlugin](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) | HXA-277 提取实际资源 owner/句柄，复用 Turn/调度/Runtime 各自权威，不新建 server、执行引擎或状态注册表 |
@@ -348,7 +348,7 @@ CUA 的 JS REPL / Code Mode 是另一项设计选择。若 Helix 以后提供脚
 | C：状态和生效 | [HXA-274](../../completion-records/HXA-274.md) | 复用 HXA-271 阶段6/7/9，补恢复投影/页面导航接口；真实后端恢复仍归原验收 |
 | E1：组件矩阵/作者入口 | [HXA-275](../../completion-records/HXA-275.md) | 诊断不支持的 hooks/LSP/Agent 语义，不因识别字段就执行 |
 | B：Browser 贡献归属 | [HXA-276](../../completion-records/HXA-276.md) | 新目标直接采用 native；不做旧会话/批准迁移或 MCP 包装 |
-| E2：共享资源与生命周期 | [HXA-277](../../completion-records/HXA-277.md)；[HXA-235](../../development/tasks/HXA-235.md)保留原安装矩阵 | 原生实例释放与持久安装验收各有归属，不重建 R3 |
+| E2：共享资源与生命周期 | [HXA-277](../../completion-records/HXA-277.md)；[HXA-235](../../completion-records/HXA-235.md)保留原安装矩阵 | 原生实例释放与持久安装验收各有归属，不重建 R3 |
 | A / R2-B：正文装载与效果 | [HXA-278](../../completion-records/HXA-278.md) | 正确性先于收益结论，基线制品用于对照，生产不保留旧策略分支 |
 | D：UI 交互增量 | [HXA-279](../../completion-records/HXA-279.md) | 首版标签发现、有界等待和观察事实；完整定位器/关闭等由剩余旅程再判断 |
 | 5.9 作者样例 / 第 8 节 Chat Reply | HXA-272/273/275/276 配套交付 | 纯 Skill/native/MCP 样例使用生产路径；Chat Reply 独立 WIP 不被覆盖，长期监听和自动发送不进入本轮 |
@@ -404,7 +404,7 @@ HXA-276 开始时结合 HXA-277 列出资源 owner 和 port，贡献接线与资
 | [ToolBindingStore](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) / [McpToolSource](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolSource.kt) | 精确绑定冲突拒绝和 MCP 来源命名空间；不等于语义去重 |
 | [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpDynamicToolBridge.kt) | MCP 执行进入 Dispatcher 后调用；endpoint/schema 变化、取消和期限保留原事实 |
 | [HXA-252](../../completion-records/HXA-252.md) | 通用发现提示已交付；有限模型对照不代表其他任务或模型的普遍收益 |
-| [HXA-235](../../development/tasks/HXA-235.md) / [HXA-251](../../completion-records/HXA-251.md) / [status](../../development/status.md) | 插件生命周期已交付与尚未关闭的验证范围 |
+| [HXA-235](../../completion-records/HXA-235.md) / [HXA-251](../../completion-records/HXA-251.md) / [status](../../development/status.md) | 插件生命周期已交付与尚未关闭的验证范围 |
 | [Harness 方案](../../architecture/harness-refactor-plan.md) / [候选索引](../../development/candidate-decisions.md) | Job、Code Mode、远程与文档等能力的既有承接边界 |
 
 

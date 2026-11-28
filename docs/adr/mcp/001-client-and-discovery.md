@@ -23,7 +23,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 工具检索元数据由已注册 `ToolDescriptor.discovery` 声明：`category` 是可选用途分类，`keywords` 是有界检索短语；未声明分类时才按名称命名空间推导。独立短名由工具本身声明用途，不再由 App 维护另一份名称例外表。发布时冻结关键词集合，检索元数据不进入执行授权契约，也不能扩展能力或可调用范围。搜索索引同时读取输入 schema 的嵌套参数名称与描述；不索引用户参数值、默认值或任意扩展元数据。来源目录修订覆盖名称、版本、描述、schema 与检索提示，而非只看版本号。
 
-全局检索是默认路径。source/category 仅是模型可省略的精确筛选，零命中不会自动放宽或加载其他工具；返回 `status=no_matches` 和明确 `retryHint`，提示去除筛选或简化用途重新搜索。结果依然仅在下一请求暴露完整 schema，隐藏/禁用/未准入工具不出现在结果中。
+全局检索是默认路径。模型可用用途、动作或注册名作 `query`，可选 `source`、`category` 精确筛选和 `limit`（默认 8，最大 16）。外部限定名 `mcp__<server>__<action>` 必须同时匹配已安装端点的别名或 ID 和完整动作。不同完整命名空间的插件共享端点简称时，先按当前会话准入、实时可用性和显式筛选排除不可用项，再按注册名稳定排序并应用 `limit`。所有命中使用同一 `matched/tools` 列表，每项包含执行注册名及来源。`limit=1` 仅限定返回数量，不证明唯一性。下一次模型请求按既有工作集预算暴露 schema；实际调用沿用原绑定、策略与审批。当前会话零命中返回 `no_matches` 和重试提示，保留仍有效的工作集。重试保留用户指定的服务；用途或动作词可以改写，可省略仅用于检索的类别。
 
 近期成员采用64KiB估计schema预算，本次匹配和前置契约不因该软预算丢弃，超出实际上下文或manifest字节容量仍明确失败。MCP按来源组在16KiB估计schema预算内提前提供，超过成本的来源继续可搜索；不再有合计16/17个工具的数量突变。成本使用与请求相同的最终路径说明、展示元数据及规范化schema投影，加现有每工具32-token包络估算，不再按未增强的descriptor计费；MCP组先以含名称的原始字节下界跳过已超预算目录，避免为未选中契约提前触发模型投影验证。不改变模型输入估算总口径。近期预算包含本次匹配成本，超过64KiB的单工具或能力组可能在下一次搜索后需要重新发现；该静态缓存不随256K上下文扩大，不应称作大窗口自适应优化。以上是当前有界启发式，不是模型精确token容量、权限规则或普遍最优值；基于真实任务对照和当前上下文约束继续评估。Byte估计与最终Provider/token口径区别保留，动态缓存不是Room恢复事实。进程重开重新发现；搜索和加载从不授予执行许可。
 
@@ -33,7 +33,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 工具前置组从可信、经校验的贡献元数据取得，默认曝光与按需发现共用同一规则，取代所涉来源名/工具名分支。按当前会话资格过滤后才能加载；缺失、循环或撤销不能被补依赖绕过。保持下一请求 Schema 生效和原绑定校验，元数据不产生执行许可。
 
-[HXA-291](../../development/tasks/HXA-291.md) 补资源列举、模板发现和读取的模型工具入口，优先采用 list_mcp_resources/list_mcp_resource_templates/read_mcp_resource。复用现有 SDK facade、连接/认证和会话生命周期，处理分页、URI/模板参数、大小、类型与来源引用；不是服务端 tools/call 的伪装。
+[HXA-291](../../completion-records/HXA-291.md) 补资源列举、模板发现和读取的模型工具入口，优先采用 list_mcp_resources/list_mcp_resource_templates/read_mcp_resource。复用现有 SDK facade、连接/认证和会话生命周期，处理分页、URI/模板参数、大小、类型与来源引用；不是服务端 tools/call 的伪装。
 
 资源正文与元数据区分，文本和二进制分别进入有界内容/产物路径，保持不可信来源。没有 Resources 能力的服务明确不支持；本增量不启用 Prompts 执行、sampling、elicitation、stdio 或 MCP Apps。Notion/Linear 已结案账号流程不作为新增资源验收前置。
 
@@ -70,6 +70,14 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 - [主题入口](README.md)
 
 ## Decision history
+
+- 2026-11-26：模型可用单个用途查询发现工具，已知名称可直接查找。[Claude Code](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) 支持按需发现，[Codex 固定提交](https://github.com/openai/codex/blob/0c7362d121d1c7f69540262425fd4e2209fd8e8d/codex-rs/core/src/tools/handlers/tool_search.rs) 接受普通查询并限制结果，[Anthropic 托管搜索](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#response-format) 分别返回匹配引用或空列表。Helix 按查询条件给出恢复提示：保留用户指定的服务，防止改投同名动作；模型为检索附加的类别可去掉。具体提示、返回上限及下一请求加载时机由 Helix 定义。
+
+- 2026-11-28（精确来源筛选）：`tools_search.source` 使用目录返回的来源 ID，去除首尾空白后区分大小写。分别注册的 `mcp:Notes` 与 `mcp:notes` 可以有同名动作，选中的来源被禁用时返回空集。自由文本仍可跨来源检索。Gemini CLI 和 Codex 均保留服务器与原工具的映射；大小写匹配是 Helix 目录身份的本地约定。[Gemini CLI v0.10.0](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/tools/mcp-tool.ts#L81-L100) · [Codex rust-v0.46.0](https://github.com/openai/codex/blob/rust-v0.46.0/codex-rs/core/src/mcp_connection_manager.rs#L350-L354)
+
+- 2026-11-25（重名反馈复核）：对照 Claude Code 和 Gemini CLI 的命名空间、Codex 的多项排名和 Anthropic 托管搜索的多引用返回，跨安装实例共享可读别名时沿用普通结果列表。安装阶段继续阻止单份清单的重复端点，可能更新已有插件时允许选择更新目标或单独安装。独立端点有独立注册身份，简称重复无需全局拒装或自动重命名。来源筛选可缩小范围；展示上限不能用来推断用户选定了排第一的实例。竞品参数和安装语义的证据范围见[专题对照](../../research/topics/agent-design-practice-2026-11-25.md#工具搜索忽略用户给出的服务名)。
+
+- 2026-11-25：两个 MCP 服务提供同名动作时，仅取限定名的动作段会让 `limit=1` 选中另一服务。限定搜索按已安装端点的名称与生成 ID 绑定解析服务，再匹配原始动作名。多个端点同名时，显式来源可消歧；名称仍有歧义、来源冲突、未知、禁用或未准入时均返回空结果。普通关键词仍可跨来源搜索，执行沿用原绑定和授权链。
 
 - 2026-11-16：Owner要求对照主流Agent深度优化工具选择/定义，无旧版兼容要求。将分类与检索提示归属到已注册工具契约，补参数描述与嵌套字段检索；默认全局搜索、过滤无命中返回恢复提示，保留精确过滤与下一请求生效、原权限链。此变更改善发现可理解性，不预设真实模型效率收益；任务验收与指定工具覆盖继续分开。
 
@@ -128,3 +136,5 @@ Owner 要求参考近期真实故障和竞品优化，不维护旧实现兼容�
 依据：[MCP Pagination](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination)、[Codex pagination](https://github.com/openai/codex/blob/main/codex-rs/codex-mcp/src/pagination.rs)、[OpenAI Agents SDK 工具错误反馈](https://openai.github.io/openai-agents-python/tools/#handling-errors-in-function-tools)。采纳 opaque/null 边界、显式有界失败与模型可修正反馈，不复制参考代码或移植新的固定限制。
 
 验收以生产 `McpToolRuntime.caller` 加实际 HTTP SDK 夹具覆盖双列表三页、上游空串/空格、空页继续、跨来源/endpoint/类别、元数据变化和防循环；Bridge 回归区分本地未发送、服务明确失败和传输未知。先前真实 Luna 二进制消费通过仅证明其对应候选，不替代本次重构的集成门禁或设备验收；最终候选事实由当前验收记录给出。
+
+- 2026-11-25（安装约束）：完整插件服务命名空间由[安装 ADR](../connectors/003-ownership-and-installation.md)保证唯一。搜索处理合法来源之间的简称和动作重合，不负责让相同完整命名空间并存；服务上线后才公布的重复动作在注册时拒绝。

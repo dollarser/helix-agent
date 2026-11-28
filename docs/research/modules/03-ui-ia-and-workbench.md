@@ -291,7 +291,7 @@ Share/Regenerate 是否进一步 icon 化可以后续按实际密度判断，不
 
 不要为了 Conversation-first 把全部专业页面塞回 Chat。
 
-ToolCall 的下一轮优化归 HXA-229：默认对话流应优先显示模型在发起 ToolCall 时生成的行为 intent，例如“查看隔离运行进度汇总”；Harness 继续提供 running/success/failure/approval/UNKNOWN 等事实，原始命令和结果折叠在详情。当前 `ToolPurpose` 只作为缺失 intent 的 fallback。
+HXA-229 当时为工具活动引入模型说明与宿主状态的独立展示。现行设计只在 Linux 命令启动时接受可选说明，其他操作按可核实的动作和目标显示。参见[命令说明与调用标题](../../adr/agent/001-turn-coordination.md#decision-history--2026-11-28命令说明与调用标题)。
 
 ## 15. 竞品启示
 

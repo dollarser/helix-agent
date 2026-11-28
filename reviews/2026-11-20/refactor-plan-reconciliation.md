@@ -7,7 +7,7 @@
 ## 阅读结论
 
 1. 早期“让 Core 拥有一次 Turn、让 UI 不再驱动执行、让扩展复用同一授权管线”的方向正确，而且现在已有生产路径。直接从老计划开工会做出第二个 Engine、第二套工具注册或一层空门面。
-2. 目前路线图单列的架构项是 **HXA-288**，但其中有三种不同状态：已经交付、仍可局部改进、以及尚无实际消费者的增强。不能把整卡算作未做，也不能以若干子项通过宣布整卡完成。
+2. 路线图单列的架构项 **HXA-288** 已交付原位执行、Job 观察和产物登记。执行角色识别、视觉披露和请求路径投影按实际消费者需要评估。
 3. 仍有具体的接线复杂性值得关注。例如审批卡接收端在容器启动时后置安装。这是一个能指到生产调用顺序的问题，不是引入 DI 框架、重写全部审批或按行数拆容器的理由。
 
 ## 范围和证据等级
@@ -29,9 +29,9 @@
 | 220/221/223 → R2-A（234）→ 287-A/B/C，收敛 Turn 生命周期 | [Core TurnEngine](../../core/agent/src/main/kotlin/com/helix/core/agent/runtime/TurnEngine.kt) 接纳 Turn，[Room 适配器](../../app/src/main/kotlin/com/helix/app/infrastructure/agent/RoomTurnLifecycleStore.kt)提交持久事实，[会话装配根](../../app/src/main/kotlin/com/helix/app/composition/ConversationComposition.kt)接入生产。 | **已实施**。恢复、取消与 UNKNOWN 的组合覆盖仍有边界。恢复界面不能重放工具。 |
 | R1（231），原子绑定及准入 | [ToolBindingStore](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) 发布描述、执行器与绑定身份，Dispatcher 在执行准入时复核。 | **已实施**。11 月 20 日工作树又优化了按插件归属读取快照的成本。展示快照不能替执行授权。 |
 | R3/R5（235），插件归属、选择与呈现 | [PluginRegistry](../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)区分安装、当前会话选择、发布和就绪。 | **已实施主要生命周期**。共享资源的释放及撤权竞态仍按对应组合验证。 |
-| J1/J2（236/248/249），观察和转后台 | 观察、停止等待和收取均关联原 Job。等待者、执行器与持久收据各有独立生命周期。 | **已实施**。释放前台等待不释放仍在运行的物理容量；进程退出、输出结束、结果提交分别取证。[现行执行边界](../../docs/development/tasks/HXA-288.md) |
+| J1/J2（236/248/249），观察和转后台 | 观察、停止等待和收取均关联原 Job。等待者、执行器与持久收据各有独立生命周期。 | **已实施**。释放前台等待不释放仍在运行的物理容量；进程退出、输出结束、结果提交分别取证。[现行执行边界](../../docs/completion-records/HXA-288.md) |
 | R2-A、286、293-A、294-A/B/C，工具指导、Skill 与上下文 | [请求组装](../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)读取可用事实，[ContextCompiler](../../core/agent/src/main/kotlin/com/helix/core/agent/ContextCompiler.kt)生成模型请求内容。 | **主路径已实施**。目录发现与 Skill 激活有独立语义。293-B 的 Memory 对照经更正后两组各 3/4，样本不支持更换默认策略。 |
-| 289–292，文件搜索、网页正文、MCP Resources、Browser 表单 | 各能力已有生产入口，沿既有工具准入和结果回填运行。 | 属于**功能交付与质量验证**。例如二进制引用进入下一次请求已有验证，模型能否正确理解仍需单独判定。[能力与证据索引](../../docs/development/roadmap.md) |
+| 289–292，文件搜索、网页正文、MCP Resources、Browser 表单 | 各能力已有生产入口，沿既有工具准入和结果回填运行。 | 属于**功能交付与质量验证**。[HXA-291](../../docs/completion-records/HXA-291.md) 后续分别用单张 PNG 和 JPEG 盲测，模型均答对随机短码。其他类型及跨模型可靠性仍待验证。[能力与证据索引](../../docs/development/roadmap.md) |
 
 旧计划沿革也影响判读。`87f08c17d` 清理产品完成与后台终端计划，把工作区体验合入产品文档；`025af1ad8` 删除的 `next-work-plan.md` 同时含已交付与待办。`7480141ba` 将能力、插件与剩余工作三份方案改名整合；`47d74c276`、`bbfbe7a5a` 留下 10 月演进与发行顺序复核。旧文件消失只说明入口变化。9 月 R0 是基线、R4/R5 涉及跨域清理和体验，单项接线只证明对应切片。
 
@@ -46,13 +46,13 @@
 | E 编译边界 | `:feature:conversation`、`:ui:shared`、`:infrastructure:storage` 已成实际 Gradle 模块。 | 维护禁依赖方向。Room 的包名、schema 与运行身份可保持稳定。[模块声明](../../settings.gradle.kts) |
 | F 综合验收 | 已有多项代表用例和有界 Debug/API36 记录。本次未找到覆盖蓝图全部代表路径、禁止依赖及资源收益的同一候选总验收。 | 将尚需证明的命题与候选、检查、结果逐一对应。引用旧记录时保留候选和范围，资源收益需同工作负载前后测量。[有界收尾](../../docs/evidence/development/architecture-closeout.md) · [总体蓝图](../../docs/architecture/harness-refactor-plan.md) |
 
-两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/development/tasks/HXA-291.md) 已更新这一判断。模块迁移也已有实证：历史迁移候选记录 JVM 7,440 项通过、10 项跳过，API36 共 151 次方法执行通过；随后 SAF 修复候选的 storage 33 项另计。相关数字取自[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)，本次未重新运行这些制品。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
+两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/completion-records/HXA-291.md) 已更新这一判断。模块迁移也已有实证：历史迁移候选记录 JVM 7,440 项通过、10 项跳过，API36 共 151 次方法执行通过；随后 SAF 修复候选的 storage 33 项另计。相关数字取自[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)，本次未重新运行这些制品。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
 
 ## 剩余项与处理顺序
 
-1. **HXA-288 按三个问题单独裁决。** 原 Job 身份、物理容量、观察/取消、类型化结果、日志/ACK、默认原位运行均已交付。① 当代表性扩展需要可信执行角色或重复解析原调用造成实际成本时，收窄 LaunchWait/观察接口，验证 no-start、旧 generation、取消、UNKNOWN；② 截图用途与请求路径投影只有在保持原身份、披露与授权后才值得统一；③ 显式 snapshot 的跨来源层级 manifest 确实未交付，等出现依赖相对路径而失败的具体工程，再定义重名、撤权和部分发布行为。[原任务逐项裁决](../../docs/development/tasks/HXA-288.md)
+1. **HXA-288 的条件性候选。** 原 Job 身份、物理容量、观察/取消、类型化结果、日志/ACK、默认原位运行均已交付。① 当代表性扩展需要可信执行角色或重复解析原调用造成实际成本时，收窄 LaunchWait/观察接口，验证 no-start、旧 generation、取消、UNKNOWN；② 截图用途与请求路径投影只有在保持原身份、披露与授权后才值得统一；11 月 20 日提出的跨来源层级 manifest 已于 11 月 27 日随快照执行模式撤销。[原任务逐项裁决](../../docs/completion-records/HXA-288.md)
 2. **审批接线和 Connector 轮询列为观察项。** 审批接收端有启动顺序依赖，详见下表。Connector 已把单次协议请求交给 [OAuth 协调器](../../app/src/main/kotlin/com/helix/app/mcp/oauth/McpOAuthCoordinator.kt)，设备码轮询循环仍由 [Compose 页面](../../app/src/main/kotlin/com/helix/app/connector/ConnectorSection.kt)的 `rememberCoroutineScope` 启动。只有产品要求离页继续、出现重复轮询，或轮询策略需要独立测试时，才下沉循环；保留超时、取消与尝试身份。本次未发现要求离页继续的契约。
-3. **按原任务补证。** 232/234–240/248 侧重恢复、交互或运行组合，271/283/289/295/309/310 各留有明确范围；290–292 的开放项包括付费服务、模型实际理解和动态页面。120–123 属发行链，125/126/190/307 依赖对应服务、账号、签名或质量条件。按卡中仍开放的子项推进，11 月 18 日已由所有者结束的设备/OEM/长稳范围保留其当时状态。[路线图](../../docs/development/roadmap.md)
+3. **按原任务补证。** 11 月 20 日审查所列的恢复、表单、搜索、跨会话和提醒等多项有界验收已归入[完成记录](../../docs/completion-records/index.md)。HXA-237 仍有订阅账号条件，290/291 和 310 的服务、模型与声学边界分别见原卡；发行及其他外部条件以路线图为准。[路线图](../../docs/development/roadmap.md)
 
 ## 容易误标的架构建议：原问题和原处方分开判断
 
@@ -71,8 +71,8 @@
 
 | 早期资料的读法 | 后续证据及其适用范围 |
 | --- | --- |
-| SAF 自主定位仍被登录阻断、表单动作仍待开发 | Luna 已有一次自主定位成功及独立搜索样本；表单替换/追加、选择、按键、提交、上传已有实现，动态索引偏移已有 API36 定向回归。更多网站及模型选动作的可靠性仍开放。[289](../../docs/development/tasks/HXA-289.md) · [292](../../docs/development/tasks/HXA-292.md) |
-| 真 Room 只编译过、真实 Binder 阻塞尚未测 | 扩展后的 Room 测试类在 API34 实跑 10 项；独立 Binder 进程阻塞期间的取消、超时、撤权及物理占槽已有验收。低内存和其他组合各自保留。[234](../../docs/development/tasks/HXA-234.md) · [236](../../docs/development/tasks/HXA-236.md) |
+| SAF 自主定位仍被登录阻断、表单动作仍待开发 | Luna 已有一次自主定位成功及独立搜索样本；表单替换/追加、选择、按键、提交、上传已有实现，动态索引偏移已有 API36 定向回归。11 月 25 日，Luna 在公网表单和受控动态表单各完成一次自主提交；其他网站的成功率不在这两次采样范围内。[289](../../docs/completion-records/HXA-289.md) · [292](../../docs/completion-records/HXA-292.md) |
+| 真 Room 只编译过、真实 Binder 阻塞尚未测 | 扩展后的 Room 测试类在 API34 实跑 10 项；独立 Binder 进程阻塞期间的取消、超时、撤权及物理占槽已有验收。低内存和其他组合各自保留。[234](../../docs/completion-records/HXA-234.md) · [236](../../docs/completion-records/HXA-236.md) |
 | 所有插件研究方向都要先扩底座 | Shizuku 基础操作、PDF/DOCX 阅读、Chat Reply 的纯 Skill 插件、绑定现有会话的定时 PLAN 已有生产入口。Tasker/Auto.js 兼容、无线 ADB 配对、生产子 Agent、入站 MCP/A2A、常驻 stdio、可执行 hooks 等各需产品消费者及独立契约。可识别包组件只证明解析成功。[候选裁决](../../docs/development/candidate-decisions.md) · [产品需求](../../docs/product/requirements.md) |
 | 统一回滚、记忆、预览、语音和同步都可列作底座迁移 | Project Memory 已有可信会话作用域；知识库混合检索、离线块预览、连续分段转写和 SAF 双向同步各有基础。跨用户并行修改的 Agent checkpoint、全双工语音和模型检索质量需单独定义行为或测量。备份和同步不承诺撤销外部副作用。[候选边界](../../docs/development/candidate-decisions.md) |
 

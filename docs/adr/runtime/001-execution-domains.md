@@ -25,7 +25,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ### 执行、观察与产物接缝（HXA-288）
 
-按[统一执行任务](../../development/tasks/HXA-288.md)收敛直接调用、观察、启动后观察；共同契约不将文件操作变成 Job，也不将所有工具拉进一个 Runtime。Runtime 负责原执行和物理退出，应用负责调用结算、授权和产物引用。
+按[统一执行任务](../../completion-records/HXA-288.md)收敛直接调用、观察、启动后观察；共同契约不将文件操作变成 Job，也不将所有工具拉进一个 Runtime。Runtime 负责原执行和物理退出，应用负责调用结算、授权和产物引用。
 
 身份/归属及完成语义沿 [HXA-286](../../completion-records/HXA-286.md#共同契约与退出条件)与现行 ADR/实现；2026-10-24 后续计划以已有执行/Engine/Room 为基线，288 仅按真实缺口局部收敛，与 287 实际命令改动联验，不重建执行核心。调用返回、实际退出、输出收尽、结果落盘分别有证明；Runtime 负责执行/输出通道事实，应用原子命令负责持久结果。MCP/HTTP 和原生回调保留实际语义，不伪造 POSIX 退出码，不要求每个工具创建 Job。
 
@@ -45,7 +45,7 @@ HXA-286 定义、288 实现的公共接缝分别表达 turnId/toolCallId、jobId
 
 ### 目录与环境适配（2026-10-17 目标契约）
 
-Runtime 环境、RootFS、Workspace 工作副本和产物分别归属；适配报告实际 environment/generation、cwd、live/snapshot 模式及输入映射。PRoot 快照是文件准备方式，不提供额外 UID/凭据隔离，不能称为恶意代码沙箱。2026-10-21 Owner 授权的 Job 原位切片按 [终端与 Job 决策](002-terminal-and-jobs.md) 接线：支持的真实目录默认原位，显式快照与 SAF 边界保留；不把本轮主机结果外推为 286/288 全部资源及设备验收通过。
+PRoot Job 在获准的真实工作目录原位执行，结果记录实际环境、cwd 和文件登记事实。Android 目录访问取决于实际挂载能力与授权；执行域及共享 UID 的边界见[终端与 Job 决策](002-terminal-and-jobs.md)。
 
 未来新增远端后端须先有具体执行旅程，再验证 endpoint 认证、环境身份核验、传输授权、租期、去重回执和原实例对账；断连不证明未执行，不自动换实例重跑。保持一个 Turn 持久 owner，不预建远程服务/节点注册平台。共享契约见 [Harness 第 23.3.1 节](../../architecture/harness-refactor-plan.md#2331-目录资源与执行环境)，不能用远程产品 VM 恢复能力推断本机 shell 内存可恢复。
 
@@ -102,3 +102,7 @@ Runtime 环境、RootFS、Workspace 工作副本和产物分别归属；适配�
 ## Decision history — 2026-10-26：安装事实与展示资源分离
 
 PRoot 适配返回安装状态事实和显式维护入口的打开结果；Android 字符串资源及本地化错误属于 UI，共用映射供设置与能力页消费。安装准备状态不授予执行资格，也不证明运行进程已连接。被动查询仍不绑定、安装或执行，维护仍由用户显式操作；Standard 不因共享展示契约取得 PRoot 能力。删除只传递资源 ID／已翻译文本的旧接口，实施与验证见[有界收尾](../../evidence/development/architecture-closeout.md)。
+
+## Decision history — 2026-11-27：移除 Linux Job 快照模式
+
+Owner 要求同步和后台 Linux Job 只在获准工作区原位执行。保留原件可另存结果，附件导入单独调研。[Claude Code 工作区写入](https://code.claude.com/docs/en/sandboxing) · [Codex CLI 工作目录](https://learn.chatgpt.com/docs/developer-commands?surface=cli)

@@ -13,13 +13,13 @@
 ## 本轮实现
 
 - `glob` 路径模式、`grep` 字面量正文搜索复用受控 Workspace 存储；删除旧 FilesSearchTool / files.search 注册和模型工作流引用，没有旧执行别名。文件管理器的有效名称筛选保留。
-- 参数绑定、模型目录投影、授权效果分类和工具目录同时更新。命中保留完整资源路径；grep 的 SHA-256 来自同一完整有界读取流。结果必须区分完整、截断、未读、编码／体积跳过；旧行号不是写入凭证。
+- 参数绑定、模型目录投影、授权效果分类和工具目录同时更新。此轮命中逐项返回完整资源路径。2026-11-27 起按 [Workspace ADR](../../adr/workspace/001-session-paths.md) 返回固定搜索根和相对命中；grep 的 SHA-256 来自同一完整有界读取流。结果必须区分完整、截断、未读、编码／体积跳过；旧行号不是写入凭证。
 - 不使用 Shell、不增加服务、依赖、索引或业务恢复状态机。glob 的 DP 匹配不执行用户正则；grep 明确只有 literal 模式，正则不是隐式降级。扫描、逐文件和总字节有上限，取消／deadline 不伪装完成，分页为重扫描而非快照。
 - 原知识模型用例新增显式本地一次性登录、至多两次生成、实际 wire 引用正文核对、历史快照与源资料生命周期、回答保存笔记的原文和引用核对；只使用独立测试包与合成内容，不记录请求头或凭据。编译不等于该用例通过。
 
 ## 与其他批次的关系
 
-10 月 26 日验收覆盖下文的知识引用与原生搜索。完整 Turn 宿主由 [HXA-287](../../completion-records/HXA-287.md) 交付。跨会话查询与投递在[11 月 12 日的独立批次](session-management-cross-session-2026-11-12.md)验收，网页与 MCP 能力的结果分别归 [HXA-290](../../development/tasks/HXA-290.md) 和 [HXA-291](../../development/tasks/HXA-291.md)。
+10 月 26 日验收覆盖下文的知识引用与原生搜索。完整 Turn 宿主由 [HXA-287](../../completion-records/HXA-287.md) 交付。跨会话查询与投递在[11 月 12 日的独立批次](session-management-cross-session-2026-11-12.md)验收，网页与 MCP 能力的结果分别归 [HXA-290](../../completion-records/HXA-290.md) 和 [HXA-291](../../completion-records/HXA-291.md)。
 
 ## 验证记录
 

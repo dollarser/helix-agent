@@ -55,7 +55,7 @@ Helix 已覆盖文件、网页交互、手机操作、文档读取、代码执�
 | 浏览器 | 注册导航、标签页、snapshot／find、点击、输入、滚动、等待、截图、下载等工具 | 后续补键盘提交、选择控件与授权文件上传；明确输入是替换、追加还是提交 |
 | Mobile Use | 已有语义节点与设备／像素动作，覆盖 snapshot、find、点击、输入、滚动、启动、截图及手势；默认及单独截图发现配套已在后续收尾修复 | 286 迁移并保留配套回归；292 再验证参数、单位与观察来源改进，不重复规划已修缺口 |
 | Documents | `documents_inspect/read/view` 读取 PDF／DOCX，使用快照、来源身份及页／块引用 | 先补长文定位与表格阅读体验，再按任务增加生成／编辑、XLSX、OCR；目前不能声称支持文档编辑 |
-| 代码与长任务 | Developer 有 `code_linux_run` 及后台 Job；QuickJS 是另一条隔离执行路径 | 已有终端 UI／PTY 不等于模型拥有通用持久交互终端工具；先统一可发现的 Job 控制和结果收取 |
+| 代码与长任务 | Developer 有 `bash` 及后台 Job；QuickJS 是另一条隔离执行路径 | 已有终端 UI／PTY 不等于模型拥有通用持久交互终端工具；先统一可发现的 Job 控制和结果收取 |
 | 计划与协作 | 已有 plan、todo、Goal、`ask_user`、Memory | 评估 Goal 状态报告重叠，避免多个入口含义近似；不以此重建执行引擎 |
 | Skills | 有安装、激活、正文和资源读取，已有多个内置工作流；`helix-docs` 已有随包帮助预览 | 工作流优先用 Skill 复用现有工具；有指导文本不等于具备其所需搜索或执行能力 |
 | 插件与 MCP | 有可移植包导入、市场、配置诊断、会话选择和远程 MCP；SDK 会读取部分 Resources／Prompts 元数据 | 导入成功不能表示 hooks／LSP／agents／stdio 全部可运行；优先补资源内容读取、模板与分页，Prompts 按场景推进 |
@@ -92,7 +92,7 @@ Helix 已覆盖文件、网页交互、手机操作、文档读取、代码执�
 | 路径匹配 | `glob/Glob`；模式作用于文件名／路径 | 首选模型名 `glob`，提供 `pattern` 和搜索根，整合旧名称子串入口；不要称为全文搜索 |
 | 文件内容搜索 | `grep/Grep/grep_search`；大小写、正则和输出模式存在差异 | 首选 `grep`，明确字面量／正则、范围、上下文行及匹配上限；内部仍可属于 files 能力 |
 | 网页搜索／读取 | DSH `web_search/web_fetch`，Claude Code `WebSearch/WebFetch`，Gemini 使用搜索与 fetch 分离入口 | 候选改为 `web_search/web_fetch`，优先于初稿的 `web.search/web.read`；原 `http_fetch` 保留原始 HTTP 职责。fetch 是否包含正文提取须写清，不默认承诺额外模型总结 |
-| 命令与交互进程 | `Bash/bash`、`run_shell_command`、Codex 的执行／stdin 分离入口，语义并不等价 | 一次命令与持久进程输入分开。只有确实使用 Bash 才叫 `bash`；现有 argv／`/bin/sh` 入口不能只改名冒充 Bash |
+| 命令与交互进程 | `Bash/bash`、`run_shell_command`、Codex 的执行／stdin 分离入口，语义并不等价 | 一次命令与持久进程输入分开。Helix 的 `bash` 是既有短名；模型传一个 `script`，实际解释器为 `/bin/sh`，可用语法以该解释器为准。见 [Runtime ADR](../../adr/runtime/002-terminal-and-jobs.md) |
 | 提问／计划 | `ask_user/ask_question/AskUserQuestion` 及不同计划工具 | 现有 `ask_user` 保留；优先统一问题、选项和回答语义，Goal 修订不伪装成普通 Todo |
 | 浏览器 | Playwright 的 `browser_snapshot/browser_type/browser_press_key` 等 | `browser.*` 领域可保留，动作词与桌面相近；统一快照引用、输入、提交、等待的契约，点号／下划线不作为单独收益项目 |
 | 手机 | AutoGLM 的 Tap／Type／Swipe，AndroidWorld 的 click／input_text／scroll 等 | `ui.*` 继续标明设备目标，采用熟悉的 click／type／scroll／swipe 语义；`set_text` 明确替换，不能与追加输入悄悄混用 |
@@ -101,6 +101,27 @@ Helix 已覆盖文件、网页交互、手机操作、文档读取、代码执�
 名称依据来自 第 2 节 的一手资料；表内 Helix 选择是综合建议，不声称各产品完全一致。**统一的是任务语义与可预期行为，其次才是拼写。**
 
 同一请求不同时曝光 `read/Read/read_file` 或 `glob/files.glob` 等多份等价别名。外来 Skill 中的名称可用于发现；返回当前实际可用的规范名称和 Schema。外部 MCP 原始名称由来源映射避免冲突，不将两个服务的同名工具合并。配置、审计和恢复引用稳定绑定，不依赖模型猜到正确来源。
+
+#### 文件工具逐项复核（2026-11-27）
+
+[OpenCode v1.19.6 的 read](https://github.com/anomalyco/opencode/blob/v1.19.6/packages/core/src/tool/read.ts) 接受文件或目录路径：文件分行读取；目录返回排序后的直接子项，并以 `offset` 续读。[v1.2.0 注册表](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/registry.ts) 将 `read` 与 `glob`、`grep` 分开。Helix 采用同一入口，不照搬一基行号：既有文件按字节读取，目录按条目读取。查一个目录用 `read`，匹配后代路径用 `glob`，搜正文用 `grep`。`edit` 与 `write` 仍分别用于精确替换与整文件写入。
+
+其余八项只比较**模型实际能发出的调用**。下表中的 [Filesystem MCP](https://github.com/modelcontextprotocol/servers/blob/c799c8552b0f27b7a33a7b9233773da144dddcf5/src/filesystem/README.md#tools) 是用户连接的参考服务端，不是客户端出厂工具；[DSH 工具目录](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/docs/tool-catalog.md) 也区分插件提供什么和实际是否挂载。Helix 的“默认候选”指请求组装的起始集合，不保证当前模型收到、能够执行或已获授权。
+
+Android 代理 Operit（固定提交 `7a39941b`）把 `delete_file`、`make_directory` 放在[基础文件提示](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/config/SystemToolPrompts.kt#L170-L190)，其余五项列在[扩展文件工具提示](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/config/SystemToolPromptsInternal.kt#L742-L794)，各有结构化参数，并非 shell 示例。[注册表](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/tools/ToolRegistration.kt#L1881-L2193) 将具名调用派发给文件执行器。[常规提示组装](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/config/SystemToolPrompts.kt#L497-L565) 从基础集合起步，全目录另加内部类别；实际提示还经过[可见性和 hook](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/config/SystemToolPrompts.kt#L843-L885)。因此能证明专用接口，不能证明扩展五项默认进入每次模型请求。
+
+| Helix 工具 | 同层观察与证据边界 | Helix 曝光与保留原因 |
+| --- | --- | --- |
+| `files_stat` | Operit `file_info(path)` 与 Filesystem MCP `get_file_info` 可取类型、尺寸及时间；不是通用代理默认提供摘要的证据。 | 按需。只问属性时不必读取正文。 |
+| `files_mkdir` | [VS Code Copilot 的 CreateDirectoryTool](https://github.com/microsoft/vscode/blob/e8b6d8b546735371b1d04237b0a7c40558ad82a6/extensions/copilot/src/extension/tools/node/createDirectoryTool.tsx) 接收目录路径，无效路径失败；Operit 有 `make_directory`，Filesystem MCP 有 `create_directory`。 | 默认候选。可在获准位置直接建目录，不要求设备有 shell。 |
+| `files_copy` | Operit `copy_file` 区分来源、目标及其执行环境；Filesystem MCP `copy_file` 有独立源、目标，目标已存在则拒绝。DSH 的 `office_convert` 建议用 shell 复制产物，这不是独立复制工具的证据。 | 按需。附件原件可复制到项目；来源可读、目标可写和覆盖条件单独校验。 |
+| `files_move` | Operit 与 Filesystem MCP 的 `move_file` 都支持改名和移动；DSH `apply_patch` 的 `Move to` 限于文本补丁，不等同任意存储来源的移动。 | 按需。向用户交代源和目标，不能把移动当成无副作用的观察。 |
+| `files_delete` | Operit 有独立 `delete_file`；DSH 的 `Delete File` 是补丁动作。二者均不能证明与 Helix 的回收站语义相同。 | 按需。保留 Helix 已有可恢复删除，不把补丁或 shell 删除当成等价恢复路径。 |
+| `files_archive` | Operit `zip_files(source,destination)` 有[专用 ZIP 执行器](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/tools/defaultTool/standard/StandardFileSystemTools.kt#L3496-L3557)，源不存在返回失败。未在所查桌面代理的默认文件工具中核实同等专用入口。 | 按需保留已有目录打包能力；不据此新增常驻工具或允许隐式覆盖。 |
+| `files_extract` | Operit `unzip_files(source,destination)` 调用[独立解包执行器](https://github.com/AAswordman/Operit/blob/7a39941bad80209973c535046a18195c5da9e647/app/src/main/java/com/ai/assistance/operit/core/tools/defaultTool/standard/StandardFileSystemTools.kt#L3666-L3711)，源缺失或不是文件会失败。未核实这是桌面代理默认工具，也不据此推断与 Helix 的解包限额相同。 | 按需保留已有解包能力，继续限制目标路径、条目数和解压大小。 |
+| `view_image` | [Codex 的 view_image 声明](https://github.com/openai/codex/blob/bee5dc55ac118d9136171fed55ffd89af26f8d21/codex-rs/core/src/tools/handlers/view_image_spec.rs) 接受图像路径；DSH `read_image` 需附件能力，执行还需图像路由。 | 默认候选。只有实际披露像素才算模型可看；路径、文件元数据和成功打开文件都不是看过图的证据。 |
+
+以上没有把 MCP、shell、补丁或某个已注册的 schema 当成八项均应默认曝光的依据；未查到专用接口仅限所核对的版本与目录。实际选择见 [ADR-TOOLS-001](../../adr/tools/001-descriptor-contract.md)。
 
 ### 4.3 参数、单位与结果也要统一
 
@@ -251,11 +272,11 @@ MCP 下一项实用补充是**资源消费闭环**：列举／分页、模板发
 | --- | --- |
 | 模型侧语义、名称/参数/描述，来源与前置依赖 | [HXA-286](../../completion-records/HXA-286.md)：整体契约先行，先修 Mobile Use 默认与单独发现配套 |
 | 应用入口、完整 Turn 和可测试宿主 | [HXA-287](../../completion-records/HXA-287.md)：原 B+E 合并，不等第二个产品消费者；没有新增远程平台 |
-| 现有 Job 操作、真实回执与产物 | [HXA-288](../../development/tasks/HXA-288.md)：原 C+D 产物部分合并；现有 Job 统一前置，模型持久终端仍为候选 |
-| 文件路径与正文搜索 | [HXA-289](../../development/tasks/HXA-289.md)：glob/grep，Standard 不依赖 Shell |
-| 网页搜索与正文 | [HXA-290](../../development/tasks/HXA-290.md)：web_search/web_fetch，搜索 provider/配置须先选定 |
-| MCP Resources 消费 | [HXA-291](../../development/tasks/HXA-291.md)：列举/模板/分页/读取/引用；不重开已结案 OAuth |
-| Browser 表单与 Mobile Use 参数 | [HXA-292](../../development/tasks/HXA-292.md)：分两条完整功能切片，保留观察/坐标/权限边界 |
+| 现有 Job 操作、真实回执与产物 | [HXA-288](../../completion-records/HXA-288.md)：原 C+D 产物部分合并；现有 Job 统一前置，模型持久终端仍为候选 |
+| 文件路径与正文搜索 | [HXA-289](../../completion-records/HXA-289.md)：glob/grep，Standard 不依赖 Shell |
+| 网页搜索与正文 | [HXA-290](../../completion-records/HXA-290.md)：web_search/web_fetch，搜索 provider/配置须先选定 |
+| MCP Resources 消费 | [HXA-291](../../completion-records/HXA-291.md)：列举/模板/分页/读取/引用；不重开已结案 OAuth |
+| Browser 表单与 Mobile Use 参数 | [HXA-292](../../completion-records/HXA-292.md)：分两条完整功能切片，保留观察/坐标/权限边界 |
 | 来源快照、Memory 与发现/上下文成本质量 | [HXA-293](../../completion-records/HXA-293.md)：契约前置、策略有界对照后置，无收益不改默认 |
 | 完整路径、旧代码/测试退役与恢复验收 | [HXA-294](../../completion-records/HXA-294.md)：只结算冻结范围，长稳与专项仍按当次授权 |
 
@@ -360,7 +381,7 @@ Owner 追加要求：充分参考支持云端/远端执行的 Agent，给出当�
 | Linux Job | 输入经有界复制/归档进入 Job 独立 workspace，再挂载 `/workspace` | 是 snapshot，非聊天目录 live mount。输入被压平成 basename，第二项起每项都追加序号，即使不重名；cwd 只接受单层目录名。输出收取/产物发布不等于回写源文件 |
 | Room 与模型历史 | WorkspaceEntity 保存资源身份，SessionWorkspaceEntity 保存绑定及 revision，ModelCallWorkspaceEntity 保存原请求目录快照 | 这组职责有价值，应扩展原契约而非废弃重写；显示名/相对路径不能代替持久身份 |
 
-核对入口：[文件参数](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/chat/FileToolArguments.kt)、[Workspace 持久身份](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/entity/WorkspaceEntity.kt)、[会话目录服务](../../../app/src/main/kotlin/com/helix/app/chat/SessionWorkspaceService.kt)、[输入快照](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxInputSnapshot.kt)、[Job 参数](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxRunTool.kt)、[Job 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt)、[PTY 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotTerminalLaunch.kt)、[抽屉终端装配](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt)、[文件来源展示](../../../app/src/main/kotlin/com/helix/app/files/WorkspaceFileSources.kt)。RootFS 提供程序运行环境，工作目录提供任务文件，产物库保存已发布结果；三个位置不能互相替代。
+核对入口：[文件参数](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/chat/FileToolArguments.kt)、[Workspace 持久身份](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/entity/WorkspaceEntity.kt)、[会话目录服务](../../../app/src/main/kotlin/com/helix/app/chat/SessionWorkspaceService.kt)、[当时的输入快照](https://github.com/dollarser/helix-agent/blob/8efceb7f6f8756fc154fc7cdfc426f0e8f1a32b2/app/src/developer/kotlin/com/helix/app/proot/LinuxInputSnapshot.kt)、[Job 参数](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxRunTool.kt)、[Job 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt)、[PTY 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotTerminalLaunch.kt)、[抽屉终端装配](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt)、[文件来源展示](../../../app/src/main/kotlin/com/helix/app/files/WorkspaceFileSources.kt)。RootFS 提供程序运行环境，工作目录提供任务文件，产物库保存已发布结果；三个位置不能互相替代。
 
 ### 11.3 设计结论与分工
 
@@ -412,7 +433,7 @@ Owner 要求结合现状优化原重构计划与任务。本节为一手资料�
 
 本地裁决依据：PluginExecutionContext 仍有 helix-docs 特判/拼串，ChatRequestAssembler 合并 readiness；AppRuntime/Engine 已有单 owner，而 ChatService/批次投影仍有收窄空间。PRoot 设置调用 app 级被动状态/显式维修入口，属于展示耦合，不是绕权 executor；Android string resource ID 与安全访问 resource ID 完全不同，不以“统一资源标识”混合它们。
 
-旧默认快照前提已被后续原位交付替代；Job 观察 executor 识别、截图披露条件和 FileHistoryPaths 展示分支仍有真实职责，尚无证据支持全域删除。知识库的原件/核对笔记与 Memory 的作用域/记忆资格也不因 Markdown 共性合并。未覆盖设备、服务端质量、模型漏读与结构缺口分别归因，不能靠重构计划将任何一类伪报修复。
+旧默认快照前提已被后续原位交付替代；当次复核保留了 Job 观察 executor 识别、截图披露条件和 FileHistoryPaths 展示分支。文件历史已按 [2026-11-27 Workspace 决策](../../adr/workspace/001-session-paths.md)重构。知识库的原件/核对笔记与 Memory 的作用域/记忆资格也不因 Markdown 共性合并。未覆盖设备、服务端质量、模型漏读与结构缺口分别归因，不能靠重构计划将任何一类伪报修复。
 
 > 2026-10-24 目录迁移说明：已删除旧类的链接指向公开 v0.0.7 发布基线，供追溯该旧路径；不证明当年未提交快照逐字可重建。当前替换入口和验收以 [HXA-287](../../completion-records/HXA-287.md) 为准，旧结构不再是现行规范。
 

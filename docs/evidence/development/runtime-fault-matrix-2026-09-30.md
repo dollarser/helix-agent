@@ -10,7 +10,7 @@
 
 本轮设备与真实账号执行状态：**not requested**。没有启动模拟器、使用真机、执行设备 instrumentation 或调用真实模型账户。本文件中的主机可控故障测试、AndroidTest 编译与真实进程故障验收是不同证据，不互相替代。
 
-相关入口：[审查报告](../../../reviews/2026-09-30/2026-09-30-full-audit.md)、[HXA-232](../../development/tasks/HXA-232.md)、[执行域](../../adr/runtime/001-execution-domains.md)、[终端/Job](../../adr/runtime/002-terminal-and-jobs.md)、[QuickJS](../../adr/runtime/003-quickjs.md)、[设备内模型](../../adr/provider/001-models-and-connection.md)。
+相关入口：[审查报告](../../../reviews/2026-09-30/2026-09-30-full-audit.md)、[HXA-232](../../completion-records/HXA-232.md)、[执行域](../../adr/runtime/001-execution-domains.md)、[终端/Job](../../adr/runtime/002-terminal-and-jobs.md)、[QuickJS](../../adr/runtime/003-quickjs.md)、[设备内模型](../../adr/provider/001-models-and-connection.md)。
 
 ## 结算准则
 

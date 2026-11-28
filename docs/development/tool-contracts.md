@@ -8,15 +8,15 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 
 | 能力 | 当前公开名称 | 本轮处理 |
 | --- | --- | --- |
-| Goal 生命周期 | `goal_create`、`goal_get`、`goal_update`、`goal_report` | 创建、查询、更新统一；保留原持久身份、修订、结算与用户请求要求 |
+| Goal 生命周期 | `goal_create`、`goal_get`、`goal_update`、`goal_report` | `goal_update` 提交目标 ID、读取时的修订和 `action`。例如只改轮数时使用 `edit` 和顶层 `max_goal_rounds`。宿主校验当前目标与修订，并在创建、编辑、暂停、恢复时核实直接用户输入的来源。[Goal ADR](../adr/goal/001-lifecycle-and-completion.md) |
 | 设置查询 | `settings_inspect` | 无参数，只返回当前设置、可选模型及能力可用性 |
 | 设置修改 | `settings_apply` | 走普通授权，调整后续输入默认值；运行中的会话只接受原 Provider/model |
 | 供应商配置 | `provider_setup` | 预填自定义服务表单或进入指定订阅账号界面。用户在原生流程填写 Key、保存或登录 |
-| 系统权限申请 | `device_request_permission` | 向前台提交指定权限的申请。Android 决定是否展示运行时权限框；返回后仍未获准时，用户可选择前往应用设置 |
-| 系统权限查询 | `device_permission_status` | 只读查询指定权限；用户返回后可在不弹窗的情况下复核 |
+| 系统权限申请 | `device_request_permission` | 向前台提交指定权限的申请，包括两渠道的系统共享存储授权。Android 决定是否展示运行时权限框；返回后仍未获准时，用户可选择前往应用设置 |
+| 系统权限查询 | `device_permission_status` | 只读查询指定权限，用户返回后可直接复核。共享存储在两渠道均可查询，API 29 分读写，API 30+ 查询所有文件访问 |
 | 工具发现与结果 | `tools_search`, `tools_read_result` | 结果读取与发现归组；读取不重执行原工具 |
 | 用户澄清 | `ask_user` | 保留独立短名，立即返回待答；回答不替代审批 |
-| 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 保留既有公开短名及同一作用域实现/权限链路 |
+| 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 同步 Linux 命令以 `bash` 注册并提供给模型，后台命令使用 `code_linux_job_start`。`read` 读文件内容或列目录直接子项，按[工具 ADR](../adr/tools/001-descriptor-contract.md)区分字节和条目偏移。单处 `edit` 精确匹配当前唯一旧文本；批量替换和覆盖写严格绑定整文件版本。参见[工作区 ADR](../adr/workspace/002-manual-files-and-recovery.md) |
 | 浏览器、会话、技能、记忆 | `browser_*`, `session_*`, `skills_*`, `memory_*` | 保持已有清晰分组；记忆契约按操作细化 |
 | 本机、界面自动化与 Root | `device_*`, `ui_*`, `root_*` | 保持能力及来源边界，不混并为一个权限域 |
 | 外部 MCP/A2A | 各自安装来源命名空间 | 不因内置工具整理改写外部工具名称或授予权限 |
@@ -45,7 +45,9 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 
 本轮新增测试覆盖新旧目录边界、空参数查询拒绝写入/导航参数、取消/过期前不访问应用、设置未来输入结果、记忆版本 sentinel、真实文件记忆输出的 schema，以及成组/独立工具中文发现；页面测试校验补齐的权限页/会话设置页目标与现有原生路由一致。既有 Unicode 无损分页测试同时验证新结果 schema 与返回的读取工具名。
 
-10 月命名整理的验收限于主机检查和两渠道 AndroidTest APK 编译。后续真实模型的自然选用按任务查证：[文件定位](tasks/HXA-289.md)、[跨会话找回](tasks/HXA-295.md)。两者各有成功样本，跨任务的稳定性仍缺少证据。长任务观察、取消和显式工作区副本的余项归 [HXA-288](tasks/HXA-288.md#范围与验收要求)。
+10 月命名整理的验收限于主机检查和两渠道 AndroidTest APK 编译。后续真实模型的自然选用按任务查证：[文件定位](../completion-records/HXA-289.md)、[跨会话找回](../completion-records/HXA-295.md)。两者各有成功样本，跨任务的稳定性仍缺少证据。Job 原身份观察、等待与取消的结果见 [HXA-236](../completion-records/HXA-236.md) 和 [HXA-248](../completion-records/HXA-248.md)。执行角色识别与屏幕产物披露的评估均已结束，保留现有可信边界，见 [HXA-288 完成记录](../completion-records/HXA-288.md#范围与验收要求)。
+
+2026-11-26 的文件与 Goal 契约已通过完整 Debug 门禁及 Developer Debug 的 9 项 API 36 定向回归，日用模拟器已覆盖安装同一候选。浏览器导航上限与回执截断在独立候选上完成验收。各批覆盖与剩余验证见[随包能力审查收尾](../research/topics/builtin-host-model-boundaries-2026-11-26.md#当前契约验收与剩余验证)。
 
 ### 2026-10-22 命名整理的主机结果
 

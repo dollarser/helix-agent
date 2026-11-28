@@ -133,8 +133,8 @@ Message 的 kind 与文件中的 JSON 已表达多种内容，但数据库对 ch
 | 建议 | 合适边界 | 验收重点 |
 | --- | --- | --- |
 | GC 引用索引与有界清理 | 可独立小改；保留现有 ContentStore 所有权 | 查询计划、共享引用/并发发布不误删、取消和失败事实 |
-| 最近活动、UI 分页、搜索覆盖 | 会话查询层；与 [HXA-295](../../development/tasks/HXA-295.md) 当前/引用会话授权对齐 | 旧会话新消息、同时间游标、长会话、中文、归档/隐私删除、引用隔离 |
-| ModelCall→ToolCall、类型化历史与统一持久入口 | [HXA-287](../../completion-records/HXA-287.md) Turn 宿主、[HXA-288](../../development/tasks/HXA-288.md) 执行结果协同设计 | 多次模型调用、并发工具顺序、迟到结果、取消/UNKNOWN、恢复不重放 |
+| 最近活动、UI 分页、搜索覆盖 | 会话查询层；与 [HXA-295](../../completion-records/HXA-295.md) 当前/引用会话授权对齐 | 旧会话新消息、同时间游标、长会话、中文、归档/隐私删除、引用隔离 |
+| ModelCall→ToolCall、类型化历史与统一持久入口 | [HXA-287](../../completion-records/HXA-287.md) Turn 宿主、[HXA-288](../../completion-records/HXA-288.md) 执行结果协同设计 | 多次模型调用、并发工具顺序、迟到结果、取消/UNKNOWN、恢复不重放 |
 | 分支/投递的直接关系与审计 | HXA-295 后续切片，接续现有 [Harness 第 23.10 节](../../architecture/harness-refactor-plan.md#2310-会话管理与受控任务投递) | 分支不复制授权，重试不重复投递，消息/执行会话分清 |
 | 综合恢复与规模验证 | [HXA-294](../../completion-records/HXA-294.md) | 主机契约与授权设备实测分别验收；数据库恢复不冒充外部效果恢复 |
 

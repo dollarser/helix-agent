@@ -67,4 +67,4 @@ HELIX_R1_PORT=5568 python3 scripts/debug/2026-09-30/run-r1-device.py developer <
 
 真机/OEM、付费订阅账号、原生 Responses/Anthropic 服务端、MCP/A2A 真实远端重新部署、完整进程故障矩阵和 HXA-232 的真实恢复完成率仍未由本轮证明。历史输出截断、模型偶发多余调用与 BrowserDownloaderTest 偶发 redirect 404 保留原边界；不启动 R2/J1。
 
-关联：[HXA-231](../../completion-records/HXA-231.md)、[前轮主机证据](hxa231-atomic-binding-2026-09-30.md)、[HXA-232](../../development/tasks/HXA-232.md)。
+关联：[HXA-231](../../completion-records/HXA-231.md)、[前轮主机证据](hxa231-atomic-binding-2026-09-30.md)、[HXA-232](../../completion-records/HXA-232.md)。

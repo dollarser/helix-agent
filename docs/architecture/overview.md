@@ -48,7 +48,7 @@ flowchart TD
 
 会话应用层通过 `SessionDirectory` 消费目录/检索投影，`ComposerInputState` 持有原草稿与附件原子快照/锁，`TaskDashboardProjection` 持有任务面板六类读投影。`SessionCatalog` 定义会话元数据及模型配置的闭合命令，App 的 `RoomSessionCatalog` 保留对应原子事务；ChatService 负责用户动作与展示，`TurnSubmissionCommandHandler` 汇合普通、队列和恢复提交的准备/准入，`StopTurnCommandHandler` 汇合停止命令；权限仍在原治理链重验。App 的 conversation/chat 适配器连接同一 Room、clock、ID 及工作区恢复对象，不新增执行循环、状态副本或动作队列；历史页消费目录接口与动作回调。具体交付及验证边界见[status](../development/status.md)。
 
-[HXA-234](../development/tasks/HXA-234.md) 已将实际 Loop、状态/预算值、执行端口与上下文选择迁入 Core，Android 侧保留适配与同一 Room 事务。应用协调、原历史编解码和权限/附件 I/O 仍在宿主；这不是把所有 App 逻辑搬入 Core，也没有创建远程 Execution Host。实现、主机与真实设备验收分别记账。
+[HXA-234](../completion-records/HXA-234.md) 已将实际 Loop、状态/预算值、执行端口与上下文选择迁入 Core，Android 侧保留适配与同一 Room 事务。应用协调、原历史编解码和权限/附件 I/O 仍在宿主；这不是把所有 App 逻辑搬入 Core，也没有创建远程 Execution Host。实现、主机与真实设备验收分别记账。
 
 ## 运行、上下文与恢复
 

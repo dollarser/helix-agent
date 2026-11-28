@@ -55,7 +55,7 @@
 - HXA-232 代码路径已补齐，设备功能验收仍未完成。自动核查结束不自动解除 UNKNOWN，也不保证原任务成功；原执行器未证明退出时不能解锁副作用或重放。核查无模型/授权/额度可用时由 Harness 明确结束，不声称模型作出判断。
 - 未启动 HXA-231 R1、发布、账号验收或全量设备基线。
 
-关联：[HXA-232](../../development/tasks/HXA-232.md)、[QuickJS ADR](../../adr/runtime/003-quickjs.md)、[提示词目录](../../../app/src/main/resources/prompts/README.md)。
+关联：[HXA-232](../../completion-records/HXA-232.md)、[QuickJS ADR](../../adr/runtime/003-quickjs.md)、[提示词目录](../../../app/src/main/resources/prompts/README.md)。
 
 ## 后续设备验证
 

@@ -1,6 +1,6 @@
 # 候选需求与待裁决索引
 
-本页只维护候选身份、已有基础与进入条件，不安排第二份实施计划。当前实施事实见 [status](status.md)，任务范围见 [roadmap](roadmap.md) 与各 HXA，设计决定归原主题 ADR；后续结构设计见 [Harness 第 24 节](../architecture/harness-refactor-plan.md#24-总体架构蓝图与渐进重构路线)。2026-11-12 定向核对：以原任务和当前源码接续迁移、Search、MCP 二进制及跨会话交付，移除过时“未实施”判断；已交付基础、未实现功能、待验证范围与未授权候选分别记账。
+本页只维护候选身份、已有基础与进入条件，不安排第二份实施计划。当前实施事实见 [status](status.md)，任务范围见 [roadmap](roadmap.md) 与各 HXA，设计决定归原主题 ADR；后续结构设计见 [Harness 第 24 节](../architecture/harness-refactor-plan.md#24-总体架构蓝图与渐进重构路线)。2026-11-28 已按开放任务与完成记录核对下表。
 
 ## 状态如何解释
 
@@ -15,10 +15,10 @@ Spike、host、device、真实账号、模型消费和发行证据不能互相�
 
 | 项目与来源 | 已有基础 | 剩余范围 / 决策边界 |
 | --- | --- | --- |
-| 工具绑定、Core、插件与 Job | [HXA-231](../completion-records/HXA-231.md)、[234](tasks/HXA-234.md)、[235](tasks/HXA-235.md)、[236](tasks/HXA-236.md)、[248](tasks/HXA-248.md)及 272～279 已有各自有界交付 | 不重排 R1/R2-A/R3/J1/J2；未覆盖设备/服务和后续能力按原任务，不复制历史验收流水 |
+| 工具绑定、Core、插件与 Job | [HXA-231](../completion-records/HXA-231.md)、[234](../completion-records/HXA-234.md)、[235](../completion-records/HXA-235.md)、[236](../completion-records/HXA-236.md)、[248](../completion-records/HXA-248.md)及 272～279 已有各自有界交付 | 不重排 R1/R2-A/R3/J1/J2；未覆盖设备/服务和后续能力按原任务，不复制历史验收流水 |
 | Project Memory | [HXA-246](../completion-records/HXA-246.md)已有显式项目身份、会话关联与生产接线；[ADR-AGENT-013](../adr/agent/013-markdown-memory.md)约束全局/项目范围 | 原项目生命周期、双渠道 UI/Memory 与有界进程恢复已验收；自动写入、长上下文摘要保真率、其他设备及普遍模型质量未由此证明，不能从 Workspace 路径推导 Project |
 | 子 Agent / Workflow | [ADR-AGENT-004](../adr/agent/004-bounded-delegation.md)有界设计 accepted；[HXA-105](../completion-records/HXA-105.md)是隔离 Spike | 未启用生产 `agent.spawn` 或任意 Workflow DSL；独立任务须限定委托/父预算、取消、持久拓扑、最小上下文与收益 |
-| Connector / OAuth / 订阅 | [HXA-125](tasks/HXA-125.md)受保护服务验收、[126](tasks/HXA-126.md)OAuth 与客户端注册、[190](tasks/HXA-190.md)订阅各有已有实现 | Notion/Linear 既定测试已结案，不重开自然刷新等未验项；自有 HTTPS/App Link/签名等输入与其他服务范围仍分开。付费账号暂缓见 status，缺账号不等于全部实现完成 |
+| Connector / OAuth / 订阅 | [HXA-125](../completion-records/HXA-125.md)受保护服务验收、[126](tasks/HXA-126.md)OAuth 与客户端注册、[190](../completion-records/HXA-190.md)订阅各有已有实现 | HXA-125 已按 Notion、Linear 两家服务结案。自有 HTTPS/App Link 与签名关联属于 HXA-126 的发行条件。Codex 订阅按真实账号已验范围结案，其他订阅账号保留原覆盖范围 |
 | 知识库、提醒、TTS 与定时 Agent | HXA-308～314 已有有界交付；[本机朗读](tasks/HXA-310.md)、[确认式提醒](../completion-records/HXA-313.md)、[最小定时 Agent](../completion-records/HXA-314.md)不是“尚无决定” | 定时首版为用户明确启用、绑定已有会话的 PLAN 只读分析/检索，不包含一般外部事件触发或任意副作用。真机听感、麦克风/耳机及服务端语音问题见[当前边界](status.md)，不由合成音频通过外推 |
 | 渠道与发行 | [HXA-120](tasks/HXA-120.md)～[123](tasks/HXA-123.md)与[发行就绪](release-readiness.md)分别承接审计、验收、身份升级及提交 | 开发预览已有发布不等于正式签名、全部渠道或商店验收；不得把早期发行清单理解为产品从未发布，也不由本页授予发布权限 |
 
@@ -30,16 +30,18 @@ Spike、host、device、真实账号、模型消费和发行证据不能互相�
 | --- | --- | --- |
 | [HXA-286](../completion-records/HXA-286.md)、[293-A](../completion-records/HXA-293.md) | 类型化内容贡献与共同预算接缝已交付 | 不重建 Registry/Compiler；新贡献类型按实际消费者进入原契约 |
 | [HXA-287](../completion-records/HXA-287.md) | A 应用命令、B round/展示接缝、C 完整中立宿主已交付，见[生命周期记录](../evidence/development/harness-stage1-lifecycle-2026-10-24.md) | 不是全部 App 已模块化；新增装配/输入/编译边界按蓝图 24 核对 |
-| [HXA-288](tasks/HXA-288.md) | Job、物理容量、视觉产物、原位执行及结果/日志已有基础；[收尾裁决](../evidence/development/architecture-closeout.md)保留有实际职责的适配 | 仅有收益的局部接缝候选；显式 snapshot 跨来源 manifest 未交付，不作为默认原位可用的前置 |
-| [HXA-289](tasks/HXA-289.md)～[292](tasks/HXA-292.md) | 文件 glob/字面量 grep 与双渠道真实 SAF 已验证；Fetch/浏览器搜索真实模型闭环、API Search 接线及 MCP 文本/二进制产物已有有界交付，见 [290](tasks/HXA-290.md)/[291](tasks/HXA-291.md)；Luna 自主定位和独立搜索已有单轮成功样本；表单替换/追加、选择、按键、提交、上传及 API36 动态目标防误操作已交付 | SAF 搜索效率与普遍发现质量、Tavily/DeepSeek 付费实接、MCP 二进制模型消费/第三方服务仍待验。更多真实网站上的动作选择与适用设备组合另计，不是结构前置 |
-| [HXA-295](tasks/HXA-295.md) | A/B/C 已交付，含受控跨会话查询/管理、幂等创建与明确 Queue/Steer；Debug 主机及模拟器有界通过，真实模型自然找回有一次成功样本 | 普遍发现/选择质量与其他设备组合仍待单独验证；不启动生产子 Agent、远程或自动互相唤醒 |
+| [HXA-288](../completion-records/HXA-288.md#范围与验收要求) | 原位执行、Job 观察和产物登记已交付；快照 manifest 已撤销 | 执行角色评估已结束，未发现新增接口的消费者或收益，保留可信内部执行器；不列为开放任务 |
+| [HXA-289](../completion-records/HXA-289.md)、[292](../completion-records/HXA-292.md) | 文件定位和受控动态表单已归档 | 验收限于各自记录的布局、设备和旅程 |
+| [HXA-290](../completion-records/HXA-290.md#单独配置-openai-官方账号) | DeepSeek 正式聊天、Tavily 官方协议、内置 Luna 托管搜索开关已有各自结果 | 已结案。官方账号直连已有协议证据，Android 正式聊天使用内置 Luna |
+| [HXA-291](../completion-records/HXA-291.md#范围与验收要求) | 文本消费、本机 PNG 与 JPEG 单图盲测已有结果 | 同一 JPEG 正式聊天换模各 0/1，主机直接供图分别为 1/1、0/1。Hugging Face 正式聊天完成审批、读取与工具结果回填，模型答对两个正文事实；本卡已归档 |
+| [HXA-295](../completion-records/HXA-295.md) | A/B/C 已交付，含受控跨会话查询/管理、幂等创建与明确 Queue/Steer；Debug 主机及模拟器有界通过，11-20 真实模型查证 3/3，11-24 日用机独立样本 1/1 | 样本限于已授权的查证场景，其他设备组合随扩展矩阵关闭补测；不启动生产子 Agent、远程或自动互相唤醒 |
 | [HXA-293-B](../completion-records/HXA-293.md) | 有界 Memory/日志效果实验完成，未证明候选优于默认，见[实验记录](../evidence/development/memory-log-effect-experiment.md) | 保留默认策略；日志消费仍波动，不写作“尚未实验”或“优化已证明有效” |
 | [HXA-294](../completion-records/HXA-294.md) | 已交付切片的 A/B（含 287-C）集成证据已存在 | 按实际改动验证；不外推未实现功能、全部 Runtime/OEM 或模型效果，也不为无改动的 288 制造验收包 |
 | [总体蓝图 24](../architecture/harness-refactor-plan.md#241-结论基线与范围) | 显式依赖、ConversationComposition、输入/上下文接缝已交付；11-08 已进一步迁入 feature:conversation、ui:shared、infrastructure:storage，原 conversation-input 删除；有界 Debug/API36 通过 | 不重做会话、共享 UI、Room 迁移或原 Engine 提取；其余接缝按当前耦合选择，历史 11-07 仅编译状态不覆盖后续设备记录，也不泛称蓝图完成 |
 
 ## 产品已登记的候选与后续实施边界
 
-需求身份与兼容性边界见[产品需求 第 2.4 节](../product/requirements.md#24-未排期未来能力候选)。已有有限交付不扩大其余候选范围。
+需求身份与兼容性边界见[产品需求 第 2.4 节](../product/requirements.md#24-未排期未来能力候选)。已有有限交付不扩大其余候选范围。下表及研究建议中的进入条件只触发评估。评估以 Owner 在原需求、ADR 或 HXA 记录采纳范围及验收口径、暂缓或放弃结束；条件未齐时保留候选身份。已由正式任务承接的部分沿用原任务的结束标准。
 
 | ID | 方向 | 已有基础与进入条件 |
 | --- | --- | --- |
@@ -71,7 +73,7 @@ Spike、host、device、真实账号、模型消费和发行证据不能互相�
 | 建议 | 进入条件与保留边界 |
 | --- | --- |
 | F：外部异步 Job provider | 选定实际服务/消费者、协议及验证环境，再确定 start/status/wait/collect/cancel/continue、幂等、费用和回执；复用原 Job。未确认远端停止不能报取消成功，不另建任务框架 |
-| G：文件工作流增量 | 不重新选择已交付 PDF/DOCX 首版格式；新增格式、编辑/生成或 OCR 须明确任务、双渠道依赖/许可证、来源与产物、资源上限。保存、可读、渲染和业务正确分别验收 |
+| G：文件工作流增量 | 与 FUT-MEDIA-001 共用同一候选。评估新格式或编辑用途时补充双渠道依赖/许可证、来源与产物、资源上限，分别判定保存、可读、渲染和业务正确 |
 | MCP 服务端导出手机能力 | 有跨宿主消费者后，明确部署/认证、会话目标绑定、撤销与原 Dispatcher 准入；现有 MCP client 不替代服务端设计，不随插件管理成为远程设备平台 |
 | Code Mode / 可执行 hooks / LSP / Agent 定义 | 现有隔离 JavaScript、组件诊断和最小类型化生命周期通知不是可组合特权工具或执行授权；逐项证明消费者/收益，确定运行、取消、预算、嵌套调用及安全责任 |
 | Browser close / 完整 role-label 定位器 / 通用能力归组 | 已有标签发现、有界等待与观察事实；用冻结旅程证明定位/选择缺口后再拆任务，不按同名工具/schema 合并提供方，不扩建通用语义路由器 |
@@ -89,17 +91,11 @@ Spike、host、device、真实账号、模型消费和发行证据不能互相�
 
 保留本标题供研究页引用；不再抄录 2026-10-11 的整套历史决定。接入/安装归属见 [ADR-CONNECTORS-003](../adr/connectors/003-ownership-and-installation.md)，内容与调用资格见 [ADR-SKILLS-001](../adr/skills/001-authoring-and-installation.md)，执行/持久边界见 [ADR-AGENT-001](../adr/agent/001-turn-coordination.md)。既有决定不因本次整理重新待裁决。
 
-后续需要 Owner 选择的独有问题已集中于上方候选表：独立聊天辅助范围、新部署宿主、手机能力导出、首个外部异步 provider、文件增量及可编程扩展。条件未满足不要求现在逐项回答；竞品具备功能不自动形成 Helix 优先级。
-
-新增收益对照先固定模型/版本、任务样本、设备/API/渠道、成功判据和成本取舍；历史有界通过不外推，缺服务输入不阻塞无依赖的实现。
-
-## 2026-10-15 工具与插件评审承接
-
-[竞品研究](../research/topics/tool-and-plugin-competitive-review-2026-10-15.md)中已登记的 286～294 按上方状态表和原任务维护，不再沿用当时统一“未实施”的基线。新功能与结构重构分开；既定 Notion/Linear 测试已结案而非等待重启，长稳/黑屏等范围以 status 与当前明确授权为准。
+新增收益对照先固定模型/版本、任务样本、设备/API/渠道、成功判据和成本取舍。[工具与插件竞品研究](../research/topics/tool-and-plugin-competitive-review-2026-10-15.md)的 286～294 由上方状态表与原任务承接。
 
 ### 后续扩展的准备与立项边界
 
-持久终端、子 Agent、hooks、LSP 等结构约束见[第 23.9 节](../architecture/harness-refactor-plan.md#239-后续扩展约束)。接缝和当前反例验证不自动启用模型写入 PTY、子任务调度、脚本或语言服务器；后续分别确定输入/接管与租期、父子权限/恢复、事件决策语义与平台依赖，不重新立项已有基础。
+模型写入 PTY 须先明确输入、接管与租期；子 Agent、hooks、LSP 的消费者及权限条件见上表。[后续扩展约束](../architecture/harness-refactor-plan.md#239-后续扩展约束)
 
 ## 资料检索、展示与输入增量
 

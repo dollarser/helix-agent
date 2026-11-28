@@ -7,7 +7,7 @@ Affected modules: app, tools/automation
 
 日期：2026-09-29。基线：main `7480141b` 加未提交工作树。本记录覆盖 HXA-232 首批实现，不代表整个自主恢复闭环交付。
 
-> 后续承接：本文下方“尚未实现/等待验收”只描述首批交付时点。2026-09-30 的实现与有界验证、仍未覆盖的故障矩阵统一见 [HXA-232](../development/tasks/HXA-232.md)；保留本页原失败与测试事实，不以此恢复旧待办。
+> 后续承接：本文下方“尚未实现/等待验收”只描述首批交付时点。2026-09-30 的实现与有界验证、仍未覆盖的故障矩阵统一见 [HXA-232](../completion-records/HXA-232.md)；保留本页原失败与测试事实，不以此恢复旧待办。
 
 ## Problem
 
@@ -63,6 +63,6 @@ HXA-232 仍开放：UNKNOWN 的自动执行器对账/有依据核查、Runtime �
 
 ## Related records
 
-- [HXA-232 自主恢复任务](../development/tasks/HXA-232.md)
+- [HXA-232 自主恢复任务](../completion-records/HXA-232.md)
 - [当前开发状态](../development/status.md)
 - [人工介入审查](../evidence/research-history/harness-human-intervention-audit-2026-09-29.md)

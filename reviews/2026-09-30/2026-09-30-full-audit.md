@@ -591,7 +591,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 - 一次由失败转通过（`docs/completion-records/HXA-231.md` 补上 `决策记录：`）。
 - 一次由通过转失败，当前失败项**全部来自其他工作线的在改文件**：
   - `docs/development/implementation-guide.md` 缺少 4 段门禁要求的契约文本（`docs/development/status.md`、`已有完成记录的 HXA 不得重复实现`、`只有用户明确要求建立持久 Goal 时才创建`、`verification matrix`）；
-  - `docs/architecture/harness-refactor-plan.md`、`docs/bug-fixes/2026-09-29-autonomous-recovery.md`、`docs/development/tasks/HXA-232.md` 三处指向的 `docs/research/harness-human-intervention-audit-2026-09-29.md` 不存在。
+  - `docs/architecture/harness-refactor-plan.md`、`docs/bug-fixes/2026-09-29-autonomous-recovery.md`、`docs/completion-records/HXA-232.md` 三处指向的 `docs/research/harness-human-intervention-audit-2026-09-29.md` 不存在。
 
 本报告自身的链接均解析正常，未被列为失败项。
 

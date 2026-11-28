@@ -1,6 +1,6 @@
 # android.open_uri：已安装应用与链接处理诊断
 
-日期：2026-10-11；[HXA-271阶段8](../../development/tasks/HXA-271.md)。Owner明确指定检查既有日常 API36 模拟器，若模型理解错误则更新工具描述。本轮只读检查该实例，未启动其他模拟器、运行 instrumentation 或使用真实模型。
+日期：2026-10-11；[HXA-271阶段8](../../completion-records/HXA-271.md)。Owner明确指定检查既有日常 API36 模拟器，若模型理解错误则更新工具描述。本轮只读检查该实例，未启动其他模拟器、运行 instrumentation 或使用真实模型。
 
 ## 当前设备事实
 

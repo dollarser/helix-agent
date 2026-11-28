@@ -1,6 +1,6 @@
 # 会话交互、上下文与工具时间线验证
 
-日期：2026-10-10。范围为 [HXA-271](../../development/tasks/HXA-271.md)，Owner授权模拟器、现有Qwen与分阶段提交；本轮真机验证/更新 not requested。参考来源、选择与估算边界在任务及现有权限/Agent ADR，不新建执行框架。
+日期：2026-10-10。范围为 [HXA-271](../../completion-records/HXA-271.md)，Owner授权模拟器、现有Qwen与分阶段提交；本轮真机验证/更新 not requested。参考来源、选择与估算边界在任务及现有权限/Agent ADR，不新建执行框架。
 
 ## 改动与复现
 

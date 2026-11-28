@@ -11,7 +11,7 @@ Deciders: project owner (2026-09-21 merge and bug-fix authorization)
 
 ## Decision
 
-在现有 HTTP MCP 服务层增加独立 public-client 登录；保留原有 bearer。先合入经验证的预注册客户端切片，未交付与外部验收项继续由 HXA-126 追踪。
+在现有 HTTP MCP 服务层增加独立 public-client 登录；保留原有 bearer。已支持预注册、CIMD 与用户显式确认的 DCR 后备。自有 HTTPS 元数据托管、App Link 关联与签名仍需相应输入，见 [HXA-126](../../development/tasks/HXA-126.md)。
 
 - 登录仅由用户在 Connector 原生页面主动发起，打开外部系统浏览器，不使用内置 WebView 登录、不读取第三方 Cookie、CLI 或其他 App token。
 - 发现 resource metadata 和 authorization-server metadata，分别校验 endpoint/resource/issuer 绑定。元数据与重定向的网络请求复用现有 SSRF、响应大小、超时和重定向限制；发现不能扩大允许的网络域或工具权限。
@@ -43,9 +43,9 @@ Deciders: project owner (2026-09-21 merge and bug-fix authorization)
 
 ## Verification
 
-已核实当前实现、合并前文件删除复现及Slack public-client PKCE官方说明。测试数字与状态见HXA-126及其证据。2026-10-15两家官方服务的真实登录、指定对象只读调用和Dispatcher审批拒绝已有独立证据；自然过期刷新、厂商旧凭据失效与拒绝回调仍按实际执行分别记录，不能视为全通过。
+已核实当前实现、合并前文件删除复现及Slack public-client PKCE官方说明。测试数字与状态见HXA-126及其证据。Notion、Linear 的真实登录、指定对象读取及 Dispatcher 审批拒绝已验证，两家厂商撤销后使用原凭据独立探测均由 HTTP 200 变为 401。Notion 自然刷新和重启复用已验证，Linear 自然刷新未单独验证，最近一次 Notion 撤销后重连未确认。详见[厂商验收记录](../../development/mcp-oauth-acceptance.md)。
 
-实现与合并门禁：运行 `:extensions:mcp:test`、双 flavor App JVM/构建、spotless/detekt/lintDebug/lintRelease、i18n/docs/ADR/secrets 门禁；建立 `accept-hxa-126-oauth` 专项测试，API29/36 验证错误 state/issuer/resource、取消、过期、进程死亡、重复回调、刷新竞争和断网。至少两家真实独立服务完成登录、只读 tools/call、权限拒绝、过期刷新、厂商撤销及重连；无账号时保持 HXA-126 外部验收未完成。
+实现与合并门禁：运行 `:extensions:mcp:test`、双 flavor App JVM/构建、spotless/detekt/lintDebug/lintRelease、i18n/docs/ADR/secrets 门禁；建立 `accept-hxa-126-oauth` 专项测试，API29/36 验证错误 state/issuer/resource、取消、过期、进程死亡、重复回调、刷新竞争和断网。2026-10-15 Owner 已结束 Notion、Linear 指定服务测试，未执行的刷新、拒绝回调或重连场景保留各自记录。
 
 ## Reconsider when
 

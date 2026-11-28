@@ -59,7 +59,7 @@ HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与
 
 提供 goal_create/goal_get/goal_update 及当前轮结构化 goal_report。创建/编辑绑定可信 session/Goal 身份与 revision，冲突不覆盖，不能借编辑重置累计用量、恢复激活或绕过用户设定的限制。创建不扩展工具授权，活动目标不重复创建。用户目标与验收文字可保留，模型对自然语言是否完成作判断。
 
-读取返回目标、revision、待结算修改和累计用量。创建、目标/预算编辑及 active/paused 操作只接受当前直接用户请求来源，并引用该请求原文；自动轮和重试不携带此来源。Steer 的新增直接用户来源绑定独立 input/message ID，只有该输入真正进入当前模型请求后才可用于本请求；不把会话历史或原目标原文冒充新指令。模型解释请求语义，原文匹配只证明来源，不是独立语义验证。Plan 模式不开放 Goal 创建或激活，已绑定批准 Plan 的目标不能绕过 Plan 审阅修改。
+`goal_get` 返回 `goal.id`、`goal.revision`、待结算修改和累计用量。每次 `goal_update`（含报告）必须把同一快照的两项值分别传入 `goal_id` 和 `revision`。执行事务用原参数核对会话、原 Turn 对应目标、当前修订及待结算状态；修订推进或目标被替换后须重读。暂存编辑仍使用原修订作 CAS 条件。创建、编辑、暂停及恢复需要宿主确认当前直接用户输入的来源。模型通过 `action` 指定更新操作，编辑时仅提交用户要求变更的 `objective` 或顶层 `max_goal_rounds`，可同时修改两者。创建时也可指定顶层 `max_goal_rounds`。自动轮和重试不继承直接用户来源。Steer 的新增直接用户来源绑定独立 input/message ID，只有该输入真正进入当前模型请求后才可用于本请求；不把会话历史或原目标原文冒充新指令。模型解释用户意图、字段和数值。宿主检查来源与参数合法性，无法独立判定自然语言是否要求该数值。Plan 模式不开放 Goal 创建或激活，已绑定批准 Plan 的目标不能绕过 Plan 审阅修改。
 
 创建/编辑属于闭合的会话 METADATA 操作，使用持久控制记录保存归属、版本与待结算修改。编辑在当前 Turn 成功结算后原子生效，不中途扩大当前预算；取消、失败及进程恢复清理未生效修改。创建的首个自动 Goal run 在当前 Turn 结算后启动并消耗自动轮数；当前普通 Turn 不消耗自动轮数。UI 与模型编辑共用版本冲突规则。暂停解除激活，READY/BLOCKED/INPUT_REQUIRED 不被强改成可继续状态；运行中的一轮结算后停泊。
 
@@ -79,7 +79,7 @@ HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与
 
 ## Verification
 
-交付证据看 [HXA-208](../../completion-records/HXA-208.md)、[HXA-232](../../development/tasks/HXA-232.md) 与[实施状态](../../development/status.md)。回归覆盖模型 CRUD、revision 冲突、跨轮预算、双 flavor/API29/36、真实进程死亡、后台衔接和未知副作用；已有证据不代表定时/Channel 自动激活或长稳完成。
+交付证据看 [HXA-208](../../completion-records/HXA-208.md)、[HXA-232](../../completion-records/HXA-232.md) 与[实施状态](../../development/status.md)。回归覆盖模型 CRUD、revision 冲突、跨轮预算、双 flavor/API29/36、真实进程死亡、后台衔接和未知副作用；已有证据不代表定时/Channel 自动激活或长稳完成。
 
 ## Decision history
 
@@ -136,3 +136,19 @@ Owner 授权统一成组工具命名，采用 `goal_create/get/update/report`，
 每次组装请求读取当前会话的持久状态。PLAN、只读恢复、禁用选择和调用时的真实用户请求、修订及结算检查继续生效。普通任务提到“目标”不会自动创建持久记录。
 
 验证：Developer Debug / API 36 的真实模型从普通 ACT 发现工具，随后读取并创建指定的一轮 Goal。另一次确定性生命周期测试中，模拟服务曾把 `goal_get` 结果后的 `Delivery facts` 说明当作 JSON 解析，导致后继轮失败；修正测试对业务载荷的读取后，[设备回归](../../../app/src/androidTest/kotlin/com/helix/app/ui/GoalLifecycleFlowDeviceTest.kt)验证了绑定后继轮可将 Goal 结算为 `COMPLETED`。这是测试夹具修复，不是生产授权或结算逻辑变更。
+
+## Decision history — 2026-11-26：由宿主绑定请求可见的 Goal 读取
+
+[DSH 的 Goal 工具](../../references/deepseek-harness-goal.md#42-get_goal)要求模型复制读取的 ID 和修订，版本冲突时重新读取。Helix 保留读后更新和乐观并发语义。提供方的工具结果通过调用 ID 配对，Helix 另有持久本地调用引用，可在实际模型请求中确认读取来源并保存观察。这样可省去模型回填，也能拒绝同批次尚未回传的读取、压缩摘要、其他 Turn 和旧修订。恢复和审批继续使用原调用所属的模型请求，原会话、模式、报告归属和用户授权检查仍适用。
+
+## Decision history — 2026-11-26：串行重读与并行观察
+
+DSH 的 `update_goal` 要求模型提交 ID 和修订，服务在任一不匹配时拒绝更新。Codex 也在存储层核对预期目标身份，防止旧操作落到替换后的目标。Helix 在原模型请求里拥有工具批次边界和本地读取回执，因此由宿主绑定这两个值，省去模型在串行重读后选择回执的步骤。并行结果按调用顺序回填；只有身份一致时才可比较修订。执行时按 `goal_get` 的同一规则解析原 Turn 的目标：已绑定 GoalRun 的 Turn 使用该 Run 的目标，普通 Turn 使用会话当前目标。即使旧目标仍存在且两个目标的修订相同，目标替换也会使普通 Turn 已发出的更新失效。用户从界面编辑目标或预算导致 Room 修订推进后，同样须重新读取才能提交更新。[DSH 工具](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L239-L240) · [DSH 并发检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/goal/src/index.ts#L458-L465) · [Codex 目标身份检查](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/state/src/runtime/goals.rs#L876-L890)
+
+## Decision history — 2026-11-26：采用 DSH 显式 Goal 引用
+
+逐行复核 DSH `4b399c39`：`update_goal` 要求 `goal_id` 和 `revision`，从原参数构造引用，服务对当前目标同时比较 ID 与修订。Codex `af719423` 提供读取、创建和状态更新；模型只提交 `status`（完成、阻塞、应用户明确要求暂停），更新存储时传 `expected_goal_id: None`。后台记账才传快照的目标 ID。在这两个实现中未找到 Helix 原先按模型请求内最后一批读取自动选择 ID 与修订的组合，故采用 DSH 的显式传参。Helix 初始修订为 0，模型照录实际值。继续由宿主验证直接用户来源、活动 Turn/Run、待结算修改及恢复结果。[DSH 参数与执行](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L267) · [DSH 身份与修订检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/goal/src/index.ts#L458-L466) · [Codex 模型 schema](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs#L13-L90) · [Codex 模型更新与后台记账](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/tool.rs#L280-L393)
+
+## Decision history — 2026-11-27：自然语言调整 Goal 轮数
+
+采用 DSH 的模型可见 `action`、`goal_id`、`revision` 和 `max_goal_rounds`。只改轮数时，`goal_update` 例如 `{"goal_id":"g1","revision":3,"action":"edit","max_goal_rounds":7}`。DSH 从当前运行和顶层用户事件取得编辑资格。Helix 对应使用当前会话、Turn 和实际送入模型的直接输入，取消由模型在 `user_request` 中复述用户原文的步骤。原先的子串比较无法区分“改为 7”与误填的 70。轮数表示总上限，保留已用轮数、冲突重读及结算规则。Codex 的更新工具仅接收状态；Helix 采用 DSH 的编辑方式，以保留用户通过聊天调整轮数的能力。[DSH 更新工具](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts) · [DSH 来源检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/authority.ts) · [Codex Goal 工具](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs)

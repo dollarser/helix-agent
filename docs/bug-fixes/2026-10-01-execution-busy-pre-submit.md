@@ -57,6 +57,6 @@ ExecutionOwnership 仍 fail-closed，但返回细分原因 `RETAINED_EXECUTION`�
 
 ## Related records
 
-- [HXA-236](../development/tasks/HXA-236.md)：本轮 J1 收尾与执行占用追加修复。
+- [HXA-236](../completion-records/HXA-236.md)：本轮 J1 收尾与执行占用追加修复。
 - [实现与验证](../evidence/development/hxa236-context-progress-2026-10-01.md)：主机命令、源码身份与设备未请求边界。
 - [终端与 Job 决策](../adr/runtime/002-terminal-and-jobs.md)：原执行身份、停止证明与结算，不以 UI/超时替代。

@@ -242,3 +242,9 @@ Owner 要求技能名称直接出现在输入框中，以有边框的整体标�
 ### 2026-11-23 · 脚本发现和调用沿用请求内的技能选择
 
 `skills_scripts` 和 Developer 的 `skills_run` 与正文、资源读取共用当前请求的 `skill` 选择器。模型选择技能、脚本路径、参数和所需工作目录；宿主绑定该请求的准确快照，并解析工作目录。脚本路径相对于技能根目录。执行器仍核验快照、启用状态和授权。通用技能工具的会话身份来自调用上下文；其输入 schema 拒绝 `sessionId`。启停与卸载仍从管理列表选择准确的安装版本，包括停用版本。
+
+## Decision history — 2026-11-26：按问题读取证据，按安装回执继续
+
+普通帮助从对应语言索引进入章节；版本或渠道影响答案时读取 manifest，再按其中的 `path` 或 `translations` 直接取正文。引用实际章节和随包修订，缺失的构建事实保持未知。web-research 用已配置的 `web_search` 找来源、`web_fetch` 取正文；浏览器搜索与交互、原始 HTTP 响应按问题选择。搜索摘要不能代替已读页面。
+
+创作技能后，`skills_install` 的成功回执提供准确的 source、ownerId、name 和 snapshotHash。仅在结果不明或用户要求核实可发现性时列表；请求可用时仍按指定范围启用并读回。Agent Skills 的正文和按需资源分层支持此读取方式；安装身份、渠道和启用范围来自 Helix 自己的生产工具。[Agent Skills 规范](https://agentskills.io/specification) · [本次逐项对照](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)

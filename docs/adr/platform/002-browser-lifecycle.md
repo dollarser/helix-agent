@@ -153,7 +153,7 @@ Append 只追加可编辑文本 input/textarea；select 只接受唯一、启用
 
 ### Decision history — 2026-11-11：现有浏览器搜索导航
 
-`browser_search` 是 Browser 插件的具名导航工具，显式 engine/query 生成固定 HTTPS 搜索地址，复用会话所属 tab 与当前 URL policy；不是结构化 API。导航拒绝或目标不匹配不能报告 started；仅实际接受导航返回 started，页面结果由后续 snapshot/wait 证据决定。固定引擎为 Bing、Google、DuckDuckGo，不绕过验证码、登录或外站拒绝。
+`browser_search` 是 Browser 插件的具名导航工具，从 query 和有效 engine 生成固定 HTTPS 搜索地址，复用会话所属 tab 与当前 URL policy；不是结构化 API。导航拒绝或目标不匹配不能报告 started；仅实际接受导航返回 started，页面结果由后续 snapshot/wait 证据决定。引擎与浏览器设置共用 Google、Bing、百度、DuckDuckGo，不绕过验证码、登录或外站拒绝。
 
 搜索开页将取消/截止时间检查传至主线程执行点。同步主线程 hop 超时或中断移除尚未执行的 Runnable；已开始的物理操作不能假称撤销，返回 unknown 并要求检查，不自动重放。共享 onMain 的这项排队取消修正沿用 Browser 原有 controller/host 归属，不引入另一执行域。原生 DeepSeek/Tavily 搜索则见工具契约 ADR，费用与凭据不由 Browser 导航默许。
 
@@ -187,3 +187,25 @@ Append 只追加可编辑文本 input/textarea；select 只接受唯一、启用
 ## Decision history — 2026-11-22：手动下载重试
 
 下载失败的条目可在下载面板重试。每次重试都由用户重新选择 SAF 保存位置，取消选择时保留原失败状态。同一条目只允许一个保存尝试，重试从头下载并继续执行 URL 校验和大小限制。策略拒绝的条目仍只能关闭。
+
+## Decision history — 2026-11-25：浏览器动作使用宿主签发的短节点引用
+
+真实模型在两轮表单操作中八次传回与观察结果不符的长 token。`browser_snapshot` 和 `browser_find` 现在返回同一观察内的短引用。动作只在指定标签的当前宿主快照中精确匹配引用，不从调用参数解码节点索引，不纠错或猜测相近目标。新快照替换旧快照后，即使 DOM 内容未变，旧引用也不能用于动作。来源、导航代次、指纹、有效期、敏感字段及上传前的文件与实时 DOM 校验仍分别生效；引用不是授权。
+
+## Decision history — 2026-11-26：标签历史前进与后退共用入口
+
+`browser_history(tabId, direction)` 接受必填的 `back` 或 `forward`，一次沿该标签的历史移动一步。两个方向原本都按 `LOCAL_MUTATION` 执行，由同一个 WebView 历史桥接函数等待导航并读取 URL、origin 和前进/后退标志。历史和刷新回执分别用 `urlTruncated`、`originTruncated` 标记超长字段。标记为真时该字段仅供展示，不能用作完整地址或来源身份。没有可用历史时返回 `no-change` 与原因；未知标签返回无副作用失败；等待超时保留超时结果。合并后模型只需发现一个工具，仍须明确选择方向。`browser_reload` 与 `browser_navigate` 受 `NETWORK` 分类约束；`browser_open` 创建新的标签。它们保留各自的入口和回执。
+
+Chrome DevTools MCP 将前进、后退列为 `navigate_page` 的类型，还允许加载 URL 和刷新。Playwright MCP 单列 `browser_navigate_back`，其页面观察和点击也分别公开。Helix 仅合并授权分类和结果相同的两个方向。页面查找返回观察中的目标引用，点击则消费引用并重新校验目标；保留两步允许模型在出现多项匹配时读证据并选择。[Chrome DevTools MCP 工具参考](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/8c43179464d368a6a3c7f8ce2ee024e1e736b795/docs/tool-reference.md#navigate_page) · [Playwright MCP 工具参考](https://github.com/microsoft/playwright-mcp/blob/2337aff0213d28db41d3e3daf48cee19b3d0bd82/README.md#tools)
+
+## Decision history — 2026-11-26：搜索引擎绑定与导航回执
+
+[Chrome `chrome.search.query`](https://developer.chrome.com/docs/extensions/reference/api/search#method-query) 使用默认搜索提供方；[Firefox `browser.search.search`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/search/search) 省略 engine 使用默认引擎，显式名称不存在则报错。这是扩展 API 行为，不是 Android WebView 提供的系统偏好。Helix 用自己的持久化浏览器设置：`browser_search(query)` 读取保存的引擎（未配置为 Google；不可读或无效的引擎配置则拒绝，不转发查询）；显式 `engine` 只覆盖本次，不改设置，不把未知值或 null 当成省略。工具与地址栏共用四种引擎及编码规则，但工具始终搜索，即使 query 看起来像 URL。有效引擎在持久化调用参数、审批展示和哈希之前固定；之后更改设置不改变本次发送目标，回执报告实际 engine 和导航 URL，不证明外站已加载。
+
+open、navigate、snapshot 与历史/刷新共用有界展示字段的截断标记；前缀不能作来源身份，WebView 与节点令牌仍绑定原始 origin。参考 [Chrome DevTools MCP 页面工具](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/src/tools/pages.ts) 与 [URL.origin](https://developer.mozilla.org/en-US/docs/Web/API/URL/origin)。
+
+## Decision history — 2026-11-26：导航输入与回执展示分别限长
+
+`browser_open` 和 `browser_navigate` 接受最长 65,536 个 Unicode 码点的 URL。schema 与执行器按同一单位检查，超限在调用浏览器前拒绝；预算内的完整目标交给原有 URL 策略和 WebView。回执仍按 2,048 个 UTF-16 单元展示 URL 前缀，必要时缩短以保留完整代理对，并标记 `urlTruncated`。长查询、签名链接和编码后的重定向目标因此可以超过旧的 2,048 上限。服务器、代理或 WebView 仍可能拒绝某个目标，取得页面内容须再次观察。
+
+Chrome DevTools MCP 的 `new_page` 和 `navigate_page` URL 字符串 schema 未声明长度上限，Playwright MCP 的导航参数也只公开字符串。RFC 9110 §4.1 建议至少支持 8,000 字节的 URI；Chromium 文档分别列出处理与展示限制，Chrome 的处理上限为 2 MB。Helix 的 65,536 码点是移动 Agent 本地预算，用于限制可能被复制、持久化并进入审批记录的单个目标，未编码的字符串最多占 256 KiB UTF-8；它不是 WebView 或 HTTP 的通用极限。未采集真实链接长度分布，不据此估算任务成功率。[DevTools MCP 源码](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/8c43179464d368a6a3c7f8ce2ee024e1e736b795/src/tools/pages.ts) · [Playwright MCP 接口](https://github.com/microsoft/playwright-mcp/blob/2337aff0213d28db41d3e3daf48cee19b3d0bd82/README.md#tools) · [RFC 9110 §4.1](https://www.rfc-editor.org/rfc/rfc9110#section-4.1) · [Chromium URL 指南](https://chromium.googlesource.com/chromium/src/+/main/docs/security/url_display_guidelines/url_display_guidelines.md)

@@ -27,7 +27,7 @@
 
 | 历史材料 | 当前承接 | 保留边界 |
 | --- | --- | --- |
-| [Harness 人工介入审查](harness-human-intervention-audit-2026-09-29.md) | [HXA-232](../../development/tasks/HXA-232.md)、[Harness 职责准则](../../architecture/harness-refactor-plan.md#136-模型与-harness-的职责优化及减法准则) | 保留原失败/建议；不重新引入周期确认，不关闭未验矩阵 |
+| [Harness 人工介入审查](harness-human-intervention-audit-2026-09-29.md) | [HXA-232](../../completion-records/HXA-232.md)、[Harness 职责准则](../../architecture/harness-refactor-plan.md#136-模型与-harness-的职责优化及减法准则) | 保留原失败/建议；不重新引入周期确认，不关闭未验矩阵 |
 | [QuickJS 访问与恢复备选](quickjs-access-and-autonomous-recovery-2026-09-29.md) | [QuickJS ADR](../../adr/runtime/003-quickjs.md)、HXA-232 | 原“待选”已获后续决定；任意原生访问的共享 UID 边界不变 |
 
 ## 发布与重构顺序的历史复核

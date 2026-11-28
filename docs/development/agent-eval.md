@@ -34,6 +34,8 @@ HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent ru
 
 现有 File、Browser、Goal device producer 保留原始 per-case JSON，增加真实 session 的 Turn、ModelCall、ToolCall、审批与 UNKNOWN 计数。`run-hxa100-provider-evals.py` 在原有已授权评测执行完后额外产出 `envelopes.json`、`eval-summary.json`、`eval-summary.md`；不改变原 verifier。该 runner 原本需要设备与真实模型，本 HXA 不自动运行它。
 
+浏览器搜索评测区分引擎选择与网页结果：未指定网站时 `browser_search` 使用浏览器保存的引擎，显式覆盖仅限本次。离线检查核对绑定参数、实际导航目标和 started 回执；真实搜索结果仍需 snapshot/页面证据，不能由导航回执推定。
+
 离线导入也可执行：
 
 ```bash

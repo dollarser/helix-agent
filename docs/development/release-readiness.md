@@ -59,14 +59,14 @@ python3 scripts/with-host-slot.py -- python3 scripts/run-acceptance-matrix.py \
 | 历史输出截断 | 同一记录的逐模型调用 usage 与 probe 计数 | 遇到新 length/OUTPUT_TOKEN_LIMIT，区分每次输出预算、推理、重复调用；保持失败终态，不执行截断 ToolCall。没有新样本不重复刷结果 |
 | 能力探测偶发失败 | 阶段/错误码、fixture 和无正文计数 | 新失败时先分协议、能力与连接；连接成功不升级成能力通过；不按模型名猜能力 |
 | 多余只读工具调用 | 固定 skill-003 与真实任务轨迹 | 按具体运行保留失败和成功；只有影响完成率、预算或时延才做同条件对照，不以一次 0 调用关闭所有重复调用问题 |
-| JNI/Binder/FD、OEM 长稳 | [当前限制](status.md#仍开放与未启动) | 按真实进程/物理硬件维度验证；模拟器结果不能关闭系统或所有 OEM 问题 |
+| JNI/Binder/FD、OEM 长稳 | [当前限制](status.md#仍开放与未启动) | 按实际进程核实单设备失败与恢复；Owner 已关闭本轮 OEM 扩展与长期稳定性补测，未覆盖组合保留原状 |
 
 ## 4. 模型、服务与评测边界
 
 - 设备内模型继续聚焦 **Qwen3 4B Instruct 2507 Q4_K_M**，复用现有 ModelScope/Hugging Face 精选入口及高级导入。0.6B/1.7B 只留历史对照，不重新投入主动验收。
 - 本地模型优化先测 load、prefill、decode、首响应、PSS/RSS 与 cancel-to-exit；模拟器固定任务不定义手机最低配置。KV/prefix、线程/batch、逐 token 输出及 GPU/NPU 仅在存在瓶颈证据后另行决定，不是本轮缺失功能。
 - Harness 回归沿用固定任务方法，实际模型/服务由当前任务选择并冻结身份，不要求复活历史 SGLang 部署；规范、身份和统计口径见[系统基线](agent-eval.md#history-harness-system-baseline)。BFCL/AndroidWorld 是诊断，不是官方榜单结果或扩大权限的理由。
-- Global/Project Memory 的生产接线及 HXA-246 本地主机、API36 双渠道 UI/Memory 和项目记忆进程恢复已交付，范围见[原任务](../completion-records/HXA-246.md)。其他设备、真实任务效果、过时信息、跨会话污染与长稳仍需独立验证，不能仅凭 prompt 中出现文本声称提升。
+- Global/Project Memory 的生产接线及 HXA-246 本地主机、API36 双渠道 UI/Memory 和项目记忆进程恢复已交付，范围见[原任务](../completion-records/HXA-246.md)。[HXA-293 的固定样本实验](../completion-records/HXA-293.md)未证明候选优于默认策略。真实任务中的过时信息与跨会话污染仍须据实核验；其他设备和长稳保留为未覆盖边界。
 - 统一 PDF/DOCX 阅读由 [HXA-284](../completion-records/HXA-284.md)交付，已有 API36 及 OnePlus/API34 原生读取与真实模型切片，见[重构前收尾](../evidence/development/pre-refactor-closeout-2026-10-15.md)和[真机记录](../evidence/development/device-ui-model-validation-2026-10-15.md)。完整 R8 文档矩阵、大文档资源峰值、其他格式、编辑/生成、OCR 与完整 Office 排版不由这些切片推导通过。
 - `helix-docs` 使用内置 Skill 与按需离线章节。2026-10-15 后续优化补齐八章中文资源，版本/编号/applicationId/渠道/可调试状态由安装宿主提供；未知事实为 null，不再硬编码旧版本或声称通用 Release 签名。构建 commit/dirty、签名证书、静态帮助 UI 和源文档自动生成未包含，验证边界见[本轮记录](../evidence/development/preview-polish-2026-10-15.md)。
 - Connector/订阅按实际选定供应商验收，不承诺任意服务兼容；未选或暂缓供应商不形成无限开发义务。
@@ -75,9 +75,7 @@ python3 scripts/with-host-slot.py -- python3 scripts/run-acceptance-matrix.py \
 
 | 任务 | 剩余内容 | 最少输入 / 决策 |
 | --- | --- | --- |
-| [HXA-125](tasks/HXA-125.md) | Notion/Linear真实账号子范围已于2026-10-15按Owner决定结案，保留各自已通过结果及未执行边界；仅当另选Connector时按原任务定义新的范围 | 本轮不再需要Notion/Linear账号、授权、刷新或恢复输入；其他Connector需另行选定服务及授权 |
 | [HXA-126](tasks/HXA-126.md) | Notion/Linear真实服务测试已结案，不再追加账号或OAuth复测；本地OAuth实现已交付，自有HTTPS/App Link和正式签名属独立发行条件 | 不等待Notion/Linear的重新授权、自然刷新或恢复；后续发行按HXA-120/122另行确定redirect、渠道和签名身份 |
-| [HXA-190](tasks/HXA-190.md) | 所选订阅供应商目录、生成、刷新和失效恢复 | 供应商/账号/额度授权；暂缓 Claude/Grok 的决定不变 |
 | [HXA-120](tasks/HXA-120.md) | 最终渠道权限/能力/SDK/Runtime/披露矩阵 | 首发渠道；执行时核验当日官方政策，不在本计划预判合规 |
 | [HXA-122](tasks/HXA-122.md) | applicationId、签名、同 ID 升级及数据恢复承诺 | 发行身份、签名归属、何时停止开发期 Room v1 重建；现在仍仅承诺当前开发约定 |
 | [HXA-121](tasks/HXA-121.md) | 同一签名候选包、真机/资源/供应链/材料验收 | 120/122 输出及指定设备；debug/release 构建不等于签名发行通过 |

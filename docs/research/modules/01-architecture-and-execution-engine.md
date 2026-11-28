@@ -150,9 +150,9 @@ Codex 最新 Goal 公开设计也把 continuation 放在 safe turn boundary，�
 
 Helix 已有单一 AgentLoop、单一 Turn 生命周期权威及统一工具执行准入。需要继续收敛的是应用入口/表现依赖、插件状态和资源归属；没有证据要求合并 Loop、TurnEngine、Coordinator 或重建执行框架。职责图见[架构总览](../../architecture/overview.md)，有效契约见 [ADR-AGENT-001](../../adr/agent/001-turn-coordination.md)。
 
-### 9.2 当前代码证据
+### 9.2 2026-10-11 基线的代码证据
 
-| 事实 | 当前入口 | 解释与边界 |
+| 事实 | 当时入口 | 解释与边界 |
 | --- | --- | --- |
 | 唯一模型/工具循环在纯 JVM Core | [AgentLoop](../../../core/agent/src/main/kotlin/com/helix/core/agent/AgentLoop.kt) 的 runToolLoop、runToolRound | 端口化模型、日志、上下文、工具和预算；可由替代宿主提供适配，不等于整个产品已有独立运行服务 |
 | 运行接口与宿主仍有应用耦合 | [AgentRuntime](../../../core/agent/src/main/kotlin/com/helix/core/agent/AgentRuntime.kt)、[AppAgentRuntime](../../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt)、[ChatService](https://github.com/dollarser/helix-agent/blob/7b4976d217a6738023f6a760fc94db98689483b2/app/src/main/kotlin/com/helix/app/chat/ChatService.kt) 的 agentRuntime 接线 | submit/cancel 回调原 ChatService 命令，observe 消费 Engine view；完整 Turn 生命周期仍依赖 App/Room |
@@ -175,7 +175,7 @@ Helix 已有单一 AgentLoop、单一 Turn 生命周期权威及统一工具执�
 | Browser 统一贡献与共享资源生命周期 | HXA-276、277 | 277 追加四类 owner 映射与跨层取消/退出场景：Turn、调度槽位、实际执行、插件引用；接入原 Runtime 事实，不重复执行注册表 |
 | Skill 上下文和 UI 观察质量 | HXA-278、279 | 按原契约验证内容失效/压缩一致性、标签发现和有界等待；模型收益以固定任务对照证明 |
 | 应用命令和读模型持续收窄 | HXA-274 的恢复展示切片先实施；其余随有实际需求的原任务处理 | 原用户动作身份、门禁、队列、Room 和 Engine 保持单一；没有消费者时不造通用 facade/event bus，不以 ChatService 行数或空壳化验收 |
-| 完整 Turn 宿主提取 | [HXA-287](../../completion-records/HXA-287.md)，2026-10-15已排期 | 原10月11日要求新消费者；本次评审以 App/Room 解耦和完整无页面测试为实际需求，与应用命令合并目标。尚未实施，不预建 CLI/远程 Server |
+| 完整 Turn 宿主提取 | [HXA-287](../../completion-records/HXA-287.md)，2026-10-15 排期，10-24 阶段 C 交付 | 原10月11日要求新消费者；本次评审以 App/Room 解耦和完整无页面测试为实际需求，与应用命令合并目标。Core 已接管完整生命周期，Room 适配器负责持久结算；最终主机与模拟器证据见[阶段 C 记录](../../evidence/development/harness-stage1-lifecycle-2026-10-24.md) |
 
 已交付工作保留原归属：HXA-220/223 是 Engine owner 与 live driver，HXA-234 是 Core 迁移，HXA-254/255 是项目/权限应用接口，HXA-256 是生产测试桥，HXA-257/258 是会话状态与事务；这些均不重复登记。HXA-271 的授权恢复及开放设备验收仍归原任务，274 只扩展投影及承载接口；HXA-235 的安装/快照引用仍由原任务负责，277 只增加原生资源。验收事实以各任务和当前 status 为准。
 

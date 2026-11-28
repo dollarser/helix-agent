@@ -31,7 +31,7 @@ Android 进程死亡还要求区分两类事实：数据库可以原子提交的
 
 ### 2026-09-29 自主恢复决定
 
-所有者授权 HXA-232：Harness 处理确定性恢复、LLM 处理策略调整；除必要授权审批外，不要求用户承担技术恢复。保留用户主动停止、只规划、权限撤销与总预算；模型不可用或无法证明安全继续时，系统可以如实结束，不伪造模型决定。此前人工 review/显式恢复条款是旧实现边界，按 HXA-232 逐项替换，任务未完成前不宣称全产品已实现。
+所有者授权 HXA-232：Harness 处理确定性恢复、LLM 处理策略调整；除必要授权审批外，不要求用户承担技术恢复。保留用户主动停止、只规划、权限撤销与总预算；模型不可用或无法证明安全继续时，系统可以如实结束，不伪造模型决定。[HXA-232](../../completion-records/HXA-232.md) 已按单设备范围归档。API 36 上，Luna 在归档回执已入库和未入库时均自动发起只读核查，无法证明的原调用结果保留 UNKNOWN。人工 review 仍可显式使用。
 
 直接 HTTP 推理的空响应恢复遵循 [模型连接 ADR 的当前契约](../provider/001-models-and-connection.md)：未交付文本（含 reasoning）或工具片段且故障可恢复时，初次请求外最多五次退避，每次创建 ModelCall 并计入原用量。内置与自定义网络推理同样适用；账号层同身份/原地址的预响应体 401 单次刷新独立计数。确定性配置/请求错误不盲重试，取消中断等待；订阅执行域不因包装获得执行重放能力，UNKNOWN 不由此重试或解除。
 
@@ -98,7 +98,7 @@ HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶
 当前开发库按单一基线设计，不要求读取 v29 等旧开发版本，也不为旧 review-resume 入口保留 receipt/checkpoint 兼容字段。当前版本若缺少必要 runtime record，按损坏/不完整事实处理，不从当前 Settings 猜造原执行配置；successor Turn 必须创建自己的 snapshot。仍服务当前原子命令、去重和恢复的字段按真实调用保留，与旧版本兼容无关。
 ### Decision history — 2026-10-02：执行稳定性与业务结果验收分离
 
-所有者明确取消以业务结果冲突为依据的全局执行互斥。终端/后台任务保留原身份与未知副作用记录，但不据此阻挡无关调用；同文件、同网络 origin、写/代码类别均不自动构成调度屏障。权限、原调用身份、短事务一致性、引擎和物理容量仍归 Harness；业务产物最终是否正确由用户和 LLM 验收。生产接线与测试归 [HXA-238](../../development/tasks/HXA-238.md)，不将这次裁决当成设备验证。
+所有者明确取消以业务结果冲突为依据的全局执行互斥。终端/后台任务保留原身份与未知副作用记录，但不据此阻挡无关调用；同文件、同网络 origin、写/代码类别均不自动构成调度屏障。权限、原调用身份、短事务一致性、引擎和物理容量仍归 Harness；业务产物最终是否正确由用户和 LLM 验收。生产接线与测试归 [HXA-238](../../completion-records/HXA-238.md)，不将这次裁决当成设备验证。
 
 ### 3. ToolCall batch 与模型历史按原调用顺序结算
 
@@ -281,11 +281,11 @@ UI 不直接访问 DAO。
 
 ### 15. Tool presentation 不是 execution authority
 
-HXA-229 的 per-call `ToolCallPresentation.modelIntent` 仅描述模型意图。`__helix_intent` 是 model-facing schema 的可选 reserved field；业务 schema 占用该 key 时 fail closed。在 Harness 的 Tool batch 入口一次性提取、sanitize、strip，随后 history 与执行共用 stripped arguments；单调用入口使用同一边界。
+仅原生 Linux 命令 `bash` 与 `code_linux_job_start` 在模型参数中提供可选 `description`。字段说明引导模型在命令难以一眼看懂时用用户语言简述动作。其他工具沿用自身参数，第三方工具自行定义的 `description` 作为业务参数传递。
 
-Dispatcher、MCP、Skill、effect classifier、approval binding 和 argsHash 只消费业务参数。`tool_calls.argsJson` 保存 stripped canonical args，`modelIntent` 单独持久化；Provider history 不重放 presentation metadata。缺失、非法、secret-like、控制字符、超长或明显结果/权限声明的 intent 回退 `ToolPurpose`，不拒绝原本合法的业务调用。Export 仍经过正文 redaction/sanitizer。
+命令说明在可信工具入口提取、清理，并与规范业务参数分开持久化。执行、审批绑定、参数哈希和 Provider 历史使用业务参数。省略或无法展示说明时，命令仍按其业务参数校验与执行。导出沿用既有脱敏规则。
 
-UI 标题优先展示有效 intent，无 intent 时展示 ToolPurpose，并保留工具名称、Harness 状态与耗时。展开只展示可读参数与结果，不重复 intent、工具名称或调用标识；只有长内容才提供一个完整内容入口。已知工具 schema 中的内部定位元数据不进入聊天预览、完整内容及搜索片段；正文、代码、错误和未知第三方业务字段不按关键词删改。原参数、结果、call identity 及审计仍保存在持久记录和显式技术诊断，模型上下文不受展示投影影响。待审批卡保持可见；status、result、approval、UNKNOWN/NEEDS_REVIEW 始终来自 Harness，不通过额外 LLM 总结推断执行事实。自然语言过滤是有界防护，不是语义真实性证明；通过过滤的文本仍不获得执行或授权权威。
+命令折叠行优先显示有效说明，缺省时从实际命令生成有界预览，必要时回退到本地化操作名。界面独立显示真实工具名和执行状态。后台控制行显示本次动作，可用时附原任务标题。其他工具按实际操作及目标显示。展开查看实际参数与结果，审批卡依据实际命令、参数和作用范围展示。已知工具 schema 中的内部定位元数据不进入聊天预览、完整内容及搜索片段；正文、代码、错误和未知第三方业务字段不按关键词删改。原参数、结果、call identity 及审计仍保存在持久记录和显式技术诊断，模型上下文不受展示投影影响。待审批卡保持可见；status、result、approval、UNKNOWN/NEEDS_REVIEW 始终来自 Harness，不通过额外 LLM 总结推断执行事实。自然语言过滤是有界防护，不是语义真实性证明；通过过滤的文本仍不获得执行或授权权威。
 
 Mobile Use输入动作的模型可见结果采用`status=DISPATCHED`、`effectStatus=UNVERIFIED`，只确认派发/平台动作调用完成，不能证明目标接受触摸或用户任务完成；后续由模型通过新观察或直接业务事实核验。此处UNVERIFIED不是执行器丢失回执的UNKNOWN，不改变ToolCall完成、取消、NEEDS_REVIEW或恢复状态。平台未提供拒绝回执时，不从节点缺失/页面不变伪造敏感过滤原因；Helix自身明确的敏感目标拒绝仍是执行前失败。仅变更Mobile Use工具输出契约与版本，保留历史结果，不修改核心状态枚举、Room或自动重放策略。
 
@@ -317,7 +317,7 @@ HXA-295 B/C 在 HXA-286/287 契约和应用宿主上承接跨会话能力：B �
 - Queue 与 Steer 共用原准入，Steer 绑定 `expectedTurnId`；目标结束/变化不能静默转向新运行。已结束任务的继续工作建立新 Turn，原终态和 UNKNOWN 不重写、不重放。
 - 受理、排队、进入上下文、实际运行与终态是不同回执；停止受理不等于实际退出。归档只组织会话，不停止/删除/撤权。子 Agent 拓扑、递归互唤和远程环境不是本能力的隐含部分。
 
-类型可在重构中直接调整，迁移同一行为路径时删除旧实现与重复入口，不为首版保留兼容壳。详细取舍见[本次研究](../../research/topics/session-management-2026-10-16.md)，实施与验收归[HXA-295](../../development/tasks/HXA-295.md)。
+类型可在重构中直接调整，迁移同一行为路径时删除旧实现与重复入口，不为首版保留兼容壳。详细取舍见[本次研究](../../research/topics/session-management-2026-10-16.md)，实施与验收归[HXA-295](../../completion-records/HXA-295.md)。
 
 ### 18. 会话查询投影与执行来源
 
@@ -574,3 +574,17 @@ Owner 要求聊天不显示 Call ID、snapshotHash 等内部字段，也不在�
 ## Decision history — 2026-11-23：队列保留受理配置与等待原因
 
 运行中的 Provider 可以编辑。队列投递和恢复使用同一组配置、Skill、引用与附件检查。已知条件变化留给用户处理；Room 按原会话、输入和 revision 更新停泊原因。该更新和恢复交付共享 Stop 闸门，保留原输入的单次恢复额度。领取记录绑定复验 revision；进程在领取后退出可重做同 revision 的只读复验。恢复为 PENDING 与恢复交付记录同事务写入，之后再次停泊才耗尽自动继续机会。并发复验仅一次能更新原 revision。
+
+## Decision history — 2026-11-25：普通聊天的停止确认
+
+用户停止普通聊天时，Helix 通过原 Turn 的停止命令取消在途模型传输，停止派发本轮尚未启动的工具，并在原调用的终态事务中保存已接收的可见回复正文。原 Turn 持久化为 `CANCELLED` 后即可向用户确认本轮已停止，用户可以在同一会话发送新消息。已执行的工具保留原结果，在途效果沿原调用对账，执行容量在执行器退出后释放。
+
+普通聊天的停止验收不要求上游确认推理结束。订阅 Runtime 按原 Job 记录本机执行退出；只有服务提供显式取消能力并返回可核验的结果时，才能另行报告上游任务已取消。参考 [Codex App Server](https://developers.openai.com/codex/app-server/) 的 `turn/interrupt`、`turn/completed` 与 [Claude Code 交互模式](https://code.claude.com/docs/en/interactive-mode#keyboard-shortcuts)的 Esc 中断语义。
+
+## Decision history — 2026-11-27：反问提交当前答案
+
+`ask_user` 单选与多选均支持改填自定义回答。输入有效正文会清除选项；点选选项会清除自定义正文。提交时按题目顺序发送所有仍选中的标签，或发送用户填写的正文，避免旧输入覆盖最后的选择。沿用普通用户输入的持久化与投递路径。该交互依据 Claude Agent SDK 官方示例的选项或自由文本回答方式。[Handle approvals and user input](https://code.claude.com/docs/en/agent-sdk/user-input#support-free-text-input)
+
+## Decision history — 2026-11-28：命令说明与调用标题
+
+OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可直接展示命令。Gemini CLI Shell 的可选说明附在命令与目录之后，确认界面使用实际命令。Codex 的执行记录按命令和运行事件展示动作及状态。Helix 的手机时间线沿用单标题与展开详情：仅命令启动入口接受可选说明；普通工具用实际目标生成标题，命令缺省时也能辨认操作。说明随工具字段提供。[OpenCode TUI](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/cli/cmd/tui/routes/session/index.tsx) · [Gemini CLI Shell](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts) · [Codex 命令渲染](https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/tui/src/exec_cell/render.rs)

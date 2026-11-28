@@ -55,7 +55,7 @@ workspaceId 标识实际工作资源，不等于逻辑 projectId。Project Memor
 
 目录创建和 Room 绑定不能假装是一个跨文件系统事务：使用可恢复的创建状态，失败后重试/清理只处理本次拥有的资源。会话不应显示“就绪”而目录尚未建立，恢复不得误删已写入的用户文件。
 
-用户选择外部目录后，支持的文件操作直接在所选资源上执行，不默认复制成另一个权威工作面。绑定不自动改变审批模式，不启动 Runtime，不申请额外权限；按需引导用户取得实际系统授权。consumer/developer 提供各自实际具备的目录来源，不借目录方案增添缺失 Runtime 或绕过渠道能力边界。
+用户选择外部目录后，支持的文件操作直接在所选资源上执行，不默认复制成另一个权威工作面。绑定不自动改变审批模式，不启动 Runtime，不申请额外权限；按需引导用户取得实际系统授权。Standard 和 Developer 通过同一实现列举共享存储卷，原生文件工具按卷定位；私有工作目录单独解析，SAF 通过原文档提供方解析。两渠道按各自实际具备的执行域运行，不借目录方案增添缺失 Runtime 或绕过渠道能力边界。
 
 外部目录不创建 Helix 内部布局，不以整个项目大小计算 App 私有工作区 quota。仍检查单次操作限制、暂存空间与磁盘失败；私有缓存和备份计入自身预算，不能因外部目录豁免 quota 而无限增长。
 
@@ -116,11 +116,11 @@ SAF 可能由远端文档服务提供，不能将 content URI 一律当作本地
 
 ### 9. 执行工作副本与映射（2026-10-17 目标契约）
 
-目标需要资源身份、会话绑定版本和不可变请求快照，并表达执行所需的工作副本/来源、live 或 snapshot 模式、environment/generation、cwd/映射版本及生命周期事实。现有 Entity、表结构和接口仅是评估基线，可按目标完整替换，生产中只保留一套权威账本。请求后切目录、环境重建或旧回包都不能改写原绑定。现行手动终端与支持的 POSIX Job 默认操作真实工作区；snapshot 为显式模式。信息展示按实际原位/副本事实报告，不恢复旧默认。
+请求冻结资源身份和会话绑定版本，执行记录保留实际环境、generation、cwd 及其映射。切换目录、环境重建或迟到回包均不能改写原绑定。手动终端与支持的 POSIX Job 操作真实工作区。
 
-默认直接操作选定的真实工作区，URI-native 消费者通过 Provider 原位读写。只有具体消费者不能使用 URI、确需 POSIX 桥接时才物化为明确副本；源引用、映射与输出单独表达，导回按当前授权和可提供的源版本保证处理。远程环境可直接访问真实资源时同样原位操作，远程不意味着必须复制。同源、同项目和同名均不证明副本一致；失效不静默回退，取消不回滚，断连核查原执行。副本保留/回收按真实 owner、引用及在途使用，不能随页面关闭清除。现行实现与有界双路径证据见[原位执行](../../development/proot-in-place-execution.md)及[结果日志](../../development/result-log-closeout.md)；[287](../../completion-records/HXA-287.md)/[288](../../development/tasks/HXA-288.md)只承接实际改动的接缝，不引入透明同步或任意 SAF 的 POSIX 仿真。
+默认直接操作选定的真实工作区，URI-native 消费者通过 Provider 原位读写。只有具体消费者不能使用 URI、确需 POSIX 桥接时才物化为明确副本；源引用、映射与输出单独表达，导回按当前授权和可提供的源版本保证处理。远程环境可直接访问真实资源时同样原位操作，远程不意味着必须复制。同源、同项目和同名均不证明副本一致；失效不静默回退，取消不回滚，断连核查原执行。副本保留/回收按真实 owner、引用及在途使用，不能随页面关闭清除。现行实现与有界双路径证据见[原位执行](../../development/proot-in-place-execution.md)及[结果日志](../../development/result-log-closeout.md)；[287](../../completion-records/HXA-287.md)/[288](../../completion-records/HXA-288.md)只承接实际改动的接缝，不引入透明同步或任意 SAF 的 POSIX 仿真。
 
-目标补充：同一 binding 的文件/exec/终端在支持时共享真实资源；手动终端无需会话。worktree/snapshot 是明确选择的模式，普通非 Git 目录不强制复制或 Git 化。现有 Git 累积差异和后续逐调用变更记录分别表达；审批预览不是执行结果，写后 diff 不是权限或无损撤销保证，不对任意 Shell 宣称 CAS 或增加全局文件锁。当前 LinuxRunTool 已默认 in_place 并支持严格相对嵌套 cwd，主应用只收取输出/登记引用；snapshot 是明确选择的有效模式，其现行命名不能当默认强制归档残留删除。跨来源层级 manifest 仍是独立候选；已交付默认原位不等待整套 286/287/288 再切换。
+同一 binding 的文件、exec 和终端在支持时共享真实资源；手动终端无需会话。Linux Job 使用工作区相对 cwd，主应用收取日志并登记实际文件引用。Git 累积差异与审批预览承担不同职责，Shell 对用户文件的并发写入沿用原有执行与核验边界。
 
 ## Alternatives considered
 
@@ -266,3 +266,7 @@ PreviewDatabaseGate 的只读身份检查、损坏不删除、确认后重建与
 ### Decision history — 2026-11-22：共享存储项目使用位置绑定
 
 项目通过已授权的共享存储卷与目录位置重新打开，适用于无法提供 inode allocation generation 的公共卷。该契约只适用于项目位置。执行中的调用仍沿用请求绑定、实时权限和目标变化检查。
+
+## Decision history — 2026-11-27：移除 Linux Job 快照模式
+
+Owner 要求同步和后台 Linux Job 只在获准工作区原位执行。保留原件可另存结果，附件导入单独调研。[Claude Code 工作区写入](https://code.claude.com/docs/en/sandboxing) · [Codex CLI 工作目录](https://learn.chatgpt.com/docs/developer-commands?surface=cli)

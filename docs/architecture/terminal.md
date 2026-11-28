@@ -1,6 +1,6 @@
 # 终端、日志与后台命令
 
-本页说明已交付 Linux Job、手动终端与多会话的当前结构和控制边界，交付证据见下方 HXA-194～199。决策见[执行域](../adr/runtime/001-execution-domains.md)、[终端与 Job](../adr/runtime/002-terminal-and-jobs.md)，最新未闭合条件看[实施状态](../development/status.md)。[HXA-236](../development/tasks/HXA-236.md) 已接入 Linux 原身份 status/`jobs_await` 与独立停止等待并完成基础主机验证；完整 J1 的观察上下文/可信类型进展判断与设备边界仍开放。AUTO 与用户提前释放原等待已由 [HXA-248](../development/tasks/HXA-248.md) J2-1/J2-2 交付；实际身份、租期与验证边界见该任务，不由普通后台启动或 await 推导能力。
+本页说明已交付 Linux Job、手动终端与多会话的当前结构和控制边界，交付证据见下方 HXA-194～199。决策见[执行域](../adr/runtime/001-execution-domains.md)、[终端与 Job](../adr/runtime/002-terminal-and-jobs.md)，最新未闭合条件看[实施状态](../development/status.md)。[HXA-236](../completion-records/HXA-236.md) 已接入 Linux 原身份 status/`jobs_await`、独立停止等待、观察上下文与可信执行器的进展判断。单设备范围已归档，分别验证了真实 Binder 阻塞时的容量、进程恢复和 fork 对父 Job 的控制隔离。AUTO 与用户提前释放原等待已由 [HXA-248](../completion-records/HXA-248.md) J2-1/J2-2 交付；实际身份、租期与验证边界见该任务，不由普通后台启动或 await 推导能力。
 
 ## 三种对象
 
@@ -28,7 +28,7 @@ developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会
 | `code_linux_job_cancel` | 仅 originalCallId；幂等取消原 Job，终态仍需收取结算。 |
 | `code_linux_job_collect` | 仅 originalCallId；取得原终态与归档，按原 output 及当前授权导入、结算预算与占用。失败重试此入口，不重新启动命令。 |
 
-`collect` 与只读查询分开。其文件效果由宿主查询原绑定和持久 ToolCall 参数决定，不信任收取请求提供替代路径；新 DENY、原工具禁用及撤销的 scope 会阻止延后写入。成功导入回执持久化后，重复收取不覆盖后续用户修改。未知/orphan 保留原身份与恢复审查，不能凭一次查询假定原进程退出；这不禁止其他任务执行。旧同步 `bash`/`code_linux_run` 继续返回同步结果。
+`collect` 与只读查询分开。其文件效果由宿主查询原绑定和持久 ToolCall 参数决定，不信任收取请求提供替代路径；新 DENY、原工具禁用及撤销的 scope 会阻止延后写入。成功导入回执持久化后，重复收取不覆盖后续用户修改。未知/orphan 保留原身份与恢复审查，不能凭一次查询假定原进程退出；这不禁止其他任务执行。`bash` 在调用内返回同步命令结果。
 
 Runtime 中断留下 ORPHANED 时，先在 Tasks 收取原结果。若旧进程是否停止无法确认，页面会提示重启设备后再次收取。宿主在提交前记录 Android 启动次数；旧记录首次收取时保存启动观察，必须在此之后实际重启。只有系统启动次数严格增加才能证明旧进程不再执行：此时结算原预算并释放占用，不导入未知输出、不重跑命令，执行状态仍为 ORPHANED。系统证据不可读或倒退时不自动释放。原 Turn 已结束时未知租期只结算一次，不以停止证明缺失为由永久保留预算。
 
@@ -44,7 +44,7 @@ Tasks 另有按原调用 ID 定位的后台命令行，链接原会话和命令�
 
 ## J1 观察与等待的阶段边界
 
-当前 status/await 通过唯一 Dispatcher 的 completion 路径及有界查询通道运行；等待释放业务 worker，但未实际退出的 Binder 查询仍占物理容量。用户停止等待与请求取消原 Job 分开，查询回执不会覆盖更新的控制回执。结果仍按原批次顺序作为普通 ToolResult 回填；HXA-236 后续另将原审计日志中的状态变化按当前会话/权限筛选，经同一 ContextCompiler 有界纳入已获准请求，不触发新推理或查询。可信 executor 的持久审计取代名称白名单来判定健康等待与无进展；[后续证据](../evidence/development/hxa236-context-progress-2026-10-01.md)明确当前验证与设备边界，早期基础阶段记录保持历史范围。
+当前 status/await 通过唯一 Dispatcher 的 completion 路径及有界查询通道运行；等待释放业务 worker，但未实际退出的 Binder 查询仍占物理容量。用户停止等待与请求取消原 Job 分开，查询回执不会覆盖更新的控制回执。结果仍按原批次顺序作为普通 ToolResult 回填；HXA-236 将原审计日志中的状态变化按当前会话/权限筛选，经同一 ContextCompiler 有界纳入已获准请求，不触发新推理或查询。可信 executor 的持久审计取代名称白名单来判定健康等待与无进展；[观察上下文记录](../evidence/development/hxa236-context-progress-2026-10-01.md)列出该切片的主机断言，后续设备覆盖见 [HXA-236](../completion-records/HXA-236.md)。
 
 HXA-238 已取消终端/后台 owner 造成的全局 EXECUTION_BUSY：运行、未知或待结算的终端/Job 只保留自己的身份，不阻挡普通 JS、Bash、文件或其他获准调用。v0.0.4 的提交前泄漏修复仍保留，但旧 owner 不再是应用级锁。当前 BUSY 只用于物理容量、同一执行控制或原生 QuickJS 单例；运行环境维护排除在用进程。原进程及输出泵未退出时仍占自己的槽和后台服务，其他空闲槽可执行；结果未收取不占物理槽。准确验证边界见 [HXA-238 证据](../evidence/development/hxa238-execution-provider-2026-10-02.md)。
 
@@ -100,7 +100,7 @@ developer 的侧栏提供独立终端入口，无需创建或选择聊天；默�
 
 HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收起键盘”扩大阅读区域；滚动/选字不请求键盘，只读连接不可输入。静态环境/共享 UID/租期说明与许可证在“帮助”中，错误与执行状态不隐藏。底部默认提供 Esc/Tab/Ctrl-C/Ctrl-D 和方向键，“更多键”展开 Home/End/PgUp/PgDn/Del、常用 Ctrl 编辑组合和 shell 符号；方向键经原模拟器处理应用光标模式，输入仍受原有队列和归属限制。字体为 Inconsolata Regular（初始 13sp，可双指缩放），CJK 缺字使用系统回退，不改终端网格语义；设备效果按本任务实际验收单列。
 
-从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，默认在绑定真实目录原位运行，显式 snapshot 才使用输入副本；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
+从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
 
 手动终端、Job 和共享容量由宿主与 Runtime 一致校验，不是 Android 固定上限；取消须等物理执行退出才能释放容量。覆盖安装故障及单步关闭的实现/验收见[故障记录](../bug-fixes/2026-10-19-terminal-package-replacement.md)。
 

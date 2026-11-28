@@ -12,7 +12,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 ## Decision
 
 - 手动文件管理入口不经过 Agent Loop。两变体按实时 Android 授权访问 Workspace、共享目录和可写 SAF；拒绝/撤销提供恢复入口和 SAF 替代，不承诺访问其他 App 私有目录。
-- 手动 resolver 与 Agent resolver 分离；手动授予的共享范围不自动扩大工具权限。UI 不直接访问存储基础设施。
+- 手动操作和 Agent 工具使用相同的系统卷身份和实时 Android 权限；手动操作直接响应用户，Agent 调用按会话策略与审批执行。UI 不直接访问存储基础设施。
 - 移除 SAF 来源时先释放该精确 tree URI 当前持久化的读写权限，再持久移除来源记录；失败不声称完成，保留可重试身份。同一来源的会话/项目绑定不独立持有系统授权；其他 tree 或单文档授权不受影响。原文件不删除，也不承诺撤销 Android 临时授权或已经打开的文件句柄。
 - 支持浏览、预览、分享及实际后端允许的新建、重命名、复制、移动、删除。API29 写入和 API30+ 共享访问按对应平台能力检查；Provider 声明与执行结果共同决定可用性。
 - 复制流式写入临时兄弟节点，验证大小/哈希后发布；移动在目标确认后删除源。同名不默认覆盖，显式覆盖先保存可恢复旧目标。目录批量操作和取消返回逐项部分结果，不宣称跨文件事务。
@@ -44,9 +44,9 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 所有者要求复核主流 Agent 实践并优化文件结果保留。采用“持久执行事实、真实文件、可选备份分别管理”：`write` / `edit` 的成功回执记录目标、写后 `sha256` 和字节数，带哈希前置条件的写入额外返回经发布检查的 `previousSha256`；未检查旧版本的写入不虚构旧哈希。回执不是文件内容副本，哈希也不保证文件之后未再变化。模型重试、任务失败或取消不回滚已经发生的修改。
 
-按任务需要保留可恢复版本时复用 `files_copy`：复制到明确的用户文件路径，确认返回哈希与接下来修改的 `expectedSha256` 一致，再执行修改；冲突则重新观察，不能把不一致的备份当作修改前版本。备份是普通持久文件，按实际目录授权、空间与清理规则管理，不随当前 Turn 结束自动删除。不新增默认全盘快照或另一套执行器。
+按任务需要保留可恢复版本时复用 `files_copy`：复制到明确的用户文件路径，重新读取目标并确认备份哈希与目标版本一致，再执行修改；冲突则重新观察，不能把不一致的备份当作修改前版本。备份是普通持久文件，按实际目录授权、空间与清理规则管理，不随当前 Turn 结束自动删除。不新增默认全盘快照或另一套执行器。
 
-恢复须由用户意图触发并重新走正常工具授权。文本可读取备份后用带当前 `expectedSha256` 的 `write` 恢复；若当前内容已不同于修改回执的写后哈希，先报告冲突，不擅自覆盖。现有 `files_copy(overwrite=true)` 没有调用方指定的目标版本条件，不能冒充冲突安全恢复。二进制版本回滚、跨文件事务及自动检查点 UI 本轮未实现。新建文件的删除同样是独立工具动作，不是取消的隐含后果。
+恢复须由用户意图触发并重新走正常工具授权。文本可读取备份后在重新读取当前目标后用 `write` 恢复；若当前内容已不同于修改回执的写后哈希，先报告冲突，不擅自覆盖。现有 `files_copy(overwrite=true)` 没有调用方指定的目标版本条件，不能冒充冲突安全恢复。二进制版本回滚、跨文件事务及自动检查点 UI 本轮未实现。新建文件的删除同样是独立工具动作，不是取消的隐含后果。
 
 直接修改源文件、执行副本和成果引用继续遵循 [Workspace 绑定](004-workspace-binding.md)：发布成果不代表源文件写回，临时执行材料也不代表持久备份。终端/脚本或外部工具的任意写入不在文件工具备份保证内。
 
@@ -147,3 +147,39 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 ## Decision history — 2026-11-22：当前目录递归搜索
 
 文件管理器按名称匹配当前文件夹及其子文件夹，复用当前来源的目录读取和授权检查。结果显示相对父目录，打开或操作时继续使用来源和完整相对路径。搜索按广度遍历，最多查看 128 个目录、返回 500 项。目录列表截断、子目录无法读取或搜索达到上限时显示结果可能不完整。
+
+## Decision history — 2026-11-26：模型文件编辑所依据的读取
+
+模型对完整小文本作普通 `read` 后，可直接 `edit`，不必抄摘要。宿主仅从**生成该编辑的实际模型请求**里，按原助手批次匹配 `read` 调用、工具回复和绑定目录下的同一目标；利用回复里的本地调用引用核对所属会话、成功状态及已验证的持久结果内容摘要。完整文本须为同一窗口从 0 到 EOF、可无损还原 UTF-8 字节且不超过 32 KiB。结果包摘要只验证出处，文件版本另从实际投递的文本字节得出。在工具历史、审批和执行前将版本写入参数；不查执行时的文件来填前置条件。权限、写前版本复核及冲突恢复不变。
+
+同一读取批次内同路径有多个不同版本、无全文件摘要的局部读取、预览、来源不明或不同会话均不自动绑定。并发同路径读取不靠完成顺序决定；未进入该请求的另一读取没有影响。没有请求证据的孤立调用和脚本不获得隐式版本。`write` 的覆盖条件不变，SAF 不承诺原子比较交换。
+
+交互参考 [Claude Code 工具](https://code.claude.com/docs/en/tools-reference) 的 Read/Edit 和 [Gemini CLI 文件工具](https://geminicli.com/docs/reference/tools/) 的读取与精确替换，参见[既有调研](../../research/topics/tool-and-plugin-competitive-review-2026-10-15.md)。这些接口区分读取与替换，不证明它们使用相同并发算法。Helix 以请求可见内容绑定是本地选择：`FileReadIdentityTest` 的逆序完成探针表明，相同路径、相同待替换文本可以对应两个版本，对错误版本补摘要会把应拒绝的修改变成成功。`FileEditObservationTest` 验证实际投递与持久结果的对应边界。
+
+## Decision history — 2026-11-26：串行重读与编辑冲突恢复
+
+按生成 `edit` 的请求消息顺序，只取最近一个包含同一目标 `read` 的助手批次。每个目标读取都须有唯一、可核验的工具回复，且这些回复必须给出同一文件版本。串行重读可以刷新版本；同批次版本冲突、缺少回复、读取失败或证据不足时，要求重新读取目标，不回退到旧批次。其他文件的读取不影响目标。调用方显式传入的 `expectedSha256` 仍按原值检查。
+
+普通完整小文本沿用上述字节校验。`read(includeSha256=true)` 即使只读目标片段，也由同一条流给出全文件 `sha256`，宿主在核实请求可见结果与持久成功结果一致后直接绑定该字段，模型无需抄摘要。执行读取内容时及发布写入前继续复核版本，冲突后先重读并对照当前内容，再决定如何编辑。`write` 的覆盖条件和 SAF 的并发保证沿用原契约。
+
+DSH 挂载观察策略后在宿主记录读取版本，`edit` 只需路径和新旧文本，外部变更可触发 `FS_STALE_VERSION` 并要求重读。Claude Code 在部分配置下允许文件变化后仍按唯一精确匹配编辑；Codex 的 `apply_patch` 在当前文件中寻找补丁上下文。Helix 保留全文件版本校验，以保护读取后发生在替换片段之外的修改。按请求批次选择版本让串行重读能解除冲突，同时保留并发读取的歧义。[DSH 观察策略](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/fs-observation-policy/README.md) · [DSH edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts) · [Claude Code Edit](https://code.claude.com/docs/en/tools-reference#edit-tool-behavior) · [Codex 文件补丁](https://github.com/openai/codex/blob/96eb400d1231f0199e96f640c740096087cf3e9b/codex-rs/apply-patch/src/file_update.rs)
+
+## Decision history — 2026-11-26：按修改范围选择前置条件
+
+普通单处 `edit` 以当前内容中唯一、精确的 `oldText` 为前置条件。其他位置变化可以与替换共存；依赖上下文时将上下文放入 `oldText`。执行器将匹配时读取的字节摘要传给发布层。显式 `expectedSha256` 始终严格校验。`replaceAll=true` 与 `write(overwrite=true)` 影响整文件，省略摘要时由宿主使用原请求中最近一批可核验的同文件读取；证据不足须重读。后端写前检查和写后读回各自只证明检查时的状态。
+
+单处替换参考 Claude Code 的唯一精确匹配和 Codex 在当前文件中寻找补丁上下文的做法。严格操作借鉴 DSH 的观察版本检查，审批前持久绑定原调用是 Helix 的实现选择。参见[竞品源码与文档对照](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)。
+
+新建文件在发布点要求目标仍不存在。本地优先用硬链接发布已同步的临时文件，不支持时以 `CREATE_NEW` 独占创建；后一种路径中断可能留下部分新文件。快照覆盖在临时文件同步后、重命名前复核摘要，外部写入仍可能发生在复核与重命名之间。SAF 新建核对提供方返回的文档身份和名称，通过新建 URI 写入；提供方改名或写入后验证失败时，保留可能已有外部副作用的事实。
+
+## Decision history — 2026-11-26：文件版本检查由宿主负责
+
+`edit` 和 `write` 的公开参数移除 `expectedSha256`。DSH 的文件工具公开路径与修改内容，其观察策略在宿主侧检查文件版本；Claude Code 的普通编辑支持在当前文件中精确匹配。Helix 的批量替换和覆盖写继续由宿主根据读取事实校验版本，冲突时重读。[DSH Write](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/write.ts#L75-L85) · [DSH Edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts#L87-L99) · [Claude Code Edit](https://code.claude.com/docs/en/tools-reference#edit-tool-behavior)
+
+## Decision history — 2026-11-27：统一读取后的文件版本依据
+
+模型读取当前目录 `.` 时，宿主使用本次请求绑定的工作区列出直属名称。只有已验证的 `type=file` 回执可提供对应文件的覆盖写入依据。若同一路径最近一次读取返回 `type=directory`，此前的文件读取证据失效。目录内各子文件的版本须通过读取相应文件确认。[统一读取契约](../tools/001-descriptor-contract.md#decision-history--2026-11-27用-read-读取文件和目录)
+
+## Decision history — 2026-11-27：系统共享卷
+
+Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动文件管理器复制的本地路径可在对话中按卷定位；复制 SAF 引用时保留 Provider 身份。[路径契约](001-session-paths.md)

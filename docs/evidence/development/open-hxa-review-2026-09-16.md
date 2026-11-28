@@ -14,11 +14,11 @@
 | [HXA-121](../../development/tasks/HXA-121.md) | 发行队列 | 与206/199复用同一候选版本证据；额外负责真机、签名包和发布材料，不重复造产品功能。 |
 | [HXA-122](../../development/tasks/HXA-122.md) | 发行队列 | 旧主/companion同签名与安装顺序已过期；仅主应用身份、包内组件、数据升级/降级边界。 |
 | [HXA-123](../../development/tasks/HXA-123.md) | 发行队列 | 可先准备材料；提交、审核、通过分别记账，不把计划渠道都当当前开发阻塞。 |
-| [HXA-125](../../development/tasks/HXA-125.md) | 收尾验收 | 已有导入与匿名样本不重做；只补缺失真实认证、拒绝、撤销、重连证据。 |
+| [HXA-125](../../completion-records/HXA-125.md) | 收尾验收 | 已有导入与匿名样本不重做；只补缺失真实认证、拒绝、撤销、重连证据。 |
 | [HXA-126](../../development/tasks/HXA-126.md) | 待决策 | 真实OAuth产品尚未接受，不排入当前实施主链；不要求等所有125厂商完成才做方案。 |
 | [HXA-129](../../completion-records/HXA-129.md) | 待决策 | 与207的现有安装/禁用闭环区分；只有新增共享所有权与版本journal才归本任务。 |
 | [HXA-130](../../completion-records/HXA-130.md) | 已交付 | 纯离线格式与ECDSA P-256验签器已实现并通过当时列出的离线单元测试；不添加在线市场运行时。 |
-| [HXA-190](../../development/tasks/HXA-190.md) | 收尾验收 | 旧APK安装、文件路径、压缩和主题大包拆出；本任务只收口订阅行为与剩余服务证据。 |
+| [HXA-190](../../completion-records/HXA-190.md) | 收尾验收 | 旧APK安装、文件路径、压缩和主题大包拆出；本任务只收口订阅行为与剩余服务证据。 |
 | [HXA-191](../../completion-records/HXA-191.md) | 待实现 | 审批折叠已归201，Goal创建归208，首次配置归205；这里只保留主题与会话/历史检索。 |
 | [HXA-192](../../completion-records/HXA-192.md) | 收尾验收 | 门禁修复/主分支集成不再当未做项；PlanSubmitIntegrationDeviceTest不等于用户审阅执行闭环。 |
 | [HXA-193](../../completion-records/HXA-193.md) | 收尾验收 | 单APK生产接线已存在；不重做UID改造，不再以help输出当执行证据。 |

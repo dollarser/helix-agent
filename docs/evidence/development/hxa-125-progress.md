@@ -2,6 +2,8 @@
 
 # HXA-125 真实来源与服务验收进展
 
+本文保留阶段证据。任务已按 Notion、Linear 两个指定服务结案，最终结果见[完成记录](../../completion-records/HXA-125.md)。
+
 日期：2026-09-05。M13 / HXA-125：in progress，未完成。开发分支 `codex/connector-portability`；所有者于 2026-09-05 后续授权本地合入 main，未推送，外部验收缺口不因合并关闭。
 
 ## 决定与范围

@@ -265,8 +265,7 @@ Helix/
 │   └── skills/
 ├── feature/
 │   ├── browser/
-│   ├── files/
-│   └── files-allfiles/
+│   └── files/
 ├── runtime/
 │   ├── quickjs/
 │   ├── proot-client/

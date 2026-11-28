@@ -21,7 +21,7 @@ Standard 是完整产品体验，不是只读或聊天试用版。consumer/devel
 
 “全部能力”指可用的能力集合，不是授权全放行：会话审批预设、目录/文件范围、LAN origin、Android 权限、Root/Shizuku 授权、执行域准备及物理容量仍分别检查；不自动创建授权、安装运行环境、连接服务或消费账号。运行环境继续按已接受的首次使用准备流程执行。
 
-Developer 的所有文件访问以 Android 实时授权为准。获得 `MANAGE_EXTERNAL_STORAGE` 后，固定公共目录表中的 `af-<key>` 自动可用；列举与解析均复核系统授权。未知 scope、越界路径及系统保护目录仍受限制，每次工具调用继续经过 Policy 与 Approval。
+Standard 与 Developer 使用同一套共享存储权限查询、申请、卷枚举和原生文件工具实现。API 29 分别查询或申请 `READ_EXTERNAL_STORAGE` 和 `WRITE_EXTERNAL_STORAGE`；API 30 及以上使用 `MANAGE_EXTERNAL_STORAGE` 系统设置。卷与路径在执行时按挂载状态和实际读写能力复核。文件工具继续按具体目标经过 Policy 与 Approval。
 
 developer 单 APK 包含私有进程 Runtime，consumer 排除对应组件。其他能力原则上保留在渠道允许范围，不因笼统“风险较高”删除。渠道差异落在 manifest、依赖、Capability 和 listing，不分叉 Agent Core、用户数据或主要 UI。
 
@@ -93,3 +93,5 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - 2026-11-06：Owner 要求首次打开期间先阅读必要说明，再自主配置可选权限，以利用初始化等待时间；数据不兼容与恢复失败始终优先，重置确认独立。保留旧已读状态，不新增保活服务。参考 [Tasker 后台运行说明](https://tasker.joaoapps.com/userguide/en/faqs/faq-problem.html)及 [Android Doze / App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby)、[前台服务启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)，仅借鉴按用途引导和真实状态，不承诺绕过系统限制。
 
 - 2026-11-22：Owner 取消 Developer 的逐目录二次勾选。目录表定义可识别的 scope，系统 grant 决定其当前可用性；移除持久开关，保留会话工具授权和路径包含性检查。
+
+- 2026-11-27：Owner 将系统共享卷和对应 Agent 能力统一到两渠道，取代固定公共目录表。商店声明与审核仍按实际分发目标办理。[Android 所有文件访问](https://developer.android.com/training/data-storage/manage-all-files)

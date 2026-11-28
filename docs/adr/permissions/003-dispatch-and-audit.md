@@ -117,3 +117,7 @@ Owner 明确 OpenAI 服务端原生公开网页搜索在模型请求前决定是
 ## Decision history — 2026-11-15：移除旧内部身份迁移
 
 Owner 要求全项目以当前最优和未来兼容为准、不兼容旧 Helix 版本。移除旧工具名与带版本插件来源键的启动迁移，以及仅为这些转换存在的存储接口和测试；所有当前消费者直接使用现行名称与稳定来源。保留当前来源/作用域隔离、外层禁用优先、旧执行引用与旧批准不得复用的反例。启动不删除或改写旧行、历史调用或用户资料；不同版本生产数据策略与实际数据清理不由此次代码删减自动授权。
+
+## Decision history — 2026-11-28：审批中的代码与运行限制
+
+审批卡按已注册工具身份和执行目标说明代码的含义。内置 JavaScript 执行器显示实际源码、QuickJS 限制及网络设置；内置 Linux 启动入口显示实际 `script` 和 PRoot 运行信息。其他工具的 `code`、`command` 等业务字段保留在完整参数中。这样用户可以根据实际运行环境作决定。OpenCode 的 `bash` 工具在自身实现中从实际命令计算权限匹配，并单独用 `description` 作展示标题；Gemini CLI 的 Shell 工具也由该工具生成执行确认详情。[OpenCode v1.2.0](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts) · [Gemini CLI v0.24.0](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts)

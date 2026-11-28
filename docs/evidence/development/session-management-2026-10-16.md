@@ -1,7 +1,7 @@
 # 会话管理首版实施与主机验证
 
 Date: 2026-10-16
-Scope: [HXA-295 A](../../development/tasks/HXA-295.md)；B/C 为后续重构计划
+Scope: [HXA-295 A](../../completion-records/HXA-295.md)；B/C 为后续重构计划
 
 ## 起点与范围
 

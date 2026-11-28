@@ -138,7 +138,7 @@ R5 将 Marketplace 和能力设置改为面向包的管理，保留组件详情�
 
 ## 8. J1 / J2：异步观察、等待与安全后台化
 
-本节为异步目标契约的唯一正文；第 18 节 描述迁移步骤，第 19 节 定义测试 oracle。沿用[异步 Job 调研](../research/topics/async-jobs-and-background-execution-2026-09-28.md)的 launch/join 思路，选择 completion-based 观察而非占用同步 executor。HXA-236 已实现 Dispatcher/Scheduler completion 与有界 Linux 查询/等待的基础主机交付；尚无 Runtime 变化推送，不宣称本节全部接口和 第 8.6 节 统一观察上下文已交付，具体余项见[原任务](../development/tasks/HXA-236.md)。
+本节为异步目标契约的唯一正文；第 18 节 描述迁移步骤，第 19 节 定义测试 oracle。沿用[异步 Job 调研](../research/topics/async-jobs-and-background-execution-2026-09-28.md)的 launch/join 思路，选择 completion-based 观察而非占用同步 executor。[HXA-236](../completion-records/HXA-236.md) 已交付 Dispatcher/Scheduler completion、有界 Linux 查询/等待和第 8.6 节的统一观察上下文。状态变化取自持久审计，未引入 Runtime 变化推送。单设备验收覆盖 Binder 阻塞、原身份恢复和 fork 控制隔离。
 
 ### 8.1 执行身份与结果事实
 
@@ -574,7 +574,7 @@ Plan/Goal/Todo/用户问答使用窄领域命令接口，不接收整个 AgentLo
 | [AutomationTools](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationTools.kt)：`action` 将非成功统一标记 `sideEffectFree=true` | 执行反馈正确性风险 | 先按发出前/后构造反例并修正结果事实；尚未证明真实设备重复提交，不以扩大重试掩盖 |
 | 同文件 `wait/findJson` 与 [AutomationWaiter](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationWaiter.kt) | 生产/测试接线与结果表达问题 | 验证真实生产路径，补原因、快照来源及截断，不重新造 UI 等待系统 |
 | [EffectFootprintBuilder](../../tools/framework/src/main/kotlin/com/helix/tools/framework/EffectFootprint.kt)：原 Accessibility/写/代码类别全局排他 | HXA-238 已按所有者裁决移除 | 不因类别/用户路径锁结果；保留真实权限、token/绑定校验、内部状态短同步及实际引擎容量，不重开旧全局屏障 |
-| [HXA-232](../development/tasks/HXA-232.md) 与 [Goal ADR](../adr/goal/001-lifecycle-and-completion.md) 的有界恢复核查 | 已接受实现与待评估策略分开 | 原执行器对账/去重/账本继续保留；核查限额和核查结束后的失败是当前策略，不作为所有未来恢复的永久终点 |
+| [HXA-232](../completion-records/HXA-232.md) 与 [Goal ADR](../adr/goal/001-lifecycle-and-completion.md) 的有界恢复核查 | 已接受实现与待评估策略分开 | 原执行器对账/去重/账本继续保留；核查限额和核查结束后的失败是当前策略，不作为所有未来恢复的永久终点 |
 | Goal 的自然语言完成判断、可选确定性验收 | 已正确区分模型判断和平台事实 | 不重开通用强制 verifier；恢复核查完成不冒充原任务完成 |
 | Mobile Use 锁屏/截图/渠道条件 | 平台能力、当前许可策略与候选功能分别记录 | 复用专题的状态事实；不默认建立“所有受阻任务都等待人工”的新工作流，不从亮屏/ADB 推导解锁资格或商店准入 |
 
@@ -717,7 +717,7 @@ HXA-277 的原生插件 owner、注册句柄与共享服务释放决定归 [ADR-
 
 ContextItem 的 `trust/authority` 是上下文来源属性，不是授权集合。用户引用一份 Skill/Memory 可以作为任务指导，但不能让其覆盖平台规则或替用户批准动作。用户请求、工具输出、引用和摘要保持角色/来源差异，不统一塞进高权威 system 文本。
 
-call 与 result 作为完整步骤原子选入/移除或压缩；未结算结果不伪造，当前用户目标、必要恢复事实和最新完整步骤必须保留或明确报告容量不足。`__helix_intent` 只作 presentation，在规范调用入口剥离一次，不重放到业务参数、审批 hash 和 Provider 历史。Manifest 保存引用与选择理由，不默认再存一份正文/凭据，导出沿用脱敏规则。
+call 与 result 作为完整步骤原子选入/移除或压缩；未结算结果不伪造，当前用户目标、必要恢复事实和最新完整步骤必须保留或明确报告容量不足。原生 Linux 命令的可选 `description` 只用于展示，规范入口提取后，业务参数、审批 hash 和 Provider 历史使用实际执行参数。Manifest 保存引用与选择理由，不默认再存一份正文/凭据，导出沿用脱敏规则。
 
 ### 16.2 内容源及首版处理
 
@@ -1144,10 +1144,10 @@ Automation 未来负责触发新 Run/Turn，不成为 AgentLoop 的工作流大�
 | Loop/TurnEngine/UI 分层 | **基线与完整宿主主线已交付**：AppAgentRuntime、TurnEngine 与 [当前架构](overview.md)、[UI 接入](../development/ui-prototype-integration.md) | [287](../completion-records/HXA-287.md) A 已在 `8297a4be` 交付；B 的独立工具展示与 Core round 已接入并通过主机及两渠道模拟器验收；C 的完整 Engine/driver/Room 生命周期已交付，见[阶段证据](../evidence/development/harness-stage1-lifecycle-2026-10-24.md)；跨会话新能力不包含在内 |
 | 执行/日志/原位/清理 | **已完成有界交付**：[原位执行](../development/proot-in-place-execution.md)、[日志](../development/result-log-closeout.md)、[清理](../evidence/development/obsolete-path-cleanup.md) | 不重做原位默认、嵌套 cwd、结果补读、不重放或技术恢复。288 的类型/JSON 分支按具体职责评估，不一律删除 |
 | 插件内容/共同预算 | **结构接缝已交付**：`8297a4be` 的类型化贡献、可信帮助资格、实际调用工具读取引用及唯一 Compiler 预算；删除旧聚合与名称特判 | [286](../completion-records/HXA-286.md)/[293-A](../completion-records/HXA-293.md) 的结果以 checkpoint 证据为限；293-B 效果实验另行，不开放任意历史重写 |
-| 文件/网页/MCP Resources | 10 月 24 日已验原生 glob/字面量 grep。当时网页侧仅有原始 HTTP，MCP 侧仅有资源元数据。 | 后续已有文件自主定位样本、网页正文读取、MCP 文本消费和二进制引用回填。付费 Search 实接、第三方 Resources 服务及真实模型理解二进制仍分别待验。见 [289](../development/tasks/HXA-289.md)、[290](../development/tasks/HXA-290.md)、[291](../development/tasks/HXA-291.md)。 |
-| Browser/Mobile Use | **已有基线＋新能力/待验边界**：BrowserInteractionTools.browser_type、AutomationToolOutcome 的派发/未核实事实及既有后端 | [292](../development/tasks/HXA-292.md) 区分新表单能力、客户端可复现缺陷、仅待 OEM/生命周期验收和模型视觉局限，不重建手机规划器 |
+| 文件/网页/MCP Resources | 10 月 24 日已验原生 glob/字面量 grep。当时网页侧仅有原始 HTTP，MCP 侧仅有资源元数据。 | 已验收文件自主定位、网页搜索与正文读取，以及 MCP 文本消费。真实模型读对了本机 MCP 的 PNG、JPEG 盲测短码。逐格式补验及自配 OpenAI 账号的完整 Android 聊天补验已关闭。MCP 跨模型与第三方服务的结果见原卡。Tavily 验收范围为官方接口契约。见 [289](../completion-records/HXA-289.md)、[290](../completion-records/HXA-290.md)、[291](../completion-records/HXA-291.md)。 |
+| Browser/Mobile Use | **已有基线＋新能力/待验边界**：BrowserInteractionTools.browser_type、AutomationToolOutcome 的派发/未核实事实及既有后端 | [292](../completion-records/HXA-292.md) 记录表单交付、单设备动作与进程恢复结果，以及模型视觉样本的适用范围；OEM 扩展和长稳已按 11 月 18 日决定关闭 |
 | Memory 选择 | **有界实验已完成，保留默认策略**：MemoryContext 最多两域、每域摘要前 1000 字符；现有 list/search/read 已可读后续条目 | [293-B](../completion-records/HXA-293.md) 更正有效样本 baseline/index 各 3/4，未证明候选收益；日志消费仍波动，见[实验记录](../evidence/development/memory-log-effect-experiment.md)，不新增检索平台 |
-| 默认快照/嵌套 cwd 重做前提 | **已被替代/取消**：LinuxRunTool 与原位/日志交付已证明默认 in_place 和严格嵌套 cwd | 取消重复功能实施，不给旧类/接口分层豁免；显式 snapshot 保留有效用途 |
+| 默认快照/嵌套 cwd 重做前提 | **已被替代/取消**：LinuxRunTool 与原位/日志交付已证明默认 in_place 和严格嵌套 cwd | 取消重复功能实施，不给旧类/接口分层豁免；Linux Job 原位执行 |
 | 已有能力的其他设备组合 | **仅待验收**：已交付终端/资源/UI 的 OEM、低内存、长稳等未覆盖组合见 [status](../development/status.md) | 按明确授权验证具体组合；不先重构，也不把未覆盖当已知代码缺陷 |
 | 集成验收 | 原计划按实际交付的切片做集成验收。[294 完成记录](../completion-records/HXA-294.md)已收录 A/B（含 287-C）的结果。 | 288 当时没有对应改动；该批验收仅覆盖记录中的切片与恢复边界。 |
 | Provider/Knowledge/Memory 存储 | **仍有效，不安排全面重构**：ModelProvider/BoundModelProvider、KnowledgeStore 与 MarkdownMemoryStore 各有当前消费者 | 网络专属便捷属性可随真实 Provider 工作局部整理；没有确认全域缺陷。知识核对/来源与记忆作用域不同，不因正文都是 Markdown 合库 |
@@ -1246,11 +1246,11 @@ flowchart TD
 
 #### 23.3.1 目录、资源与执行环境
 
-当前已交付：在获准且支持的 POSIX 真实工作区默认 `in_place`，生成代码/文档留在原处，主应用采集有界输出并登记文件引用；`snapshot` 是显式模式，不自动写回。LinuxRunTool 已支持严格 workspace-relative 嵌套 cwd；不再要求先复制全目录或归档整份工作副本。证据见[原位执行](../development/proot-in-place-execution.md)和[结果日志收尾](../development/result-log-closeout.md)。
+当前已交付：在获准且支持的 POSIX 真实工作区默认 `in_place`，生成代码/文档留在原处，主应用采集有界输出并登记文件引用。LinuxRunTool 已支持严格 workspace-relative 嵌套 cwd；不再要求先复制全目录或归档整份工作副本。证据见[原位执行](../development/proot-in-place-execution.md)和[结果日志收尾](../development/result-log-closeout.md)。
 
 资源身份、内容版本、请求目录、执行 mapping/generation 和展示短路径继续分离。切目录、重建环境、同名跨根或旧回包不得重定向在途调用；文件已保存不等于已发布或已披露。URI-native 消费者使用 Provider，任意 SAF URI 不可通用转成 POSIX；仅真正需要 POSIX 且无法原位访问时才明确物化，导回需当前授权和可提供的版本保证，不透明同步。
 
-显式 snapshot 的跨来源层级 manifest 仍是增强候选；现行 LinuxInputSnapshot 命名用于有效模式，不可按死代码删除。目录选择器现有搜索/来源显示应在 289 实施前逐项复核，只补真实缺口。新的后端或映射路径按撤权、同名、源变化、部分发布/收取与重复 ACK 验证，不重新迁移全部现行路径。
+2026-11-27 已撤销快照模式及跨来源层级候选。[HXA-289](../completion-records/HXA-289.md) 已验收会话与项目目录选择器按名称或目录标识筛选、同名来源辨识及精确引用回传。新的后端或映射路径按撤权、同名、源变化、部分发布/收取与重复 ACK 验证，不重新迁移全部现行路径。
 
 默认原位与显式副本的权限、原身份和实际输出边界都须保留；取消不回滚，不向任意 Shell/Provider 承诺 CAS，不因业务文件竞争引入全局执行锁。远程/worktree/后台同步仍按单独产品裁决，不因本节提前建设。
 
@@ -1278,7 +1278,7 @@ RUNNING 是“可能跨越外部效果”的持久边界，不承诺动作已经
 
 清理按责任分别完成：Runtime/executor 提供实际退出和输出 drain 事实，插件/宿主 owner 按真实使用、引用及 lease 释放资源，产物库按持久引用/GC 回收。退出可释放对应执行容量，尚在运行的输出通道及仍被引用的结果继续受其 owner 保护；清理失败保留未释放事实，不误删其他消费者资源，也不以取消确认替代退出。
 
-Mobile Use 授权不跨对话，只由用户手动撤销结束；选择插件、操作准入、系统能力和截图向模型披露仍分别核验。截图不为已覆盖的同一授权反复确认；切换接收模型/出网目标或 scope 不在原批准内时依现行披露契约处理。不得将持续授权解释为可以重放旧点击或复用旧节点。
+Mobile Use 授权不跨对话，只由用户手动撤销结束；选择插件、操作准入、系统能力和截图向模型披露仍分别核验。无障碍后端在调用平台窗口或整屏截图 API 前检查 `shareScreens`，关闭时拒绝此次采集；成功的原生 `ui_screenshot` 直接结果按活动原会话、原 Turn 的调用绑定交给实际接收模型，投影和读取时不重查来源或原采集范围。文件重读沿用[工具图像披露规则](../adr/agent/011-tool-multimodal-vision-feedback.md)。不得将持续授权解释为可以重放旧点击或复用旧节点。
 
 目录准入同时核对原请求绑定、目标 Workspace/环境实例、映射及实际后端能力；传输和回写是具体读/写/披露效果，不因“准备环境”跳过授权。已涵盖范围不重复询问；撤权、旧 generation 或不再可用的源必须拒绝新效果，不能改绑同名目录。取消不是回滚，断连先按原执行身份对账再决定后续工作。未来远程真实旅程就绪时另定 endpoint 认证、环境身份核验、传输授权、lease、去重 receipt 与恢复协议；本轮不建设远程注册平台或新增 Turn owner。
 
@@ -1343,7 +1343,7 @@ extensions/*, runtime/*   # 插件贡献和执行适配，保持真实隔离边�
 
 以后新增执行环境时，先证明某一具体工具/Runtime 的真实消费者，再实现对应 backend 和必要 transport；不预建 RemoteTarget、host 注册平台、权限同步或通用 RPC schema。同设备的本机函数、Binder、MCP 已是不同适配方式，足以验证接口是否合理。部署位置与工具名称分开，模型不会因为替换执行后端而获得新授权。
 
-Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount 适配，不增加一个绕过原文件服务的万能文件系统。条件写/原子替换仅在 Provider 有真实机制时声明；本地先 hash 再写是乐观冲突检查，不是跨外部编辑器的原子 CAS。既有内部状态与发布幂等保护保留，用户文件竞争由版本检查、事实反馈和任务验收处理，不新增全局文件/终端互斥。PRoot 共享 UID 的能力边界不因工作副本或路径映射而增强。
+Workspace 后端按实际能力提供 Path、SAF 或真实目录挂载 适配，不增加一个绕过原文件服务的万能文件系统。条件写/原子替换仅在 Provider 有真实机制时声明；本地先 hash 再写是乐观冲突检查，不是跨外部编辑器的原子 CAS。既有内部状态与发布幂等保护保留，用户文件竞争由版本检查、事实反馈和任务验收处理，不新增全局文件/终端互斥。PRoot 共享 UID 的能力边界不因工作副本或路径映射而增强。
 
 #### 兼容与替换裁决
 
@@ -1352,7 +1352,7 @@ Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount �
 | 原 AppAgentRuntime → 宽 ChatService 回调、ChatToolCalls/Settlement 混 UI/存储 | 已由 287 应用命令、Core 生命周期和独立投影替换，旧路径删除。现 AppAgentRuntime 适配中立运行端口并补持久终态观察，具有有效职责，不是旧 API 兼容转发；不保留新旧入口并行 |
 | 原插件 helix-docs 特判/多处内容拼串 | 286 已用显式内置帮助资格与内容贡献替换并删除旧聚合。Provider 最终文本序列化是合法边界，不以仍有字符串拼接判失败，也不让第三方取得内置帮助信任 |
 | 已交付 Registry/Engine/Compiler 的现有类、模块 | 能力/安全/状态语义仍有效；布局/接口不冻结，违反目标分层就直接迁移/删除，已通过旧验收不免除依赖检查 |
-| 手动用户命令与模型工具、HTTP/WS、平台/SDK 协议适配、显式 snapshot | 当前不同能力/权限/协议路径，不是已证明的旧版兼容。不可机械合并；多实现若确属等价过渡才随切片删除 |
+| 手动用户命令与模型工具、HTTP/WS、平台/SDK 协议适配 | 当前不同能力/权限/协议路径，不是已证明的旧版兼容。不可机械合并；多实现若确属等价过渡才随切片删除 |
 | 技术恢复、默认配置、readiness/观察投影 | 网络的安全有界恢复和平台兜底保留；不得回退账号/模型/授权/执行身份，不叠加业务重发。未证明有废弃 fallback，不创建猜测删除任务 |
 | 旧 schema/接口/执行别名 | 新内部目标不承担旧版本调用兼容；逐项验证真实引用、序列化、DI/Manifest/JNI/变体后删除被替代路径。上线前测试数据按 AGENTS 的外部一次性转换／针对性干净安装策略处理，不在 App 中维持历史迁移链；具体删除仍需对应动作授权，不自动清库或恢复旧版本双写 |
 
@@ -1381,11 +1381,11 @@ Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount �
 
 #### 23.7.3 目录优化与工作副本迁移检查点
 
-原“保留默认 Job 快照、完整原位待切换”的阶段前提已被实际交付替代。当前默认原位、显式 snapshot 和手动终端按各自原身份工作；只对新映射/新后端/目录定位真实缺口加验，不重建已完成模式。具体事实与边界见 第 23.3.1 节 和 Workspace ADR，不另设目录迁移总计划。
+原“保留默认 Job 快照、完整原位待切换”的阶段前提已被实际交付替代。当前原位 Job 和手动终端按各自原身份工作；只对新映射/新后端/目录定位真实缺口加验，不重建已完成模式。具体事实与边界见 第 23.3.1 节 和 Workspace ADR，不另设目录迁移总计划。
 
 #### 23.7.4 当前清理基线与替换验收
 
-[原清理记录](../evidence/development/obsolete-path-cleanup.md)已删除经证实失效的旧 UI/运行分支、字段和一次性改写器；有效动态注册/帮助、显式 snapshot、平台和外部协议适配保留。后续每片替换全部当前消费者、删其重复旧路径，不保留无收益兼容壳；不能凭 grep 无引用或类名判死代码。未知是否有效者先列证据缺口，不产生自动删除任务。本轮不动代码或用户数据。
+[原清理记录](../evidence/development/obsolete-path-cleanup.md)已删除经证实失效的旧 UI/运行分支、字段和一次性改写器；有效动态注册/帮助、平台和外部协议适配保留。后续每片替换全部当前消费者、删其重复旧路径，不保留无收益兼容壳；不能凭 grep 无引用或类名判死代码。未知是否有效者先列证据缺口，不产生自动删除任务。本轮不动代码或用户数据。
 
 ### 23.8 验证矩阵、收益与接受条件
 
@@ -1413,7 +1413,7 @@ Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount �
 | 主进程死亡、Runtime 存活/死亡、恢复对账 | 授权设备：原事实/原身份，旧 Turn 不复活；只有经过原准入的 successor 才产生新模型工作 |
 | 同名跨环境、请求后切 cwd、替换映射/旧 generation | 已变更契约的 286/287/288 JVM＋Room：调用与结果仍指向原工作副本/版本；错误身份在开始前拒绝，不静默换到新目录或实例 |
 | 多输入同名/不同名、嵌套目录、源在复制期间改变 | 288 夹具：manifest 保留来源到 guest 的确定映射；目标冲突/越界拒绝，取消后不发布残缺输入，变化不伪称原子快照；命令实际读取预期字节 |
-| 原生写 → snapshot exec → artifact → 原生读 | 现行路径与所改 Room/执行适配集成：每一步来源、内容 hash、原调用和映射一致，副本不冒充源；按当轮授权再验证实际 PRoot，编译不算运行 |
+| 原生写 → 原位 exec → artifact → 原生读 | 现行路径与所改 Room/执行适配集成：每一步来源、内容 hash、原调用和映射一致，副本不冒充源；按当轮授权再验证实际 PRoot，编译不算运行 |
 | SAF grant 撤销、Provider 不支持/失联、回写冲突 | Workspace/288：不降级成另一个目录，保留已产生效果与产物；只在真实能力下声明条件写，无条件覆盖不假称 CAS |
 | 产物保存后发布失败、重复 collect、通知失败 | Room＋产物适配：可按原 receipt 继续发布，不重跑命令/重复引用/重复回写；持久成功不因 UI 异常改成失败 |
 | 搜索/压缩/跨会话引用含环境路径 | 289/293/295：可重新读取准确资源，压缩保留源与副本差别；URI/URL/执行句柄不混用，跨会话不复制 grant 或终端控制权 |
@@ -1453,7 +1453,7 @@ Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount �
 
 ### 23.10 会话管理与受控任务投递
 
-根据[竞品与源码复核](../research/topics/session-management-2026-10-16.md)，采用“宿主会话应用命令/查询 + 原 TurnEngine + 原持久输入”的单一路径。会话、Turn、执行资源分开；UI 已有的新建/分支/搜索/归档/恢复保留。当前首版查询本会话和已保存引用、条件修改标题，扩展按 [HXA-295](../development/tasks/HXA-295.md) B/C 接续，长期决定归 [ADR-AGENT-001 第 17 节](../adr/agent/001-turn-coordination.md#17-会话查询与管理)。
+根据[竞品与源码复核](../research/topics/session-management-2026-10-16.md)，采用“宿主会话应用命令/查询 + 原 TurnEngine + 原持久输入”的单一路径。会话、Turn、执行资源分开；UI 已有的新建/分支/搜索/归档/恢复保留。[HXA-295](../completion-records/HXA-295.md) 已交付本会话及已保存引用查询、条件改名，以及 B/C 的受控跨会话查询、幂等创建与 Queue/Steer 投递，长期决定归 [ADR-AGENT-001 第 17 节](../adr/agent/001-turn-coordination.md#17-会话查询与管理)。
 
 - **286 共同契约**：补目标会话与操作范围、可信用户/委托输入来源、授权版本、历史游标/快照及投递 receipt。范围不是模型自填 `approved=true`，引用快照不变成源会话授权。
 - **287 应用宿主**：UI/通知/浮窗/会话工具共用最小命令与查询，清除 ChatService 的宽入口耦合。读取不恢复执行；create 只建身份，submit/Queue/Steer 走原持久准入；原 Engine/Room 是唯一 owner。首版的名字和 DTO 可直接替换，不留桥接兼容负担。
@@ -1463,7 +1463,7 @@ Workspace 后端按实际能力提供 Path、SAF、Job snapshot 或 live mount �
 
 归档不是停止、删除或撤权；继续已结束会话不复活旧 Turn。Mobile Use 仍是插件，会话管理不移入插件或通用执行器；新会话和跨会话消息不复制手机操作授权及旧 node/frame。远程电脑连接、云会话服务、子 Agent 拓扑/递归互唤和永久删除不在本次目标内，第 23.9 节 的扩展边界保持。
 
-以下为 2026-10-16 的顺序依据，不是当前执行计划；当前由用户请求与对应 HXA 确定：295 A 已交付，301 又补了 Standard R8/真实模型证据；B/C 等 286 契约、287 对应应用/真实 Room 和相应执行接缝就绪后推进，不等待 287/288 整任务结束。B 的读取/授权可先验收，C 的创建与投递后验收；不把整个 295 设为 287 的反向前置。两渠道基于相同宿主能力，不无故增加 Advanced 限制。
+2026-10-16 的实施顺序是先交付 A，再沿 286 契约与 287 的应用/Room 接缝推进 B 的读取/授权和 C 的创建/投递。301 后来补充了 Standard R8 与真实模型证据，295 A/B/C 均已归档。两渠道基于相同宿主能力，不无故增加 Advanced 限制。
 
 ### 23.11 会话存储优化接续
 
@@ -1498,7 +1498,7 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 
 常驻不等于永不退出。Android 背景限制、系统回收、连接中断与模型失败都必须返回可核查状态；授权是否继续有效由原授权规则决定，执行句柄则按原实例重新取得。恢复不能复用旧 node/gesture、伪造 shell 内存或重放未决副作用。账号服务若要求比现有同 UID Runtime 更强的秘密隔离，先修改原 Runtime/Provider ADR 并证明机制，再允许接入；不能用产品文案代替隔离。
 
-上述候选待目标包/场景及当次实施授权后登记具体切片，已有任务不被默默扩容。近期优先交付 289/291/292/293-A 的确定增量，再按实际使用需求选择本地插件运行或模型跨会话投递；不存在“导入格式全识别后必须全部能运行”的隐含承诺。
+上述候选待目标包/场景及当次实施授权后登记具体切片，已有任务不被默默扩容。当时优先安排 289/291/292/293-A，交付与外部验证边界见第 23.1 节。跨会话投递后来由 [HXA-295](../completion-records/HXA-295.md) 交付，本地插件运行仍按具体目标包确定范围；不存在“导入格式全识别后必须全部能运行”的隐含承诺。
 
 ### 2026-10-24 阶段 1 C 实施检查点
 
@@ -1509,7 +1509,7 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 
 ### 2026-10-26 有界收尾检查点
 
-本轮校正 第 23.2 节、第 23.7 节 中把原 Engine→Room 和宽 ChatService 回调写作现状的过时描述，保留历史动机与阶段证据。PRoot 安装事实／UI 资源分离已落地，旧翻译文本／资源接口删除；Dispatcher 内部观察类型、截图披露资格和请求-only 路径投影经核查继续保留，不另造角色框架或增加动态授权。范围、验证与未覆盖见[收尾记录](../evidence/development/architecture-closeout.md)，不外推为全项目目录均已最优或后续能力已经实现。
+本轮校正 第 23.2 节、第 23.7 节 中把原 Engine→Room 和宽 ChatService 回调写作现状的过时描述，保留历史动机与阶段证据。PRoot 安装事实／UI 资源分离已落地，旧翻译文本／资源接口删除；Dispatcher 内部观察类型继续保留。截图披露和文件历史分别遵循当前权限与 [Workspace ADR](../adr/workspace/001-session-paths.md)，不另造角色框架或增加动态授权。范围、验证与未覆盖见[收尾记录](../evidence/development/architecture-closeout.md)，不外推为全项目目录均已最优或后续能力已经实现。
 
 ## 24. 总体架构蓝图与渐进重构路线
 
