@@ -8,6 +8,8 @@ data class VisualArtifact(
     val sizeBytes: Long,
     val width: Int,
     val height: Int,
+    /** Set by the native publisher only after registering the capture against its acquisition grant. */
+    val registeredScreenCapture: Boolean = false,
 ) {
     init {
         require(artifactId.isNotBlank())
@@ -26,11 +28,12 @@ data class ImageBinding(
     val turnId: String? = null,
     val modelId: String? = null,
     val consentId: String? = null,
+    val destinationIdentity: String? = null,
 ) {
     init {
         require(sessionId.isNotBlank() && messageId.isNotBlank())
         require(sha256.length == 64 && sha256.all { it in "0123456789abcdef" })
-        require(consentId == null || !modelId.isNullOrBlank())
+        require((consentId == null && destinationIdentity == null) || !modelId.isNullOrBlank())
         require(modelId == null || !turnId.isNullOrBlank())
     }
 }

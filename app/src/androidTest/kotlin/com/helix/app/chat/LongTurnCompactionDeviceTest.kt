@@ -205,41 +205,25 @@ class LongTurnCompactionDeviceTest {
             assertEquals(keptCalls.dropLast(1), keptResults)
         }
 
-    @Test fun expansionFailsAfterThreeAttemptsWithoutUsingOriginalHistory() =
+    @Test fun expansionSettlesFailedCallAndReadmitsOriginalToolHistory() =
         withStorage { storage ->
             val current = start(storage)
             repeat(4) { batch(storage, current.id, it) }
             val original = request(storage)
             val round = contextCompactionRound(storage, "s", current.id, settings, false)
-            repeat(3) { attempt ->
-                val plan = requireNotNull(round.prepare(original).plan)
-                val stream = kotlinx.coroutines.runBlocking { current.beginModelStream(true) }
-                stream.apply(ModelEvent.TextDelta("not a useful summary ".repeat(750)))
-                stream.apply(ModelEvent.Completed("stop"))
-                assertFalse(ContextCompaction.hasUsefulGain(plan, stream.text))
-                val terminal =
-                    runBlocking {
-                        round.finish(
-                            plan,
-                            stream,
-                            stream.terminal(false),
-                            current,
-                            next(),
-                            "Compacted",
-                            "Unchanged",
-                        )
-                    }
-                if (attempt < 2) assertNull(terminal) else assertEquals("CONTEXT_NO_GAIN", terminal?.errorCode)
-            }
+            val plan = requireNotNull(round.prepare(original).plan)
+            val stream = current.beginModelStream(true)
+            stream.apply(ModelEvent.TextDelta("not a useful summary ".repeat(750)))
+            stream.apply(ModelEvent.Completed("stop"))
+            assertFalse(ContextCompaction.hasUsefulGain(plan, stream.text))
+            assertNull(round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted", "Unchanged"))
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
-            val prepared = round.prepare(original)
+            val prepared = round.prepare(request(storage))
             assertNull(prepared.plan)
-            assertNull(prepared.request)
-            assertEquals("CONTEXT_NO_GAIN", prepared.failure?.errorCode)
-            current.settleFixtureTerminal(requireNotNull(prepared.failure))
-            assertEquals(original.messages, request(storage).messages)
-            assertEquals(3, storage.modelCalls.listByTurn(current.id).count { it.state == "FAILED" })
-            assertEquals(3, storage.modelCalls.listByTurn(current.id).size)
+            assertNull(prepared.failure)
+            assertEquals(original.modelRequest(), prepared.request)
+            assertEquals(1, storage.modelCalls.listByTurn(current.id).count { it.state == "FAILED" })
+            assertEquals(2, storage.modelCalls.listByTurn(current.id).size)
         }
 
     @Test fun nonRetryableServerFailureCannotEnterCompactionRetry() =

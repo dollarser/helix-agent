@@ -7,6 +7,7 @@ import com.helix.feature.browser.webview.WebViewTabHost
 /** Activity-owned UI resources. The application facade keeps only a weak binding to this owner. */
 class BrowserViewOwner(
     activity: Activity,
+    private val blockNetworkLoads: Boolean = false,
 ) {
     private var activity: Activity? = activity
     internal val hosts = HashMap<String, WebViewTabHost>()
@@ -21,6 +22,7 @@ class BrowserViewOwner(
     ): WebViewTabHost {
         val current = checkNotNull(activity)
         return WebViewTabHost(current, listener, canShowDialogs).also { host ->
+            if (blockNetworkLoads) host.webView.settings.blockNetworkLoads = true
             // Tool-owned pages need a real viewport without selecting the user's browser tab.
             val window = current.window.decorView
             if (window.width > 0 && window.height > 0) {

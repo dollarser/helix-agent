@@ -85,7 +85,7 @@ class ToolCallPresentationStorageDeviceTest {
                         id = state,
                         turnId = "turn",
                         callId = state,
-                        name = "time_now",
+                        name = "bash",
                         version = "1",
                         argsJson = "{}",
                         state = state,

@@ -665,6 +665,6 @@ class ApprovalFlowDeviceTest {
     }
 
     companion object {
-        const val FLOW_TOOL_NAME = "hxatest.flowrow"
+        const val FLOW_TOOL_NAME = "hxatest_flowrow"
     }
 }

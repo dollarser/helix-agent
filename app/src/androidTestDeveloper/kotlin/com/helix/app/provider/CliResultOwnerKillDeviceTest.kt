@@ -161,6 +161,7 @@ class CliResultOwnerKillDeviceTest {
                 )
             }
         }
+        if (!expired && !localOnly()) awaitAutomaticAcknowledgement(chat, id)
         if (!localOnly()) queryOriginalRecovery(chat, id)
         if (expired) {
             assertEquals(
@@ -190,6 +191,16 @@ class CliResultOwnerKillDeviceTest {
         compose.onNodeWithTag("subscription-result-text-$id").assertTextEquals("HELIX_OK")
         assertEquals("INTERRUPTED", storage.turns.resolve(id).state)
         assertEquals("INTERRUPTED", storage.modelCalls.resolve(id).state)
+    }
+
+    private fun awaitAutomaticAcknowledgement(
+        chat: com.helix.feature.conversation.application.ChatService,
+        id: String,
+    ) = compose.waitUntil(15_000) {
+        val row =
+            chat.screen.value.subscriptionRecoveries
+                .singleOrNull { it.modelCallId == id }
+        row?.output?.acknowledged == true
     }
 
     private fun queryOriginalRecovery(

@@ -32,7 +32,7 @@ object FilesStatTool {
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
-            description = "Stat a workspace path by model reference: existence, size, kind, symlink flag.",
+            description = "Inspect a file or directory: existence, size, kind, symlink flag.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.READ_ONLY,
@@ -51,7 +51,7 @@ object FilesStatTool {
             put(
                 "properties",
                 buildJsonObject {
-                    put("path", filesMetaToolsStr(maxLength = 512, "Model reference: scope:<scopeId>:<relativePath>"))
+                    put("path", filesMetaToolsStr(maxLength = 512, FILE_PATH_HELP))
                 },
             )
             put("required", JsonArray(listOf(JsonPrimitive("path"))))

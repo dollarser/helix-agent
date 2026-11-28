@@ -100,6 +100,8 @@ class TurnCommitStoreDeviceTest {
             )
             assertEquals("CANCELLED", storage.modelCalls.resolve("m").state)
             assertEquals(TurnState.CANCELLED.name, storage.turns.resolve("t").state)
+            val reply = storage.messages.byTurn("t").single { it.role == "ASSISTANT" }
+            assertEquals("partial", storage.messages.readContent(reply))
         }
 
     @Test fun failedCommitRollsBackTextAndState() =

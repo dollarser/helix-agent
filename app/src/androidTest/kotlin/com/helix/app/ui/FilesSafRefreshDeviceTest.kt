@@ -127,7 +127,18 @@ class FilesSafRefreshDeviceTest {
 
                 override fun getCacheDir(): File = File(root, "cache").apply { check(isDirectory || mkdirs()) }
             }
-        return AppFileServices(context, ScopeRootResolver { root.toPath() }, "app", { _, _ -> "" })
+        return AppFileServices(
+            context,
+            ScopeRootResolver { root.toPath() },
+            "app",
+            { _, _ -> "" },
+            checkSharedWriteAccess = {
+                check(
+                    !com.helix.app.files.SharedStorageAccess
+                        .isScope(it),
+                )
+            },
+        )
     }
 
     private fun permissionFlags(

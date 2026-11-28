@@ -11,9 +11,19 @@ import com.helix.tools.framework.ToolDiscoveryHints
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
+
+// Navigation arguments are persisted in full. Bound input independently from receipt display.
+internal const val MAX_NAVIGATION_URL_POINTS = 64 * 1024
+
+private fun navigationUrl(call: ExecutableToolCall): String? =
+    (call.args["url"] as? JsonPrimitive)
+        ?.takeIf { it.isString }
+        ?.content
+        ?.takeIf { it.codePointCount(0, it.length) <= MAX_NAVIGATION_URL_POINTS }
 
 object BrowserOpenTool {
     const val NAME: String = "browser_open"
@@ -34,7 +44,10 @@ object BrowserOpenTool {
                         buildJsonObject {
                             put(
                                 "url",
-                                stringSchema(MAX_URL, "The destination URL (http/https), or empty for a blank tab."),
+                                stringSchema(
+                                    MAX_NAVIGATION_URL_POINTS,
+                                    "The destination URL (http/https), or empty for a blank tab.",
+                                ),
                             )
                         },
                     required = listOf("url"),
@@ -52,12 +65,14 @@ object BrowserOpenTool {
                                 "origin",
                                 stringSchema(MAX_ORIGIN, "Target origin (about:blank / data:opaque for non-http)."),
                             )
+                            put("urlTruncated", booleanSchema("URL is only a prefix when true."))
+                            put("originTruncated", booleanSchema("Origin is only a prefix when true."))
                         },
-                    required = listOf("tabId", "url", "origin"),
+                    required = listOf("tabId", "url", "origin", "urlTruncated", "originTruncated"),
                 ),
             operationClass = ToolOperationClass.NETWORK,
             timeout = 30.seconds,
-            maxOutputBytes = 4096,
+            maxOutputBytes = NAVIGATION_RECEIPT_BYTES,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
@@ -71,15 +86,17 @@ object BrowserOpenTool {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
                 val url =
-                    strArg(call.args, "url", MAX_URL)
-                        ?: return ToolExecutorResult.Failed("invalid 'browser_open' arguments: 'url' must be a string")
+                    navigationUrl(call)
+                        ?: return ToolExecutorResult.Failed(
+                            "Expected a URL string of at most $MAX_NAVIGATION_URL_POINTS code points",
+                            sideEffectFree = true,
+                        )
                 val out = bridge.open(url, call.sessionId)
                 out.failureReason?.let { return ToolExecutorResult.Failed(it) }
                 return ToolExecutorResult.Completed(
                     buildJsonObject {
                         put("tabId", JsonPrimitive(out.tabId))
-                        put("url", JsonPrimitive(out.url))
-                        put("origin", JsonPrimitive(out.origin))
+                        putLocation(out.url, out.origin)
                     },
                 )
             }
@@ -112,7 +129,7 @@ object BrowserNavigateTool {
                                     "Exact tabId returned by browser_tabs, browser_open or browser_search.",
                                 ),
                             )
-                            put("url", stringSchema(MAX_URL, "The destination URL (http/https)."))
+                            put("url", stringSchema(MAX_NAVIGATION_URL_POINTS, "The destination URL (http/https)."))
                         },
                     required = listOf("tabId", "url"),
                 ),
@@ -136,12 +153,14 @@ object BrowserNavigateTool {
                                 "reason",
                                 stringSchema(MAX_DETAIL_CHARS, "The policy denial reason; empty when started."),
                             )
+                            put("urlTruncated", booleanSchema("URL is only a prefix when true."))
+                            put("originTruncated", booleanSchema("Origin is only a prefix when true."))
                         },
-                    required = listOf("status", "url", "origin", "reason"),
+                    required = listOf("status", "url", "origin", "urlTruncated", "originTruncated", "reason"),
                 ),
             operationClass = ToolOperationClass.NETWORK,
             timeout = 30.seconds,
-            maxOutputBytes = 4096,
+            maxOutputBytes = NAVIGATION_RECEIPT_BYTES,
             requiredCapabilities = emptySet(),
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
@@ -160,9 +179,9 @@ object BrowserNavigateTool {
                             "invalid 'browser_navigate' arguments: 'tabId' must be a string",
                         )
                 val url =
-                    strArg(call.args, "url", MAX_URL)
+                    navigationUrl(call)
                         ?: return ToolExecutorResult.Failed(
-                            "invalid 'browser_navigate' arguments: 'url' must be a string",
+                            "Expected a URL string of at most $MAX_NAVIGATION_URL_POINTS code points",
                         )
                 val out = bridge.navigate(tabId, url)
                 return when (out.status) {
@@ -170,8 +189,7 @@ object BrowserNavigateTool {
                         ToolExecutorResult.Completed(
                             buildJsonObject {
                                 put("status", JsonPrimitive(ST_NAV_STARTED))
-                                put("url", JsonPrimitive(out.url))
-                                put("origin", JsonPrimitive(out.origin))
+                                putLocation(out.url, out.origin)
                                 put("reason", JsonPrimitive(""))
                             },
                         )
@@ -181,9 +199,8 @@ object BrowserNavigateTool {
                         ToolExecutorResult.Completed(
                             buildJsonObject {
                                 put("status", JsonPrimitive(ST_NAV_DENIED))
-                                put("url", JsonPrimitive(""))
-                                put("origin", JsonPrimitive(""))
-                                put("reason", JsonPrimitive(bounded(out.reason)))
+                                putLocation("", "")
+                                put("reason", JsonPrimitive(metadataPrefix(out.reason, MAX_DETAIL_CHARS)))
                             },
                         )
                     }
@@ -198,4 +215,19 @@ object BrowserNavigateTool {
                 }
             }
         }
+}
+
+// JSON control characters can occupy six bytes per UTF-16 unit, plus keys and flags.
+internal const val NAVIGATION_RECEIPT_BYTES = 6L * (MAX_URL + MAX_ORIGIN + MAX_DETAIL_CHARS) + 256
+
+internal fun JsonObjectBuilder.putLocation(
+    url: String,
+    origin: String,
+) {
+    val urlPrefix = metadataPrefix(url, MAX_URL)
+    val originPrefix = metadataPrefix(origin, MAX_ORIGIN)
+    put("url", JsonPrimitive(urlPrefix))
+    put("urlTruncated", JsonPrimitive(urlPrefix != url))
+    put("origin", JsonPrimitive(originPrefix))
+    put("originTruncated", JsonPrimitive(originPrefix != origin))
 }

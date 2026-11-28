@@ -52,15 +52,14 @@ private fun QuestionDialogContent(
     updateQuestions: (List<UserQuestionService.Question>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var selected by rememberSaveable(
+    var draft by rememberSaveable(
         question.id,
         stateSaver =
             listSaver(
-                save = { it.toList() },
-                restore = { it.toSet() },
+                save = { listOf(it.custom) + it.selected },
+                restore = { UserQuestionService.AnswerDraft(it.drop(1).toSet(), it.first()) },
             ),
-    ) { mutableStateOf(emptySet<String>()) }
-    var custom by rememberSaveable(question.id) { mutableStateOf("") }
+    ) { mutableStateOf(UserQuestionService.AnswerDraft()) }
     var sending by remember(question.id) { mutableStateOf(false) }
     var failed by remember(question.id) { mutableStateOf(false) }
 
@@ -86,17 +85,17 @@ private fun QuestionDialogContent(
                 Text(question.text)
                 question.options.forEach { option ->
                     FilterChip(
-                        selected = option in selected,
+                        selected = option in draft.selected,
                         onClick = {
-                            selected = toggleQuestionChoice(selected, option, question.multiple)
+                            draft = draft.toggle(option, question.multiple)
                         },
                         enabled = !sending,
                         label = { Text(option) },
                     )
                 }
                 OutlinedTextField(
-                    value = custom,
-                    onValueChange = { if (it.length <= 4000) custom = it },
+                    value = draft.custom,
+                    onValueChange = { draft = draft.edit(it) },
                     enabled = !sending,
                     label = { Text(stringResource(R.string.user_question_custom)) },
                 )
@@ -104,11 +103,11 @@ private fun QuestionDialogContent(
             }
         },
         confirmButton = {
-            TextButton(enabled = !sending && (selected.isNotEmpty() || custom.isNotBlank()), onClick = {
+            TextButton(enabled = !sending && (draft.selected.isNotEmpty() || draft.custom.isNotBlank()), onClick = {
                 sending = true
                 scope.launch {
                     try {
-                        failed = !service.answer(question, selected, custom, container.chatService)
+                        failed = !service.answer(question, draft, container.chatService)
                         updateQuestions(service.pending(question.sessionId))
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -125,14 +124,3 @@ private fun QuestionDialogContent(
         },
     )
 }
-
-private fun toggleQuestionChoice(
-    selected: Set<String>,
-    option: String,
-    multiple: Boolean,
-): Set<String> =
-    when {
-        option in selected -> selected - option
-        multiple -> selected + option
-        else -> setOf(option)
-    }

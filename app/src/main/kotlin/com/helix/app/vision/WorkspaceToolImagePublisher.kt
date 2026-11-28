@@ -18,8 +18,7 @@ internal class WorkspaceToolImagePublisher(
     private val sink: WorkspaceArtifactStore.ArtifactSink,
     private val scopeId: String,
     private val preparation: ToolVisualPreparation,
-    private val registerScreenImage: (ExecutableToolCall, com.helix.core.model.VisualArtifact, String, String) -> Unit =
-        { _, _, _, _ -> },
+    private val registerScreenImage: (ExecutableToolCall, com.helix.core.model.VisualArtifact, String, String) -> Unit,
     private val ownsTurn: (String, String) -> Boolean,
 ) : ToolImagePublication {
     @Suppress("SwallowedException") // An existing directory is expected; writeArtifact still rejects files/symlinks.
@@ -63,14 +62,19 @@ internal class WorkspaceToolImagePublisher(
                 note = "Image saved; pixels not delivered: ${failure.code}."
                 null
             }
-        if (visual != null && acquisitionScopeRef != null) {
-            registerScreenImage(call, visual, acquisitionScopeRef, written.record.sha256)
-        }
+        check(visual?.registeredScreenCapture != true) { "Preparation cannot assert screen registration" }
+        val publishedVisual =
+            if (call.toolName == "ui_screenshot" && visual != null && !acquisitionScopeRef.isNullOrBlank()) {
+                registerScreenImage(call, visual, acquisitionScopeRef, written.record.sha256)
+                visual.copy(registeredScreenCapture = true)
+            } else {
+                visual
+            }
         return PublishedToolImage(
             destination.toModelReference(),
             written.record.sha256,
             written.record.sizeBytes,
-            visual,
+            publishedVisual,
             note,
         )
     }

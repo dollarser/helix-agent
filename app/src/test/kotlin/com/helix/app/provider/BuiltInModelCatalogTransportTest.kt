@@ -42,10 +42,18 @@ class BuiltInModelCatalogTransportTest {
                             BuiltInAccountWire(testAccount(), loopback),
                     ).create(builtInConfig())
                 server.enqueue(
-                    MockResponse.Builder().body("""{"data":[{"id":"future-model"},{"id":"gpt-6-luna"}]}""").build(),
+                    MockResponse
+                        .Builder()
+                        .body(
+                            """{"data":[{"id":"future-model","responses_tools":["web_search_preview"]},""" +
+                                """{"id":"gpt-6-luna","responses_tools":["web_search"]}]}""",
+                        ).build(),
                 )
                 assertEquals(
-                    ModelCatalogResult.Listed(listOf("future-model", BuiltInModel.MODEL_ID)),
+                    ModelCatalogResult.Listed(
+                        listOf("future-model", BuiltInModel.MODEL_ID),
+                        nativeWebSearchModels = setOf(BuiltInModel.MODEL_ID),
+                    ),
                     provider.listModels(),
                 )
                 val request = server.takeRequest()

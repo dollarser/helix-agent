@@ -48,7 +48,8 @@ internal object DevicePermissionTool {
             description =
                 "Request one Android permission for Helix: accessibility, shizuku, overlay, allFiles, " +
                     "notifications, notificationListener, calendar, batteryOptimization, exactAlarm, or an installed " +
-                    "android.permission.* dangerous permission. Requires visible Helix. Only the user can grant; " +
+                    "android.permission.* dangerous permission. allFiles requests shared-storage read/write access. " +
+                    "Requires visible Helix. Only the user can grant; " +
                     "request-launched means submitted, not that a prompt appeared or access was granted. Never click " +
                     "grant or change settings. Stop after submission; check later with device_permission_status. " +
                     "Retry only on a new explicit user request. Root, ADB, app visibility and file-location " +

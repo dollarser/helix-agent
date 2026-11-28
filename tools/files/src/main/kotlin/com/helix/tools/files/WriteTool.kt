@@ -12,6 +12,7 @@ import com.helix.core.workspace.SymlinkInPath
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceLayout
 import com.helix.core.workspace.WorkspaceQuota
+import com.helix.core.workspace.WriteDestinationExists
 import com.helix.core.workspace.WriteOutcome
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
@@ -31,19 +32,10 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The `write` built-in file tool (roadmap HXA-042). Atomically publishes [content] (its UTF-8
- * bytes) to a workspace file referenced by its model-safe [FileScopePath] reference
- * (`scope:<id>:<rel>`), routed through [WorkspaceArtifactStore.writeArtifact] — the HXA-041
- * atomic publish (temp + fsync + atomic replace), the 前置 hash guard, and the workspace quota.
- *
- * Overwrite policy is EXPLICIT and fail-closed: a file that already exists is NOT replaced unless
- * `overwrite` is `true`. With `overwrite` and an `expectedSha256`, the write is additionally
- * guarded by the 前置 hash (optimistic concurrency) — a file changed underneath the model makes the
- * write a [ToolExecutorResult.Failed] with a stable "re-read then retry" message, never a silent
- * clobber. The real path never appears in arguments or output (doc 10): a directory target is
- * refused up front with a stable message, and any I/O failure inside the atomic publish is
- * reported sanitized — the raw exception text (which may carry real paths) never reaches the
- * model or the batch caller.
+ * The `write` tool publishes UTF-8 content at a model-safe [FileScopePath]. Creation requires
+ * an unused name. Overwrite requires a full-file digest. The local writer checks the digest
+ * after staging, immediately before rename. External writers can still race the hash read and
+ * rename. Document providers perform optimistic checks and may expose partial writes.
  *
  * Contract: LOCAL_MUTATION operation class, idempotent
  * (re-writing identical content has no additional effect), LOCAL_ANDROID, built-in origin, no
@@ -56,8 +48,6 @@ object WriteTool {
 
     const val VERSION: Int = 1
 
-    private val SHA256_HEX = Regex("[0-9a-f]{64}")
-
     /**
      * The hard cap on `content` length (chars, so up to 4× that in UTF-8 bytes): `write` holds the
      * whole payload in memory before the atomic publish, so an unbounded string would OOM the
@@ -66,18 +56,19 @@ object WriteTool {
      */
     const val MAX_CONTENT_LENGTH: Int = 1 shl 22
 
-    /** The registered contract. Input: `path`, `content`, optional `overwrite`/`expectedSha256`. */
+    /** The registered contract. Input: `path`, `content`, optional `overwrite`. */
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Atomically write UTF-8 content to a workspace file by model reference; " +
-                    "existing files require overwrite=true. The parent directory must already exist: " +
+                "Write UTF-8 content to a file; " +
+                    "existing files require overwrite=true and a prior read of their current version. " +
+                    "The parent directory must already exist: " +
                     "use files_mkdir first when creating a new output directory " +
                     "(discover it with tools_search if needed). Writes persist after task failure/cancellation; " +
                     "the result is a receipt, not a backup. If undo is requested, first copy the original " +
-                    "with files_copy, verify its sha256, then overwrite using that expectedSha256. " +
+                    "with files_copy, verify its sha256 against the original, then overwrite. " +
                     "Restore only explicitly, checking the current file hash to avoid replacing newer changes.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
@@ -101,7 +92,7 @@ object WriteTool {
                         "path",
                         stringSchema(
                             maxLength = 512,
-                            description = "Workspace file: scope:<scopeId>:<relativePath>; .helix/ is reserved.",
+                            description = "Target file. .helix/ is reserved. $FILE_PATH_HELP",
                         ),
                     )
                     put(
@@ -118,16 +109,6 @@ object WriteTool {
                             put("default", JsonPrimitive(false))
                             put("description", JsonPrimitive("Replace the file if it already exists (default false)"))
                         },
-                    )
-                    put(
-                        "expectedSha256",
-                        stringSchema(
-                            maxLength = 64,
-                            description =
-                                "Optional: omit for a new file. For guarded replacement, read with " +
-                                    "includeSha256=true and use its 64-hex full-file SHA-256. " +
-                                    "Missing or changed files fail; an empty value disables the version check.",
-                        ),
                     )
                 },
             )
@@ -180,7 +161,16 @@ object WriteTool {
         artifactSink: WorkspaceArtifactStore.ArtifactSink? = null,
     ): ToolExecutor =
         executorWithPublisher(store) { path, bytes, region, expected, call ->
-            store.writeArtifact(path, bytes, region, expected, call.sessionId, artifactSink, call.turnId)
+            store.writeArtifact(
+                path,
+                bytes,
+                region,
+                expected,
+                call.sessionId,
+                artifactSink,
+                call.turnId,
+                createOnly = expected == null,
+            )
         }
 
     internal fun executorWithPublisher(
@@ -190,76 +180,67 @@ object WriteTool {
         object : ToolExecutor {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-                return runWrite(store, call)
-            }
-
-            /**
-             * Parses, guards and publishes one call; every terminal condition is a stable, sanitized
-             * report. Raw exception text may expose host paths; actionable messages use only
-             * the public model-reference grammar already declared by the tool schema.
-             */
-            @Suppress("ReturnCount", "SwallowedException") // sanitized failure messages; distinct outcomes
-            private fun runWrite(
-                store: WorkspaceArtifactStore,
-                call: ExecutableToolCall,
-            ): ToolExecutorResult {
-                val suppliedHash = (call.args["expectedSha256"] as? JsonPrimitive)?.content
-                if (!suppliedHash.isNullOrBlank() && !SHA256_HEX.matches(suppliedHash)) {
-                    return ToolExecutorResult.Failed(
-                        "invalid expectedSha256: use a verified 64-hex full-file hash; omit it for a new file. " +
-                            "Never invent a hash.",
-                        sideEffectFree = true,
-                    )
-                }
-                val parsed =
-                    parseArgs(call.args) ?: return ToolExecutorResult.Failed(
-                        "invalid write arguments: use a relative file path from the current working directory " +
-                            "or an explicit scope:<scopeId>:<relativePath> reference. " +
-                            "content must be text; omit expectedSha256 for a new file, " +
-                            "otherwise use a verified 64-hex hash.",
-                    )
-                return try {
-                    val preflight = writePreflight(store, parsed)
-                    val ok =
-                        when (preflight) {
-                            is WritePreflight.Reject -> {
-                                return ToolExecutorResult.Failed(preflight.message, sideEffectFree = true)
-                            }
-
-                            is WritePreflight.Ok -> {
-                                preflight
-                            }
-                        }
-                    val expected = parsed.expectedSha256
-                    val outcome =
-                        publish(
-                            parsed.path,
-                            parsed.content.toByteArray(Charsets.UTF_8),
-                            ok.region,
-                            expected,
-                            call,
-                        )
-                    ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists, expected))
-                } catch (e: PreconditionHashMismatch) {
-                    ToolExecutorResult.Failed(fileVersionConflict(parsed.path.toModelReference(), e))
-                } catch (e: WorkspaceQuota.QuotaExceeded) {
-                    ToolExecutorResult.Failed("workspace quota exceeded; the write was not performed")
-                } catch (e: SymlinkInPath) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: SymlinkEscapesRoot) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: ScopeNotAvailable) {
-                    ToolExecutorResult.Failed("scope not available: ${e.message}")
-                } catch (e: IOException) {
-                    // The target may already have been published when metadata/probing fails.
-                    // Do not claim zero effects or disclose the raw filesystem exception.
-                    ToolExecutorResult.Failed(
-                        "workspace I/O failure; verify the target file before retrying",
-                        requiresReview = true,
-                    )
-                }
+                return runWrite(store, call, publish)
             }
         }
+
+    @Suppress("ReturnCount", "SwallowedException") // sanitized failure messages; distinct outcomes
+    private fun runWrite(
+        store: WorkspaceArtifactStore,
+        call: ExecutableToolCall,
+        publish: (FileScopePath, ByteArray, String, String?, ExecutableToolCall) -> WriteOutcome,
+    ): ToolExecutorResult {
+        val parsed =
+            parseArgs(call.args) ?: return ToolExecutorResult.Failed(
+                "invalid write arguments. $FILE_PATH_HELP Content must be text.",
+                sideEffectFree = true,
+            )
+        return try {
+            val preflight = writePreflight(store, parsed, call.observedFileVersion?.hex)
+            val ok =
+                when (preflight) {
+                    is WritePreflight.Reject -> {
+                        return ToolExecutorResult.Failed(preflight.message, sideEffectFree = true)
+                    }
+
+                    is WritePreflight.Ok -> {
+                        preflight
+                    }
+                }
+            val expected = call.observedFileVersion?.hex
+            val outcome =
+                publish(
+                    parsed.path,
+                    parsed.content.toByteArray(Charsets.UTF_8),
+                    ok.region,
+                    expected,
+                    call,
+                )
+            ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists, expected))
+        } catch (e: WriteDestinationExists) {
+            ToolExecutorResult.Failed(
+                "file already exists; re-read before overwrite: ${parsed.path.toModelReference()}",
+                sideEffectFree = true,
+            )
+        } catch (e: PreconditionHashMismatch) {
+            ToolExecutorResult.Failed(fileVersionConflict(parsed.path.toModelReference(), e), sideEffectFree = true)
+        } catch (e: WorkspaceQuota.QuotaExceeded) {
+            ToolExecutorResult.Failed("workspace quota exceeded; the write was not performed")
+        } catch (e: SymlinkInPath) {
+            ToolExecutorResult.Failed("path rejected: ${e.message}")
+        } catch (e: SymlinkEscapesRoot) {
+            ToolExecutorResult.Failed("path rejected: ${e.message}")
+        } catch (e: ScopeNotAvailable) {
+            ToolExecutorResult.Failed("scope not available: ${e.message}")
+        } catch (e: IOException) {
+            // The target may already have been published when metadata/probing fails.
+            // Do not claim zero effects or disclose the raw filesystem exception.
+            ToolExecutorResult.Failed(
+                "workspace I/O failure; verify the target file before retrying",
+                requiresReview = true,
+            )
+        }
+    }
 
     /**
      * Resolves the destination region and pre-publish guards for a parsed `write` — a non-user
@@ -270,6 +251,7 @@ object WriteTool {
     private fun writePreflight(
         store: WorkspaceArtifactStore,
         parsed: Parsed,
+        observedVersion: String?,
     ): WritePreflight {
         val region = WorkspaceLayout.regionOf(parsed.path.relativePath)
         if (region == null || !WorkspaceLayout.isRegion(region)) {
@@ -293,7 +275,16 @@ object WriteTool {
                 }
 
                 st.isRegularFile && !parsed.overwrite -> {
-                    "file already exists; pass overwrite=true to replace it: ${parsed.path.toModelReference()}"
+                    "file already exists; read it and pass overwrite=true to replace it: " +
+                        parsed.path.toModelReference()
+                }
+
+                !parsed.overwrite && observedVersion != null -> {
+                    "a version-guarded replacement requires overwrite=true"
+                }
+
+                parsed.overwrite && observedVersion == null -> {
+                    "Read the target again. For a partial read or a file over 32 KiB, use includeSha256=true."
                 }
 
                 else -> {
@@ -331,12 +322,11 @@ object WriteTool {
         val path: FileScopePath,
         val content: String,
         val overwrite: Boolean,
-        val expectedSha256: String?,
     )
 
     /**
      * Extracts [Parsed] from the (already schema-validated) arguments. A malformed model reference
-     * or a non-hex `expectedSha256` is reported as absent (null). The caller supplies public
+     * or a removed argument is reported as absent (null). The caller supplies public
      * schema guidance without disclosing internal host paths.
      */
     @Suppress("SwallowedException") // a bad model reference / hash is deliberately null, not propagated (sanitized)
@@ -344,16 +334,13 @@ object WriteTool {
         val ref = args["path"]?.jsonPrimitive?.content
         val content = args["content"]?.jsonPrimitive?.content
         val path = ref?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() }
-        val expected = args["expectedSha256"]?.jsonPrimitive?.content?.takeUnless { it.isBlank() }
-        // The optional hash, when present, must be well-formed 64-hex or the whole call is invalid.
-        val badHash = expected != null && !SHA256_HEX.matches(expected)
         val missing = ref == null || content == null || path == null
         // Defensive cap: the schema already bounds `content`, but the executor must not depend
         // on the caller validating it — an unbounded payload would be held whole in memory.
         val oversized = content != null && content.length > MAX_CONTENT_LENGTH
-        if (missing || badHash || oversized) return null
+        if (missing || "expectedSha256" in args || oversized) return null
         val overwrite = boolValue(args["overwrite"]) ?: false
-        return Parsed(path, content, overwrite, expected)
+        return Parsed(path, content, overwrite)
     }
 
     /** Reads an optional boolean argument, or null when absent/not a boolean. */

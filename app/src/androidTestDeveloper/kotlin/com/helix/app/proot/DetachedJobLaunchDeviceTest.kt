@@ -9,7 +9,6 @@ import com.helix.app.MainActivity
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.client.ProotResultClient
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
@@ -116,6 +115,7 @@ class DetachedJobLaunchDeviceTest {
     ) : AutoCloseable {
         private val name = "launch-${UUID.randomUUID()}"
         val root = File(context.cacheDir, name).apply { mkdirs() }
+        private val live = File(context.filesDir, "workspaces/app/$name").canonicalFile.apply { check(mkdirs()) }
         private val storage = HelixStorage.open(context, name, File(root, "content"))
         val client = DetachedJobClient(context)
         var binding: DetachedJobBinding? = null
@@ -142,7 +142,6 @@ class DetachedJobLaunchDeviceTest {
             DetachedJobLaunch(
                 client,
                 { LinuxRuntimeGate.READY },
-                WorkspaceArtifactStore({ root.toPath() }),
                 File(root, "scratch"),
                 ownership,
                 { emptySet() },
@@ -158,15 +157,15 @@ class DetachedJobLaunchDeviceTest {
         init {
             storage.sessions.create("session", "Launch test", null, null, 1)
             storage.turns.start("turn", "session", 2)
-            storage.toolCalls.append("stored", "turn", "call", "code_linux_run", "2", "{}", "RUNNING")
+            storage.toolCalls.append("stored", "turn", "call", "bash", "1", "{}", "RUNNING")
         }
 
         fun run(): ToolExecutorResult =
-            ownership.guard(LinuxRunTool.executor(launcher)).execute(
+            ownership.guard(LinuxRunTool.executor(boundTestExecutor(live, launcher))).execute(
                 ExecutableToolCall(
                     "call",
-                    "code_linux_run",
-                    "2",
+                    "bash",
+                    "1",
                     buildJsonObject { put("script", "sleep 2; printf LAUNCH_OK") },
                     ExecutionTargetType.LOCAL_PROOT,
                     Instant.now().plusSeconds(60),
@@ -194,6 +193,7 @@ class DetachedJobLaunchDeviceTest {
             storage.close()
             context.deleteDatabase(name)
             root.deleteRecursively()
+            live.deleteRecursively()
         }
     }
 }

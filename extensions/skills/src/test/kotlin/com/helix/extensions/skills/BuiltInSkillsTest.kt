@@ -15,6 +15,24 @@ import java.nio.file.Files
 
 class BuiltInSkillsTest {
     @Test
+    fun `generated workflows use current evidence and conditional follow-up reads`() {
+        val skills = BuiltInSkills.documents().associate { it.catalogEntry.name to it.body }
+        val recovery = skills.getValue("mcp-installer").substringAfter("After an uncertain outcome")
+        for (fact in listOf("plugins_preview", "original path", "expectedHash", "nonempty installedId", "unresolved")) {
+            assertTrue(fact, fact in recovery)
+        }
+        val creator = skills.getValue("skill-creator")
+        for (fact in listOf("successful receipt", "ownerId", "snapshotHash", "skills_enable", "skills_read")) {
+            assertTrue(fact, fact in creator)
+        }
+        assertTrue("skills_list for an uncertain result" in creator)
+        val help = skills.getValue("helix-docs")
+        assertTrue("For ordinary help" in help && "When version or distribution affects the answer" in help)
+        val research = skills.getValue("web-research")
+        for (tool in listOf("web_search", "web_fetch", "http_fetch")) assertTrue(tool, tool in research)
+    }
+
+    @Test
     fun `help advertises exact resource arguments without caller prefix repair`() {
         val root = Files.createTempDirectory("help-paths")
         val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))

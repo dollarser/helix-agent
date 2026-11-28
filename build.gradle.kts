@@ -129,7 +129,6 @@ val androidLibraries =
         ":feature:conversation" to "com.helix.feature.conversation",
         ":ui:shared" to "com.helix.ui.shared",
         ":feature:files" to "com.helix.feature.files",
-        ":feature:files-allfiles" to "com.helix.feature.files.allfiles",
         ":runtime:quickjs" to "com.helix.runtime.quickjs",
         ":runtime:proot-ipc" to "com.helix.runtime.proot.ipc",
         ":runtime:proot-client" to "com.helix.runtime.proot.client",
@@ -261,7 +260,6 @@ val projectDependencies =
             listOf(":core:model", ":core:agent", ":core:policy", ":core:workspace", ":provider:api", ":ui:shared"),
         ":ui:shared" to listOf(":core:model"),
         ":feature:files" to listOf(":core:model", ":core:policy", ":core:workspace"),
-        ":feature:files-allfiles" to listOf(":feature:files", ":core:workspace"),
         // HXA-053: the QuickJS module hosts the `code_javascript_run` tool (descriptor +
         // executor), a tools:framework contract; the app wires it into the pipeline. A JVM
         // tool-framework dependency of an Android library mirrors :runtime:proot-client.

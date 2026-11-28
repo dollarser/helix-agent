@@ -213,7 +213,6 @@ class LinuxSessionPermissionRecheckTest {
             cwd = "",
             environment = emptyMap(),
             inputReferences = emptyList(),
-            outputReference = null,
             deadlineEpochMs = 120_000L,
         )
 

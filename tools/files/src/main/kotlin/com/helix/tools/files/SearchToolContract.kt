@@ -38,7 +38,9 @@ internal object SearchToolContract {
                         "Find files recursively by relative filename/path patterns, without reading their contents. " +
                             "Use grep when you know text inside the file, or read when you already know its path. "
                     }
-                ) + "Hidden files are included; symbolic links are not followed. " +
+                ) + "Each match has a 1-based result number. " +
+                    "Match paths are relative to the search directory in the result’s path field. " +
+                    "Hidden files are included; symbolic links are not followed. " +
                     "Follow nextOffset when present. At scan limits, narrow path/pattern instead. " +
                     "Check complete and skipped counts: incomplete results do not prove absence. " +
                     "Pages rescan the directory and are not an atomic snapshot. Read before editing.",
@@ -71,7 +73,7 @@ internal object SearchToolContract {
             put(
                 "properties",
                 buildJsonObject {
-                    put("path", filesMetaToolsStr(512, "Directory reference: scope:<scopeId>:<relativePath>."))
+                    put("path", filesMetaToolsStr(512, "Search directory. $FILE_PATH_HELP"))
                     put("pattern", pathPatternSchema())
                     if (content) {
                         put(
@@ -140,7 +142,7 @@ internal object SearchToolContract {
             put(
                 "properties",
                 buildJsonObject {
-                    put("path", filesMetaToolsStr(512, null))
+                    put("path", filesMetaToolsStr(512, "Stable search directory reference."))
                     put("complete", filesMetaToolsBool())
                     put("truncated", filesMetaToolsBool())
                     listOf(
@@ -175,14 +177,15 @@ internal object SearchToolContract {
             put(
                 "properties",
                 buildJsonObject {
-                    put("path", filesMetaToolsStr(512, null))
+                    put("number", filesMetaToolsInt())
+                    put("path", filesMetaToolsStr(512, "File path relative to the result directory."))
                     put("line", filesMetaToolsInt())
                     put("text", filesMetaToolsStr(240, "Partial line preview"))
                     put("sha256", filesMetaToolsStr(64, null))
                     put("versionKnown", filesMetaToolsBool())
                 },
             )
-            put("required", JsonArray(listOf("path", "versionKnown").map(::JsonPrimitive)))
+            put("required", JsonArray(listOf("number", "path", "versionKnown").map(::JsonPrimitive)))
             put("additionalProperties", JsonPrimitive(false))
         }
 

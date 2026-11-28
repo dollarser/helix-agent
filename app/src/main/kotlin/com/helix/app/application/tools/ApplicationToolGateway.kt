@@ -14,10 +14,13 @@ import com.helix.core.model.ApprovalDecision
 import com.helix.core.model.ApprovalWaitCancelledException
 import com.helix.core.model.Clock
 import com.helix.core.model.DispatchOutcomeCode
+import com.helix.core.model.ModelRequest
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.policy.DataOrigin
+import com.helix.tools.browser.BrowserSearchExecutor
 import com.helix.tools.framework.ApprovalRequest
 import com.helix.tools.framework.CanonicalArgs
 import com.helix.tools.framework.ToolDescriptor
@@ -44,6 +47,8 @@ internal class ApplicationToolGateway(
     private val liveHandles: TurnExecutionHandles,
     private val lanScopes: () -> Set<com.helix.core.policy.NetworkOriginScope>,
     private val workspaceScopeId: String,
+    private val absoluteFilePaths: AbsoluteFileToolPath?,
+    private val fileIdentity: BoundFileIdentity,
 ) : AgentToolGateway,
     ToolExecution {
     private val requests = ToolDispatchRequests(toolPipeline, liveHandles, lanScopes)
@@ -162,8 +167,10 @@ internal class ApplicationToolGateway(
     override fun prepareModelCalls(
         calls: List<BufferedModelToolCall>,
         directory: com.helix.core.workspace.FileScopePath?,
-        exposedTools: List<com.helix.core.model.ModelToolSchema>,
+        request: ModelRequest,
+        sessionId: String,
     ): List<BufferedModelToolCall> {
+        val exposedTools = request.tools
         val exposed =
             com.helix.core.model
                 .ModelToolBindings(exposedTools)
@@ -171,19 +178,26 @@ internal class ApplicationToolGateway(
             val ref = exposed.resolve(call.name)
             val descriptor = ref?.let(toolPipeline.registry::resolveBinding)?.descriptor
             val shape = ToolArgumentPreparation.parseObject(call.arguments)
-            val extracted = ToolPresentationMetadata.extract(call.arguments, shape)
+            val extracted = ToolPresentationMetadata.extract(descriptor, call.arguments, shape)
+            var observedFileVersion: Sha256? = null
             var arguments = extracted.businessArgumentsJson
             if (shape is ToolArgumentPreparation.Ready) {
                 if (SkillReadArguments.handles(descriptor)) {
                     val schema = exposedTools.single { it.name.value == call.name }
                     arguments = SkillReadArguments.bind(schema, arguments)
                 }
-                if (directory != null && FileToolArguments.handles(descriptor)) {
-                    arguments = FileToolArguments.bindRequest(arguments, directory, descriptor?.name?.value)
+                if (directory != null && descriptor != null && FileToolArguments.handles(descriptor)) {
+                    val toolName = descriptor.name.value
+                    arguments = FileToolArguments.bindRequest(arguments, directory, toolName, absoluteFilePaths)
+                    observedFileVersion =
+                        FileEditObservation.bind(toolName, arguments, request.messages, fileIdentity) { turn, call ->
+                            store.verifiedReadPayloadHash(sessionId, turn, call)
+                        }
                 }
             }
             call.copy(
                 arguments = arguments,
+                observedFileVersion = observedFileVersion,
                 presentation = extracted.presentation,
                 bindingRef = ref,
                 bindingRequired = true,
@@ -300,18 +314,20 @@ internal class ApplicationToolGateway(
         modelCallId: String,
     ): List<PreparedToolCall> =
         calls.mapIndexed { index, call ->
-            prepareToolCall(
-                turn,
-                call.callId,
-                call.name,
-                call.arguments,
-                call.presentation.modelIntent,
-                control.mode,
-                control.chatToolsEnabled,
-                call.bindingRef,
-                call.bindingRequired,
-                ToolSettlementOrigin(modelCallId, index),
-            )
+            val prepared =
+                prepareToolCall(
+                    turn,
+                    call.callId,
+                    call.name,
+                    call.arguments,
+                    call.presentation.modelIntent,
+                    control.mode,
+                    control.chatToolsEnabled,
+                    call.bindingRef,
+                    call.bindingRequired,
+                    ToolSettlementOrigin(modelCallId, index),
+                )
+            prepared.copy(request = prepared.request?.copy(observedFileVersion = call.observedFileVersion))
         }
 
     private fun handleBatchError(
@@ -425,17 +441,19 @@ internal class ApplicationToolGateway(
         origin: ToolSettlementOrigin? = null,
     ): PreparedToolCall {
         val selectedRef =
-            bindingRef ?: if (!bindingRequired) {
-                toolPipeline
-                    .resolveLatest(
-                        toolNameRaw,
-                    )?.let { toolPipeline.registry.resolveBinding(it.name, it.version).ref }
-            } else {
-                null
-            }
+            bindingRef ?: if (bindingRequired) null else toolPipeline.registry.resolveLatestBinding(toolNameRaw)?.ref
         val toolName = selectedRef?.name
-        val descriptor = selectedRef?.let(toolPipeline.registry::resolveBinding)?.descriptor
-        val args = parseToolArgs(rawArgsJson, descriptor, turn.sessionId)
+        val binding = selectedRef?.let(toolPipeline.registry::resolveBinding)
+        val descriptor = binding?.descriptor
+        val parsed = parseToolArgs(rawArgsJson, descriptor, turn.sessionId)
+        val search = binding?.executor as? BrowserSearchExecutor
+        val args =
+            if (search != null && parsed is ToolArgumentPreparation.Ready) {
+                search.bindEngine(parsed.args)?.let(ToolArgumentPreparation::Ready)
+                    ?: ToolArgumentPreparation.Rejected.UNAVAILABLE_SEARCH_ENGINE
+            } else {
+                parsed
+            }
         return invalidToolCallRejection(
             turn,
             toolCallId,
@@ -692,7 +710,8 @@ internal class ApplicationToolGateway(
     ): ToolDispatchOutcome {
         val turn = store.turn(turnId)
         parent?.let { recordScriptParent(it, toolCallId, turnId, turn.sessionId) }
-        val extracted = ToolPresentationMetadata.extract(rawArgsJson)
+        val binding = toolPipeline.registry.resolveLatestBinding(toolNameRaw)
+        val extracted = ToolPresentationMetadata.extract(binding?.descriptor?.takeIf { parent == null }, rawArgsJson)
         val initial =
             prepareToolCall(
                 turn,
@@ -702,6 +721,8 @@ internal class ApplicationToolGateway(
                 extracted.presentation.modelIntent,
                 mode,
                 chatToolsEnabled,
+                bindingRef = binding?.ref,
+                bindingRequired = true,
             )
         val prepared = bindScriptBudget(initial, parent, callbackCancel)
         prepared.preSettled?.let { return it }

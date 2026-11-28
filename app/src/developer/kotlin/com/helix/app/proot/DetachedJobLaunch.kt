@@ -2,7 +2,6 @@ package com.helix.app.proot
 
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.client.ProotEnvScreen
 import com.helix.runtime.proot.core.DetachedLease
@@ -20,7 +19,6 @@ import java.util.UUID
 internal class DetachedJobLaunch(
     private val client: DetachedJobClient,
     private val gate: () -> LinuxRuntimeGate,
-    store: WorkspaceArtifactStore,
     private val scratchRoot: File,
     private val ownership: ExecutionOwnership,
     private val knownSecretValues: () -> Set<String>,
@@ -30,15 +28,13 @@ internal class DetachedJobLaunch(
     /** Durable no-start accounting must succeed before the retained execution is released. */
     private val reject: (LinuxRunTool.ParsedLinuxCall, ProotJobSpec) -> Unit,
 ) : LinuxRunTool.LinuxExecutor {
-    private val snapshots = LinuxInputSnapshot(store)
-
     @Suppress("ReturnCount") // Cancelled and unresolved workspaces are rejected before creating submission state.
     override fun execute(
         call: LinuxRunTool.ParsedLinuxCall,
         isCancelled: () -> Boolean,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
-        if (!call.snapshot && call.resolvedWorkspacePath == null) return failure("WORKSPACE_UNAVAILABLE")
+        if (call.resolvedWorkspacePath == null) return failure("WORKSPACE_UNAVAILABLE")
         val budget =
             RuntimeSubmissionBudget(call.deadlineEpochMs, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         val identity = UUID.randomUUID().toString().replace("-", "")
@@ -63,9 +59,7 @@ internal class DetachedJobLaunch(
         val input = File(scratch, "input.zip")
         val hash =
             try {
-                snapshots.build(if (call.snapshot) call.inputReferences else emptyList(), input, isCancelled)
-            } catch (_: java.io.InterruptedIOException) {
-                return ToolExecutorResult.CancelledWithEffectTruth("Cancelled before Job submission", true, false)
+                writeEmptyJobInput(input)
             } catch (_: Exception) {
                 return failure("INPUT_BUILD_FAILED")
             }
@@ -86,6 +80,24 @@ internal class DetachedJobLaunch(
                 spec.executionId,
                 hash,
             )
+        // Acquire both local descriptors before persisting a lease or retaining physical capacity.
+        return ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY).use { inputFd ->
+            ParcelFileDescriptor.open(File("/dev/null"), ParcelFileDescriptor.MODE_WRITE_ONLY).use { outputFd ->
+                submit(call, spec, binding, budget, inputFd, outputFd, isCancelled)
+            }
+        }
+    }
+
+    @Suppress("LongParameterList", "ReturnCount") // Both pre-submit refusals settle the reservation before returning.
+    private fun submit(
+        call: LinuxRunTool.ParsedLinuxCall,
+        spec: ProotJobSpec,
+        binding: DetachedJobBinding,
+        budget: RuntimeSubmissionBudget,
+        inputFd: ParcelFileDescriptor,
+        outputFd: ParcelFileDescriptor,
+        isCancelled: () -> Boolean,
+    ): ToolExecutorResult {
         val allocationStarted = SystemClock.elapsedRealtime()
         val allocated = prepare(call, spec)
         if (allocated < DetachedLease.MIN_MS) {
@@ -93,25 +105,23 @@ internal class DetachedJobLaunch(
             return failure("BUDGET_EXHAUSTED_BEFORE_SUBMIT")
         }
         val owner = ExecutionOwnership.Owner(spec.executionId, spec.jobId)
-        check(ownership.retainForCall(call.toolCallId, owner)) { "execution ownership transfer refused" }
-        // Runtime keeps its own durable output archive. No host scratch PFD is needed after acceptance.
+        if (!ownership.retainForCall(call.toolCallId, owner)) {
+            reject(call, spec)
+            return failure("EXECUTION_BUSY")
+        }
         val reply =
-            ParcelFileDescriptor.open(input, ParcelFileDescriptor.MODE_READ_ONLY).use { inputFd ->
-                ParcelFileDescriptor.open(File("/dev/null"), ParcelFileDescriptor.MODE_WRITE_ONLY).use { outputFd ->
-                    client.submit(
-                        binding,
-                        spec,
-                        allocated,
-                        inputFd,
-                        outputFd,
-                        remainingBudget = {
-                            val now = SystemClock.elapsedRealtime()
-                            minOf(budget.remainingMillis(now), allocated - (now - allocationStarted).coerceAtLeast(0))
-                        },
-                        isCancelled = isCancelled,
-                    )
-                }
-            }
+            client.submit(
+                binding,
+                spec,
+                allocated,
+                inputFd,
+                outputFd,
+                remainingBudget = {
+                    val now = SystemClock.elapsedRealtime()
+                    minOf(budget.remainingMillis(now), allocated - (now - allocationStarted).coerceAtLeast(0))
+                },
+                isCancelled = isCancelled,
+            )
         return finish(call, spec, owner, reply)
     }
 
@@ -193,6 +203,7 @@ internal class DetachedJobLaunch(
             setOf(
                 "JOURNAL_FULL",
                 "RUNTIME_NOT_READY",
+                "SUBMISSION_PREPARATION_FAILED",
                 "BACKGROUND_UNAVAILABLE",
                 "EXECUTION_BUSY",
                 "CANCELLED_BEFORE_START",

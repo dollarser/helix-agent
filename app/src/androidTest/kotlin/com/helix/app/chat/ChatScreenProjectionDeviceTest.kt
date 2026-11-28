@@ -61,7 +61,7 @@ class ChatScreenProjectionDeviceTest {
         try {
             storage.sessions.create("session", "Projection", null, null, 1)
             storage.turns.start("turn", "session", 2)
-            storage.toolCalls.append("call", "turn", "call", "read", "1", "{}", "FAILED", "Inspect file")
+            storage.toolCalls.append("call", "turn", "call", "bash", "1", "{}", "FAILED", "Inspect file")
             storage.toolResults.append("result", "call", "FAILED", "fixture failure", null)
             val json = "{\"status\":\"SUCCEEDED\",\"result\":[1,2,3]}"
             val rows =

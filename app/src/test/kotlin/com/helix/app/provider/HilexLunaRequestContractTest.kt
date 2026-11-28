@@ -105,16 +105,69 @@ class HilexLunaRequestContractTest {
         }
     }
 
-    @Test fun imageBytesStillCountTowardConservativeRequestBudget() {
-        val data = "A".repeat(250000)
-        val error =
-            assertThrows(WireRequestRejectedException::class.java) {
-                normalize(
-                    """{"model":"gpt-6-luna","messages":[{"content":[
-                {"type":"image_url","image_url":{"url":"data:image/png;base64,$data"}}]}]}""",
-                )
+    private fun imageRequest(
+        responses: Boolean,
+        data: String,
+        history: Int = 1,
+        text: String = "",
+    ): WireRequest {
+        val key = if (responses) "input" else "messages"
+        val url = "data:image/png;base64,$data"
+        val part =
+            if (responses) {
+                """{"type":"input_image","image_url":"$url"}"""
+            } else {
+                """{"type":"image_url","image_url":{"url":"$url"}}"""
             }
-        assertEquals(WireRequestRejectedException.Reason.INPUT_TOO_LARGE, error.reason)
+        val messages = List(history) { """{"role":"user","content":[$part]}""" }.joinToString(",")
+        val body = """{"model":"gpt-6-luna","$key":[$messages,{"role":"user","content":"$text"}]}"""
+        return request(body, if (responses) BuiltInModel.RESPONSES_URL else BuiltInModel.GENERATION_URL)
+    }
+
+    @Test fun completeWireBodyHasInclusiveTwelveMiBLimitOnBothProtocols() {
+        for (responses in listOf(false, true)) {
+            val overhead = HilexLunaRequestContract.normalize(imageRequest(responses, "AAAA")).body!!.size - 4
+            val available = 12 * 1024 * 1024 - overhead
+            val pixels = "A".repeat(available / 4 * 4)
+            val text = "x".repeat(available % 4)
+            val exact = HilexLunaRequestContract.normalize(imageRequest(responses, pixels, text = text))
+            assertEquals(12 * 1024 * 1024, exact.body!!.size)
+            assertThrows(WireRequestRejectedException::class.java) {
+                HilexLunaRequestContract.normalize(imageRequest(responses, pixels, text = text + "x"))
+            }
+        }
+    }
+
+    @Test fun imageCountIncludesHistoryAndReservesTokensIndependentOfBase64Length() {
+        for (responses in listOf(false, true)) {
+            HilexLunaRequestContract.normalize(imageRequest(responses, "A".repeat(160_000), 8))
+            val ninth = imageRequest(responses, "AAAA", 9)
+            val textOverflow = imageRequest(responses, "AAAA", 8, "x".repeat(250_000))
+            for (input in listOf(ninth, textOverflow)) {
+                assertThrows(WireRequestRejectedException::class.java) { HilexLunaRequestContract.normalize(input) }
+            }
+        }
+    }
+
+    @Test fun searchAndRequestedOutputShareExactResponsesContextWindow() {
+        for (search in listOf(false, true)) {
+            val tool = if (search) ""","tools":[{"type":"web_search"}]""" else ""
+            val base = """{"model":"gpt-6-luna","input":"","max_output_tokens":16384$tool}"""
+            val searchDefaults = "\"web_search\",\"search_context_size\":\"low\"}"
+            val forwarded =
+                base.dropLast(1).replace("\"web_search\"}", searchDefaults) +
+                    (if (search) ",\"max_tool_calls\":1" else "") + ""","store":false,"service_tier":"default"}"""
+            val available = 1_050_000 - forwarded.toByteArray().size - 4096 - 64 - 16384 - (if (search) 128_000 else 0)
+
+            fun sized(n: Int): WireRequest {
+                val body = base.replace("\"input\":\"\"", "\"input\":\"${"x".repeat(n)}\"")
+                return request(body, BuiltInModel.RESPONSES_URL)
+            }
+            HilexLunaRequestContract.normalize(sized(available))
+            assertThrows(WireRequestRejectedException::class.java) {
+                HilexLunaRequestContract.normalize(sized(available + 1))
+            }
+        }
     }
 
     @Test fun responsesToolTextIsNotMistakenForMedia() {
@@ -129,20 +182,20 @@ class HilexLunaRequestContractTest {
     fun responsesToolSchemaAndHistoryCountTowardByteBound() {
         val body = """{
             "model":"gpt-6-luna",
-            "input":[{"type":"function_call_output","call_id":"call","output":"${"a".repeat(120000)}"}],
-            "tools":[{"type":"function","name":"read","description":"${"b".repeat(130000)}"}]}"""
+            "input":[{"type":"function_call_output","call_id":"call","output":"${"a".repeat(520_000)}"}],
+            "tools":[{"type":"function","name":"read","description":"${"b".repeat(530_000)}"}]}"""
         HilexLunaRequestContract.normalize(request(body, BuiltInModel.RESPONSES_URL))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun byteBoundCountsMultibyteTextNotCharacters() {
-        normalize("""{"model":"gpt-6-luna","messages":[{"content":"${"中".repeat(84000)}"}]}""")
+        normalize("""{"model":"gpt-6-luna","messages":[{"content":"${"中".repeat(350_000)}"}]}""")
     }
 
     @Test fun onlyConfiguredLunaScreenshotUsesTighterDerivativeBudget() {
         val provider = BuiltInModel.PROVIDER_ID
         val model = BuiltInModel.MODEL_ID
-        assertEquals(46_875, HilexLunaRequestContract.screenshotByteTarget(provider, model))
+        assertEquals(1024 * 1024, HilexLunaRequestContract.screenshotByteTarget(provider, model))
         assertEquals(null, HilexLunaRequestContract.screenshotByteTarget("custom", model))
         assertEquals(null, HilexLunaRequestContract.screenshotByteTarget(provider, BuiltInModel.QWEN_MODEL_ID))
     }
@@ -176,7 +229,8 @@ class HilexLunaRequestContractTest {
                 request.copy(
                     messages =
                         messages.toMutableList().apply {
-                            this[0] = first().copy(text = "文".repeat(5000))
+                            this[0] = first().copy(text = "文".repeat(240_000))
+                            add(0, ModelMessage(ModelRole.SYSTEM, "观".repeat(50_000)))
                         },
                 )
             val body = adapted.encode(longRequest)
@@ -236,9 +290,9 @@ class HilexLunaRequestContractTest {
         val name = ToolName("inspect")
         val messages =
             listOf(
-                ModelMessage(ModelRole.USER, "Inspect"),
+                ModelMessage(ModelRole.USER, "查".repeat(110_000)),
                 ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(AssistantToolCall(id, name, "{}"))),
-                ModelMessage(ModelRole.TOOL, "现".repeat(84_000), toolCallId = id, toolName = name),
+                ModelMessage(ModelRole.TOOL, "现".repeat(250_000), toolCallId = id, toolName = name),
             )
         val original = ModelRequest(BuiltInModel.MODEL_ID, messages)
         val encoder =
@@ -259,7 +313,7 @@ class HilexLunaRequestContractTest {
 
     private fun longToolHistory(images: List<ImageReference>): ModelRequest {
         val tool = ToolName("inspect")
-        val payload = "历史\"\n".repeat(5_000)
+        val payload = "历史\"\n".repeat(22_000)
         val delivery = "\nDelivery facts: {\"requiresReview\":false,\"callRef\":\"inspect-log\"}"
         val messages =
             buildList {

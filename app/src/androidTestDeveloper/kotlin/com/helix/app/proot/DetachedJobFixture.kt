@@ -17,6 +17,8 @@ internal class DetachedJobFixture(
     context: Context,
     script: String,
     durationMs: Long = 60_000,
+    workspace: File? = null,
+    artifacts: List<String> = emptyList(),
 ) {
     private val suffix =
         UUID
@@ -42,6 +44,9 @@ internal class DetachedJobFixture(
             durationMs,
             1_048_576,
             hash,
+            workspacePath = workspace?.path,
+            workspaceWitness = workspace?.let(com.helix.runtime.proot.core.LiveJobWorkspace::witness),
+            artifactPaths = artifacts,
         )
     private val input =
         File(directory, "input.zip").also { file ->

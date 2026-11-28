@@ -24,7 +24,7 @@ class LogDiscoveryTest {
             reader.copy(
                 name =
                     com.helix.core.model
-                        .ToolName("code_linux_run"),
+                        .ToolName("bash"),
                 description = "Run commands",
             ),
             executor,

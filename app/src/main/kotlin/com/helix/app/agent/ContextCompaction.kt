@@ -43,24 +43,31 @@ internal object ContextCompaction {
         rows: List<MessageEntity>,
     ): ContextCheckpoint? =
         rows.lastOrNull { it.kind == KIND }?.let { row ->
-            val json = Json.parseToJsonElement(requireNotNull(ContextHistory.read(storage, row))).jsonObject
-            val through = requireNotNull(json["coveredThrough"]).jsonPrimitive.long
-            val summary = requireNotNull(json["summary"]).jsonPrimitive.content
-            require(
-                through >= 0 && through < row.sequence && summary.isNotBlank() && summary.length <= MAX_SUMMARY_CHARS,
-            )
-            ContextCheckpoint(
-                through,
-                summary,
-                json["sourceCallId"]?.jsonPrimitive?.content,
-                json["estimatedInputTokens"]?.jsonPrimitive?.long,
-                json["preservedMessageIds"]
-                    ?.jsonArray
-                    ?.map { it.jsonPrimitive.content }
-                    ?.toSet()
-                    .orEmpty(),
-            )
+            decodeCheckpoint(ContextHistory.read(storage, row), row.sequence)
         }
+
+    fun decodeCheckpoint(
+        content: String?,
+        sequence: Long,
+    ): ContextCheckpoint {
+        val json = Json.parseToJsonElement(requireNotNull(content)).jsonObject
+        val through = requireNotNull(json["coveredThrough"]).jsonPrimitive.long
+        val summary = requireNotNull(json["summary"]).jsonPrimitive.content
+        require(
+            through >= 0 && through < sequence && summary.isNotBlank() && summary.length <= MAX_SUMMARY_CHARS,
+        )
+        return ContextCheckpoint(
+            through,
+            summary,
+            json["sourceCallId"]?.jsonPrimitive?.content,
+            json["estimatedInputTokens"]?.jsonPrimitive?.long,
+            json["preservedMessageIds"]
+                ?.jsonArray
+                ?.map { it.jsonPrimitive.content }
+                ?.toSet()
+                .orEmpty(),
+        )
+    }
 
     fun summaryMessage(checkpoint: ContextCheckpoint): ModelMessage = summaries.summaryMessage(checkpoint)
 
@@ -111,7 +118,6 @@ internal object ContextCompaction {
                     ContextHistoryMapping.rows(
                         storage,
                         history.rows,
-                        request.directory,
                     ) { history.contents.getValue(it.id) },
                     history.checkpoint,
                     currentTurnId,

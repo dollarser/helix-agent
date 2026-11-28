@@ -32,32 +32,22 @@ internal object GoalLifecycleTools {
             else -> emptySet()
         }
 
-    private const val BUDGETS = """{"type":"object","properties":{
-        "max_goal_rounds":{"type":"integer","minimum":1,
-        "description":"Maximum automatic rounds; override only when the user requests a budget change."}
-    },"additionalProperties":false}"""
+    private const val OBJECTIVE = """{"type":"string","minLength":1,"maxLength":16384,
+        "description":"Concrete outcome requested by the user, not a permission grant."}"""
+    private const val MAX_ROUNDS = """{"type":"integer","minimum":1,"maximum":2147483647,
+        "description":"Total automatic round limit, not extra rounds. Set only when the user requests it."}"""
     private val createSchema = """{"type":"object","properties":{
-        "objective":{"type":"string","minLength":1,"maxLength":16384,
-        "description":"Concrete outcome requested by the user, not a tool command or permission grant."},
-        "user_request":{"type":"string","minLength":1,"maxLength":4096,
-        "description":"Exact current human request authorizing creation or edits; never invent or quote model output."},
-        "budgets":$BUDGETS
-    },"required":["objective","user_request"],"additionalProperties":false}"""
+        "objective":$OBJECTIVE,"max_goal_rounds":$MAX_ROUNDS
+    },"required":["objective"],"additionalProperties":false}"""
     private val updateSchema = """{"type":"object","properties":{
-        "id":{"type":"string","minLength":1,
-        "description":"Exact current goal id from goal_get in this session."},
-        "expected_revision":{"type":"integer","minimum":0,
-        "description":"Exact revision from the latest goal_get; refresh after a stale revision error."},
-        "status":{"type":"string","enum":["active","paused","complete","in_progress","blocked"],
-        "description":"active/paused are user-authorized edits; complete/in_progress/blocked report this round after other tools finish."},
+        "goal_id":{"type":"string","minLength":1,"description":"Exact goal.id returned by goal_get."},
+        "revision":{"type":"integer","minimum":0,"description":"Exact goal.revision returned by the same goal_get."},
+        "action":{"type":"string","enum":["edit","pause","resume","complete","blocked","in_progress"],
+        "description":"edit: supply objective and/or max_goal_rounds. pause/resume: neither. Reports: summary only."},
         "summary":{"type":"string","minLength":1,"maxLength":4096,
-        "description":"Verified progress, outcome or concrete blocker; required when reporting complete, in_progress or blocked."},
-        "objective":{"type":"string","minLength":1,"maxLength":16384,
-        "description":"Concrete outcome requested by the user, not a tool command or permission grant."},
-        "user_request":{"type":"string","minLength":1,"maxLength":4096,
-        "description":"Exact current human request authorizing creation or edits; never invent or quote model output."},
-        "budgets":$BUDGETS
-    },"required":["id","expected_revision"],"additionalProperties":false}"""
+        "description":"Verified progress, outcome or concrete blocker; required only for complete, in_progress or blocked."},
+        "objective":$OBJECTIVE,"max_goal_rounds":$MAX_ROUNDS
+    },"required":["goal_id","revision","action"],"additionalProperties":false}"""
 
     fun register(
         registry: ToolRegistry,
@@ -67,17 +57,18 @@ internal object GoalLifecycleTools {
         val descriptions =
             mapOf(
                 "goal_create" to "Create and activate a persistent goal only on a direct current human request. " +
-                    "Quote that request in user_request. Defaults use the user's selected budget; " +
+                    "Defaults use the user's selected budget; " +
                     "override only if requested. " +
                     "Execution begins after this turn settles. Use goal_get first; " +
                     "only one unfinished goal is allowed.",
                 "goal_get" to "Read this session's current goal, revision, pending changes, " +
                     "automatic round allowance and observed usage. " +
                     "Call before goal_update; never use an old revision or another session's goal.",
-                "goal_update" to "Update the goal read by goal_get using its exact id and expected_revision. " +
+                "goal_update" to "Pass goal.id as goal_id and goal.revision as revision from the same goal_get. " +
+                    "If it changed, read it again. " +
                     "Report complete, in_progress or blocked with a concrete summary after all other tools. " +
-                    "Only a current human request permits objective/budget edits, active or paused. " +
-                    "Quote it in user_request. Edits take effect after settlement. Automatic rounds may only report. " +
+                    "Only a direct current human request permits edit, pause or resume. " +
+                    "Edits take effect after settlement. Automatic rounds may only report. " +
                     "A failed test is not blocked if you can repair it. No change grants tool permissions.",
             )
         descriptions.forEach { (name, description) ->

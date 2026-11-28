@@ -478,6 +478,28 @@ class MobileUseOverlayDeviceTest {
         }
     }
 
+    @Test fun restartedSessionRequiresFreshObservationBeforeGesture() {
+        withOverlay { _, _ ->
+            val controller = AutomationServiceController
+            val packages = setOf(context.packageName)
+            controller.replaceAllowlist(context, packages)
+            val first = requireNotNull(controller.startUserSession(context, packages).session)
+            val device = (controller.overlayContext() as HelixAccessibilityService).deviceAccess
+            val oldFrame = requireNotNull(device.observe(first).frame)
+            controller.stop(AutomationStopReason.USER_STOP)
+            val next = requireNotNull(controller.startUserSession(context, packages).session)
+            val clicks = OverlayFixtureActivity.clicks.get()
+            val stroke = AutomationStroke(listOf(AutomationPoint(dp(40).toFloat(), dp(90).toFloat())), 0, 100)
+            val rejected = device.gesture(next, oldFrame.token, listOf(stroke), call())
+            assertEquals(AutomationActionStatus.STALE_TOKEN, rejected.status)
+            assertEquals(clicks, OverlayFixtureActivity.clicks.get())
+            val freshFrame = requireNotNull(device.observe(next).frame)
+            val accepted = device.gesture(next, freshFrame.token, listOf(stroke), call())
+            assertEquals(AutomationActionStatus.SUCCEEDED, accepted.status)
+            waitUntil { OverlayFixtureActivity.clicks.get() == clicks + 1 }
+        }
+    }
+
     private fun assertNestedCapture(
         overlay: MobileUseOverlay,
         baseline: Bitmap,

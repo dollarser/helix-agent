@@ -1,6 +1,7 @@
 package com.helix.core.policy
 
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import java.security.MessageDigest
 
 /**
@@ -40,6 +41,7 @@ data class ApprovalBinding(
     val uiToken: String,
     val argsHash: String,
     val implementationIdentity: String = "",
+    val observedFileVersion: Sha256? = null,
 ) {
     init {
         require(implementationIdentity.length <= 16384) { "implementation identity is too long" }
@@ -69,6 +71,7 @@ data class ApprovalBinding(
                 append(escape(executionTarget.name))
                 append("\",\"implementationIdentity\":\"")
                 append(escape(implementationIdentity))
+                observedFileVersion?.let { append("\",\"observedFileVersion\":\"").append(it.hex) }
                 append("\",\"scopeRef\":\"")
                 append(escape(scopeRef))
                 append("\",\"schemaHash\":\"")

@@ -4,6 +4,7 @@ import com.helix.core.model.ToolName
 import com.helix.extensions.skills.SkillKey
 import com.helix.extensions.skills.SkillRepository
 import com.helix.extensions.skills.SkillSource
+import com.helix.runtime.proot.ipc.ProotJobCommand
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolDiscoveryHints
 import com.helix.tools.framework.ToolExecutor
@@ -134,17 +135,14 @@ internal object SkillScriptRunTool {
         val declaration = manifest["scripts"]?.jsonObject?.get(path)?.jsonObject ?: JsonObject(emptyMap())
         validateNeeds(declaration)
         val snapshot = repository.scriptSnapshot(key, call.sessionId, call.turnId)
-        val args = (call.args["args"] as? JsonArray).orEmpty()
-        val translated =
-            buildJsonObject {
-                call.args
-                    .filterKeys {
-                        it in setOf("workspace", "cwd", "artifacts", "timeoutSeconds", "toolBridge")
-                    }.forEach { (k, v) -> put(k, v) }
-                val launch = listOf("python3", "-c", PROBE_AND_RUN, interpreter, path, declaration.toString())
-                put("argv", JsonArray(launch.map(::JsonPrimitive) + args))
+        val args =
+            (call.args["args"] as? JsonArray).orEmpty().map { element ->
+                require(element is JsonPrimitive && element.isString)
+                element.content
             }
-        val parsed = LinuxRunTool.parsed(call.copy(args = translated))
+        val launch = listOf("python3", "-c", PROBE_AND_RUN, interpreter, path, declaration.toString()) + args
+        require(launch.none { '\u0000' in it })
+        val parsed = LinuxRunTool.parseExecutionOptions(call, ProotJobCommand.Argv(launch))
         require(parsed is LinuxRunTool.ParsedResult.Ok)
         return parsed.call.copy(scriptDirectory = snapshot.directory.toString(), scriptSnapshotHash = key.snapshotHash)
     }

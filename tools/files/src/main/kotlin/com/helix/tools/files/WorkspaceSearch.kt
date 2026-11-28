@@ -230,7 +230,8 @@ internal class WorkspaceSearch(
         }
         matches +=
             buildJsonObject {
-                put("path", JsonPrimitive(path.toModelReference()))
+                put("number", JsonPrimitive(seen))
+                put("path", JsonPrimitive(path.referenceRelativeTo(base)))
                 if (line != null) put("line", JsonPrimitive(line))
                 if (text != null) put("text", JsonPrimitive(text))
                 if (hash != null) put("sha256", JsonPrimitive(hash))

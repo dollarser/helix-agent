@@ -143,12 +143,12 @@ class GoalRealModelUiDeviceTest {
     }
 
     private fun reportObjective(
-        status: String,
+        action: String,
         marker: String,
     ): String =
-        "Read goal_get and call goal_update with its id and expected_revision, status=$status and summary=$marker. " +
+        "Read goal_get and call goal_update with action=$action and summary=$marker. " +
             "Then reply only $marker. Do not use any other tools. " +
-            if (status == "blocked") "The next step requires new input from the user; do not report completion." else ""
+            if (action == "blocked") "The next step requires new input from the user; do not report completion." else ""
 
     private fun recheckAndEditObjective() {
         compose.onNodeWithTag("goal-continue-$goalId").performScrollTo().assertIsNotEnabled()

@@ -47,7 +47,7 @@ internal object SessionInputProtocolStreams {
             if (probe) {
                 """{"text":"probe"}"""
             } else {
-                """{"__helix_intent":"$INTENT"}"""
+                "{}"
             }
         return when (protocol) {
             ProviderProtocol.OPENAI_CHAT_COMPLETIONS -> toolCallStream(CALL_ID, Json.encodeToString(name), args)
@@ -127,6 +127,4 @@ internal object SessionInputProtocolStreams {
             }
         return "event: $type\ndata: $payload\n\n"
     }
-
-    const val INTENT = "Read current time"
 }

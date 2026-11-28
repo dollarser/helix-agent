@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
  * The HXA-036 registered set is the first real tool, `time_now` (read-only, no approval); the
  * mutating tools arrive with their own HXAs and register here.
  */
+@Suppress("LongParameterList") // Process-level services and discovery inputs supplied by the composition root.
 class ToolPipeline(
     val registry: ToolRegistry,
     val dispatcher: ToolDispatcher,
@@ -43,10 +44,11 @@ class ToolPipeline(
     val disabledToolFilter: ((sessionId: String, descriptor: ToolDescriptor) -> Boolean)? = null,
     val skills: com.helix.extensions.skills.SkillRepository? = null,
     val pluginPromptContext: ((String, String?) -> com.helix.app.plugin.PluginPromptContext)? = null,
+    mcpEndpointAliases: () -> Map<String, Set<String>> = { emptyMap() },
 ) {
     internal val mcpDiscovery =
         com.helix.app.mcp
-            .McpToolDiscovery(registry, ::modelAvailability)
+            .McpToolDiscovery(registry, ::modelAvailability, mcpEndpointAliases)
 
     internal fun modelAvailability(sessionId: String): (ToolDescriptor) -> Boolean {
         val native = plugins?.modelAvailability(sessionId)

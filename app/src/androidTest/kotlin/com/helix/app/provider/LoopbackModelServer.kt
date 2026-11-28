@@ -60,7 +60,7 @@ internal class LoopbackModelServer(
         java.util.concurrent.atomic
             .AtomicReference<String?>(null)
     val holdChatStreams = AtomicBoolean(false)
-    val failNextSummary = AtomicBoolean(false)
+    val failNextChatRequest = AtomicBoolean(false)
     val heldStreams = AtomicInteger(0)
     val heldStreamDisconnected = AtomicBoolean(false)
     private val thread: Thread =
@@ -137,11 +137,7 @@ internal class LoopbackModelServer(
                 ByteArray(0)
             }
         if (path == "/v1/chat/completions") lastChatRequest.set(String(body, StandardCharsets.UTF_8))
-        val summaryFailure =
-            path == "/v1/chat/completions" &&
-                String(body, StandardCharsets.UTF_8).contains("compact continuity notes") &&
-                failNextSummary.compareAndSet(true, false)
-        if (summaryFailure) {
+        if (path == "/v1/chat/completions" && failNextChatRequest.compareAndSet(true, false)) {
             writeJson(output, 503, "{\"error\":\"temporary fixture failure\"}")
         } else if (holdChatStreams.get() && path == "/v1/chat/completions") {
             holdChatStream(socket)

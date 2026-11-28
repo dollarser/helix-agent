@@ -5,7 +5,6 @@ import com.helix.app.application.runtime.ProotInstallationStatus
 import com.helix.app.readiness.RuntimeReadiness
 import com.helix.core.model.SafetyProfile
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.conversation.presentation.ProotRecoveredOutput
 import com.helix.feature.conversation.presentation.ProotRecoveryReport
 import com.helix.tools.framework.ToolRegistry
@@ -17,7 +16,7 @@ import com.helix.tools.framework.ToolRegistry
  *
  * The consumer channel ships NO PRoot capability (ADR-0013/ADR-0005: the PRoot/CLI
  * companion is a developer/Advanced capability; the consumer Play build has no PRoot
- * client, no `code_linux_run` tool and no repair entry). [registerTools] is a no-op;
+ * client, no `bash` tool and no repair entry). [registerTools] is a no-op;
  * [AVAILABLE] is false so any shared routing stays variant-neutral.
  */
 @Suppress("TooManyFunctions") // flavor-seam parity with the developer module (HXA-085/087 surfaces)
@@ -97,7 +96,6 @@ internal object ProotToolModule {
     fun registerTools(
         context: Context,
         registry: ToolRegistry,
-        workspaceStore: WorkspaceArtifactStore,
         storage: HelixStorage,
         ownership: com.helix.tools.framework.ExecutionOwnership,
         chat: () -> com.helix.feature.conversation.application.ChatService,
@@ -109,13 +107,6 @@ internal object ProotToolModule {
     ) {
         // No-op: the consumer build ships no PRoot capability.
     }
-
-    @Suppress("UnusedParameter")
-    fun originalDetachedOutput(
-        storage: HelixStorage,
-        sessionId: String,
-        callId: String,
-    ): String? = error("Detached Jobs are unavailable in this distribution")
 
     /** Unreachable in the consumer build (`AVAILABLE == false` guards all call sites). */
     @Suppress("FunctionOnlyReturningConstant")

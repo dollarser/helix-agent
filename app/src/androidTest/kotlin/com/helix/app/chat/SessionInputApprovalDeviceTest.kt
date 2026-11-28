@@ -2,7 +2,6 @@ package com.helix.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.helix.app.MainActivity
-import com.helix.app.application.tools.ToolPresentationMetadata
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.ui.container
@@ -85,8 +84,8 @@ class SessionInputApprovalDeviceTest {
                 val pendingCalls = f.storage.toolCalls.listByTurn(receipt.turnId)
                 val safeCall = pendingCalls.single { it.name == SAFE_TOOL }
                 val askCall = pendingCalls.single { it.name == ASK_TOOL }
-                assertEquals(SAFE_INTENT, safeCall.modelIntent)
-                assertEquals(ASK_INTENT, askCall.modelIntent)
+                assertNull(safeCall.modelIntent)
+                assertNull(askCall.modelIntent)
                 assertEquals("{}", safeCall.argsJson)
                 assertEquals("{}", askCall.argsJson)
                 val approval = requireNotNull(f.storage.approvals.byToolCall(askCall.id))
@@ -171,7 +170,7 @@ class SessionInputApprovalDeviceTest {
         val first = fixture.requests[0]
         assertTrue(first.contains(SAFE_TOOL))
         assertTrue(first.contains(ASK_TOOL))
-        assertTrue(first.contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+        assertFalse(first.contains("__helix_intent"))
         assertFalse(first.contains(SUPPLEMENT))
         val messages =
             Json
@@ -200,7 +199,7 @@ class SessionInputApprovalDeviceTest {
                         .jsonObject
                         .string("arguments")
                 }
-        assertTrue(assistantCalls.all { ToolPresentationMetadata.RESERVED_INTENT_KEY !in it })
+        assertTrue(assistantCalls.all { it == "{}" })
         assertEquals(listOf(SAFE_CALL, ASK_CALL), toolMessages.map { it.value.string("tool_call_id") })
         assertEquals(2, toolMessages.size)
         assertTrue(toolMessages.all { it.index > assistantIndex && it.index < userIndex })
@@ -242,7 +241,7 @@ class SessionInputApprovalDeviceTest {
                     f.storage.toolCalls
                         .listByTurn(turnId)
                         .single { it.name == SAFE_TOOL }
-                assertEquals(SAFE_INTENT, failed.modelIntent)
+                assertNull(failed.modelIntent)
                 assertEquals("{}", failed.argsJson)
                 val result = requireNotNull(f.storage.toolResults.byToolCall(failed.id))
                 assertTrue(result.summary.contains("fixture execution failed"))
@@ -362,7 +361,7 @@ class SessionInputApprovalDeviceTest {
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     executions.incrementAndGet()
-                    assertFalse(call.args.toString().contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+                    assertTrue(call.args.isEmpty())
                     if (fail) return ToolExecutorResult.Failed("fixture execution failed", sideEffectFree = true)
                     return ToolExecutorResult.Completed(buildJsonObject { put("tool", name) })
                 }
@@ -406,8 +405,7 @@ class SessionInputApprovalDeviceTest {
         index: Int,
         name: String,
     ): String {
-        val intent = if (name == SAFE_TOOL) SAFE_INTENT else ASK_INTENT
-        val arguments = """{"__helix_intent":"$intent"}"""
+        val arguments = "{}"
         return "{\"id\":\"$id\",\"index\":$index,\"type\":\"function\"," +
             "\"function\":{\"name\":\"$name\",\"arguments\":" +
             Json.encodeToString(arguments) +
@@ -442,8 +440,6 @@ class SessionInputApprovalDeviceTest {
         const val MODEL = "fixture-model-a"
         const val SAFE_TOOL = "hxatest.input.approval.read"
         const val ASK_TOOL = "hxatest.input.approval.mutate"
-        const val SAFE_INTENT = "Read synthetic state"
-        const val ASK_INTENT = "Apply synthetic mutation"
         const val SAFE_CALL = "approval-safe-call"
         const val ASK_CALL = "approval-denied-call"
         const val INITIAL_TEXT = "Run the approval batch"

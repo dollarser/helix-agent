@@ -57,9 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.helix.feature.browser.R
-import com.helix.feature.browser.engine.SearchEngine
-import com.helix.feature.browser.engine.SearchEngines
 import com.helix.feature.browser.storage.SpeedDial
+import com.helix.tools.browser.SearchEngine
+import com.helix.tools.browser.SearchEngines
 
 /**
  * Via-inspired minimalist start page:

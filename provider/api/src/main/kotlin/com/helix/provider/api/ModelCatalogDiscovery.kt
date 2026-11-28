@@ -66,6 +66,7 @@ object ModelCatalogDiscovery {
         val outputLimits = linkedMapOf<String, Long>()
         val contextWindows = linkedMapOf<String, Long>()
         val cursors = mutableSetOf<String>()
+        val searchModels = mutableSetOf<String>()
         var partial = false
         var pageUrl = url
         repeat(32) {
@@ -73,6 +74,7 @@ object ModelCatalogDiscovery {
             if (page.result !is ModelCatalogResult.Listed) return page.result
             partial = partial || page.result.partial
             ids += page.result.models
+            searchModels += page.result.nativeWebSearchModels
             page.result.contextWindows.forEach { (id, window) ->
                 contextWindows[id] = minOf(contextWindows[id] ?: window, window)
             }
@@ -88,6 +90,7 @@ object ModelCatalogDiscovery {
                     outputLimits,
                     partial,
                     contextWindows,
+                    searchModels,
                 )
             if (!cursors.add(cursor)) return incomplete("Model directory repeated a pagination cursor")
             // Only a cursor value is accepted. Never follow server-provided URLs with credentials.

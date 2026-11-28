@@ -135,6 +135,24 @@ internal class SessionWorkspaceService(
         }
     }
 
+    /** A live SAF binding is not a POSIX root; a broken binding must not silently fall through. */
+    fun currentFileRoot(directory: FileScopePath): Path? {
+        if (directory.scopeId.startsWith("saf-") || workspaces.find(directory.scopeId)?.backend == "SAF") {
+            safIdentity(source(directory))
+            return null
+        }
+        return resolveRoot(directory.scopeId)
+    }
+
+    /** A verified volume-relative identity for comparing a workspace target and a volume target. */
+    fun sharedFileIdentity(path: FileScopePath): FileScopePath? {
+        val resource = workspaces.find(path.scopeId)
+        if (resource != null && (resource.backend != "PATH" || resource.ownership != "EXTERNAL")) return null
+        return source(path).takeIf { SharedStorageAccess.isScope(it.scopeId) }?.also {
+            resolveFileScopePath(it, selectedRoots)
+        }
+    }
+
     /** SAF keeps the same document-tree adapter and live grants; never manufacture a POSIX path. */
     @Suppress("ReturnCount") // Managed and direct sources do not require external translation.
     fun source(path: FileScopePath): FileScopePath {

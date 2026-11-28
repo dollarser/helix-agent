@@ -81,6 +81,26 @@ class BrowserPluginContributionDeviceTest {
                     val absent = dispatch("browser_wait", arguments.replace("Ready fixture", "Missing fixture"))
                     assertTrue(absent.toString(), absent is ToolDispatchOutcome.Succeeded)
                     assertTrue(absent.toString().contains("TIMED_OUT"))
+                    for (direction in listOf("forward", "back")) {
+                        val history = dispatch("browser_history", """{"tabId":"$id","direction":"$direction"}""")
+                        assertTrue(history.toString(), history is ToolDispatchOutcome.Succeeded)
+                        if (direction == "forward") {
+                            assertTrue(history.toString(), history.toString().contains("no-change"))
+                            assertTrue(history.toString(), history.toString().contains("\"urlTruncated\":true"))
+                        }
+                    }
+                    val longHost = List(4) { "a".repeat(60) }.joinToString(".") + ".invalid"
+                    val origin = "https://$longHost"
+                    val target = "$origin/fixture?filter=" + "a".repeat(8_000)
+                    scenario.onActivity { requireNotNull(c.browser.hostView(id)).settings.blockNetworkLoads = true }
+                    val moved = dispatch("browser_navigate", """{"tabId":"$id","url":"$target"}""")
+                    assertTrue(moved.toString(), moved is ToolDispatchOutcome.Succeeded)
+                    val receipt = (moved as ToolDispatchOutcome.Succeeded).result
+                    assertFalse(receipt.truncated)
+                    assertTrue(receipt.payload.contains("\"originTruncated\":true"))
+                    assertTrue(receipt.payload.contains("\"urlTruncated\":true"))
+                    assertEquals(target.take(2048), org.json.JSONObject(receipt.payload).getString("url"))
+                    scenario.onActivity { assertEquals(target, c.browser.tab(id)?.url) }
                     c.pluginService.selectFromUser(session, plugin.id, false)
                     val denied = dispatch("browser_wait", arguments)
                     assertTrue(denied.toString(), denied is ToolDispatchOutcome.Denied)
@@ -112,7 +132,8 @@ class BrowserPluginContributionDeviceTest {
                     it.descriptor.name.value
                         .startsWith("browser_")
                 }
-        assertEquals(19, bindings.size)
+        assertEquals(18, bindings.size)
+        assertTrue(bindings.any { it.descriptor.name.value == "browser_history" })
         assertFalse(bindings.any { it.descriptor.name.value == "browser_extract_text" })
         assertTrue(bindings.any { it.descriptor.name.value == "browser_search" })
         assertTrue(bindings.all { it.descriptor.origin == ToolOrigin.PluginOrigin("browser", "1", "browser") })

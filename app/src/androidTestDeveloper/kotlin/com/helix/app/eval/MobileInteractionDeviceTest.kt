@@ -7,6 +7,8 @@ import com.helix.app.HelixApplication
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.helix.extensions.mobileuse.automation.AutomationServiceState
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -64,17 +66,81 @@ class MobileInteractionDeviceTest {
         }
     }
 
-    private fun frame(session: MobileInteractionSession): String {
-        val deadline = SystemClock.elapsedRealtime() + 3_000
+    @Test fun attachedImageTapReachesFixtureButtonOnce() {
+        require(InstrumentationRegistry.getArguments().getString("helixMobileCloseout") == "true")
+        val center = AutomationPermissionCenter(app)
+        fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
+        fixture.launch()
+        MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+            fixture.change("image-target")
+            fixture.await("cropped target window") {
+                session
+                    .output("ui_device")["windowBounds"]
+                    ?.jsonObject
+                    ?.integer("left")
+                    ?.let { it > 0 } == true
+            }
+            val image = capture(session)
+            val bounds = image.getValue("screenBounds").jsonObject
+            assertTrue(bounds.integer("left") > 0 && bounds.integer("top") > 0)
+            val width = image.integer("imageWidth")
+            val height = image.integer("imageHeight")
+            assertTrue(width < image.integer("width") && height < image.integer("height"))
+            // The fixture places its only button at the center of the attached image.
+            val x = width / 2
+            val y = height / 2
+            val token = image.getValue("frame").jsonPrimitive.content
+            val args =
+                fixture.json(
+                    """{"frame":"$token","pattern":
+                {"kind":"tap","center":{"x":$x,"y":$y}}}""",
+                )
+            val before = fixture.number("semanticClicks")
+            assertEquals(
+                "DISPATCHED",
+                session
+                    .output("ui_gesture", args)
+                    .getValue("status")
+                    .jsonPrimitive.content,
+            )
+            fixture.await("one button click") { fixture.number("semanticClicks") == before + 1 }
+            val after = fixture.number("semanticClicks")
+            val stale = session.dispatch("ui_gesture", args) as ToolDispatchOutcome.ExecutionFailed
+            assertTrue(stale.sideEffectFree && stale.detail.startsWith("STALE_TOKEN"))
+            val afterReuse = fixture.number("semanticClicks")
+            assertEquals(before + 1, afterReuse, 0.0)
+            save(
+                "attached-image",
+                JSONObject()
+                    .put("before", before)
+                    .put("after", after)
+                    .put("afterReuse", afterReuse)
+                    .put("stale", stale.detail)
+                    .put("captureBounds", JSONObject(bounds.toString()))
+                    .put("pngWidth", image.integer("width"))
+                    .put("pngHeight", image.integer("height"))
+                    .put("imageWidth", width)
+                    .put("imageHeight", height),
+            )
+        }
+    }
+
+    private fun JsonObject.integer(key: String): Int = getValue(key).jsonPrimitive.int
+
+    private fun frame(session: MobileInteractionSession): String =
+        capture(session).getValue("frame").jsonPrimitive.content
+
+    private fun capture(session: MobileInteractionSession): JsonObject {
+        val deadline = SystemClock.elapsedRealtime() + 12_000
         do {
             val device = session.output("ui_device")
             val token = device.getValue("frame").jsonPrimitive.content
             val capture = session.output("ui_screenshot", fixture.frame(token))
             val status = capture.getValue("status").jsonPrimitive.content
-            if (status in setOf("TARGET_CHANGED", "STALE_TOKEN")) {
+            if (status in setOf("TARGET_CHANGED", "STALE_TOKEN", "TARGET_OR_AUTHORIZATION_CHANGED")) {
                 // IME/window animations can finish after the observation; reacquire reads only, never replay input.
                 println("MOBILE_CAPTURE_REOBSERVE status=$status")
-                SystemClock.sleep(50)
+                SystemClock.sleep(650)
                 continue
             }
             assertEquals("Screenshot refused: $capture", "SAVED", status)
@@ -82,7 +148,7 @@ class MobileInteractionDeviceTest {
                 "Screenshot did not attach pixels: $capture",
                 capture["pixelsAttached"]?.jsonPrimitive?.content == "true",
             )
-            return capture.getValue("frame").jsonPrimitive.content
+            return capture
         } while (SystemClock.elapsedRealtime() < deadline)
         error("Screenshot window kept changing for 3 seconds; no gesture dispatched")
     }
@@ -92,7 +158,8 @@ class MobileInteractionDeviceTest {
         pattern: String,
     ) {
         val token = frame(session)
-        val result = session.output("ui_gesture", fixture.json("""{"frame":"$token","pattern":$pattern}"""))
+        val args = fixture.json("""{"coordinateSpace":"screen","frame":"$token","pattern":$pattern}""")
+        val result = session.output("ui_gesture", args)
         assertEquals("DISPATCHED", result.getValue("status").jsonPrimitive.content)
     }
 
@@ -200,11 +267,10 @@ class MobileInteractionDeviceTest {
         statuses: Set<String> = setOf("TARGET_CHANGED", "STALE_TOKEN"),
     ) {
         val before = fixture.number("taps")
-        val result =
-            session.dispatch(
-                "ui_gesture",
-                fixture.json("""{"frame":"$token","pattern":{"kind":"tap","center":${fixture.point("cx", "cy")}}}"""),
-            )
+        val center = fixture.point("cx", "cy")
+        val pattern = """{"kind":"tap","center":$center}"""
+        val args = fixture.json("""{"frame":"$token","coordinateSpace":"screen","pattern":$pattern}""")
+        val result = session.dispatch("ui_gesture", args)
         assertTrue(
             "Old coordinates were not refused at execution: $result",
             result is ToolDispatchOutcome.ExecutionFailed,
@@ -249,7 +315,7 @@ class MobileInteractionDeviceTest {
     }
 
     private fun semanticToken(session: MobileInteractionSession): String {
-        val deadline = SystemClock.elapsedRealtime() + 3_000
+        val deadline = SystemClock.elapsedRealtime() + 12_000
         var last = ""
         do {
             val result = session.output("ui_snapshot")

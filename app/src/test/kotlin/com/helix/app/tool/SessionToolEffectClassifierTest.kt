@@ -1,14 +1,21 @@
 package com.helix.app.tool
 
+import com.helix.app.application.tools.BoundFileIdentity
+import com.helix.app.files.SharedStorageAccess
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
 import com.helix.core.model.isReviewModeAdmitted
 import com.helix.core.policy.DataOrigin
+import com.helix.core.policy.SessionPermissionConfig
+import com.helix.core.policy.SessionPermissionResolution
+import com.helix.core.policy.SessionPermissionResolver
+import com.helix.core.workspace.FileScopePath
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDispatchRequest
@@ -72,9 +79,11 @@ class SessionToolEffectClassifierTest {
         assertTrue(footprint.undeterminedEffects.isEmpty())
     }
 
-    @Test fun nativeSearchDoesNotGrantExternalScope() {
+    @Test fun directoryReadAndNativeSearchDoNotGrantExternalScope() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         for (tool in listOf(
+            com.helix.tools.files.ReadTool
+                .descriptor(),
             com.helix.tools.files.GlobTool
                 .descriptor(),
             com.helix.tools.files.GrepTool
@@ -195,7 +204,6 @@ class SessionToolEffectClassifierTest {
                         null
                     }
                 },
-                originalJobOutput = null,
             )
         val tool =
             com.helix.extensions.documents.DocumentTools
@@ -243,6 +251,40 @@ class SessionToolEffectClassifierTest {
         }
     }
 
+    @Test fun workspaceApprovalTracksTheLiveVolumeAliasButNotSiblingsOrOtherVolumes() {
+        val volume = SharedStorageAccess.volumeScope("removable-test")
+        var available = true
+        val identity =
+            BoundFileIdentity { path ->
+                when (path.scopeId) {
+                    "ws" -> {
+                        check(available)
+                        FileScopePath(volume, "Projects/${path.relativePath}")
+                    }
+
+                    else -> {
+                        path
+                    }
+                }
+            }
+        val classifier = SessionToolEffectClassifier(sessionWorkspace = { "scope:ws:demo" }, fileIdentity = identity)
+        val config = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED)
+
+        fun approval(path: String): SessionPermissionResolution {
+            val result = classifier.classify(request("""{"path":"$path"}"""), descriptor("edit"))
+            return SessionPermissionResolver.resolve(config, result.footprint, result.rmCommandHit)
+        }
+        assertEquals(SessionPermissionResolution.AutoProceed, approval("scope:ws:demo/a"))
+        assertEquals(SessionPermissionResolution.AutoProceed, approval("scope:$volume:Projects/demo/a"))
+        val primary = SharedStorageAccess.SCOPE_ID
+        val otherPaths = listOf("scope:$volume:Projects/demo2/a", "scope:$primary:Projects/demo/a")
+        for (other in otherPaths) {
+            assertTrue(approval(other) is SessionPermissionResolution.RequiresApproval)
+        }
+        available = false
+        assertTrue(approval("scope:$volume:Projects/demo/a") is SessionPermissionResolution.RequiresApproval)
+    }
+
     @Test fun subdirectoryBindingDoesNotTrustSiblingsOrTheWholeScope() {
         val classifier = SessionToolEffectClassifier { "scope:ws-1:project" }
         for (path in listOf("project/a.txt", "project", "project/sub/a.txt")) {
@@ -285,26 +327,19 @@ class SessionToolEffectClassifierTest {
 
     @Test
     fun theShellLaneDeterminesOnlyCommandExecutionAndFlagsRmRf() {
-        val argv =
+        val destructive =
             bound.classify(
-                request("""{"argv":["rm","-rf","/tmp/x"]}"""),
-                descriptor("code_linux_run", ToolOperationClass.CODE_EXECUTION),
+                request("""{"script":"rm -rf /tmp/x"}"""),
+                descriptor("bash", ToolOperationClass.CODE_EXECUTION),
             )
-        assertEquals(setOf(OperationEffect.COMMAND_EXECUTION), argv.footprint.effects)
-        assertEquals(linuxUndetermined, argv.footprint.undeterminedEffects)
-        assertTrue(argv.rmCommandHit)
-
-        val script =
-            bound.classify(
-                request("""{"script":"rm -rf /var/x"}"""),
-                descriptor("code_linux_run", ToolOperationClass.CODE_EXECUTION),
-            )
-        assertTrue("the floor rule reads the script lane too", script.rmCommandHit)
+        assertEquals(setOf(OperationEffect.COMMAND_EXECUTION), destructive.footprint.effects)
+        assertEquals(linuxUndetermined, destructive.footprint.undeterminedEffects)
+        assertTrue(destructive.rmCommandHit)
 
         val plain =
             bound.classify(
-                request("""{"argv":["ls","-la"]}"""),
-                descriptor("code_linux_run", ToolOperationClass.CODE_EXECUTION),
+                request("""{"script":"ls -la"}"""),
+                descriptor("bash", ToolOperationClass.CODE_EXECUTION),
             )
         assertFalse(plain.rmCommandHit)
         assertEquals(setOf(OperationEffect.COMMAND_EXECUTION), plain.footprint.effects)
@@ -558,37 +593,10 @@ class SessionToolEffectClassifierTest {
         }
     }
 
-    @Test fun detachedCollectionUsesTrustedOriginalTargetNotModelReplacement() {
-        val classifier =
-            SessionToolEffectClassifier({ "ws-1" }) { session, call ->
-                assertEquals("session-1", session)
-                assertEquals("original", call)
-                "scope:ws-1:output/original.txt"
-            }
-        val result =
-            classifier.classify(
-                request("""{"originalCallId":"original","output":"scope:foreign:x"}"""),
-                descriptor("code_linux_job_collect", ToolOperationClass.LOCAL_MUTATION),
-            )
-        assertEquals(setOf(OperationEffect.FILE_MUTATION_WORKSPACE), result.footprint.effects)
-        assertTrue(result.footprint.undeterminedEffects.isEmpty())
-    }
-
-    @Test fun detachedCollectionWithoutHostResolverCannotClaimNoEffects() {
-        val result = bound.classify(request(), descriptor("code_linux_job_collect", ToolOperationClass.LOCAL_MUTATION))
-        assertEquals(
-            setOf(OperationEffect.FILE_MUTATION_WORKSPACE, OperationEffect.FILE_MUTATION_EXTERNAL),
-            result.footprint.undeterminedEffects,
-        )
-        val noOutput = SessionToolEffectClassifier({ "ws-1" }) { _, _ -> null }
-        assertTrue(
-            noOutput
-                .classify(
-                    request("""{"originalCallId":"original"}"""),
-                    descriptor("code_linux_job_collect", ToolOperationClass.LOCAL_MUTATION),
-                ).footprint.all
-                .isEmpty(),
-        )
+    @Test fun detachedCollectionCannotApplyFileMutations() {
+        val tool = descriptor("code_linux_job_collect", ToolOperationClass.READ_ONLY)
+        val result = bound.classify(request("""{"originalCallId":"original"}"""), tool)
+        assertTrue(result.footprint.all.isEmpty())
     }
 
     private fun request(args: String = "{}"): ToolDispatchRequest =

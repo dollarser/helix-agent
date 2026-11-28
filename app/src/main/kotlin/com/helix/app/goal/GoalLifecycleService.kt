@@ -4,12 +4,9 @@ import com.helix.app.infrastructure.agent.RoomGoalEditSettlement
 import com.helix.app.infrastructure.agent.RoomGoalOwnership
 import com.helix.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.helix.app.infrastructure.agent.RoomGoalRunCommands
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
 import com.helix.core.model.Clock
 import com.helix.core.model.GoalBudgets
 import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.GoalControlEntity
 import com.helix.core.storage.mapping.StoredGoal
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
@@ -18,7 +15,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
@@ -28,7 +24,7 @@ internal class GoalLifecycleService(
     private val storage: HelixStorage,
     private val clock: Clock,
     private val ids: () -> String,
-    private val authorize: (ExecutableToolCall, String) -> GoalBudgets?,
+    private val authorize: (ExecutableToolCall) -> GoalBudgets?,
     private val staged: (String, String, String, Boolean?) -> Unit,
     private val armed: (String, String) -> Boolean = { _, _ -> false },
 ) {
@@ -43,11 +39,7 @@ internal class GoalLifecycleService(
                 output =
                     when (call.toolName) {
                         "goal_get" -> {
-                            (
-                                storage.goalTurnBindings.byTurn(turn.id)?.let { binding ->
-                                    storage.goals.resolve(storage.goalRuns.resolve(binding.runId).goalId)
-                                } ?: current(requireNotNull(call.sessionId))
-                            )?.let(::snapshot)
+                            currentForTurn(turn.id, turn.sessionId)?.let(::snapshot)
                                 ?: buildJsonObject { put("goal", JsonNull) }
                         }
 
@@ -77,7 +69,16 @@ internal class GoalLifecycleService(
 
     fun current(sessionId: String): StoredGoal? = RoomGoalOwnership(storage).current(sessionId)
 
+    private fun currentForTurn(
+        turnId: String,
+        sessionId: String,
+    ): StoredGoal? =
+        storage.goalTurnBindings.byTurn(turnId)?.let { binding ->
+            storage.goals.resolve(storage.goalRuns.resolve(binding.runId).goalId)
+        } ?: current(sessionId)
+
     private fun create(call: ExecutableToolCall): JsonObject {
+        require(call.args.keys.all { it == "objective" || it == "max_goal_rounds" }) { "Unexpected create field" }
         val defaults = requireUser(call)
         val session = requireNotNull(call.sessionId)
         require(current(session)?.state.let { it == null || it in TERMINAL }) {
@@ -88,10 +89,10 @@ internal class GoalLifecycleService(
                 .getValue("objective")
                 .jsonPrimitive.content
         require(objective.isNotBlank() && objective.length <= com.helix.core.agent.Goal.MAX_OBJECTIVE_LENGTH)
-        val budgets = budgets(call.args["budgets"]?.jsonObject, defaults)
+        val budgets = budgets(call.args, defaults)
         val id = RoomGoalRunCommands(storage, clock, ids).create(objective, emptyList(), budgets, null, null)
         bind(id, session)
-        val pending = buildJsonObject { put("status", "active") }
+        val pending = buildJsonObject { put("action", "resume") }
         check(storage.goalControls.stage(id, 0, call.turnId, pending.toString()) == 1)
         audit(id, "goal.model_created")
         staged(session, requireNotNull(call.turnId), id, true)
@@ -101,9 +102,8 @@ internal class GoalLifecycleService(
     private fun report(
         call: ExecutableToolCall,
         id: String,
-        status: String?,
+        status: String,
     ): JsonObject {
-        require(status in setOf("complete", "in_progress", "blocked")) { "Provide a change or report" }
         require(
             call.args["summary"]
                 ?.jsonPrimitive
@@ -127,45 +127,63 @@ internal class GoalLifecycleService(
     }
 
     private fun update(call: ExecutableToolCall): JsonObject {
-        val id =
-            call.args
-                .getValue("id")
-                .jsonPrimitive.content
-        val control = requireNotNull(storage.goalControls.find(id)) { "Read the current Goal first" }
+        val id = requireNotNull(call.args["goal_id"]?.jsonPrimitive?.content) { "Provide goal_id from goal_get" }
+        val revision =
+            requireNotNull(
+                ToolJsonNumbers.longOrNull(call.args["revision"]),
+            ) { "Provide an exact revision from goal_get" }
+        val control = requireNotNull(storage.goalControls.find(id)) { "Goal changed; read goal_get again" }
         require(control.sessionId == call.sessionId) { "Goal belongs to another session" }
-        require(
-            control.revision ==
-                requireNotNull(ToolJsonNumbers.longOrNull(call.args["expected_revision"])) {
-                    "expected_revision must be an exact 64-bit integer"
-                },
-        ) {
-            "Goal changed; read goal_get again"
-        }
+        require(control.revision == revision) { "Goal changed; read goal_get again" }
         require(control.pendingJson == null) { "A change is already pending settlement" }
-        val goal = storage.goals.resolve(id)
+        val goal = currentForTurn(requireNotNull(call.turnId), control.sessionId)
+        require(goal != null && goal.id == id) { "Goal changed; read goal_get again" }
         require(goal.state !in TERMINAL) { "Goal is terminal; create a new Goal" }
-        val status = call.args["status"]?.jsonPrimitive?.content
-        val edit = "objective" in call.args || "budgets" in call.args || status in setOf("active", "paused")
-        if (!edit) return report(call, id, status)
+        val action = validatedAction(call.args)
+        if (action in REPORT_ACTIONS) return report(call, id, action)
         requireUser(call)
-        require(status == null || status in setOf("active", "paused")) { "Report separately from editing" }
         require(goal.planId == null || "objective" !in call.args) { "Edit and review the bound plan first" }
         call.args["objective"]?.jsonPrimitive?.content?.let {
             require(it.isNotBlank() && it.length <= com.helix.core.agent.Goal.MAX_OBJECTIVE_LENGTH) {
                 "Objective must be 1..16384 nonblank characters"
             }
         }
-        budgets(call.args["budgets"]?.jsonObject, goal.budgets)
-        check(storage.goalControls.stage(id, control.revision, call.turnId, call.args.toString()) == 1)
+        budgets(call.args, goal.budgets)
+        check(storage.goalControls.stage(id, revision, call.turnId, call.args.toString()) == 1)
         audit(id, "goal.edit_staged")
         val activate =
-            when (status) {
-                "active" -> true
-                "paused" -> false
+            when (action) {
+                "resume" -> true
+                "pause" -> false
                 else -> null
             }
         staged(requireNotNull(call.sessionId), requireNotNull(call.turnId), id, activate)
         return snapshot(goal)
+    }
+
+    private fun validatedAction(args: JsonObject): String {
+        val action = requireNotNull(args["action"]?.jsonPrimitive?.content) { "Provide action" }
+        val fields = args.keys - setOf("goal_id", "revision", "action")
+        when (action) {
+            in REPORT_ACTIONS -> {
+                require(fields == setOf("summary")) { "Report with summary only" }
+            }
+
+            "edit" -> {
+                require(fields.isNotEmpty() && fields.all { it == "objective" || it == "max_goal_rounds" }) {
+                    "Edit objective and/or max_goal_rounds only"
+                }
+            }
+
+            "pause", "resume" -> {
+                require(fields.isEmpty()) { "No additional fields for $action" }
+            }
+
+            else -> {
+                throw IllegalArgumentException("Unknown Goal action")
+            }
+        }
+        return action
     }
 
     /** Called after durable turn settlement, under the host's admission gate. */
@@ -175,17 +193,8 @@ internal class GoalLifecycleService(
         }
     }
 
-    private fun requireUser(call: ExecutableToolCall): GoalBudgets {
-        val quote =
-            call.args["user_request"]
-                ?.jsonPrimitive
-                ?.content
-                .orEmpty()
-        require(quote.isNotBlank()) { "Quote the current human's direct request" }
-        return requireNotNull(authorize(call, quote)) {
-            "This is not a direct human request; automatic rounds cannot edit"
-        }
-    }
+    private fun requireUser(call: ExecutableToolCall): GoalBudgets =
+        requireNotNull(authorize(call)) { "This action requires a direct current human request" }
 
     private fun snapshot(goal: StoredGoal): JsonObject =
         buildJsonObject {
@@ -237,18 +246,20 @@ internal class GoalLifecycleService(
     }
 
     private fun budgets(
-        args: JsonObject?,
+        args: JsonObject,
         previous: GoalBudgets,
     ): GoalBudgets =
         previous.copy(
             maxGoalRounds =
-                args?.get("max_goal_rounds")?.let {
+                args["max_goal_rounds"]?.let {
                     requireNotNull(ToolJsonNumbers.intOrNull(it)) { "max_goal_rounds must be an exact 32-bit integer" }
                 }
                     ?: previous.maxGoalRounds,
         )
 
     companion object {
+        private val REPORT_ACTIONS = setOf("complete", "in_progress", "blocked")
+
         val TERMINAL =
             com.helix.core.model.GoalState.TERMINAL
                 .map { it.name }

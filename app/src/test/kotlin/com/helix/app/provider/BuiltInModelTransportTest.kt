@@ -78,6 +78,7 @@ class BuiltInModelTransportTest {
         object : WireClient {
             override suspend fun open(request: WireRequest): WireResponse = error("No fallback to custom provider")
         }
+    private var fixturePixels = ArtifactVisionImageSource.PROBE_IMAGE
     private val factory =
         ProviderFactory(
             { error("No secret lookup") },
@@ -90,7 +91,7 @@ class BuiltInModelTransportTest {
                     ): LoadedImage {
                         assertEquals(BuiltInModel.PROVIDER_ID, config.id)
                         assertEquals("fixture-image", image.ref.value)
-                        return ArtifactVisionImageSource.PROBE_IMAGE
+                        return fixturePixels
                     }
                 }
             },
@@ -124,6 +125,15 @@ class BuiltInModelTransportTest {
             assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls)
             assertTrue(requests.last().second.contains("\"reasoning\":{\"effort\":\"medium\"}"))
             assertFalse(requests.last().second.contains("reasoning_effort"))
+        }
+
+    @Test fun lunaSearchWithReasoningOffUsesResponsesEvenOnQuotaRejection() =
+        runBlocking {
+            reply = { respond(it, 429, """{"error":{"code":"web_search_daily_limit"}}""") }
+            val events = provider.stream(request.copy(nativeWebSearch = true)).toList()
+            assertTrue(events.any { it is ModelEvent.Error })
+            assertEquals(listOf(BuiltInModel.RESPONSES_URL), originalUrls)
+            assertTrue(requests.single().second.contains("\"type\":\"web_search\""))
         }
 
     @Test fun lunaResponsesStreamsToolsAndBackfillsResultsWithAccountAuthentication() =
@@ -288,16 +298,19 @@ class BuiltInModelTransportTest {
     @Test fun lunaImageUsesVerifiedImageSourceAndExistingAccountTransport() =
         runBlocking {
             val image = ImageReference(ArtifactRef("fixture-image"), "image/png")
-            val events =
-                provider
-                    .stream(
-                        request.copy(messages = listOf(ModelMessage(ModelRole.USER, "inspect", listOf(image)))),
-                    ).toList()
-            assertFalse(events.any { it is ModelEvent.Error })
-            assertEquals(listOf(BuiltInModel.GENERATION_URL), originalUrls.toList())
-            assertEquals(1, requests.size)
-            assertTrue(requests.single().second.contains("data:image/png;base64,"))
-            assertTrue(requests.single().second.contains("image_url"))
+            fixturePixels = LoadedImage("image/png", "A".repeat(3_000_000))
+            val messages = List(3) { ModelMessage(ModelRole.USER, "inspect", listOf(image)) }
+            for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
+                val chat = effort == ReasoningEffort.OFF
+                reply = { respond(it, 200, if (chat) TEXT_STREAM else RESPONSE_COMPLETED) }
+                val events = provider.stream(request.copy(messages = messages, reasoning = effort)).toList()
+                assertTrue(events.any { it is ModelEvent.Completed })
+                assertFalse(events.any { it is ModelEvent.Error })
+                val body = requests.last().second
+                assertEquals(3, "data:image/png;base64,".toRegex().findAll(body).count())
+                assertTrue(body.length > 8 * 1024 * 1024)
+            }
+            assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls.toList())
         }
 
     @Test fun oversizedLunaInputReturnsActionableErrorWithoutSending() =
@@ -305,7 +318,7 @@ class BuiltInModelTransportTest {
             val events =
                 provider
                     .stream(
-                        request.copy(messages = listOf(ModelMessage(ModelRole.USER, "x".repeat(250001)))),
+                        request.copy(messages = List(2) { ModelMessage(ModelRole.USER, "文".repeat(180_000)) }),
                     ).toList()
             val error = events.single() as ModelEvent.Error
             assertEquals(ModelErrorCode.PROTOCOL, error.code)
@@ -725,7 +738,7 @@ class BuiltInModelTransportTest {
         return request.copy(
             reasoning = reasoning,
             messages =
-                request.messages +
+                request.messages.map { if (chars == 250_000) it.copy(text = "文".repeat(110_000)) else it } +
                     listOf(
                         ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(call)),
                         ModelMessage(
@@ -748,7 +761,7 @@ class BuiltInModelTransportTest {
                 for (localRejection in listOf(true, false)) {
                     requests.clear()
                     originalUrls.clear()
-                    val input = historicalAction(if (localRejection) 85_000 else 5_000, effort)
+                    val input = historicalAction(if (localRejection) 250_000 else 5_000, effort)
                     reply = { exchange ->
                         if (!localRejection &&
                             requests.size == 1
@@ -797,7 +810,7 @@ class BuiltInModelTransportTest {
     @Test fun irreducibleLocalRejectionProtectsLatestToolResultOnBothProtocols() =
         runBlocking {
             for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
-                val history = historicalAction(85_000, effort)
+                val history = historicalAction(250_000, effort)
                 val input = history.copy(messages = history.messages.dropLast(1))
                 val failure = provider.stream(input).toList().single() as ModelEvent.Error
                 assertEquals(ModelFailureDiagnostic.Reason.DEPLOYMENT_INPUT_TOO_LARGE, failure.diagnostic?.reason)

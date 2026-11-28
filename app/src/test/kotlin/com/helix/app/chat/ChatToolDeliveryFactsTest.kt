@@ -16,6 +16,27 @@ import org.junit.Test
 class ChatToolDeliveryFactsTest {
     private val encoder = ChatToolMessageEncoder { _, _ -> "cancelled" }
 
+    @Test fun directCaptureRequiresTypedRegistrationAndSuccessfulNativeScreenshot() {
+        val capture =
+            com.helix.core.model
+                .VisualArtifact("image", "a".repeat(64), "image/png", 3, 1, 1, true)
+        val result = BoundToolResult("""{"registeredScreenCapture":true}""", Sha256("b".repeat(64)), false, 1, capture)
+
+        fun draft(
+            name: String,
+            outcome: ToolDispatchOutcome,
+        ) = encoder.toolResultDraft(SettledCall("c", name, outcome))
+        assertEquals(capture, draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        val ordinary = capture.copy(registeredScreenCapture = false)
+        assertEquals(ordinary, draft("browser_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        val unmarked = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = ordinary))
+        assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifact)
+        val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result)
+        assertEquals(ordinary, draft("ui_screenshot", failure).visualArtifact)
+        val payloadOnly = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = null))
+        assertEquals(null, draft("ui_screenshot", payloadOnly).visualArtifact)
+    }
+
     @Test fun declaredFailureRetainsStructuredOutputInModelHistory() {
         val payload = """{"blocks":[{"text":"use another value"}],"structuredContent":{"retry":false}}"""
         val failure =

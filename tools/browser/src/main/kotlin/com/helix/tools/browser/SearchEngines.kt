@@ -1,7 +1,5 @@
-package com.helix.feature.browser.engine
+package com.helix.tools.browser
 
-import java.io.UnsupportedEncodingException
-import java.net.URI
 import java.net.URLEncoder
 
 /**
@@ -58,18 +56,8 @@ object SearchEngines {
         }
     }
 
-    private fun buildSearchUrl(
+    fun buildSearchUrl(
         query: String,
         engine: SearchEngine,
-    ): String {
-        val encoded =
-            try {
-                URLEncoder.encode(query, "UTF-8")
-            } catch (
-                @Suppress("SwallowedException") e: UnsupportedEncodingException,
-            ) {
-                query
-            }
-        return engine.searchUrlTemplate.replace("%s", encoded)
-    }
+    ): String = engine.searchUrlTemplate.replace("%s", URLEncoder.encode(query, "UTF-8"))
 }

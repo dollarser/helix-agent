@@ -3,7 +3,6 @@ package com.helix.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.profile.ChannelCapabilities
-import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
@@ -40,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * HXA-209 D8 device acceptance — the execution-effect BOUNDARY at the REAL execution entry. The
  * one [com.helix.app.tool.SessionToolEffectClassifier] classifies the developer-only
- * `code_linux_run` shell (COMMAND_EXECUTION is a determined effect; the six file/remote/device
+ * `bash` shell (COMMAND_EXECUTION is a determined effect; the six file/remote/device
  * effects are undetermined — a command runs with the app's full reach), and the ONE
  * [com.helix.core.policy.SessionPermissionResolver] refuses a shell write BEFORE the real backend
  * runs when the session config DENYs the effect. The boundary is PER-EFFECT, not a blanket
@@ -58,7 +57,7 @@ class ExecutionEffectBoundaryDeviceTest {
     private lateinit var appContext: android.app.Application
     private val run = System.nanoTime()
     private val sessionId = "be-session-$run"
-    private val shellName = SessionToolEffectClassifier.LINUX_RUN
+    private val shellName = "bash"
     private val readOnlyName = ToolName(READ_ONLY_TOOL_NAME)
 
     @Before
@@ -87,6 +86,12 @@ class ExecutionEffectBoundaryDeviceTest {
             ChannelCapabilities.ADVANCED_AVAILABLE,
             linux != null,
         )
+    }
+
+    @Test
+    fun retiredShellNameIsRejectedAtDispatch() {
+        val outcome = dispatch("be-retired-$run", "be-turn-retired-$run", "code_linux_run", shellArgs("pwd"))
+        assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, (outcome as ToolDispatchOutcome.Denied).code)
     }
 
     @Test
@@ -166,7 +171,6 @@ class ExecutionEffectBoundaryDeviceTest {
         assertEquals("the read-only tool must actually execute", 1, executions.get())
     }
 
-    /** `code_linux_run` takes exactly one of `argv` / `script`; this is a shell script. */
     private fun shellArgs(script: String): String = buildJsonObject { put("script", script) }.toString()
 
     /**

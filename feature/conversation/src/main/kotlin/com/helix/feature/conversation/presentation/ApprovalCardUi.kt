@@ -140,7 +140,6 @@ data class ApprovalCardUi(
     val residence: String?,
     val dataCategoryRes: Int,
     val boundedRule: BoundedRuleUi?,
-    val codeOrCommand: String?,
     /** The code-execution section (full code block + input summary + limits + hash); HXA-053. */
     val codeExecution: CodeExecutionUi? = null,
     val expectedImpact: String,

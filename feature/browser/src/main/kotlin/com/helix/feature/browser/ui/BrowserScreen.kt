@@ -61,7 +61,7 @@ import com.helix.feature.browser.DownloadRequest
 import com.helix.feature.browser.DownloadStatus
 import com.helix.feature.browser.LoadError
 import com.helix.feature.browser.R
-import com.helix.feature.browser.engine.SearchEngines
+import com.helix.tools.browser.SearchEngines
 import kotlinx.coroutines.launch
 
 /** Browser navigation and page surface; data maintenance stays in the menu settings. */

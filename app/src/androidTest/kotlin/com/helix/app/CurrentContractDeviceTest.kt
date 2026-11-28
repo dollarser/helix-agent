@@ -63,6 +63,7 @@ class CurrentDiscoveryDeviceTest {
         val c = app.appContainer
         val all = c.toolPipeline.registry.all()
         val developer = app.packageName.endsWith(".developer")
+        assertEquals(developer, all.any { it.name.value == "bash" })
         if (!developer) {
             assertFalse(all.any { it.name.value.startsWith("ui_") || it.name.value.startsWith("code_linux_") })
         }

@@ -378,8 +378,8 @@ class ProotJobRunner private constructor(
             // 1) Extract + re-verify the input archive (untrusted bytes: central
             //    directory scan, path validation, per-entry manifest re-hash).
             val jobDir = store.jobDir(spec.jobId)
-            val snapshot = File(jobDir, "workspace")
-            val workspace = ProotLiveWorkspace.resolve(context, spec) ?: snapshot
+            val privateWorkspace = File(jobDir, "workspace")
+            val workspace = ProotLiveWorkspace.resolve(context, spec) ?: privateWorkspace
             val inputArchive = File(jobDir, "input.zip")
             ParcelFileDescriptor.AutoCloseInputStream(inputPfd).use { input ->
                 FileOutputStream(inputArchive).use { out ->
@@ -391,7 +391,7 @@ class ProotJobRunner private constructor(
             }
             val extraction =
                 try {
-                    ZipJobExtractor.extract(inputArchive, snapshot)
+                    ZipJobExtractor.extract(inputArchive, privateWorkspace)
                 } catch (e: JobArchiveException) {
                     terminalInputInvalid(pending, outputPfd)
                     return

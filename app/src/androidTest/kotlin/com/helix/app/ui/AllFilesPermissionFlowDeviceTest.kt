@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.tool.DevicePermissionStatusTool
 import com.helix.app.tool.PermissionRequestStatus
 import com.helix.core.model.ExecutionTargetType
@@ -11,6 +12,8 @@ import com.helix.core.model.NoCancellation
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,6 +64,30 @@ class AllFilesPermissionFlowDeviceTest {
             }
         assertEquals(2, attempts)
         assertEquals(PermissionRequestStatus.UNAVAILABLE, result)
+    }
+
+    @Test fun allFilesStatusToolReportsCurrentSystemGrant() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val granted = android.os.Environment.isExternalStorageManager()
+        val phase = InstrumentationRegistry.getArguments().getString("hxaStoragePhase")
+        if (phase == "granted" || phase == "revoked") assertEquals(phase == "granted", granted)
+        val tool = DevicePermissionStatusTool.executor(SystemPermissionRequest(context)::resolve)
+        val call =
+            ExecutableToolCall(
+                "system-grant",
+                DevicePermissionStatusTool.NAME,
+                "1",
+                buildJsonObject { put("permission", "allFiles") },
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.now().plusSeconds(30),
+                NoCancellation,
+            )
+        val result = tool.execute(call) as ToolExecutorResult.Completed
+        val status =
+            result.output.jsonObject
+                .getValue("status")
+                .jsonPrimitive.content
+        assertEquals(if (granted) "granted" else "not-granted", status)
     }
 
     @Test fun grantShortCircuitsRequestAndStatusReadsNeedNoLaunch() {

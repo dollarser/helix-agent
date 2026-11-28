@@ -32,6 +32,7 @@ public class OpenAiResponsesProvider(
     credentials: CredentialLookup,
     wire: WireClient,
     imageResolver: ImageResolver,
+    bundledNativeSearch: Boolean = false,
     adaptEncoder: (RequestEncoder) -> RequestEncoder,
 ) : WireModelProvider(
         descriptor =
@@ -43,7 +44,13 @@ public class OpenAiResponsesProvider(
             ),
         credentials = credentials,
         wire = wire,
-        encoder = adaptEncoder(ResponsesRequestEncoder(imageResolver, supportsNativeWebSearch(config))),
+        encoder =
+            adaptEncoder(
+                ResponsesRequestEncoder(
+                    imageResolver,
+                    bundledNativeSearch || supportsNativeWebSearch(config),
+                ),
+            ),
         newDecoder = { ResponsesStreamDecoder() },
         secretAlias = (config.auth as? com.helix.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
@@ -53,7 +60,7 @@ public class OpenAiResponsesProvider(
         credentials: CredentialLookup,
         wire: WireClient,
         imageResolver: ImageResolver,
-    ) : this(config, credentials, wire, imageResolver, { it })
+    ) : this(config, credentials, wire, imageResolver, adaptEncoder = { it })
 
     init {
         require(config.protocol == ProviderProtocol.OPENAI_RESPONSES) {

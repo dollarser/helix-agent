@@ -22,7 +22,7 @@ class BoundImageAccess(
             storage.messageAttachments.listByMessage(binding.messageId).singleOrNull {
                 it.artifactId == image.ref.value && it.boundSha256 == binding.sha256
             } ?: throw IllegalArgumentException("Image attachment binding changed")
-        if (attachment.purpose == AttachmentPurpose.TOOL_OBSERVATION) {
+        if (AttachmentPurpose.isToolObservation(attachment.purpose)) {
             require(row.role == "TOOL" && row.turnId == binding.turnId) { "Tool image provenance changed" }
             val turn = storage.turns.resolve(requireNotNull(binding.turnId))
             require(
@@ -35,14 +35,7 @@ class BoundImageAccess(
             require(
                 visionAvailable(config.id, requireNotNull(binding.modelId)),
             ) { "Vision capability is no longer available" }
-            val screenImage =
-                consent.mobileScreens.isScreenImage(image) ||
-                    binding.consentId?.startsWith(MobileUseScreenConsent.PREFIX) == true
-            if (screenImage || config.transport != com.helix.core.model.ProviderTransport.OnDeviceLocal) {
-                require(
-                    consent.granted(image, config, requireNotNull(binding.consentId)),
-                ) { "Tool image disclosure not granted" }
-            }
+            verifyDisclosure(image, config, attachment.purpose)
             val current = storage.providerConfigs.resolve(config.id)
             val latest =
                 ProviderConfig.fromStorage(
@@ -67,6 +60,29 @@ class BoundImageAccess(
                 "Image source role is invalid"
             }
             return ImageReadPolicy.NORMALIZED_USER_REFERENCE
+        }
+    }
+
+    private fun verifyDisclosure(
+        image: ImageReference,
+        config: ProviderConfig,
+        purpose: String,
+    ) {
+        val binding = requireNotNull(image.binding)
+        if (purpose == AttachmentPurpose.SCREEN_CAPTURE) {
+            require(
+                binding.destinationIdentity == ToolVisionConsent.identity(image, config),
+            ) { "Tool image destination changed" }
+        } else {
+            val needsDisclosure =
+                config.transport != com.helix.core.model.ProviderTransport.OnDeviceLocal ||
+                    binding.consentId?.startsWith(MobileUseScreenConsent.PREFIX) == true ||
+                    consent.mobileScreens.isScreenImage(image)
+            if (needsDisclosure) {
+                require(consent.granted(image, config, requireNotNull(binding.consentId))) {
+                    "Tool image disclosure not granted"
+                }
+            }
         }
     }
 }

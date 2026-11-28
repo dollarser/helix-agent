@@ -1,5 +1,6 @@
 package com.helix.core.storage.backup
 
+import com.helix.core.model.AttachmentPurpose
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -98,6 +99,10 @@ internal object PortableRestoreLifecycle {
         row: MutableMap<String, JsonElement>,
     ) {
         when (table) {
+            "message_attachments" -> {
+                row.string("purpose", AttachmentPurpose.forCopiedHistory(row.text("purpose")))
+            }
+
             "goal_controls" -> {
                 row["pendingTurnId"] = JsonNull
                 row["pendingJson"] = JsonNull

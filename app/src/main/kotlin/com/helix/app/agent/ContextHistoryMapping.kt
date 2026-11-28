@@ -10,7 +10,6 @@ internal object ContextHistoryMapping {
     fun rows(
         storage: HelixStorage,
         rows: List<MessageEntity>,
-        directory: com.helix.core.workspace.FileScopePath? = null,
         contentFor: (MessageEntity) -> String? = { ContextHistoryContent.read(storage, it) },
     ): List<ContextSourceRow> {
         val controlTurnId = rows.lastOrNull { it.turnId != null }?.turnId
@@ -23,7 +22,6 @@ internal object ContextHistoryMapping {
                 try {
                     ChatHistoryBuilder.toModelMessagesStrict(
                         listOf(ChatHistoryBuilder.PersistedRow(row.turnId, row.role, row.kind, content, row.id)),
-                        directory,
                         controlTurnId = controlTurnId,
                     )
                 } catch (invalid: IllegalArgumentException) {

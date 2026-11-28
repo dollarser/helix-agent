@@ -40,6 +40,23 @@ class AtomicFileWriterStreamTest {
     }
 
     @Test
+    fun changeWhileStagingFailsTheFinalHashCheck() {
+        val dir = tmp.newFolder("scope").toPath()
+        val target = Files.write(dir.resolve("note.txt"), "original".toByteArray())
+        val expected = AtomicFileWriter.sha256Hex(target)
+        val mismatch =
+            assertThrows(PreconditionHashMismatch::class.java) {
+                AtomicFileWriter.writeAtomicStream(target, expected) { out ->
+                    out.write("proposed".toByteArray())
+                    Files.write(target, "concurrent".toByteArray())
+                }
+            }
+        assertEquals("concurrent", Files.readString(target))
+        assertEquals(AtomicFileWriter.sha256Hex(target), mismatch.actualSha256)
+        assertEquals(0, AtomicFileWriter.cleanup(dir))
+    }
+
+    @Test
     fun cancelledAbandonDeletesTempAndPublishesNothing() {
         val dir = tmp.newFolder("scope").toPath()
         val target = dir.resolve("data.bin")

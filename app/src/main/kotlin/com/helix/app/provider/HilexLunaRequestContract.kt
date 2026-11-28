@@ -9,6 +9,7 @@ import com.helix.provider.api.wire.WireRequest
 import com.helix.provider.api.wire.WireRequestRejectedException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -16,15 +17,17 @@ import kotlinx.serialization.json.longOrNull
 
 /** Deployment limits, not claims about the upstream model or other OpenAI endpoints. */
 internal object HilexLunaRequestContract {
-    private const val INPUT_BYTE_LIMIT = 250_000L
+    private const val BODY_BYTES = 12L * 1024 * 1024
+    private const val MAX_IMAGES = 8
+    private const val CONTEXT_TOKENS = 1_050_000L
 
-    /** Leave room for a second recent observation, tools and text; final admission uses the entire body. */
+    /** Eight 1 MiB derivatives fit after Base64 encoding with room for history and schemas. */
     fun screenshotByteTarget(
         provider: String?,
         model: String?,
     ): Int? =
         if (provider == BuiltInModel.PROVIDER_ID && model == BuiltInModel.MODEL_ID) {
-            (INPUT_BYTE_LIMIT / 4 * 3 / 4).toInt()
+            1024 * 1024
         } else {
             null
         }
@@ -78,7 +81,7 @@ internal object HilexLunaRequestContract {
         val body = Json.parseToJsonElement(encoded) as JsonObject
         return try {
             val normalized = normalizeBody(body, responses)
-            framedSize(normalized, body, responses) - INPUT_BYTE_LIMIT
+            normalized.excess
         } catch (_: WireRequestRejectedException) {
             // Final admission owns the unsupported-media diagnostic. Do not alter the request to make it pass.
             0L
@@ -90,10 +93,10 @@ internal object HilexLunaRequestContract {
         val body = Json.parseToJsonElement(requireNotNull(request.body).toString(Charsets.UTF_8)) as JsonObject
         return if ((body["model"] as? JsonPrimitive)?.contentOrNull == BuiltInModel.MODEL_ID) {
             val encoded = normalizeBody(body, request.url == BuiltInModel.RESPONSES_URL)
-            if (framedSize(encoded, body, request.url == BuiltInModel.RESPONSES_URL) > INPUT_BYTE_LIMIT) {
+            if (encoded.excess > 0) {
                 throw WireRequestRejectedException(WireRequestRejectedException.Reason.INPUT_TOO_LARGE)
             }
-            WireRequest(request.method, request.url, request.headers, encoded)
+            WireRequest(request.method, request.url, request.headers, encoded.bytes)
         } else {
             request
         }
@@ -102,13 +105,13 @@ internal object HilexLunaRequestContract {
     private fun normalizeBody(
         body: JsonObject,
         responses: Boolean,
-    ): ByteArray {
+    ): Admission {
         val fields = body.toMutableMap()
         val outputField = if (responses) "max_output_tokens" else "max_completion_tokens"
         val requested = (body[outputField] ?: body["max_tokens"]) as? JsonPrimitive
         val output = requested?.longOrNull ?: 4096L
         fields.remove("max_tokens")
-        fields[outputField] = JsonPrimitive(output.coerceAtMost(16384L))
+        fields[outputField] = JsonPrimitive(output.coerceIn(1L, 16384L))
         val messages = body[if (responses) "input" else "messages"] as? JsonArray
         if (messages?.any { item -> hasUnsupportedMedia(item as? JsonObject, responses) } == true) {
             throw WireRequestRejectedException(WireRequestRejectedException.Reason.UNSUPPORTED_MEDIA)
@@ -116,17 +119,96 @@ internal object HilexLunaRequestContract {
         if (!responses && hasTools(body, messages)) {
             fields["reasoning_effort"] = JsonPrimitive("none")
         }
-        return JsonObject(fields).toString().toByteArray(Charsets.UTF_8)
+        val bytes = JsonObject(fields).toString().toByteArray(Charsets.UTF_8)
+        // Estimate the gateway's forwarded representation, not the Base64-bearing wire body.
+        val input = if (responses) "input" else "messages"
+        val images = replaceImageParts(fields, input, messages, responses)
+        fields["service_tier"] = JsonPrimitive("default")
+        fields["store"] = JsonPrimitive(false)
+        val search = addGatewayToolDefaults(fields, responses)
+        val textBytes = JsonObject(fields).toString().toByteArray(Charsets.UTF_8).size
+        val tokens =
+            textBytes + 4096L + (messages?.size ?: 1) * 64L + images * 100_000L +
+                (if (search) 128_000L else 0L) + output.coerceIn(1L, 16384L)
+        return Admission(bytes, maxOf(bytes.size - BODY_BYTES, tokens - CONTEXT_TOKENS, (images - MAX_IMAGES).toLong()))
     }
 
-    private fun framedSize(
-        encoded: ByteArray,
-        body: JsonObject,
+    private fun replaceImageParts(
+        fields: MutableMap<String, JsonElement>,
+        input: String,
+        messages: JsonArray?,
         responses: Boolean,
-    ): Long {
-        val messages = body[if (responses) "input" else "messages"] as? JsonArray
-        return encoded.size.toLong() + 4096L + (messages?.size ?: 1) * 64L
+    ): Int {
+        val imageType = JsonPrimitive(if (responses) "input_image" else "image_url")
+        var images = 0
+        if (messages != null) {
+            fields[input] =
+                JsonArray(
+                    messages.map { item ->
+                        val message = item as? JsonObject ?: return@map item
+                        val content = message["content"] as? JsonArray ?: return@map item
+                        val parts =
+                            content.map { part ->
+                                if ((part as? JsonObject)?.get("type") == imageType) {
+                                    images++
+                                    IMAGE_PLACEHOLDER
+                                } else {
+                                    part
+                                }
+                            }
+                        JsonObject(message + ("content" to JsonArray(parts)))
+                    },
+                )
+        }
+        return images
     }
+
+    private fun addGatewayToolDefaults(
+        fields: MutableMap<String, JsonElement>,
+        responses: Boolean,
+    ): Boolean {
+        var search = false
+        (fields["tools"] as? JsonArray)?.let { tools ->
+            fields["tools"] =
+                JsonArray(
+                    tools.map { item ->
+                        val tool = item as? JsonObject ?: return@map item
+                        when {
+                            responses && tool["type"] == JsonPrimitive("web_search") -> {
+                                search = true
+                                fields["max_tool_calls"] = JsonPrimitive(1)
+                                JsonObject(mapOf("search_context_size" to JsonPrimitive("low")) + tool)
+                            }
+
+                            tool["type"] == JsonPrimitive("function") -> {
+                                strictFunction(tool, responses)
+                            }
+
+                            else -> {
+                                tool
+                            }
+                        }
+                    },
+                )
+        }
+        return search
+    }
+
+    private fun strictFunction(
+        tool: JsonObject,
+        responses: Boolean,
+    ): JsonObject {
+        val definition = if (responses) tool else tool["function"] as? JsonObject ?: return tool
+        val strict = JsonObject(mapOf("strict" to JsonPrimitive(false)) + definition)
+        return if (responses) strict else JsonObject(tool + ("function" to strict))
+    }
+
+    private data class Admission(
+        val bytes: ByteArray,
+        val excess: Long,
+    )
+
+    private val IMAGE_PLACEHOLDER = JsonObject(mapOf("type" to JsonPrimitive("image-placeholder")))
 
     private fun hasTools(
         body: JsonObject,

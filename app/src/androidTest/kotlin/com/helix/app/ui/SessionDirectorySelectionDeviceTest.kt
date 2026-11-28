@@ -23,6 +23,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import com.helix.app.HelixApplication
 import com.helix.app.files.FileManagerService
+import com.helix.app.files.FileSource
+import com.helix.app.files.FileSourceKind
 import com.helix.app.projects.ui.ProjectCreateDialog
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
@@ -112,6 +114,48 @@ class SessionDirectorySelectionDeviceTest {
             assertEquals(listOf("scope:fixture:current/child"), selected)
         }
 
+    @Test fun duplicateRootsCanBeFilteredAndConfirmedByExactScope() =
+        fixture { files ->
+            val selected = mutableListOf<String?>()
+            compose.setContent {
+                MaterialTheme {
+                    SessionDirectoryDialog(files, {}) {
+                        selected += it
+                        true
+                    }
+                }
+            }
+            val first = compose.onNodeWithTag("session-directory-source-fixture")
+            val second = compose.onNodeWithTag("session-directory-source-other")
+            val search = compose.onNodeWithTag("session-directory-search")
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("External folder").fetchSemanticsNodes().size == 2 }
+            search.performScrollTo().performTextReplacement("EXTERNAL FOLDER")
+            first.assertTextContains("fixture ·", substring = true)
+            second.assertTextContains("other ·", substring = true)
+            search.performTextReplacement("missing-source")
+            first.assertDoesNotExist()
+            second.assertDoesNotExist()
+            compose.onNodeWithText(filesEmptyMessage()).assertExists()
+            compose.onNodeWithTag("workspace-storage-permission").assertIsEnabled()
+            search.performTextReplacement("OFFLINE")
+            compose.onNodeWithTag("session-directory-source-offline").assertIsNotEnabled()
+            search.performTextReplacement("OTHER")
+            first.assertDoesNotExist()
+            second.assertTextContains("other ·", substring = true)
+            Espresso.closeSoftKeyboard()
+            second.performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("current").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(emptyList<String?>(), selected)
+            compose.onNodeWithTag("session-directory-confirm").performClick()
+            compose.waitUntil(10_000) { selected.isNotEmpty() }
+            assertEquals(listOf("scope:other:."), selected)
+        }
+
+    private fun filesEmptyMessage(): String =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(
+            com.helix.app.R.string.files_workspaces_empty,
+        )
+
     @Test fun projectAndIndependentChoicesRemainDistinctAndCancelDoesNotApply() =
         fixture { files ->
             val selected = mutableListOf<String?>()
@@ -124,6 +168,11 @@ class SessionDirectorySelectionDeviceTest {
                     }
                 }
             }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("session-directory-source-other").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("session-directory-source-other").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("current").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("session-directory-cancel").performClick()
             assertEquals(true, dismissed)
             assertEquals(emptyList<String?>(), selected)
@@ -270,24 +319,7 @@ class SessionDirectorySelectionDeviceTest {
                         ),
                     workspaceSources = {
                         beforeSources()
-                        listOf(
-                            com.helix.app.files.FileSource(
-                                "fixture",
-                                "External folder",
-                                com.helix.app.files.FileSourceKind.WORKSPACE,
-                                true,
-                                workspaceBackend = "PATH",
-                                registeredRoot = FileScopePath("fixture-external", ""),
-                            ),
-                            com.helix.app.files.FileSource(
-                                "owned",
-                                "Owned folder",
-                                com.helix.app.files.FileSourceKind.WORKSPACE,
-                                true,
-                                workspaceBackend = "PATH",
-                                ownerSessionId = "owner",
-                            ),
-                        )
+                        fixtureSources()
                     },
                 ),
             )
@@ -295,4 +327,37 @@ class SessionDirectorySelectionDeviceTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    private fun fixtureSources() =
+        listOf(
+            FileSource(
+                "fixture",
+                "External folder",
+                FileSourceKind.WORKSPACE,
+                true,
+                workspaceBackend = "PATH",
+                registeredRoot = FileScopePath("fixture-external", ""),
+            ),
+            FileSource(
+                "other",
+                "External folder",
+                FileSourceKind.WORKSPACE,
+                true,
+            ),
+            FileSource(
+                "offline",
+                "Unavailable folder",
+                FileSourceKind.WORKSPACE,
+                false,
+                available = false,
+            ),
+            FileSource(
+                "owned",
+                "Owned folder",
+                FileSourceKind.WORKSPACE,
+                true,
+                workspaceBackend = "PATH",
+                ownerSessionId = "owner",
+            ),
+        )
 }

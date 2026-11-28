@@ -144,7 +144,7 @@ class TurnRecoveryActions(
     }
 
     private companion object {
-        val PROOT_TOOL_NAMES: Set<String> = setOf("bash", "code_linux_run", "skills_run")
+        val PROOT_TOOL_NAMES: Set<String> = setOf("bash", "skills_run")
     }
 }
 

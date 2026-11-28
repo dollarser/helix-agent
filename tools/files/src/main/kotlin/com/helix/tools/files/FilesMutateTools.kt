@@ -88,12 +88,12 @@ internal fun filesMutateToolsCopyMoveInputSchema(): JsonObject =
                     "source",
                     filesMutateToolsStrSchema(
                         512,
-                        "Model reference of the file to copy: scope:<scopeId>:<relativePath>",
+                        "Source file. $FILE_PATH_HELP",
                     ),
                 )
                 put(
                     "destination",
-                    filesMutateToolsStrSchema(512, "Model reference of the target: scope:<scopeId>:<relativePath>"),
+                    filesMutateToolsStrSchema(512, "Destination file. $FILE_PATH_HELP"),
                 )
                 put(
                     "overwrite",

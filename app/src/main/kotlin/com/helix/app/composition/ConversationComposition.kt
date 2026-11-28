@@ -11,6 +11,7 @@ import com.helix.app.application.agent.GoalUserRequest
 import com.helix.app.application.agent.TurnSubmissionCommandHandler
 import com.helix.app.application.tools.AppConversationTools
 import com.helix.app.application.tools.ApplicationToolGateway
+import com.helix.app.application.tools.BoundFileIdentity
 import com.helix.app.application.tools.ToolExecution
 import com.helix.app.chat.ChatRequestAssembler
 import com.helix.app.chat.ChatToolMessages
@@ -129,6 +130,8 @@ internal class ConversationComposition(
     knowledgeNotes: KnowledgeNoteService? = null,
     scheduledModelGuard: ScheduledModelRequestGuard = ScheduledModelRequestGuard(),
     nativeWebSearchEnabled: () -> Boolean = { false },
+    absoluteFilePaths: com.helix.app.application.tools.AbsoluteFileToolPath? = null,
+    fileIdentity: BoundFileIdentity = BoundFileIdentity(),
 ) {
     private val sessionRunControls = SessionRunControlStore(storage, runControlStore)
     private val goalContinuation = GoalContinuationDriver(RoomGoalContinuationFacts(storage))
@@ -169,6 +172,8 @@ internal class ConversationComposition(
             turnEngine.liveHandles,
             lanScopes,
             attachmentStaging.workspaceScopeId,
+            absoluteFilePaths,
+            fileIdentity,
         )
     val toolExecution: ToolExecution get() = toolCalls
 

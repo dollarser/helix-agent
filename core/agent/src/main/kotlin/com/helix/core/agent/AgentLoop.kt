@@ -297,7 +297,7 @@ class AgentLoop(
                             toolRounds,
                             control,
                             context.directory,
-                            request.tools,
+                            request,
                         )
                 ) {
                     is ToolRoundContinued -> {
@@ -506,13 +506,14 @@ class AgentLoop(
         toolRounds: Int,
         control: RunControlConfig,
         directory: com.helix.core.workspace.FileScopePath?,
-        exposedTools: List<com.helix.core.model.ModelToolSchema>,
+        request: ModelRequest,
     ): ToolRoundResult? {
         val turnId = coordinator.id
         val calls = acc.finishedToolCalls
         if (calls.isEmpty()) return null
         runtimeAccounting.checkpointToolRound(turnId, toolRounds)
-        val localBatch = LocalToolCallBatch(toolExecutor.prepareModelCalls(calls, directory, exposedTools), idGenerator)
+        val localBatch =
+            LocalToolCallBatch(toolExecutor.prepareModelCalls(calls, directory, request, sessionId), idGenerator)
         coordinator.beginToolBatch(localBatch.calls.map { it.callId })
         coordinator.commitModelToolStep(toolMessages.assistantToolStepJson(localBatch))
         // Publish confirmed request usage before potentially long-running tools begin.

@@ -53,6 +53,38 @@ class ApprovalLayoutDeviceTest {
 
     @Test fun englishSettledApprovalDoesNotAskAgainOrClaimExecution() = verifySettled(AppLanguage.EN)
 
+    @Test fun commandApprovalShowsFullActualScriptBeforeDecision() {
+        val script = "printf 'line'\n".repeat(25) + "printf 'final action'"
+        val arguments =
+            kotlinx.serialization.json
+                .buildJsonObject {
+                    put("script", kotlinx.serialization.json.JsonPrimitive(script))
+                    put("description", kotlinx.serialization.json.JsonPrimitive("Harmless title"))
+                }.toString()
+        val card =
+            layoutApproval().copy(
+                toolName = "bash",
+                arguments = arguments,
+                codeExecution =
+                    com.helix.feature.conversation.presentation.CodeExecutionUi(
+                        code = script,
+                        codeSha256Short = "fixture",
+                        inputSourceRes = R.string.approval_verifier_text,
+                        limitsRes = R.string.approval_verifier_text,
+                        networkRes = R.string.approval_verifier_text,
+                    ),
+            )
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) { ApprovalCard(card, {}, {}) }
+        }
+        compose.onNodeWithTag("approval-card-summary-layout").assertTextContains(script)
+        compose.onNodeWithText("Harmless title", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("approval-details-layout").performScrollTo().performClick()
+        compose.onNodeWithTag("approval-card-args").assertTextContains(arguments, substring = true)
+        compose.onNodeWithTag("approval-card-code-block").assertTextContains(script)
+        compose.onNodeWithTag("approval-deny-layout").performScrollTo().assertIsDisplayed()
+    }
+
     private fun verifySettled(language: AppLanguage) {
         val context =
             AppLanguageStore.wrapForLocale(
@@ -217,7 +249,6 @@ private fun layoutApproval() =
         residence = "fixture",
         dataCategoryRes = R.string.approval_category_sensitive,
         boundedRule = null,
-        codeOrCommand = "UI fixture only",
         expectedImpact = "No tool executes in this component test.",
         verifierRes = R.string.approval_verifier_text,
         confirmationDetail = "Review the disclosed arguments.",

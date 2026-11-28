@@ -3,6 +3,8 @@
 package com.helix.feature.browser.storage
 
 import android.content.Context
+import com.helix.tools.browser.SearchEngine
+import com.helix.tools.browser.SearchEngines
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -235,12 +238,22 @@ class BrowserStorage(
 
     // ---------------------------------------------------------------- Preferences
 
+    /** Only an unset preference defaults. Unreadable or invalid routing data must not redirect a tool query. */
+    fun loadSearchEngine(): SearchEngine? =
+        try {
+            parseSearchPreference(readFileSafe(preferencesFile))
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null // Includes files that exceed BrowserFileStore's bounded read limit.
+        }
+
     fun loadPreferences(): BrowserPreferences {
         val content = readFileSafe(preferencesFile) ?: return BrowserPreferences()
         return try {
             val obj = json.parseToJsonElement(content).jsonObject
             BrowserPreferences(
-                searchEngineId = obj["searchEngineId"]?.jsonPrimitive?.content ?: "google",
+                searchEngineId = obj["searchEngineId"]?.jsonPrimitive?.content ?: SearchEngines.GOOGLE.id,
                 adBlockEnabled = obj["adBlockEnabled"]?.jsonPrimitive?.booleanOrNull ?: true,
                 noImageMode = obj["noImageMode"]?.jsonPrimitive?.booleanOrNull ?: false,
                 nightMode = obj["nightMode"]?.jsonPrimitive?.booleanOrNull ?: false,
@@ -279,4 +292,15 @@ class BrowserStorage(
         file: File,
         content: String,
     ) = files.write(file, content)
+}
+
+/** Null is an unusable destination, not permission to choose another site. */
+internal fun parseSearchPreference(content: String?): SearchEngine? {
+    val preferences = content?.let { Json.parseToJsonElement(it) } ?: JsonObject(emptyMap())
+    if (preferences !is JsonObject) return null
+    return when (val field = preferences["searchEngineId"]) {
+        null -> SearchEngines.GOOGLE
+        is JsonPrimitive -> SearchEngines.ALL.firstOrNull { field.isString && it.id == field.content }
+        else -> null
+    }
 }

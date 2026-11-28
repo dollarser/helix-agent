@@ -159,25 +159,33 @@ internal class AutomationPrivilegedDeviceHost(
         if (operation == AutomationDeviceOperation.SCREENSHOT) {
             val saved =
                 AutomationServiceController.withPhysicalOperation {
-                    bound?.takeIf {
-                        it.frame.token == token && it.sessionId == call.sessionId && it.turnId == call.turnId &&
-                            it.scopeRef == call.authorizationScopeRef
-                    }
+                    boundFrame(call, token)
                 }
             val grant = center.liveDeviceGrant(call)
             if (grant?.shareScreens == false) return AutomationDeviceReply("SCREEN_SHARING_NOT_AUTHORIZED")
             val scopedCapture = grant != null && !wholeDisplay(grant.scope)
             if (saved != null && scopedCapture && !saved.backend.supportsScopedCapture) {
                 val capture = center.captureAuthorizedWindow(call, saved.frame.target)
-                return if (owns(token) && center.liveDeviceGrant(call) == grant) {
-                    AutomationDeviceReply(capture.status, screenshot = capture)
-                } else {
-                    AutomationDeviceReply("FRAME_STALE")
+                return AutomationServiceController.withPhysicalOperation {
+                    if (bound != saved || center.liveDeviceGrant(call) != grant) {
+                        AutomationDeviceReply("FRAME_STALE")
+                    } else {
+                        publishCapture(call, saved, AutomationDeviceReply(capture.status, saved.frame.target, capture))
+                    }
                 }
             }
         }
         return executePrivileged(call, token, operation, strokes)
     }
+
+    private fun boundFrame(
+        call: ExecutableToolCall,
+        token: String,
+    ): BoundFrame? =
+        bound?.takeIf {
+            it.frame.token == token && it.sessionId == call.sessionId && it.turnId == call.turnId &&
+                it.scopeRef == call.authorizationScopeRef
+        }
 
     private fun executePrivileged(
         call: ExecutableToolCall,
@@ -187,13 +195,13 @@ internal class AutomationPrivilegedDeviceHost(
     ): AutomationDeviceReply =
         AutomationServiceController.withPhysicalOperation {
             val saved =
-                bound?.takeIf {
-                    it.frame.token == token && it.sessionId == call.sessionId && it.turnId == call.turnId &&
-                        it.scopeRef == call.authorizationScopeRef
-                } ?: return@withPhysicalOperation AutomationDeviceReply("FRAME_STALE")
+                boundFrame(call, token) ?: return@withPhysicalOperation AutomationDeviceReply("FRAME_STALE")
             val grant =
                 center.liveDeviceGrant(call)?.takeIf { it.scope.permitsPackage(saved.frame.target.packageName) }
                     ?: return@withPhysicalOperation AutomationDeviceReply("NO_ACTIVE_SESSION")
+            if (operation == AutomationDeviceOperation.SCREENSHOT && !grant.shareScreens) {
+                return@withPhysicalOperation AutomationDeviceReply("SCREEN_SHARING_NOT_AUTHORIZED")
+            }
             if (operation !in saved.backend.deviceOperations) {
                 return@withPhysicalOperation AutomationDeviceReply("BACKEND_UNSUPPORTED")
             }
@@ -243,10 +251,7 @@ internal class AutomationPrivilegedDeviceHost(
             saved.copy(
                 frame =
                     saved.frame.copy(
-                        token =
-                            java.util.UUID
-                                .randomUUID()
-                                .toString(),
+                        token = newScreenshotToken(),
                         target = requireNotNull(reply.target),
                     ),
             )

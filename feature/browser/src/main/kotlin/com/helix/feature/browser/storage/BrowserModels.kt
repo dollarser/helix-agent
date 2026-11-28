@@ -1,5 +1,6 @@
 package com.helix.feature.browser.storage
 
+import com.helix.tools.browser.SearchEngines
 import java.util.UUID
 
 /**
@@ -48,7 +49,7 @@ data class UserScript(
  * User-configurable browser preferences.
  */
 data class BrowserPreferences(
-    val searchEngineId: String = "google",
+    val searchEngineId: String = SearchEngines.GOOGLE.id,
     val adBlockEnabled: Boolean = true,
     val noImageMode: Boolean = false,
     val nightMode: Boolean = false,

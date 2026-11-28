@@ -1,6 +1,7 @@
 package com.helix.app.approval
 
 import com.helix.app.R
+import com.helix.app.application.tools.ToolPresentationMetadata
 import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
@@ -17,13 +18,12 @@ import com.helix.feature.conversation.presentation.ApprovalLabel
 import com.helix.feature.conversation.presentation.BoundedRuleUi
 import com.helix.feature.conversation.presentation.CodeExecutionUi
 import com.helix.runtime.quickjs.JsExecutionLimits
+import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
 import com.helix.tools.framework.CanonicalArgs
 import com.helix.tools.framework.DecisionSource
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolJsonNumbers
 import com.helix.tools.framework.ToolOrigin
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.charset.StandardCharsets
@@ -227,31 +227,22 @@ object ApprovalUiMapper {
         }
 
     /**
-     * 代码/命令: fixed code/command tools carry their source as a string argument
-     * (doc 02 section 7.1: 源码/命令属于参数). Extracted from the canonical argument
-     * object under the well-known keys; null when the tool takes no code/command.
-     */
-    fun codeOrCommand(arguments: JsonObject): String? {
-        val code = stringArg(arguments, "code")
-        if (!code.isNullOrBlank()) return code
-        val command = stringArg(arguments, "command")
-        return command.takeIf { !it.isNullOrBlank() }
-    }
-
-    /**
      * The code-execution section (doc 03 §5) for a CODE_EXECUTION tool: the FULL code, its
      * SHA-256 short digest, the input SOURCE + size (not the body), the execution domain
      * network boundary, and applied limits. Null for every other operation class and when
-     * there is no code, script or argv to show. Pure/JVM-testable like the rest of the mapper.
+     * there is no code or shell script to show. Pure/JVM-testable like the rest of the mapper.
      */
-    @Suppress("ReturnCount") // one early-exit per source shape (QuickJS / PRoot-script / PRoot-argv)
+    @Suppress("ReturnCount") // Separate QuickJS and built-in PRoot execution boundaries.
     fun codeExecutionUi(
         descriptor: ToolDescriptor,
         arguments: JsonObject,
     ): CodeExecutionUi? {
         if (descriptor.operationClass != ToolOperationClass.CODE_EXECUTION) return null
         // QuickJS (doc 03 §5): the FULL code + its hash + input source + fixed §4.1 limits.
-        stringArg(arguments, "code")?.takeIf { it.isNotBlank() }?.let { code ->
+        if (descriptor.name.value == CodeJavascriptRunTool.NAME && descriptor.origin == ToolOrigin.BuiltInOrigin &&
+            descriptor.executionTarget == ExecutionTargetType.LOCAL_QUICKJS
+        ) {
+            val code = stringArg(arguments, "code")?.takeIf { it.isNotBlank() } ?: return null
             val input = inputSource(arguments["input"])
             val limits = limitsLabel()
             return CodeExecutionUi(
@@ -264,43 +255,20 @@ object ApprovalUiMapper {
                 networkRes = quickJsNetwork(arguments),
             )
         }
-        // PRoot (HXA-085, doc local-code-execution §6.5): the FULL explicit script
-        // (审批 UI 必须展示完整 script) or the argv line, the deadline, and the fixed
-        // execution boundary. ADR-RUNTIME-001 PRoot shares host network permissions;
-        // tool schema versions do not determine the execution domain network boundary.
-        val script = stringArg(arguments, "script")?.takeIf { it.isNotBlank() }
-        val argv = (arguments["argv"] as? JsonArray)?.toString()
+        // Only the built-in Linux launchers interpret script as guest shell source.
+        if (!ToolPresentationMetadata.isShellLauncher(descriptor) || "argv" in arguments) return null
+        val script = stringArg(arguments, "script")?.takeIf { it.isNotBlank() } ?: return null
         val inputs = prootInputs(descriptor, arguments)
         val limits = prootLimitsLabel(descriptor, arguments)
-        return when {
-            script != null -> {
-                CodeExecutionUi(
-                    code = script,
-                    codeSha256Short = sha256Short(script),
-                    inputSourceRes = inputs.res,
-                    inputSourceArgs = inputs.args,
-                    limitsRes = limits.res,
-                    limitsArgs = limits.args,
-                    networkRes = ConversationR.string.approval_yes,
-                )
-            }
-
-            argv != null -> {
-                CodeExecutionUi(
-                    code = argv,
-                    codeSha256Short = sha256Short(argv),
-                    inputSourceRes = inputs.res,
-                    inputSourceArgs = inputs.args,
-                    limitsRes = limits.res,
-                    limitsArgs = limits.args,
-                    networkRes = ConversationR.string.approval_yes,
-                )
-            }
-
-            else -> {
-                null
-            }
-        }
+        return CodeExecutionUi(
+            code = script,
+            codeSha256Short = sha256Short(script),
+            inputSourceRes = inputs.res,
+            inputSourceArgs = inputs.args,
+            limitsRes = limits.res,
+            limitsArgs = limits.args,
+            networkRes = ConversationR.string.approval_yes,
+        )
     }
 
     private fun absentEgressLabel(
@@ -333,27 +301,13 @@ object ApprovalUiMapper {
         arguments: JsonObject,
     ): ApprovalLabel {
         val workspace = stringArg(arguments, "workspace")
-        return if (descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT &&
-            stringArg(arguments, "workspaceMode") != "snapshot" && workspace != null
-        ) {
+        return if (descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT && workspace != null) {
             ApprovalLabel(
                 R.string.approval_input_proot_inplace,
                 listOf(workspace, stringArg(arguments, "cwd").orEmpty().ifEmpty { "." }),
             )
         } else {
-            filesSource(arguments["files"])
-        }
-    }
-
-    /** The PRoot input-source line: the workspace REFERENCES copied in as the bounded
-     * snapshot (no bodies) — a string-resource ID + arg (ADR-0008 first-version card).
-     */
-    private fun filesSource(files: JsonElement?): ApprovalLabel {
-        val refs = (files as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
-        return if (refs.isEmpty()) {
             ApprovalLabel(ApprovalCardUi.NO_INPUT)
-        } else {
-            ApprovalLabel(R.string.approval_input_proot_files, listOf(refs.size.toString()))
         }
     }
 
@@ -525,7 +479,6 @@ object ApprovalUiMapper {
             residence = egressResidence,
             dataCategoryRes = categoryLabel(dataOrigin, egressCategory),
             boundedRule = boundedRule,
-            codeOrCommand = codeOrCommand(arguments),
             codeExecution = codeExecutionUi(descriptor, arguments),
             absentEgressRes = absentEgressLabel(descriptor, arguments),
             expectedImpact = expectedImpact(descriptor.description),

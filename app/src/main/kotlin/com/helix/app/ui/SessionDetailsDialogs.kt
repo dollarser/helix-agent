@@ -1,9 +1,11 @@
 package com.helix.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -286,12 +288,31 @@ private fun WorkspaceSourceChoices(
     enabled: Boolean,
     onChoose: (FileScopePath) -> Unit,
 ) {
-    sources.forEach { source ->
+    var query by androidx.compose.runtime.saveable
+        .rememberSaveable { mutableStateOf("") }
+    OutlinedTextField(
+        query,
+        { query = it },
+        label = { Text(stringResource(R.string.files_workspace_search)) },
+        enabled = enabled,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("session-directory-search"),
+    )
+    val duplicateNames = remember(sources) { duplicateWorkspaceNames(sources) }
+    val matches = sources.filter { it.matchesWorkspaceQuery(query) }
+    if (query.isNotEmpty() && matches.isEmpty()) Text(stringResource(R.string.files_workspaces_empty))
+    matches.forEach { source ->
         TextButton(
             { onChoose(FileScopePath(source.scopeId, "")) },
             enabled = enabled && source.available,
             modifier = Modifier.testTag("session-directory-source-${source.scopeId}"),
-        ) { Text(source.displayName) }
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(source.displayName)
+                Text(workspaceSourceDetail(source, duplicateNames), style = MaterialTheme.typography.bodySmall)
+                if (!source.available) Text(stringResource(R.string.workspace_unavailable))
+            }
+        }
     }
 }
 

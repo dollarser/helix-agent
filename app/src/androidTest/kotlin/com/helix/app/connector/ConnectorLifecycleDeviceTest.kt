@@ -166,12 +166,15 @@ class ConnectorLifecycleDeviceTest {
         val identity = "test:" + UUID.randomUUID()
         val data = bundle(identity, "same")
         val first = service.install(data, identity)
-        val second = service.install(data, "$identity:other")
         val session = session()
         try {
-            assertNotEquals(first.id, second.id)
+            service.setEnabled(first.id, false)
+            val rejected =
+                assertThrows(IllegalArgumentException::class.java) { service.install(data, "$identity:other") }
+            assertEquals("PLUGIN_MCP_NAMESPACE_CONFLICT", rejected.message)
+            val disabled = service.list().single { it.id == first.id }
             service.catalog.select(session, first.id, true)
-            service.remove(first)
+            service.remove(disabled)
             val fresh = service.install(data, identity)
             assertNotEquals(first.id, fresh.id)
             assertFalse(fresh.id in service.catalog.selected(session))
@@ -183,10 +186,51 @@ class ConnectorLifecycleDeviceTest {
     }
 
     @Test
+    fun namespaceTakenAfterPreparationCannotPublishAnUpdateOrClaimItsEndpoint() {
+        val identity = "test:${UUID.randomUUID()}"
+        val old = service.install(bundle(identity, "old"), identity)
+        val contender = bundle(identity, "candidate", path = "/new", name = "racing-plugin")
+        val claims =
+            c.storage.connectors
+                .endpointIds()
+                .toSet()
+        val winningEndpoint = "ce-${UUID.randomUUID()}"
+        val winner =
+            old.copy(
+                name = contender.name,
+                id = "conn-${UUID.randomUUID()}",
+                identity = "$identity:winner",
+                endpoints = listOf(old.endpoints.single().copy(id = winningEndpoint)),
+                skills = emptyList(),
+            )
+        try {
+            val racing =
+                faultService { point ->
+                    if (point == "before-commit") service.catalog.publish(winner, null)
+                }
+            val rejected =
+                assertThrows(IllegalArgumentException::class.java) {
+                    racing.install(contender, identity, old.revision)
+                }
+            assertEquals("PLUGIN_MCP_NAMESPACE_CONFLICT", rejected.message)
+            assertEquals(old, service.list().single { it.id == old.id })
+            assertEquals(winner, service.list().single { it.id == winner.id })
+            assertEquals(
+                claims + winningEndpoint,
+                c.storage.connectors
+                    .endpointIds()
+                    .toSet(),
+            )
+        } finally {
+            service.list().filter { it.identity.startsWith(identity) }.forEach(service::remove)
+        }
+    }
+
+    @Test
     fun sessionDefaultsAreCopiedAndIdenticalSkillsStayOwnerScoped() {
         val identity = "test:" + UUID.randomUUID()
         val first = service.install(bundle(identity, "shared"), identity)
-        val second = service.install(bundle(identity, "shared"), "$identity:other")
+        val second = service.install(bundle(identity, "shared", name = "fixture-other"), "$identity:other")
         val a = session()
         service.catalog.setDefault(first.id, true)
         val b = session()
@@ -267,9 +311,10 @@ class ConnectorLifecycleDeviceTest {
         identity: String,
         body: String,
         path: String = "/mcp",
+        name: String = "fixture",
     ) = PluginPackageReader().parse(
         mapOf(
-            ".codex-plugin/plugin.json" to """{"name":"fixture"}""".toByteArray(),
+            ".codex-plugin/plugin.json" to """{"name":"$name"}""".toByteArray(),
             ".mcp.json" to """{"mcp_servers":{"docs":{"url":"https://example.com$path"}}}""".toByteArray(),
             "skills/fixture/SKILL.md" to ("---\nname: fixture\ndescription: $identity\n---\n$body").toByteArray(),
         ),

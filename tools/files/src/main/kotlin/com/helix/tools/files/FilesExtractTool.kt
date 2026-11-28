@@ -64,14 +64,14 @@ object FilesExtractTool {
                         "source",
                         archiveToolsStrSchema(
                             512,
-                            "Model reference of the .zip or .tar file to extract: scope:<scopeId>:<relativePath>",
+                            "Source .zip or .tar file in input/, work/ or output/. $FILE_PATH_HELP",
                         ),
                     )
                     put(
                         "destination",
                         archiveToolsStrSchema(
                             512,
-                            "Model ref of the existing dir to extract into: scope:<id>:work/<dir>",
+                            "Existing directory inside work/ in the source scope. $FILE_PATH_HELP",
                         ),
                     )
                 },

@@ -8,8 +8,6 @@ import com.helix.runtime.proot.core.JobManifestEntry
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,7 +28,9 @@ class DetachedJobToolsTest {
                 put("stderr", "\u0000".repeat(DetachedJobTools.MAX_STREAM_CHARACTERS))
                 ProotArtifactReferences.summary("job_001122334455", entries).forEach { (key, value) -> put(key, value) }
             }
-        assertTrue(output.toString().toByteArray(Charsets.UTF_8).size < DetachedJobTools.collect().maxOutputBytes)
+        val size = output.toString().toByteArray(Charsets.UTF_8).size
+        assertTrue(size < DetachedJobTools.collect().maxOutputBytes)
+        assertTrue(size + 256 < DetachedJobTools.start().maxOutputBytes)
     }
 
     @Test fun autoWaitDefaultsDoNotApplyToUnacceptedOrBackgroundLaunches() {
@@ -80,7 +80,7 @@ class DetachedJobToolsTest {
         assertFalse(result.requiresReview)
     }
 
-    @Test fun backgroundJobApprovalShowsSharedNetworkForScriptAndArgv() {
+    @Test fun backgroundJobApprovalShowsSharedNetworkAndExplicitOrDefaultLease() {
         val descriptor = DetachedJobTools.start()
         assertEquals(1, descriptor.version.value)
         val script =
@@ -93,19 +93,19 @@ class DetachedJobToolsTest {
                     },
                 ),
             )
-        val argv =
+        val defaultLease =
             requireNotNull(
                 ApprovalUiMapper.codeExecutionUi(
                     descriptor,
-                    buildJsonObject { put("argv", buildJsonArray { add(JsonPrimitive("pwd")) }) },
+                    buildJsonObject { put("script", "pwd") },
                 ),
             )
         assertEquals(com.helix.feature.conversation.R.string.approval_yes, script.networkRes)
-        assertEquals(com.helix.feature.conversation.R.string.approval_yes, argv.networkRes)
+        assertEquals(com.helix.feature.conversation.R.string.approval_yes, defaultLease.networkRes)
         assertEquals(listOf("1800"), script.limitsArgs)
-        assertEquals(listOf("300"), argv.limitsArgs)
+        assertEquals(listOf("300"), defaultLease.limitsArgs)
         assertEquals("printf hello", script.code)
-        assertEquals("""["pwd"]""", argv.code)
+        assertEquals("pwd", defaultLease.code)
     }
 
     @Test fun leaseSchemaIsSeparateFromTheSubmitDeadlineAndControlOnlyAcceptsOriginalCallId() {
@@ -151,6 +151,24 @@ class DetachedJobToolsTest {
         assertTrue(detached.call.deadlineEpochMs > call.deadline.toEpochMilli())
         val synchronous = LinuxRunTool.parsed(call) as LinuxRunTool.ParsedResult.Ok
         assertTrue(synchronous.call.deadlineEpochMs <= call.deadline.toEpochMilli())
+    }
+
+    @Test fun integralDecimalLimitsMatchTheApprovedLeaseAndWait() {
+        val request =
+            call().copy(
+                args =
+                    buildJsonObject {
+                        put("script", "pwd")
+                        put("leaseSeconds", 2.0)
+                        put("waitMode", "AUTO")
+                        put("waitMillis", 250.0)
+                    },
+            )
+        val before = System.currentTimeMillis()
+        val parsed = DetachedJobTools.parsed(request) as LinuxRunTool.ParsedResult.Ok
+        assertTrue(parsed.call.deadlineEpochMs in before + 2000..System.currentTimeMillis() + 2000)
+        val accepted = ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) })
+        assertEquals(250L, DetachedJobWait.millis(request, accepted))
     }
 
     @Test fun explicitLeaseIsBoundedAndAnExpiredSubmitCallCannotStart() {

@@ -16,7 +16,6 @@ internal object ModelToolExposureOrder {
             "read",
             "write",
             "edit",
-            "files_list",
             "files_stat",
             "files_mkdir",
             "glob",

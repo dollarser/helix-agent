@@ -1,12 +1,14 @@
 package com.helix.app.chat
 
 import com.helix.app.agent.ChatHistoryBuilder
-import com.helix.app.application.tools.FileToolArguments
-import com.helix.app.application.tools.ToolPresentationMetadata
+import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
-import com.helix.core.model.ModelRole
+import com.helix.core.model.ModelRequest
+import com.helix.provider.openai.chat.ChatCompletionsRequestEncoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +16,7 @@ import org.junit.Test
 class UserQuestionContractTest {
     @Test fun packagedQuestionGuidancePassesTheActualModelSchemaAndPresentationPath() {
         val descriptor = UserQuestionTool.descriptor()
-        val schema = ToolPresentationMetadata.augment(FileToolArguments.modelSchema(descriptor))
+        val schema = ToolModelSchemaProjection.project(descriptor)
         assertEquals("ask_user", schema.name.value)
         assertTrue(schema.description.contains("AWAITING_ANSWER"))
         assertTrue(schema.description.contains("Answers do not grant tool permissions"))
@@ -59,6 +61,62 @@ class UserQuestionContractTest {
                     ).jsonObject,
             )
         assertTrue(custom.options.isEmpty())
+    }
+
+    private val format = UserQuestionService.Question("q", "s", "Format?", listOf("PDF", "Markdown", "CSV"), false)
+
+    @Test fun switchingOptionsAfterTypingSubmitsOnlyTheFinalSelection() {
+        val typed = UserQuestionService.AnswerDraft().toggle("CSV", false).edit("Earlier text")
+        assertTrue(typed.selected.isEmpty())
+        val switched = typed.toggle("PDF", false).toggle("Markdown", false)
+        assertEquals("", switched.custom)
+        assertEquals(setOf("Markdown"), switched.selected)
+        assertEquals("Format?\nMarkdown", switched.submission(format).text)
+    }
+
+    @Test fun multiselectSubmitsRemainingLabelsInQuestionOrderAndCanSwitchToCustom() {
+        val question = format.copy(multiple = true)
+        val selected =
+            UserQuestionService
+                .AnswerDraft()
+                .edit("Old")
+                .toggle("CSV", true)
+                .toggle("Markdown", true)
+                .toggle("PDF", true)
+                .toggle("Markdown", true)
+        assertEquals("Format?\nPDF; CSV", selected.submission(question).text)
+        val custom = selected.edit("  Plain text  ")
+        assertTrue(custom.selected.isEmpty())
+        assertEquals("Format?\nPlain text", custom.submission(question).text)
+    }
+
+    @Test fun modelRequestCarriesTheSubmittedAnswerAsUserText() {
+        val choice = UserQuestionService.AnswerDraft().edit("Old answer").toggle("PDF", false)
+        val submission = choice.submission(format)
+        val rows =
+            listOf(
+                ChatHistoryBuilder.PersistedRow(null, "ASSISTANT", UserQuestionService.KIND, format.text),
+                ChatHistoryBuilder.PersistedRow("turn", "USER", ChatHistoryBuilder.KIND_TEXT, submission.text),
+            )
+        val request = ModelRequest("fixture", ChatHistoryBuilder.toModelMessagesStrict(rows))
+        val wire = ChatCompletionsRequestEncoder { error("Text answer has no images") }.encode(request)
+        val message =
+            Json
+                .parseToJsonElement(wire)
+                .jsonObject
+                .getValue("messages")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("user", message.getValue("role").jsonPrimitive.content)
+        assertEquals("Format?\nPDF", message.getValue("content").jsonPrimitive.content)
+    }
+
+    @Test fun freeTextOnlyRequiresANonblankAnswer() {
+        val question = format.copy(options = emptyList())
+        val draft = UserQuestionService.AnswerDraft().edit("Plain text")
+        assertEquals("Format?\nPlain text", draft.submission(question).text)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { draft.edit(" ").submission(question) }
     }
 
     @Test(expected = IllegalArgumentException::class)

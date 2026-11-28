@@ -39,7 +39,6 @@ class ModelToolExposureOrderTest {
                 descriptor("write"),
                 descriptor("read"),
                 descriptor("edit"),
-                descriptor("files_list"),
                 descriptor("files_stat"),
                 descriptor("files_mkdir"),
                 descriptor("glob"),
@@ -93,8 +92,10 @@ class ModelToolExposureOrderTest {
                         tools =
                             ModelToolExposureOrder
                                 .prioritize(input, preferred)
-                                .map(com.helix.app.application.tools.FileToolArguments::modelSchema)
-                                .map(com.helix.app.application.tools.ToolPresentationMetadata::augment),
+                                .map {
+                                    com.helix.app.application.tools.ToolModelSchemaProjection
+                                        .project(it)
+                                },
                         maxOutputTokens = 1024,
                     ),
                 )
@@ -187,7 +188,7 @@ class ModelToolExposureOrderTest {
                 ),
             ),
         )
-        assertTrue("code_linux_run" !in names)
+        assertTrue("bash" !in names)
         assertTrue("http_fetch" !in names)
         assertTrue("code_javascript_run" !in names)
         val nonUi = ModelToolExposureOrder.defaultNames(emptySet())

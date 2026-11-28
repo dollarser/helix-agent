@@ -115,7 +115,7 @@ class FilesBrowserUiDeviceTest {
     }
 
     @Test
-    fun searchShowsNestedPathsAndOpensTheMatchingFile() {
+    fun searchShowsNestedPathsAndOpensMatchingFilesAndDirectories() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
         val container = app.appContainer
         val folder = app.filesDir.resolve("workspaces/app/work/browser-search-${System.nanoTime()}")
@@ -123,6 +123,8 @@ class FilesBrowserUiDeviceTest {
         try {
             check(root.resolve("branch/deep").mkdirs())
             root.resolve("branch/deep/needle.txt").writeText("Nested match")
+            check(root.resolve("branch/needle-folder").mkdir())
+            root.resolve("branch/needle-folder/inside.txt").writeText("Directory match")
             folder.resolve("needle-outside.txt").writeText("Outside this search")
             compose.setContent {
                 MaterialTheme {
@@ -146,6 +148,12 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-entry-needle.txt").assertIsDisplayed()
             compose.onNodeWithTag("files-search-query").performTextReplacement("")
             waitTag("files-entry-branch")
+            compose.onNodeWithTag("files-entry-needle.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("NEEDLE")
+            waitTag("files-entry-needle-folder")
+            compose.onNodeWithTag("files-entry-needle-folder").performClick()
+            waitTag("files-entry-inside.txt")
+            compose.onNodeWithTag("files-search-query").assertDoesNotExist()
             compose.onNodeWithTag("files-entry-needle.txt").assertDoesNotExist()
         } finally {
             folder.deleteRecursively()

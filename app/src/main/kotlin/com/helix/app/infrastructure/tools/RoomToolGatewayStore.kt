@@ -29,6 +29,26 @@ internal class RoomToolGatewayStore(
     private val clock: Clock,
     private val ids: () -> String,
 ) : ToolGatewayStore {
+    override fun verifiedReadPayloadHash(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+    ): String? =
+        transaction {
+            val read = storage.toolCalls.byTurnAndCallId(turnId, callId)
+            if (storage.turns.find(turnId)?.sessionId != sessionId || read?.name != "read" ||
+                read.state != "COMPLETED"
+            ) {
+                return@transaction null
+            }
+            storage.toolResults
+                .byToolCall(read.id)
+                ?.takeIf { it.verified && it.status == "SUCCEEDED" }
+                ?.contentRef
+                ?.let(com.helix.core.storage.content.ContentRef::parse)
+                ?.sha256
+        }
+
     override fun turn(turnId: String): ToolDispatchTurn {
         val row = storage.turns.resolve(turnId)
         return ToolDispatchTurn(row.id, row.sessionId, AutomaticRecoveryPolicy.isInspection(row))

@@ -1,6 +1,7 @@
 package com.helix.app.proot
 
 import com.helix.app.R
+import com.helix.feature.conversation.presentation.ProotRecoveryReport
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
@@ -8,6 +9,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ProotRecoveryReportTest {
+    @Test fun orphanedJobRetainsUnknownExitStatus() {
+        val record =
+            ProotJobRecord("job_000000000001", "exec_000000000001", "a".repeat(64), ProotJobState.ORPHANED, 1, 2)
+        assertEquals(ProotRecoveryReport.Unknown, prootRecoveryReport(record))
+    }
+
     @Test fun expiredSuccessDoesNotOfferARecoverableSuccessOrStop() {
         val record =
             ProotJobRecord(

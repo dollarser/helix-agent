@@ -34,7 +34,7 @@ class DevicePermissionToolTest {
             },
         )
 
-    private val runtime = PermissionFlow.Runtime("android.permission.RECORD_AUDIO")
+    private val runtime = PermissionFlow.Runtime(listOf("android.permission.RECORD_AUDIO"))
 
     @Test fun foregroundHandoffNeverQueuesOrReplaysAfterResume() {
         val host = PermissionRequestHost()

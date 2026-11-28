@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.helix.core.model.ToolCallState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,6 +57,26 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
         compose.onNodeWithTag("tool-details-call").performClick()
         compose.onNodeWithTag("tool-row-intent-detail-call").assertDoesNotExist()
         verifyExpansion("tool-row-args-call", path)
+    }
+
+    @Test fun missingDescriptionShowsRealCommandAndFullScriptInDetails() {
+        render(ToolTimelineRow("turn", "call", "bash", """{"script":"pwd\nprintf done"}""", "running", null, null))
+        compose.onNodeWithTag("tool-row-intent-call", useUnmergedTree = true).assertTextContains("pwd…")
+        compose.onNodeWithTag("tool-details-call").performClick()
+        compose.onNodeWithTag("tool-row-args-call").assertTextContains("printf done", substring = true)
+    }
+
+    @Test fun backgroundControlDisplaysItsActionAndOriginalTitle() {
+        val start = ToolTimelineRow("old", "start", "code_linux_job_start", "{}", "", null, null, "Run checks")
+        val control =
+            ToolTimelineRow("turn", "call", "code_linux_job_collect", """{"originalCallId":"start"}""", "", null, null)
+        render(CommandTitle.attachOriginalTitles(listOf(start, control)).last())
+        val action =
+            androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation()
+                .targetContext
+                .getString(com.helix.feature.conversation.R.string.tool_job_collect)
+        compose.onNodeWithTag("tool-row-intent-call", useUnmergedTree = true).assertTextContains("$action · Run checks")
     }
 
     @Test fun longToolNameKeepsItsStateVisibleOnANarrowScreen() {
@@ -109,7 +130,7 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
                 turnId = "turn",
                 callId = "call",
                 toolName = "bash",
-                requestSummary = """{"command":["./gradlew","test"]}""",
+                requestSummary = """{"script":"./gradlew test"}""",
                 stateLabel = "需要审查",
                 resultSummary = "effect uncertain",
                 card = null,
@@ -154,15 +175,16 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
             ToolTimelineRow(
                 "turn",
                 "call",
-                "write",
-                "{}",
+                "bash",
+                """{"script":"gradle test"}""",
                 "执行失败",
                 "executor failure",
                 null,
                 modelIntent = "修改发布配置",
+                state = ToolCallState.FAILED,
             ),
         )
-        compose.onNodeWithTag("tool-row-name-call").assertDoesNotExist()
+        compose.onNodeWithTag("tool-row-intent-call", useUnmergedTree = true).assertTextContains("修改发布配置")
         compose.onNodeWithTag("tool-row-intent-detail-call").assertDoesNotExist()
         compose
             .onNodeWithTag("tool-row-state-call", useUnmergedTree = true)
@@ -178,12 +200,13 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
             ToolTimelineRow(
                 "turn",
                 "call",
-                "write",
-                "{}",
+                "bash",
+                """{"script":"gradle test"}""",
                 "已拒绝",
                 "permission denied",
                 null,
                 modelIntent = "修改发布配置",
+                state = ToolCallState.DENIED,
             ),
         )
         compose
@@ -227,8 +250,8 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
             ToolTimelineRow(
                 "turn",
                 "call",
-                "mcp_documents_search_workspace_records_fixture",
-                "{}",
+                "bash",
+                """{"script":"pwd"}""",
                 "执行中",
                 null,
                 null,

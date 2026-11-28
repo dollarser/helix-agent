@@ -32,7 +32,7 @@ object ViewImageTool {
             name = ToolName(NAME),
             version = ToolVersion(1),
             description =
-                "Open an image from the authorized workspace for visual analysis. " +
+                "Open an accessible image file for visual analysis. " +
                     "Use this for saved images, photos and generated charts, not read/base64. " +
                     "Pixels join the tool observation after validation and data disclosure. " +
                     "Exact bytes of a trusted Mobile Use screenshot may reuse " +
@@ -50,7 +50,7 @@ object ViewImageTool {
                             put("maxLength", 4096)
                             put(
                                 "description",
-                                "Workspace image reference from a file tool or attachment, not an image URL.",
+                                "Local image file or attachment reference. $FILE_PATH_HELP",
                             )
                         }
                     }

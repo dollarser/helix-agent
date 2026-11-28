@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.helix.app.MainActivity
-import com.helix.app.allfiles.AllFilesModule
 import com.helix.app.tool.DevicePageTool
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
@@ -48,14 +47,8 @@ class SystemPermissionsNavigationDeviceTest {
         } else {
             diagnostics.assertDoesNotExist()
         }
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            compose.onNodeWithTag("permission-all-files").performScrollTo().assertIsDisplayed()
-        }
-        if (AllFilesModule.AVAILABLE) {
-            compose.onNodeWithTag("permission-files").performScrollTo().assertIsDisplayed()
-        } else {
-            compose.onNodeWithTag("permission-files").assertDoesNotExist()
-        }
+        compose.onNodeWithTag("permission-all-files").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("permission-files").assertDoesNotExist()
     }
 
     @Test

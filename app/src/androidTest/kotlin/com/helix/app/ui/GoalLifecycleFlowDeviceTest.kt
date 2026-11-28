@@ -246,7 +246,6 @@ class GoalLifecycleFlowDeviceTest {
                     registeredFixtureToolName(request, "goal_create"),
                     buildJsonObject {
                         put("objective", "Answer 2 + 2")
-                        put("user_request", "Please create a goal and answer 2 + 2.")
                     },
                     step,
                 )
@@ -289,13 +288,13 @@ class GoalLifecycleFlowDeviceTest {
                 check(content.startsWith("[SUCCEEDED] ")) { "Expected a successful goal_get result" }
                 val payload = content.removePrefix("[SUCCEEDED] ").substringBefore("\nDelivery facts:")
                 val result = Json.parseToJsonElement(payload).jsonObject
-                val goal = findGoal(result)
+                val goal = result.getValue("goal").jsonObject
                 tool(
                     registeredFixtureToolName(request, "goal_update"),
                     buildJsonObject {
-                        put("id", goal.getValue("id"))
-                        put("expected_revision", goal.getValue("revision"))
-                        put("status", if (create || roundStep >= 3) "complete" else "in_progress")
+                        put("goal_id", goal.getValue("id"))
+                        put("revision", goal.getValue("revision"))
+                        put("action", if (create || roundStep >= 3) "complete" else "in_progress")
                         put("summary", "Answer checked: 2 + 2 = 4")
                     },
                     step,
@@ -305,21 +304,6 @@ class GoalLifecycleFlowDeviceTest {
             else -> {
                 answer()
             }
-        }
-    }
-
-    @Suppress("ReturnCount") // Accept the real model result and older persisted fixture envelopes.
-    private fun findGoal(result: JsonObject): JsonObject {
-        result["goal"]?.let { return it.jsonObject }
-        result["summary"]?.let {
-            return Json
-                .parseToJsonElement(it.jsonPrimitive.content)
-                .jsonObject
-                .getValue("goal")
-                .jsonObject
-        }
-        return result.values.filterIsInstance<JsonObject>().firstNotNullOf { nested ->
-            nested["goal"]?.jsonObject
         }
     }
 

@@ -19,8 +19,8 @@ import com.helix.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /** Real production Dispatcher/Runtime; only the producing model request is a fixture. */
 internal class DetachedJobJourneyFixture(
@@ -29,7 +29,12 @@ internal class DetachedJobJourneyFixture(
     val container = app.appContainer
     val storage = container.storage
     val id = UUID.randomUUID().toString()
-    val output = File(app.filesDir, "workspaces/app/output/$id")
+    val output get() =
+        storage.workspaces
+            .managedDirectory(
+                requireNotNull(storage.workspaces.binding(id)).workspaceId,
+            ).resolve("result.txt")
+            .toFile()
     val job = BackgroundJobUi(id, id, id, "Tasks Job $id", CommandDetailState.SUBMITTED, true)
     private val profile = container.profileStore.profile
 
@@ -49,40 +54,64 @@ internal class DetachedJobJourneyFixture(
             prepareArguments(
                 buildJsonObject {
                     put("script", script)
-                    put("output", "scope:app:output/$id")
+                    put("workspace", "scope:${requireNotNull(storage.workspaces.binding(id)).workspaceId}:")
+                    put(
+                        "artifacts",
+                        kotlinx.serialization.json.JsonArray(
+                            listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
+                        ),
+                    )
                     put("leaseSeconds", 60)
                 },
             )
-        storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", args.toString(), "RUNNING")
-        val outcome =
-            container.toolPipeline.dispatcher.dispatch(
-                ToolDispatchRequest(
-                    toolCallId = id,
-                    turnId = id,
-                    sessionId = id,
-                    toolName = ToolName(DetachedJobTools.START),
-                    toolVersion = ToolVersion(1),
-                    args = args,
-                    mode = AgentMode.ACT,
-                    profile = SafetyProfile.ADVANCED,
-                    executionTarget = ExecutionTargetType.LOCAL_PROOT,
-                    dataOrigin = DataOrigin.WORKSPACE,
-                    scope = null,
-                    uiToken = "chat:$id",
-                ),
-            )
+        val outcome = dispatch(id, id, id, DetachedJobTools.START, args)
         check(outcome is ToolDispatchOutcome.Succeeded) { "START failed: $outcome" }
     }
 
-    fun permission(mode: SessionPermissionMode) {
-        storage.sessionPermissionConfigs.setForSession(id, SessionPermissionConfig.of(mode), System.currentTimeMillis())
+    fun dispatch(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+        name: String,
+        args: JsonObject,
+    ): ToolDispatchOutcome {
+        storage.toolCalls.append(callId, turnId, callId, name, "1", args.toString(), "RUNNING")
+        val request =
+            ToolDispatchRequest(
+                toolCallId = callId,
+                turnId = turnId,
+                sessionId = sessionId,
+                toolName = ToolName(name),
+                toolVersion = ToolVersion(1),
+                args = args,
+                mode = AgentMode.ACT,
+                profile = SafetyProfile.ADVANCED,
+                executionTarget = ExecutionTargetType.LOCAL_PROOT,
+                dataOrigin = DataOrigin.WORKSPACE,
+                scope = null,
+                uiToken = "chat:$sessionId",
+            )
+        return container.toolPipeline.dispatcher
+            .dispatchCompletion(request)
+            .get(30, TimeUnit.SECONDS)
+    }
+
+    fun permission(
+        mode: SessionPermissionMode,
+        sessionId: String = id,
+    ) {
+        storage.sessionPermissionConfigs.setForSession(
+            sessionId,
+            SessionPermissionConfig.of(mode),
+            System.currentTimeMillis(),
+        )
     }
 
     fun denyOutput() {
         storage.sessionPermissionConfigs.setForSession(
             id,
-            // This fixture has no selected session workspace; scope:app is an external target.
-            SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_MUTATION_EXTERNAL to OperationRule.DENY)),
+            // Artifact registration rechecks read access to the producing workspace.
+            SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_READ_WORKSPACE to OperationRule.DENY)),
             System.currentTimeMillis(),
         )
     }
@@ -101,7 +130,6 @@ internal class DetachedJobJourneyFixture(
 
     override fun close() {
         if (storage.sessions.find(id) == null) {
-            output.deleteRecursively()
             return
         }
         try {
@@ -115,8 +143,8 @@ internal class DetachedJobJourneyFixture(
                     BackgroundJobActionOutcome.SETTLED,
             )
         } finally {
+            output.delete()
             storage.sessions.archive(id, System.currentTimeMillis())
-            output.deleteRecursively()
         }
     }
 }

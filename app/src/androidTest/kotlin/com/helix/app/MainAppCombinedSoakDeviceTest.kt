@@ -636,27 +636,22 @@ class MainAppCombinedSoakDeviceTest {
         }
     }
 
-    // -- developer proot: real approved code_linux_run guest write + read-back (companion-gated) --
+    // -- developer proot: real approved bash guest write + read-back (companion-gated) --
     private fun driveProot(
         block: Int,
         session: String,
     ): String {
         val present =
-            container.toolPipeline.registry.resolveLatest(ToolName("code_linux_run")) != null
-        require(present) { "proot: code_linux_run not registered (developer channel absent)" }
-        val outPath = "scope:app:output/ev04-$block-proot.txt"
+            container.toolPipeline.registry.resolveLatest(ToolName("bash")) != null
+        require(present) { "proot: bash not registered (developer channel absent)" }
+        val relativeOutput = "output/ev04-$block-proot.txt"
+        val outPath = "scope:app:$relativeOutput"
         requireNotNull(modelServer).arm(
             listOf(
-                ScriptedTaskModelServer.Step("code_linux_run") {
+                ScriptedTaskModelServer.Step("bash") {
                     JSONObject()
-                        .put(
-                            "argv",
-                            org.json
-                                .JSONArray()
-                                .put("/bin/sh")
-                                .put("-c")
-                                .put("echo EV04_PROOT_$block > result.txt"),
-                        ).put("output", outPath)
+                        .put("workspace", "scope:app:")
+                        .put("script", "mkdir -p output && echo EV04_PROOT_$block > $relativeOutput")
                         .toString()
                 },
                 ScriptedTaskModelServer.Step("read") { JSONObject().put("path", outPath).toString() },
@@ -667,12 +662,12 @@ class MainAppCombinedSoakDeviceTest {
         val turn = requireTerminal(awaitTurn(session, block))
         val calls = container.storage.toolCalls.listByTurn(turn.id)
         val runCall =
-            requireNotNull(calls.firstOrNull { it.name == "code_linux_run" }) {
-                "proot: no code_linux_run call"
+            requireNotNull(calls.firstOrNull { it.name == "bash" }) {
+                "proot: no bash call"
             }
         // Honest gate: without the PRoot companion the real guest write cannot succeed.
         require(ToolCallState.valueOf(runCall.state) == ToolCallState.COMPLETED) {
-            "proot: code_linux_run not COMPLETED (state=${runCall.state}); " +
+            "proot: bash not COMPLETED (state=${runCall.state}); " +
                 "PRoot companion install + anchor required before this round (device pilot)"
         }
         val readCall = requireNotNull(calls.firstOrNull { it.name == "read" }) { "proot: no read call" }
@@ -745,12 +740,12 @@ class MainAppCombinedSoakDeviceTest {
     // -- consumer: the proot channel MUST be absent (a consumer build has no LinuxRunTool) -------
     private fun consumerChannelAbsentCheck() {
         val prootAbsent =
-            container.toolPipeline.registry.resolveLatest(ToolName("code_linux_run")) == null
+            container.toolPipeline.registry.resolveLatest(ToolName("bash")) == null
         if (!prootAbsent) {
             // A consumer build leaking the developer PRoot tool is a build-config error: invalidate
             // the whole round (the runner's consumer check_classes then fails all five base classes).
             for (c in expectedClasses(flavor)) recordClass(c, "fail")
-            Log.e(TAG, "HelixSoak:pid=$pid consumer invariant violated: code_linux_run present")
+            Log.e(TAG, "HelixSoak:pid=$pid consumer invariant violated: bash present")
         }
         // The CLI channel is a subscription *provider* (not a tool); consumer builds have no
         // subscription providers, so the `cli` class never enters a consumer grid — no separate

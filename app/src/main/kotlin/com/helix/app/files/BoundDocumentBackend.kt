@@ -29,6 +29,9 @@ internal class BoundDocumentBackend(
         backend(it.scopeId).create(it.relativePath, directory)
     }
 
+    override fun createNewOutput(path: String) =
+        resolve(path).let { backend(it.scopeId).createNewOutput(it.relativePath) }
+
     override fun write(path: String) = resolve(path).let { backend(it.scopeId).write(it.relativePath) }
 
     override fun delete(path: String) = resolve(path).let { backend(it.scopeId).delete(it.relativePath) }

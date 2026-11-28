@@ -26,7 +26,8 @@ internal class PluginInstaller(
         cancelled: () -> Boolean,
         sessionScoped: Boolean,
     ): InstalledPlugin {
-        val previous = catalog.list().singleOrNull { it.identity == identity }
+        val installed = catalog.list()
+        val previous = installed.singleOrNull { it.identity == identity }
         require(previous?.native == null) { "PLUGIN_BUNDLED_UPDATED_WITH_APK" }
         if (previous?.hash == bundle.contentHash) return previous
         require(previous?.revision == expectedRevision) { "CONNECTOR_VERSION_CHANGED" }
@@ -35,6 +36,9 @@ internal class PluginInstaller(
         }
         require(identity.isNotBlank() && identity.length <= 512)
         val id = previous?.id ?: "conn-" + UUID.randomUUID()
+        require(
+            namespaceOwners(bundle.name, bundle.endpoints, installed).all { it.id == id },
+        ) { MCP_NAMESPACE_CONFLICT }
         val staging = Files.createTempDirectory(cache, "connector-skills-")
         try {
             val keys = prepareSkills(bundle, staging, id, cancelled)
@@ -42,7 +46,7 @@ internal class PluginInstaller(
                 PluginEndpointBindings
                     .reconcile(previous?.endpoints.orEmpty(), bundle.endpoints) {
                         "ce-" + UUID.randomUUID()
-                    }.onEach { catalog.claimEndpoint(it.id) }
+                    }
             val record =
                 InstalledPlugin(
                     id,

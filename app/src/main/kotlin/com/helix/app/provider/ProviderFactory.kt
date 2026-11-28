@@ -113,6 +113,7 @@ class ProviderFactory(
                     credentials,
                     BuiltInInferenceRouting(accountWire),
                     responsesImages(config),
+                    bundledNativeSearch = true,
                 ) { HilexLunaRequestContract.budgetToolHistory(it, responses = true) },
             catalog = {
                 com.helix.provider.api.ModelCatalogDiscovery.fetch(

@@ -63,7 +63,6 @@ class ProotLogRestartDeviceTest {
                         put("logRef", "turn/call")
                         put("source", "saved")
                         put("stream", "stderr")
-                        put("offset", 0)
                     },
                     ExecutionTargetType.LOCAL_ANDROID,
                     Instant.now().plusSeconds(5),

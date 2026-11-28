@@ -32,9 +32,8 @@ internal object GoalToolOutputSchema {
             val report =
                 Json
                     .parseToJsonElement(
-                        """{"id":{"type":"string"},"expected_revision":{"type":"integer","minimum":0},
-                "status":{"type":"string"},"summary":{"type":"string"},
-                "user_request":{"type":"string"}}""",
+                        """{"goal_id":{"type":"string"},"revision":{"type":"integer","minimum":0},
+                "action":{"type":"string","enum":["complete","in_progress","blocked"]},"summary":{"type":"string"}}""",
                     ).jsonObject
             properties.putAll(report.mapValues { it.value.jsonObject })
         }

@@ -5,7 +5,6 @@ import android.content.Context
 import com.helix.app.a2a.A2aAppService
 import com.helix.app.a2a.A2aStorageBridge
 import com.helix.app.a2a.A2aTaskRunner
-import com.helix.app.allfiles.AllFilesModule
 import com.helix.app.approval.SessionPermissionEditService
 import com.helix.app.approval.SessionPermissionService
 import com.helix.app.approval.StorageApprovalBroker
@@ -17,6 +16,7 @@ import com.helix.app.capability.SystemCapabilityResolver
 import com.helix.app.diagnostics.DiagnosticReportService
 import com.helix.app.diagnostics.ProcessEvidenceStore
 import com.helix.app.files.FileManagerService
+import com.helix.app.files.SharedStorageAccess
 import com.helix.app.foreground.AndroidForegroundServiceLauncher
 import com.helix.app.foreground.DataSyncForegroundController
 import com.helix.app.infrastructure.chat.AttachmentStagingSupport
@@ -25,6 +25,7 @@ import com.helix.app.internal.PrefsLineStore
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.mcp.McpAppService
 import com.helix.app.mcp.McpStorageBridge
+import com.helix.app.plugin.mcpEndpointAliases
 import com.helix.app.privacy.PrivacyDeletionService
 import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.profile.ChannelSafetyProfileStore
@@ -153,7 +154,7 @@ internal class DefaultAppContainer(
                         val relative = FileScopePath("app", reference).relativePath
                         FileScopePath("app", listOf("terminal", relative).filter(String::isNotEmpty).joinToString("/"))
                     }
-                resolveFileScopePath(path, ScopeRootResolver(::resolveUserSelectedRoot)).toFile().also { target ->
+                resolveFileScopePath(path, directScopeRoots).toFile().also { target ->
                     val supported = directWorkspaceRoots().map { it.toPath() }
                     require(supported.any { target.canonicalFile.toPath().startsWith(it) }) {
                         appContext.getString(com.helix.app.R.string.workspace_local_backend_unavailable)
@@ -367,7 +368,7 @@ internal class DefaultAppContainer(
     /**
      * The app's own workspace scope (HXA-042): a fixed scope id whose root is the app-private
      * `workspaces/app` directory. The SAF import pipeline (HXA-044) also targets this scope's
-     * `input/` region. All-files scopes (`af-<root>`, HXA-045) resolve through [AllFilesModule].
+     * `input/` region.
      * The root is created lazily on first use and never handed to the model (doc 10).
      */
     private val appScopeRoot: Path =
@@ -376,38 +377,20 @@ internal class DefaultAppContainer(
                 .createDirectories(it)
         }
 
-    private val directScopeRoots: ScopeRootResolver =
-        ScopeRootResolver { scopeId ->
-            if (scopeId == APP_SCOPE_ID) {
-                appScopeRoot
-            } else {
-                // HXA-045: an all-files scope (af-<root>) resolves ONLY in the developer flavor,
-                // and only while MANAGE_EXTERNAL_STORAGE is granted and the scope belongs to the catalog
-                // (AllFilesModule.resolveScopeRoot is the fail-closed seam; the consumer no-op
-                // always returns null). The resolved path never reaches the model (doc 10);
-                // containment stays enforced by resolveFileScopePath downstream.
-                AllFilesModule.resolveScopeRoot(scopeId)
-                    ?: throw ScopeNotAvailable("unknown scope: $scopeId")
+    private val sharedStorage = SharedStorageAccess(context.applicationContext)
+    private val directScopeRoots =
+        ScopeRootResolver { scope ->
+            when {
+                scope == APP_SCOPE_ID -> appScopeRoot
+                SharedStorageAccess.isScope(scope) -> sharedStorage.resolveRoot(scope)
+                else -> throw ScopeNotAvailable("unknown scope: $scope")
             }
-        }
-
-    /** Explicit UI selection; the existing Agent resolver and user permission rules stay independent. */
-    private fun resolveUserSelectedRoot(scopeId: String): Path =
-        if (com.helix.app.files.SharedStorageAccess
-                .isScope(scopeId)
-        ) {
-            com.helix.app.files
-                .SharedStorageAccess(appContext)
-                .resolveRoot(scopeId)
-        } else {
-            directScopeRoots.resolveRoot(scopeId)
         }
 
     private val sessionWorkspaces =
         com.helix.app.chat.SessionWorkspaceService(
             storage.workspaces,
             directScopeRoots,
-            selectedRoots = ScopeRootResolver(::resolveUserSelectedRoot),
         ) { path ->
             com.helix.app.files
                 .SafManualFileBackend(
@@ -421,10 +404,11 @@ internal class DefaultAppContainer(
     /** Dynamic OS grant and catalog lookup; scope resolution independently checks the selected resource. */
     private fun directWorkspaceRoots(): List<java.io.File> =
         listOf("app", "managed").map { java.io.File(appContext.filesDir.canonicalFile, "workspaces/$it") } +
-            AllFilesModule.allFilesSources().mapNotNull { AllFilesModule.resolveScopeRoot(it.scopeId)?.toFile() } +
-            com.helix.app.files.SharedStorageAccess(appContext).let {
-                it.directories().map { root -> root.path.toFile().canonicalFile }
-            }
+            sharedStorage.directories().map { it.path.toFile().canonicalFile }
+
+    private val fileIdentity =
+        com.helix.app.application.tools
+            .BoundFileIdentity(sessionWorkspaces::sharedFileIdentity)
 
     private val scopeRoots = ScopeRootResolver(sessionWorkspaces::resolveRoot)
 
@@ -463,24 +447,39 @@ internal class DefaultAppContainer(
                         source.scopeId,
                     ).supportsMutation(source.relativePath)
             } else {
+                checkSharedWriteAccess(scope)
                 java.nio.file.Files
                     .isWritable(sessionWorkspaces.resolveRoot(scope))
             }
         }.getOrDefault(false)
 
     private fun workspaceMetadata(scope: String): Path? =
-        if (storage.workspaces.find(scope) != null || scope.startsWith("saf-")) {
+        if (SharedStorageAccess.isScope(scope) || storage.workspaces.find(scope) != null || scope.startsWith("saf-")) {
             java.io.File(appContext.filesDir, "workspace-metadata/$scope").toPath()
         } else {
             null
         }
+
+    private fun checkSharedWriteAccess(scope: String) {
+        val resource = storage.workspaces.find(scope)
+        val sourceScope =
+            if (resource?.ownership == "EXTERNAL" && resource.backend == "PATH") {
+                FileScopePath.fromModelReference(resource.locator).scopeId
+            } else {
+                scope
+            }
+        if (SharedStorageAccess.isScope(sourceScope) && !sharedStorage.isWritable(sourceScope)) {
+            throw ScopeNotAvailable("Shared storage is read-only, unavailable, or write permission was revoked")
+        }
+    }
 
     private val workspaceStore: WorkspaceArtifactStore =
         WorkspaceArtifactStore(
             scopeRoots,
             documentBackend = ::documentBackend,
             metadataRoot = ::workspaceMetadata,
-            externalScope = { storage.workspaces.find(it)?.ownership == "EXTERNAL" },
+            checkWriteAccess = ::checkSharedWriteAccess,
+            externalScope = { SharedStorageAccess.isScope(it) || storage.workspaces.find(it)?.ownership == "EXTERNAL" },
         ).also { it.ensureLayout(APP_SCOPE_ID) }
 
     override val skillAuthoringService =
@@ -534,12 +533,13 @@ internal class DefaultAppContainer(
             scopeRoots,
             APP_SCOPE_ID,
             appContext::resolveLocalized,
+            checkSharedWriteAccess = ::checkSharedWriteAccess,
             rootOperations = RootFileModule.create(context),
             documentBackend = ::documentBackend,
             metadataRoot = ::workspaceMetadata,
             workspaceWritable = ::workspaceWritable,
             sourceReference = sessionWorkspaces::source,
-            externalScope = { storage.workspaces.find(it)?.ownership == "EXTERNAL" },
+            externalScope = { SharedStorageAccess.isScope(it) || storage.workspaces.find(it)?.ownership == "EXTERNAL" },
             workspaceCleanup = { scope ->
                 val cleanup = {
                     com.helix.app.files.WorkspaceCleanupAdmission(executionOwnership).run {
@@ -587,7 +587,7 @@ internal class DefaultAppContainer(
                 com.helix.app.projects.projectDirectoryAccess(
                     storage.workspaces,
                     sessionWorkspaces,
-                    ScopeRootResolver(::resolveUserSelectedRoot),
+                    directScopeRoots,
                     { scope ->
                         com.helix.app.files.SafManualFileBackend(
                             context.contentResolver,
@@ -635,7 +635,6 @@ internal class DefaultAppContainer(
 
     init {
         // Initialize localized Developer scope labels.
-        AllFilesModule.init(context)
         // The first real tool (HXA-035): `time_now` — the canonical L0 no-approval path.
         TimeNowTool.register(toolRegistry, appClock)
         com.helix.app.memory.MemoryTools
@@ -785,14 +784,13 @@ internal class DefaultAppContainer(
         registerSessionRuntimeTools(toolRegistry, jsExecutionClient, userQuestions, executionOwnership, scriptBridge) {
             nativeRecovery.observe()
         }
-        // HXA-085: the PRoot `code_linux_run` tool (developer flavor only; the consumer
+        // HXA-085: the PRoot `bash` tool (developer flavor only; the consumer
         // no-op registers nothing). Registration does NO bind and starts NO process
         // (ADR-0007): the availability gate runs per execution, and the only bind paths
         // are the user-click zero-Job verification and the approved job's own cold bind.
         ProotToolModule.registerTools(
             context,
             toolRegistry,
-            workspaceStore,
             storage,
             executionOwnership,
             { chatService },
@@ -873,9 +871,8 @@ internal class DefaultAppContainer(
                 SessionToolEffectClassifier(
                     sessionWorkspace,
                     documentSource = documentSnapshots::sourcePath,
-                ) { sessionId, callId ->
-                    ProotToolModule.originalDetachedOutput(storage, sessionId, callId)
-                }
+                    fileIdentity = fileIdentity,
+                )
             val disabledToolFilter: (String, ToolDescriptor) -> Boolean = { sessionId, descriptor ->
                 val states =
                     sessionPermissions.statesFor(
@@ -936,6 +933,7 @@ internal class DefaultAppContainer(
                 disabledToolFilter = disabledToolFilter,
                 skills = skillRepository,
                 pluginPromptContext = { session, turn -> pluginService.promptContext(session, turn) },
+                mcpEndpointAliases = { pluginCatalog.list().mcpEndpointAliases() },
             ).also {
                 com.helix.app.chat.ToolResultReadTool
                     .register(it, storage)
@@ -1117,6 +1115,13 @@ internal class DefaultAppContainer(
 
     private val conversation =
         com.helix.app.composition.ConversationComposition(
+            fileIdentity = fileIdentity,
+            absoluteFilePaths =
+                com.helix.app.application.tools.AbsoluteFileToolPath(
+                    volumeRoots = { sharedStorage.directories().associate { it.scopeId to it.path } },
+                    primaryStorage = sharedStorage::root,
+                    currentRoot = sessionWorkspaces::currentFileRoot,
+                ),
             scheduledModelGuard = scheduledModelGuard,
             nativeWebSearchEnabled = {
                 com.helix.app.search.WebSearchSettings

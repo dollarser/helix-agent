@@ -13,6 +13,7 @@ import com.helix.extensions.mobileuse.automation.AutomationNodeBounds
 import com.helix.extensions.mobileuse.automation.AutomationPoint
 import com.helix.extensions.mobileuse.automation.AutomationStroke
 import com.helix.extensions.mobileuse.automation.AutomationToolPort
+import com.helix.extensions.mobileuse.automation.isScreenshotToken
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
@@ -42,6 +43,8 @@ class AutomationDeviceTools(
     private val origin: ToolOrigin,
     private val originatingHelixPackage: String,
 ) {
+    @Volatile private var imageMapping: ScreenshotGestureMapping? = null
+
     @Suppress("LongMethod") // Keep the six public device contracts and their capability descriptions together.
     fun descriptors(): List<ToolDescriptor> =
         listOf(
@@ -56,8 +59,6 @@ class AutomationDeviceTools(
                     "semanticAvailable reports a readable tree. TARGET_UNAVAILABLE is a missing target, " +
                     "not a permanent capability failure. Open an authorized app with ui_launch, then refresh. " +
                     "Never silently switch a background task to the main screen. " +
-                    "screenBounds uses physical display pixels; " +
-                    "windowBounds, when present, is not a coordinate origin. " +
                     "targetBasis=task_metadata means window bounds are unknown. " +
                     "If semanticAvailable=false, use vision only when backendReady, targetAvailable " +
                     "and screenshotSupported are true. " +
@@ -115,7 +116,7 @@ class AutomationDeviceTools(
                 ToolOperationClass.EXTERNAL_ACTION,
                 gestureInput(),
                 actionOutput(),
-                "Use exactly one of strokes or pattern in physical pixels, not dp. " +
+                "Use exactly one of strokes or pattern. " +
                     "tap/double_tap/long_press: center; swipe: center,to plus optional fingers,spacing; " +
                     "pinch: center,span (finger distance),scale; rotate: center,span,degrees clockwise. " +
                     "durationMillis is optional. Raw strokes: one point taps/holds, multiple points form a path; " +
@@ -123,7 +124,7 @@ class AutomationDeviceTools(
                     "Prefer ui_long_click for longClickable=true nodes; Accessibility holds may be ignored " +
                     "by custom controls regardless of duration. " +
                     "Double-tap uses 80 ms strokes at 0 and 160 ms. Root/ADB/Shizuku support 10 strokes/10 seconds. " +
-                    "Map pixels via screenBounds; never subtract windowBounds or clamp paths. " +
+                    "Point at the target in the attached single image and use its returned frame. " +
                     "Refresh frame after window/rotation changes. " +
                     "Content/video changes do not invalidate coordinates; a same-window popup may receive the touch. " +
                     "DISPATCHED is input only: verify the effect, never replay.",
@@ -147,8 +148,8 @@ class AutomationDeviceTools(
                     "Multiple frames form an indexed observation-only sheet, with no gesture frame/mapping. " +
                     "Sampling starts now; it cannot recover earlier video or audio. Times bracket capture requests. " +
                     "Root/ADB/Shizuku main capture needs whole-phone scope; scoped Accessibility needs API34+. " +
-                    "Protected surfaces may fail. Single images: width/height are PNG size, imageWidth/imageHeight " +
-                    "attached size; screenX=left+x*(right-left)/imageWidth; screenY=top+y*(bottom-top)/imageHeight. " +
+                    "Protected surfaces may fail. With a single image, point at the target you see " +
+                    "and pass that image's returned frame to ui_gesture. " +
                     "Missing nodes have unknown cause. Visible custom controls may accept gestures; " +
                     "pixels do not bypass Android touch protection.",
             ),
@@ -180,11 +181,7 @@ class AutomationDeviceTools(
                             }
 
                             GESTURE -> {
-                                port
-                                    .forCall(
-                                        call,
-                                    ).gesture(text(call.args, "frame"), gestureStrokes(call.args), call)
-                                    .toToolOutcome(coordinateAction = true)
+                                gesture(call)
                             }
 
                             SCREENSHOT -> {
@@ -282,10 +279,12 @@ class AutomationDeviceTools(
         val bytes = capture.png ?: return refusedCapture(capture.status)
         AutomationTermination.beforeDispatch(call)?.let { return it }
         val published = images.publish(call, bytes, capture.acquisitionScopeRef)
+        val mapping = ScreenshotGestureMapping.from(call, capture, published.visual, count)
+        if (mapping != null) rememberIfCurrent(call, requireNotNull(capture.frame), mapping)
         val output =
             buildJsonObject {
                 put("status", JsonPrimitive("SAVED"))
-                if (count == 1) put("frame", JsonPrimitive(capture.frame ?: text(call.args, "frame")))
+                if (count == 1) capture.frame?.let { put("frame", JsonPrimitive(it)) }
                 put("captureKind", JsonPrimitive(if (count == 1) "single" else "contact_sheet"))
                 put("samples", sequence.samples)
                 put("timingBasis", JsonPrimitive("capture_request_interval"))
@@ -308,8 +307,8 @@ class AutomationDeviceTools(
                         } else if (published.visual != null) {
                             "Pixels are attached. If this screenshot was taken because semantic targeting failed " +
                                 "and the intended visual target is now clear, you may try ui_gesture with this same " +
-                                "returned frame and the mapped screen coordinates. Always use this output's frame; " +
-                                "a new capture-bound frame replaces its input. " +
+                                "returned frame and the point you see in the image. " +
+                                "This frame replaces its input. " +
                                 "Content may change; execute one action, then observe its result. " +
                                 "Do not repeat equivalent semantic searches " +
                                 "or end with a future-intent statement. Missing nodes have " +
@@ -329,6 +328,17 @@ class AutomationDeviceTools(
         return ToolExecutorResult.Completed(output, visualArtifact = published.visual)
     }
 
+    // Normalization can finish out of order. Check the issuer inside the same lock as installation;
+    // a late publisher must never displace the mapping of a newer frame. No lock during publication or input.
+    @Synchronized
+    private fun rememberIfCurrent(
+        call: ExecutableToolCall,
+        token: String,
+        mapping: ScreenshotGestureMapping,
+    ) {
+        if (port.forCall(call).ownsFrame(token)) imageMapping = mapping
+    }
+
     private fun refusedCapture(status: String): ToolExecutorResult =
         ToolExecutorResult.Completed(
             buildJsonObject {
@@ -346,6 +356,18 @@ class AutomationDeviceTools(
                 )
             },
         )
+
+    private fun gesture(call: ExecutableToolCall): ToolExecutorResult {
+        val frame = text(call.args, "frame")
+        val strokes = gestureStrokes(call.args)
+        val physical =
+            when (call.args["coordinateSpace"]?.jsonPrimitive?.content) {
+                "screen" -> strokes
+                null -> if (isScreenshotToken(frame)) imageMapping?.resolve(call, frame, strokes) else strokes
+                else -> throw IllegalArgumentException("Unknown coordinate space")
+            } ?: return ToolExecutorResult.Failed("STALE_SCREENSHOT_MAPPING", sideEffectFree = true)
+        return port.forCall(call).gesture(frame, physical, call).toToolOutcome(coordinateAction = true)
+    }
 
     private fun gestureStrokes(args: JsonObject): List<AutomationStroke> {
         require(("strokes" in args) != ("pattern" in args)) { "Use exactly one of strokes or pattern" }
@@ -468,6 +490,7 @@ class AutomationDeviceTools(
         return obj(
             mapOf(
                 "frame" to str(64),
+                "coordinateSpace" to choices(listOf("screen")),
                 "strokes" to array(stroke, 20),
                 "pattern" to AutomationGesturePatternInput.schema(),
             ),

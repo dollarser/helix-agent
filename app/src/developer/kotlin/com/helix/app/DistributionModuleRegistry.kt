@@ -1,7 +1,6 @@
 package com.helix.app
 
 import com.helix.extensions.mobileuse.automation.AutomationMarker
-import com.helix.feature.files.allfiles.FilesAllFilesMarker
 import com.helix.runtime.cli.client.CliClientMarker
 import com.helix.runtime.proot.client.ProotClientMarker
 import com.helix.tools.root.RootMarker
@@ -17,7 +16,6 @@ internal object DistributionModuleRegistry {
      */
     val developerOnlyMarkers: List<Class<*>> =
         listOf(
-            FilesAllFilesMarker::class.java,
             AutomationMarker::class.java,
             RootMarker::class.java,
             ProotClientMarker::class.java,

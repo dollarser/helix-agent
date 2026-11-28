@@ -82,11 +82,6 @@ object SnapshotBinder {
                 bindNode(
                     obj = element.asObject(),
                     expectedIndex = position,
-                    tabId = tab.id,
-                    origin = origin,
-                    navigationGeneration = tab.navigationGeneration,
-                    fingerprint = fingerprint,
-                    clockMillis = clockMillis,
                 ) ?: return SnapshotResult.Failed(SnapshotFailure.MALFORMED_RESULT)
             nodes.add(node)
         }
@@ -125,11 +120,6 @@ object SnapshotBinder {
     private fun bindNode(
         obj: JsonObject?,
         expectedIndex: Int,
-        tabId: String,
-        origin: String,
-        navigationGeneration: Long,
-        fingerprint: String,
-        clockMillis: Long,
     ): SnapshotNode? {
         if (obj == null) return null
 
@@ -163,20 +153,6 @@ object SnapshotBinder {
                 StringRead.Rejected -> return null
             }
 
-        val token =
-            SnapshotToken.mint(
-                NodeToken(
-                    version = SnapshotToken.TOKEN_VERSION,
-                    nodeIndex = index,
-                    tabId = tabId,
-                    origin = origin,
-                    navigationGeneration = navigationGeneration,
-                    fingerprint = fingerprint,
-                    mintedAtMillis = clockMillis,
-                    ttlMillis = SnapshotToken.DEFAULT_TTL_MILLIS,
-                ),
-            )
-
         return SnapshotNode(
             index = index,
             tag = tag,
@@ -185,7 +161,7 @@ object SnapshotBinder {
             value = value?.let { UntrustedWebContent(it) },
             href = href?.let { UntrustedWebContent(it) },
             name = name?.let { UntrustedWebContent(it) },
-            token = token,
+            token = SnapshotToken.mint(),
         )
     }
 

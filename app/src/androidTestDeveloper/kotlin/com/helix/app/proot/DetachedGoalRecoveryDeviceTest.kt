@@ -8,7 +8,8 @@ import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ScriptedTaskModelServer
 import com.helix.app.ui.resetDeterministicUiState
-import com.helix.core.model.SafetyProfile
+import com.helix.core.model.AgentMode
+import com.helix.core.model.GoalBudgets
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.DetachedJobBinding
 import com.helix.runtime.proot.ipc.ProotJobState
@@ -34,8 +35,13 @@ class DetachedGoalRecoveryDeviceTest {
         runBlocking {
             val phase = InstrumentationRegistry.getArguments().getString("recoveryPhase")
             assumeTrue("Requires the owned two-phase recovery runner", phase != null)
-            require(phase in setOf("setup", "setup-running", "verify"))
-            if (phase == "verify") verify() else setup(phase == "setup-running")
+            kotlinx.coroutines.withTimeout(30_000) { app.runtimeRecoveryReady.await() }
+            when (phase) {
+                "setup", "setup-running" -> setup(phase == "setup-running")
+                "prepare-running" -> prepareOrdinaryGoal()
+                "verify", "verify-running" -> verify(phase == "verify-running")
+                else -> error("Unknown recovery phase: $phase")
+            }
         }
 
     private suspend fun setup(running: Boolean) {
@@ -67,7 +73,7 @@ class DetachedGoalRecoveryDeviceTest {
                     setProperty("call", job.callId)
                     setProperty("job", binding.jobId)
                     setProperty("lease", "proot-lease-${binding.executionId}")
-                    setProperty("output", f.output.name)
+                    setProperty("output", f.output.relativeTo(app.filesDir).path)
                     setProperty("commit", record.terminalCommit.orEmpty())
                 }
             marker.outputStream().use {
@@ -78,36 +84,114 @@ class DetachedGoalRecoveryDeviceTest {
                 it.write(Process.myPid().toString().toByteArray())
                 it.fd.sync()
             }
-            assertFalse(f.output.exists())
+            if (running) assertFalse(f.output.exists()) else assertEquals("goal-result", f.output.readText())
             Process.killProcess(Process.myPid())
             error("Setup must terminate the original process")
         }
     }
 
-    private suspend fun verify() {
-        val oldPid = File(app.noBackupFilesDir, "recovery-device-pid").readText().toInt()
-        assertNotEquals(oldPid, Process.myPid())
+    private suspend fun prepareOrdinaryGoal() {
+        compose.resetDeterministicUiState()
+        ScriptedTaskModelServer().use { server ->
+            server.start()
+            val f = DetachedGoalFixture(app, server)
+            f.prepare()
+            val chat = f.container.chatService
+            compose.waitUntil(10_000) { chat.screen.value.openSessionId == f.session }
+            val goal = chat.createGoal("Produce the original Job result", emptyList(), GoalBudgets(maxGoalRounds = 256))
+            chat.setMode(AgentMode.GOAL)
+            compose.waitUntil(10_000) { chat.runControl.value.mode == AgentMode.GOAL }
+            assertTrue(chat.goalSummaries().single { it.id == goal }.canContinue)
+            assertTrue(
+                f.storage.turns
+                    .listBySession(f.session)
+                    .isEmpty(),
+            )
+            assertTrue(
+                f.storage.goalRuns
+                    .listByGoal(goal)
+                    .isEmpty(),
+            )
+            val facts =
+                Properties().apply {
+                    setProperty("port", server.port.toString())
+                    setProperty("session", f.session)
+                    setProperty("goal", goal)
+                    setProperty(
+                        "output",
+                        f.output.canonicalFile
+                            .relativeTo(app.filesDir.canonicalFile)
+                            .path,
+                    )
+                }
+            marker.outputStream().use {
+                facts.store(it, "Ordinary Goal process fixture")
+                it.fd.sync()
+            }
+        }
+    }
+
+    private fun bindHostObservation(facts: Properties) {
+        val args = InstrumentationRegistry.getArguments()
+        val originalPid = requireNotNull(args.getString("originalMainPid")).toInt()
+        val runtimePid = requireNotNull(args.getString("survivingRuntimePid")).toInt()
+        require(originalPid > 0 && runtimePid > 0 && originalPid != runtimePid)
+        assertNotEquals(originalPid, Process.myPid())
+        val storage = app.appContainer.storage
+        val session = facts.getProperty("session")
+        val turn = storage.turns.listBySession(session).single()
+        assertEquals("COMPLETED", turn.state)
+        val run = storage.goalRuns.listByGoal(facts.getProperty("goal")).single()
+        assertEquals(run.id, requireNotNull(storage.goalTurnBindings.byTurn(turn.id)).runId)
+        val calls = storage.toolCalls.listByTurn(turn.id)
+        assertEquals(
+            listOf("tools_search", DetachedJobTools.START, "goal_report").sorted(),
+            calls.map { it.name }.sorted(),
+        )
+        val call = calls.single { it.name == DetachedJobTools.START }
+        val binding = ProotJobBindingStore(storage).resolveDetached(session, call.callId)
+        assertEquals(turn.id, binding.turnId)
+        assertEquals(requireNotNull(args.getString("originalJobId")), binding.jobId)
+        val commit = requireNotNull(args.getString("terminalCommit")).also { require(it.isNotBlank()) }
+        facts.setProperty("commit", commit)
+        facts.setProperty("turn", turn.id)
+        facts.setProperty("call", call.callId)
+        facts.setProperty("lease", "proot-lease-${binding.executionId}")
+        facts.setProperty("job", binding.jobId)
+    }
+
+    private suspend fun verify(ordinary: Boolean) {
         val facts = Properties().apply { marker.inputStream().use { load(it) } }
+        if (ordinary) {
+            bindHostObservation(facts)
+        } else {
+            val oldPid = File(app.noBackupFilesDir, "recovery-device-pid").readText().toInt()
+            assertNotEquals(oldPid, Process.myPid())
+        }
         val container = app.appContainer
         val storage = container.storage
         val session = facts.getProperty("session")
         val goal = facts.getProperty("goal")
         val run = storage.goalRuns.listByGoal(goal).single()
         val lease = requireNotNull(storage.goalUsageReservations.byId(facts.getProperty("lease")))
+        assertEquals(run.id, lease.runId)
         assertNotNull(run.endedAt)
         assertEquals("INTERRUPTED", lease.state)
-        assertEquals("PAUSED", storage.goals.resolve(goal).state)
+        val parkedGoal = storage.goals.resolve(goal)
+        assertEquals("PAUSED", parkedGoal.state)
         assertNotNull(ExecutionOwnershipStore(File(app.filesDir, "execution-admission/owner")).read())
         val binding = ProotJobBindingStore(storage).resolveDetached(session, facts.getProperty("call"))
         verifyOriginalResult(facts, binding)
         val job = DetachedJobDashboard.read(storage).single { it.callId == binding.toolCallId }
         assertTrue(job.settlementPending)
         repeat(2) { collect(job) }
+        assertEquals(parkedGoal.totalTokens, storage.goals.resolve(goal).totalTokens)
+        assertEquals(parkedGoal.runTimeMillis, storage.goals.resolve(goal).runTimeMillis)
         assertEquals(run, storage.goalRuns.resolve(run.id))
         assertEquals(lease, storage.goalUsageReservations.byId(lease.id))
         assertEquals(1, storage.turns.listBySession(session).size)
         assertEquals(3, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
-        val output = File(app.filesDir, "workspaces/app/output/${facts.getProperty("output")}")
+        val output = File(app.filesDir, facts.getProperty("output"))
         assertEquals("goal-result", output.readText())
         assertFalse(DetachedJobDashboard.read(storage).single { it.callId == job.callId }.settlementPending)
         storage.sessions
@@ -142,6 +226,8 @@ class DetachedGoalRecoveryDeviceTest {
                 ?.isTerminal == true
         }
         val record = requireNotNull(client.query(binding).record)
+        assertEquals(facts.getProperty("job"), record.jobId)
+        assertEquals(binding.executionId, record.executionId)
         assertEquals(ProotJobState.SUCCEEDED, record.state)
         val priorCommit = facts.getProperty("commit")
         if (priorCommit.isNotEmpty()) assertEquals(priorCommit, record.terminalCommit)

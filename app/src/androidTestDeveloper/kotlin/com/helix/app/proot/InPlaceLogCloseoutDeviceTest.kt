@@ -59,7 +59,7 @@ class InPlaceLogCloseoutDeviceTest {
 
     @Test fun failureLogsAreReadableAndCannotCrossSession() =
         withFixture { f ->
-            val record = f.run("echo failed-output; echo failed-error >&2; exit 7")
+            val record = f.run("echo failed-output; printf '%2048dpage-two\\n' 0; echo failed-error >&2; exit 7")
             assertEquals(ProotJobState.FAILED, record.state)
             assertEquals(7, record.exitCode)
             assertFalse(f.store.hasSavedLogs("turn", "call"))
@@ -76,9 +76,22 @@ class InPlaceLogCloseoutDeviceTest {
             )
             f.storage.sessions.create("foreign", "Foreign fixture", null, null, 1)
             f.storage.turns.start("foreign-turn", "foreign", 2)
-            val request = f.request("saved").copy(sessionId = "foreign", turnId = "foreign-turn")
-            assertTrue(f.read(request) is ToolExecutorResult.Failed)
+            val request = f.request("saved")
+            val continuation =
+                request.copy(
+                    args = JsonObject(request.args + ("cursor" to saved.getValue("nextCursor"))),
+                )
+            assertTrue(
+                f.read(continuation.copy(sessionId = "foreign", turnId = "foreign-turn")) is ToolExecutorResult.Failed,
+            )
             f.reopen()
+            val second = (f.read(continuation) as ToolExecutorResult.Completed).output.jsonObject
+            assertTrue(
+                second
+                    .getValue("content")
+                    .jsonPrimitive.content
+                    .contains("page-two"),
+            )
             assertTrue(f.log("saved", "stderr").contains("failed-error"))
             assertEquals(1, f.submissions)
         }
@@ -265,7 +278,6 @@ class InPlaceLogCloseoutDeviceTest {
                     "",
                     emptyMap(),
                     emptyList(),
-                    null,
                     System.currentTimeMillis() + 60000,
                     workspaceReference = reference,
                     artifactPaths = spec.artifactPaths,
@@ -321,7 +333,6 @@ class InPlaceLogCloseoutDeviceTest {
                 put("logRef", "turn/call")
                 put("source", source)
                 put("stream", stream)
-                put("offset", 0)
             },
             ExecutionTargetType.LOCAL_ANDROID,
             Instant.now().plusSeconds(5),

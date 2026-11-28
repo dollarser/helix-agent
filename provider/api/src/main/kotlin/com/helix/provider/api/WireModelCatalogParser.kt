@@ -47,6 +47,7 @@ internal object WireModelCatalogParser {
     ): ModelCatalogResult =
         try {
             val collected = ArrayList<String>()
+            val searchModels = mutableSetOf<String>()
             val purposes = linkedMapOf<String, Set<ModelPurpose>>()
             val outputLimits = linkedMapOf<String, Long>()
             val contextWindows = linkedMapOf<String, Long>()
@@ -57,6 +58,9 @@ internal object WireModelCatalogParser {
                 val text = id.content
                 declaredOutputLimit(entry)?.let { outputLimits[text] = it }
                 ContextWindowDiscovery.window(entry)?.let { contextWindows[text] = it }
+                if ((entry["responses_tools"] as? JsonArray)?.contains(JsonPrimitive("web_search")) == true) {
+                    searchModels += text
+                }
                 collected += text
                 purposes[text] =
                     if (outputModalitiesOnly) ModelPurposes.outputModalities(entry) else ModelPurposes.parse(entry)
@@ -66,6 +70,7 @@ internal object WireModelCatalogParser {
                 purposes.filterValues { it.isNotEmpty() },
                 outputLimits,
                 contextWindows = contextWindows,
+                nativeWebSearchModels = searchModels,
             )
         } catch (error: IllegalArgumentException) {
             ModelCatalogResult.Failed(

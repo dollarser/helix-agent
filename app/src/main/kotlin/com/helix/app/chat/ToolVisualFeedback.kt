@@ -5,6 +5,7 @@ import com.helix.app.provider.ProviderService
 import com.helix.app.vision.ToolImageWindow
 import com.helix.app.vision.ToolVisionConsent
 import com.helix.core.model.AttachmentPurpose
+import com.helix.core.model.ImageBinding
 import com.helix.core.model.ImageReference
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRole
@@ -12,6 +13,7 @@ import com.helix.core.model.ProviderTransport
 import com.helix.core.model.ToolImageOmission
 import com.helix.core.model.VisualArtifact
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.entity.MessageAttachmentEntity
 import com.helix.feature.conversation.application.EgressDisclosure
 import com.helix.provider.api.ProviderConfig
 import kotlinx.serialization.json.Json
@@ -22,7 +24,7 @@ import kotlinx.serialization.json.long
 
 /** Rebuilds TOOL pixels from committed attachment relations, never from arbitrary tool JSON alone. */
 internal class ToolVisualFeedback(
-    private val attachmentsFor: (String) -> List<com.helix.core.storage.entity.MessageAttachmentEntity>,
+    private val attachmentsFor: (String) -> List<MessageAttachmentEntity>,
     private val artifactFor: (String) -> com.helix.core.storage.entity.ArtifactEntity,
     private val visionAvailable: suspend (String, String) -> Boolean,
     private val configFor: suspend (String) -> ProviderConfig,
@@ -51,7 +53,7 @@ internal class ToolVisualFeedback(
                 row.messageId
                     ?.let(attachmentsFor)
                     .orEmpty()
-                    .filter { it.purpose == AttachmentPurpose.TOOL_OBSERVATION }
+                    .filter { AttachmentPurpose.isToolObservation(it.purpose) }
             }
         if (responseReview || bound.all { it.isEmpty() }) {
             val observed = toolIndices.filterIndexed { index, _ -> bound[index].isNotEmpty() }.toSet()
@@ -78,7 +80,7 @@ internal class ToolVisualFeedback(
                 when {
                     index !in selected -> Projection(note(message, ToolImageOmission.OUTSIDE_RECENT_WINDOW))
                     !vision -> Projection(note(message, ToolImageOmission.VISION_UNAVAILABLE))
-                    else -> observe(target, toolRows[index], message, remaining, imagesFor)
+                    else -> observe(target, toolRows[index], message, bound[index].single(), remaining, imagesFor)
                 }
             output[messageIndex] = projected.message
             remaining -= projected.bytes
@@ -102,10 +104,14 @@ internal class ToolVisualFeedback(
         target: Target,
         row: ChatHistoryBuilder.PersistedRow,
         message: ModelMessage,
+        attachment: MessageAttachmentEntity,
         remaining: Long,
         imagesFor: suspend (String) -> List<ImageReference>,
     ): Projection {
         val image = imagesFor(requireNotNull(row.messageId)).single()
+        require(attachment.artifactId == image.ref.value && attachment.boundSha256 == image.binding?.sha256) {
+            "Tool image attachment changed"
+        }
         val artifact = artifactFor(image.ref.value)
         val bytes = ToolImageWindow.base64Bytes(artifact.size)
         if (bytes > remaining) return Projection(note(message, ToolImageOmission.IMAGE_BUDGET_EXCEEDED))
@@ -125,24 +131,43 @@ internal class ToolVisualFeedback(
                         modelId = target.model,
                     ),
             )
-        val local = target.config.transport == ProviderTransport.OnDeviceLocal
-        val mobileScreen = message.toolName?.value == "ui_screenshot" || consent.mobileScreens.isScreenImage(requested)
-        val receipt = if (local && !mobileScreen) null else disclose(target, message, requested, facts)
-        return if ((!local || mobileScreen) && receipt == null) {
+        val binding = requestBinding(target, message, requested, attachment.purpose, facts)
+        return if (binding == null) {
             Projection(note(message, ToolImageOmission.DISCLOSURE_UNAVAILABLE))
         } else {
             verifyTarget(target, requested)
-            Projection(
-                message.copy(
-                    images =
-                        listOf(
-                            requested.copy(
-                                binding = requireNotNull(requested.binding).copy(consentId = receipt),
-                            ),
-                        ),
-                ),
-                bytes,
-            )
+            Projection(message.copy(images = listOf(requested.copy(binding = binding))), bytes)
+        }
+    }
+
+    private suspend fun requestBinding(
+        target: Target,
+        message: ModelMessage,
+        image: ImageReference,
+        purpose: String,
+        facts: VisualArtifact,
+    ): ImageBinding? {
+        val binding = requireNotNull(image.binding)
+        return when {
+            purpose == AttachmentPurpose.SCREEN_CAPTURE -> {
+                binding.copy(destinationIdentity = ToolVisionConsent.identity(image, target.config))
+            }
+
+            message.toolName?.value == "ui_screenshot" -> {
+                null
+            }
+
+            consent.mobileScreens.isScreenImage(image) -> {
+                consent.requestMobileScreen(image, target.config)?.let { binding.copy(consentId = it) }
+            }
+
+            target.config.transport == ProviderTransport.OnDeviceLocal -> {
+                binding
+            }
+
+            else -> {
+                disclose(target, message, image, facts)?.let { binding.copy(consentId = it) }
+            }
         }
     }
 
@@ -177,9 +202,6 @@ internal class ToolVisualFeedback(
                 "",
                 destination,
             )
-        if (message.toolName?.value == "ui_screenshot" || consent.mobileScreens.isScreenImage(image)) {
-            return consent.requestMobileScreen(image, config)
-        }
         return if (decision is EgressDisclosure.Decision.Confirm) {
             consent.request(
                 image,

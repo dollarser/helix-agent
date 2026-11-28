@@ -8,6 +8,7 @@ class ComposerInputState {
     val drafts = ChatDraftStore()
     private val stagedLock = Any()
     private var revision = 0L
+    private var stagedOwner: String? = null
 
     @Volatile private var entries: List<StagedAttachmentCandidate> = emptyList()
     val staged: List<StagedAttachmentCandidate> get() = entries
@@ -22,6 +23,7 @@ class ComposerInputState {
 
     fun clearStaged() =
         synchronized(stagedLock) {
+            stagedOwner = null
             entries = emptyList()
             revision += 1
         }
@@ -46,9 +48,16 @@ class ComposerInputState {
             ) {
                 return@synchronized false
             }
+            stagedOwner = expectedSessionId
             entries = restored.toList()
             revision += 1
             true
+        }
+
+    /** Navigation invalidates staging; it does not mean that the user cleared the saved selection. */
+    fun draftAttachmentIds(sessionId: String): List<String>? =
+        synchronized(stagedLock) {
+            if (stagedOwner == sessionId) entries.filter { it.sessionId == sessionId }.map { it.artifactId } else null
         }
 
     fun stagedIds(expectedSessionId: String?): List<String> =
@@ -75,6 +84,7 @@ class ComposerInputState {
                 }
 
                 else -> {
+                    stagedOwner = entry.sessionId
                     entries = entries + entry
                     revision += 1
                     Admission.ADDED

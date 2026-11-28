@@ -141,23 +141,23 @@ class AntigravityProtocolTest {
     @Test fun presentationStrippingDoesNotBreakReplayButIdentityChangesAreRejected() {
         val root = Files.createTempDirectory("antigravity-presentation").toFile()
         try {
-            val name = AntigravityRequest.wireName("ask_user")
+            val name = AntigravityRequest.wireName("bash")
             val parts =
                 """[{"thoughtSignature":"opaque","functionCall":{"name":"$name","args":
-                    {"question":"Choose","__helix_intent":"Ask preference"}}}]"""
-            val decoded = AntigravityResponse.decode(response(parts), mapOf(name to "ask_user"))
+                    {"script":"pwd","description":"Check location"}}}]"""
+            val decoded = AntigravityResponse.decode(response(parts), mapOf(name to "bash"))
             val original = requireNotNull(decoded.assistant)
             AntigravityReplayStore(root).save("model", "account", original, requireNotNull(decoded.originalParts))
             val stripped =
                 original.copy(
                     toolCalls =
                         original.toolCalls.map {
-                            it.copy(argumentsJson = """{"question":"Choose"}""")
+                            it.copy(argumentsJson = """{"script":"pwd"}""")
                         },
                 )
             val reopened = AntigravityReplayStore(root)
             val replayed = requireNotNull(reopened.read("model", "account", stripped))
-            assertFalse(replayed.toString().contains("__helix_intent"))
+            assertFalse(replayed.toString().contains("Check location"))
             assertEquals(
                 "opaque",
                 replayed
@@ -173,7 +173,7 @@ class AntigravityProtocolTest {
                             it.copy(
                                 name =
                                     com.helix.core.model
-                                        .ToolName("files_list"),
+                                        .ToolName("read"),
                             )
                         },
                 )
@@ -185,12 +185,36 @@ class AntigravityProtocolTest {
         }
     }
 
+    @Test fun replayPreservesRemoteBusinessFields() {
+        val root = Files.createTempDirectory("antigravity-remote").toFile()
+        try {
+            val name = AntigravityRequest.wireName("mcp_fixture_read")
+            val args = """{"description":3,"__helix_intent":"business"}"""
+            val parts = """[{"thoughtSignature":"opaque","functionCall":{"name":"$name","args":$args}}]"""
+            val decoded = AntigravityResponse.decode(response(parts), mapOf(name to "mcp_fixture_read"))
+            val original = requireNotNull(decoded.assistant)
+            val store = AntigravityReplayStore(root)
+            store.save("model", "account", original, requireNotNull(decoded.originalParts))
+            val replay = requireNotNull(store.read("model", "account", original))
+            assertEquals(
+                Json.parseToJsonElement(args),
+                replay
+                    .single()
+                    .jsonObject
+                    .getValue("functionCall")
+                    .jsonObject["args"],
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun replayUsesHarnessBoundWorkspaceArgumentsAfterReopen() {
         val root = Files.createTempDirectory("antigravity-bound-path").toFile()
         try {
-            val name = AntigravityRequest.wireName("files_list")
+            val name = AntigravityRequest.wireName("read")
             val parts = """[{"thoughtSignature":"opaque","functionCall":{"name":"$name","args":{"path":"."}}}]"""
-            val decoded = AntigravityResponse.decode(response(parts), mapOf(name to "files_list"))
+            val decoded = AntigravityResponse.decode(response(parts), mapOf(name to "read"))
             val original = requireNotNull(decoded.assistant)
             AntigravityReplayStore(root).save("model", "account", original, requireNotNull(decoded.originalParts))
             val canonical =

@@ -4,7 +4,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
-import com.helix.app.approval.SessionPermissionService
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import com.helix.core.model.OperationEffect
@@ -15,7 +14,6 @@ import com.helix.core.model.ToolAvailabilityState
 import com.helix.core.model.TurnState
 import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
@@ -45,9 +43,12 @@ class DetachedJobCollectionDeviceTest {
     @Test fun missingAndFailedBeforePreparationCallsRejectBeforeRuntimeImportOrSettlement() {
         Fixture(context).use { f ->
             val collector =
-                DetachedJobCollection(context, f.storage, f.ownership, { _, _, _ ->
-                    error("Invalid handle reached import")
-                }, { _, _ -> error("Invalid handle reached settlement") })
+                DetachedJobCollection(
+                    context,
+                    f.storage,
+                    f.ownership,
+                    { _, _ -> error("Invalid handle reached settlement") },
+                )
             val failedStart = "failed-before-preparation"
             f.storage.toolCalls.append(
                 UUID.randomUUID().toString(),
@@ -72,30 +73,25 @@ class DetachedJobCollectionDeviceTest {
         }
     }
 
-    @Test fun importFailureKeepsOwnerAndRetriesOnlyTheOriginalArchive() {
+    @Test fun settlementFailureRetainsOwnerAndRetryReturnsOriginalStreams() {
         ensureInstalledRuntime(context)
         val script = "printf collected-out; printf collected-err >&2; printf collection-proof > result.txt"
         Fixture(context, script).use { f ->
             finish(f)
-            var attempts = 0
             var settled = 0
+            var fail = true
             val collector =
-                DetachedJobCollection(context, f.storage, f.ownership, { binding, record, archive ->
-                    attempts++
+                DetachedJobCollection(context, f.storage, f.ownership) { binding, record ->
                     assertEquals(f.job.binding, binding)
-                    assertEquals(ProotJobState.SUCCEEDED, record.state)
-                    val preview =
-                        ProotResultPreview.read(
-                            requireNotNull(archive),
-                            File(context.cacheDir, "collection-preview"),
-                        )
-                    assertTrue(preview.files.any { it.path == "result.txt" })
-                    if (attempts == 1) throw IOException("injected output import failure")
-                }, { _, _ -> settled++ })
+                    assertEquals(ProotJobState.SUCCEEDED, record?.state)
+                    if (fail) throw IOException("injected settlement failure")
+                    settled++
+                }
             val executor = f.ownership.guard(collector.executor())
             assertThrows(IOException::class.java) { executor.execute(f.call) }
             assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             requireNotNull(f.ownership.acquire("unrelated-writer")).close()
+            fail = false
             assertEquals(0, settled)
             val pending =
                 requireNotNull(
@@ -105,7 +101,6 @@ class DetachedJobCollectionDeviceTest {
             assertTrue(pending.settlementPending)
             assertCollectedStreams(executor.execute(f.call))
             assertNull(f.ownership.retainedOwners().singleOrNull())
-            assertEquals(2, attempts)
             assertEquals(1, settled)
             val collected =
                 requireNotNull(
@@ -114,7 +109,6 @@ class DetachedJobCollectionDeviceTest {
             assertEquals(CommandDetailState.SUCCEEDED, collected.state)
             assertFalse(collected.settlementPending)
             assertCollectedStreams(executor.execute(f.call))
-            assertEquals(2, attempts)
         }
     }
 
@@ -122,13 +116,10 @@ class DetachedJobCollectionDeviceTest {
         ensureInstalledRuntime(context)
         Fixture(context).use { f ->
             finish(f)
-            var imports = 0
             var settlements = 0
 
             fun collector() =
-                DetachedJobCollection(context, f.storage, f.ownership, { _, _, _ ->
-                    imports++
-                }, { _, _ ->
+                DetachedJobCollection(context, f.storage, f.ownership, { _, _ ->
                     settlements++
                     if (settlements == 1) throw IOException("injected Goal settlement failure")
                 })
@@ -136,13 +127,14 @@ class DetachedJobCollectionDeviceTest {
             val foreign = first.execute(f.call.copy(sessionId = "foreign")) as ToolExecutorResult.Failed
             assertTrue(foreign.sideEffectFree)
             assertFalse(foreign.requiresReview)
-            assertEquals(0, imports)
+            assertEquals(0, settlements)
+            assertNull(f.storage.auditEvents.find("proot-collected-${f.job.binding.toolCallId}"))
             assertThrows(IOException::class.java) { first.execute(f.call) }
             assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             assertFalse(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)
             val reloaded = f.ownership.guard(collector().executor())
             assertTrue(reloaded.execute(f.call) is ToolExecutorResult.Completed)
-            assertEquals(1, imports)
+            assertTrue(f.storage.auditEvents.find("proot-collected-${f.job.binding.toolCallId}") != null)
             assertEquals(2, settlements)
             assertNull(f.ownership.retainedOwners().singleOrNull())
             assertTrue(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)
@@ -155,19 +147,11 @@ class DetachedJobCollectionDeviceTest {
             finish(f, ProotJobState.FAILED)
             var effects = 0
             val collector =
-                DetachedJobCollection(context, f.storage, f.ownership, { _, record, archive ->
-                    assertEquals(ProotJobState.FAILED, record.state)
-                    assertEquals(7, record.exitCode)
-                    val preview =
-                        ProotResultPreview.read(
-                            requireNotNull(archive),
-                            File(context.cacheDir, "failure-preview"),
-                        )
-                    assertEquals("failure-out", preview.stdout)
-                    assertEquals("failure-err", preview.stderr)
-                    assertTrue(preview.files.isEmpty())
+                DetachedJobCollection(context, f.storage, f.ownership) { _, record ->
+                    assertEquals(ProotJobState.FAILED, record?.state)
+                    assertEquals(7, record?.exitCode)
                     effects++
-                }, { _, _ -> })
+                }
             val result = f.ownership.guard(collector.executor()).execute(f.call) as ToolExecutorResult.Completed
             val output = result.output.jsonObject
             assertEquals("true", output.getValue("streamsAvailable").jsonPrimitive.content)
@@ -182,18 +166,23 @@ class DetachedJobCollectionDeviceTest {
         }
     }
 
-    @Test fun realOutputImportHonorsNewDenialAndRetriesTheOriginalTarget() {
+    @Test fun artifactRegistrationHonorsCurrentDenialAndNeverOverwritesLaterEdits() {
         ensureInstalledRuntime(context)
-        Fixture(context, output = "scope:app:output/original.txt").use { f ->
+        Fixture(context, declareArtifact = true).use { f ->
             finish(f)
             f.storage.sessionPermissionConfigs.setForSession(
                 f.job.binding.sessionId,
-                SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_MUTATION_WORKSPACE to OperationRule.DENY)),
+                SessionPermissionConfig.custom(mapOf(OperationEffect.FILE_READ_EXTERNAL to OperationRule.DENY)),
                 1,
             )
             val executor = f.outputCollector()
             assertThrows(IllegalStateException::class.java) { executor.execute(f.call) }
-            assertTrue(!f.outputFile.exists())
+            assertEquals("collection-proof", f.outputFile.readText())
+            assertTrue(
+                f.storage.artifacts
+                    .listBySession(f.job.binding.sessionId)
+                    .none { it.purpose == "OUTPUT" },
+            )
             assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             f.storage.sessionPermissionConfigs.setForSession(
                 f.job.binding.sessionId,
@@ -209,9 +198,9 @@ class DetachedJobCollectionDeviceTest {
         }
     }
 
-    @Test fun disabledOriginalToolCannotApplyDeferredOutput() {
+    @Test fun disabledOriginalToolCannotRegisterDeferredArtifacts() {
         ensureInstalledRuntime(context)
-        Fixture(context, output = "scope:app:output/original.txt").use { f ->
+        Fixture(context, declareArtifact = true).use { f ->
             finish(f)
             f.storage.toolAvailability.set(
                 DetachedJobTools.start().origin.canonicalOf(),
@@ -222,7 +211,12 @@ class DetachedJobCollectionDeviceTest {
                 1,
             )
             assertThrows(IllegalStateException::class.java) { f.outputCollector().execute(f.call) }
-            assertTrue(!f.outputFile.exists())
+            assertEquals("collection-proof", f.outputFile.readText())
+            assertTrue(
+                f.storage.artifacts
+                    .listBySession(f.job.binding.sessionId)
+                    .none { it.purpose == "OUTPUT" },
+            )
             assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
         }
     }
@@ -323,11 +317,14 @@ class DetachedJobCollectionDeviceTest {
     private class Fixture(
         private val context: HelixApplication,
         script: String = "printf collection-proof > result.txt",
-        output: String? = null,
+        declareArtifact: Boolean = false,
     ) : AutoCloseable {
-        val job = DetachedJobFixture(context, script)
         private val name = "bound-control-${UUID.randomUUID()}"
         private val root = File(context.cacheDir, name)
+        private val live = File(context.filesDir, "workspaces/app/$name").canonicalFile.apply { check(mkdirs()) }
+        private val paths = if (declareArtifact) listOf("result.txt") else emptyList()
+        val job = DetachedJobFixture(context, script, workspace = live, artifacts = paths)
+
         val storage = HelixStorage.open(context, name, File(root, "content"))
         val owner = ExecutionOwnership.Owner(job.binding.executionId, job.binding.jobId)
         private var retained: Set<ExecutionOwnership.Owner> = emptySet()
@@ -369,7 +366,7 @@ class DetachedJobCollectionDeviceTest {
                 binding.toolCallId,
                 DetachedJobTools.START,
                 "1",
-                buildJsonObject { if (output != null) put("output", output) }.toString(),
+                buildJsonObject { put("workspace", "scope:app:$name") }.toString(),
                 "RUNNING",
             )
             ProotJobBindingStore(storage).recordDetached(
@@ -381,35 +378,25 @@ class DetachedJobCollectionDeviceTest {
                     "",
                     emptyMap(),
                     emptyList(),
-                    null,
                     System.currentTimeMillis() + 60_000,
+                    workspaceReference = "scope:app:$name",
+                    artifactPaths = paths,
                 ),
                 job.spec,
             )
             requireNotNull(ownership.acquire("launch")).use { check(it.retain(owner)) }
         }
 
-        val outputFile get() = File(root, "workspace/output/original.txt")
+        val outputFile get() = File(live, "result.txt")
 
-        fun outputCollector(): com.helix.tools.framework.ToolExecutor {
-            val workspace = WorkspaceArtifactStore({ File(root, "workspace").toPath() })
-            File(root, "workspace").mkdirs()
-            workspace.ensureLayout("app")
-            val permissions =
-                SessionPermissionService(
-                    storage.sessionPermissionConfigs,
-                    storage.toolAvailability,
-                    workspaceFor = { "app" },
-                )
-            val output = DetachedJobOutput(storage, workspace, permissions, { "app" }, File(root, "import"))
-            val collector = DetachedJobCollection(context, storage, ownership, output::apply, { _, _ -> })
-            return ownership.guard(collector.executor())
-        }
+        fun outputCollector() =
+            ownership.guard(DetachedJobCollection(context, storage, ownership) { _, _ -> }.executor())
 
         override fun close() {
             storage.close()
             context.deleteDatabase(name)
             root.deleteRecursively()
+            live.deleteRecursively()
             job.directory.deleteRecursively()
         }
     }

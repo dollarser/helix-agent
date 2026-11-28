@@ -30,7 +30,7 @@ interface ToolCallDao {
     fun listByTurn(turnId: String): List<ToolCallEntity>
 
     @Query(
-        "SELECT * FROM tool_calls WHERE name IN ('bash','code_linux_run','code_linux_job_start') " +
+        "SELECT * FROM tool_calls WHERE name IN ('bash','code_linux_job_start') " +
             "AND (createdAt < :beforeTime OR (createdAt = :beforeTime AND id < :beforeId)) " +
             "ORDER BY createdAt DESC, id DESC LIMIT :limit",
     )

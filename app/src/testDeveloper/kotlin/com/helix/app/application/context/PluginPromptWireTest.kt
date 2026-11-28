@@ -120,6 +120,8 @@ class PluginPromptWireTest {
             assertEquals(state, enabled, name in system)
             assertEquals(state, enabled, name in names)
         }
+        assertFalse(system.contains("expectedRevision"))
+        assertFalse(system.contains("arg1..arg8"))
         assertFalse(system.contains("memory_write"))
     }
 
@@ -188,6 +190,9 @@ class PluginPromptWireTest {
             loop.loop().runToolLoop("s", loop.journal, "p", null, loop.control)
             val outgoing = loop.requests.single()
             val system = outgoing.messages.first().text
+            assertTrue(system.contains("latest read batch for the target"))
+            assertTrue(system.contains("For a single edit, send path, oldText and newText"))
+            assertTrue(system.contains("replaceAll=true or write with overwrite=true"))
             assertTrue(system.contains("On a hash conflict, reread and reconcile"))
             assertTrue(system.contains("Do not reconstruct a whole file from a partial read"))
             assertFalse(system.contains("32 MiB"))
@@ -197,14 +202,19 @@ class PluginPromptWireTest {
                     .description
                     .contains("32 MiB"),
             )
-            assertTrue(
-                outgoing.tools
-                    .single { it.name.value == "edit" }
-                    .description
-                    .contains("includeSha256=true"),
-            )
+            assertTrue(system.contains("includeSha256=true"))
+            val edit = outgoing.tools.single { it.name.value == "edit" }
+            for (name in listOf("read", "edit")) {
+                val description = outgoing.tools.single { it.name.value == name }.description
+                assertTrue(description.contains("reuse a complete UTF-8 read up to 32 KiB"))
+                assertTrue(description.contains("partial or larger read"))
+                assertTrue(description.contains("includeSha256=true"))
+            }
+            assertTrue(edit.inputSchemaJson.contains("For replaceAll=true, read the target first"))
+            val write = outgoing.tools.single { it.name.value == "write" }
+            assertTrue(write.inputSchemaJson.contains("For overwrite=true, read the target first"))
             val wire = ChatCompletionsRequestEncoder { error("No images") }.encode(outgoing)
-            assertTrue(wire.contains("expectedSha256"))
+            assertFalse(wire.contains("expectedSha256"))
         }
 
     private class Catalog : NativePluginCatalog {

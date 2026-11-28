@@ -18,6 +18,7 @@ import com.helix.app.infrastructure.chat.ImageReferenceVerifier
 import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.provider.ProviderService
+import com.helix.app.search.NativeWebSearchAdmission
 import com.helix.app.skills.directSkillToolNames
 import com.helix.app.tool.ToolPipeline
 import com.helix.core.agent.ContextCheckpoint
@@ -140,7 +141,7 @@ internal class ChatRequestAssembler(
         val request =
             TurnContextRequest(
                 model,
-                persistedHistory(sessionId, null, null, system, directory).messages,
+                persistedHistory(sessionId, null, null, system).messages,
                 tools,
                 control.budgets.maxOutputTokens,
                 com.helix.core.model.ReasoningEffort.OFF,
@@ -188,7 +189,17 @@ internal class ChatRequestAssembler(
                     attachmentStaging.workspaceScopeId,
                     storage.sessions.resolve(sessionId).directoryRef,
                 )
-        val (tools, contents) = requestSurface(sessionId, turnId, control)
+        val target = modelTarget(sessionId, turnId)
+        val config = providerService.storedConfig(target.first)
+        val model = target.second ?: config.model
+        val searchNames =
+            NativeWebSearchAdmission.directNames(
+                model,
+                config,
+                nativeWebSearchEnabled(),
+                providerService.builtInModels::declaresNativeSearch,
+            )
+        val (tools, contents) = requestSurface(sessionId, turnId, control, searchNames)
         val system =
             SystemPromptRequest(
                 sessionId = sessionId,
@@ -199,27 +210,25 @@ internal class ChatRequestAssembler(
             ).let { request ->
                 systemPrompt.build(request, systemPromptFacts.collect(request), contents)
             }
-        val history = persistedHistory(sessionId, turnId, retryTurnId, system, directory)
+        val history = persistedHistory(sessionId, turnId, retryTurnId, system)
         require(history.messages.lastOrNull()?.role == ModelRole.USER) {
             "the request must end with the user message"
         }
-        val target = modelTarget(sessionId, turnId)
-        val config = providerService.storedConfig(target.first)
         return TurnContextRequest(
-            model = target.second ?: config.model,
+            model = model,
             messages = history.messages,
             tools = tools,
             maxOutputTokens = control.budgets.maxOutputTokens,
             reasoning =
                 providerService.resolveReasoning(
                     config.id,
-                    target.second ?: config.model,
+                    model,
                     control.reasoning,
                 ),
             prompt = system,
             directory = directory,
             workspaceBinding = binding?.snapshot(),
-        ).let { bindSearchHistory(it, config, history) }
+        ).let { bindHistory(NativeWebSearchAdmission.apply(it, searchNames), history) }
             .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
     }
 
@@ -245,7 +254,17 @@ internal class ChatRequestAssembler(
                     attachmentStaging.workspaceScopeId,
                     storage.sessions.resolve(sessionId).directoryRef,
                 )
-        val (tools, contents) = requestSurface(sessionId, turnId, control)
+        val target = modelTarget(sessionId, turnId)
+        val config = providerService.storedConfig(target.first)
+        val model = target.second ?: config.model
+        val searchNames =
+            NativeWebSearchAdmission.directNames(
+                model,
+                config,
+                nativeWebSearchEnabled(),
+                providerService.builtInModels::declaresNativeSearch,
+            )
+        val (tools, contents) = requestSurface(sessionId, turnId, control, searchNames)
         val system =
             SystemPromptRequest(
                 sessionId = sessionId,
@@ -256,40 +275,27 @@ internal class ChatRequestAssembler(
             ).let { request ->
                 systemPrompt.build(request, systemPromptFacts.collect(request), contents)
             }
-        val history = persistedHistory(sessionId, turnId, retryTurnId, system, directory, continuation = true)
+        val history = persistedHistory(sessionId, turnId, retryTurnId, system, continuation = true)
         require(history.messages.hasRequestBoundary()) {
             "a continuation must end with settled tool results, a user input or an answer review"
         }
-        val target = modelTarget(sessionId, turnId)
-        val config = providerService.storedConfig(target.first)
         return TurnContextRequest(
-            model = target.second ?: config.model,
+            model = model,
             messages = history.messages,
             tools = tools,
             maxOutputTokens = control.budgets.maxOutputTokens,
             reasoning =
                 providerService.resolveReasoning(
                     config.id,
-                    target.second ?: config.model,
+                    model,
                     control.reasoning,
                 ),
             prompt = system,
             directory = directory,
             workspaceBinding = binding?.snapshot(),
-        ).let { bindSearchHistory(it, config, history) }
+        ).let { bindHistory(NativeWebSearchAdmission.apply(it, searchNames), history) }
             .let { JobObservationContext(storage, toolPipeline).include(it, sessionId, turnId, control, profile()) }
     }
-
-    private fun bindSearchHistory(
-        request: TurnContextRequest,
-        config: com.helix.provider.api.ProviderConfig,
-        history: History,
-    ): TurnContextRequest =
-        bindHistory(
-            com.helix.app.search.NativeWebSearchAdmission
-                .apply(request, config, nativeWebSearchEnabled()),
-            history,
-        )
 
     override suspend fun rebuild(
         sessionId: String,
@@ -309,6 +315,7 @@ internal class ChatRequestAssembler(
         sessionId: String,
         turnId: String?,
         control: RunControlConfig,
+        directSearchNames: Set<String> = emptySet(),
     ): Pair<List<ModelToolSchema>, List<PromptSection>> {
         val turn = turnId?.let(storage.turns::resolve)
         require(turn == null || turn.sessionId == sessionId)
@@ -341,8 +348,7 @@ internal class ChatRequestAssembler(
                 sessionId,
                 control,
                 turn?.let(AutomaticRecoveryPolicy::isInspection) == true,
-                goalNames,
-                directSkillToolNames(contributions),
+                goalNames + directSkillToolNames(contributions) + directSearchNames,
                 skillSelectors,
             )
         return tools to
@@ -359,8 +365,7 @@ internal class ChatRequestAssembler(
         sessionId: String,
         control: RunControlConfig,
         recoveryOnly: Boolean,
-        goalNames: Set<String>,
-        skillNames: Set<String>,
+        directNames: Set<String>,
         skillSelectors: Map<String, com.helix.extensions.skills.SkillKey>,
     ): List<ModelToolSchema> {
         val preferred =
@@ -389,7 +394,7 @@ internal class ChatRequestAssembler(
             .visible(
                 sessionId,
                 admitted,
-                ModelToolExposureOrder.defaultNames(preferred, goalNames, skillNames),
+                ModelToolExposureOrder.defaultNames(preferred, directNames),
             )
             // Recheck the shared disable predicate and native registration before schema projection.
             // Discovery uses the same exposure gate; execution still resolves its own authority.
@@ -469,7 +474,6 @@ internal class ChatRequestAssembler(
         currentTurnId: String?,
         retryTurnId: String?,
         system: PromptSnapshot,
-        directory: com.helix.core.workspace.FileScopePath,
         continuation: Boolean = false,
     ): History {
         val snapshot =
@@ -481,7 +485,7 @@ internal class ChatRequestAssembler(
         val review = activeResponseReview(turnRows)
         val filtered = snapshot.copy(rows = reviewHistoryRows(snapshot.rows, review?.id))
         val historyRows = historyRows(filtered, retryTurnId, currentTurnId.takeIf { continuation }, predecessorId)
-        val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows, directory)
+        val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows)
         // USER rows that produce a message: non-blank content (the builder's own rule) — the
         // count must match the history's USER messages exactly, or the pairing would attach an
         // image to the wrong message and we fail closed instead.
@@ -517,7 +521,7 @@ internal class ChatRequestAssembler(
             messageIds = userRows.mapNotNull { it.messageId }.toSet(),
             messageRefs = toMessageRefs(historyRows),
             checkpoint = checkpoint?.coveredThrough,
-            snapshot = canonicalSnapshot(filtered, currentTurnId, predecessorId, directory),
+            snapshot = canonicalSnapshot(filtered, currentTurnId, predecessorId),
         )
     }
 
@@ -547,11 +551,10 @@ internal class ChatRequestAssembler(
         snapshot: com.helix.app.agent.ContextHistory.Snapshot,
         currentTurnId: String?,
         predecessorId: String?,
-        directory: com.helix.core.workspace.FileScopePath,
     ): com.helix.core.agent.ContextSourceSnapshot? =
         currentTurnId?.let {
             com.helix.core.agent.ContextSourceSnapshot(
-                com.helix.app.agent.ContextHistoryMapping.rows(storage, snapshot.rows, directory) {
+                com.helix.app.agent.ContextHistoryMapping.rows(storage, snapshot.rows) {
                     snapshot.contents.getValue(it.id)
                 },
                 snapshot.checkpoint,

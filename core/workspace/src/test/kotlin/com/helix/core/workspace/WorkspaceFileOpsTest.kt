@@ -50,6 +50,85 @@ class WorkspaceFileOpsTest {
     // ── Atomic write + hash ────────────────────────────────────────────────────────────
 
     @Test
+    fun copyAndMoveBetweenVolumeAndProjectAliasesRetainTheFile() {
+        val volume = tmp.newFolder("volume").toPath()
+        val project = Files.createDirectory(volume.resolve("project"))
+        Files.write(project.resolve("file"), byteArrayOf(42))
+        val store =
+            WorkspaceArtifactStore(
+                ScopeRootResolver {
+                    if (it ==
+                        "volume"
+                    ) {
+                        volume
+                    } else {
+                        project
+                    }
+                },
+                externalScope = { true },
+            )
+        val source = FileScopePath("project", "file")
+        val target = FileScopePath("volume", "project/file")
+        val original = Files.createLink(project.resolve("original"), project.resolve("file"))
+        val region = WorkspaceLayout.ROOT_FILES
+        assertThrows(
+            java.nio.file.FileAlreadyExistsException::class.java,
+        ) { store.copyFile(source, target, region, false) }
+        assertThrows(
+            java.nio.file.FileAlreadyExistsException::class.java,
+        ) { store.moveFile(source, target, region, false) }
+        assertEquals(hex(byteArrayOf(42)), store.copyFile(source, target, region, true).sha256)
+        assertTrue(Files.isSameFile(original, project.resolve("file")))
+        assertEquals(hex(byteArrayOf(42)), store.moveFile(source, target, region, true).sha256)
+        assertTrue(Files.isSameFile(original, project.resolve("file")))
+        assertEquals(42, Files.readAllBytes(project.resolve("file")).single().toInt())
+        assertEquals(-1L, store.usageBytes("volume"))
+    }
+
+    @Test
+    fun externalMaintenanceOnlyReclaimsPrivateMetadata() {
+        val metadata = tmp.newFolder("private-metadata").toPath()
+        val nested = Files.createDirectory(metadata.resolve("nested"))
+        val temp = Files.createFile(nested.resolve(".helix-tmp-orphan"))
+        val keep = Files.createFile(nested.resolve("keep"))
+        val store =
+            WorkspaceArtifactStore(
+                ScopeRootResolver { error("maintenance must never resolve the external volume") },
+                externalScope = { true },
+                metadataRoot = { if (it == "project") metadata else null },
+            )
+        for (scope in listOf("project", "volume")) {
+            store.ensureLayout(scope)
+            assertEquals(-1L, store.usageBytes(scope))
+            assertThrows(IllegalArgumentException::class.java) { store.clearForPrivacy(scope) }
+        }
+        assertEquals(0, store.reclaimTempFiles("volume"))
+        assertEquals(1, store.reclaimTempFiles("project"))
+        assertFalse(Files.exists(temp))
+        assertTrue(Files.exists(keep))
+    }
+
+    @Test
+    fun revokedSourceWriteGrantAllowsCopyButPreventsMoveBeforePublication() {
+        val shared = tmp.newFolder("shared").toPath()
+        val local = tmp.newFolder("local").toPath()
+        Files.write(shared.resolve("invoice"), byteArrayOf(42))
+        val store =
+            WorkspaceArtifactStore(
+                ScopeRootResolver { if (it == "shared") shared else local },
+                checkWriteAccess = { if (it == "shared") throw ScopeNotAvailable("read only") },
+            )
+        val source = FileScopePath("shared", "invoice")
+        store.copyFile(source, FileScopePath("local", "copy"), WorkspaceLayout.ROOT_FILES, false)
+        assertThrows(ScopeNotAvailable::class.java) {
+            store.moveFile(source, FileScopePath("local", "moved"), WorkspaceLayout.ROOT_FILES, false)
+        }
+        assertTrue(Files.exists(shared.resolve("invoice")))
+        assertTrue(Files.exists(local.resolve("copy")))
+        assertFalse(Files.exists(local.resolve("moved")))
+    }
+
+    @Test
     fun writeAtomicallyPublishesFileAndReturnsItsHash() {
         val root = tmp.newFolder("ws").toPath()
         store(root).ensureLayout("ws")

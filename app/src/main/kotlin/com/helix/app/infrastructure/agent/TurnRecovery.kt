@@ -92,7 +92,7 @@ internal class TurnRecovery(
             plan.parkedGoals.forEach { park ->
                 appliedGoals += applyGoalPark(park, now)
             }
-            val interruptedModels = storage.modelCalls.interruptForInterruptedTurns()
+            val interruptedModels = storage.modelCalls.interruptForInterruptedTurns(now)
             if (interruptedModels > 0) {
                 audit("process-recovery", "recovery.model_calls_interrupted", """{"count":$interruptedModels}""", now)
             }

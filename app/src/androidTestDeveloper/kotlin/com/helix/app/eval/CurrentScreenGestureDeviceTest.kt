@@ -123,12 +123,19 @@ class CurrentScreenGestureDeviceTest {
                     .jsonPrimitive.content
             val capture = dispatch("ui_screenshot", buildJsonObject { put("frame", frame) })
             assertTrue("$capture", capture is ToolDispatchOutcome.Succeeded)
+            val capturedFrame =
+                Json
+                    .parseToJsonElement((capture as ToolDispatchOutcome.Succeeded).result.payload)
+                    .jsonObject
+                    .getValue("frame")
+                    .jsonPrimitive.content
             val gesture =
                 dispatch(
                     "ui_gesture",
                     Json
                         .parseToJsonElement(
-                            """{"frame":"$frame","strokes":[{"points":[{"x":$x,"y":$y}],"durationMillis":100}]}""",
+                            """{"frame":"$capturedFrame","coordinateSpace":"screen","strokes":[
+                                {"points":[{"x":$x,"y":$y}],"durationMillis":100}]}""",
                         ).jsonObject,
                 )
             println("OBSERVED_GESTURE=$gesture")

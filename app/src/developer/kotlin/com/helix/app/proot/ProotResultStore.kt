@@ -172,7 +172,7 @@ internal class ProotResultStore(
         }
     }
 
-    @Suppress("ReturnCount") // Missing local evidence and live/snapshot results have distinct truthful outcomes.
+    @Suppress("ReturnCount") // Distinguish missing evidence, live files and separately published artifacts.
     fun produced(
         turnId: String,
         callId: String,
@@ -219,7 +219,7 @@ internal class ProotResultStore(
         callId: String,
     ): JsonObject {
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
-        check(call.name in setOf("bash", "code_linux_run", "skills_run", DetachedJobTools.START))
+        check(call.name in setOf("bash", "skills_run", DetachedJobTools.START))
         val binding = ProotJobBindingStore(storage).resolve(callId)
         check(binding.getValue("turnId").jsonPrimitive.content == turnId)
         return binding

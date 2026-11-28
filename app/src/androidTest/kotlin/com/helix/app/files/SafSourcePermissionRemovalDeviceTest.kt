@@ -53,7 +53,14 @@ class SafSourcePermissionRemovalDeviceTest {
 
                 override fun getCacheDir(): File = File(root, "cache").apply { check(isDirectory || mkdirs()) }
             }
-        val files = AppFileServices(context, ScopeRootResolver { root.toPath() }, "app", { _, _ -> "" })
+        val files =
+            AppFileServices(
+                context,
+                ScopeRootResolver { root.toPath() },
+                "app",
+                { _, _ -> "" },
+                checkSharedWriteAccess = { check(!SharedStorageAccess.isScope(it)) },
+            )
         val initial = AtomicReference<Uri>()
         val chosen = AtomicReference<Intent?>()
         compose.setContent {

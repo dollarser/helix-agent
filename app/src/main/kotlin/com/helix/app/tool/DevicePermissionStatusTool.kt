@@ -31,7 +31,7 @@ internal object DevicePermissionStatusTool {
                 "Check the current Android grant for one Helix permission without opening a prompt. " +
                     "Use accessibility, shizuku, overlay, allFiles, notifications, notificationListener, " +
                     "calendar, batteryOptimization, exactAlarm, or an installed dangerous permission such as " +
-                    "android.permission.RECORD_AUDIO. " +
+                    "android.permission.RECORD_AUDIO. allFiles checks shared-storage read/write access. " +
                     "Accessibility reports the enabled grant, independent of service connection.",
             operationClass = ToolOperationClass.READ_ONLY,
             idempotency = Idempotency.IDEMPOTENT,

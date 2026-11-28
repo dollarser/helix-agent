@@ -80,18 +80,19 @@ internal fun requestSystemPermission(
 internal fun ForegroundPermissionRequests() {
     val activity = requireNotNull(LocalActivity.current)
     var inProgress by rememberSaveable { mutableStateOf(false) }
-    var runtimeName by rememberSaveable { mutableStateOf<String?>(null) }
+    var runtimeNames by rememberSaveable { mutableStateOf(emptyArray<String>()) }
     var recovery by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun notGranted(name: String) = activity.checkSelfPermission(name) != PackageManager.PERMISSION_GRANTED
 
     fun finishRequest() {
         // Android can return immediately without showing a dialog. The result code is not a grant.
-        recovery = runtimeName?.takeIf(::notGranted)
-        runtimeName = null
+        recovery = runtimeNames.firstOrNull(::notGranted)
+        runtimeNames = emptyArray()
         inProgress = false
     }
-    val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { finishRequest() }
+    val runtime =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishRequest() }
     val settings =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { finishRequest() }
 
@@ -104,8 +105,8 @@ internal fun ForegroundPermissionRequests() {
             when (flow) {
                 is PermissionFlow.Runtime -> {
                     submitPermissionRequest {
-                        runtimeName = flow.name
-                        runtime.launch(flow.name)
+                        runtimeNames = flow.names.toTypedArray()
+                        runtime.launch(runtimeNames)
                     }
                 }
 
@@ -119,7 +120,7 @@ internal fun ForegroundPermissionRequests() {
             }
         if (status != PermissionRequestStatus.REQUESTED) {
             recovery = previousRecovery
-            runtimeName = null
+            runtimeNames = emptyArray()
             inProgress = false
         }
         return status
@@ -135,7 +136,7 @@ internal fun ForegroundPermissionRequests() {
             if (!notGranted(name)) {
                 recovery = null
             } else if (!inProgress && recovery == name) {
-                runtimeName = name
+                runtimeNames = arrayOf(name)
                 val intent =
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri())
                 if (launch(PermissionFlow.SettingsPage(intent)) == PermissionRequestStatus.UNAVAILABLE) {

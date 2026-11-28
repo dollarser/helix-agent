@@ -49,6 +49,7 @@ class HeadlessLoopFixture(
     var tokenCount = 0L
     var restored: LoopUsageSnapshot? = null
     var source: ContextCompactionSource? = null
+    var admitGoalRequest: (ModelRequest) -> Boolean = { true }
     private var ids = 0
     private val settings = ProviderContextSettings()
     private val summaries = ContextSummaryFormat("Summarize.", "Preserve facts.")
@@ -166,7 +167,8 @@ class HeadlessLoopFixture(
             override fun prepareModelCalls(
                 calls: List<BufferedModelToolCall>,
                 directory: FileScopePath?,
-                exposedTools: List<ModelToolSchema>,
+                request: ModelRequest,
+                sessionId: String,
             ) = calls
 
             override suspend fun executeBatch(
@@ -274,7 +276,7 @@ class HeadlessLoopFixture(
                     turnId: String,
                     callId: String,
                     request: ModelRequest,
-                ) = request
+                ) = request.takeIf(admitGoalRequest)
 
                 override suspend fun finish(
                     turnId: String,

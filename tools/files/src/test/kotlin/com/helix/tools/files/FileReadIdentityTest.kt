@@ -3,6 +3,7 @@ package com.helix.tools.files
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
+import com.helix.core.model.Sha256
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ReadWindow
 import com.helix.core.workspace.ScopeRootResolver
@@ -50,6 +51,60 @@ class FileReadIdentityTest {
         assertFalse("sha256" in preview)
     }
 
+    @Test fun overlappingReadsOnlyConstrainAnEditWithAnExplicitVersion() {
+        val backend = Documents("A target")
+        val store = store(backend)
+        val firstReadOpened = java.util.concurrent.CountDownLatch(1)
+        val releaseFirstRead = java.util.concurrent.CountDownLatch(1)
+        val pool =
+            java.util.concurrent.Executors
+                .newSingleThreadExecutor()
+        try {
+            backend.onRead = {
+                firstReadOpened.countDown()
+                check(releaseFirstRead.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            val first = pool.submit<ToolExecutorResult> { read(store, false, callId = "read-A") }
+            assertTrue(firstReadOpened.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            backend.onRead = {}
+            backend.bytes = "B target".toByteArray()
+            val second = read(store, false, callId = "read-B") as ToolExecutorResult.Completed
+            releaseFirstRead.countDown()
+            val earlier = first.get(10, java.util.concurrent.TimeUnit.SECONDS) as ToolExecutorResult.Completed
+            val views = listOf(earlier, second).map { it.output.jsonObject }
+            assertEquals(listOf("A target", "B target"), views.map { it.getValue("text").jsonPrimitive.content })
+            assertTrue(views.all { it.getValue("eof").jsonPrimitive.content == "true" })
+            val observed =
+                views.map {
+                    hash(
+                        it
+                            .getValue("text")
+                            .jsonPrimitive.content
+                            .toByteArray(),
+                    )
+                }
+            val guarded = editCall(observed.first())
+            val unbound = guarded.copy(args = JsonObject(guarded.args - "replaceAll"), observedFileVersion = null)
+            assertTrue(EditTool.executor(store).execute(guarded) is ToolExecutorResult.Failed)
+            assertEquals(0, backend.writes)
+            assertEquals(
+                ToolSchemaValidation.Valid,
+                ToolSchemaValidator.validate(EditTool.descriptor().inputSchema, unbound.args),
+            )
+            val edited = EditTool.executor(store).execute(unbound) as ToolExecutorResult.Completed
+            assertEquals(
+                observed.last(),
+                edited.output.jsonObject
+                    .getValue("previousSha256")
+                    .jsonPrimitive.content,
+            )
+            assertEquals("B changed", String(backend.bytes))
+        } finally {
+            releaseFirstRead.countDown()
+            pool.shutdownNow()
+        }
+    }
+
     @Test fun documentWindowAndHashUseOneStreamAndDoNotNeedALocalPath() {
         val backend = Documents("header target footer")
         val result = read(store(backend), true, offset = 7, maxBytes = 3) as ToolExecutorResult.Completed
@@ -77,6 +132,17 @@ class FileReadIdentityTest {
         assertTrue(result is ToolExecutorResult.Failed)
         assertEquals(0, backend.writes)
         assertEquals(original, String(backend.bytes))
+    }
+
+    @Test fun unguardedSingleEditChecksTheDigestOfItsSnapshotAtPublish() {
+        val backend = Documents("original target")
+        backend.afterRead = { if (backend.reads == 2) backend.bytes = "newer target".toByteArray() }
+        val guarded = editCall(hash(backend.bytes))
+        val call = guarded.copy(args = JsonObject(guarded.args - "replaceAll"), observedFileVersion = null)
+        val result = EditTool.executor(store(backend)).execute(call) as ToolExecutorResult.Failed
+        assertTrue(result.detail.contains("hash mismatch"))
+        assertEquals(0, backend.writes)
+        assertEquals("newer target", String(backend.bytes))
     }
 
     @Test fun failedArtifactPublicationDoesNotClaimTheFileWasUnchanged() {
@@ -174,6 +240,7 @@ class FileReadIdentityTest {
         maxBytes: Long = 1024,
         cancel: CancelSignal = NoCancellation,
         deadline: Instant = Instant.now().plusSeconds(30),
+        callId: String = "read-call",
     ) = ReadTool.executor(store).execute(
         call(
             "read",
@@ -183,7 +250,7 @@ class FileReadIdentityTest {
                 put("maxBytes", maxBytes)
                 put("includeSha256", includeHash)
             },
-        ).copy(cancel = cancel, deadline = deadline),
+        ).copy(toolCallId = callId, cancel = cancel, deadline = deadline),
     )
 
     private fun edit(
@@ -198,8 +265,11 @@ class FileReadIdentityTest {
                 put("path", path.toModelReference())
                 put("oldText", "target")
                 put("newText", "changed")
-                put("expectedSha256", hash)
+                put("replaceAll", true)
             },
+        ).copy(
+            observedFileVersion =
+                Sha256(hash),
         )
 
     private fun call(

@@ -260,7 +260,7 @@ class TurnReviewResolutionDeviceTest {
             coordinator.commitModelToolStep(
                 "[{\"id\":\"$WIRE_OK\",\"localId\":\"$LOCAL_OK\",\"name\":\"time_now\"," +
                     "\"arguments\":\"{}\"},{\"id\":\"$WIRE_UNKNOWN\",\"localId\":\"$LOCAL_UNKNOWN\"," +
-                    "\"name\":\"files.write\",\"arguments\":\"{}\"}]",
+                    "\"name\":\"bash\",\"arguments\":\"{}\"}]",
             )
         }
         storage.toolCalls.append(LOCAL_OK, TURN, LOCAL_OK, "time_now", "1", "{}", ToolCallState.COMPLETED.name)
@@ -269,7 +269,7 @@ class TurnReviewResolutionDeviceTest {
             LOCAL_UNKNOWN,
             TURN,
             LOCAL_UNKNOWN,
-            "files.write",
+            "bash",
             "1",
             "{}",
             ToolCallState.NEEDS_REVIEW.name,

@@ -34,7 +34,7 @@ object FilesMoveTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Move a workspace file to another location (same or another scope). An existing " +
+                "Move a file to another location (same or another scope). An existing " +
                     "destination is refused unless overwrite is set; a directory destination is always refused.",
             inputSchema = filesMutateToolsCopyMoveInputSchema(),
             outputSchema = filesMutateToolsCopyMoveOutputSchema(),

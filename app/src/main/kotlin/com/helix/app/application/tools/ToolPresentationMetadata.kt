@@ -1,69 +1,62 @@
 package com.helix.app.application.tools
 
+import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ModelToolSchema
 import com.helix.core.model.ToolCallPresentation
 import com.helix.core.policy.ForbiddenContentGuard
+import com.helix.tools.framework.ToolDescriptor
+import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolSchemaCanonicalizer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** Reserved model-facing metadata that is stripped before any business tool validation. */
+/** Command-only presentation. Business schema fields always retain their original meaning. */
 internal object ToolPresentationMetadata {
-    const val RESERVED_INTENT_KEY = "__helix_intent"
+    private const val DESCRIPTION = "description"
+    private val commands = setOf("bash", "code_linux_job_start")
+
+    fun isShellLauncher(descriptor: ToolDescriptor): Boolean =
+        descriptor.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value in commands &&
+            descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT
+
+    private fun offersDescription(descriptor: ToolDescriptor?): Boolean =
+        descriptor != null && isShellLauncher(descriptor) &&
+            (descriptor.inputSchema["properties"] as? JsonObject)?.containsKey(DESCRIPTION) != true &&
+            (descriptor.inputSchema["required"] as? JsonArray)?.contains(JsonPrimitive(DESCRIPTION)) != true
 
     data class Extracted(
         val businessArgumentsJson: String,
         val presentation: ToolCallPresentation,
     )
 
-    fun augment(schema: ModelToolSchema): ModelToolSchema {
-        val root =
-            Json.parseToJsonElement(schema.inputSchemaJson) as? JsonObject
-                ?: throw IllegalArgumentException("tool schema must be an object")
-        val properties =
-            when (val value = root["properties"]) {
-                null -> JsonObject(emptyMap())
-                is JsonObject -> value
-                else -> throw IllegalArgumentException("tool schema properties must be an object")
-            }
-        require(RESERVED_INTENT_KEY !in properties) {
-            "tool schema occupies reserved presentation key $RESERVED_INTENT_KEY"
-        }
-        val required =
-            root["required"]
-                ?.let { runCatching { it.jsonArray }.getOrNull() }
-                ?.mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }
-                .orEmpty()
-        require(RESERVED_INTENT_KEY !in required) {
-            "tool schema requires reserved presentation key $RESERVED_INTENT_KEY"
-        }
+    fun project(
+        descriptor: ToolDescriptor,
+        schema: ModelToolSchema,
+    ): ModelToolSchema {
+        val root = Json.parseToJsonElement(schema.inputSchemaJson) as JsonObject
+        val projected = if (offersDescription(descriptor)) addDescription(root) else root
+        return schema.copy(inputSchemaJson = ToolSchemaCanonicalizer.canonicalize(projected))
+    }
+
+    private fun addDescription(root: JsonObject): JsonObject {
+        val properties = root["properties"] as? JsonObject ?: JsonObject(emptyMap())
         val intentSchema =
             buildJsonObject {
                 put("type", "string")
                 put("maxLength", ToolCallPresentation.MAX_INTENT_LENGTH)
                 put(
                     "description",
-                    "Brief single-line purpose of this call for the user. Describe what you are trying to do, " +
+                    "Optional one-line purpose if it helps the user understand the action, " +
                         "not a result or success claim.",
                 )
             }
-        val augmented =
-            JsonObject(
-                root +
-                    (
-                        "properties" to
-                            JsonObject(properties + (RESERVED_INTENT_KEY to intentSchema))
-                    ),
-            )
-        // Use the same object-key discipline as schema identity, after all model-only additions.
-        // Never canonicalize historical model arguments or reorder arrays here.
-        return schema.copy(inputSchemaJson = ToolSchemaCanonicalizer.canonicalize(augmented))
+        return JsonObject(root + ("properties" to JsonObject(properties + (DESCRIPTION to intentSchema))))
     }
 
     /**
@@ -71,6 +64,7 @@ internal object ToolPresentationMetadata {
      * JSON remains malformed so the existing validation path can reject it honestly.
      */
     fun extract(
+        descriptor: ToolDescriptor?,
         rawArgumentsJson: String,
         shape: ToolArgumentPreparation.Result = ToolArgumentPreparation.parseObject(rawArgumentsJson),
     ): Extracted {
@@ -81,18 +75,18 @@ internal object ToolPresentationMetadata {
                 Extracted(rawArgumentsJson, ToolCallPresentation.EMPTY)
             }
 
-            RESERVED_INTENT_KEY !in parsed -> {
+            !offersDescription(descriptor) || DESCRIPTION !in parsed -> {
                 Extracted(normalized, ToolCallPresentation.EMPTY)
             }
 
             else -> {
                 val candidate =
-                    parsed[RESERVED_INTENT_KEY]
+                    parsed[DESCRIPTION]
                         ?.let { it as? JsonPrimitive }
                         ?.takeIf { it.isString }
                         ?.jsonPrimitive
                         ?.contentOrNull
-                val business = JsonObject(parsed - RESERVED_INTENT_KEY).toString()
+                val business = JsonObject(parsed - DESCRIPTION).toString()
                 Extracted(business, ToolCallPresentation(sanitize(candidate)))
             }
         }

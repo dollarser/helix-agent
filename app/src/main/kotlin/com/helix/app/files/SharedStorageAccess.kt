@@ -4,11 +4,14 @@ import android.Manifest
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.storage.StorageManager
+import android.os.storage.StorageVolume
 import androidx.core.content.PermissionChecker
 import com.helix.core.workspace.ScopeNotAvailable
+import java.io.File
 import java.nio.file.Path
 
-/** User-operated file manager access only. Never installed in the Agent's scope resolver. */
+/** Live Android volume and grant discovery for user actions and policy-governed Agent tools. */
 class SharedStorageAccess(
     private val context: Context,
 ) {
@@ -26,31 +29,53 @@ class SharedStorageAccess(
         return isGranted() && writeGranted == PermissionChecker.PERMISSION_GRANTED
     }
 
-    @Suppress("DEPRECATION")
-    fun root(): Path {
-        if (!isGranted()) throw ScopeNotAvailable("Shared storage permission is required")
-        return Environment.getExternalStorageDirectory().toPath()
-    }
+    /** Grant and mount are separate: a read-only volume stays browsable after a full grant. */
+    fun isWritable(scopeId: String): Boolean =
+        isWritable() && directories().singleOrNull { it.scopeId == scopeId }?.mountedWritable == true
 
-    /** Platform-reported volumes, never inferred from a document URI. Permission is checked on every call. */
+    fun root(): Path = resolveRoot(SCOPE_ID)
+
+    /** Platform-reported volumes only. The next lookup observes revocation, removal and remount. */
     internal fun directories(): List<SharedStorageDirectory> {
         if (!isGranted()) return emptyList()
-        val primary = SharedStorageDirectory(SCOPE_ID, context.getString(com.helix.app.R.string.files_shared), root())
-        val additional =
-            if (Build.VERSION.SDK_INT >= 30) {
-                val manager = context.getSystemService(android.os.storage.StorageManager::class.java)
-                manager.storageVolumes.mapNotNull { volume ->
-                    val directory = volume.directory?.canonicalFile ?: return@mapNotNull null
-                    if (!directory.isDirectory || directory.toPath() == primary.path.toRealPath()) {
-                        return@mapNotNull null
+        val manager = context.getSystemService(StorageManager::class.java)
+        val externalFiles by lazy { context.getExternalFilesDirs(null).filterNotNull() }
+        val found =
+            manager.storageVolumes.mapNotNull { volume ->
+                val mountedWritable = mountedVolumeWritable(volume.state) ?: return@mapNotNull null
+                val scope = volume.scopeId() ?: return@mapNotNull null
+                val root =
+                    when {
+                        Build.VERSION.SDK_INT >= 30 -> {
+                            volume.directory
+                        }
+
+                        volume.isPrimary -> {
+                            Environment.getExternalStorageDirectory()
+                        }
+
+                        else -> {
+                            externalFiles.firstNotNullOfOrNull { directory ->
+                                legacyVolumeRoot(directory) { manager.getStorageVolume(it) == volume }
+                            }
+                        }
+                    }?.takeIf { it.isDirectory && manager.getStorageVolume(it) == volume } ?: return@mapNotNull null
+                val name =
+                    if (volume.isPrimary) {
+                        context.getString(com.helix.app.R.string.files_shared)
+                    } else {
+                        volume.getDescription(context)
                     }
-                    val volumeId = volume.uuid ?: volume.mediaStoreVolumeName ?: return@mapNotNull null
-                    SharedStorageDirectory(volumeScope(volumeId), volume.getDescription(context), directory.toPath())
-                }
-            } else {
-                emptyList()
+                SharedStorageDirectory(scope, name, root.toPath(), mountedWritable)
             }
-        return (listOf(primary) + additional).distinctBy { it.path }
+        // Duplicate identities cannot be bound safely, even if both volumes are mounted.
+        return found.groupBy { it.scopeId }.values.mapNotNull { it.singleOrNull() }
+    }
+
+    private fun StorageVolume.scopeId(): String? {
+        if (isPrimary) return SCOPE_ID
+        val volumeId = uuid ?: if (Build.VERSION.SDK_INT >= 30) mediaStoreVolumeName else null
+        return volumeId?.let(::volumeScope)
     }
 
     fun resolveRoot(scopeId: String): Path =
@@ -78,4 +103,27 @@ internal data class SharedStorageDirectory(
     val scopeId: String,
     val displayName: String,
     val path: Path,
+    val mountedWritable: Boolean,
 )
+
+internal fun mountedVolumeWritable(state: String): Boolean? =
+    when (state) {
+        Environment.MEDIA_MOUNTED -> true
+        Environment.MEDIA_MOUNTED_READ_ONLY -> false
+        else -> null
+    }
+
+/** API 29 has no StorageVolume.directory. Ask Android which ancestors belong to this volume;
+ * do not assume a mount prefix, package path suffix, UUID-as-path or a DocumentsProvider layout.
+ */
+internal fun legacyVolumeRoot(
+    directory: File,
+    belongsToVolume: (File) -> Boolean,
+): File? {
+    val root =
+        generateSequence(directory.takeIf { it.isAbsolute }) { it.parentFile }
+            .takeWhile(belongsToVolume)
+            .lastOrNull()
+    // An unbounded ownership claim must never publish the filesystem root.
+    return root?.takeIf { it.parentFile != null }
+}

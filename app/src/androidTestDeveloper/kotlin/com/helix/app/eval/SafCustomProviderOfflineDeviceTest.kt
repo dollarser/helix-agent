@@ -111,7 +111,6 @@ class SafCustomProviderOfflineDeviceTest {
                                 "glob",
                                 "grep",
                                 "read",
-                                "files_list",
                                 "files_stat",
                             )
                         val availability =

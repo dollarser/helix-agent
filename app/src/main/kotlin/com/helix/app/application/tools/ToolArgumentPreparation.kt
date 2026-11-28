@@ -20,10 +20,14 @@ internal object ToolArgumentPreparation {
     ) : Result {
         INVALID_JSON_OBJECT("Tool arguments must be a valid JSON object."),
         JSON_LIMIT("Tool arguments exceed the nesting or node limits. Reduce their structure or split the request."),
+        UNAVAILABLE_SEARCH_ENGINE(
+            "The saved browser search engine is unavailable. Select an engine in browser settings.",
+        ),
         INVALID_FILE_PATH(
             "Tool path arguments are invalid. Use paths relative to the current working directory or " +
-                "scope:<id>:<relativePath>; do not use absolute paths or ../ escapes. " +
-                "Check scoped reference syntax and path lengths.",
+                "scope:<id>:<relativePath>. Native file tools also accept pasted Android absolute paths. " +
+                "For a shared-storage path, check Android storage permission and " +
+                "volume availability. For SAF, use the selected document reference.",
         ),
     }
 

@@ -1,9 +1,21 @@
 package com.helix.feature.browser.engine
 
+import com.helix.feature.browser.storage.parseSearchPreference
+import com.helix.tools.browser.SearchEngines
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SearchEnginesTest {
+    @Test
+    fun onlyUnconfiguredSearchPreferenceDefaultsToGoogle() {
+        assertEquals(SearchEngines.GOOGLE, parseSearchPreference(null))
+        assertEquals(SearchEngines.GOOGLE, parseSearchPreference("{}"))
+        assertEquals(SearchEngines.BAIDU, parseSearchPreference("""{"searchEngineId":"baidu"}"""))
+        for (json in listOf("null", "[]", """{"searchEngineId":null}""", """{"searchEngineId":"unknown"}""")) {
+            assertEquals(null, parseSearchPreference(json))
+        }
+    }
+
     @Test
     fun resolveInput_emptyOrBlank() {
         assertEquals("", SearchEngines.resolveInput(""))

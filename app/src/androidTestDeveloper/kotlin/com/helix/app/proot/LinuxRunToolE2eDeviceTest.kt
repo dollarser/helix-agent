@@ -13,8 +13,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
 import com.helix.runtime.proot.client.ProotJobClient
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
 import com.helix.tools.framework.ExecutableToolCall
@@ -27,24 +25,24 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * HXA-085 device acceptance: the `code_linux_run` tool end-to-end from the MAIN app
+ * HXA-085 device acceptance: the `bash` tool end-to-end from the MAIN app
  * process — descriptor gate (policy/registration), the production executor running a
  * REAL job through the separately signed PRoot Runtime (cold bind, re-handshake per
- * execution, NO replay), the hash-verified output archive, the WORKSPACE IMPORT of the
- * result file (the Runtime never writes the Workspace; the main app imports it), the
+ * execution, NO replay), the hash-verified output archive, in-place changes to the original
+ * workspace and registration of the declared file, the
  * environment screen at the boundary, and the STANDARD-profile policy denial.
  *
  * Warm-up requirement is the same as the HXA-084 E2E: the companion must be installed
@@ -96,7 +94,7 @@ class LinuxRunToolE2eDeviceTest {
     @Test
     fun theDescriptorIsL2CodeExecutionOnLocalProot() {
         val d = LinuxRunTool.descriptor()
-        assertEquals("code_linux_run", d.name.value)
+        assertEquals("bash", d.name.value)
         assertEquals(com.helix.core.model.ToolOperationClass.CODE_EXECUTION, d.operationClass)
         assertEquals(com.helix.core.model.ToolOperationClass.CODE_EXECUTION, d.operationClass)
         assertEquals(ExecutionTargetType.LOCAL_PROOT, d.executionTarget)
@@ -135,9 +133,9 @@ class LinuxRunToolE2eDeviceTest {
     // ------------------------------------------------------------------ the real job through the tool
 
     @Test
-    fun anApprovedLinuxCallRunsTheJobAndImportsTheVerifiedResult() {
+    fun anApprovedLinuxCallEditsTheOriginalAndRegistersTheVerifiedResult() {
         runOnWorker(timeoutMs = 180_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             // Real importer output is an attachment reference, not a fabricated terminal path.
             val bytes = "SEED-FROM-MAIN-APP\n".toByteArray()
             val imported =
@@ -146,7 +144,7 @@ class LinuxRunToolE2eDeviceTest {
                         com.helix.feature.files.SafImportPipeline(
                             scopeRoots =
                                 com.helix.core.workspace
-                                    .ScopeRootResolver { context.filesDir.toPath() },
+                                    .ScopeRootResolver { workspace.toPath() },
                             opener =
                                 com.helix.feature.files
                                     .SafSourceOpener { bytes.inputStream() },
@@ -168,36 +166,32 @@ class LinuxRunToolE2eDeviceTest {
                     )
             assertEquals(com.helix.feature.files.ImportStatus.COMPLETED, imported.status)
             val inputRef = FileScopePath.fromModelReference(requireNotNull(imported.modelRef))
-            scratch += context.filesDir.resolve(inputRef.relativePath).parentFile!!
-            check(File(context.filesDir, "output").let { it.isDirectory || it.mkdirs() })
-            val outputRef = FileScopePath("app", "output/e2e-linux-result.txt")
+            val source = workspace.resolve(inputRef.relativePath)
+            val sourceDirectory = requireNotNull(source.parentFile)
+            val scopeRoot = File(context.filesDir, "workspaces/app").canonicalFile
+            val scope = "scope:app:${sourceDirectory.relativeTo(scopeRoot).path}"
+            val output = File(sourceDirectory, "result.txt")
             // 2) The EXACT arguments the approval would bind.
             val args =
                 buildJsonObject {
-                    put("workspaceMode", "snapshot")
                     put(
-                        "argv",
-                        buildJsonArray {
-                            add(JsonPrimitive("/bin/sh"))
-                            add(JsonPrimitive("-c"))
-                            add(
-                                JsonPrimitive(
-                                    "cat /workspace/e2e-linux-seed.txt > result.txt" +
-                                        " && python3 -c \"from pathlib import Path; " +
-                                        "p=Path('/workspace/e2e-linux-seed.txt'); " +
-                                        "assert p.read_bytes()==b'SEED-FROM-MAIN-APP\\n'; " +
-                                        "p.write_text('MODIFIED_SNAPSHOT'); " +
-                                        "print('PYTHON_READ_OK', file=__import__('sys').stderr)\"" +
-                                        " && echo TOOL_OUT && echo TOOL_ERR >&2",
-                                ),
-                            )
-                        },
+                        "script",
+                        JsonPrimitive(
+                            "cat /workspace/${source.name} > result.txt" +
+                                " && python3 -c \"from pathlib import Path; " +
+                                "p=Path('/workspace/${source.name}'); " +
+                                "assert p.read_bytes()==b'SEED-FROM-MAIN-APP\\n'; " +
+                                "p.write_text('MODIFIED_IN_PLACE'); " +
+                                "print('PYTHON_READ_OK', file=__import__('sys').stderr)\"" +
+                                " && echo TOOL_OUT && echo TOOL_ERR >&2",
+                        ),
                     )
                     put(
                         "files",
-                        buildJsonArray { add(JsonPrimitive(inputRef.toModelReference())) },
+                        buildJsonArray { add(JsonPrimitive("$scope/${source.name}")) },
                     )
-                    put("output", JsonPrimitive(outputRef.toModelReference()))
+                    put("workspace", scope)
+                    put("artifacts", buildJsonArray { add(JsonPrimitive("result.txt")) })
                     put("timeoutSeconds", JsonPrimitive(60))
                 }
             val call =
@@ -219,14 +213,15 @@ class LinuxRunToolE2eDeviceTest {
                 NormalProotResultFixture(context).use { persistence ->
                     val runner =
                         productionExecutor(
-                            store,
+                            sourceDirectory,
+                            registered = persistence::produced,
                             beforeSubmit = persistence::bind,
                             persistVerifiedResult = persistence::persist,
                         )
                     LinuxRunTool.executor(runner).execute(call).also { persistence.verify() }
                 }
 
-            // 3) SUCCEEDED with the captured streams + the imported result.
+            // 3) SUCCEEDED with the captured streams + the registered result.
             val completed =
                 result as? ToolExecutorResult.Completed
                     ?: error("the job must settle SUCCEEDED, got: $result")
@@ -235,16 +230,13 @@ class LinuxRunToolE2eDeviceTest {
             assertEquals("0", out["exitCode"]!!.jsonPrimitive.content)
             assertTrue(out["stdout"]!!.jsonPrimitive.content.contains("TOOL_OUT"))
             assertTrue(out["stderr"]!!.jsonPrimitive.content.contains("PYTHON_READ_OK"))
-            assertEquals("SEED-FROM-MAIN-APP\n", String(store.readAll(inputRef), Charsets.UTF_8))
+            assertEquals("MODIFIED_IN_PLACE", source.readText())
             assertTrue(out["stderr"]!!.jsonPrimitive.content.contains("TOOL_ERR"))
-            assertEquals("true", out["outputImported"]!!.jsonPrimitive.content)
-            // 4) The import landed in the WORKSPACE (main app side), hash-matched.
-            val resultBytes = store.readAll(outputRef)
+            val resultBytes = output.readBytes()
             assertEquals("SEED-FROM-MAIN-APP\n", String(resultBytes, Charsets.UTF_8))
-            assertEquals(
-                sha256(resultBytes),
-                out["outputSha256"]!!.jsonPrimitive.content,
-            )
+            val artifact = (out.getValue("artifacts") as kotlinx.serialization.json.JsonArray).single().jsonObject
+            assertEquals("$scope/result.txt", artifact.getValue("path").jsonPrimitive.content)
+            assertEquals(sha256(resultBytes), artifact.getValue("sha256").jsonPrimitive.content)
             // 5) The audit detail carries the job ids (reconcilable by job id, never replayed).
             val audit = completed.auditDetail!!.jsonObject
             assertTrue(audit["jobId"]!!.jsonPrimitive.content.startsWith("job_"))
@@ -255,12 +247,11 @@ class LinuxRunToolE2eDeviceTest {
     @Test
     fun theEnvironmentScreenRefusesSecretValuesAtTheToolBoundary() {
         runOnWorker(timeoutMs = 60_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             // A value the SecretStore knows: the screen refuses it even under a harmless name.
             val args =
                 buildJsonObject {
-                    put("workspaceMode", "snapshot")
-                    put("argv", buildJsonArray { add(JsonPrimitive("true")) })
+                    put("script", JsonPrimitive("true"))
                     put(
                         "environment",
                         buildJsonObject { put("HARMLESS_NAME", JsonPrimitive("e2e-known-secret-value-12345")) },
@@ -281,7 +272,7 @@ class LinuxRunToolE2eDeviceTest {
                 )
             val executor =
                 LinuxRunTool.executor(
-                    productionExecutor(store, knownSecretValues = setOf("e2e-known-secret-value-12345")),
+                    productionExecutor(workspace, knownSecretValues = setOf("e2e-known-secret-value-12345")),
                 )
             val failed = executor.execute(call) as ToolExecutorResult.Failed
             assertTrue(
@@ -295,18 +286,10 @@ class LinuxRunToolE2eDeviceTest {
     @Test
     fun aFailedCommandSettlesWithTheStableExitCodeFailure() {
         runOnWorker(timeoutMs = 120_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             val args =
                 buildJsonObject {
-                    put("workspaceMode", "snapshot")
-                    put(
-                        "argv",
-                        buildJsonArray {
-                            add(JsonPrimitive("/bin/sh"))
-                            add(JsonPrimitive("-c"))
-                            add(JsonPrimitive("echo executed > /workspace/before-failure.txt; exit 3"))
-                        },
-                    )
+                    put("script", JsonPrimitive("echo executed > /workspace/before-failure.txt; exit 3"))
                     put("timeoutSeconds", JsonPrimitive(60))
                 }
             val call =
@@ -322,12 +305,13 @@ class LinuxRunToolE2eDeviceTest {
                             override fun isCancelled(): Boolean = false
                         },
                 )
-            val executor = LinuxRunTool.executor(productionExecutor(store))
+            val executor = LinuxRunTool.executor(productionExecutor(workspace))
             val failed = executor.execute(call) as ToolExecutorResult.Failed
             assertTrue(
                 "a non-zero exit must settle as a stable JOB_FAILED failure: $failed",
                 failed.detail.contains("FAILED"),
             )
+            assertEquals("executed\n", File(workspace, "before-failure.txt").readText())
             assertTrue("An accepted, executed Job cannot claim zero effects", !failed.sideEffectFree)
             assertTrue("A known failed terminal is not an unknown remote outcome", !failed.requiresReview)
             Unit
@@ -337,18 +321,10 @@ class LinuxRunToolE2eDeviceTest {
     @Test
     fun aBindingPersistenceFailurePreventsSubmission() {
         runOnWorker(timeoutMs = 120_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             val args =
                 buildJsonObject {
-                    put("workspaceMode", "snapshot")
-                    put(
-                        "argv",
-                        buildJsonArray {
-                            add(JsonPrimitive("/bin/sh"))
-                            add(JsonPrimitive("-c"))
-                            add(JsonPrimitive("echo executed > /workspace/before-failure.txt; exit 3"))
-                        },
-                    )
+                    put("script", JsonPrimitive("echo executed > /workspace/before-failure.txt; exit 3"))
                     put("timeoutSeconds", JsonPrimitive(60))
                 }
             val call =
@@ -367,13 +343,14 @@ class LinuxRunToolE2eDeviceTest {
             var preparedJob: String? = null
             val executor =
                 LinuxRunTool.executor(
-                    productionExecutor(store, beforeSubmit = { _, spec ->
+                    productionExecutor(workspace, beforeSubmit = { _, spec ->
                         preparedJob = spec.jobId
                         error("fixture binding persistence failure")
                     }),
                 )
             val failure = runCatching { executor.execute(call) }.exceptionOrNull()
             assertEquals("fixture binding persistence failure", failure?.message)
+            assertFalse(File(workspace, "before-failure.txt").exists())
             assertTrue(jobClient.query(requireNotNull(preparedJob)) is ProotJobClient.JobStateOutcome.Unknown)
             Unit
         }
@@ -390,7 +367,7 @@ class LinuxRunToolE2eDeviceTest {
                     val observer = ProotJobClient(ProotRuntimeSupervisor(context))
                     val executor =
                         productionExecutor(
-                            e2eWorkspaceStore(),
+                            newWorkspace(),
                             beforeSubmit = { parsed, spec ->
                                 persistence.bind(parsed, spec)
                                 jobId = spec.jobId
@@ -407,15 +384,7 @@ class LinuxRunToolE2eDeviceTest {
                             toolVersion = "1",
                             args =
                                 buildJsonObject {
-                                    put("workspaceMode", "snapshot")
-                                    put(
-                                        "argv",
-                                        buildJsonArray {
-                                            add(JsonPrimitive("/bin/sh"))
-                                            add(JsonPrimitive("-c"))
-                                            add(JsonPrimitive("echo TOOL_OUT"))
-                                        },
-                                    )
+                                    put("script", JsonPrimitive("echo TOOL_OUT"))
                                     put("timeoutSeconds", JsonPrimitive(60))
                                 },
                             executionTarget = ExecutionTargetType.LOCAL_PROOT,
@@ -457,7 +426,11 @@ class LinuxRunToolE2eDeviceTest {
      * real SecretStore — the scenarios pass the value set explicitly).
      */
     private fun productionExecutor(
-        store: WorkspaceArtifactStore,
+        workspace: File,
+        registered: (LinuxRunTool.ParsedLinuxCall) -> kotlinx.serialization.json.JsonObject = { call ->
+            check(call.artifactPaths.isEmpty())
+            ProotLiveArtifacts.summary(requireNotNull(call.workspaceReference), emptyList())
+        },
         knownSecretValues: Set<String> = emptySet(),
         beforeSubmit: (LinuxRunTool.ParsedLinuxCall, com.helix.runtime.proot.ipc.ProotJobSpec) -> Unit = { _, _ -> },
         persistVerifiedResult: (
@@ -472,7 +445,7 @@ class LinuxRunToolE2eDeviceTest {
             LinuxJobExecution(
                 client = jobClient,
                 gate = { supervisorGate() },
-                store = store,
+                registeredArtifacts = registered,
                 scratchRoot = scratchRoot,
                 jobIdProvider = {
                     "job_" +
@@ -494,8 +467,7 @@ class LinuxRunToolE2eDeviceTest {
                 persistVerifiedResult = persistVerifiedResult,
                 beforeSubmit = beforeSubmit,
             )
-        // This suite exercises explicit snapshot import, not the default in-place backend.
-        return executor
+        return boundTestExecutor(workspace, executor)
     }
 
     /** The gate the module uses: local state + the persisted anchor (no bind). */
@@ -524,23 +496,12 @@ class LinuxRunToolE2eDeviceTest {
         }
     }
 
-    /**
-     * The E2E workspace store, wired like the app container for the `app` scope: the root is
-     * the target app's real workspace root (filesDir). The E2E uses app-scope references so
-     * the import lands where the production store reads.
-     */
-    private fun e2eWorkspaceStore(): WorkspaceArtifactStore {
-        val root = context.filesDir
-        val rootPath =
-            java.nio.file.Paths
-                .get(root.absolutePath)
-        Files.createDirectories(rootPath)
-        val resolver = { sid: String ->
-            require(sid == "app") { "scope $sid unavailable in the E2E" }
-            rootPath
+    /** A fresh app-private workspace inside the Runtime's authorized path range. */
+    private fun newWorkspace(): File =
+        File(context.filesDir, "workspaces/app/test-${java.util.UUID.randomUUID()}").canonicalFile.also {
+            check(it.mkdirs())
+            scratch += it
         }
-        return WorkspaceArtifactStore(resolver)
-    }
 
     // ------------------------------------------------------------------ infra
 
@@ -578,4 +539,14 @@ class LinuxRunToolE2eDeviceTest {
         val appInfo = companionAppInfo(ctx) ?: return false
         return appInfo.flags and ApplicationInfo.FLAG_STOPPED != 0
     }
+}
+
+/** Direct executor fixtures bypass request normalization, but bind and witness a real owned directory. */
+internal fun boundTestExecutor(
+    workspace: File,
+    executor: LinuxRunTool.LinuxExecutor,
+) = LinuxRunTool.LinuxExecutor { call, cancelled ->
+    val bound = call.workspaceReference ?: "scope:app:${workspace.name}"
+    val resolver = LinuxLiveWorkspace({ workspace }) { listOf(workspace.canonicalFile) }
+    executor.execute(resolver.prepare(call.copy(workspaceReference = bound)), cancelled)
 }

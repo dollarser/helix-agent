@@ -36,7 +36,7 @@ object FilesDeleteTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Delete a workspace file. The file is never erased: it is moved to the scope's " +
+                "Delete a file. The file is never erased: it is moved to the scope's " +
                     "trash, where a separate restore (or a separate purge) can act on it.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
@@ -60,7 +60,7 @@ object FilesDeleteTool {
                         "path",
                         filesMutateToolsStrSchema(
                             512,
-                            "Model reference of the file to delete: scope:<scopeId>:<relativePath>",
+                            "Path to delete. $FILE_PATH_HELP",
                         ),
                     )
                 },

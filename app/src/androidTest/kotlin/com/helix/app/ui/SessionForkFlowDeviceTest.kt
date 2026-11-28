@@ -1,5 +1,7 @@
 package com.helix.app.ui
 
+import android.database.sqlite.SQLiteDatabase
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,6 +17,7 @@ import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.feature.conversation.R
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -64,9 +67,9 @@ class SessionForkFlowDeviceTest {
                     compose.onNodeWithTag("session-fork-confirm").performClick()
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId != source && chat.screen.value.isFork }
                     val branch = requireNotNull(chat.screen.value.openSessionId)
-                    compose.onNodeWithTag("chat-composer-options").performClick()
+                    compose.onNodeWithTag("chat-conversation-details").performClick()
                     compose.onNodeWithTag("session-fork-notice").assertExists()
-                    compose.onNodeWithTag("chat-composer-options-close").performClick()
+                    compose.onNodeWithTag("chat-conversation-details-close").performClick()
                     assertTrue(storage.turns.listBySession(branch).isEmpty())
                     // Keep source/history assertions independent of a persisted one-token AVD default.
                     chat.setTurnBudgets(com.helix.core.agent.TurnBudgetBounds.DEFAULT)
@@ -92,6 +95,113 @@ class SessionForkFlowDeviceTest {
                 }
             }
         }
+
+    @Test fun overlappingConfirmationsCreateBothBranchesAndOnlyNavigateFromTheCurrentSource() {
+        compose.resetDeterministicUiState()
+        val container = compose.container()
+        val chat = container.chatService
+        val storage = container.storage
+        val marker = UUID.randomUUID().toString()
+
+        fun source(label: String): Pair<String, String> {
+            val session = UUID.randomUUID().toString()
+            val message = UUID.randomUUID().toString()
+            storage.sessions.create(session, "$marker $label", null, null, 1)
+            storage.messages.append(message, session, null, "ASSISTANT", "TEXT", label)
+            return session to message
+        }
+        val (firstSession, firstMessage) = source("first")
+        val (secondSession, secondMessage) = source("second")
+        try {
+            // Both confirmations reach the production service before either fork transaction can commit.
+            storage.withTransaction {
+                chat.openSession(firstSession)
+                chat.forkFromMessage(firstMessage)
+                chat.openSession(secondSession)
+                chat.forkFromMessage(secondMessage)
+            }
+
+            fun branches() =
+                storage.sessions.list().filter {
+                    it.title.startsWith(marker) && it.id != firstSession && it.id != secondSession
+                }
+            compose.waitUntil(10_000) { branches().size == 2 && chat.screen.value.isFork }
+            val copies =
+                branches().associate { branch ->
+                    val answer = storage.messages.listBySession(branch.id).single { it.kind == "TEXT" }
+                    storage.messages.readContent(answer) to branch.id
+                }
+            assertEquals(setOf("first", "second"), copies.keys)
+            assertEquals(copies.getValue("second"), chat.screen.value.openSessionId)
+        } finally {
+            chat.closeSession()
+            val fixtures = storage.sessions.list().filter { it.title.startsWith(marker) }
+            fixtures.forEach { storage.deleteSessionPermanently(it.id) }
+        }
+    }
+
+    @Test fun rejectedHistoryAndFailedWriteOfferDifferentRecoveryFromTheSource() {
+        compose.resetDeterministicUiState()
+        val storage = compose.container().storage
+        val chat = compose.container().chatService
+        val source = UUID.randomUUID().toString()
+        val good = UUID.randomUUID().toString()
+        val bad = UUID.randomUUID().toString()
+        storage.sessions.create(source, source, null, null, 1)
+        storage.messages.append(good, source, null, "ASSISTANT", "TEXT", "Complete answer")
+        storage.messages.append(bad, source, null, "ASSISTANT", "TOOL_CALLS", "[]")
+
+        fun assertFailure(
+            messageId: String,
+            label: Int,
+        ) {
+            chat.forkFromMessage(messageId)
+            val expected = compose.activity.getString(label)
+            compose.waitUntil(10_000) { chat.screen.value.blockedReason == expected }
+            compose.onNodeWithTag("chat-blocked-reason").assertTextContains(expected)
+            assertEquals(source, chat.screen.value.openSessionId)
+            assertEquals(
+                listOf(source),
+                storage.sessions
+                    .list()
+                    .filter { it.title.startsWith(source) }
+                    .map { it.id },
+            )
+        }
+        try {
+            chat.openSession(source)
+            compose.waitUntil(10_000) { chat.screen.value.openSessionId == source }
+            assertFailure(bad, R.string.session_fork_incomplete)
+            SQLiteDatabase
+                .openDatabase(
+                    compose.activity.getDatabasePath("helix.db").path,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                ).use { db ->
+                    db.execSQL(
+                        "CREATE TRIGGER fork_fixture_failure BEFORE INSERT ON sessions " +
+                            "WHEN NEW.title LIKE '$source%' BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END",
+                    )
+                    try {
+                        assertFailure(good, R.string.session_fork_failed)
+                    } finally {
+                        db.execSQL("DROP TRIGGER fork_fixture_failure")
+                    }
+                }
+            chat.forkFromMessage(good)
+            compose.waitUntil(10_000) { chat.screen.value.isFork && chat.screen.value.openSessionId != source }
+            assertEquals(listOf(good, bad), storage.messages.listBySession(source).map { it.id })
+        } finally {
+            chat.closeSession()
+            storage.sessions
+                .list()
+                .filter {
+                    it.title.startsWith(
+                        source,
+                    )
+                }.forEach { storage.deleteSessionPermanently(it.id) }
+        }
+    }
 
     private fun assertRequest(request: String) {
         assertTrue(request.contains("KEEP-ORANGE-42"))

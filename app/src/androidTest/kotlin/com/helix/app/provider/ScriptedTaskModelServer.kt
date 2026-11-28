@@ -83,6 +83,10 @@ internal class ScriptedTaskModelServer(
     var finalResponseRequested = CountDownLatch(1)
         private set
 
+    @Volatile
+    var finalToolContent: String? = null
+        private set
+
     fun releaseFinalResponse() {
         finalResponseGate?.countDown()
     }
@@ -109,6 +113,7 @@ internal class ScriptedTaskModelServer(
         releaseFinalResponse()
         finalResponseRequested = CountDownLatch(1)
         finalResponseGate = if (holdFinalResponse) CountDownLatch(1) else null
+        finalToolContent = null
         armedSteps = steps
         armedFinalText = finalText
         armed = true
@@ -241,6 +246,11 @@ internal class ScriptedTaskModelServer(
                 toolCallStream("call_ev04_" + callCounter.incrementAndGet(), wireName, step.args())
             }
         } else {
+            finalToolContent =
+                (0 until (messages?.length() ?: 0))
+                    .map { messages!!.getJSONObject(it) }
+                    .lastOrNull { it.optString("role") == "tool" }
+                    ?.getString("content")
             finalResponseRequested.countDown()
             val gate = finalResponseGate
             if (gate != null && !gate.await(30, TimeUnit.SECONDS)) {

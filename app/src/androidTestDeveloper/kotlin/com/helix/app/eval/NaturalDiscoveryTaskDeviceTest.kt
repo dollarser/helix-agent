@@ -63,7 +63,7 @@ class NaturalDiscoveryTaskDeviceTest {
                         .all()
                         .distinctBy { it.origin.canonicalOf() to it.name }
                 val allowed =
-                    setOf("tools_search", "tools_read_result", "files_archive", "files_list", "files_stat", "read")
+                    setOf("tools_search", "tools_read_result", "files_archive", "files_stat", "read")
                 val disabled = tools.filter { it.name.value !in allowed }
                 var turn: String? = null
                 try {

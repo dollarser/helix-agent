@@ -175,7 +175,7 @@ class RoomTurnLifecycleStoreDeviceTest {
                     goalId,
                     0,
                     "turn",
-                    """{"objective":"must remain unapplied"}""",
+                    """{"goal_id":"$goalId","revision":0,"action":"edit","objective":"must remain unapplied"}""",
                 ),
             )
             storage.turns.requestPause("turn", 1900)

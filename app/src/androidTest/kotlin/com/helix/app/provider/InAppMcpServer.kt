@@ -28,8 +28,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  * and the fixture never logs the request body beyond the JSON-RPC `method`.
  */
 internal class InAppMcpServer(
+    concurrentRequests: Boolean = false,
     private val onMethod: (String) -> Unit = {},
 ) : AutoCloseable {
+    private val workers =
+        if (concurrentRequests) {
+            java.util.concurrent.Executors
+                .newFixedThreadPool(2)
+        } else {
+            null
+        }
+
     private val serverSocket: ServerSocket =
         ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
 
@@ -52,6 +61,7 @@ internal class InAppMcpServer(
     @Suppress("SwallowedException") // a close-on-close is the intended no-op
     override fun close() {
         running.set(false)
+        workers?.shutdownNow()
         try {
             serverSocket.close()
         } catch (e: IOException) {
@@ -68,17 +78,15 @@ internal class InAppMcpServer(
                 } catch (e: IOException) {
                     break // server socket closed (fixture stop)
                 }
-            try {
-                handle(socket)
-            } catch (e: Exception) {
-                // A per-connection failure drops that exchange only; the handshake/turn maps it.
-            } finally {
-                try {
-                    socket.close()
-                } catch (e: IOException) {
-                    // already closed
+            val exchange =
+                Runnable {
+                    try {
+                        socket.use(::handle)
+                    } catch (e: Exception) {
+                        // A per-connection failure drops that exchange only; the handshake/turn maps it.
+                    }
                 }
-            }
+            if (workers == null) exchange.run() else workers.execute(exchange)
         }
     }
 

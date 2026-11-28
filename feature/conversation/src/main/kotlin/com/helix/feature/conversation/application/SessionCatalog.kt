@@ -2,6 +2,11 @@ package com.helix.feature.conversation.application
 
 import com.helix.core.agent.RunControlConfig
 
+/** The selected history cannot form a complete branch. Storage failures propagate independently. */
+class ForkPrefixException(
+    cause: Throwable? = null,
+) : IllegalArgumentException("Incomplete fork prefix", cause)
+
 /** The current selectable session facts, excluding repository indexes and durable record metadata. */
 data class ConversationSessionSelection(
     val id: String,

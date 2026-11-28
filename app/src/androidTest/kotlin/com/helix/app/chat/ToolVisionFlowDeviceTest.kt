@@ -12,6 +12,8 @@ import com.helix.app.ToolArtifactRegistrationSink
 import com.helix.app.agent.ChatHistoryBuilder
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.infrastructure.agent.RoomTurnRoundStore
+import com.helix.app.internal.InMemoryLineStore
+import com.helix.app.internal.LineStore
 import com.helix.app.provider.ArtifactVisionImageSource
 import com.helix.app.vision.BoundImageAccess
 import com.helix.app.vision.ToolImagePreparer
@@ -19,6 +21,7 @@ import com.helix.app.vision.ToolVisionConsent
 import com.helix.core.agent.SettledCall
 import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.ArtifactRef
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.model.BoundToolResult
 import com.helix.core.model.Clock
 import com.helix.core.model.ExecutionTargetType
@@ -37,6 +40,7 @@ import com.helix.core.model.SecretAlias
 import com.helix.core.model.Sha256
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolDispatchOutcome
+import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.ProviderConfigSpec
 import com.helix.core.workspace.ScopeRootResolver
@@ -251,40 +255,60 @@ class ToolVisionFlowDeviceTest {
             }
         }
 
-    @Test fun mobileGrantIsRecheckedAtTheFinalPixelReadForNetworkAndLocal() =
+    @Test fun originalScreenCaptureAllowsActiveTurnReadsAndRejectsMismatchedOrCancellingReads() =
         runBlocking {
             for (local in listOf(false, true)) {
-                Fixture(onDevice = local).use { fixture ->
-                    val result = fixture.prepare() as ToolExecutorResult.Completed
-                    fixture.coordinator.settleBatchCall("call", false)
-                    kotlinx.coroutines.runBlocking {
-                        fixture.coordinator.openNextModelCall(
-                            listOf(fixture.draft(result)),
-                            "next",
+                Fixture(onDevice = local, toolName = "ui_screenshot").use { fixture ->
+                    val capture = fixture.publishScreen()
+                    val result =
+                        ToolExecutorResult.Completed(
+                            JsonObject(emptyMap()),
+                            visualArtifact = requireNotNull(capture.visual),
                         )
-                    }
-                    // Trusted captured-image fixture: no real Accessibility capture or network call.
-                    fixture.consent.mobileScreens.register(
-                        fixture.call.copy(toolName = "ui_screenshot"),
-                        requireNotNull(result.visualArtifact),
-                        fixture.phoneScope!!.toScopeRef(),
-                    )
-                    val row =
-                        fixture.storage.messages
-                            .listBySession("s")
-                            .single { it.role == "TOOL" }
-                    val source = fixture.image(row.id)
-                    val candidate = source.copy(binding = source.binding!!.copy(turnId = "turn", modelId = "vision"))
-                    val receipt = fixture.consent.requestMobileScreen(candidate, fixture.config)
-                    assertTrue(receipt != null)
-                    val bound = candidate.copy(binding = candidate.binding!!.copy(consentId = receipt))
-                    assertPixelContent(fixture.source.load(bound, fixture.config).base64)
+                    fixture.coordinator.settleBatchCall("call", false)
+                    fixture.coordinator.openNextModelCall(listOf(fixture.draft(result)), "next")
+                    fixture.phoneScope = null
+                    fixture.allowCaptureLookups = false
+                    val rows = fixture.history()
+                    val rowId = requireNotNull(rows.single { it.role == "TOOL" }.messageId)
+                    val relation =
+                        fixture.storage.messageAttachments
+                            .listByMessage(rowId)
+                            .single()
+                    assertEquals(AttachmentPurpose.SCREEN_CAPTURE, relation.purpose)
+                    val projected =
+                        kotlinx.coroutines.withTimeout(2000) {
+                            fixture.feedback.restore(
+                                ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
+                                ChatHistoryBuilder.toModelMessages(rows),
+                                rows,
+                            ) { id -> listOf(fixture.image(id)) }
+                        }
+                    val image = projected.last().images.single()
+                    val binding = requireNotNull(image.binding)
+                    assertEquals(null, binding.consentId)
+                    assertEquals(ToolVisionConsent.identity(image, fixture.config), binding.destinationIdentity)
                     assertTrue(
                         fixture.consent.pending.value
                             .isEmpty(),
                     )
-                    fixture.phoneScope = null
-                    assertThrows(IllegalArgumentException::class.java) { fixture.source.load(bound, fixture.config) }
+                    assertPixelContent(fixture.source.load(image, fixture.config).base64)
+                    val other = fixture.config.copy(id = "other-provider")
+                    assertThrows(IllegalArgumentException::class.java) { fixture.source.load(image, other) }
+                    val mismatches =
+                        listOf(
+                            binding.copy(turnId = "other"),
+                            binding.copy(sessionId = "other"),
+                            binding.copy(sha256 = "b".repeat(64)),
+                        )
+                    for (mismatch in mismatches) {
+                        assertThrows(IllegalArgumentException::class.java) {
+                            fixture.source.load(image.copy(binding = mismatch), fixture.config)
+                        }
+                    }
+                    val turn = fixture.storage.turns.resolve("turn")
+                    fixture.storage.turns.updateState(turn, TurnState.CANCELLING, turn.stepCount, null, null)
+                    assertThrows(IllegalArgumentException::class.java) { fixture.source.load(image, fixture.config) }
                 }
             }
         }
@@ -415,6 +439,7 @@ class ToolVisionFlowDeviceTest {
         onDevice: Boolean = false,
         private val browser: BrowserController? = null,
         private val tabId: String? = null,
+        private val toolName: String = if (browser == null) "view_image" else "browser_screenshot",
     ) : Closeable {
         private val context = ApplicationProvider.getApplicationContext<Context>()
         private val name = "vision-${UUID.randomUUID()}.db"
@@ -461,12 +486,24 @@ class ToolVisionFlowDeviceTest {
         var phoneScope: com.helix.core.policy.AutomationSessionScope? =
             com.helix.core.policy
                 .AutomationSessionScope(emptySet(), emptySet(), 0, Instant.MAX, true, "fixture-grant")
+        var allowCaptureLookups = true
+        private val sources = InMemoryLineStore()
+        private val screenSources =
+            object : LineStore by sources {
+                override fun lines(key: String): List<String> {
+                    check(allowCaptureLookups) { "A bound screenshot must not query capture provenance" }
+                    return sources.lines(key)
+                }
+            }
         val consent =
             ToolVisionConsent(
                 storage.interactionReceipts,
                 clock,
                 com.helix.app.vision
-                    .MobileUseScreenConsent(clock) { phoneScope },
+                    .MobileUseScreenConsent(clock, screenSources) {
+                        check(allowCaptureLookups) { "A bound screenshot must not query the acquisition grant" }
+                        phoneScope
+                    },
             )
         val source =
             ArtifactVisionImageSource(storage.artifacts, workspace) { image, destination ->
@@ -513,7 +550,6 @@ class ToolVisionFlowDeviceTest {
                     phoneScope!!.toScopeRef(),
                 )
 
-        private val toolName = if (browser == null) "view_image" else "browser_screenshot"
         val call =
             ExecutableToolCall(
                 "call",
@@ -537,7 +573,7 @@ class ToolVisionFlowDeviceTest {
             )
 
         init {
-            storage.providerConfigs.save(
+            val destination =
                 ProviderConfigSpec(
                     "p",
                     "Fixture",
@@ -550,8 +586,9 @@ class ToolVisionFlowDeviceTest {
                     provisioningKind = if (onDevice) "ON_DEVICE_ASSET" else "USER_CONFIGURED",
                     transportKind = if (onDevice) "ON_DEVICE_LOCAL" else "NETWORK",
                     authKind = if (onDevice) "NONE" else "SECRET",
-                ),
-            )
+                )
+            storage.providerConfigs.save(destination)
+            storage.providerConfigs.save(destination.copy(id = "other-provider"))
             storage.sessions.create("s", "Vision fixture", "p", "vision", 1000)
             coordinator =
                 RoomTurnRoundStore.start(

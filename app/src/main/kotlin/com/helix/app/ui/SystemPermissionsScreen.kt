@@ -5,13 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,15 +36,10 @@ import com.helix.app.R
 import com.helix.app.tool.PermissionRequestStatus
 import com.helix.ui.shared.indicatedVerticalScroll
 
-/** System grants only: never creates an Agent scope or an approval rule. */
-private fun allFilesAccessGranted(supported: Boolean): Boolean? =
-    if (Build.VERSION.SDK_INT >= 30 && supported) Environment.isExternalStorageManager() else null
-
 @Composable
 @Suppress("FunctionName", "LongMethod")
 fun SystemPermissionsScreen(
     essentialsOnly: Boolean = false,
-    filePermissions: (@Composable () -> Unit)? = null,
     onFileLocations: (() -> Unit)? = null,
     devicePermissions: (@Composable () -> Unit)? = null,
     advancedPermissions: (@Composable () -> Unit)? = null,
@@ -62,12 +53,8 @@ fun SystemPermissionsScreen(
                 .orEmpty()
                 .toSet()
         }
-    val allFilesSupported =
-        Build.VERSION.SDK_INT >= 30 &&
-            Manifest.permission.MANAGE_EXTERNAL_STORAGE in declaredPermissions
     var revision by remember { mutableIntStateOf(0) }
     var unavailable by remember { mutableStateOf(false) }
-    var files by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
     val calendarRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val calendar =
@@ -75,7 +62,8 @@ fun SystemPermissionsScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) ==
                 PackageManager.PERMISSION_GRANTED
         }
-    val allFiles = remember(revision) { allFilesAccessGranted(allFilesSupported) }
+    val storage = remember(revision) { sharedStoragePermissionFlow(context, declaredPermissions) }
+    val requestStorage = rememberWorkspaceStoragePermission { revision++ }
     val listener =
         remember(revision) {
             context.packageName in
@@ -84,16 +72,6 @@ fun SystemPermissionsScreen(
     val open: (Intent) -> Unit = { intent -> unavailable = !openSystemPermissionSettings(context, intent) }
     val appSettings = {
         open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
-    }
-    BackHandler(files) { files = false }
-    if (files && filePermissions != null) {
-        Column(Modifier.fillMaxSize()) {
-            TextButton({ files = false }, Modifier.testTag("permission-files-back")) {
-                Text(stringResource(R.string.permissions_back))
-            }
-            Box(Modifier.weight(1f)) { filePermissions() }
-        }
-        return
     }
     Column(
         Modifier
@@ -142,9 +120,11 @@ fun SystemPermissionsScreen(
             open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
         FilePermissionEntries(
-            allFiles = allFiles,
+            allFiles = if (storage == unsupportedPermission) null else storage == permissionGranted,
             onAllFiles = {
-                if (Build.VERSION.SDK_INT >= 30) {
+                if (storage != permissionGranted) {
+                    requestStorage()
+                } else if (Build.VERSION.SDK_INT >= 30) {
                     val status = allFilesSettingsPage(context.packageName).launch(context::startActivity)
                     unavailable = status == PermissionRequestStatus.UNAVAILABLE
                 } else {
@@ -152,7 +132,6 @@ fun SystemPermissionsScreen(
                 }
             },
             onFileLocations = onFileLocations,
-            onConfigure = filePermissions?.let { { files = true } },
         )
         PermissionGroupTitle(R.string.permissions_group_apps)
         ApplicationVisibilityPermission(revision, appSettings)
@@ -219,9 +198,8 @@ private fun FilePermissionEntries(
     allFiles: Boolean?,
     onAllFiles: () -> Unit,
     onFileLocations: (() -> Unit)?,
-    onConfigure: (() -> Unit)?,
 ) {
-    if (allFiles == null && onFileLocations == null && onConfigure == null) return
+    if (allFiles == null && onFileLocations == null) return
     PermissionGroupTitle(R.string.permissions_group_files)
     allFiles?.let {
         PermissionEntry(
@@ -229,7 +207,7 @@ private fun FilePermissionEntries(
             R.string.permissions_all_files_help,
             it,
             "permission-all-files",
-            requestDirectly = false,
+            requestDirectly = Build.VERSION.SDK_INT < 30,
             action = onAllFiles,
         )
     }
@@ -240,16 +218,6 @@ private fun FilePermissionEntries(
             null,
             "permission-file-locations",
             stringResource(R.string.permissions_view_locations),
-            onAction = it,
-        )
-    }
-    onConfigure?.let {
-        SystemPermissionCard(
-            stringResource(R.string.permissions_files),
-            stringResource(R.string.permissions_files_help),
-            null,
-            "permission-files",
-            stringResource(R.string.permissions_view_folders),
             onAction = it,
         )
     }

@@ -2,6 +2,7 @@ package com.helix.tools.files
 
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
@@ -53,6 +54,31 @@ class WriteToolTest {
         assertTrue(result.sideEffectFree)
         assertFalse(result.requiresReview)
         assertFalse(Files.exists(root.resolve("missing/fetch_dy.py")))
+    }
+
+    @Test
+    fun createRefusesAFileThatAppearsAfterPreflight() {
+        val root = root()
+        val target = root.resolve("output/race.txt")
+        val store =
+            WorkspaceArtifactStore(
+                ScopeRootResolver { root },
+                externalScope = {
+                    // Quota admission runs in the real publisher, after the tool accepted the absent target.
+                    Files.writeString(target, "concurrent", java.nio.file.StandardOpenOption.CREATE_NEW)
+                    false
+                },
+            )
+        val args =
+            buildJsonObject {
+                put("path", JsonPrimitive("scope:ws:output/race.txt"))
+                put("content", JsonPrimitive("proposed"))
+            }
+        val result = WriteTool.executor(store).execute(call(args)) as ToolExecutorResult.Failed
+        assertTrue(result.detail.contains("already exists"))
+        assertTrue(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+        assertEquals("concurrent", Files.readString(target))
     }
 
     @Test
@@ -130,17 +156,16 @@ class WriteToolTest {
     private fun sha(b: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-    @Test fun emptyOptionalHashCreatesFileWithoutWeakeningOverwriteProtection() {
+    @Test fun explicitEmptyHashIsInvalidEvenForCreation() {
         val root = root()
-        assertTrue(write(root, "scope:ws:new.txt", "v1", expectedSha256 = "") is ToolExecutorResult.Completed)
-        assertTrue(write(root, "scope:ws:new.txt", "v2", expectedSha256 = "") is ToolExecutorResult.Failed)
-        assertEquals("v1", Files.readString(root.resolve("new.txt")))
+        assertTrue(write(root, "scope:ws:new.txt", "v1", publicHash = "") is ToolExecutorResult.Failed)
+        assertFalse(Files.exists(root.resolve("new.txt")))
     }
 
     @Test fun suppliedHashCannotCreateAMissingFile() {
         val root = root()
-        val result = write(root, "scope:ws:new.txt", "x", overwrite = true, expectedSha256 = "f".repeat(64))
-        assertTrue(failed(result).contains("expectedSha256"))
+        val result = write(root, "scope:ws:new.txt", "x", overwrite = true, observedHash = "f".repeat(64))
+        assertTrue(failed(result).contains("hash mismatch"))
         assertFalse(Files.exists(root.resolve("new.txt")))
     }
 
@@ -187,16 +212,21 @@ class WriteToolTest {
         ref: String,
         content: String,
         overwrite: Boolean? = null,
-        expectedSha256: String? = null,
+        observedHash: String? = null,
+        publicHash: String? = null,
     ): ToolExecutorResult {
         val args =
             buildJsonObject {
                 put("path", JsonPrimitive(ref))
                 put("content", JsonPrimitive(content))
                 overwrite?.let { put("overwrite", JsonPrimitive(it)) }
-                expectedSha256?.let { put("expectedSha256", JsonPrimitive(it)) }
+                publicHash?.let { put("expectedSha256", JsonPrimitive(it)) }
             }
-        return WriteTool.executor(store(root)).execute(call(args))
+        val version =
+            observedHash?.let {
+                Sha256(it)
+            }
+        return WriteTool.executor(store(root)).execute(call(args).copy(observedFileVersion = version))
     }
 
     private fun json(result: ToolExecutorResult): JsonObject =
@@ -256,18 +286,14 @@ class WriteToolTest {
     }
 
     @Test
-    fun overwriteTrueReplacesTheFile() {
+    fun overwriteTrueRequiresAFullFileHash() {
         val root = root()
         write(root, "scope:ws:work/a.txt", "first")
-        val out = json(write(root, "scope:ws:work/a.txt", "second", overwrite = true))
-        assertEquals(
-            true,
-            out
-                .getValue("overwritten")
-                .jsonPrimitive.content
-                .toBoolean(),
-        )
-        assertEquals("second", String(Files.readAllBytes(root.resolve("work/a.txt"))))
+        for (expected in listOf(null, "", "  ")) {
+            val result = write(root, "scope:ws:work/a.txt", "second", overwrite = true, publicHash = expected)
+            assertTrue(failed(result).contains(if (expected == null) "includeSha256" else "invalid"))
+            assertEquals("first", Files.readString(root.resolve("work/a.txt")))
+        }
     }
 
     @Test
@@ -276,7 +302,7 @@ class WriteToolTest {
         write(root, "scope:ws:work/a.txt", "v1")
         val out =
             json(
-                write(root, "scope:ws:work/a.txt", "v2", overwrite = true, expectedSha256 = sha("v1".toByteArray())),
+                write(root, "scope:ws:work/a.txt", "v2", overwrite = true, observedHash = sha("v1".toByteArray())),
             )
         assertEquals(sha("v2".toByteArray()), out.getValue("sha256").jsonPrimitive.content)
         assertEquals(sha("v1".toByteArray()), out.getValue("previousSha256").jsonPrimitive.content)
@@ -287,7 +313,7 @@ class WriteToolTest {
         val root = root()
         write(root, "scope:ws:work/a.txt", "v1")
         val r =
-            write(root, "scope:ws:work/a.txt", "v2", overwrite = true, expectedSha256 = "0".repeat(64))
+            write(root, "scope:ws:work/a.txt", "v2", overwrite = true, observedHash = "0".repeat(64))
         assertTrue(failed(r).contains("hash mismatch"))
         assertTrue(failed(r).contains("observedSha256=${sha("v1".toByteArray())}"))
         assertEquals("the file is intact", "v1", String(Files.readAllBytes(root.resolve("work/a.txt"))))
@@ -356,7 +382,7 @@ class WriteToolTest {
     @Test
     fun aMalformedExpectedSha256FailsClosed() {
         val root = root()
-        val r = write(root, "scope:ws:work/a.txt", "x", overwrite = true, expectedSha256 = "zz")
+        val r = write(root, "scope:ws:work/a.txt", "x", overwrite = true, publicHash = "zz")
         assertTrue(failed(r).contains("invalid"))
     }
 

@@ -23,7 +23,7 @@ import org.junit.Test
 
 class ChatToolNamesTest {
     @Test fun declarationsAndOrderedHistoryUseSameAliasesWithoutChangingDomainRequest() {
-        val names = listOf("tools_search", "tools_search_extra", "helix_tool_0", "files_list")
+        val names = listOf("tools_search", "tools_search_extra", "helix_tool_0", "files_copy")
         val oldNames = listOf("tools_search", "mcp_retired_tool")
         val calls =
             oldNames.mapIndexed {

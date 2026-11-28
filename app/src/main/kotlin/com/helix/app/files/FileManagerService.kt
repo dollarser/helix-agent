@@ -1,7 +1,6 @@
 package com.helix.app.files
 
 import com.helix.app.R
-import com.helix.app.allfiles.AllFilesModule
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
@@ -46,7 +45,6 @@ class FileManagerService internal constructor(
     // app Context's getString. The JVM default (no Context in unit tests) resolves the id itself,
     // keeping the pure-JVM seam testable without an Android runtime.
     private val strings: (Int, Array<out Any>) -> String = { id, _ -> id.toString() },
-    private val sharedStorageGranted: () -> Boolean = { false },
     private val sharedStorageDirectories: () -> List<SharedStorageDirectory> = { emptyList() },
     internal val manual: ManualFileOperations? = null,
     private val rootOperations: RootFileOperations? = null,
@@ -272,7 +270,7 @@ class FileManagerService internal constructor(
 
     /**
      * The browsable sources (HXA-046 + HXA-057): the workspace (always, mutable) + currently granted
-     * all-files roots (developer, read-only) + live SAF and manual shared-storage capabilities.
+     * shared volumes and live SAF sources, with operations determined by their current grants.
      * A SAF grant whose provider no longer answers / whose root changed is re-verified here and
      * omitted (fail closed: a source the resolver cannot resolve is never offered for browsing).
      */
@@ -283,34 +281,15 @@ class FileManagerService internal constructor(
                 defaultSource,
             )
         list.addAll(workspaceSources())
-        if (sharedStorageGranted()) {
-            val configured = sharedStorageDirectories()
-            if (configured.isEmpty()) {
-                list.add(
-                    FileSource(
-                        SharedStorageAccess.SCOPE_ID,
-                        loc(R.string.files_shared),
-                        FileSourceKind.ALL_FILES,
-                        manual?.canWrite(SharedStorageAccess.SCOPE_ID) == true,
-                    ),
-                )
-            } else {
-                configured.forEach { root ->
-                    list.add(
-                        FileSource(
-                            root.scopeId,
-                            root.displayName,
-                            FileSourceKind.ALL_FILES,
-                            manual?.canWrite(root.scopeId) == true,
-                        ),
-                    )
-                }
-            }
-        }
-        if (AllFilesModule.AVAILABLE) {
-            AllFilesModule.allFilesSources().forEach {
-                list.add(FileSource(it.scopeId, it.displayName, FileSourceKind.ALL_FILES, supportsMutation = false))
-            }
+        sharedStorageDirectories().forEach { root ->
+            list.add(
+                FileSource(
+                    root.scopeId,
+                    root.displayName,
+                    FileSourceKind.ALL_FILES,
+                    root.mountedWritable && manual?.canWrite(root.scopeId) == true,
+                ),
+            )
         }
         saf?.service?.liveSources()?.forEach {
             list.add(

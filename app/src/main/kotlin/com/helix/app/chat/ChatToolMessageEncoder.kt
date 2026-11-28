@@ -80,7 +80,7 @@ internal class ChatToolMessageEncoder(
                 summary = str(ConversationR.string.tool_summary_cancelled_before_start)
             }
         }
-        val visual = visualArtifact(settled.outcome)
+        val visual = visualArtifact(settled)
         val body =
             buildJsonObject {
                 put("id", settled.callId)
@@ -110,12 +110,23 @@ internal class ChatToolMessageEncoder(
         )
     }
 
-    private fun visualArtifact(outcome: ToolDispatchOutcome) =
-        when (outcome) {
-            is ToolDispatchOutcome.Succeeded -> outcome.result.visualArtifact
-            is ToolDispatchOutcome.ExecutionFailed -> outcome.result?.visualArtifact
-            else -> null
+    private fun visualArtifact(settled: SettledCall): com.helix.core.model.VisualArtifact? {
+        val outcome = settled.outcome
+        val visual =
+            when (outcome) {
+                is ToolDispatchOutcome.Succeeded -> outcome.result.visualArtifact
+                is ToolDispatchOutcome.ExecutionFailed -> outcome.result?.visualArtifact
+                else -> null
+            } ?: return null
+        val nativeSuccess = settled.toolName == "ui_screenshot" && outcome is ToolDispatchOutcome.Succeeded
+        return if (!nativeSuccess &&
+            visual.registeredScreenCapture
+        ) {
+            visual.copy(registeredScreenCapture = false)
+        } else {
+            visual
         }
+    }
 
     private fun failureSummary(
         settled: SettledCall,

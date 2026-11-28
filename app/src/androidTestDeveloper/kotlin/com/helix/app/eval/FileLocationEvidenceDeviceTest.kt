@@ -77,7 +77,7 @@ class FileLocationEvidenceDeviceTest {
                     .put("turns", JSONArray().put(JSONObject().put("state", "COMPLETED")))
                     .put("tools", JSONArray())
             val requests = listOf(JSONObject().put("messages", JSONArray()), JSONObject().put("messages", JSONArray()))
-            addCall(result, requests, "read", JSONObject().put("text", TOKEN).toString(), true)
+            addCall(result, requests, "read", JSONObject().put("type", "file").put("text", TOKEN).toString(), true)
             assertions(directory, result, requests)
         } finally {
             check(directory.deleteRecursively())

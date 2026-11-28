@@ -29,10 +29,10 @@ class ToolArgumentPreparationTest {
     }
 
     @Test fun duplicateKeysAndOverwideObjectsAreNotRepairedByIntentExtraction() {
-        val duplicate = """{"__helix_intent":"inspect","path":"a","path":"b"}"""
+        val duplicate = """{"description":"inspect","path":"a","path":"b"}"""
         val overwide = (0..512).joinToString(prefix = "{", postfix = "}") { "\"key$it\":0" }
         for (raw in listOf(duplicate, overwide)) {
-            assertEquals(raw, ToolPresentationMetadata.extract(raw).businessArgumentsJson)
+            assertEquals(raw, ToolPresentationMetadata.extract(WriteTool.descriptor(), raw).businessArgumentsJson)
             assertEquals(
                 ToolArgumentPreparation.Rejected.INVALID_JSON_OBJECT,
                 ToolArgumentPreparation.prepare(raw, WriteTool.descriptor()) { error("must not resolve directory") },

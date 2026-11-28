@@ -2,6 +2,7 @@ package com.helix.tools.framework
 
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import kotlinx.serialization.json.JsonElement
@@ -47,6 +48,7 @@ data class ExecutableToolCall(
     val chatToolsEnabled: Boolean = false,
     /** Ephemeral per-execution callback; never part of model arguments, canonical hashes or durable records. */
     val hostToolBridge: HostToolBridge? = null,
+    val observedFileVersion: Sha256? = null,
 )
 
 /**

@@ -65,7 +65,7 @@ class MobileUseToolContractsTest {
         listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "longClick", "NOT_INSTALLED").forEach {
             assertTrue("Missing semantic edge case: $it", semantic.contains(it))
         }
-        listOf("pixelsAttached", "ui_gesture", "screenBounds", "contact sheet", "no audio").forEach {
+        listOf("pixelsAttached", "ui_gesture", "Point at the target you see", "contact sheet", "no audio").forEach {
             assertTrue("Missing vision detail: $it", (entry + vision + semantic).contains(it))
         }
         listOf("MAIN_DISPLAY_IN_USE", "original conversation", "main screen", "external effects").forEach {
@@ -112,7 +112,7 @@ class MobileUseToolContractsTest {
             "ui_workflow_lookup",
             "candidates",
             "ui_workflow_save",
-            "expectedRevision",
+            "Check save status separately",
             "ACTION_OUTCOME_UNKNOWN",
             "actual attached pixels",
             "originatingHelixPackage",
@@ -127,6 +127,7 @@ class MobileUseToolContractsTest {
             "ui_click_match",
             "pollMillis",
         ).forEach { assertTrue("Missing workflow detail: $it", reference.contains(it)) }
+        assertFalse(required.contains("expectedRevision"))
         assertFalse(required.contains("snapshotHash"))
         assertFalse(required.contains("submit=true"))
         assertFalse(required.contains("pollMillis"))

@@ -947,10 +947,6 @@ class ChatService(
             id
         }
 
-    private val forkBusy =
-        java.util.concurrent.atomic
-            .AtomicBoolean(false)
-
     /** User-only history branching. A fresh session uses the current new-session authorization default. */
     suspend fun forkSession(
         sessionId: String,
@@ -965,20 +961,22 @@ class ChatService(
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // UI boundary: safe failure, never exception bodies.
     fun forkFromMessage(messageId: String) {
         val source = openSessionId ?: return
-        if (!forkBusy.compareAndSet(false, true)) return
-        workScope.launch {
-            try {
-                val id = forkSession(source, messageId)
-                if (openSessionId == source) {
-                    dismissBlocked()
-                    openSession(id)
+        workScope.launch(Dispatchers.Main.immediate) {
+            val id =
+                try {
+                    forkSession(source, messageId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: ForkPrefixException) {
+                    if (openSessionId == source) setBlocked(str(R.string.session_fork_incomplete))
+                    return@launch
+                } catch (_: Exception) {
+                    if (openSessionId == source) setBlocked(str(R.string.session_fork_failed))
+                    return@launch
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (openSessionId == source) setBlocked(str(R.string.session_fork_failed))
-            } finally {
-                forkBusy.set(false)
+            if (openSessionId == source) {
+                dismissBlocked()
+                openSession(id)
             }
         }
     }
@@ -2049,6 +2047,8 @@ class ChatService(
 
     fun currentStagedAttachmentIds(expectedSessionId: String? = null): List<String> =
         inputState.stagedIds(expectedSessionId)
+
+    fun stagedDraftAttachmentIds(sessionId: String): List<String>? = inputState.draftAttachmentIds(sessionId)
 
     /** CAS acknowledgement: an old receipt cannot clear an edited draft or another session. */
     suspend fun acknowledgeSubmission(receipt: ChatSubmissionReceipt): Boolean =

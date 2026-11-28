@@ -123,6 +123,24 @@ class MarketplaceDeviceTest {
     }
 
     @Test
+    fun catalogInstallRejectsNamespaceOwnedByDisabledLocalPlugin() {
+        val name = "namespace-${java.util.UUID.randomUUID()}"
+        val item = service.items().first { it.id == "cloudflare-docs" }.copy(id = name, targetConnectorName = name)
+        val local = container.pluginService
+        val owner = local.install(local.previewJson(item.payload).copy(name = name), "fixture:$name")
+        try {
+            local.setEnabled(owner.id, false)
+            val failure = assertThrows(IllegalArgumentException::class.java) { service.install(item) }
+            assertEquals("PLUGIN_MCP_NAMESPACE_CONFLICT", failure.message)
+            assertEquals(MarketplaceItemStatus.NOT_INSTALLED, service.status(item))
+            assertEquals(listOf(owner.id), local.list().filter { it.name == name }.map { it.id })
+        } finally {
+            service.uninstall(item)
+            local.list().singleOrNull { it.id == owner.id }?.let(local::remove)
+        }
+    }
+
+    @Test
     fun allRemoteCatalogItemsKeepTheirIdentityThroughInstallAndRemoval() {
         val token =
             java.util.UUID

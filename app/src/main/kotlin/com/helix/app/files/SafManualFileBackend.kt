@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.WorkspaceFileBackend
 import com.helix.core.workspace.WorkspaceFileInfo
+import com.helix.core.workspace.WriteDestinationExists
 import com.helix.feature.files.SafAccessMode
 import com.helix.feature.files.SafGrantStore
 import com.helix.feature.files.SafTreeScopeService
@@ -185,7 +186,7 @@ internal class SafManualFileBackend(
     ): Node {
         val ref = FileScopePath(scopeId, path)
         require(!ref.isRoot)
-        check(lookup(path, true) == null) { "Destination already exists" }
+        if (lookup(path, true) != null) throw WriteDestinationExists()
         val parent = requireNotNull(lookup(ref.parent.relativePath, true))
         require(parent.flags and Document.FLAG_DIR_SUPPORTS_CREATE.toLong() != 0L) {
             "Provider does not support creating files"
@@ -204,11 +205,18 @@ internal class SafManualFileBackend(
         check(
             created.name == ref.name && created.directory == directory,
         ) { "Provider changed the requested name or type" }
-        return created
+        return created.copy(uri = uri)
     }
 
-    override fun write(path: String): OutputStream {
-        val node = requireNotNull(lookup(path, true))
+    override fun createNewOutput(path: String): OutputStream {
+        val created = createNode(path, directory = false)
+        tree(write = true)
+        return openOutput(created)
+    }
+
+    override fun write(path: String): OutputStream = openOutput(requireNotNull(lookup(path, true)))
+
+    private fun openOutput(node: Node): OutputStream {
         require(node.flags and Document.FLAG_SUPPORTS_WRITE.toLong() != 0L) { "Provider does not support writing" }
         return resolver.openOutputStream(node.uri, "wt") ?: throw FileNotFoundException("Cannot write document")
     }

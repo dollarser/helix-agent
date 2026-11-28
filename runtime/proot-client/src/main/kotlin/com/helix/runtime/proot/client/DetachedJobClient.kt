@@ -106,6 +106,7 @@ class DetachedJobClient(
                 }
             }
         var bound = false
+        var transactionStarted = false
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
@@ -115,11 +116,12 @@ class DetachedJobClient(
                     connection,
                     Context.BIND_AUTO_CREATE,
                 )
-            if (!bound || !ready.await(20, TimeUnit.SECONDS)) return unavailable()
-            val binder = endpoint ?: return unavailable()
+            if (!bound || !ready.await(20, TimeUnit.SECONDS)) return connectionFailure(code, transactionStarted)
+            val binder = endpoint ?: return connectionFailure(code, transactionStarted)
             data.writeInterfaceToken(DetachedJobProtocol.DESCRIPTOR)
             DetachedJobProtocol.writeBinding(data, binding)
             write(data)
+            transactionStarted = true
             if (!binder.transact(code, data, reply, 0)) return unavailable()
             val (status, payload) = ProotJobWire.readJobReply(reply)
             val hasRecord =
@@ -142,15 +144,25 @@ class DetachedJobClient(
             return Reply(ProotRuntimeProtocol.REPLY_JOB_REJECTED, null, refused.code)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            return unavailable()
+            return connectionFailure(code, transactionStarted)
         } catch (_: Exception) {
-            return unavailable()
+            return connectionFailure(code, transactionStarted)
         } finally {
             data.recycle()
             reply.recycle()
             if (bound) context.unbindService(connection)
         }
     }
+
+    private fun connectionFailure(
+        code: Int,
+        transactionStarted: Boolean,
+    ): Reply =
+        if (code == DetachedJobProtocol.SUBMIT && !transactionStarted) {
+            Reply(ProotRuntimeProtocol.REPLY_JOB_REJECTED, null, "SUBMISSION_PREPARATION_FAILED")
+        } else {
+            unavailable()
+        }
 
     private fun unavailable() =
         Reply(ProotRuntimeProtocol.REPLY_JOB_UNAVAILABLE, null, "UNAVAILABLE_QUERY_ORIGINAL_JOB")

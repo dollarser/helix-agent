@@ -19,10 +19,11 @@ internal class AppConversationGoalRuntime(
     private val idGenerator: () -> String,
     private val turnEngine: TurnEngine,
     private val continuation: GoalContinuationDriver,
-    goalUserRequests: MutableMap<String, List<GoalUserRequest>>,
+    private val goalUserRequests: MutableMap<String, List<GoalUserRequest>>,
 ) : ConversationGoalRuntime,
     GoalContinuationHandoff by continuation {
     private val authority = GoalRequestAuthority(goalUserRequests) { storage.messages.find(it)?.turnId }
+    private val boundModelCalls = mutableMapOf<String, String>()
     private val gate get() = turnEngine.executionGate
 
     override val hasHandoff: Boolean get() = synchronized(gate) { continuation.hasHandoff }
@@ -39,9 +40,15 @@ internal class AppConversationGoalRuntime(
         synchronized(gate) {
             continuation.disarmAll()
             authority.clear()
+            boundModelCalls.clear()
         }
 
-    override fun releaseTurnAuthority(turnId: String) = synchronized(gate) { authority.releaseTurn(turnId) }
+    override fun releaseTurnAuthority(turnId: String) {
+        synchronized(gate) {
+            authority.releaseTurn(turnId)
+            boundModelCalls.remove(turnId)
+        }
+    }
 
     override fun bindInputAuthority(
         sessionId: String,
@@ -50,29 +57,43 @@ internal class AppConversationGoalRuntime(
         messageIds: Set<String>,
     ) = synchronized(gate) {
         val control = turnEngine.liveExecution.byTurn(turnId)?.control ?: return@synchronized
-        var current = emptyList<GoalUserRequest>()
         storage.withTransaction {
             check(storage.turns.resolve(turnId).sessionId == sessionId)
             val modelCall = storage.modelCalls.resolve(modelCallId)
             check(modelCall.turnId == turnId) { "Model request belongs to a different Turn" }
-            current =
+            // The repository orders actual request inputs by durable input sequence.
+            val latest =
                 storage.sessionInputs
                     .appendedForMessages(turnId, messageIds)
-                    .filter {
-                        it.sessionId == sessionId && it.requestModelCallId == modelCallId && it.delegation == null
-                    }.map { input ->
+                    .lastOrNull { it.requestModelCallId == modelCallId }
+            val current =
+                if (latest == null) {
+                    // Bind the direct submission to its own durable user message, never to history.
+                    goalUserRequests[turnId]?.singleOrNull()?.takeIf { it.sourceMessageId == null }?.let { initial ->
+                        val source =
+                            storage.messages.byTurn(turnId).firstOrNull {
+                                it.role == "USER" &&
+                                    it.sessionId == sessionId
+                            }
+                        authority.releaseTurn(turnId)
+                        source?.takeIf { it.id in messageIds }?.let { initial.copy(sourceMessageId = it.id) }
+                    }
+                } else {
+                    authority.releaseTurn(turnId)
+                    latest.takeIf { it.sessionId == sessionId && it.delegation == null }?.let { input ->
                         GoalUserRequest(
                             sessionId,
-                            storage.sessionInputs.readText(input),
                             input.configuration.providerId,
                             control,
                             modelCall.providerSnapshot,
-                            input.messageId,
+                            requireNotNull(input.messageId),
                             input.inputId,
                         )
                     }
+                }
+            authority.bindModelInputs(sessionId, turnId, messageIds, listOfNotNull(current))
+            boundModelCalls[turnId] = modelCallId
         }
-        authority.bindModelInputs(sessionId, turnId, messageIds, current)
     }
 
     /** Register directly with GoalTools; feature UI never executes a privileged tool itself. */
@@ -85,16 +106,15 @@ internal class AppConversationGoalRuntime(
                     storage,
                     clock,
                     idGenerator,
-                    authorize = { request, quote ->
-                        authority
-                            .authorizedRequest(request.sessionId, request.turnId, quote)
+                    authorize = { request ->
+                        authorizedRequest(request)
                             .also { authorized = it }
                             ?.control
                             ?.goalBudgets
                     },
                     staged = { session, turn, goal, activate ->
                         if (activate != null) {
-                            // Capture the exact quoted authority before the transaction commits, but do
+                            // Capture the bound human input before the transaction commits, but do
                             // not mutate live activation until durable creation/edit is confirmed.
                             val request = if (activate) requireNotNull(authorized) else null
                             require(request == null || request.sessionId == session)
@@ -109,6 +129,17 @@ internal class AppConversationGoalRuntime(
             if (result is ToolExecutorResult.Completed) staged?.let(::applyActivation)
             result
         }
+
+    private fun authorizedRequest(call: ExecutableToolCall): GoalUserRequest? {
+        val turnId = call.turnId ?: return null
+        val boundModelCall = boundModelCalls[turnId]
+        val origin = storage.toolCalls.byTurnAndCallId(turnId, call.toolCallId)
+        return if (boundModelCall != null && origin?.name == call.toolName && origin.modelCallId == boundModelCall) {
+            authority.authorizedRequest(call.sessionId, turnId)
+        } else {
+            null
+        }
+    }
 
     private fun applyActivation(change: ActivationChange) {
         if (!change.activate) {

@@ -106,6 +106,8 @@ class ProotGoalProcessKillDeviceTest {
         val title = "PRoot fixture ${java.util.UUID.randomUUID()}"
         val session = chat.createSession(title, facts.getProperty("provider"), "fixture-model-a")
         facts.setProperty("session", session)
+        chat.openSession(session)
+        await { chat.screen.value.openSessionId == session }
         val goal =
             chat.createGoal(
                 "Interrupted PRoot",
@@ -114,8 +116,6 @@ class ProotGoalProcessKillDeviceTest {
             )
         facts.setProperty("goal", goal)
         saveProotFacts(marker, facts)
-        chat.openSession(session)
-        await { chat.screen.value.openSessionId == session }
         chat.setMode(AgentMode.GOAL)
         chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
         com.helix.app.test
@@ -127,9 +127,7 @@ class ProotGoalProcessKillDeviceTest {
                 .listByCorrelation(session)
                 .any { it.type == "proot.job_prepared" }
         }
-        val binding = ProotJobBindingStore(container.storage).resolve(facts.getProperty("call"))
-        facts.setProperty("binding", binding.toString())
-        facts.setProperty("job", binding.getValue("jobId").jsonPrimitive.content)
+        recordJobBinding(session, facts)
         val run =
             container.storage.goalRuns
                 .listByGoal(goal)
@@ -147,6 +145,23 @@ class ProotGoalProcessKillDeviceTest {
             Thread.sleep(30000)
             error("Host did not kill the executing PRoot request")
         }
+    }
+
+    private fun recordJobBinding(
+        session: String,
+        facts: Properties,
+    ) {
+        val binding = ProotJobBindingStore(container.storage).resolve(facts.getProperty("call"))
+        facts.setProperty("binding", binding.toString())
+        facts.setProperty("job", binding.getValue("jobId").jsonPrimitive.content)
+        val owned =
+            container.storage.workspaces
+                .managedDirectory(
+                    requireNotNull(container.storage.workspaces.binding(session)).workspaceId,
+                ).toFile()
+                .canonicalFile
+        check(owned == File(binding.getValue("workspacePath").jsonPrimitive.content).canonicalFile)
+        facts.setProperty("marker", "files/${owned.relativeTo(app.filesDir.canonicalFile).path}/started.txt")
     }
 
     private suspend fun configure(
@@ -173,7 +188,7 @@ class ProotGoalProcessKillDeviceTest {
         facts.setProperty("provider", provider)
         saveProotFacts(marker, facts)
         assertTrue(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
-        facts.setProperty("tool", "code_linux_run")
+        facts.setProperty("tool", "bash")
         saveProotFacts(marker, facts)
     }
 
@@ -304,16 +319,25 @@ class ProotGoalProcessKillDeviceTest {
                 com.helix.runtime.proot.ipc.ProotJobState.ORPHANED
             ) {
                 assertEquals(null, terminal.exitCode)
+                assertEquals(null, terminal.reconciledAtEpochMs)
+                assertTrue(client.reconcile(id) is ProotJobClient.JobStateOutcome.Refused)
+                assertEquals(terminal, (client.query(id) as ProotJobClient.JobStateOutcome.Ok).record)
+                return
             }
         }
-        val reconciled = (client.reconcile(id) as ProotJobClient.JobStateOutcome.Ok).record
-        assertEquals(terminal.terminalCommit, reconciled.terminalCommit)
+        val outcome = client.reconcile(id)
+        check(outcome is ProotJobClient.JobStateOutcome.Ok) { "Reconcile ${terminal.state} job $id returned $outcome" }
+        assertEquals(terminal.terminalCommit, outcome.record.terminalCommit)
+        assertTrue(outcome.record.reconciledAtEpochMs != null)
     }
 
     private fun exerciseRecoveryButtons(facts: Properties) {
         val chat = container.chatService
         val callId = facts.getProperty("call")
         openProotConversation(compose, app, facts)
+        if (successful && !normalResult && !deliveryFailure) {
+            verifyAutomaticCollection(facts)
+        }
         clickProotAction(compose, "proot-query-$callId")
         await {
             chat.screen.value.toolTimeline
@@ -352,6 +376,23 @@ class ProotGoalProcessKillDeviceTest {
                 .single { it.callId == callId }
                 .prootRecoveryBusy
         }
+    }
+
+    private fun verifyAutomaticCollection(facts: Properties) {
+        val call = facts.getProperty("call")
+        val session = facts.getProperty("session")
+        val chat = container.chatService
+        await {
+            val row =
+                chat.screen.value.toolTimeline
+                    .singleOrNull { it.callId == call }
+            row?.prootRecoveredOutput?.acknowledged == true
+        }
+        val audit = container.storage.auditEvents.listByCorrelation(session)
+        assertEquals(1, audit.count { it.type == "proot.job_prepared" })
+        assertEquals(1, audit.count { it.type == "proot.result_saved" })
+        val artifacts = container.storage.artifacts.listBySession(session)
+        assertEquals("proot-result-$call", artifacts.single { it.purpose == "RUNTIME_EVIDENCE" }.id)
     }
 
     private fun verifyRecoveredOutput(callId: String) {

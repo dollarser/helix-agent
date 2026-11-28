@@ -36,8 +36,8 @@ import com.helix.feature.browser.BrowserTabController
 import com.helix.feature.browser.BrowserViewOwner
 import com.helix.feature.browser.DownloadRequest
 import com.helix.feature.browser.DownloadStatus
-import com.helix.feature.browser.engine.SearchEngines
 import com.helix.feature.browser.ui.BrowserScreen
+import com.helix.tools.browser.SearchEngines
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule

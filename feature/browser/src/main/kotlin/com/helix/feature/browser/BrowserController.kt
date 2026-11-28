@@ -5,13 +5,11 @@ import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebView
 import com.helix.feature.browser.engine.AdBlockEngine
-import com.helix.feature.browser.engine.SearchEngines
 import com.helix.feature.browser.engine.UserScriptEngine
 import com.helix.feature.browser.engine.WebPageTools
 import com.helix.feature.browser.snapshot.BrowserOrigin
 import com.helix.feature.browser.snapshot.BrowserSnapshot
 import com.helix.feature.browser.snapshot.BrowserSnapshotScript
-import com.helix.feature.browser.snapshot.LiveTabState
 import com.helix.feature.browser.snapshot.SnapshotBinder
 import com.helix.feature.browser.snapshot.SnapshotFailure
 import com.helix.feature.browser.snapshot.SnapshotResult
@@ -26,6 +24,7 @@ import com.helix.feature.browser.storage.HistoryItem
 import com.helix.feature.browser.storage.SpeedDial
 import com.helix.feature.browser.storage.UserScript
 import com.helix.feature.browser.webview.WebViewTabHost
+import com.helix.tools.browser.SearchEngines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -535,24 +534,11 @@ class BrowserController(
      * only while its tab, origin, navigation generation, snapshot fingerprint and TTL all
      * still match the live browser; any drift is a fail-closed [TokenVerdict].
      */
-    @Suppress("ReturnCount")
     fun verifyNodeToken(
         id: String,
         token: String,
         nowMillis: Long = clockMillis(),
-    ): TokenVerdict {
-        val parsed = SnapshotToken.parse(token) ?: return TokenVerdict.MalformedToken
-        val tab = tabs.state().tabs.firstOrNull { it.id == id } ?: return TokenVerdict.WrongTab
-        val origin = BrowserOrigin.of(tab.url) ?: return TokenVerdict.WrongTab
-        val live =
-            LiveTabState(
-                tabId = tab.id,
-                origin = origin,
-                navigationGeneration = tab.navigationGeneration,
-                lastSnapshotFingerprint = snapshots[id]?.fingerprint,
-            )
-        return SnapshotToken.validate(parsed, live, nowMillis)
-    }
+    ): TokenVerdict = SnapshotToken.resolve(token, tab(id), snapshots[id], nowMillis)
 
     // ---------------------------------------------------------------- downloads
 

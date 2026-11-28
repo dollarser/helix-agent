@@ -54,7 +54,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.helix.app.allfiles.AllFilesModule
 import com.helix.app.language.AppLanguageStore
 import com.helix.app.projects.ProjectParentDirectory
 import com.helix.app.projects.ui.ProjectConversationList
@@ -1153,7 +1152,7 @@ private fun DestinationScreen(
         }
 
         // HXA-046: the file-management screen over the always-available
-        // sources (Workspace, always; developer all-files roots, read-only)
+        // workspace and available storage sources
         // + HXA-058: the import/export entries over the HXA-044 pipelines.
         ShellDestination.Files -> {
             FilesScreen(
@@ -1222,12 +1221,6 @@ private fun PermissionsScreenDestination(
                     com.helix.app.root.RootModule
                         .Section(profile)
                 }
-            } else {
-                null
-            },
-        filePermissions =
-            if (AllFilesModule.AVAILABLE) {
-                { AllFilesModule.render() }
             } else {
                 null
             },

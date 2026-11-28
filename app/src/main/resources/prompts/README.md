@@ -7,7 +7,6 @@
 - Plugin guidance is owned by each plugin: `required.md` supplies concise always-needed rules for the selected plugin, its bundled `SKILL.md` supplies the workflow, and `references/` holds detailed on-demand guidance. Mobile Use owns `android-ui-task`; Browser owns `browser`; Documents owns `document-reading`; Chat Reply owns `chat-reply`. Short workflows can remain self-contained: Documents keeps format-specific reading steps in its skill, and guidance-only Chat Reply has no duplicated required layer. Plugin selection makes its skills available together with its tools; standalone skill selection does not enable plugin capabilities. Skill bodies and references use the normal version-bound skill read/activation path, rather than being unconditionally injected when tool names appear. None of this grants authorization.
 - `plan.md`: only in Plan mode.
 - `goal-identity.md`, `goal-protocol.md`, `goal-safety.md`: active durable Goal binding only.
-- `tool-presentation.md`: model-facing tool intent guidance.
 - `loop-warning.md`, `loop-exhausted.md`: trusted no-progress controls selected by the Harness. `loop-reassess.md` is a non-stopping phone-workflow cadence reminder; it does not assert unchanged content.
 - `ask-user.md`: structured question tool guidance; answers never grant tool permissions.
 - `compaction-continuity.md`: historical fact attribution and trust boundaries when replaying a summary.

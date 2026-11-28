@@ -14,7 +14,7 @@ import org.junit.Test
 
 class ProviderToolNamesTest {
     @Test fun registeredNamesStayUnchangedAcrossOrderAndCatalogExpansion() {
-        val values = listOf("tools_search", "tools_read_result", "files_list", "read", "hx_literal")
+        val values = listOf("tools_search", "tools_read_result", "files_copy", "read", "hx_literal")
         val initial = ProviderToolNames(request(values))
         val expanded = ProviderToolNames(request(listOf("files_stat") + values.reversed()))
         values.forEach { name ->

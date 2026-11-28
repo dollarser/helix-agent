@@ -1,5 +1,6 @@
 package com.helix.app.tool
 
+import com.helix.app.application.tools.BoundFileIdentity
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.policy.OperationFootprint
@@ -13,7 +14,6 @@ import com.helix.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The app's [ToolEffectClassifier] (HXA-209 B3, ADR-PERMISSIONS-001 section 2 step 4,
@@ -22,7 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * Rules (fail-closed: an unproven effect is UNDETERMINED, never dropped; a parseable effect is
  * never guessed optimistic):
- * - Shell (`code_linux_run`, developer only): COMMAND_EXECUTION is determined; the six other
+ * - Shell (`bash`, developer only): COMMAND_EXECUTION is determined; the six other
  *   categories are UNDETERMINED — a `cd` is not a containment boundary and no isolation layer
  *   proves the absence of a file/network/device effect. The explicit `rm -rf` hit is the
  *   separate floor rule (ADR section 3).
@@ -32,8 +32,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *   and the model-visible description never prove the absence of a remote write (ADR 1.2);
  *   the HTTP method is never a classification input.
  * - File lane: each `scope:<scopeId>:<relative>` argument is resolved against the session's
- *   bound workspace scope id — inside is _WORKSPACE, anything else (and every unparseable
- *   reference) is _EXTERNAL. A move mutates its source; copy/extract read theirs.
+ *   bound directory, including witnessed aliases on the same shared volume. Inside is _WORKSPACE;
+ *   anything else is _EXTERNAL. A move mutates its source; copy/extract read theirs.
  * - Everything else READ_ONLY: no gated effect (local reads and network reads are never gated —
  *   READ_ONLY still allows network queries and browsing).
  * - Browser interaction (click/type/scroll/download): UNDETERMINED remote business mutation.
@@ -45,9 +45,9 @@ class SessionToolEffectClassifier(
     /** The session's bound workspace scope id (`session.directoryRef ?: APP_SCOPE_ID`), or null. */
     private val sessionWorkspace: (sessionId: String) -> String?,
     private val documentSource: ((sessionId: String, reference: String) -> String?)? = null,
-    private val originalJobOutput: ((sessionId: String, callId: String) -> String?)?,
+    private val fileIdentity: BoundFileIdentity = BoundFileIdentity(),
 ) : ToolEffectClassifier {
-    constructor(sessionWorkspace: (String) -> String?) : this(sessionWorkspace, null, null)
+    constructor(sessionWorkspace: (String) -> String?) : this(sessionWorkspace, null)
 
     fun isWorkspacePath(
         path: FileScopePath,
@@ -74,7 +74,7 @@ class SessionToolEffectClassifier(
             }
 
             LINUX_JOB_COLLECT -> {
-                collectedOutput(request)
+                CallEffectClassification(OperationFootprint())
             }
 
             QUICKJS_RUN -> {
@@ -222,40 +222,6 @@ class SessionToolEffectClassifier(
         }
     }
 
-    private fun collectedOutput(request: ToolDispatchRequest): CallEffectClassification {
-        val resolver = originalJobOutput
-        return if (resolver == null) {
-            CallEffectClassification(
-                OperationFootprint(
-                    undeterminedEffects =
-                        setOf(
-                            OperationEffect.FILE_MUTATION_WORKSPACE,
-                            OperationEffect.FILE_MUTATION_EXTERNAL,
-                        ),
-                ),
-            )
-        } else {
-            val callId =
-                request.args
-                    .getValue("originalCallId")
-                    .jsonPrimitive.content
-            val output = resolver(request.sessionId, callId)
-            val path = output?.let { FileScopePath.fromModelReference(it) }
-            val effects =
-                when {
-                    path == null -> emptySet()
-
-                    insideWorkspace(
-                        path,
-                        sessionWorkspace(request.sessionId),
-                    ) -> setOf(OperationEffect.FILE_MUTATION_WORKSPACE)
-
-                    else -> setOf(OperationEffect.FILE_MUTATION_EXTERNAL)
-                }
-            CallEffectClassification(OperationFootprint(effects))
-        }
-    }
-
     private fun undetermined(effect: OperationEffect) =
         CallEffectClassification(OperationFootprint(undeterminedEffects = setOf(effect)))
 
@@ -291,7 +257,7 @@ class SessionToolEffectClassifier(
 
     /**
      * The file lane: every `scope:<scopeId>:<...>` argument maps to a read and/or a mutation
-     * effect, WORKSPACE when the scope id is the session's bound workspace, EXTERNAL otherwise
+     * effect, WORKSPACE when contained in the bound directory, EXTERNAL otherwise
      * (including every unparseable reference — fail closed).
      */
     private fun fileFootprint(
@@ -346,11 +312,7 @@ class SessionToolEffectClassifier(
                     if (it.startsWith(SCOPE_PREFIX)) FileScopePath.fromModelReference(it) else FileScopePath(it, "")
                 }.getOrNull()
             } ?: return false
-        return path.scopeId == workspace.scopeId &&
-            (
-                workspace.relativePath.isEmpty() || path.relativePath == workspace.relativePath ||
-                    path.relativePath.startsWith("${workspace.relativePath}/")
-            )
+        return fileIdentity.contains(workspace, path)
     }
 
     companion object {
@@ -372,7 +334,7 @@ class SessionToolEffectClassifier(
                     "provider_setup" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                 )
 
-        const val LINUX_RUN: String = "code_linux_run"
+        const val LINUX_RUN: String = "bash"
         const val LINUX_JOB_START: String = "code_linux_job_start"
         const val LINUX_JOB_CANCEL: String = "code_linux_job_cancel"
         const val LINUX_JOB_COLLECT: String = "code_linux_job_collect"
@@ -388,7 +350,7 @@ class SessionToolEffectClassifier(
         private const val FILES_MOVE: String = "files_move"
 
         private val FILE_READ_TOOLS: Set<String> =
-            setOf("read", "view_image", "files_list", "files_stat", "glob", "grep")
+            setOf("read", "view_image", "files_stat", "glob", "grep")
 
         private val FILE_MUTATION_TOOLS: Set<String> =
             setOf(

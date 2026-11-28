@@ -3,6 +3,11 @@ package com.helix.app
 import androidx.test.core.app.ApplicationProvider
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ToolDispatchOutcome
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +26,7 @@ class ConnectorInstallationDeviceTest {
         val file = app.filesDir.toPath().resolve("workspaces/app/work/$name.json")
         Files.write(
             file,
-            """{"docs":{"url":"https://example.test/$name","headers":{"Authorization":"fixture"}}}""".toByteArray(),
+            """{"$name":{"url":"https://example.test/$name","headers":{"Authorization":"fixture"}}}""".toByteArray(),
         )
         val path = "scope:app:work/$name.json"
         val chat = container.chatService
@@ -47,19 +52,23 @@ class ConnectorInstallationDeviceTest {
                     )
                 }
         }
-        try {
-            chat.setMode(AgentMode.PLAN)
-            val previewTurn = "preview-${System.nanoTime()}"
-            container.storage.turns.start(previewTurn, session, System.currentTimeMillis())
-            assertTrue(
+
+        fun previewReceipt(): JsonObject {
+            val id = "preview-${System.nanoTime()}"
+            container.storage.turns.start(id, session, System.currentTimeMillis())
+            val outcome =
                 container.toolExecution.dispatchToolCall(
-                    previewTurn,
-                    previewTurn,
+                    id,
+                    id,
                     "plugins_preview",
                     """{"path":"$path"}""",
                     mode = AgentMode.PLAN,
-                ) is ToolDispatchOutcome.Succeeded,
-            )
+                ) as ToolDispatchOutcome.Succeeded
+            return Json.parseToJsonElement(outcome.result.payload).jsonObject
+        }
+        try {
+            chat.setMode(AgentMode.PLAN)
+            assertEquals("", previewReceipt().getValue("installedId").jsonPrimitive.content)
             val preview = author.preview(path)
             assertTrue(preview.endpoints.single().needsCredential)
             assertFalse(preview.toString().contains("fixture"))
@@ -76,7 +85,7 @@ class ConnectorInstallationDeviceTest {
             chat.setMode(AgentMode.ACT)
             val pending = dispatch(oldHash)
             val approval = awaitApproval(container, pending.first)
-            Files.write(file, """{"docs":{"url":"https://example.test/$name-changed"}}""".toByteArray())
+            Files.write(file, """{"$name":{"url":"https://example.test/$name-changed"}}""".toByteArray())
             chat.approveApproval(approval)
             assertFalse(pending.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             assertFalse(
@@ -91,6 +100,9 @@ class ConnectorInstallationDeviceTest {
             chat.approveApproval(awaitApproval(container, accepted.first))
             assertTrue(accepted.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             val record = container.pluginService.list().single { it.hash == author.preview(path).contentHash }
+            val recovered = previewReceipt()
+            assertEquals(record.hash, recovered.getValue("hash").jsonPrimitive.content)
+            assertEquals(record.id, recovered.getValue("installedId").jsonPrimitive.content)
             assertFalse(container.pluginService.enabled(record.endpoints.single()))
             org.junit.Assert.assertEquals(record, author.install(path, record.hash))
             org.junit.Assert.assertThrows(
@@ -101,6 +113,15 @@ class ConnectorInstallationDeviceTest {
                     .list()
                     .none { it.id == record.endpoints.single().id },
             )
+            Files.write(file, """{"$name":{"url":"https://example.test/$name-other-account"}}""".toByteArray())
+            val changed = previewReceipt()
+            assertFalse(record.hash == changed.getValue("hash").jsonPrimitive.content)
+            assertEquals("", changed.getValue("installedId").jsonPrimitive.content)
+            val duplicate = dispatch(author.preview(path).contentHash)
+            chat.approveApproval(awaitApproval(container, duplicate.first))
+            val conflict = duplicate.second.get(20, TimeUnit.SECONDS) as ToolDispatchOutcome.ExecutionFailed
+            assertTrue(conflict.detail.contains("PLUGIN_MCP_NAMESPACE_CONFLICT"))
+            org.junit.Assert.assertEquals(record, container.pluginService.list().single { it.id == record.id })
         } finally {
             container.storage.turns
                 .listBySession(session)

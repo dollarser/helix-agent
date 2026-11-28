@@ -469,7 +469,9 @@ internal fun AppConversationRoute(
             return@LaunchedEffect
         }
         if (buffer.attachmentsReady && editMessageId == null) {
-            buffer.synchronizeAttachments { chatService.currentStagedAttachmentIds(sessionId) }
+            buffer.synchronizeAttachments {
+                chatService.stagedDraftAttachmentIds(sessionId)
+            }
         }
     }
     LaunchedEffect(buffer, buffer.value, buffer.saved, buffer.ready, buffer.sending, editMessageId) {

@@ -43,7 +43,31 @@ data class ActiveAutomationSession(
     val allowSystemSettings: Boolean = false,
     val conversationId: String? = null,
     val turnId: String? = null,
-)
+    val shareScreens: Boolean = false,
+) {
+    internal fun accessibilityScreenshotError(api: Int): String? =
+        when {
+            !shareScreens -> {
+                "SCREEN_SHARING_NOT_AUTHORIZED"
+            }
+
+            api < 30 -> {
+                "SCREENSHOT_REQUIRES_API_30"
+            }
+
+            api < 34 && (!scope.allApplications || scope.deniedPackages.isNotEmpty()) -> {
+                "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT"
+            }
+
+            else -> {
+                null
+            }
+        }
+
+    internal fun matchesGrant(grant: com.helix.extensions.mobileuse.config.MobileUseGrant?): Boolean =
+        grant != null && conversationId == grant.conversationId && scope == grant.scope &&
+            shareScreens == grant.shareScreens
+}
 
 internal enum class AutomationActionAdmission {
     ADMITTED,
@@ -150,6 +174,7 @@ class AutomationSessionManager(
         val session =
             ActiveAutomationSession(
                 id = grantId,
+                shareScreens = true,
                 allowSystemSettings = allowSystemSettings || allApplications,
                 startedAt = now,
                 scope =
@@ -176,9 +201,7 @@ class AutomationSessionManager(
         turnId: String? = null,
     ): ActiveAutomationSession {
         val current = current()
-        if (current?.conversationId == grant.conversationId && current.scope == grant.scope &&
-            current.turnId == turnId
-        ) {
+        if (current != null && current.matchesGrant(grant) && current.turnId == turnId) {
             return current
         }
         val restored =
@@ -190,6 +213,7 @@ class AutomationSessionManager(
                     grant.scope.allApplications ||
                         grant.scope.allowedPackages.any { it in SystemSettingsTargets.packages },
                 conversationId = grant.conversationId,
+                shareScreens = grant.shareScreens,
                 turnId = turnId,
             )
         active = restored

@@ -167,7 +167,7 @@ class CurrentInstallVisualGestureDeviceTest {
                     assertEquals(true, result["pixelsAttached"]?.jsonPrimitive?.booleanOrNull)
                     screenshotFrame = result["frame"]?.jsonPrimitive?.content
                     assertFalse("missing screenshot frame", screenshotFrame.isNullOrBlank())
-                    assertEquals(
+                    org.junit.Assert.assertNotEquals(
                         screenshotFrame,
                         Json
                             .parseToJsonElement(call.argsJson)

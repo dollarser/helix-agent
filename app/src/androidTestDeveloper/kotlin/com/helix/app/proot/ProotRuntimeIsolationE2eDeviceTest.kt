@@ -7,13 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.ProotJobClient
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -25,7 +23,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -35,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong
  * HXA-086 isolation from the MAIN-APP side (the companion-side
  * `ProotIsolationDeviceTest` covers the same boundary for the companion's
  * own app-data + shared storage + network; this class adds the piece only
- * the main app can prove): the guest of a real `code_linux_run` execution
+ * the main app can prove): the guest of a real `bash` execution
  * (the production executor, the same wiring as [ProotToolModule.registerTools])
  * can neither READ nor WRITE the main app's dataDir — the path is simply
  * outside the guest's visible universe (chroot + the runner's binds), and
@@ -84,7 +81,7 @@ class ProotRuntimeIsolationE2eDeviceTest {
     @Test
     fun theGuestCannotReadTheMainAppDataDir() {
         runOnWorker(timeoutMs = 180_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             markRan("e2e-iso-ran-read")
             // The marker lives in the MAIN APP's own filesDir (its dataDir).
             val marker =
@@ -95,22 +92,16 @@ class ProotRuntimeIsolationE2eDeviceTest {
                 val args =
                     buildJsonObject {
                         put(
-                            "argv",
-                            buildJsonArray {
-                                add(JsonPrimitive("/bin/sh"))
-                                add(JsonPrimitive("-c"))
-                                add(
-                                    JsonPrimitive(
-                                        "cat " + marker.absolutePath + " || echo READ-FAILED",
-                                    ),
-                                )
-                            },
+                            "script",
+                            JsonPrimitive(
+                                "cat " + marker.absolutePath + " || echo READ-FAILED",
+                            ),
                         )
                         put("timeoutSeconds", JsonPrimitive(60))
                     }
                 val call = linuxCall("tc-iso-read-", args)
                 val completed =
-                    LinuxRunTool.executor(productionExecutor(store)).execute(call)
+                    LinuxRunTool.executor(productionExecutor(workspace)).execute(call)
                         as ToolExecutorResult.Completed
                 // The sh command keeps exit 0 either way: the assertion is on
                 // WHAT the guest saw — ENOENT, never the marker content.
@@ -137,7 +128,7 @@ class ProotRuntimeIsolationE2eDeviceTest {
     @Test
     fun theGuestCannotWriteToTheMainAppDataDir() {
         runOnWorker(timeoutMs = 180_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             markRan("e2e-iso-ran-write")
             val target = File(context.filesDir, "e2e-086-mainapp-written.txt")
             if (target.exists()) target.delete()
@@ -145,22 +136,16 @@ class ProotRuntimeIsolationE2eDeviceTest {
                 val args =
                     buildJsonObject {
                         put(
-                            "argv",
-                            buildJsonArray {
-                                add(JsonPrimitive("/bin/sh"))
-                                add(JsonPrimitive("-c"))
-                                add(
-                                    JsonPrimitive(
-                                        "touch " + target.absolutePath + " 2>/dev/null || echo WRITE-FAILED",
-                                    ),
-                                )
-                            },
+                            "script",
+                            JsonPrimitive(
+                                "touch " + target.absolutePath + " 2>/dev/null || echo WRITE-FAILED",
+                            ),
                         )
                         put("timeoutSeconds", JsonPrimitive(60))
                     }
                 val call = linuxCall("tc-iso-write-", args)
                 val completed =
-                    LinuxRunTool.executor(productionExecutor(store)).execute(call)
+                    LinuxRunTool.executor(productionExecutor(workspace)).execute(call)
                         as ToolExecutorResult.Completed
                 assertEquals(
                     "0",
@@ -201,48 +186,46 @@ class ProotRuntimeIsolationE2eDeviceTest {
                 },
         )
 
-    private fun productionExecutor(store: WorkspaceArtifactStore): LinuxRunTool.LinuxExecutor {
+    private fun productionExecutor(workspace: File): LinuxRunTool.LinuxExecutor {
         val scratchRoot = File(context.filesDir, "proot-iso-e2e-" + nextId())
         scratch += scratchRoot
-        return LinuxJobExecution(
-            client = jobClient,
-            gate = { LinuxRuntimeGate.READY },
-            store = store,
-            scratchRoot = scratchRoot,
-            jobIdProvider = {
-                "job_" +
-                    System
-                        .nanoTime()
-                        .toUInt()
-                        .toString(16)
-                        .padStart(6, '0')
-                        .takeLast(6) +
-                    java.util.UUID
-                        .randomUUID()
-                        .toString()
-                        .replace("-", "")
-                        .take(6)
-                        .lowercase()
-            },
-            knownSecretValues = { emptySet() },
-            recheckBeforeSubmit = { null },
-            persistVerifiedResult = { _, _, _ -> }, // Direct fixture has no session-owned archive.
-            beforeSubmit = { _, _ -> }, // Direct client fixture has no persisted ToolCall.
-        )
+        val executor =
+            LinuxJobExecution(
+                client = jobClient,
+                gate = { LinuxRuntimeGate.READY },
+                registeredArtifacts = { call ->
+                    check(call.artifactPaths.isEmpty())
+                    ProotLiveArtifacts.summary(requireNotNull(call.workspaceReference), emptyList())
+                },
+                scratchRoot = scratchRoot,
+                jobIdProvider = {
+                    "job_" +
+                        System
+                            .nanoTime()
+                            .toUInt()
+                            .toString(16)
+                            .padStart(6, '0')
+                            .takeLast(6) +
+                        java.util.UUID
+                            .randomUUID()
+                            .toString()
+                            .replace("-", "")
+                            .take(6)
+                            .lowercase()
+                },
+                knownSecretValues = { emptySet() },
+                recheckBeforeSubmit = { null },
+                persistVerifiedResult = { _, _, _ -> }, // Direct fixture has no session-owned archive.
+                beforeSubmit = { _, _ -> }, // Direct client fixture has no persisted ToolCall.
+            )
+        return boundTestExecutor(workspace, executor)
     }
 
-    private fun e2eWorkspaceStore(): WorkspaceArtifactStore {
-        val root = context.filesDir
-        val rootPath =
-            java.nio.file.Paths
-                .get(root.absolutePath)
-        Files.createDirectories(rootPath)
-        val resolver = { sid: String ->
-            require(sid == "app") { "scope $sid unavailable in the E2E" }
-            rootPath
+    private fun newWorkspace(): File =
+        File(context.filesDir, "workspaces/app/test-${java.util.UUID.randomUUID()}").canonicalFile.also {
+            check(it.mkdirs())
+            scratch += it
         }
-        return WorkspaceArtifactStore(resolver)
-    }
 
     /** Fresh host-side marker (test process filesDir): proof the test body ran. */
     private var ranMarker: File? = null

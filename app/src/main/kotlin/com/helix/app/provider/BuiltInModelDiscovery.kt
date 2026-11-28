@@ -27,6 +27,12 @@ internal class BuiltInModelDiscovery(
 
     fun current(): BuiltInModelCatalog = synchronized(publicationLock) { store.read() }
 
+    suspend fun declaresNativeSearch(model: String): Boolean {
+        refresh(false)
+        val catalog = current()
+        return catalog.failure == null && catalog.fresh(now()) && model in catalog.nativeWebSearchModels
+    }
+
     suspend fun contextWindow(
         model: String,
         force: Boolean = false,
@@ -153,6 +159,7 @@ internal class BuiltInModelDiscovery(
             successfulAt = now(),
             completeModels = complete,
             contextWindows = windows,
+            nativeWebSearchModels = catalog.nativeWebSearchModels,
         )
     }
 

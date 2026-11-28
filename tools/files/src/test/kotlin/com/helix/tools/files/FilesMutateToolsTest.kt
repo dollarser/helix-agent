@@ -2,6 +2,7 @@ package com.helix.tools.files
 
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
@@ -65,7 +66,6 @@ class FilesMutateToolsTest {
                         put("path", path)
                         put("oldText", "original")
                         put("newText", "edited")
-                        put("expectedSha256", previous)
                     },
                 ),
             ) as ToolExecutorResult.Completed
@@ -86,8 +86,10 @@ class FilesMutateToolsTest {
                         put("path", path)
                         put("content", Files.readString(root.resolve("work/source.before.txt")))
                         put("overwrite", true)
-                        put("expectedSha256", expected)
                     },
+                ).copy(
+                    observedFileVersion =
+                        Sha256(expected),
                 ),
             )
         assertTrue(restore(published) is ToolExecutorResult.Failed)

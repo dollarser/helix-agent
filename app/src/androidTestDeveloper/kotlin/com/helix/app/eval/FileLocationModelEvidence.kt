@@ -40,7 +40,7 @@ internal fun verifyFileLocationEvidence(
                     val payload = JSONObject(content)
                     val supported =
                         if (name == "read") {
-                            token in content
+                            payload.optString("type") == "file" && token in payload.optString("text")
                         } else {
                             path in content && payload.optBoolean("complete") && !payload.optBoolean("truncated") &&
                                 payload.optInt("unreadableEntries") == 0 && payload.optInt("skippedContentFiles") == 0

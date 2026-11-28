@@ -22,6 +22,15 @@ import java.util.UUID
  * Grant facts are injected; OS persisted-grant/picker coverage belongs to WorkspaceSystemSafDeviceTest.
  */
 class SafDirectoryReliabilityDeviceTest {
+    @Test fun readDotPagesUseTheDocumentProviderAndRejectRevocation() =
+        withFixture { f ->
+            f.saf.create("owned", true)
+            val contract = SafNativeSearchContract(f.saf, f.scope, "owned")
+            contract.verifyReadPages()
+            f.live = false
+            contract.verifyReadRevoked()
+        }
+
     @Test fun nestedSearchHonorsResultAndScanLimitsAndHidesMetadata() =
         withFixture { f ->
             f.saf.create("nested", true)

@@ -5,6 +5,13 @@ import kotlinx.serialization.json.JsonObject
 /** Durable commands finish before publication or execution. No external effect runs in a transaction. */
 @Suppress("TooManyFunctions") // One consumer owns preparation, approval, execution and progress facts.
 internal interface ToolGatewayStore {
+    /** Content-addressed result envelope hash; distinct from the observed file's hash. */
+    fun verifiedReadPayloadHash(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+    ): String?
+
     fun turn(turnId: String): ToolDispatchTurn
 
     fun batchTurn(

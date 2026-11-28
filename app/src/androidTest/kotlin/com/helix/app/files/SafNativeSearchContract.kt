@@ -1,12 +1,15 @@
 package com.helix.app.files
 
+import com.helix.app.application.tools.FileToolArguments
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.tools.files.GlobTool
 import com.helix.tools.files.GrepTool
+import com.helix.tools.files.ReadTool
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
@@ -26,6 +29,7 @@ internal class SafNativeSearchContract(
     private val scope: String,
     owned: String,
 ) {
+    private val readBase = FileScopePath(scope, "$owned/read-pages")
     private val base = "$owned/native"
     private val store =
         WorkspaceArtifactStore(
@@ -36,7 +40,50 @@ internal class SafNativeSearchContract(
             },
         )
 
+    fun verifyReadPages() {
+        val dir = readBase.relativePath
+        saf.create(dir, true)
+        put("$dir/a.txt", "from the document provider")
+        saf.create("$dir/b", true)
+        for ((offset, expected) in listOf("a.txt", "b").withIndex()) {
+            val args =
+                buildJsonObject {
+                    put("path", JsonPrimitive("."))
+                    put("offset", JsonPrimitive(offset))
+                    put("maxEntries", JsonPrimitive(1))
+                }
+            val page = (read(args) as ToolExecutorResult.Completed).output.jsonObject
+            assertEquals(JsonPrimitive("directory"), page["type"])
+            assertEquals(JsonPrimitive(readBase.toModelReference()), page["path"])
+            assertEquals(JsonPrimitive(offset), page["offset"])
+            assertEquals(JsonPrimitive(offset + 1), page["nextOffset"])
+            assertEquals(JsonPrimitive(offset == 1), page["eof"])
+            assertEquals(listOf(JsonPrimitive(expected)), page.getValue("entries").jsonArray.toList())
+        }
+        val child = read(buildJsonObject { put("path", JsonPrimitive("a.txt")) }) as ToolExecutorResult.Completed
+        assertEquals(JsonPrimitive("file"), child.output.jsonObject["type"])
+        assertEquals(JsonPrimitive("from the document provider"), child.output.jsonObject["text"])
+    }
+
+    fun verifyReadRevoked() {
+        assertTrue(read(buildJsonObject { put("path", JsonPrimitive(".")) }) is ToolExecutorResult.Failed)
+    }
+
+    private fun read(args: JsonObject) =
+        ReadTool.executor(store).execute(
+            ExecutableToolCall(
+                "saf-read",
+                "read",
+                "1",
+                FileToolArguments.normalize(args, readBase, "read"),
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.now().plusSeconds(30),
+                NoCancellation,
+            ),
+        )
+
     fun verify() {
+        verifyReadPages()
         saf.create(base, true)
         saf.create("$base/nested", true)
         put("$base/条款.md", "decoy\nnot the requested clause")
@@ -44,7 +91,7 @@ internal class SafNativeSearchContract(
         val glob = output(false, "pattern" to "**/*.md")
         assertEquals("true", glob.getValue("complete").jsonPrimitive.content)
         assertEquals(
-            setOf("scope:$scope:$base/条款.md", "scope:$scope:$base/nested/条款.md"),
+            setOf("条款.md", "nested/条款.md"),
             hits(glob).map { it.getValue("path").jsonPrimitive.content }.toSet(),
         )
         val page = output(false, "pattern" to "**/*.md", "maxResults" to 1)
@@ -52,9 +99,13 @@ internal class SafNativeSearchContract(
         assertEquals("1", page.getValue("nextOffset").jsonPrimitive.content)
         val second = output(false, "pattern" to "**/*.md", "maxResults" to 1, "offset" to 1)
         assertNotEquals(hits(page).single()["path"], hits(second).single()["path"])
-        val hit = hits(output(true, "query" to "CLAUSE.[42]")).single()
+        val grep = output(true, "query" to "CLAUSE.[42]")
+        val searchRoot = FileScopePath.fromModelReference(grep.getValue("path").jsonPrimitive.content)
+        assertEquals(FileScopePath(scope, base), searchRoot)
+        val hit = hits(grep).single()
         assertEquals("2", hit.getValue("line").jsonPrimitive.content)
-        val path = FileScopePath.fromModelReference(hit.getValue("path").jsonPrimitive.content)
+        val relativePath = hit.getValue("path").jsonPrimitive.content
+        val path = FileScopePath(searchRoot.scopeId, "${searchRoot.relativePath}/$relativePath")
         assertEquals("$base/nested/条款.md", path.relativePath)
         assertEquals(store.readWindow(path, 0, 1024, true).sha256, hit.getValue("sha256").jsonPrimitive.content)
         put(path.relativePath, "changed\nCLAUSE.[42] 乙方")
@@ -70,6 +121,7 @@ internal class SafNativeSearchContract(
     }
 
     fun verifyRevoked() {
+        verifyReadRevoked()
         val result =
             GlobTool.executor(store).execute(
                 ExecutableToolCall(

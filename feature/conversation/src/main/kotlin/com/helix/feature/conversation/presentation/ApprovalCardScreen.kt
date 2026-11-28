@@ -63,7 +63,15 @@ fun ApprovalCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val purpose = ToolPurpose.text(card.toolName, card.arguments)
+            val command = card.toolName in CommandTitle.launchers
+            val purpose =
+                if (command) {
+                    stringResource(
+                        ToolPurpose.actionRes(card.toolName),
+                    )
+                } else {
+                    ToolPurpose.text(card.toolName, card.arguments)
+                }
             Text(
                 if (card.state == ApprovalCardState.PENDING) {
                     stringResource(R.string.approval_review_action, purpose)
@@ -75,19 +83,7 @@ fun ApprovalCard(
             if (expanded) {
                 ApprovalCardFields(card)
             } else {
-                Text(
-                    ApprovalArgumentPreview
-                        .text(card.arguments),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 3,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("approval-card-summary-${card.approvalId}"),
-                )
-                Text(
-                    localizedString(card.operationRes, card.operationArgs.map { stringResource(it) }),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                card.networkOrigin?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                ApprovalSummary(card, command)
             }
             TextButton(
                 onClick = { expanded = !expanded },
@@ -98,6 +94,32 @@ fun ApprovalCard(
             ApprovalCardActions(card, onApprove, onDeny)
         }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun ApprovalSummary(
+    card: ApprovalCardUi,
+    command: Boolean,
+) {
+    Text(
+        if (command) {
+            card.codeExecution?.code ?: card.arguments
+        } else {
+            ApprovalArgumentPreview.text(
+                card.arguments,
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = if (command) Int.MAX_VALUE else 3,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier.testTag("approval-card-summary-${card.approvalId}"),
+    )
+    Text(
+        localizedString(card.operationRes, card.operationArgs.map { stringResource(it) }),
+        style = MaterialTheme.typography.labelMedium,
+    )
+    card.networkOrigin?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 /** The card's mandated display fields (roadmap HXA-036 field list, in order). */
@@ -146,9 +168,6 @@ private fun ApprovalCardFields(card: ApprovalCardUi) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.testTag("approval-card-rule"),
         )
-    }
-    card.codeOrCommand?.let { code ->
-        FieldLine(stringResource(R.string.approval_code_command), code, tag = "approval-card-code")
     }
     card.codeExecution?.let { CodeExecutionBlock(it) }
     FieldLine(stringResource(R.string.approval_expected_impact), card.expectedImpact)

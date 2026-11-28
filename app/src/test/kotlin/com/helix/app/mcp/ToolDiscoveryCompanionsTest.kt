@@ -4,8 +4,6 @@ import com.helix.core.model.ToolName
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolDiscoveryCompanionsTest {
@@ -63,46 +61,29 @@ class ToolDiscoveryCompanionsTest {
         assertEquals(listOf(huge), ToolDiscoveryWorkset.retain(listOf(huge), listOf(recent), available))
     }
 
-    @Test fun recentGroupsAreChargedForModelOnlyMetadataAndRemainDiscoverable() {
+    @Test fun recentPluginGroupFitsAtBudgetAndIsDeferredTogetherOneByteOver() {
         val recent = tool("sample_act", "sample_observe")
         val observe = tool("sample_observe")
 
-        fun rawBytes(tool: com.helix.tools.framework.ToolDescriptor): Long =
-            tool.name.value
-                .toByteArray()
-                .size +
-                tool.description
-                    .toByteArray()
-                    .size
-                    .toLong() +
-                tool.inputSchema
-                    .toString()
-                    .toByteArray()
-                    .size + 128L
-        val rawGroup = rawBytes(recent) + rawBytes(observe)
-        val newBase =
+        fun current(padding: Int) =
             tool("sample_new").copy(
-                inputSchema =
-                    kotlinx.serialization.json.buildJsonObject {
-                        put("type", kotlinx.serialization.json.JsonPrimitive("object"))
-                        put("description", kotlinx.serialization.json.JsonPrimitive(""))
-                    },
-            )
-        val padding = (64 * 1024L - rawGroup - rawBytes(newBase) - 100).toInt()
-        val current =
-            newBase.copy(
                 inputSchema =
                     kotlinx.serialization.json.buildJsonObject {
                         put("type", kotlinx.serialization.json.JsonPrimitive("object"))
                         put("description", kotlinx.serialization.json.JsonPrimitive("x".repeat(padding)))
                     },
             )
-        val available = listOf(current, recent, observe)
-        assertTrue(available.sumOf(::rawBytes) <= 64 * 1024L)
-        assertTrue(available.sumOf(ToolDiscoveryWorkset::bytes) > 64 * 1024L)
-        val selected = ToolDiscoveryWorkset.retain(listOf(current), listOf(recent), available)
-        assertEquals(listOf(current), selected)
-        assertFalse(recent in selected || observe in selected)
-        assertEquals(listOf(recent, observe), ToolDiscoveryWorkset.complete(listOf(recent), available))
+        val budget = 64 * 1024L
+        val padding = (budget - listOf(current(0), recent, observe).sumOf(ToolDiscoveryWorkset::bytes)).toInt()
+        for (extra in 0..1) {
+            val selected = current(padding + extra)
+            val available = listOf(selected, recent, observe)
+            assertEquals(budget + extra, available.sumOf(ToolDiscoveryWorkset::bytes))
+            assertEquals(
+                if (extra == 0) available else listOf(selected),
+                ToolDiscoveryWorkset.retain(listOf(selected), listOf(recent), available),
+            )
+            assertEquals(listOf(recent, observe), ToolDiscoveryWorkset.complete(listOf(recent), available))
+        }
     }
 }

@@ -62,12 +62,12 @@ class ScriptLinuxBridgeDeviceTest {
             args: JsonObject,
         ) = container.toolExecution.dispatchToolCall("$session-${++sequence}", session, tool, args.toString())
 
-        fun linux(vararg argv: String): JsonObject =
+        fun linux(script: String): JsonObject =
             succeeded(
                 dispatch(
-                    "code_linux_run",
+                    "bash",
                     buildJsonObject {
-                        put("argv", JsonArray(argv.map(::JsonPrimitive)))
+                        put("script", script)
                         put("workspace", "scope:app:")
                         put("cwd", cwd)
                         put("toolBridge", true)
@@ -77,14 +77,14 @@ class ScriptLinuxBridgeDeviceTest {
         try {
             check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
             settings.setEnabled(true)
-            val python = linux("python3", "-c", pythonSource)
+            val python = linux("python3 - <<'PY'\n$pythonSource\nPY")
             assertTrue(
                 python
                     .getValue("stdout")
                     .jsonPrimitive.content
                     .contains("PYTHON_BRIDGE_OK"),
             )
-            val node = linux("node", "--input-type=module", "-e", nodeSource)
+            val node = linux("node --input-type=module - <<'JS'\n$nodeSource\nJS")
             assertTrue(
                 node
                     .getValue("stdout")

@@ -25,6 +25,40 @@ class UserQuestionService(
         val answerRequestId: String = "answer:$id",
     )
 
+    data class AnswerDraft(
+        val selected: Set<String> = emptySet(),
+        val custom: String = "",
+    ) {
+        fun toggle(
+            option: String,
+            multiple: Boolean,
+        ): AnswerDraft =
+            AnswerDraft(
+                selected =
+                    when {
+                        option in selected -> selected - option
+                        multiple -> selected + option
+                        else -> setOf(option)
+                    },
+            )
+
+        fun edit(text: String): AnswerDraft =
+            when {
+                text.length > 4000 -> this
+                text.isBlank() -> copy(custom = text)
+                else -> AnswerDraft(custom = text)
+            }
+
+        fun submission(question: Question): ChatSubmission {
+            require(selected.all { it in question.options })
+            require(question.multiple || selected.size <= 1)
+            require(custom.length <= 4000 && (custom.isBlank() || selected.isEmpty()))
+            val value = custom.trim().ifBlank { question.options.filter { it in selected }.joinToString("; ") }
+            require(value.isNotBlank())
+            return ChatSubmission(question.sessionId, 0, question.answerRequestId, "${question.text}\n$value")
+        }
+    }
+
     fun answerChanges(sessionId: String): kotlinx.coroutines.flow.Flow<Long> =
         storage.sessionInputs.observeAnswerRevision(sessionId)
 
@@ -93,22 +127,11 @@ class UserQuestionService(
 
     suspend fun answer(
         question: Question,
-        selected: Set<String>,
-        custom: String,
+        draft: AnswerDraft,
         chat: ChatService,
     ): Boolean {
         require(pending(question.sessionId).any { it == question }) { "Question is no longer pending" }
-        require(selected.all { it in question.options })
-        require(question.multiple || selected.size <= 1)
-        require(custom.length <= 4000)
-        val value = custom.trim().ifBlank { question.options.filter { it in selected }.joinToString("; ") }
-        require(value.isNotBlank())
-        val result =
-            chat
-                .sendQuestionAnswer(
-                    ChatSubmission(question.sessionId, 0, question.answerRequestId, "${question.text}\n$value"),
-                ).await()
-                .outcome
+        val result = chat.sendQuestionAnswer(draft.submission(question)).await().outcome
         return result is ChatSubmissionOutcome.Accepted || result is ChatSubmissionOutcome.Enqueued
     }
 

@@ -426,6 +426,52 @@ class AgentLoopHeadlessTest {
             assertTrue(requireNotNull(recorded.first).content.endsWith("HISTORY DATA:\n"))
         }
 
+    @Test fun automaticNoGainSettlesUsageAndReadmitsOriginalThroughGoalBudget() =
+        runBlocking {
+            for (allowOrdinary in listOf(false, true)) {
+                val fixture =
+                    HeadlessLoopFixture { index ->
+                        val text = if (index == 0) "expanded notes ".repeat(240) else "done"
+                        listOf(ModelEvent.TextDelta(text), ModelEvent.Usage(90, 10), ModelEvent.Completed("stop"))
+                    }
+                val original = fixture.journal.history.toList()
+                fixture.source =
+                    object : ContextCompactionSource {
+                        override suspend fun inputFloor(model: String) = 0L
+
+                        override suspend fun plan(
+                            request: TurnContextRequest,
+                            settings: com.helix.provider.api.ProviderContextSettings,
+                            force: Boolean,
+                            inputScale: Double,
+                        ): ContextCompactionPlan {
+                            check(fixture.requests.isEmpty())
+                            val format = ContextSummaryFormat("Summarize.", "Preserve facts.")
+                            return ContextCompactionPlan(
+                                1,
+                                SummaryOutputBudget(128, 128).modelRequest(request.model, "history", format),
+                                request,
+                                originalInputTokens = 512,
+                            )
+                        }
+                    }
+                fixture.admitGoalRequest = { it.messages != original || allowOrdinary }
+                val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+                val terminal =
+                    if (allowOrdinary) {
+                        ModelStreamTerminal(TurnState.COMPLETED, null)
+                    } else {
+                        ModelStreamTerminal(TurnState.FAILED, "GOAL_BUDGET_LIMIT")
+                    }
+                assertEquals(TurnLoopResult.Terminal(terminal), result)
+                assertEquals(if (allowOrdinary) 2 else 1, fixture.requests.size)
+                if (allowOrdinary) assertEquals(original, fixture.requests.last().messages)
+                assertEquals(fixture.requests.size * 100L, fixture.tokenCount)
+                assertEquals(0, fixture.journal.compactions)
+                assertTrue(fixture.dispatched.isEmpty())
+            }
+        }
+
     private fun calls(fragmented: Boolean): List<ModelEvent> =
         buildList {
             listOf("wire-a", "wire-b").forEachIndexed { index, id ->

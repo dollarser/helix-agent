@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
+import com.helix.app.R
 import com.helix.app.connector.ConnectorSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,6 +85,7 @@ class PluginImportDeviceTest {
             preview(config(name, "new"))
             waitFor("connector-install")
             compose.onNodeWithTag("connector-install").assertIsNotEnabled()
+            compose.onNodeWithTag("plugin-import-separate").assertDoesNotExist()
             assertEquals(old.hash, service.list().single { it.id == old.id }.hash)
             assertNull(used)
             click("plugin-import-target-${old.id}")
@@ -95,6 +98,28 @@ class PluginImportDeviceTest {
             assertEquals(old.id, used)
         } finally {
             service.list().filter { it.id == old.id }.forEach(service::remove)
+        }
+    }
+
+    @Test fun previewShowsFixedConflictForNamespaceOwnedByAnotherSource() {
+        val name = "market-${UUID.randomUUID().toString().take(8)}"
+        val original = service.install(service.previewJson(config(name, "original")), "marketplace:$name")
+        try {
+            compose.setContent {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ConnectorSection(service, showInstalled = false)
+                }
+            }
+            click("connector-paste")
+            preview(config(name, "other-account"))
+            waitFor("plugin-import-error")
+            val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+            val conflict = app.getString(R.string.plugin_import_namespace_conflict)
+            compose.onNodeWithTag("plugin-import-error").assertTextEquals(conflict)
+            compose.onNodeWithTag("connector-install").assertDoesNotExist()
+            assertEquals(original, service.list().single { it.id == original.id })
+        } finally {
+            service.remove(original)
         }
     }
 

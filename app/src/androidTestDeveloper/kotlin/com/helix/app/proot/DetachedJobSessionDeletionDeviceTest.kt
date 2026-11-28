@@ -3,13 +3,17 @@ package com.helix.app.proot
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
+import com.helix.app.chat.SessionFork
+import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolCallState
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.TurnState
 import com.helix.runtime.proot.app.ProotRuntimeInstaller
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.core.LinuxProcessStat
 import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.tools.framework.ExecutionOwnership
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -57,6 +61,58 @@ class DetachedJobSessionDeletionDeviceTest {
         }
     }
 
+    @Test fun forkCannotObserveOrCancelItsParentsRunningJob() {
+        DetachedJobJourneyFixture(app).use { f ->
+            val process = startProcess(f)
+            completeTurn(f)
+            val branch = "fork-${f.id}"
+            val message = f.storage.messages.append("msg-${f.id}", f.id, null, "USER", "TEXT", f.id)
+            SessionFork(f.storage).create(f.id, message.id, branch, "Branch", System.currentTimeMillis())
+            try {
+                f.permission(SessionPermissionMode.FULL_ACCESS, branch)
+                val now = System.currentTimeMillis()
+                f.storage.turns.start(branch, branch, now)
+                val args = JsonObject(mapOf("originalCallId" to JsonPrimitive(f.id)))
+                assertForeignLiveControlsRejected(f, branch, args)
+                val binding = ProotJobBindingStore(f.storage).resolveDetached(f.id, f.id)
+                assertEquals(ProotJobState.RUNNING, DetachedJobClient(app).query(binding).record?.state)
+                assertTrue(process.isAlive())
+                val turn = "control-${f.id}"
+                f.storage.turns.start(turn, f.id, now)
+                val cancel = f.dispatch(f.id, turn, turn, DetachedJobTools.CANCEL, args)
+                assertTrue(cancel.toString(), cancel is ToolDispatchOutcome.Succeeded)
+                val record = f.awaitTerminal()
+                assertEquals(binding.executionId, record.executionId)
+                assertEquals(binding.jobId, record.jobId)
+                assertEquals(ProotJobState.CANCELLED, record.state)
+                assertTrue(!process.isAlive())
+                val collect = DetachedJobTools.COLLECT
+                assertForeignRejected(f.dispatch(branch, branch, "$branch-$collect", collect, args))
+            } finally {
+                f.storage.sessions.archive(branch, System.currentTimeMillis())
+            }
+        }
+    }
+
+    private fun assertForeignLiveControlsRejected(
+        f: DetachedJobJourneyFixture,
+        branch: String,
+        args: JsonObject,
+    ) {
+        val await = JsonObject(mapOf("handles" to JsonArray(listOf(JsonPrimitive(f.id)))))
+        for (tool in listOf(DetachedJobTools.STATUS, DetachedJobTools.AWAIT, DetachedJobTools.CANCEL)) {
+            val input = if (tool == DetachedJobTools.AWAIT) await else args
+            assertForeignRejected(f.dispatch(branch, branch, "$branch-$tool", tool, input))
+        }
+    }
+
+    private fun assertForeignRejected(outcome: ToolDispatchOutcome) {
+        assertTrue(outcome.toString(), outcome is ToolDispatchOutcome.ExecutionFailed)
+        val failure = outcome as ToolDispatchOutcome.ExecutionFailed
+        assertTrue(failure.detail, failure.detail.startsWith("JOB_HANDLE_INVALID:"))
+        assertTrue(failure.sideEffectFree)
+    }
+
     @Test fun activeTurnBlocksDeletionBeforeItsProcessIsStopped() {
         DetachedJobJourneyFixture(app).use { target ->
             val process = startProcess(target)
@@ -94,7 +150,7 @@ class DetachedJobSessionDeletionDeviceTest {
     }
 
     private fun startProcess(f: DetachedJobJourneyFixture): LinuxProcessStat {
-        f.start("exec sleep 120") { args -> JsonObject(args + ("workspaceMode" to JsonPrimitive("snapshot"))) }
+        f.start("exec sleep 120")
         assertTrue(
             f.storage.goalControls
                 .bySession(f.id)

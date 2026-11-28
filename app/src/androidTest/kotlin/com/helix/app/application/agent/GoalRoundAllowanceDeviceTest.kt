@@ -130,7 +130,8 @@ class GoalRoundAllowanceDeviceTest {
                     f.goal,
                     revision,
                     "edit",
-                    """{"objective":"Edited synthetic target"}""",
+                    """{"goal_id":"${f.goal}","revision":$revision,"action":"edit",
+                    "objective":"Edited synthetic target"}""",
                 ),
             )
             kotlinx.coroutines.runBlocking { edit.beginModelStream() }

@@ -41,7 +41,7 @@ fun conversationEntries(screen: ChatScreenState): List<ConversationEntry> {
     screen.toolTimeline.forEach { keys += it.turnId }
     screen.subscriptionRecoveries.forEach { keys += it.turnId }
     val messages = screen.messages.groupBy { it.turnId ?: "message-${it.id}" }
-    val tools = screen.toolTimeline.groupBy { it.turnId }
+    val tools = CommandTitle.attachOriginalTitles(screen.toolTimeline).groupBy { it.turnId }
     val recoveries = screen.subscriptionRecoveries.groupBy { it.turnId }
     return keys.map { key ->
         ConversationEntry(

@@ -325,7 +325,7 @@ class ClosedLoopRealModelDeviceTest {
     ): String =
         "Owned synthetic test, only this session workspace. Demonstrate THREE " +
             "distinct script bridges by calling time_now " +
-            "once via each: isolated code_javascript_run with toolBridge=true (helix.call), code_linux_run Python3 " +
+            "once via each: isolated code_javascript_run with toolBridge=true (helix.call), bash Python3 " +
             "(import helix; helix.call), and Node (import {call} from '/tmp/helix.mjs'; " +
             "await call). Use toolBridge=true; no native JS. " +
             "Then inspect and run the enabled owned Skill ${key.source}/${key.name}, " +

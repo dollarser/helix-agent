@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="session_fork_title">%1$s · Branch</string>
-    <string name="session_fork_failed">Cannot create a complete branch here. Choose an earlier complete message. The original conversation is preserved.</string>
+    <string name="session_fork_incomplete">Cannot create a complete branch here. Choose an earlier complete message. The original conversation is preserved.</string>
+    <string name="session_fork_failed">Couldn’t create the branch. Try branching from this message again.</string>
     <string name="chat_attachment_button">Attachment</string>
     <string name="chat_blocked_cannot_read_file">Could not read the file; please select it again.</string>
     <string name="chat_blocked_egress_target_changed">The egress target has changed; please send again.</string>

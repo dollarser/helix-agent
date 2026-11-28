@@ -108,7 +108,6 @@ internal object NativeApprovalDisplay {
                 )
             },
             line(ConversationR.string.approval_arguments, card.arguments),
-            card.codeOrCommand?.let { line(ConversationR.string.approval_code_command, it) },
             card.codeExecution?.let {
                 listOf(
                     line(ConversationR.string.approval_code_sha256, it.codeSha256Short),
@@ -118,7 +117,7 @@ internal object NativeApprovalDisplay {
                         ConversationR.string.approval_online,
                         label(it.networkRes),
                     ),
-                    it.code,
+                    line(ConversationR.string.approval_code_command, it.code),
                 ).joinToString("\n")
             },
             line(ConversationR.string.approval_verifier, label(card.verifierRes)),

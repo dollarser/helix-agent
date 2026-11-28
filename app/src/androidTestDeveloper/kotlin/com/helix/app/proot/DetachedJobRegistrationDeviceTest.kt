@@ -10,7 +10,6 @@ import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
 import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ExecutionOwnership
 import com.helix.tools.framework.ToolExecutorResult
@@ -44,18 +43,18 @@ class DetachedJobRegistrationDeviceTest {
         ensureInstalledRuntime(context)
         val storage = context.appContainer.storage
         val id = UUID.randomUUID().toString()
-        val root = File(context.cacheDir, "registered-$id").apply { mkdirs() }
-        val workspace = WorkspaceArtifactStore({ root.toPath() }).also { it.ensureLayout("app") }
+        val root = File(context.filesDir, "workspaces/app/registered-$id").apply { mkdirs() }
+        val workspace = LinuxLiveWorkspace({ root }) { listOf(root.canonicalFile) }
         val owner = ExecutionOwnership(ExecutionOwnershipStore(File(root, "owner")))
         val registry = ToolRegistry()
 
         var budgetAccesses = 0
         val userActions =
-            DetachedJobRegistration.register(context, storage, workspace, registry, owner, {
+            DetachedJobRegistration.register(context, storage, registry, owner, {
                 budgetAccesses++
                 context.appContainer.chatService
             }, { LinuxRuntimeGate.READY }, { emptySet() }, {
-                LinuxRunTool.ParsedResult.Ok(it)
+                workspace.prepareResult(it)
             })
         assertEquals(0, budgetAccesses)
         storage.sessions.create(id, "Registered detached job", null, null, 1)
@@ -65,7 +64,7 @@ class DetachedJobRegistrationDeviceTest {
             1,
         )
         storage.turns.start(id, id, 2)
-        val args = originalArguments()
+        val args = originalArguments(root.name)
         storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", args.toString(), "RUNNING")
         val start =
             ExecutableToolCall(
@@ -97,11 +96,14 @@ class DetachedJobRegistrationDeviceTest {
         }
     }
 
-    private fun originalArguments() =
+    private fun originalArguments(directory: String) =
         buildJsonObject {
-            put("workspaceMode", "snapshot")
+            put("workspace", "scope:app:$directory")
             put("script", "printf registered-result > result.txt")
-            put("output", "scope:app:output/result.txt")
+            put(
+                "artifacts",
+                kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("result.txt"))),
+            )
             put("leaseSeconds", 10)
         }
 
@@ -155,7 +157,7 @@ class DetachedJobRegistrationDeviceTest {
             execute(registry, owner, control.copy(toolName = DetachedJobTools.COLLECT))
                 is ToolExecutorResult.Completed,
         )
-        assertEquals("registered-result", File(root, "output/result.txt").readText())
+        assertEquals("registered-result", File(root, "result.txt").readText())
         assertNull(owner.retainedOwners().singleOrNull())
     }
 
@@ -194,7 +196,7 @@ class DetachedJobRegistrationDeviceTest {
             BackgroundJobActionOutcome.SETTLED,
             actions.perform(job, BackgroundJobAction.COLLECT) { false },
         )
-        assertEquals("registered-result", File(root, "output/result.txt").readText())
+        assertEquals("registered-result", File(root, "result.txt").readText())
         assertNull(owner.retainedOwners().singleOrNull())
     }
 }

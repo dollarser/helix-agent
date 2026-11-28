@@ -32,19 +32,6 @@ internal class SystemPromptContext(
             templates,
         )
         contents.forEach(registry::register)
-        if (toolNames.isNotEmpty()) {
-            registry.register(
-                PromptSection(
-                    name = "tool.presentation",
-                    // Stable built-in guidance precedes request-fresh plugin/skill content.
-                    order = -1_790,
-                    scope = PromptScope.TOOL,
-                    source = PromptSource.BUILTIN_TEMPLATE,
-                ) {
-                    templates.text("tool-presentation").trim()
-                },
-            )
-        }
         registerExpert(registry, facts.expert)
         registerProject(registry, facts.project)
         registerMemory(registry, facts.memory, toolNames)
@@ -165,6 +152,6 @@ internal class SystemPromptContext(
     }
 
     private companion object {
-        val FILE_TOOL_NAMES = setOf("read", "view_image", "write", "edit", "files_list", "files_stat", "glob", "grep")
+        val FILE_TOOL_NAMES = setOf("read", "view_image", "write", "edit", "files_stat", "glob", "grep")
     }
 }

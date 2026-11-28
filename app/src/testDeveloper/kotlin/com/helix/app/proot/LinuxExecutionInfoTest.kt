@@ -14,7 +14,6 @@ class LinuxExecutionInfoTest {
         val info =
             linuxExecutionInfo(
                 call(listOf("scope:ws:project/src/main.kt")).copy(
-                    snapshot = false,
                     workspaceReference = "scope:ws:project",
                 ),
                 "job",
@@ -37,7 +36,6 @@ class LinuxExecutionInfoTest {
     private fun call(
         files: List<String>,
         cwd: String = "",
-        output: String? = null,
     ) = LinuxRunTool.ParsedLinuxCall(
         "call",
         "turn",
@@ -46,23 +44,22 @@ class LinuxExecutionInfoTest {
         cwd,
         emptyMap(),
         files,
-        output,
         1000,
-        snapshot = true,
+        workspaceReference = "scope:ws:",
     )
 
-    @Test fun reportsActualSnapshotNamesCwdAndExplicitImportWithoutChangingSources() {
-        val files = listOf("scope:ws:src/main.txt", "scope:other:src/main.txt")
-        val info = linuxExecutionInfo(call(files, "build", "scope:ws:output/result.txt"), "job")
-        assertEquals("snapshot", info["mode"]?.jsonPrimitive?.content)
+    @Test fun reportsDistinctOriginalPathsAndActualCwd() {
+        val files = listOf("scope:ws:src/main.txt", "scope:ws:other/main.txt")
+        val info = linuxExecutionInfo(call(files, "build"), "job")
+        assertEquals("in_place", info["mode"]?.jsonPrimitive?.content)
         assertEquals("local-proot", info["environment"]?.jsonPrimitive?.content)
         assertEquals("/workspace/build", info["cwd"]?.jsonPrimitive?.content)
         val mappings = info.getValue("inputMapping").jsonArray
-        assertEquals("/workspace/main.txt", mappings[0].jsonObject["guestPath"]?.jsonPrimitive?.content)
-        assertEquals("/workspace/main.txt-2", mappings[1].jsonObject["guestPath"]?.jsonPrimitive?.content)
+        assertEquals("/workspace/src/main.txt", mappings[0].jsonObject["guestPath"]?.jsonPrimitive?.content)
+        assertEquals("/workspace/other/main.txt", mappings[1].jsonObject["guestPath"]?.jsonPrimitive?.content)
         assertEquals(files[1], mappings[1].jsonObject["source"]?.jsonPrimitive?.content)
-        assertEquals("false", info["automaticSourceWriteback"]?.jsonPrimitive?.content)
-        assertEquals("scope:ws:output/result.txt", info["outputImportTarget"]?.jsonPrimitive?.content)
+        assertEquals("true", info["writesAffectOriginalFiles"]?.jsonPrimitive?.content)
+        assertFalse(info.containsKey("outputImportTarget"))
         assertEquals("false", info["inputMappingTruncated"]?.jsonPrimitive?.content)
     }
 

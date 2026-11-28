@@ -40,7 +40,7 @@ internal fun rememberSharedStorageNavigation(
                         state.openLocation(SharedStorageAccess.SCOPE_ID, path, fromHome = true)
                         state.reloadTick++
                     } else {
-                        state.status = permissionRequired
+                        state.status = loadFailed
                     }
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
@@ -55,6 +55,6 @@ internal fun rememberSharedStorageNavigation(
     val requestAccess = rememberWorkspaceStoragePermission(enter)
     return { path ->
         pendingPath = path
-        if (access.isWritable()) enter() else requestAccess()
+        if (access.isGranted()) enter() else requestAccess()
     }
 }

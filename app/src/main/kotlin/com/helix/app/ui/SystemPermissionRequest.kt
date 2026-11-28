@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.os.Build
-import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
@@ -23,7 +22,7 @@ internal sealed interface PermissionFlow {
         get() = null
 
     data class Runtime(
-        val name: String,
+        val names: List<String>,
     ) : PermissionFlow
 
     data class SettingsPage(
@@ -92,8 +91,16 @@ internal class SystemPermissionRequest(
                 }
             }
 
-            "allFiles", permission.MANAGE_EXTERNAL_STORAGE -> {
-                allFiles()
+            "allFiles" -> {
+                sharedStoragePermissionFlow(context, declared)
+            }
+
+            permission.MANAGE_EXTERNAL_STORAGE -> {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    sharedStoragePermissionFlow(context, declared)
+                } else {
+                    unsupportedPermission
+                }
             }
 
             "batteryOptimization" -> {
@@ -114,15 +121,6 @@ internal class SystemPermissionRequest(
             else -> {
                 runtime(name)
             }
-        }
-
-    private fun allFiles(): PermissionFlow =
-        if (Build.VERSION.SDK_INT >= 30) {
-            special(permission.MANAGE_EXTERNAL_STORAGE) {
-                allFilesPermissionFlow(context.packageName, Environment.isExternalStorageManager())
-            }
-        } else {
-            unsupportedPermission
         }
 
     private fun exactAlarm(): PermissionFlow =
@@ -185,7 +183,7 @@ internal class SystemPermissionRequest(
         return when {
             level != PermissionInfo.PROTECTION_DANGEROUS -> unsupportedPermission
             granted(name) -> permissionGranted
-            else -> PermissionFlow.Runtime(name)
+            else -> PermissionFlow.Runtime(listOf(name))
         }
     }
 }

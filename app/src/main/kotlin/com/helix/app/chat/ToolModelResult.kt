@@ -29,7 +29,7 @@ internal object ToolModelResult {
         val projected = projectEnvelope(name, payload)
         return if (reference != null && projected.toByteArray().size > MAX_INLINE_BYTES) {
             // Offsets and preview always address the saved original, never the transformed envelope.
-            largePayload(payload, reference)
+            largePayload(name, payload, reference)
         } else {
             projected
         }
@@ -67,11 +67,17 @@ internal object ToolModelResult {
     }
 
     private fun largePayload(
+        name: String,
         payload: String,
         reference: String,
     ): String {
         val document = runCatching { Json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
         return buildJsonObject {
+            if (name == "goal_get") {
+                (document?.get("goal") as? JsonObject)?.let { goal ->
+                    put("goal", JsonObject(goal.filterKeys { it == "id" || it == "revision" }))
+                }
+            }
             var remaining = 4096
             IMPORTANT_FIELDS.forEach { key ->
                 val value = document?.get(key)

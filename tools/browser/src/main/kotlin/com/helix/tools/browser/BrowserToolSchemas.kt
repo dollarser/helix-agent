@@ -7,9 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-// The `browser.*` built-in tools (roadmap HXA-062, doc 09 §3.3): the 11 in-app WebView actions —
-// open / navigate / back / forward / reload / snapshot / find / click / type / scroll / screenshot.
-//
 // Every tool is a thin, fail-closed mapper over the [BrowserToolBridge] port (implemented by
 // :feature:browser's `BrowserToolBridgeImpl`, wired in the app). The tool does no WebView work
 // itself: it parses its (already schema-validated) arguments, calls exactly one port method, and
@@ -161,3 +158,8 @@ internal fun actionStatusSchema(): JsonObject =
         listOf(ST_ACT_PERFORMED, ST_ACT_REFUSED, ST_ACT_STALE),
         "performed, refused (sensitive field), or stale-token (take a fresh snapshot).",
     )
+
+internal fun metadataPrefix(
+    value: String,
+    limit: Int,
+): String = value.take(limit).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }

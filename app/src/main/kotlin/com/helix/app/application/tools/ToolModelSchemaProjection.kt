@@ -11,6 +11,6 @@ internal object ToolModelSchemaProjection {
     ): ModelToolSchema {
         val schema = FileToolArguments.modelSchema(descriptor)
         val model = if (SkillReadArguments.handles(descriptor)) SkillReadArguments.project(schema, skills) else schema
-        return ToolPresentationMetadata.augment(model)
+        return ToolPresentationMetadata.project(descriptor, model)
     }
 }

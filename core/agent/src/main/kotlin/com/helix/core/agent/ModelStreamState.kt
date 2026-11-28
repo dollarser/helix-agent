@@ -1,6 +1,7 @@
 package com.helix.core.agent
 
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.Sha256
 import com.helix.core.model.TurnState
 
 /**
@@ -275,6 +276,7 @@ data class BufferedModelToolCall(
     val presentation: com.helix.core.model.ToolCallPresentation = com.helix.core.model.ToolCallPresentation.EMPTY,
     val bindingRef: com.helix.core.model.ToolBindingRef? = null,
     val bindingRequired: Boolean = false,
+    val observedFileVersion: Sha256? = null,
 )
 
 /**

@@ -1,8 +1,10 @@
 package com.helix.tools.browser
 
 import com.helix.tools.framework.ToolOrigin
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,6 +36,23 @@ class BrowserNavigationContractTest {
     @Test
     fun browserSearchExplainsHowToReadResultsAndItsApiAlternative() {
         val descriptor = BrowserSearchTool.descriptor(origin)
+        val schema = descriptor.inputSchema
+        assertEquals(listOf("query"), schema.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        val engine =
+            schema
+                .getValue("properties")
+                .jsonObject
+                .getValue("engine")
+                .jsonObject
+        assertEquals(
+            setOf("google", "bing", "baidu", "duckduckgo"),
+            engine
+                .getValue("enum")
+                .jsonArray
+                .map { it.jsonPrimitive.content }
+                .toSet(),
+        )
+        assertTrue(descriptor.description.contains("saved browser engine"))
         assertTrue(descriptor.description.contains("web_search"))
         assertTrue(descriptor.description.contains("browser_snapshot"))
         assertTrue(descriptor.description.contains("NOT search results"))

@@ -89,7 +89,7 @@ object AttachmentContext {
                 appendBlock(index + 1, blocks.size, block)
             }
             append("\n附件路径是 Helix 文件引用，不能直接作为终端或 Python 路径；")
-            append("编辑时先用 files_copy 显式复制到工作目录，或用 workspaceMode=snapshot、files 作为执行输入。")
+            append("需要在 Linux 中处理时，先用 files_copy 显式复制到工作目录。")
             append("原附件保留为会话快照。")
         }
     }

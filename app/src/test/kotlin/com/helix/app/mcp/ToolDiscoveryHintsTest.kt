@@ -84,8 +84,19 @@ class ToolDiscoveryHintsTest {
             output
                 .getValue("retryHint")
                 .jsonPrimitive.content
-                .contains("without source/category"),
+                .contains("without category"),
         )
+        val scopedQueries =
+            listOf(
+                """{"query":"inventory","source":"mcp:gitlab"}""",
+                """{"query":"inventory","source":"mcp:gitlab","category":"files"}""",
+            )
+        for (args in scopedQueries) {
+            val miss = execute(args)
+            assertEquals("no_matches", miss.getValue("status").jsonPrimitive.content)
+            val hint = miss.getValue("retryHint").jsonPrimitive.content
+            assertTrue(hint.contains("Keep the requested source"))
+        }
         assertFalse(discovery.visible("s", registry.all()).contains(tool))
         val retry = execute("""{"query":"inventory"}""")
         assertEquals("matched", retry["status"]?.jsonPrimitive?.content)

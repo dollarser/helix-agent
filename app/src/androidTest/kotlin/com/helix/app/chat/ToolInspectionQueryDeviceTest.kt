@@ -82,7 +82,6 @@ class ToolInspectionQueryDeviceTest {
                     "1",
                     args,
                     "FAILED",
-                    modelIntent = "读取项目笔记",
                     origin = ToolCallOrigin("model", 0),
                 )
             val savedResult = storage.toolResults.append("result", "row", "FAILED", "文件读取失败", result)

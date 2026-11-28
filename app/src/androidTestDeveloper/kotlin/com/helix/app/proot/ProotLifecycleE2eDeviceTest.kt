@@ -6,13 +6,11 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.core.model.CancelSignal
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.ProotJobClient
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -94,21 +92,14 @@ class ProotLifecycleE2eDeviceTest {
     @Test
     fun phaseFirstJobAfterCleanStateRunsByColdBind() {
         runOnWorker(timeoutMs = 180_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             markRan("e2e-lc-ran-cold")
             val args =
                 buildJsonObject {
-                    put(
-                        "argv",
-                        buildJsonArray {
-                            add(JsonPrimitive("/bin/sh"))
-                            add(JsonPrimitive("-c"))
-                            add(JsonPrimitive("echo COLD-BIND-OK"))
-                        },
-                    )
+                    put("script", JsonPrimitive("echo COLD-BIND-OK"))
                     put("timeoutSeconds", JsonPrimitive(60))
                 }
-            val result = LinuxRunTool.executor(productionExecutor(store)).execute(linuxCall("tc-lc-cold-", args))
+            val result = LinuxRunTool.executor(productionExecutor(workspace)).execute(linuxCall("tc-lc-cold-", args))
             val completed = result as? ToolExecutorResult.Completed ?: error("cold-bind job failed: $result")
             assertEquals(
                 "SUCCEEDED",
@@ -136,19 +127,16 @@ class ProotLifecycleE2eDeviceTest {
     @Test
     fun phaseForceStoppedCompanionIsStablyRefusedForJobs() {
         runOnWorker(timeoutMs = 120_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             markRan("e2e-lc-ran-fs")
             val args =
                 buildJsonObject {
-                    put(
-                        "argv",
-                        buildJsonArray { add(JsonPrimitive("true")) },
-                    )
+                    put("script", JsonPrimitive("true"))
                     put("timeoutSeconds", JsonPrimitive(30))
                 }
             val result =
                 LinuxRunTool
-                    .executor(productionExecutor(store, gate = { supervisorGate() }))
+                    .executor(productionExecutor(workspace, gate = { supervisorGate() }))
                     .execute(linuxCall("tc-lc-fs-", args))
             if (probeStoppedState(context)) {
                 val failed =
@@ -317,22 +305,15 @@ class ProotLifecycleE2eDeviceTest {
     @Test
     fun phaseLongJobForWakelockSampling() {
         runOnWorker(timeoutMs = 120_000L) {
-            val store = e2eWorkspaceStore()
+            val workspace = newWorkspace()
             markRan("e2e-lc-ran-wl")
             val args =
                 buildJsonObject {
-                    put(
-                        "argv",
-                        buildJsonArray {
-                            add(JsonPrimitive("/bin/sh"))
-                            add(JsonPrimitive("-c"))
-                            add(JsonPrimitive("sleep 12 && echo WAKELOCK-SAMPLE-OK"))
-                        },
-                    )
+                    put("script", JsonPrimitive("sleep 12 && echo WAKELOCK-SAMPLE-OK"))
                     put("timeoutSeconds", JsonPrimitive(60))
                 }
             val completed =
-                LinuxRunTool.executor(productionExecutor(store)).execute(linuxCall("tc-lc-wl-", args))
+                LinuxRunTool.executor(productionExecutor(workspace)).execute(linuxCall("tc-lc-wl-", args))
                     as ToolExecutorResult.Completed
             assertEquals(
                 "SUCCEEDED",
@@ -415,30 +396,35 @@ class ProotLifecycleE2eDeviceTest {
         )
 
     private fun productionExecutor(
-        store: WorkspaceArtifactStore,
+        workspace: File,
         gate: () -> LinuxRuntimeGate = { LinuxRuntimeGate.READY },
     ): LinuxRunTool.LinuxExecutor {
         val scratchRoot = File(context.filesDir, "proot-lc-e2e-" + nextId())
         scratch += scratchRoot
-        return LinuxJobExecution(
-            client = jobClient,
-            gate = gate,
-            store = store,
-            scratchRoot = scratchRoot,
-            jobIdProvider = {
-                "job_" +
-                    java.util.UUID
-                        .randomUUID()
-                        .toString()
-                        .replace("-", "")
-                        .take(12)
-                        .lowercase()
-            },
-            knownSecretValues = { emptySet() },
-            recheckBeforeSubmit = { null },
-            persistVerifiedResult = { _, _, _ -> }, // Direct fixture has no session-owned archive.
-            beforeSubmit = { _, _ -> }, // Direct client fixture has no persisted ToolCall.
-        )
+        val executor =
+            LinuxJobExecution(
+                client = jobClient,
+                gate = gate,
+                registeredArtifacts = { call ->
+                    check(call.artifactPaths.isEmpty())
+                    ProotLiveArtifacts.summary(requireNotNull(call.workspaceReference), emptyList())
+                },
+                scratchRoot = scratchRoot,
+                jobIdProvider = {
+                    "job_" +
+                        java.util.UUID
+                            .randomUUID()
+                            .toString()
+                            .replace("-", "")
+                            .take(12)
+                            .lowercase()
+                },
+                knownSecretValues = { emptySet() },
+                recheckBeforeSubmit = { null },
+                persistVerifiedResult = { _, _, _ -> }, // Direct fixture has no session-owned archive.
+                beforeSubmit = { _, _ -> }, // Direct client fixture has no persisted ToolCall.
+            )
+        return boundTestExecutor(workspace, executor)
     }
 
     /** The gate the module uses: local state + the persisted anchor (no bind). */
@@ -467,19 +453,11 @@ class ProotLifecycleE2eDeviceTest {
         }
     }
 
-    private fun e2eWorkspaceStore(): WorkspaceArtifactStore {
-        val root = context.filesDir
-        val rootPath =
-            java.nio.file.Paths
-                .get(root.absolutePath)
-        java.nio.file.Files
-            .createDirectories(rootPath)
-        val resolver = { sid: String ->
-            require(sid == "app") { "scope $sid unavailable in the E2E" }
-            rootPath
+    private fun newWorkspace(): File =
+        File(context.filesDir, "workspaces/app/test-${java.util.UUID.randomUUID()}").canonicalFile.also {
+            check(it.mkdirs())
+            scratch += it
         }
-        return WorkspaceArtifactStore(resolver)
-    }
 
     /** Fresh host-side marker (test process filesDir): proof the test body ran. */
     private var ranMarker: File? = null

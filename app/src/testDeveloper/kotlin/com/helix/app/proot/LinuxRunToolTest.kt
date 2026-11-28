@@ -3,7 +3,7 @@
 package com.helix.app.proot
 
 import com.helix.app.R
-import com.helix.app.application.tools.FileToolArguments
+import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ToolOperationClass
@@ -26,10 +26,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * HXA-085 (app, JVM): the `code_linux_run` tool contract — the registered descriptor
- * (L2 CODE_EXECUTION / LOCAL_PROOT / offline), the argument parsing (argv/script
- * exclusivity, caps), the stable parse failures, and the approval-card code section
- * (full script / argv + offline line). The production executor's job flow is
+ * HXA-085 (app, JVM): the `bash` tool contract — the registered descriptor
+ * (L2 CODE_EXECUTION / LOCAL_PROOT / offline), the bounded script parser, stable failures,
+ * and the approval-card code section
+ * (full script and network scope). The production executor's job flow is
  * device-verified (E2E) because it crosses the APK boundary.
  */
 class LinuxRunToolTest {
@@ -40,8 +40,6 @@ class LinuxRunToolTest {
                 put("exitCode", 0)
                 put("stdout", "ok")
                 put("stderr", "")
-                put("outputImported", false)
-                put("outputSha256", "")
                 put("logTruncated", false)
             }
         val schema = LinuxRunTool.descriptor().outputSchema
@@ -68,11 +66,11 @@ class LinuxRunToolTest {
     }
 
     @Test
-    fun modelExposurePreservesLinuxContractAndOnlyAnnotatesHostPaths() {
+    fun modelExposurePreservesLinuxBusinessContractAndAddsCommandDescription() {
         val descriptor = LinuxRunTool.descriptor()
         val exposed =
-            com.helix.app.application.tools.FileToolArguments
-                .modelSchema(descriptor)
+            ToolModelSchemaProjection.project(descriptor)
+        assertEquals("bash", exposed.name.value)
         assertEquals(descriptor.description, exposed.description)
         val schema =
             kotlinx.serialization.json.Json
@@ -82,16 +80,23 @@ class LinuxRunToolTest {
         assertEquals(original["cwd"], properties["cwd"])
         assertEquals(original["script"], properties["script"])
         assertEquals(descriptor.inputSchema["required"], schema["required"])
-        assertTrue(properties["files"].toString().contains("current session working directory"))
-        val filesDescription = (original["files"] as JsonObject)["description"] as JsonPrimitive
-        assertTrue(properties["files"].toString().contains(filesDescription.content))
+        val pathHelp = (schema.getValue("description") as JsonPrimitive).content
+        assertTrue(pathHelp.contains("current session working directory"))
+        assertEquals(original["files"], properties["files"])
         val job = DetachedJobTools.start()
-        assertEquals(
-            job.description,
-            com.helix.app.application.tools.FileToolArguments
-                .modelSchema(job)
-                .description,
-        )
+        for (tool in listOf(descriptor, job)) {
+            val projected = ToolModelSchemaProjection.project(tool)
+            val model =
+                kotlinx.serialization.json.Json
+                    .parseToJsonElement(projected.inputSchemaJson) as JsonObject
+            assertEquals(tool.description, projected.description)
+            assertEquals(tool.inputSchema["required"], model["required"])
+            val business = tool.inputSchema["properties"] as JsonObject
+            assertEquals(jsonArrayOf("script"), model["required"])
+            assertFalse("argv" in business)
+            assertFalse("description" in business)
+            assertEquals(business.keys + "description", (model["properties"] as JsonObject).keys)
+        }
     }
 
     // ------------------------------------------------------------------ descriptor
@@ -99,7 +104,7 @@ class LinuxRunToolTest {
     @Test
     fun descriptorIsL2CodeExecutionOnTheProotLaneOffline() {
         val d = LinuxRunTool.descriptor()
-        assertEquals("code_linux_run", d.name.value)
+        assertEquals("bash", d.name.value)
         assertEquals(ToolOperationClass.CODE_EXECUTION, d.operationClass)
         assertEquals(ExecutionTargetType.LOCAL_PROOT, d.executionTarget)
         // Generic L2: no auto-approve path can mint approval (ADR-0012).
@@ -115,51 +120,98 @@ class LinuxRunToolTest {
 
     // ------------------------------------------------------------------ parsing
 
-    @Test
-    fun exactlyOneOfArgvOrScriptIsRequired() {
-        assertParseFailure(emptyArgs(), "exactly one of")
-        assertParseFailure(
-            args {
-                put("argv", jsonArrayOf("sh", "-c", "echo hi"))
-                put("script", "echo hi")
-            },
-            "mutually exclusive",
-        )
-        assertParseFailure(
-            args { put("argv", jsonArrayOf()) },
-            "non-blank",
-        )
-        assertParseFailure(
-            args { put("argv", jsonArrayOf("  ", "arg")) },
-            "non-blank",
-        )
-        val original = listOf("python3", "", "  ", "a; echo never-interpolated")
-        assertEquals(
-            ProotJobCommand.Argv(original),
-            parsedOk(
+    @Test fun undeclaredCommandArgumentsCannotReachExecution() {
+        for ((name, value) in listOf(
+            "unknownOption" to "value",
+            "workspaceMode" to "snapshot",
+            "workspaceMode" to "in_place",
+            "output" to "scope:app:out.txt",
+        )) {
+            val arguments =
                 args {
-                    put("argv", JsonArray(original.map(::JsonPrimitive)))
-                },
-            ).command,
-        )
-        assertParseFailure(
-            args { put("script", "   ") },
-            "must not be blank",
+                    put("script", "true")
+                    put(name, value)
+                }
+            for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
+                assertTrue(
+                    ToolSchemaValidator.validate(descriptor.inputSchema, arguments) is ToolSchemaValidation.Invalid,
+                )
+            }
+            assertTrue(DetachedJobTools.parsed(call(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
+            val result =
+                LinuxRunTool
+                    .executor {
+                        _,
+                        _,
+                        ->
+                        error("Invalid arguments reached execution")
+                    }.execute(call(arguments))
+            assertTrue(result is ToolExecutorResult.Failed && result.sideEffectFree)
+        }
+    }
+
+    @Test fun cancelledCallNeverResolvesOrExecutesTheWorkspace() {
+        val cancelled =
+            object : CancelSignal {
+                override fun isCancelled() = true
+            }
+        val runner = LinuxRunTool.executor { _, _ -> error("cancelled request reached execution") }
+        assertEquals(
+            ToolExecutorResult.Cancelled,
+            runner.execute(
+                call(
+                    args {
+                        put("script", "true")
+                    },
+                ).copy(cancel = cancelled),
+            ),
         )
     }
 
     @Test
-    fun argvAndScriptParseIntoTheExecutionView() {
-        val argvCall = parsedOk(args { put("argv", jsonArrayOf("git", "log", "-1")) })
-        assertEquals(
-            com.helix.runtime.proot.ipc.ProotJobCommand
-                .Argv(listOf("git", "log", "-1")),
-            argvCall.command,
-        )
+    fun onlyBoundedNonblankScriptCanReachTheRunner() {
+        val malformed =
+            listOf(
+                emptyArgs(),
+                args { put("argv", jsonArrayOf("pwd")) },
+                args {
+                    put("argv", jsonArrayOf("pwd"))
+                    put("script", "pwd")
+                },
+                args { put("script", kotlinx.serialization.json.JsonNull) },
+                args { put("script", JsonPrimitive(42)) },
+                args { put("script", jsonArrayOf("pwd")) },
+                args { put("script", "") },
+                args { put("script", "x".repeat(8193)) },
+            )
+        for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
+            for (arguments in malformed) {
+                val validation = ToolSchemaValidator.validate(descriptor.inputSchema, arguments)
+                assertTrue(validation is ToolSchemaValidation.Invalid)
+            }
+        }
+        val runner = LinuxRunTool.executor { _, _ -> error("Invalid command was executed") }
+        for (arguments in malformed + listOf(args { put("script", " \t") }, args { put("script", "a\u0000b") })) {
+            assertTrue(DetachedJobTools.parsed(call(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
+            val result = runner.execute(call(arguments))
+            assertTrue(result is ToolExecutorResult.Failed && result.sideEffectFree)
+        }
+        for (text in listOf(":", "x".repeat(8192), "𐐀".repeat(8192), "  printf '%s' 'a b'\nprintf done\n")) {
+            val arguments = args { put("script", text) }
+            val expected = ProotJobCommand.Script(text)
+            assertEquals(expected, parsedOk(arguments).command)
+            val detached = DetachedJobTools.parsed(call(arguments)) as LinuxRunTool.ParsedResult.Ok
+            assertEquals(expected, detached.call.command)
+        }
+    }
+
+    @Test
+    fun scriptAndOptionsParseIntoTheExecutionView() {
+        val defaultCall = parsedOk(args { put("script", "git log -1") })
         // The deadline is bound to the CALL deadline (never past it) — here the call
         // deadline (+120 s) is later than the default 60 s cap, so the cap wins.
         assertTrue(
-            argvCall.deadlineEpochMs in
+            defaultCall.deadlineEpochMs in
                 (System.currentTimeMillis() - 5_000L)..(System.currentTimeMillis() + 60_000L + 5_000L),
         )
 
@@ -169,7 +221,7 @@ class LinuxRunToolTest {
                     put("script", "ls -la && pwd")
                     put("cwd", "src")
                     put("timeoutSeconds", JsonPrimitive(15))
-                    put("output", JsonPrimitive("scope:app:output/result.txt"))
+                    put("artifacts", jsonArrayOf("result.txt"))
                 },
             )
         val s = scriptCall
@@ -180,7 +232,7 @@ class LinuxRunToolTest {
         assertTrue(
             s.deadlineEpochMs in (System.currentTimeMillis() - 5_000L)..(System.currentTimeMillis() + 15_000L + 5_000L),
         )
-        assertEquals("scope:app:output/result.txt", s.outputReference)
+        assertEquals(listOf("result.txt"), s.artifactPaths)
     }
 
     @Test
@@ -189,21 +241,21 @@ class LinuxRunToolTest {
             "a/b",
             parsedOk(
                 args {
-                    put("argv", jsonArrayOf("echo", "x"))
+                    put("script", "echo x")
                     put("cwd", "a/b")
                 },
             ).cwd,
         )
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("cwd", "..")
             },
             "workspace-relative",
         )
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("cwd", "../x")
             },
             "workspace-relative",
@@ -215,7 +267,7 @@ class LinuxRunToolTest {
             }
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("environment", tooManyEnv)
             },
             "at most 64",
@@ -225,7 +277,7 @@ class LinuxRunToolTest {
             buildJsonArray { repeat(65) { i -> add(JsonPrimitive("scope:app:work/f$i")) } }
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("files", tooManyFiles)
             },
             "at most 64",
@@ -233,14 +285,14 @@ class LinuxRunToolTest {
 
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("timeoutSeconds", JsonPrimitive(61))
             },
             "1..60",
         )
         assertParseFailure(
             args {
-                put("argv", jsonArrayOf("echo", "x"))
+                put("script", "echo x")
                 put("timeoutSeconds", JsonPrimitive(0))
             },
             "1..60",
@@ -252,7 +304,7 @@ class LinuxRunToolTest {
         val call =
             parsedOk(
                 args {
-                    put("argv", jsonArrayOf("echo", "x"))
+                    put("script", "echo x")
                     put(
                         "environment",
                         buildJsonObject {
@@ -271,11 +323,12 @@ class LinuxRunToolTest {
     // ------------------------------------------------------------------ approval card
 
     @Test
-    fun approvalCardShowsTheFullScriptOnlineAndTheSnapshotSource() {
+    fun approvalCardShowsFullScriptNetworkAndOriginalWorkspace() {
         val d = LinuxRunTool.descriptor()
         val args =
             buildJsonObject {
                 put("script", JsonPrimitive("git log -1 && echo done"))
+                put("workspace", "scope:app:work")
                 put(
                     "files",
                     buildJsonArray {
@@ -298,38 +351,37 @@ class LinuxRunToolTest {
         // args resolved by the UI; the JVM test asserts the resource wiring.)
         assertEquals(R.string.approval_limits_proot, e.limitsRes)
         assertEquals(listOf("60"), e.limitsArgs)
-        // The input source names the COPIED snapshot (references, never bodies).
-        assertEquals(R.string.approval_input_proot_files, e.inputSourceRes)
-        assertEquals(listOf("2"), e.inputSourceArgs)
+        // Show the bound directory, never copied input bodies.
+        assertEquals(R.string.approval_input_proot_inplace, e.inputSourceRes)
+        assertEquals(listOf("scope:app:work", "."), e.inputSourceArgs)
     }
 
     @Test
-    fun approvalCardShowsTheArgvLineWhenNoScript() {
+    fun approvalCardBindsTheFullUntrimmedScript() {
         val d = LinuxRunTool.descriptor()
-        val args =
-            buildJsonObject {
-                put(
-                    "argv",
-                    buildJsonArray {
-                        add(JsonPrimitive("python3"))
-                        add(JsonPrimitive("-c"))
-                        add(JsonPrimitive("print(1)"))
-                    },
-                )
-            }
-        val ui =
-            com.helix.app.approval.ApprovalUiMapper
-                .codeExecutionUi(d, args)
-        assertTrue(ui != null)
-        assertEquals("""["python3","-c","print(1)"]""", ui!!.code)
-        val joined =
+
+        fun approval(script: String) =
             requireNotNull(
-                com.helix.app.approval.ApprovalUiMapper.codeExecutionUi(
-                    d,
-                    buildJsonObject { put("argv", jsonArrayOf("python3", "-c print(1)")) },
-                ),
+                com.helix.app.approval.ApprovalUiMapper
+                    .codeExecutionUi(d, args { put("script", script) }),
             )
-        assertFalse(joined.codeSha256Short == ui.codeSha256Short)
+        for (arguments in listOf(
+            args { put("argv", jsonArrayOf("pwd")) },
+            args {
+                put("argv", jsonArrayOf("pwd"))
+                put("script", "pwd")
+            },
+        )) {
+            assertEquals(
+                null,
+                com.helix.app.approval.ApprovalUiMapper
+                    .codeExecutionUi(d, arguments),
+            )
+        }
+        val script = "  printf hello\nprintf done\n"
+        val ui = approval(script)
+        assertEquals(script, ui.code)
+        assertFalse(approval(script.trim()).codeSha256Short == ui.codeSha256Short)
         assertEquals(com.helix.feature.conversation.R.string.approval_yes, ui.networkRes)
         assertEquals(ApprovalCardUi.NO_INPUT, ui.inputSourceRes)
     }
@@ -357,7 +409,7 @@ class LinuxRunToolTest {
     private fun call(args: JsonObject): ExecutableToolCall =
         ExecutableToolCall(
             toolCallId = "tc-linux-test",
-            toolName = "code_linux_run",
+            toolName = "bash",
             toolVersion = "1",
             args = args,
             executionTarget = ExecutionTargetType.LOCAL_PROOT,

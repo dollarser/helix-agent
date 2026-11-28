@@ -5,7 +5,6 @@ import com.helix.app.APP_SCOPE_ID
 import com.helix.app.approval.SessionPermissionService
 import com.helix.app.tool.SessionToolEffectClassifier
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.conversation.application.ChatService
 import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.tools.framework.ExecutableToolCall
@@ -21,7 +20,6 @@ internal object DetachedJobRegistration {
     fun register(
         context: Context,
         storage: HelixStorage,
-        workspace: WorkspaceArtifactStore,
         registry: ToolRegistry,
         ownership: ExecutionOwnership,
         chat: () -> ChatService,
@@ -47,11 +45,9 @@ internal object DetachedJobRegistration {
                 DetachedJobTools.start(),
                 { call -> samePreparedWorkspace(call, prepareWorkspace) },
             )
-        val launcher = launcher(context, workspace, ownership, chat, gate, secrets, bindings, recheck)
-        val output =
-            DetachedJobOutput(storage, workspace, permissions, workspaceFor, File(context.cacheDir, "proot-import"))
+        val launcher = launcher(context, ownership, chat, gate, secrets, bindings, recheck)
         val collection =
-            DetachedJobCollection(context, storage, ownership, output::apply) { binding, record ->
+            DetachedJobCollection(context, storage, ownership) { binding, record ->
                 chat().settleDetachedJobBudget(
                     binding.sessionId,
                     binding.turnId,
@@ -117,7 +113,6 @@ internal object DetachedJobRegistration {
     @Suppress("LongParameterList") // Shares the same composition inputs without a second service container.
     private fun launcher(
         context: Context,
-        workspace: WorkspaceArtifactStore,
         ownership: ExecutionOwnership,
         chat: () -> ChatService,
         gate: () -> LinuxRuntimeGate,
@@ -128,7 +123,6 @@ internal object DetachedJobRegistration {
         DetachedJobLaunch(
             DetachedJobClient(context),
             gate,
-            workspace,
             File(context.filesDir, "proot-jobs"),
             ownership,
             secrets,

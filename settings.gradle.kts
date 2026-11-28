@@ -56,7 +56,6 @@ include(
     ":feature:conversation",
     ":ui:shared",
     ":feature:files",
-    ":feature:files-allfiles",
     ":runtime:quickjs",
     ":runtime:terminal-renderer",
     ":runtime:proot-core",

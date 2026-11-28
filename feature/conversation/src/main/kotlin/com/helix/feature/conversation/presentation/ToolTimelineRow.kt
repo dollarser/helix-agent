@@ -31,6 +31,13 @@ data class ToolTimelineRow(
     val position: ToolTimelinePosition? = null,
     val state: com.helix.core.model.ToolCallState = com.helix.core.model.ToolCallState.PENDING,
     val startedAtElapsedMs: Long? = null,
+    val originalJob: ToolTitleSource? = null,
+)
+
+data class ToolTitleSource(
+    val name: String,
+    val arguments: String,
+    val description: String?,
 )
 
 /** Original request location, independent of completion/approval arrival order. */

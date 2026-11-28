@@ -1,13 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allfiles_description">系统授权后，Agent 可使用下列共享目录。其他应用的私有目录和 Android/data 仍受保护，每次操作仍受会话权限控制。</string>
-    <string name="allfiles_open_settings">去系统设置授权</string>
-    <string name="allfiles_roots_title">支持的共享目录</string>
-    <string name="allfiles_state_denied">系统状态：未授权</string>
-    <string name="allfiles_state_granted">系统状态：已授权</string>
-    <string name="allfiles_state_lost">系统状态：已失效</string>
-    <string name="allfiles_state_unavailable">系统状态：此系统/版本不提供（API 低于 30）</string>
-    <string name="allfiles_title">All files 访问</string>
     <string name="settings_proot_not_verified">需要准备或修复</string>
     <string name="settings_proot_disabled">被禁用/强制停止</string>
     <string name="proot_recovery_running">原作业仍在运行。</string>

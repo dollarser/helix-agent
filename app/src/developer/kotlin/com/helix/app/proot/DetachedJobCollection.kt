@@ -22,12 +22,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
 
-/** Original-result collection; output effects must pass the host's current authorization before import. */
+/** Collect the original verified result and settle its retained owner. */
 internal class DetachedJobCollection(
     context: Context,
     private val storage: HelixStorage,
     private val ownership: ExecutionOwnership,
-    private val applyOutput: (DetachedJobBinding, ProotJobRecord, File?) -> Unit,
     private val settleBudget: (DetachedJobBinding, ProotJobRecord?) -> Unit,
 ) {
     private val previewDirectory = File(context.cacheDir, "proot-collection-preview")
@@ -73,15 +72,8 @@ internal class DetachedJobCollection(
             return failure("JOB_NOT_SETTLEABLE: the original execution is running.")
         }
         if (!hasReceipt(binding, record)) {
-            val archive =
-                if (hasCapturedArchive(record)) {
-                    archive(binding, record)
-                } else {
-                    null
-                }
+            if (hasCapturedArchive(record)) archive(binding, record)
             if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-            // The host resolves the original output target and current authorization; no caller-selected replacement.
-            applyOutput(binding, record, archive)
             recordReceipt(binding, record)
         }
         val streams = streamSummary(store, binding, record, previewDirectory)

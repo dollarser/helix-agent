@@ -44,24 +44,3 @@ data class SnapshotNode(
     val name: UntrustedWebContent?,
     val token: String,
 )
-
-/**
- * A host-minted, short-lived node token (doc 09 §3.3). It is bound to the tab, the page
- * origin, the navigation generation, the tree [fingerprint] and a [ttlMillis]; any one of
- * those drifting makes the token stale. The host is the sole minter and validator — a
- * model can only echo back tokens it was given, never forge a valid one, because validity
- * is checked against the host's live tab state and last snapshot fingerprint, not against
- * anything the token itself can assert.
- */
-data class NodeToken(
-    val version: Int,
-    val nodeIndex: Int,
-    val tabId: String,
-    val origin: String,
-    val navigationGeneration: Long,
-    val fingerprint: String,
-    val mintedAtMillis: Long,
-    val ttlMillis: Long,
-) {
-    fun expired(nowMillis: Long): Boolean = nowMillis - mintedAtMillis > ttlMillis
-}

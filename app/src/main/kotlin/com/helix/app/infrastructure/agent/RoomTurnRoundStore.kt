@@ -18,6 +18,7 @@ import com.helix.core.agent.turn.ToolResultsCommitReceipt
 import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.agent.turn.TurnRoundStore
 import com.helix.core.agent.turn.TurnSteeringInput
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelRole
 import com.helix.core.model.TurnState
@@ -242,7 +243,11 @@ internal class RoomTurnRoundStore(
                         listOf(
                             MessageAttachmentRepository.Binding(
                                 image.artifactId,
-                                com.helix.core.model.AttachmentPurpose.TOOL_OBSERVATION,
+                                if (image.registeredScreenCapture) {
+                                    AttachmentPurpose.SCREEN_CAPTURE
+                                } else {
+                                    AttachmentPurpose.TOOL_OBSERVATION
+                                },
                                 image.sha256,
                             ),
                         ),

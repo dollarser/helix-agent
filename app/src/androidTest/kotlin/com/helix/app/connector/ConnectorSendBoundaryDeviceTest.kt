@@ -61,6 +61,30 @@ class ConnectorSendBoundaryDeviceTest {
     }
 
     @Test
+    fun revokingOneSelectedSessionDuringSendPreservesTheOtherSessionAndLateResult() {
+        withFixture { fixture ->
+            val sends = AtomicInteger()
+            fixture.withOtherSelectedSession { other ->
+                fixture.onMethod.set { method ->
+                    if (method == "tools/call" && sends.incrementAndGet() == 1) {
+                        fixture.select(false)
+                        assertNotSentCancellation(fixture.execute())
+                    }
+                }
+                val original = fixture.execute()
+                assertTrue(original.toString(), original is ToolExecutorResult.Completed)
+                assertTrue(original.toString().contains(InAppMcpServer.READ_TEXT))
+                assertNotSentCancellation(fixture.execute())
+                val independent = fixture.execute(sessionId = other)
+                assertTrue(independent.toString(), independent is ToolExecutorResult.Completed)
+                assertTrue(independent.toString().contains(InAppMcpServer.READ_TEXT))
+                assertEquals("synthetic-live", fixture.secret())
+                assertEquals(2, sends.get())
+            }
+        }
+    }
+
+    @Test
     fun sentCallSettlesAfterUninstallAndCredentialCleanupWaitsForItsReference() {
         withFixture { fixture ->
             fixture.onMethod.set { method ->
@@ -151,9 +175,60 @@ class ConnectorSendBoundaryDeviceTest {
         assertFalse(cancelled.requiresReview)
     }
 
-    private fun withFixture(block: (Fixture) -> Unit) {
+    @Test
+    fun retiredCredentialSurvivesUntilBothSentCallsReturn() {
+        withFixture(concurrentRequests = true) { fixture ->
+            val arrivals = AtomicInteger()
+            val sent = List(2) { CountDownLatch(1) }
+            val releases = List(2) { CountDownLatch(1) }
+            val workers =
+                java.util.concurrent.Executors
+                    .newFixedThreadPool(2)
+            fixture.onMethod.set { method ->
+                if (method == "tools/call") {
+                    val index = arrivals.getAndIncrement()
+                    sent[index].countDown()
+                    check(releases[index].await(15, TimeUnit.SECONDS))
+                }
+            }
+            try {
+                val calls =
+                    sent.map { arrival ->
+                        workers.submit<ToolExecutorResult> { fixture.execute() }.also {
+                            assertTrue(arrival.await(10, TimeUnit.SECONDS))
+                        }
+                    }
+                fixture.service.remove(fixture.record)
+                calls.forEachIndexed { index, call ->
+                    fixture.service.cleanupRetired()
+                    assertTrue(fixture.service.cleanupPending)
+                    assertEquals("synthetic-live", fixture.secret())
+                    assertNotSentCancellation(fixture.execute())
+                    assertFalse(call.isDone)
+                    releases[index].countDown()
+                    val result = call.get(10, TimeUnit.SECONDS)
+                    assertTrue(result.toString(), result is ToolExecutorResult.Completed)
+                    assertTrue(result.toString().contains(InAppMcpServer.READ_TEXT))
+                }
+                fixture.service.cleanupRetired()
+                assertFalse(fixture.service.cleanupPending)
+                assertTrue(runCatching { fixture.secret() }.isFailure)
+                assertNotSentCancellation(fixture.execute())
+                assertEquals(2, arrivals.get())
+            } finally {
+                releases.forEach { it.countDown() }
+                workers.shutdown()
+                assertTrue(workers.awaitTermination(25, TimeUnit.SECONDS))
+            }
+        }
+    }
+
+    private fun withFixture(
+        concurrentRequests: Boolean = false,
+        block: (Fixture) -> Unit,
+    ) {
         val callback = AtomicReference<(String) -> Unit>({})
-        InAppMcpServer { callback.get()(it) }.use { server ->
+        InAppMcpServer(concurrentRequests) { callback.get()(it) }.use { server ->
             server.start()
             val fixture = Fixture(server.port, callback)
             try {
@@ -220,7 +295,21 @@ class ConnectorSendBoundaryDeviceTest {
 
         fun secret(): String = c.storage.secrets.get(SecretAlias(endpoint.id))
 
-        fun execute(cancel: CancelSignal = NoCancellation): ToolExecutorResult =
+        fun withOtherSelectedSession(block: (String) -> Unit) {
+            val other = "connector-send-${UUID.randomUUID()}"
+            c.storage.sessions.create(other, "Independent selection", null, null, 0)
+            try {
+                service.catalog.select(other, record.id, true)
+                block(other)
+            } finally {
+                c.storage.deleteSessionPermanently(other)
+            }
+        }
+
+        fun execute(
+            cancel: CancelSignal = NoCancellation,
+            sessionId: String = session,
+        ): ToolExecutorResult =
             captured.execute(
                 ExecutableToolCall(
                     UUID.randomUUID().toString(),
@@ -230,7 +319,7 @@ class ConnectorSendBoundaryDeviceTest {
                     ExecutionTargetType.LOCAL_ANDROID,
                     Instant.now().plusSeconds(20),
                     cancel,
-                    sessionId = session,
+                    sessionId = sessionId,
                 ),
             )
 

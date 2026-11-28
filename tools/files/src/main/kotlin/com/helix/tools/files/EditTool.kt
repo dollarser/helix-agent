@@ -23,7 +23,6 @@ import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -37,24 +36,14 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The `edit` built-in file tool (roadmap HXA-042): a surgical, content-addressed edit of a
- * workspace text file. Unlike [WriteTool] (whole-file publish) it replaces a precise
- * [oldText] span with [newText], and — critically — only proceeds when the file's current
- * SHA-256 matches [expectedSha256]. That is the optimistic-concurrency guard: the model reads a
- * file (via `read`/`write`), the caller hands back the hash of exactly the bytes it saw, and any
- * intervening change makes this edit a stable "re-read then retry" failure, never a clobber.
- *
- * Uniqueness is fail-closed: [oldText] must occur EXACTLY [replaceAll] times — a single edit
- * needs exactly one match, a replace-all needs at least one. A different count is a failure, not
- * a guess, so an ambiguous target is never edited.
+ * workspace text file. A single edit requires exactly one matching start position.
+ * Replace-all requires a host-observed full-file digest and uses non-overlapping matches.
+ * Both modes publish with the digest of the bytes actually decoded.
  *
  * The file must be present UTF-8 text over its WHOLE content: the 8 KiB probe is a fast
  * pre-filter only, and the full content is strictly decoded (any malformed byte or NUL refuses)
  * before mutation, so a bad byte past the probe window is never republished as U+FFFD. The real
  * path never appears in arguments or output (doc 10).
- *
- * Contract: LOCAL_MUTATION operation class, idempotent
- * (a matching replace has a single defined effect), LOCAL_ANDROID, built-in origin, no required
- * capabilities. Only the three user-visible regions (`input`/`work`/`output`) are editable.
  */
 @Suppress("TooManyFunctions") // one helper per schema primitive; splitting fragments the tool
 object EditTool {
@@ -72,21 +61,20 @@ object EditTool {
      */
     const val MAX_EDITABLE_BYTES: Long = com.helix.core.workspace.ReadWindow.MAX_HASH_BYTES
 
-    private val SHA256_HEX = Regex("[0-9a-f]{64}")
-
     /** Probe encodings acceptable for editing (EMPTY passes: the match check fails closed). */
     private val TEXT_ENCODINGS = setOf(ContentProbe.Encoding.UTF8, ContentProbe.Encoding.EMPTY)
 
-    /** The registered contract. Input: `path`, `oldText`, `newText`, `expectedSha256`, `replaceAll`. */
+    /** The registered contract. Input: `path`, `oldText`, `newText`, `replaceAll`. */
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Replace an exact text span in a workspace file; requires the file's current SHA-256 and an " +
-                    "unambiguous match. Read with includeSha256=true to obtain the content and hash together. " +
+                "Replace one exact, unique span in the current UTF-8 file. " +
+                    "For replaceAll=true, reuse a complete UTF-8 read up to 32 KiB; " +
+                    "for a partial or larger read, use includeSha256=true. " +
                     "Edits persist after task failure/cancellation; results are not backups. If undo is requested, " +
-                    "copy the original with files_copy and verify its sha256 matches expectedSha256 before editing. " +
+                    "copy the original with files_copy and verify its sha256 before editing. " +
                     "Explicit restoration must check the current hash, preserving newer changes.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
@@ -94,7 +82,7 @@ object EditTool {
             timeout = 30.seconds,
             maxOutputBytes = 8 * 1024,
             requiredCapabilities = emptySet(),
-            idempotency = Idempotency.IDEMPOTENT,
+            idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
@@ -110,7 +98,7 @@ object EditTool {
                         "path",
                         stringSchema(
                             maxLength = 512,
-                            "Workspace file: scope:<scopeId>:<relativePath>; .helix/ is reserved.",
+                            "Target file. .helix/ is reserved. $FILE_PATH_HELP",
                         ),
                     )
                     put(
@@ -123,13 +111,6 @@ object EditTool {
                     put(
                         "newText",
                         stringSchema(maxLength = MAX_CONTENT_CHARS, "The replacement text"),
-                    )
-                    put(
-                        "expectedSha256",
-                        stringSchema(
-                            maxLength = 64,
-                            "The SHA-256 (64-hex) of the file as you last read it; the edit is refused otherwise",
-                        ),
                     )
                     put(
                         "replaceAll",
@@ -151,7 +132,6 @@ object EditTool {
                         JsonPrimitive("path"),
                         JsonPrimitive("oldText"),
                         JsonPrimitive("newText"),
-                        JsonPrimitive("expectedSha256"),
                     ),
                 ),
             )
@@ -196,90 +176,85 @@ object EditTool {
         object : ToolExecutor {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-                return runEdit(store, call)
-            }
+                val parsed = parseArgs(call.args)
+                return when {
+                    parsed == null -> {
+                        ToolExecutorResult.Failed("invalid edit arguments", sideEffectFree = true)
+                    }
 
-            @Suppress("ReturnCount", "SwallowedException") // sanitized failure messages; distinct outcomes
-            private fun runEdit(
-                store: WorkspaceArtifactStore,
-                call: ExecutableToolCall,
-            ): ToolExecutorResult {
-                val parsed = parseArgs(call.args) ?: return ToolExecutorResult.Failed("invalid 'edit' arguments")
-                val ref = parsed.path.toModelReference()
-                var publishStarted = false
-                return try {
-                    val region = WorkspaceLayout.regionOf(parsed.path.relativePath)
-                    if (region == null || !WorkspaceLayout.isRegion(region)) {
-                        return ToolExecutorResult.Failed(
-                            "destination must be a user file or directory, outside .helix/: $ref",
+                    parsed.replaceAll && call.observedFileVersion == null -> {
+                        ToolExecutorResult.Failed(
+                            "Read the target again. For a partial read or a file over 32 KiB, use includeSha256=true.",
+                            sideEffectFree = true,
                         )
                     }
-                    val probe = store.probe(parsed.path)
-                    probeRefusal(probe, ref)?.let { return it }
-                    val loaded = loadCurrentContent(store, parsed.path, ref, parsed.expectedSha256)
-                    val current =
-                        when (loaded) {
-                            is CurrentContent.Refusal -> return loaded.result
-                            is CurrentContent.Ready -> loaded.text
-                        }
-                    val count = countNonOverlapping(current, parsed.oldText)
-                    if (parsed.replaceAll) {
-                        if (count == 0) return ToolExecutorResult.Failed("oldText not found: $ref")
-                    } else if (count != 1) {
-                        return ToolExecutorResult.Failed(
-                            "oldText must occur exactly once (found $count); " +
-                                "pass replaceAll or a more specific span: $ref",
-                        )
+
+                    else -> {
+                        runEdit(store, call, artifactSink, parsed)
                     }
-                    val updated =
-                        if (parsed.replaceAll) {
-                            current.replace(parsed.oldText, parsed.newText)
-                        } else {
-                            current.replaceFirst(parsed.oldText, parsed.newText)
-                        }
-                    stoppedBeforePublish(call)?.let { return it }
-                    publishStarted = true
-                    val outcome = publish(store, parsed, region, updated, call)
-                    ToolExecutorResult.Completed(output(parsed.path, count, outcome, parsed.expectedSha256))
-                } catch (e: PreconditionHashMismatch) {
-                    ToolExecutorResult.Failed(fileVersionConflict(ref, e))
-                } catch (e: FileNotFoundException) {
-                    ioFailure(publishStarted)
-                } catch (e: WorkspaceQuota.QuotaExceeded) {
-                    ToolExecutorResult.Failed("workspace quota exceeded; the edit was not performed")
-                } catch (e: SymlinkInPath) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: SymlinkEscapesRoot) {
-                    ToolExecutorResult.Failed("path rejected: ${e.message}")
-                } catch (e: ScopeNotAvailable) {
-                    ToolExecutorResult.Failed("scope not available: ${e.message}")
-                } catch (e: IOException) {
-                    ioFailure(publishStarted)
                 }
             }
+        }
 
-            /**
-             * The atomic publish plus its artifact registration: the file lands first, then the
-             * sink (when the call carries session context) registers the artifacts row with the
-             * writing turn — the file stays the source of truth either way.
-             */
-            private fun publish(
-                store: WorkspaceArtifactStore,
-                parsed: Parsed,
-                region: String,
-                updated: String,
-                call: ExecutableToolCall,
-            ): WriteOutcome =
+    @Suppress("ReturnCount", "SwallowedException") // sanitized failure messages; distinct outcomes
+    private fun runEdit(
+        store: WorkspaceArtifactStore,
+        call: ExecutableToolCall,
+        artifactSink: WorkspaceArtifactStore.ArtifactSink?,
+        parsed: Parsed,
+    ): ToolExecutorResult {
+        val ref = parsed.path.toModelReference()
+        var publishStarted = false
+        return try {
+            val region = WorkspaceLayout.regionOf(parsed.path.relativePath)
+            if (region == null) {
+                return ToolExecutorResult.Failed(
+                    "destination must be a user file or directory, outside .helix/: $ref",
+                )
+            }
+            val probe = store.probe(parsed.path)
+            probeRefusal(probe, ref)?.let { return it }
+            val loaded = loadCurrentContent(store, parsed.path, ref, call.observedFileVersion?.hex)
+            val current =
+                when (loaded) {
+                    is CurrentContent.Refusal -> return loaded.result
+                    is CurrentContent.Ready -> loaded
+                }
+            val count = countMatches(current.text, parsed.oldText, parsed.replaceAll)
+            matchRefusal(count, parsed.replaceAll, ref)?.let { return it }
+            val updated = current.text.replace(parsed.oldText, parsed.newText)
+            stoppedBeforePublish(call)?.let { return it }
+            publishStarted = true
+            val outcome =
                 store.writeArtifact(
                     path = parsed.path,
                     bytes = updated.toByteArray(Charsets.UTF_8),
                     region = region,
-                    expectedPreviousSha256 = parsed.expectedSha256,
+                    expectedPreviousSha256 = current.sha256,
                     sessionId = call.sessionId,
                     sink = artifactSink,
                     turnId = call.turnId,
                 )
+            ToolExecutorResult.Completed(output(parsed.path, count, outcome, current.sha256))
+        } catch (e: PreconditionHashMismatch) {
+            ToolExecutorResult.Failed(
+                fileVersionConflict(ref, e),
+                sideEffectFree = true,
+            )
+        } catch (e: FileNotFoundException) {
+            ioFailure(publishStarted)
+        } catch (e: WorkspaceQuota.QuotaExceeded) {
+            ToolExecutorResult.Failed("workspace quota exceeded; the edit was not performed")
+        } catch (e: SymlinkInPath) {
+            ToolExecutorResult.Failed("path rejected: ${e.message}")
+        } catch (e: SymlinkEscapesRoot) {
+            ToolExecutorResult.Failed("path rejected: ${e.message}")
+        } catch (e: ScopeNotAvailable) {
+            ToolExecutorResult.Failed("scope not available: ${e.message}")
+        } catch (e: IOException) {
+            ioFailure(publishStarted)
         }
+    }
 
     private fun stoppedBeforePublish(call: ExecutableToolCall): ToolExecutorResult? =
         when {
@@ -319,7 +294,6 @@ object EditTool {
         val path: FileScopePath,
         val oldText: String,
         val newText: String,
-        val expectedSha256: String,
         val replaceAll: Boolean,
     )
 
@@ -328,45 +302,43 @@ object EditTool {
         val ref = args["path"]?.jsonPrimitive?.content
         val oldText = args["oldText"]?.jsonPrimitive?.content
         val newText = args["newText"]?.jsonPrimitive?.content
-        val expected = args["expectedSha256"]?.jsonPrimitive?.content
         val path = ref?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() }
-        // One combined guard: every required field present AND the hash well-formed. The
-        // `!!` below is safe — `complete` proves each value non-null.
-        val complete =
-            ref != null &&
-                oldText != null &&
-                newText != null &&
-                expected != null &&
-                path != null &&
-                SHA256_HEX.matches(expected)
-        if (!complete) return null
-        val replaceAll = boolValue(args["replaceAll"]) ?: false
-        return Parsed(path!!, oldText!!, newText!!, expected!!, replaceAll)
+        val flag = args["replaceAll"] as? JsonPrimitive
+        val replaceAll = flag?.takeUnless { it.isString }?.content?.toBooleanStrictOrNull()
+        val invalidFlag = "replaceAll" in args && replaceAll == null
+        val missingText = oldText.isNullOrEmpty() || newText == null
+        val invalidArguments = invalidFlag || "expectedSha256" in args
+        if (missingText || path == null || invalidArguments) return null
+        return Parsed(path, oldText, newText, replaceAll == true)
     }
 
-    private fun boolValue(element: JsonElement?): Boolean? =
-        (element as? JsonPrimitive)?.let { p ->
+    private fun matchRefusal(
+        count: Int,
+        replaceAll: Boolean,
+        ref: String,
+    ): ToolExecutorResult.Failed? {
+        val detail =
             when {
-                p.isString -> p.content.toBooleanStrictOrNull()
-                p.content == "true" -> true
-                p.content == "false" -> false
-                else -> null
+                count == 0 && replaceAll -> "oldText not found: $ref"
+                count == 0 -> "oldText must occur exactly once (not found); re-read the file: $ref"
+                count > 1 && !replaceAll -> "oldText must occur exactly once (multiple matches); narrow the span: $ref"
+                else -> return null
             }
-        }
+        return ToolExecutorResult.Failed(detail, sideEffectFree = true)
+    }
 
-    /** Count of non-overlapping occurrences of [needle] in [haystack]. */
-    private fun countNonOverlapping(
+    private fun countMatches(
         haystack: String,
         needle: String,
+        replaceAll: Boolean,
     ): Int {
-        if (needle.isEmpty()) return 0
         var count = 0
         var from = 0
-        while (from <= haystack.length - needle.length) {
+        while (replaceAll || count < 2) {
             val i = haystack.indexOf(needle, from)
             if (i < 0) break
             count++
-            from = i + needle.length
+            from = i + if (replaceAll) needle.length else 1
         }
         return count
     }
@@ -428,6 +400,7 @@ object EditTool {
     private sealed interface CurrentContent {
         data class Ready(
             val text: String,
+            val sha256: String,
         ) : CurrentContent
 
         data class Refusal(
@@ -446,7 +419,7 @@ object EditTool {
         store: WorkspaceArtifactStore,
         path: FileScopePath,
         ref: String,
-        expectedSha256: String,
+        expectedSha256: String?,
     ): CurrentContent {
         val fresh = store.stat(path)
         val sizeRefusal =
@@ -465,14 +438,14 @@ object EditTool {
                     "SHA-256",
                 ).digest(bytes)
                 .joinToString("") { "%02x".format(it) }
-        if (hash != expectedSha256) throw PreconditionHashMismatch(expectedSha256, hash)
+        if (expectedSha256 != null && hash != expectedSha256) throw PreconditionHashMismatch(expectedSha256, hash)
         val text = decodeStrictUtf8Text(bytes)
         return if (text == null) {
             CurrentContent.Refusal(
                 ToolExecutorResult.Failed("file is not UTF-8 text; use write to replace it whole: $ref"),
             )
         } else {
-            CurrentContent.Ready(text)
+            CurrentContent.Ready(text, hash)
         }
     }
 

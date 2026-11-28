@@ -182,7 +182,6 @@ dependencies {
     implementation(project(":provider:anthropic"))
     implementation(project(":provider:catalog"))
 
-    add("developerImplementation", project(":feature:files-allfiles"))
     add("developerImplementation", project(":tools:device-access"))
     add("developerImplementation", project(":extensions:mobile-use"))
     add("developerImplementation", project(":extensions:chat-reply"))

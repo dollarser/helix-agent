@@ -15,7 +15,7 @@ class PluginCatalog(
     val mutationLock get() = storage.connectorMutationLock
     private val dao = storage.connectors
 
-    fun claimEndpoint(id: String) {
+    private fun claimEndpoint(id: String) {
         dao.claimEndpoint(
             com.helix.core.storage.entity
                 .ConnectorEndpointEntity(id),
@@ -195,6 +195,11 @@ class PluginCatalog(
         expectedRevision: Long?,
     ) {
         storage.withTransaction {
+            if (record.endpoints.isNotEmpty()) {
+                val owners = namespaceOwners(record.name, record.endpoints.map { it.endpoint }, list())
+                require(owners.all { it.id == record.id }) { MCP_NAMESPACE_CONFLICT }
+                record.endpoints.forEach { claimEndpoint(it.id) }
+            }
             if (expectedRevision == null) {
                 dao.insert(entity(record))
             } else {

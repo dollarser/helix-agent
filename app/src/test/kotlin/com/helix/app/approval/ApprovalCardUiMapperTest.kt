@@ -27,6 +27,7 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -299,29 +300,19 @@ class ApprovalCardUiMapperTest {
     }
 
     @Test
-    fun codeOrCommandExtractsStringArguments() {
-        assertEquals(
-            "print(1)",
-            ApprovalUiMapper.codeOrCommand(
-                buildJsonObject {
-                    put("code", "print(1)")
-                    put("command", "ignored")
-                },
-            ),
-        )
-        assertEquals(
-            "ls -la",
-            ApprovalUiMapper.codeOrCommand(buildJsonObject { put("command", "ls -la") }),
-        )
-        assertNull(ApprovalUiMapper.codeOrCommand(buildJsonObject { put("n", 1) }))
-        // A non-string code is not a code (fail closed: nothing shown, nothing fabricated).
-        assertNull(
-            ApprovalUiMapper.codeOrCommand(
-                buildJsonObject {
-                    put("code", 42)
-                },
-            ),
-        )
+    fun onlyRegisteredJavascriptRunnerGetsQuickJsExecutionDetails() {
+        val js = CodeJavascriptRunTool.descriptor()
+        val args = buildJsonObject { put("code", "return 1") }
+        val plugin =
+            js.copy(
+                name = ToolName("plugin_example"),
+                origin = ToolOrigin.PluginOrigin("sample", "1", "sample"),
+            )
+        assertNull(ApprovalUiMapper.codeExecutionUi(plugin, args))
+        assertNull(ApprovalUiMapper.codeExecutionUi(js.copy(executionTarget = ExecutionTargetType.LOCAL_ANDROID), args))
+        for (invalid in listOf(JsonPrimitive(42), JsonPrimitive(" "))) {
+            assertNull(ApprovalUiMapper.codeExecutionUi(js, buildJsonObject { put("code", invalid) }))
+        }
     }
 
     // ------------------------------------------------------------------ code-execution card (HXA-053)
@@ -480,7 +471,7 @@ class ApprovalCardUiMapperTest {
                 binding = jsBinding().copy(toolName = "fs_write", executionTarget = ExecutionTargetType.LOCAL_ANDROID),
                 state = ApprovalCardState.PENDING,
                 descriptor = plainDescriptor(),
-                arguments = buildJsonObject { put("path", "/x") },
+                arguments = buildJsonObject { put("code", "reference number") },
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = null,
@@ -491,6 +482,7 @@ class ApprovalCardUiMapperTest {
                 terminalDetail = null,
             )
         assertNull("a non-code tool must not get a code-execution section", card.codeExecution)
+        assertTrue(card.arguments.contains("reference number"))
     }
 
     private fun jsBinding() =
@@ -619,7 +611,6 @@ class ApprovalCardUiMapperTest {
         assertEquals("US", card.residence)
         assertEquals(R.string.approval_category_sensitive, card.dataCategoryRes)
         assertEquals(R.string.approval_bounded_rule_display, card.boundedRule?.displayRes)
-        assertNull(card.codeOrCommand)
         assertEquals("向 Workspace 写入一个文件（可覆盖已有文件）", card.expectedImpact)
         assertEquals(ApprovalUiMapper.VERIFIER_TEXT, card.verifierRes)
         assertEquals("detail text", card.confirmationDetail)

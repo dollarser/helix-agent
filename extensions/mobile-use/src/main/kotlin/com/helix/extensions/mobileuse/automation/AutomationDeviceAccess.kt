@@ -16,6 +16,8 @@ internal class AutomationDeviceAccess(
     private val gestures = AutomationGestureDispatch(service)
     private val captures = AutomationScreenshotCapture(service)
 
+    internal fun ownsFrame(token: String) = frames.owns(token)
+
     internal fun invalidateFrames() = frames.invalidate()
 
     fun observe(session: ActiveAutomationSession): AutomationDeviceObservation {
@@ -42,12 +44,7 @@ internal class AutomationDeviceAccess(
             allApplications = session.scope.allApplications,
             semanticSupported = true,
             backendReady = true,
-            screenshotSupported =
-                Build.VERSION.SDK_INT >= 34 ||
-                    (
-                        Build.VERSION.SDK_INT >= 30 && session.scope.allApplications &&
-                            session.scope.deniedPackages.isEmpty()
-                    ),
+            screenshotSupported = session.accessibilityScreenshotError(Build.VERSION.SDK_INT) == null,
             gestureSupported = true,
         )
     }
@@ -119,8 +116,7 @@ internal class AutomationDeviceAccess(
             ::target,
             { permittedWindows(session, current, strokes) },
         ) {
-            frames.invalidate()
-            service.invalidateSnapshotTokens()
+            frames.consume(frame).also { if (it) service.invalidateSnapshotTokens() }
         }
     }
 
@@ -133,7 +129,10 @@ internal class AutomationDeviceAccess(
         val current = target() ?: return AutomationScreenshot("TARGET_UNAVAILABLE")
         val frame = frames.resolve(token, session.id, current) ?: return AutomationScreenshot("STALE_TOKEN")
         if (!permits(session, current)) return AutomationScreenshot("TARGET_NOT_ALLOWLISTED")
-        return captures.capture(frame, session, call, ::target)
+        val capture = captures.capture(frame, session, call, ::target)
+        if (capture.png == null) return capture
+        val next = frames.replaceCaptured(frame) ?: return AutomationScreenshot("STALE_TOKEN")
+        return capture.copy(frame = next.token)
     }
 
     @Suppress("DEPRECATION", "ReturnCount", "SwallowedException")
@@ -229,9 +228,9 @@ internal class AutomationDeviceAccess(
                 session.scope.allApplications ||
                     !SensitiveAutomationTargetPolicy.isDeniedPackage(target.packageName, session.allowSystemSettings)
             )
-
-    private fun action(status: AutomationActionStatus) = AutomationActionResult(status)
 }
+
+private fun action(status: AutomationActionStatus) = AutomationActionResult(status)
 
 class PermissionCenterDevicePort(
     private val center: AutomationPermissionCenter,
@@ -240,6 +239,9 @@ class PermissionCenterDevicePort(
     override fun forCall(call: ExecutableToolCall): AutomationDevicePort = PermissionCenterDevicePort(center, call)
 
     private fun lease() = originalCall?.let { center.deviceLease(it) }
+
+    override fun ownsFrame(token: String): Boolean =
+        center.privilegedDevice.owns(token) || lease()?.first?.deviceAccess?.ownsFrame(token) == true
 
     override fun observe(): AutomationDeviceObservation {
         val call = originalCall

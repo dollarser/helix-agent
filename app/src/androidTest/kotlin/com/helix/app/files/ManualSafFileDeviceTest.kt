@@ -56,6 +56,17 @@ class ManualSafFileDeviceTest {
         }
     }
 
+    @Test fun createOnlyWritesTheNewDocumentAndPreservesAnExistingOne() {
+        withBackend { backend, _, _ ->
+            val path = "exclusive.txt"
+            backend.createNewOutput(path).use { it.write("first".toByteArray()) }
+            assertThrows(com.helix.core.workspace.WriteDestinationExists::class.java) {
+                backend.createNewOutput(path).use { it.write("second".toByteArray()) }
+            }
+            assertEquals("first", backend.read(path).bufferedReader().use { it.readText() })
+        }
+    }
+
     @Test fun unsupportedRenameRetainsTheSource() {
         withBackend { backend, ops, id ->
             backend.create("no-rename.txt", false)

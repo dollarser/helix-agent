@@ -86,6 +86,7 @@ data class ToolDispatchRequest(
     val onExecutionStarting: () -> Unit = {},
     /** Trusted runtime budget, sampled after approval and persistence; never supplied by tool arguments. */
     val remainingExecutionMillis: () -> Long = { Long.MAX_VALUE },
+    val observedFileVersion: Sha256? = null,
 )
 
 /**
@@ -1009,6 +1010,7 @@ class ToolDispatcher(
             cancel = request.cancel,
             sessionId = request.sessionId,
             turnId = request.turnId,
+            observedFileVersion = request.observedFileVersion,
             authorizationScopeRef = request.scope?.toScopeRef(),
             agentMode = request.mode,
             chatToolsEnabled = request.chatToolsEnabled,
@@ -1149,6 +1151,7 @@ class ToolDispatcher(
             sessionId = request.sessionId,
             executionTarget = request.executionTarget,
             uiToken = request.uiToken,
+            observedFileVersion = request.observedFileVersion,
             argsHash = sha256Hex(CanonicalArgs.canonicalize(request.args)),
             implementationIdentity =
                 request.bindingRef

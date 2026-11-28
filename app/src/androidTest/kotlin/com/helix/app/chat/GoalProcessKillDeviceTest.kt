@@ -9,6 +9,7 @@ import com.helix.app.agent.GoalTimeBudget
 import com.helix.app.agent.TurnStartSpec
 import com.helix.app.application.agent.GoalContinuationDriver
 import com.helix.app.infrastructure.agent.GoalTurnStart
+import com.helix.app.infrastructure.agent.RoomGoalBlockerResolution
 import com.helix.app.infrastructure.agent.RoomGoalContinuationFacts
 import com.helix.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.helix.app.infrastructure.agent.RoomGoalRunCommands
@@ -20,6 +21,7 @@ import com.helix.core.model.GoalBudgets
 import com.helix.core.model.TurnBudgets
 import com.helix.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -85,7 +87,7 @@ class GoalProcessKillDeviceTest {
             coordinator(storage).create(
                 "Bound interrupted execution",
                 listOf("Verified result"),
-                GoalBudgets(maxGoalRounds = 256),
+                GoalBudgets(maxGoalRounds = 2),
             )
         reserveRun(storage, goalId, "first")
         return goalId
@@ -106,7 +108,13 @@ class GoalProcessKillDeviceTest {
         val revision = requireNotNull(storage.goalControls.find(goalId)).revision
         assertEquals(
             1,
-            storage.goalControls.stage(goalId, revision, turnId, """{"objective":"Must not survive interruption"}"""),
+            storage.goalControls.stage(
+                goalId,
+                revision,
+                turnId,
+                """{"goal_id":"$goalId","revision":$revision,"action":"edit",
+                    "objective":"Must not survive interruption"}""",
+            ),
         )
         assertTrue(GoalTimeBudget(storage, clock(2_000), started.runId).start())
         assertTrue(
@@ -147,11 +155,30 @@ class GoalProcessKillDeviceTest {
         }
         assertTrue(TurnRecovery(storage, clock(wallTime)).recover().closedRuns.isEmpty())
         assertEquals(goal, storage.goals.resolve(goalId))
-        if (runs == 2) {
-            assertNotNull(coordinator(storage).start(request(goalId, "third")))
-            assertEquals(3, storage.turns.listBySession("session").size)
-            assertEquals(3, RoomGoalRoundAllowance(storage).used(goalId))
-        }
+        if (runs == 2) verifyExhaustedAllowance(storage, goalId, wallTime)
+    }
+
+    private fun verifyExhaustedAllowance(
+        storage: HelixStorage,
+        goalId: String,
+        wallTime: Long,
+    ) {
+        val goal = storage.goals.resolve(goalId)
+        repeat(2) { assertNull(coordinator(storage).start(request(goalId, "third"))) }
+        val blocked = storage.goals.resolve(goalId)
+        assertEquals("BLOCKED(round-limit)", blocked.finishReason)
+        assertEquals(goal.totalTokens, blocked.totalTokens)
+        assertEquals(goal.runTimeMillis, blocked.runTimeMillis)
+        assertEquals(2, storage.turns.listBySession("session").size)
+        assertEquals(2, storage.goalRuns.listByGoal(goalId).size)
+        assertEquals(2, RoomGoalRoundAllowance(storage).used(goalId))
+        val resolution = RoomGoalBlockerResolution(storage, clock(wallTime)) { UUID.randomUUID().toString() }
+        assertFalse(resolution.resolve(goalId, "session", true))
+        assertTrue(coordinator(storage).updateBudgets(goalId, GoalBudgets(maxGoalRounds = 3)))
+        assertTrue(resolution.resolve(goalId, "session", true))
+        assertNotNull(coordinator(storage).start(request(goalId, "third")))
+        assertEquals(3, storage.turns.listBySession("session").size)
+        assertEquals(3, RoomGoalRoundAllowance(storage).used(goalId))
     }
 
     private fun awaitHostKill() {

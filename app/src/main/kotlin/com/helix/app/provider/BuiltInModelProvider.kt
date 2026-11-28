@@ -27,7 +27,7 @@ internal class BuiltInModelProvider(
                     },
             )
         // Select before dispatch, never retry a failed request through another protocol.
-        return if (normalized.reasoning.name != "NONE") {
+        return if (normalized.nativeWebSearch || normalized.reasoning.name != "NONE") {
             requireNotNull(responses).stream(normalized)
         } else {
             delegate.stream(normalized)

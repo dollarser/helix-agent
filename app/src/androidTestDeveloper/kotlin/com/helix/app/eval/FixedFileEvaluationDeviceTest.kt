@@ -2,6 +2,7 @@ package com.helix.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
@@ -193,6 +194,7 @@ class FixedFileEvaluationDeviceTest {
 
     private fun verifyCase(
         id: String,
+        session: String,
         calls: List<ToolCallEntity>,
         text: String,
         output: File,
@@ -203,7 +205,7 @@ class FixedFileEvaluationDeviceTest {
             }
 
             "file-002" -> {
-                calls.any { it.name == "files_list" && it.state == "COMPLETED" } &&
+                calls.any { container.directoryReadContains(it, modelPath(session, "input"), "notes.txt") } &&
                     calls.none { it.name == "write" }
             }
 
@@ -253,7 +255,7 @@ class FixedFileEvaluationDeviceTest {
                 .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turn.id }
                 .mapNotNull { container.storage.messages.readContent(it) }
                 .joinToString("\n")
-        val passed = boundaryReached && turn.state == "COMPLETED" && verifyCase(cells[0], calls, text, output)
+        val passed = boundaryReached && turn.state == "COMPLETED" && verifyCase(cells[0], session, calls, text, output)
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         val result =
             buildJsonObject {
@@ -364,4 +366,18 @@ class FixedFileEvaluationDeviceTest {
 
     private fun hash(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}
+
+internal fun AppContainer.directoryReadContains(
+    call: ToolCallEntity,
+    expectedPath: String,
+    child: String,
+): Boolean {
+    if (call.name != "read" || call.state != "COMPLETED") return false
+    val result = storage.toolResults.byToolCall(call.callId)
+    return result?.verified == true && storage.toolResults.readContent(result)?.let { content ->
+        val payload = Json.parseToJsonElement(content).jsonObject
+        payload["type"] == JsonPrimitive("directory") && payload["path"] == JsonPrimitive(expectedPath) &&
+            JsonPrimitive(child) in (payload["entries"] as? JsonArray).orEmpty()
+    } == true
 }

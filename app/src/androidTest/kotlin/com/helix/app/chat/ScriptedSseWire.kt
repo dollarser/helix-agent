@@ -121,7 +121,10 @@ private fun sseChunk(json: String): String = "data: $json\n\n"
 private const val DONE_SSE = "data: [DONE]\n\n"
 
 /** A plain streaming text answer: two deltas, stop, usage, DONE (HXA-023 fixture shape). */
-fun textAnswerStream(text: String): String {
+fun textAnswerStream(
+    text: String,
+    inputTokens: Int = 10,
+): String {
     val half = text.length / 2
     val first = text.substring(0, half)
     val second = text.substring(half)
@@ -144,7 +147,8 @@ fun textAnswerStream(text: String): String {
         ) +
         sseChunk(
             "{\"id\":\"chatcmpl-e2e\",\"choices\":[]," +
-                "\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":4,\"total_tokens\":14}}",
+                "\"usage\":{\"prompt_tokens\":$inputTokens,\"completion_tokens\":4," +
+                "\"total_tokens\":${inputTokens + 4}}}",
         ) +
         DONE_SSE
 }

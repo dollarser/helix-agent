@@ -8,6 +8,7 @@ data class PluginImportReview(
     val bundle: PluginPackage,
     val target: InstalledPlugin?,
     val candidates: List<InstalledPlugin>,
+    val canInstallSeparately: Boolean,
     val newIdentity: String,
     val update: PluginUpdateReport?,
 ) {
@@ -24,7 +25,10 @@ data class PluginImportReview(
         )
     }
 
-    fun chooseSeparate(): PluginImportReview = copy(target = null, candidates = emptyList(), update = null)
+    fun chooseSeparate(): PluginImportReview {
+        require(canInstallSeparately) { MCP_NAMESPACE_CONFLICT }
+        return copy(target = null, candidates = emptyList(), update = null)
+    }
 
     companion object {
         fun capture(
@@ -50,10 +54,15 @@ data class PluginImportReview(
                     it.identity == canonical ||
                         (it.name == bundle.name && it.source == bundle.source)
                 }
+            val owners = namespaceOwners(bundle.name, bundle.endpoints, installed)
+            val eligible = candidates.filter { candidate -> owners.all { it.id == candidate.id } }
+            val updateAllowed = target?.let { chosen -> owners.all { it.id == chosen.id } } ?: eligible.isNotEmpty()
+            require(owners.isEmpty() || updateAllowed) { MCP_NAMESPACE_CONFLICT }
             return PluginImportReview(
                 bundle,
                 target,
-                if (target == null) candidates else emptyList(),
+                if (target == null) eligible else emptyList(),
+                owners.isEmpty(),
                 if (canonicalRecord == null) canonical else "$canonical:${uniqueId()}",
                 target?.let { PluginUpdateDiffEvaluator.evaluate(it, bundle) },
             )

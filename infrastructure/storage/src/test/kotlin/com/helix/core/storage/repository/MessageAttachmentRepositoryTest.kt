@@ -1,5 +1,6 @@
 package com.helix.core.storage.repository
 
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.storage.assertThrows
 import com.helix.core.storage.dao.MessageAttachmentDao
 import com.helix.core.storage.entity.MessageAttachmentEntity
@@ -22,6 +23,18 @@ class MessageAttachmentRepositoryTest {
         assertEquals("art-1", inserted[0].artifactId)
         assertEquals("REFERENCE", inserted[0].purpose)
         assertEquals(sha, inserted[0].boundSha256)
+    }
+
+    @Test
+    fun registeredCapturePurposeRoundTripsAsADistinctToolObservation() {
+        val repo = MessageAttachmentRepository(FakeMessageAttachmentDao())
+        repo.bind("result", listOf(binding(purpose = AttachmentPurpose.SCREEN_CAPTURE)))
+        val restored = repo.listByMessage("result").single()
+        assertEquals(AttachmentPurpose.SCREEN_CAPTURE, restored.purpose)
+        assertEquals(true, AttachmentPurpose.isToolObservation(restored.purpose))
+        assertEquals(true, AttachmentPurpose.isToolObservation(AttachmentPurpose.TOOL_OBSERVATION))
+        assertEquals(false, AttachmentPurpose.isToolObservation(AttachmentPurpose.REFERENCE))
+        assertEquals(false, AttachmentPurpose.isToolObservation("unknown"))
     }
 
     @Test

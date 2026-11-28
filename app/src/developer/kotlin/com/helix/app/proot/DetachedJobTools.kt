@@ -23,6 +23,7 @@ internal object DetachedJobTools {
     const val COLLECT = "code_linux_job_collect"
     const val AWAIT = "jobs_await"
     const val MAX_STREAM_CHARACTERS = 4096
+    private const val COLLECTION_OUTPUT_BYTES = 512L * 1024L
     private val resultSchema = buildJsonObject { put("type", "object") }
 
     fun start(): ToolDescriptor {
@@ -73,13 +74,14 @@ internal object DetachedJobTools {
             name = ToolName(START),
             version = ToolVersion(1),
             description =
-                "Start one trusted Linux Job in the developer Runtime, sharing Helix UID and network access. " +
+                "Start a trusted Linux Job in the developer runtime, sharing Helix UID and network access. " +
+                    "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
                     "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
                     "otherwise its same handle. Query/cancel by originalCallId or use jobs_await; " +
                     "never replay an uncertain submission.",
             inputSchema = JsonObject(base.inputSchema + ("properties" to JsonObject(properties))),
             outputSchema = resultSchema,
-            maxOutputBytes = 16_384,
+            maxOutputBytes = COLLECTION_OUTPUT_BYTES + 256L,
             discoveryCompanions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet(),
         )
     }
@@ -148,11 +150,11 @@ internal object DetachedJobTools {
             name = ToolName(COLLECT),
             version = ToolVersion(1),
             description =
-                "Collect this session's original terminal Job, import only its originally approved output target, " +
-                    "and settle it. Returns verified stdout/stderr, each bounded to 4096 characters, with " +
+                "Collect and settle this session's original terminal Job. " +
+                    "Returns verified stdout/stderr, each bounded to 4096 characters, with " +
                     "streamsAvailable/streamsTruncated. No output files means no artifactDirectory. " +
-                    "Retry collection after an import failure; never restart the command.",
-            maxOutputBytes = 512L * 1024L,
+                    "Retry collection after a collection failure; never restart the command.",
+            maxOutputBytes = COLLECTION_OUTPUT_BYTES,
             timeout = 120.seconds,
         )
 

@@ -15,27 +15,28 @@ object ToolPurpose {
         name: String,
         arguments: String,
         modelIntent: String? = null,
+        originalJob: ToolTitleSource? = null,
     ): String {
-        val target = target(arguments)
-        if (modelIntent != null && !(isFileOperation(name) && target != null)) return modelIntent
         val label = stringResource(actionRes(name))
+        if (name in CommandTitle.launchers) return CommandTitle.title(arguments, modelIntent) ?: label
+        val target =
+            if (name in CommandTitle.controls) {
+                originalJob?.let { text(it.name, it.arguments, it.description) }
+            } else {
+                target(arguments)
+            }
         return target?.let { "$label · $it" } ?: label
     }
 
-    private fun isFileOperation(name: String): Boolean =
-        name in setOf("read", "write", "edit", "view_image", "documents_inspect", "documents_view") ||
-            name in fileActions
-
     fun actionRes(name: String): Int =
-        mobileActions[name] ?: when {
-            name == "write" -> R.string.tool_purpose_write
-            name == "edit" -> R.string.tool_purpose_edit
-            name == "documents_view" -> R.string.tool_purpose_read
+        CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: when {
+            name == "code_linux_job_start" -> R.string.tool_job_start
+            name in CommandTitle.launchers -> R.string.tool_run_command
             isRead(name) -> R.string.tool_purpose_read
             isInspect(name) -> R.string.tool_purpose_inspect
             name in searchActions -> R.string.tool_purpose_search
             name in interactionActions -> R.string.tool_purpose_interact
-            name == "bash" || name == "code_javascript_run" -> R.string.tool_purpose_run
+            name == "code_javascript_run" -> R.string.tool_purpose_run
             else -> R.string.tool_purpose_execute
         }
 
@@ -73,15 +74,17 @@ object ToolPurpose {
 
     // Explicit product presentation identities; remote names never imply an operation.
     private val fileActions =
-        setOf(
-            "files_list",
-            "files_stat",
-            "files_mkdir",
-            "files_copy",
-            "files_move",
-            "files_delete",
-            "files_archive",
-            "files_extract",
+        mapOf(
+            "view_image" to R.string.tool_view_image,
+            "write" to R.string.tool_purpose_write,
+            "edit" to R.string.tool_purpose_edit,
+            "documents_view" to R.string.tool_purpose_read,
+            "files_mkdir" to R.string.tool_mkdir,
+            "files_copy" to R.string.tool_copy,
+            "files_move" to R.string.tool_move,
+            "files_delete" to R.string.tool_delete,
+            "files_archive" to R.string.tool_archive,
+            "files_extract" to R.string.tool_extract,
         )
     private val readActions =
         setOf(
@@ -101,7 +104,6 @@ object ToolPurpose {
             "session_status",
             "session_list",
             "skills_list",
-            "files_list",
             "files_stat",
             "code_linux_job_status",
             "settings_inspect",
@@ -130,8 +132,7 @@ object ToolPurpose {
             "browser_open",
             "browser_search",
             "browser_navigate",
-            "browser_back",
-            "browser_forward",
+            "browser_history",
             "browser_reload",
             "browser_snapshot",
             "browser_find",

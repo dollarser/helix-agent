@@ -158,9 +158,9 @@ class ConversationDraftBuffer(
     }
 
     /** Reads service-owned attachment state only after any receipt acknowledgement has settled. */
-    suspend fun synchronizeAttachments(read: () -> List<String>) =
+    suspend fun synchronizeAttachments(read: () -> List<String>?) =
         guarded(Unit) {
-            gate.withLock { attachments(read()) }
+            gate.withLock { read()?.let(::attachments) }
         }
 
     fun restoredAttachments(missing: List<String>) {

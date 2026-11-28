@@ -97,7 +97,7 @@ class FileLocationModelDeviceTest {
                     directory,
                     captureSyntheticResponses = true,
                 ) { "" }
-            val allowed = setOf("tools_search", "tools_read_result", "glob", "grep", "read", "files_list", "files_stat")
+            val allowed = setOf("tools_search", "tools_read_result", "glob", "grep", "read", "files_stat")
             val availability =
                 NaturalFixtureAvailability(
                     c.storage.toolAvailability,

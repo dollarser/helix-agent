@@ -22,7 +22,7 @@ class ScriptBridgeTransportDeviceTest {
     private fun parent() =
         ExecutableToolCall(
             "fixture",
-            "code_linux_run",
+            "bash",
             "1",
             buildJsonObject {},
             ExecutionTargetType.LOCAL_PROOT,

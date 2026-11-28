@@ -43,7 +43,7 @@ class ValueTypesTest {
                 "write",
                 "bash",
                 "time_now",
-                "files_list",
+                "files_copy",
                 "browser_click",
                 "code_javascript_run",
                 "mcp_my_server_tool_a",

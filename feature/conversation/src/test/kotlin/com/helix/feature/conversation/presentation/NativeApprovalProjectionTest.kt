@@ -28,7 +28,6 @@ class NativeApprovalProjectionTest {
             residence = null,
             dataCategoryRes = 4,
             boundedRule = null,
-            codeOrCommand = null,
             expectedImpact = "click",
             verifierRes = 5,
             confirmationDetail = "confirm",

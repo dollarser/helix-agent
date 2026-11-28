@@ -19,6 +19,8 @@ package com.helix.tools.browser
  */
 @Suppress("TooManyFunctions")
 interface BrowserToolBridge {
+    fun persistedSearchEngine(): SearchEngine?
+
     /** Opens a new tab, selects it and navigates it to [url] (a blank [url] leaves a blank tab). */
     fun open(
         url: String,
