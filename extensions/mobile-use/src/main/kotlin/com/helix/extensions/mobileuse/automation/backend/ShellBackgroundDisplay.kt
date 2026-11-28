@@ -24,7 +24,7 @@ internal class ShellBackgroundDisplay(
     private val thread = HandlerThread("helix-background-frames").apply { start() }
     private val reader = ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 3)
     private val lock = Any()
-    private var pixels: Bitmap? = null
+    private val frames = BackgroundFrameCache(WIDTH, HEIGHT)
 
     @Volatile private var closed = false
     private val handler = Handler(thread.looper)
@@ -108,28 +108,20 @@ internal class ShellBackgroundDisplay(
             val image = reader.acquireLatestImage() ?: return
             image.use {
                 val plane = it.planes.single()
-                val paddedWidth = plane.rowStride / plane.pixelStride
-                val bitmap = Bitmap.createBitmap(paddedWidth, HEIGHT, Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.copyPixelsFromBuffer(plane.buffer)
-                    pixels?.recycle()
-                    pixels = Bitmap.createBitmap(bitmap, 0, 0, WIDTH, HEIGHT)
-                } finally {
-                    if (pixels !== bitmap) bitmap.recycle()
-                }
+                frames.update(plane.buffer, plane.rowStride, plane.pixelStride)
             }
         }
     }
 
     fun screenshot(): Bitmap? =
         synchronized(lock) {
-            pixels?.takeUnless { closed }?.copy(Bitmap.Config.ARGB_8888, false)
+            frames.pixels?.takeUnless { closed }?.copy(Bitmap.Config.ARGB_8888, false)
         }
 
     /** Local viewing only. Copies the cached frame without observing or changing the input target. */
     fun preview(width: Int): ByteArray? =
         synchronized(lock) {
-            val source = pixels?.takeUnless { closed } ?: return@synchronized null
+            val source = frames.pixels?.takeUnless { closed } ?: return@synchronized null
             var thumbnail: Bitmap? = null
             var thumbnailWidth = 0
             try {
@@ -167,8 +159,7 @@ internal class ShellBackgroundDisplay(
                 handler.removeCallbacksAndMessages(null)
                 reader.setOnImageAvailableListener(null, null)
                 reader.close()
-                pixels?.recycle()
-                pixels = null
+                frames.clear()
                 thread.quitSafely()
             }
         }
