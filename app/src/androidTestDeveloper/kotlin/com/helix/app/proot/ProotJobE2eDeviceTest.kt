@@ -1,5 +1,5 @@
 @file:Suppress(
-    "LongMethod", // one full cross-APK job scenario (submit, poll, verify, reconcile)
+    "LongMethod", // one full private-process job scenario (submit, poll, verify, reconcile)
     "TooManyFunctions", // the scenario list is the test class's purpose
 )
 
@@ -45,14 +45,13 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * HXA-084 device acceptance, the CROSS-APK job E2E: the developer build of
- * com.helix.agent submits a REAL job through the ProotJobClient (cold binds),
- * the companion executes it under PRoot, and the main app recovers the
+ * HXA-084 device acceptance, the private-process job E2E: com.helix.agent.developer
+ * submits a REAL job through the ProotJobClient (cold binds),
+ * the private service executes it under PRoot, and the main app recovers the
  * verified output archive — plus the screen/duplicate/not-found contracts the
  * runner tests exercise from the companion side.
  *
- * Warm-up requirement is the same as the HXA-083 E2E: the companion must be
- * installed and NOT force-stopped (scripts/accept-hxa-083-lifecycle.sh).
+ * Setup prepares the embedded guest in the Developer target.
  */
 @RunWith(AndroidJUnit4::class)
 class ProotJobE2eDeviceTest {
@@ -69,11 +68,11 @@ class ProotJobE2eDeviceTest {
     fun warm() {
         ensureInstalledRuntime(context)
         assumeTrue(
-            "companion not installed — install runtime/proot-app/.../proot-app-debug.apk",
+            "Developer target package is unavailable",
             companionInstalled(context),
         )
         assumeTrue(
-            "companion is force-stopped (fresh install?) — warm it via scripts/accept-hxa-083-lifecycle.sh",
+            "Developer target package is stopped",
             !probeStoppedState(context),
         )
     }

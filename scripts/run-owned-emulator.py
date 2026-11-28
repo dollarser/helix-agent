@@ -21,6 +21,20 @@ from instrumentation_junit import require_passed, summary_passed
 from emulator_input import enable_hardware_keyboard, enable_onscreen_keyboard
 
 
+def guest_resources(device):
+    """Kernel-visible resources, independent of the requested emulator launch configuration."""
+    def sample(path):
+        try:
+            return device("shell", "cat", path, timeout=5).strip()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return ""  # Optional observation only. Never suppress runner ownership failures.
+
+    online = sample("/sys/devices/system/cpu/online")
+    total = re.search(r"^MemTotal:[ \t]+([1-9][0-9]*)[ \t]+kB[ \t]*$", sample("/proc/meminfo"), re.MULTILINE)
+    return {"onlineCpus": online if re.fullmatch(r"[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*", online) else None,
+            "memTotalKiB": int(total[1]) if total else None}
+
+
 def verify_apk_target(sdk, app_apk, test_apk, runner):
     """Check frozen manifests before launch; library self-tests are not product acceptance."""
     analyzer = sdk / "cmdline-tools/latest/bin/apkanalyzer"
@@ -160,6 +174,7 @@ def run(args):
                 "api": "ro.build.version.sdk", "abi": "ro.product.cpu.abi",
                 "fingerprint": "ro.build.fingerprint",
             }.items()}
+            properties.update(guest_resources(device))
             properties.update(serial=serial, avd=args.avd, densityDpi=args.density_dpi,
                               fontScale=device("shell", "settings", "get", "system", "font_scale").strip())
             (output / "device-properties.json").write_text(json.dumps(properties, indent=2))

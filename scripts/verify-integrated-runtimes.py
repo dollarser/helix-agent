@@ -12,6 +12,7 @@ CASES = [
     "com.helix.app.provider.CodexSubscriptionProviderE2eDeviceTest",
     "com.helix.app.provider.CliRuntimeRunningRecoveryDeviceTest",
     "com.helix.app.proot.UpgradeRecoveryDeviceTest",
+    "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported",
     "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aProcessDeathIsDeadObjectAndTheColdRebindRecovers",
     "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aNullOnBindIsAnImmediateBindRefusedNotATimeout",
     "com.helix.app.proot.ProotJobE2eDeviceTest",
@@ -39,6 +40,6 @@ if __name__ == "__main__":
         "--apk", str(ROOT / "app/build/outputs/apk/developer/debug/app-developer-debug.apk"),
         "--test-apk", str(ROOT / "app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk"),
         "--runner", "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner",
-        "--classes", ",".join(cases), "--timeout", "600",
+        "--classes", ",".join(cases), "--timeout", "600", "--raw-results",
         "--after-script", str(ROOT / "scripts/verify-proot-runtime-death.py"),
     ], check=True, cwd=ROOT)

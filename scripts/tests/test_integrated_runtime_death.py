@@ -43,12 +43,23 @@ class IntegratedRuntimeDeathTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 driver.require_method(raw, driver.SETUP)
 
+    def test_active_wake_locks_require_parseable_inventory_without_developer_owner(self):
+        raw = "Wake Locks: size=1\n  PARTIAL_WAKE_LOCK 'service uid=999' ACQ=-1s (uid=10123 pid=52)\n\n"
+        driver.check_wake_sample(raw, '999')
+        for sample in [raw, raw.replace('size=1', 'size=2'), raw.replace('(uid=', '(unknown='), 'Permission denied']:
+            with self.subTest(sample=sample), self.assertRaises(ValueError):
+                driver.check_wake_sample(sample, '10123')
+
     def test_followup_passes_exact_original_job_only_after_observed_death(self):
         for code in [0, -2]:
             with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', ANDROID_HOME='/sdk'), \
                     patch.object(driver.subprocess, 'Popen') as popen, patch.object(driver.subprocess, 'run') as run, \
                     patch.object(driver.os, 'kill'), \
-                    patch.object(driver.subprocess, 'check_output', side_effect=['Helix_API_36', MARKER, 'Helix_API_36', '234', '']):
+                    patch.object(driver.time, 'sleep'), \
+                    patch.object(driver.subprocess, 'check_output', side_effect=[
+                        'Helix_API_36', '', MARKER, 'Helix_API_36', '10042',
+                        *['Wake Locks: size=0\n\nSuspend Blockers: size=1'] * 8, 'Helix_API_36', '234', '',
+                    ]) as adb:
                 (Path(folder) / 'owner.json').write_text('{"serial":"emulator-5622","pid":123,"avd":"Helix_API_36"}')
                 def start(cmd, stdout, **kwargs):
                     stdout.write(result(driver.SETUP, code))
@@ -73,6 +84,10 @@ class IntegratedRuntimeDeathTest(unittest.TestCase):
                 else:
                     driver.verify('emulator-5622', Path(folder))
                     run.assert_called_once()
+                    commands = [call.args[0][-1] for call in adb.call_args_list]
+                    self.assertEqual(commands[1], 'am force-stop ' + driver.PACKAGE)
+                    self.assertEqual(commands.count('dumpsys power'), 8)
+                    self.assertEqual(len(list(Path(folder).glob('proot-running-power-*.txt'))), 8)
 
     def test_integrated_and_focused_routes_both_require_the_followup(self):
         script = str(SCRIPTS / 'verify-integrated-runtimes.py')
@@ -83,4 +98,8 @@ class IntegratedRuntimeDeathTest(unittest.TestCase):
                 args = run.call_args.args[0]
                 self.assertEqual(args[args.index('--after-script') + 1], str(SCRIPTS / 'verify-proot-runtime-death.py'))
                 classes = args[args.index('--classes') + 1].split(',')
+                self.assertIn('--raw-results', args)
+                self.assertEqual(args[args.index('--runner') + 1], driver.PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner')
+                missing = 'com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported'
+                self.assertEqual(missing in classes, not flags)
                 self.assertEqual(len(classes) == 1, bool(flags))

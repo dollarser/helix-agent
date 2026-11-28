@@ -40,15 +40,12 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * HXA-085 device acceptance: the `bash` tool end-to-end from the MAIN app
  * process — descriptor gate (policy/registration), the production executor running a
- * REAL job through the separately signed PRoot Runtime (cold bind, re-handshake per
+ * REAL job through the integrated private PRoot process (cold bind, re-handshake per
  * execution, NO replay), the hash-verified output archive, in-place changes to the original
  * workspace and registration of the declared file, the
  * environment screen at the boundary, and the STANDARD-profile policy denial.
  *
- * Warm-up requirement is the same as the HXA-084 E2E: the companion must be installed
- * and NOT force-stopped. The zero-Job verification (persisting the anchor the gate
- * requires) is performed here BY A TEST ACTION through the supervisor — on a real
- * device the user performs the same action from the settings UI ("验证 Runtime").
+ * Setup prepares the embedded guest and verifies the runtime before submitting a job.
  */
 @RunWith(AndroidJUnit4::class)
 class LinuxRunToolE2eDeviceTest {
@@ -63,11 +60,11 @@ class LinuxRunToolE2eDeviceTest {
     fun warm() {
         ensureInstalledRuntime(context)
         assumeTrue(
-            "companion not installed — install runtime/proot-app/.../proot-app-debug.apk",
+            "Developer target package is unavailable",
             companionInstalled(context),
         )
         assumeTrue(
-            "companion is force-stopped (fresh install?) — warm it via scripts/accept-hxa-083-lifecycle.sh",
+            "Developer target package is stopped",
             !probeStoppedState(context),
         )
         // The tool's gate requires the persisted anchor (the user completed the zero-Job

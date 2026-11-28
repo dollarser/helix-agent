@@ -2,8 +2,6 @@ package com.helix.app.proot
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,7 +23,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -45,54 +42,20 @@ class ProotLifecycleE2eDeviceTest {
     private val counter = AtomicLong(0)
     private val scratch = mutableListOf<File>()
 
-    @Before
-    fun warm() {
-        if (InstrumentationRegistry.getArguments().containsKey("prootDeathRun")) {
-            if (!supervisor.installationReady()) ensureInstalledRuntime(context)
-            return
-        }
-        org.junit.Assume.assumeTrue(
-            "host-bracketed lifecycle class: run via scripts/accept-hxa-086-lifecycle.sh",
-            androidx.test.platform.app.InstrumentationRegistry
-                .getArguments()
-                .getString("hxa086_host_phase") == "1",
-        )
-        org.junit.Assume.assumeTrue(
-            "companion not installed — install runtime/proot-app/.../proot-app-debug.apk",
-            companionInstalled(context),
-        )
-        // The zero-Job verification (the user's one-time settings action) is
-        // only possible/needed while the companion is not force-stopped: a
-        // force-stopped companion is the REFUSAL subject of one of the phases
-        // below (the script creates that state).
-        if (!probeStoppedState(context)) {
-            runOnWorker(timeoutMs = 90_000L) {
-                val result = supervisor.verify(System.currentTimeMillis())
-                assertTrue(
-                    "the zero-Job verification must succeed on a warm companion: $result",
-                    result is com.helix.runtime.proot.ipc.ProotRuntimeAvailability.Verified,
-                )
-                Unit
-            }
-        }
-    }
-
     @After
     fun cleanScratch() {
         scratch.forEach { it.deleteRecursively() }
         scratch.clear()
-        ranMarker?.delete()
-        ranMarker = null
     }
 
     // ------------------------------------------------------------------ phases
 
-    /** The first job after a clean (never-started-this-session) companion: cold bind. */
-    @Test
-    fun phaseFirstJobAfterCleanStateRunsByColdBind() {
+    private fun verifyFirstJobBindsCold() {
+        assertEquals(null, supervisor.checkLocalState())
+        val processes = context.getSystemService(ActivityManager::class.java).runningAppProcesses
+        check(processes.none { it.processName == context.packageName + ":proot" }) { "Runtime was not cold" }
         runOnWorker(timeoutMs = 180_000L) {
             val workspace = newWorkspace()
-            markRan("e2e-lc-ran-cold")
             val args =
                 buildJsonObject {
                     put("script", JsonPrimitive("echo COLD-BIND-OK"))
@@ -114,91 +77,6 @@ class ProotLifecycleE2eDeviceTest {
         }
     }
 
-    /**
-     * Companion-state phase. The gate is the REAL production gate (no
-     * injection): a force-stopped companion (fresh install / user
-     * force-stop — created by the acceptance script) must be stably REFUSED
-     * with the unavailable detail, never silently re-bound or repaired in the
-     * background; a live companion must run the trivial job. The refusal is
-     * asserted against the OBSERVED state, so the phase is honest in both
-     * the script bracket and a plain full-suite run.
-     */
-    @Test
-    fun phaseForceStoppedCompanionIsStablyRefusedForJobs() {
-        runOnWorker(timeoutMs = 120_000L) {
-            val workspace = newWorkspace()
-            markRan("e2e-lc-ran-fs")
-            val args =
-                buildJsonObject {
-                    put("script", JsonPrimitive("true"))
-                    put("timeoutSeconds", JsonPrimitive(30))
-                }
-            val result =
-                LinuxRunTool
-                    .executor(productionExecutor(workspace, gate = { supervisorGate() }))
-                    .execute(linuxCall("tc-lc-fs-", args))
-            if (probeStoppedState(context)) {
-                val failed =
-                    result as? ToolExecutorResult.Failed
-                        ?: error("a force-stopped companion must be refused, got: $result")
-                assertTrue(
-                    "the refusal must be the stable unavailable line (user-gated recovery), not a crash: $failed",
-                    "unavailable" in failed.detail && "force-stopped" in failed.detail,
-                )
-            } else {
-                // Live companion: the same trivial job must run (no false refusal).
-                val completed =
-                    result as? ToolExecutorResult.Completed
-                        ?: error("a live companion must run the job, got: $result")
-                assertEquals(
-                    "SUCCEEDED",
-                    completed.output.jsonObject["state"]!!
-                        .jsonPrimitive.content,
-                )
-            }
-            Unit
-        }
-    }
-
-    /**
-     * Submits a 90 s job, confirms it is RUNNING, prints its id and RETURNS.
-     * The instrumentation run ending force-stops the main app (unbind, no FGS):
-     * the host observes the job's fate and reconciles by job id afterwards.
-     */
-    @Test
-    fun phaseLongJobThenReturnWithJobId() {
-        runOnWorker(timeoutMs = 120_000L) {
-            markRan("e2e-lc-ran-long")
-            // The executor waits for the terminal state; we must NOT wait — a
-            // raw client submit is the right tool for the host-bracketed phase.
-            val (spec, specArchive) = sleepSpec(45L)
-            val (inputPfd, outputPfd) = pfdPair(specArchive)
-            val submit = jobClient.submit(spec, inputPfd, outputPfd)
-            val accepted =
-                submit as? com.helix.runtime.proot.client.ProotJobClient.SubmitOutcome.Accepted
-                    ?: error("the job must be accepted, got: $submit")
-            val jobId = accepted.record.jobId
-            // Confirm RUNNING before returning (the host then kills the main app).
-            val start = System.currentTimeMillis()
-            var state = accepted.record.state
-            while (state == com.helix.runtime.proot.ipc.ProotJobState.PENDING) {
-                val q = jobClient.query(jobId)
-                if (q is com.helix.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok) state = q.record.state
-                if (System.currentTimeMillis() - start > 30_000L) break
-                Thread.sleep(500L)
-            }
-            assertTrue(
-                "the job must reach RUNNING before the host kills the main app: $state",
-                state == com.helix.runtime.proot.ipc.ProotJobState.RUNNING,
-            )
-            // The host-readable marker (same-uid filesDir): the script parses it
-            // to feed the post-death reconciliation phase. (System.out does not
-            // cross the instrumentation stream on this platform.)
-            File(context.filesDir, "LIFECYCLE-JOB-ID").writeText(jobId)
-            Unit
-        }
-    }
-
     private fun deathRun(): String {
         val run = InstrumentationRegistry.getArguments().getString("prootDeathRun")
         org.junit.Assume.assumeTrue("Requires the integrated runtime host driver", run != null)
@@ -206,8 +84,10 @@ class ProotLifecycleE2eDeviceTest {
     }
 
     @Test
-    fun phaseAwaitJobWhileTheHostKillsTheCompanion() {
+    fun coldJobSucceedsThenRunningJobObservesPrivateProcessDeath() {
         val run = deathRun()
+        if (!supervisor.installationReady()) ensureInstalledRuntime(context)
+        verifyFirstJobBindsCold()
         runOnWorker {
             // Keep a distinct connection so submit/query can close their own connections.
             val observer = ProotRuntimeSupervisor(context)
@@ -290,31 +170,6 @@ class ProotLifecycleE2eDeviceTest {
         check(ready.delete())
     }
 
-    /** A 12 s job awaited to SUCCEEDED: the wake-lock sampler samples during it. */
-    @Test
-    fun phaseLongJobForWakelockSampling() {
-        runOnWorker(timeoutMs = 120_000L) {
-            val workspace = newWorkspace()
-            markRan("e2e-lc-ran-wl")
-            val args =
-                buildJsonObject {
-                    put("script", JsonPrimitive("sleep 12 && echo WAKELOCK-SAMPLE-OK"))
-                    put("timeoutSeconds", JsonPrimitive(60))
-                }
-            val completed =
-                LinuxRunTool.executor(productionExecutor(workspace)).execute(linuxCall("tc-lc-wl-", args))
-                    as ToolExecutorResult.Completed
-            assertEquals(
-                "SUCCEEDED",
-                completed.output.jsonObject["state"]!!
-                    .jsonPrimitive.content,
-            )
-            Unit
-        }
-    }
-
-    // ------------------------------------------------------------------ helpers
-
     private fun sleepSpec(secs: Long): Pair<com.helix.runtime.proot.ipc.ProotJobSpec, File> {
         val cacheDir = File(context.filesDir, "lc-spec-" + nextId()).apply { mkdirs() }
         scratch += cacheDir
@@ -384,16 +239,13 @@ class ProotLifecycleE2eDeviceTest {
                 },
         )
 
-    private fun productionExecutor(
-        workspace: File,
-        gate: () -> LinuxRuntimeGate = { LinuxRuntimeGate.READY },
-    ): LinuxRunTool.LinuxExecutor {
+    private fun productionExecutor(workspace: File): LinuxRunTool.LinuxExecutor {
         val scratchRoot = File(context.filesDir, "proot-lc-e2e-" + nextId())
         scratch += scratchRoot
         val executor =
             LinuxJobExecution(
                 client = jobClient,
-                gate = gate,
+                gate = { LinuxRuntimeGate.READY },
                 registeredArtifacts = { call ->
                     check(call.artifactPaths.isEmpty())
                     ProotLiveArtifacts.summary(requireNotNull(call.workspaceReference), emptyList())
@@ -416,46 +268,11 @@ class ProotLifecycleE2eDeviceTest {
         return boundTestExecutor(workspace, executor)
     }
 
-    /** The gate the module uses: local state + the persisted anchor (no bind). */
-    private fun supervisorGate(): LinuxRuntimeGate {
-        val cause = supervisor.checkLocalState()
-        return when {
-            cause != null -> {
-                when (cause) {
-                    com.helix.runtime.proot.ipc.UnavailableCause.NOT_INSTALLED -> {
-                        LinuxRuntimeGate.NOT_INSTALLED
-                    }
-
-                    else -> {
-                        LinuxRuntimeGate.DISABLED_OR_FORCED_STOPPED
-                    }
-                }
-            }
-
-            supervisor.installationReady() -> {
-                LinuxRuntimeGate.READY
-            }
-
-            else -> {
-                LinuxRuntimeGate.NEEDS_MAINTENANCE
-            }
-        }
-    }
-
     private fun newWorkspace(): File =
         File(context.filesDir, "workspaces/app/test-${java.util.UUID.randomUUID()}").canonicalFile.also {
             check(it.mkdirs())
             scratch += it
         }
-
-    /** Fresh host-side marker (test process filesDir): proof the test body ran. */
-    private var ranMarker: File? = null
-
-    private fun markRan(tag: String) {
-        val m = File(context.filesDir, tag)
-        m.writeText("ran at " + System.currentTimeMillis())
-        ranMarker = m
-    }
 
     private fun nextId(): String = counter.incrementAndGet().toString()
 
@@ -465,24 +282,5 @@ class ProotLifecycleE2eDeviceTest {
     ) {
         val future = CompletableFuture.runAsync { block() }
         future.get(timeoutMs, TimeUnit.MILLISECONDS)
-    }
-
-    @Suppress("SwallowedException") // a missing companion package is the expected absent state
-    private fun companionAppInfo(ctx: Context): ApplicationInfo? =
-        try {
-            ctx.packageManager
-                .getPackageInfo(
-                    context.packageName,
-                    0,
-                ).applicationInfo
-        } catch (e: PackageManager.NameNotFoundException) {
-            null
-        }
-
-    private fun companionInstalled(ctx: Context): Boolean = companionAppInfo(ctx) != null
-
-    private fun probeStoppedState(ctx: Context): Boolean {
-        val appInfo = companionAppInfo(ctx) ?: return false
-        return appInfo.flags and ApplicationInfo.FLAG_STOPPED != 0
     }
 }

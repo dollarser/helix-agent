@@ -51,11 +51,11 @@ class ProotRuntimeIsolationE2eDeviceTest {
     fun warm() {
         ensureInstalledRuntime(context)
         org.junit.Assume.assumeTrue(
-            "companion not installed — install runtime/proot-app/.../proot-app-debug.apk",
+            "Developer target package is unavailable",
             companionInstalled(context),
         )
         org.junit.Assume.assumeTrue(
-            "companion is force-stopped (fresh install?) — warm it via scripts/accept-hxa-083-lifecycle.sh",
+            "Developer target package is stopped",
             !probeStoppedState(context),
         )
         // The user's one-time verification action (the settings button): a

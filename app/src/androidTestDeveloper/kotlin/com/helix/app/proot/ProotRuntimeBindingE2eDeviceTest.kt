@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.runtime.proot.client.PackageManagerProotRuntimeProbe
 import com.helix.runtime.proot.client.ProotConnection
 import com.helix.runtime.proot.client.ProotRuntimeSupervisor
 import com.helix.runtime.proot.client.RepairEntryResult
@@ -29,30 +30,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * HXA-083 device acceptance, the CROSS-APK E2E (ADR-0007): the developer build of
- * com.helix.agent binds the com.helix.runtime.proot companion and exercises the
- * lifecycle contract on a real device.
- *
- * DEVICE WARM-UP (required for the plain gradle connected run): the companion must
- * be installed from the SAME signed set AND not force-stopped (a FRESH install is
- * force-stopped by the platform, and a background app cannot start a stopped
- * app's service — binds time out). The orchestration script does the warm-up:
- *   scripts/accept-hxa-083-lifecycle.sh <serial>
- *
- * Method classes:
- * - SAFE methods (warm companion): the plain connected run passes them.
- * - PHASE methods: strict host pre-states (force-stopped / uninstalled / clean
- *   process table), driven by the script with `am instrument -e class X#method`
- *   (the environment.md convention). Each phase asserts its pre-state and skips
- *   with an explicit instruction when it is absent — never silently passes.
- *
- * The whole class passes on the sanctioned emulator images (API 29/36 arm64)
- * once the companion is warm: the cross-APK bind, the handshake, the
- * death/cold-rebind cycle and the stable unavailable states are all exercised
- * here. (The first HXA-083 draft record misdiagnosed a bind failure as a
- * platform defect; the real root cause — onBind carries no caller identity, so
- * the caller re-verification must run in the binder's onTransact — is recorded
- * in the completion record's root-cause section.)
+ * Developer binding checks for the PRoot service in the target APK's private process.
+ * scripts/verify-integrated-runtimes.py selects the death/rebind and null-bind methods.
  */
 @RunWith(AndroidJUnit4::class)
 class ProotRuntimeBindingE2eDeviceTest {
@@ -61,13 +40,11 @@ class ProotRuntimeBindingE2eDeviceTest {
 
     private fun requireWarmCompanion() {
         assumeTrue(
-            "companion not installed — install runtime/proot-app/.../proot-app-debug.apk " +
-                "(scripts/accept-hxa-083-lifecycle.sh)",
+            "Developer target package is unavailable",
             companionInstalled(context),
         )
         assumeTrue(
-            "companion is force-stopped (fresh install?) — warm it via " +
-                "scripts/accept-hxa-083-lifecycle.sh",
+            "Developer target package is stopped",
             !probeStoppedState(context),
         )
     }
@@ -226,40 +203,17 @@ class ProotRuntimeBindingE2eDeviceTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // PHASE methods: strict host pre-states, driven by the orchestration script.
-    // ------------------------------------------------------------------
-
     @Test
-    fun phaseAppStartupNeverStartsTheCompanionProcess() {
-        requireWarmCompanion()
-        if (!supervisor.installationReady()) ensureInstalledRuntime(context)
-        // The instrumentation process IS the main app process: the app has fully
-        // started here. The strong assertion (companion process ABSENT) is the
-        // host-side pidof check the script performs around this run; in-app we
-        // assert the app reached the companion without any bind — the local
-        // no-bind checks pass, and the app's startup paths reference no supervisor
-        // call site (structurally: the client is user-gated only).
-        assertEquals(
-            "local no-bind checks must pass without starting the companion",
-            null,
-            supervisor.checkLocalState(),
-        )
-    }
-
-    @Test
-    fun phaseUninstalledCompanionIsStablyReported() {
-        assumeTrue(
-            "phase requires the host pre-state: adb shell pm uninstall com.helix.runtime.proot " +
-                "(the script reinstalls it afterwards)",
-            !companionInstalled(context),
-        )
+    fun missingRuntimeServiceIsStablyReported() {
+        // The instrumentation APK is installed but does not declare the private runtime service.
+        val testPackage = InstrumentationRegistry.getInstrumentation().context.packageName
+        val missing = ProotRuntimeSupervisor(context, PackageManagerProotRuntimeProbe(context, testPackage))
         val unavailable =
-            runOnWorker { supervisor.verify(System.currentTimeMillis()) } as ProotRuntimeAvailability.Unavailable
+            runOnWorker { missing.verify(System.currentTimeMillis()) } as ProotRuntimeAvailability.Unavailable
         assertEquals(UnavailableCause.NOT_INSTALLED, unavailable.cause)
         assertEquals(
             RepairEntryResult.Unavailable(UnavailableCause.NOT_INSTALLED),
-            supervisor.openRepairActivity(),
+            missing.openRepairActivity(),
         )
     }
 }

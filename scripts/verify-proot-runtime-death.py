@@ -14,7 +14,7 @@ from instrumentation_junit import require_passed
 PACKAGE = 'com.helix.agent.developer'
 RUNNER = PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner'
 CLASS = 'com.helix.app.proot.ProotLifecycleE2eDeviceTest'
-SETUP = 'phaseAwaitJobWhileTheHostKillsTheCompanion'
+SETUP = 'coldJobSucceedsThenRunningJobObservesPrivateProcessDeath'
 VERIFY = 'phaseQueryTheOrphanedJobByJobId'
 PROCESS = PACKAGE + ':proot'
 
@@ -34,6 +34,29 @@ def kill_running(marker, shell):
     # Same UID, exact cmdline checked at signal time. No package force-stop, root or wildcard kill.
     shell(f'''run-as {PACKAGE} sh -c 'test "$(tr -d "\\000" < /proc/{pid}/cmdline)" = "{PROCESS}" && kill -9 {pid}' ''')
     return job
+
+
+def check_wake_sample(dump, uid):
+    """Check the active lock list, not power history or the suspend blockers below it."""
+    if not re.fullmatch(r'[1-9][0-9]*', uid):
+        raise ValueError('Missing target UID')
+    lines = dump.splitlines()
+    headers = [(i, m) for i, line in enumerate(lines)
+               if (m := re.fullmatch(r'Wake Locks: size=(\d+)', line.strip()))]
+    if len(headers) != 1:
+        raise ValueError('Missing or ambiguous active wake lock list')
+    index, header = headers[0]
+    locks = []
+    for line in lines[index + 1:]:
+        if not line.strip() or not line.startswith(' '):
+            break
+        locks.append(line)
+    if len(locks) != int(header[1]):
+        raise ValueError('Truncated or unsupported active wake lock list')
+    for line in locks:
+        owner = re.search(r"'[^\n]* \(uid=(\d+)\b", line)
+        if not owner or owner[1] == uid:
+            raise ValueError('Unknown owner or active wake lock owned by Developer UID')
 
 
 def verify(serial, output):
@@ -62,10 +85,12 @@ def verify(serial, output):
         return [*adb, 'am', 'instrument', '-w', '-r', '-e', 'class', CLASS + '#' + method,
                 '-e', 'prootDeathRun', token, *extra, RUNNER]
 
+    # Reset the integrated app once, before either test job exists. Never force-stop it at the death cut.
+    shell('am force-stop ' + PACKAGE)
     setup = output / 'proot-death-setup.txt'
     with setup.open('x') as log, subprocess.Popen(instrument(SETUP), stdout=log, stderr=subprocess.STDOUT) as proc:
         try:
-            until = time.monotonic() + 160
+            until = time.monotonic() + 300
             while time.monotonic() < until and proc.poll() is None:
                 identity = shell(f"run-as {PACKAGE} sh -c 'if test -f {marker}; then cat {marker}; fi'")
                 if identity:
@@ -74,6 +99,14 @@ def verify(serial, output):
             else:
                 raise RuntimeError('Setup did not publish its RUNNING identity; inspect proot-death-setup.txt')
             (output / 'proot-death-running.txt').write_text(identity + '\n')
+            require_owner()
+            uid = shell('run-as ' + PACKAGE + ' id -u')
+            for sample in range(8):
+                dump = shell('dumpsys power')
+                (output / f'proot-running-power-{sample}.txt').write_text(dump + '\n')
+                check_wake_sample(dump, uid)
+                if sample < 7:
+                    time.sleep(0.25)
             require_owner()
             job = kill_running(identity, shell)
             if proc.wait(timeout=60) != 0:
