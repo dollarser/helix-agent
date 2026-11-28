@@ -51,6 +51,9 @@ internal object KnowledgeReadTools {
             id: String,
         ): JsonObject?
 
+        suspend fun readDocuments(keys: Set<Pair<String, String>>): Map<Pair<String, String>, JsonObject?> =
+            keys.associateWith { (kind, id) -> read(kind, id) }
+
         /** Text-only libraries may have no original PDF capability. */
         suspend fun originalPdf(
             call: ExecutableToolCall,

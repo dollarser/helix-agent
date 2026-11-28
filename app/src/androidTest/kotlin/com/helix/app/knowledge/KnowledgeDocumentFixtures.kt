@@ -20,6 +20,7 @@ internal fun requireKnowledgeFixture(
                 context.packageName == "com.helix.agent.developer" &&
                     (
                         name.startsWith("knowledge-picker-") ||
+                            Regex("knowledge-test-$fixtureUuid\\.db").matches(name) ||
                             Regex("knowledge-restore-(old|target)-$fixtureUuid").matches(name)
                     )
             ),

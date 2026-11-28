@@ -38,6 +38,8 @@ internal class KnowledgeToolBackend(
         id: String,
     ) = global.read(kind, id)
 
+    override suspend fun readDocuments(keys: Set<Pair<String, String>>) = global.readDocuments(keys)
+
     override suspend fun originalPdf(
         call: ExecutableToolCall,
         id: String,

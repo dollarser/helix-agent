@@ -1,6 +1,7 @@
 package com.helix.app.knowledge
 
 import com.helix.core.storage.content.DocumentStorage
+import com.helix.core.storage.knowledge.CollectedSource
 import com.helix.core.storage.knowledge.KnowledgeNote
 import com.helix.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,46 @@ class KnowledgeReferenceCatalogTest {
             assertEquals(listOf("note"), cold.notes.value.map { it.id })
         }
 
+    @Test fun rankedChunksAndLexicalMatchesShareOneFreshCatalogRead() =
+        runBlocking {
+            val documents = Documents()
+            val history = Documents()
+            val store = KnowledgeStore(documents, history)
+            val source = store.insert(CollectedSource("same", "older", 1, "share", "", "match source", state = "READY"))
+            store.insert(source.copy(id = "newer", receivedAt = 2, documentHash = ""))
+            val note = KnowledgeNote("same", "note", "semantic only", 1, 2, generatedDraft = "draft")
+            store.saveNote(note)
+            store.saveNote(note.copy(id = "lexical", body = "match note", generatedDraft = ""))
+            val sourceDoc = requireNotNull(semanticSourceDocument(source))
+            val noteDoc = SemanticDocument("note:same", knowledgeHash(note.body), note.title, note.body)
+            val hits =
+                listOf(sourceDoc, noteDoc, sourceDoc, noteDoc).mapIndexed { index, doc ->
+                    SemanticHit(
+                        doc,
+                        index,
+                        index + 1,
+                    )
+                }
+
+            documents.reads = 0
+            history.reads = 0
+            val (sources, notes) = store.searchSnapshot(true, true).libraryResults("match", hits)
+            assertEquals(listOf("same", "newer"), sources.map { it.id })
+            assertEquals(listOf("same", "lexical"), notes.map { it.id })
+            assertEquals(4, documents.reads)
+            assertEquals(1, history.reads)
+
+            store.save(source.copy(rawText = "edited"))
+            store.removeNote(requireNotNull(store.note("same")))
+            documents.reads = 0
+            val refreshed = store.searchSnapshot(true, true).libraryResults("match", hits)
+            assertEquals(listOf("newer"), refreshed.first.map { it.id })
+            assertEquals(listOf("lexical"), refreshed.second.map { it.id })
+            assertEquals(3, documents.reads)
+        }
+
     private class Documents : DocumentStorage {
+        var reads = 0
         private val files = linkedMapOf<String, DocumentStorage.File>()
 
         override fun references(directory: String) = files.keys.filter { it.substringBeforeLast('/') == directory }
@@ -34,6 +74,7 @@ class KnowledgeReferenceCatalogTest {
             maxBytes: Int,
         ): DocumentStorage.File =
             files.getValue(reference).also {
+                reads++
                 require(it.bytes.size <= maxBytes)
             }
 

@@ -4,6 +4,10 @@ import android.content.Context
 import com.helix.app.account.AccountSession
 import com.helix.app.account.OfficialServices
 import com.helix.core.model.input.KnowledgeReference
+import com.helix.core.policy.ForbiddenContentGuard
+import com.helix.core.storage.knowledge.CollectedSource
+import com.helix.core.storage.knowledge.KnowledgeNote
+import com.helix.core.storage.knowledge.KnowledgeSearchSnapshot
 import com.helix.core.storage.knowledge.KnowledgeStore
 import com.helix.provider.api.EmbeddingClient
 import com.helix.provider.api.ModelPurpose
@@ -266,22 +270,13 @@ internal class KnowledgeSemanticService(
             }
         }
 
-    suspend fun current(key: String): SemanticDocument? {
-        val id = key.substringAfter(':')
-        val document =
-            if (key.startsWith("source:")) {
-                store.get(id)?.takeIf { it.state !in setOf("DELETING", "IMPORTING") }?.let {
-                    semanticSourceDocument(it)
-                }
-            } else {
-                store.note(id)?.let { SemanticDocument(key, knowledgeHash(it.body), it.title, it.body) }
-            }
-        return document?.takeIf {
-            it.text.isNotBlank() && it.text.length <= 200_000 &&
-                com.helix.core.policy.ForbiddenContentGuard
-                    .reasonFor(it.text) == null
-        }
-    }
+    private suspend fun snapshot(keys: Collection<String>) =
+        store.searchSnapshot(
+            keys.any { it.startsWith("source:") },
+            keys.any { it.startsWith("note:") },
+        )
+
+    private suspend fun current(key: String) = snapshot(listOf(key)).document(key)
 
     suspend fun search(
         query: String,
@@ -289,35 +284,49 @@ internal class KnowledgeSemanticService(
     ): List<SemanticHit> =
         withContext(Dispatchers.IO) {
             val config = configuration()
-            if (!authorized(config) || query.isBlank()) return@withContext emptyList()
-            val allowed =
-                references?.associate {
-                    (if (it.kind == "SOURCE") "source:" else "note:") + it.resourceId to
-                        it.sourceHash
-                }
-            val eligible =
-                config.keys.filter { allowed == null || it in allowed }.mapNotNull { key ->
-                    current(key)?.takeIf { allowed == null || allowed[key] == it.revision }
-                }
-            val documents = eligible.mapNotNull { doc -> cache.read(namespace(config), doc)?.let { doc to it } }
-            if (documents.size < eligible.size) status.value = "LEXICAL_FALLBACK"
-            if (documents.isEmpty()) return@withContext emptyList()
-            val dimensions =
-                documents
-                    .map {
-                        it.second
-                            .first()
-                            .vector.size
-                    }.toSet()
-            val vector = queryVector(config, query, dimensions)
-            if (!authorized(config)) return@withContext emptyList()
-            SemanticIndex
-                .rank(
-                    query,
-                    vector,
-                    documents,
-                ).filter { current(it.document.key)?.revision == it.document.revision }
+            val hits = candidates(config, query, references)
+            val latest = snapshot(hits.map { it.document.key })
+            if (authorized(config)) latest.verified(hits) else emptyList()
         }
+
+    suspend fun librarySearch(
+        query: String,
+        includeNotes: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        val config = configuration()
+        val hits = candidates(config, query, null)
+        val latest = store.searchSnapshot(includeSources = true, includeNotes = includeNotes)
+        latest.libraryResults(query, if (authorized(config)) hits else emptyList())
+    }
+
+    private suspend fun candidates(
+        config: SemanticConfiguration,
+        query: String,
+        references: List<KnowledgeReference>?,
+    ): List<SemanticHit> {
+        if (!authorized(config) || query.isBlank()) return emptyList()
+        val allowed =
+            references?.associate {
+                (if (it.kind == "SOURCE") "source:" else "note:") + it.resourceId to it.sourceHash
+            }
+        val keys = config.keys.filter { allowed == null || it in allowed }
+        val initial = snapshot(keys)
+        val eligible =
+            keys.mapNotNull { key ->
+                initial.document(key)?.takeIf {
+                    allowed == null ||
+                        allowed[key] == it.revision
+                }
+            }
+        val documents = eligible.mapNotNull { doc -> cache.read(namespace(config), doc)?.let { doc to it } }
+        if (documents.size < eligible.size) status.value = "LEXICAL_FALLBACK"
+        return if (documents.isEmpty()) {
+            emptyList()
+        } else {
+            val dimensions = documents.map { (_, chunks) -> chunks.first().vector.size }.toSet()
+            SemanticIndex.rank(query, queryVector(config, query, dimensions), documents)
+        }
+    }
 
     private suspend fun queryVector(
         config: SemanticConfiguration,
@@ -348,4 +357,33 @@ internal class KnowledgeSemanticService(
         requests.forEach { it.cancel() }
         scope.cancel()
     }
+}
+
+private fun KnowledgeSearchSnapshot.document(key: String): SemanticDocument? {
+    val id = key.substringAfter(':')
+    val document =
+        if (key.startsWith("source:")) {
+            sources[id]?.takeIf { it.state !in setOf("DELETING", "IMPORTING") }?.let(::semanticSourceDocument)
+        } else {
+            notes[id]?.let { SemanticDocument(key, knowledgeHash(it.body), it.title, it.body) }
+        }
+    return document?.takeIf {
+        it.text.isNotBlank() && it.text.length <= 200_000 && ForbiddenContentGuard.reasonFor(it.text) == null
+    }
+}
+
+private fun KnowledgeSearchSnapshot.verified(hits: List<SemanticHit>): List<SemanticHit> {
+    val revisions = hits.map { it.document.key }.distinct().associateWith { document(it)?.revision }
+    return hits.filter { revisions[it.document.key] == it.document.revision }
+}
+
+internal fun KnowledgeSearchSnapshot.libraryResults(
+    query: String,
+    hits: List<SemanticHit>,
+): Pair<List<CollectedSource>, List<KnowledgeNote>> {
+    val keys = verified(hits).map { it.document.key }.distinct()
+    val rankedSources = keys.filter { it.startsWith("source:") }.mapNotNull { sources[it.substringAfter(':')] }
+    val rankedNotes = keys.filter { it.startsWith("note:") }.mapNotNull { notes[it.substringAfter(':')] }
+    return (rankedSources + search(query)).distinctBy { it.id } to
+        (rankedNotes + searchNotes(query)).distinctBy { it.id }
 }

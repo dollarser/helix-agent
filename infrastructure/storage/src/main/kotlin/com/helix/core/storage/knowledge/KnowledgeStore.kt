@@ -367,28 +367,25 @@ class KnowledgeStore(
         return searchNotes(query).take(limit)
     }
 
-    suspend fun searchNotes(query: String) =
-        mutation.withLock {
-            val terms = terms(query)
-            noteRecords().map { it.second }.filter { matches(it.title + "\n" + it.body, terms) }
-        }
+    suspend fun searchSnapshot(
+        includeSources: Boolean,
+        includeNotes: Boolean,
+        noteSourceIds: Set<String> = emptySet(),
+    ) = mutation.withLock {
+        val records = if (includeNotes) noteRecords() else emptyList()
+        KnowledgeSearchSnapshot(
+            if (includeSources) sources().associateBy { it.id } else emptyMap(),
+            records.associate { it.second.id to it.second },
+            records.filter { it.second.id in noteSourceIds }.associate {
+                it.second.id to
+                    KnowledgeDocumentCodec.sources(it.first.document)
+            },
+        )
+    }
 
-    suspend fun search(query: String) =
-        mutation.withLock {
-            val terms = terms(query)
-            sources().filter {
-                val text =
-                    listOf(
-                        it.title,
-                        it.rawText,
-                        it.sourceUrl,
-                        it.extracted,
-                        it.summary,
-                        it.filesJson,
-                    ).joinToString("\n")
-                matches(text, terms)
-            }
-        }
+    suspend fun searchNotes(query: String) = searchSnapshot(false, true).searchNotes(query)
+
+    suspend fun search(query: String) = searchSnapshot(true, false).search(query)
 
     suspend fun retrievalCandidates(terms: List<String>) =
         mutation.withLock {
@@ -511,6 +508,33 @@ class KnowledgeStore(
             }
         val bytes = KnowledgeDocumentCodec.encode(metadata, "").toByteArray()
         history.save("origins", "${note.id}.md", bytes, previous?.file)
+    }
+}
+
+class KnowledgeSearchSnapshot internal constructor(
+    val sources: Map<String, CollectedSource>,
+    val notes: Map<String, KnowledgeNote>,
+    val noteSources: Map<String, List<KnowledgeNoteSource>>,
+) {
+    fun searchNotes(query: String): List<KnowledgeNote> {
+        val terms = terms(query)
+        return notes.values.filter { matches(it.title + "\n" + it.body, terms) }
+    }
+
+    fun search(query: String): List<CollectedSource> {
+        val terms = terms(query)
+        return sources.values.filter {
+            val text =
+                listOf(
+                    it.title,
+                    it.rawText,
+                    it.sourceUrl,
+                    it.extracted,
+                    it.summary,
+                    it.filesJson,
+                ).joinToString("\n")
+            matches(text, terms)
+        }
     }
 
     private fun terms(query: String): List<String> {

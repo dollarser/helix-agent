@@ -37,17 +37,30 @@ internal class KnowledgeReadPages(
             try {
                 val candidates = backend.related(query, selection)
                 require(candidates.size <= 8)
-                candidates.map { candidate -> verifiedRelated(candidate) }
+                val keys =
+                    candidates.map { candidate ->
+                        val kind = candidate.getValue("kind").jsonPrimitive.content
+                        val id = candidate.getValue("id").jsonPrimitive.content
+                        require(kind in setOf("source", "note") && id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
+                        selectedReference(kind, id)
+                        kind to id
+                    }
+                active()
+                val documents = backend.readDocuments(keys.toSet())
+                candidates.zip(keys) { candidate, key ->
+                    verifiedRelated(candidate, checkedDocument(key.first, key.second, documents[key], false))
+                }
             } finally {
                 watcher.cancel()
             }
         }
 
-    private suspend fun verifiedRelated(candidate: JsonObject): JsonObject {
+    private fun verifiedRelated(
+        candidate: JsonObject,
+        document: JsonObject,
+    ): JsonObject {
         val kind = candidate.getValue("kind").jsonPrimitive.content
         val id = candidate.getValue("id").jsonPrimitive.content
-        require(kind in setOf("source", "note") && id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
-        val document = document(kind, id)
         val body = document.getValue("text").jsonPrimitive.content
         val hash = knowledgeHash(body)
         val revision = document["sourceRevision"]?.jsonPrimitive?.content ?: hash
@@ -105,9 +118,28 @@ internal class KnowledgeReadPages(
         original: Boolean = false,
     ): JsonObject {
         active()
+        selectedReference(kind, id)
+        return checkedDocument(kind, id, backend.read(kind, id), original)
+    }
+
+    private fun selectedReference(
+        kind: String,
+        id: String,
+    ): KnowledgeReference? {
         val selected = references?.singleOrNull { kind(it) == kind && it.resourceId == id }
         require(references == null || selected != null) { "KNOWLEDGE_NOT_SHARED" }
-        val fetched = requireNotNull(backend.read(kind, id)) { "KNOWLEDGE_SOURCE_UNAVAILABLE" }
+        return selected
+    }
+
+    private fun checkedDocument(
+        kind: String,
+        id: String,
+        value: JsonObject?,
+        original: Boolean,
+    ): JsonObject {
+        active()
+        val selected = selectedReference(kind, id)
+        val fetched = requireNotNull(value) { "KNOWLEDGE_SOURCE_UNAVAILABLE" }
         // A selected note does not recursively share its related-source excerpts.
         val document = if (references == null) fetched else JsonObject(fetched - "references")
         val body = document.getValue("text").jsonPrimitive.content

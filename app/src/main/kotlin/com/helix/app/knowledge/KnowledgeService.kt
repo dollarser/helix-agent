@@ -257,41 +257,9 @@ class KnowledgeService(
         }
     }
 
-    suspend fun search(query: String) =
-        withContext(Dispatchers.IO) {
-            val related =
-                semantic.search(query).mapNotNull { hit ->
-                    hit.document.key
-                        .takeIf { it.startsWith("source:") }
-                        ?.substringAfter(':')
-                        ?.let { store.get(it) }
-                }
-            (related + store.search(query)).distinctBy { it.id }
-        }
+    suspend fun search(query: String) = semantic.librarySearch(query, includeNotes = false).first
 
-    suspend fun searchResults(query: String) =
-        withContext(Dispatchers.IO) {
-            val related = semantic.search(query)
-            val sources =
-                related.mapNotNull { hit ->
-                    val id =
-                        hit.document.key
-                            .takeIf { it.startsWith("source:") }
-                            ?.substringAfter(':')
-                    id?.let { store.get(it) }
-                }
-            val notes =
-                related.mapNotNull { hit ->
-                    val id =
-                        hit.document.key
-                            .takeIf { it.startsWith("note:") }
-                            ?.substringAfter(':')
-                    id?.let { store.note(it) }
-                }
-            val sourceResults = (sources + store.search(query)).distinctBy { it.id }
-            val noteResults = (notes + store.searchNotes(query)).distinctBy { it.id }
-            sourceResults to noteResults
-        }
+    suspend fun searchResults(query: String) = semantic.librarySearch(query, includeNotes = true)
 
     fun retry(item: CollectedSource) =
         scope.launch {

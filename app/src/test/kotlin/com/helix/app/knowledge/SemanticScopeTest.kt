@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +94,27 @@ class SemanticScopeTest {
             ) is ToolExecutorResult.Failed,
         )
         assertFalse("private" in f.reads)
+    }
+
+    @Test fun globalRelatedChunksVerifyEachDocumentOnceAndKeepHitOrder() {
+        val f = KnowledgeReferenceFixture(temporary.root, "Verified source evidence")
+        f.enabled = true
+        val ids = listOf("private", "selected", "private")
+        f.related = { ids.map { candidate(it, f.documents.getValue(it)) } }
+        val result = f.execute("knowledge_search", f.args("""{"query":"evidence"}""")) as ToolExecutorResult.Completed
+        val related =
+            result.output.jsonObject
+                .getValue("related")
+                .jsonArray
+        assertEquals(
+            ids,
+            related.map {
+                it.jsonObject
+                    .getValue("id")
+                    .jsonPrimitive.content
+            },
+        )
+        assertEquals(listOf("private", "selected"), f.reads)
     }
 
     @Test fun changedAndDeletedDocumentsCannotBeReturnedByAnOldIndex() {
