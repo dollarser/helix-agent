@@ -2,6 +2,8 @@ package com.helix.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ToolCallState
 import com.helix.core.model.ToolDispatchOutcome
@@ -101,27 +103,14 @@ class CodeJavascriptRunDeviceTest {
         // pending approval record" cascade seen in the full developer suite). Cancel any
         // approval still pending on this class's seeded session and wait for its dispatch
         // to settle (CANCELLED) so the slot is free before the next test starts.
-        pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn(sessionId).isNotEmpty()) {
+        while (System.currentTimeMillis() < deadline &&
+            container.storage.pendingApprovalIdsOn(sessionId).isNotEmpty()
+        ) {
             Thread.sleep(50)
         }
     }
-
-    /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
-    private fun pendingApprovalIdsOn(sessionId: String): List<String> =
-        container.storage.turns
-            .listBySession(sessionId)
-            .flatMap { turn ->
-                container.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-                    .mapNotNull {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.id
-                    }
-            }
 
     // ------------------------------------------------------------------ pipeline helpers
 
@@ -193,26 +182,6 @@ class CodeJavascriptRunDeviceTest {
         }
     }
 
-    /**
-     * Waits for the call's approval record in storage (the source of truth for the pending
-     * decision) and returns its id. The old UI-timeline probe read the card off
-     * `screen.value.toolTimeline`, which is scoped to the open session (HXA-048) and
-     * refreshed asynchronously: when another test class left a different session open, the
-     * card row was filtered out and this timed out (the order-dependent "no pending card"
-     * flake). The record exists the moment the broker starts waiting and is independent of
-     * UI state.
-     */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 60_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
-    }
-
     /** The single tool-dispatch audit row for a call (the dispatcher is the only emitter). */
     private fun auditRow(toolCallId: String): com.helix.core.storage.entity.AuditEventEntity {
         val deadline = System.currentTimeMillis() + 10_000
@@ -246,7 +215,7 @@ class CodeJavascriptRunDeviceTest {
     fun realIsolatedExecutionBackfillsResultAndAuditHashesAndLimits() {
         val code = "return { tag: 'hxadev-js-ok', doubled: input.n * 2 }"
         val handle = dispatchJs("js-s1-$run", "js-s1-turn-$run", code, buildJsonObject { put("n", 21) })
-        container.chatService.approveApproval(approvalIdOf("js-s1-$run"))
+        container.chatService.approveApproval(container.storage.approvalIdOf("js-s1-$run", timeoutMs = 60_000))
         val succeeded = handle.join() as ToolDispatchOutcome.Succeeded
 
         // The model-visible result is backfilled and carries the computed value.
@@ -302,7 +271,7 @@ class CodeJavascriptRunDeviceTest {
     @Test
     fun deniedJsRunNeverExecutes() {
         val handle = dispatchJs("js-s2-$run", "js-s2-turn-$run", "return { tag: 'hxadev-denied' }")
-        val approvalId = approvalIdOf("js-s2-$run")
+        val approvalId = container.storage.approvalIdOf("js-s2-$run", timeoutMs = 60_000)
         container.chatService.denyApproval(approvalId)
         val denied = handle.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denied.code)
@@ -336,7 +305,7 @@ class CodeJavascriptRunDeviceTest {
     fun codeChangeInvalidatesTheApprovalHashOnDevice() {
         // Call 1: code A. Approve, succeed, record its binding hash.
         val handleA = dispatchJs("js-s3-a-$run", "js-s3-turn-a-$run", "return { v: 1 }")
-        val approvalIdA = approvalIdOf("js-s3-a-$run")
+        val approvalIdA = container.storage.approvalIdOf("js-s3-a-$run", timeoutMs = 60_000)
         val bindingA =
             container.storage.approvals
                 .resolve(approvalIdA)
@@ -348,7 +317,7 @@ class CodeJavascriptRunDeviceTest {
         // Call 2: the SAME action with ONE character of code changed (v:1 -> v:10). A new card
         // with a NEW binding hash must appear — the old approval (bindingA) can never cover it.
         val handleB = dispatchJs("js-s3-b-$run", "js-s3-turn-b-$run", "return { v: 10 }")
-        val approvalIdB = approvalIdOf("js-s3-b-$run")
+        val approvalIdB = container.storage.approvalIdOf("js-s3-b-$run", timeoutMs = 60_000)
         val bindingB =
             container.storage.approvals
                 .resolve(approvalIdB)
@@ -367,7 +336,7 @@ class CodeJavascriptRunDeviceTest {
     @Test
     fun jsErrorBackfillsStableFailureNotFakeSuccess() {
         val handle = dispatchJs("js-s4-$run", "js-s4-turn-$run", "throw new Error('hxadev-jsboom')")
-        container.chatService.approveApproval(approvalIdOf("js-s4-$run"))
+        container.chatService.approveApproval(container.storage.approvalIdOf("js-s4-$run", timeoutMs = 60_000))
         val outcome = handle.join()
 
         // NEVER a fake success: the dispatch is a stable execution failure, and a JS throw is a
@@ -404,13 +373,13 @@ class CodeJavascriptRunDeviceTest {
 
         // Run A to completion FIRST (the production Act-mode pattern: one call at a time).
         val hA = dispatchJs(callA, "js-s5-turn-a-$run", codeA)
-        container.chatService.approveApproval(approvalIdOf(callA))
+        container.chatService.approveApproval(container.storage.approvalIdOf(callA, timeoutMs = 60_000))
         val succeededA = hA.join() as ToolDispatchOutcome.Succeeded
         assertTrue("run A must carry its own distinct result", resultText(succeededA).contains("\"t\":2000000"))
 
         // THEN run B: it can only start after A has fully settled on the single backend.
         val hB = dispatchJs(callB, "js-s5-turn-b-$run", codeB)
-        container.chatService.approveApproval(approvalIdOf(callB))
+        container.chatService.approveApproval(container.storage.approvalIdOf(callB, timeoutMs = 60_000))
         val succeededB = hB.join() as ToolDispatchOutcome.Succeeded
         assertTrue(
             "run B must carry its own distinct result (no cross-contamination)",

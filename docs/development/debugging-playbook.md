@@ -28,6 +28,8 @@ ORG_GRADLE_PROJECT_includeSpikes=true python3 scripts/with-host-slot.py -- \
 
 主机Mock、语法检查和APK编译不证明真机、模拟器或模型任务成功。注入的失败日志属于回归输入，需和实际设备失败分开报告。
 
+回环模型与 MCP 测试共用 HTTP 请求读取和响应写入；各用例仍核对实际请求、断连或业务状态。审批用例先取得持久审批 ID，只有验证界面的步骤才等待卡片可操作。Codex 的测试将 SSE 响应夹具与实际请求观察分开，Gemini CLI 的集成测试按用例隔离工作目录并支持模拟模型响应。[Codex 测试夹具](https://github.com/openai/codex/blob/main/codex-rs/core/tests/common/responses.rs) · [Gemini CLI 集成测试](https://github.com/google-gemini/gemini-cli/blob/main/docs/integration-tests.md)
+
 ## 有授权的设备测试模板
 
 设备、测试数据及服务权限统一以 [AGENTS.md 的验证与设备授权](../../AGENTS.md#verification-and-device-authorization) 为准：本地项目模拟器有长期授权，真机仍需当前任务显式授权；模拟器内测试夹具的可处置范围不扩大到真实外部账号或服务。遵守当前任务更具体的保留数据或暂停要求，不因压缩或交接重复询问已有许可。新建实例时使用自有 serial 和新输出目录，记录实际安装/清理边界，不用快照恢复冒充当前数据库。

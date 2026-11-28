@@ -15,8 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolCallState
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
@@ -127,27 +128,14 @@ class AuditScreenTest {
         // record: the "no pending approval record" cascade seen in the full developer
         // suite). Cancel any approval still pending on this class's seeded session and
         // wait for its dispatch to settle (CANCELLED) so the slot is free.
-        pendingApprovalIdsOn("audit-session").forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn("audit-session").forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn("audit-session").isNotEmpty()) {
+        while (System.currentTimeMillis() < deadline &&
+            container.storage.pendingApprovalIdsOn("audit-session").isNotEmpty()
+        ) {
             Thread.sleep(50)
         }
     }
-
-    /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
-    private fun pendingApprovalIdsOn(sessionId: String): List<String> =
-        container.storage.turns
-            .listBySession(sessionId)
-            .flatMap { turn ->
-                container.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-                    .mapNotNull {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.id
-                    }
-            }
 
     @Test
     fun auditPageShowsRedactedRowsAndFiltersByTool() {
@@ -281,31 +269,12 @@ class AuditScreenTest {
         thread.isDaemon = true
         thread.start()
         // Wait for the pending card, then deny it (the production broker polls at 500 ms).
-        container.chatService.denyApproval(approvalIdOf(callId))
+        container.chatService.denyApproval(container.storage.approvalIdOf(callId))
         assertTrue("the dispatch must finish", latch.await(30, TimeUnit.SECONDS))
         assertTrue(
             "the seeded dispatch must be denied: ${outcome[0]}",
             outcome[0] is ToolDispatchOutcome.Denied,
         )
-    }
-
-    /**
-     * Polls the storage-backed approval record for [toolCallId] until the broker has created
-     * it. The old UI-timeline probe read the card off `screen.value.toolTimeline`, which is
-     * scoped to the open session (HXA-048) and refreshed asynchronously: when another test
-     * class left a different session open, the card row was filtered out and this timed out
-     * (the order-dependent "no pending card" flake). The record exists the moment the broker
-     * starts waiting (before the card is even published) and is independent of UI state.
-     */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
     }
 
     companion object {

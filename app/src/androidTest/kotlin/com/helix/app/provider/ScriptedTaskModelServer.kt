@@ -4,12 +4,10 @@ import com.helix.app.test.findDeclaredFixtureToolName
 import com.helix.app.test.registeredFixtureToolDescription
 import org.json.JSONObject
 import java.io.IOException
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,9 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
  * EV-04 (U4) combined-soak fixture: an in-APK scripted model server on a real `127.0.0.1` socket
  * serving real OpenAI-compatible SSE, so the REAL `ProviderService`/`ChatService`/`ToolDispatcher`
  * execute a DETERMINISTIC sequence of tool calls (master plan:58 "固定本地协议服务提供模型输出，
- * 标明不是模型能力评测"). It is a NEW file; [LoopbackModelServer] is left untouched and its socket
- * plumbing (real `ServerSocket` + byte-level head parse + `Connection: close` HTTP/1.1) is mirrored
- * here so both can coexist.
+ * 标明不是模型能力评测").
  *
  * Two regimes, selected per request:
  *  - **disarmed** (the one-time `runConnectionTest` probe before any task): probe-compatible replies
@@ -154,43 +150,13 @@ internal class ScriptedTaskModelServer(
     }
 
     private fun handle(socket: Socket) {
-        val input = socket.getInputStream()
+        val (path, body) = readLoopbackRequest(socket.getInputStream())
         val output = socket.getOutputStream()
-        val head = readUntilHead(input)
-        val lines = head.split("\r\n")
-        val method =
-            lines
-                .firstOrNull()
-                .orEmpty()
-                .split(" ")
-                .getOrNull(0)
-                .orEmpty()
-        val path =
-            lines
-                .firstOrNull()
-                .orEmpty()
-                .split(" ")
-                .getOrNull(1)
-                .orEmpty()
-        var contentLength = 0
-        for (line in lines.drop(1)) {
-            if (line.lowercase().startsWith("content-length:")) {
-                contentLength = line.substringAfter(":").trim().toInt()
-            }
-        }
-        val body =
-            if (contentLength > 0) {
-                ByteArray(contentLength).also { readFully(input, it) }
-            } else {
-                ByteArray(0)
-            }
-        respond(output, method, path, String(body, StandardCharsets.UTF_8))
+        respond(output, path, body)
     }
 
-    @Suppress("UnusedParameter") // method not needed by the scripted model handler
     private fun respond(
         output: OutputStream,
-        method: String,
         path: String,
         requestBody: String,
     ) {
@@ -258,42 +224,6 @@ internal class ScriptedTaskModelServer(
             }
             textAnswerStream(armedFinalText)
         }
-    }
-
-    private fun writeJson(
-        output: OutputStream,
-        status: Int,
-        body: String,
-    ) {
-        writeResponse(output, status, "application/json", body)
-    }
-
-    private fun writeSse(
-        output: OutputStream,
-        stream: String,
-    ) {
-        writeResponse(output, 200, "text/event-stream", stream)
-    }
-
-    private fun writeResponse(
-        output: OutputStream,
-        status: Int,
-        contentType: String,
-        body: String,
-    ) {
-        val bytes = body.toByteArray(StandardCharsets.UTF_8)
-        output.write(
-            (
-                "HTTP/1.1 $status ${reason(status)}\r\n" +
-                    "Server: helix-fixture\r\n" +
-                    "Content-Type: $contentType\r\n" +
-                    "Content-Length: ${bytes.size}\r\n" +
-                    "Connection: close\r\n" +
-                    "\r\n"
-            ).toByteArray(StandardCharsets.UTF_8),
-        )
-        output.write(bytes)
-        output.flush()
     }
 
     /**
@@ -400,57 +330,8 @@ internal class ScriptedTaskModelServer(
         return sb.append("\"").toString()
     }
 
-    /** Reads the request head up to and including the CRLFCRLF separator (requests are small). */
-    private fun readUntilHead(input: InputStream): String {
-        val sb = StringBuilder()
-        val tail = ArrayList<Byte>(HEAD_END.size)
-        var done = false
-        while (!done) {
-            val b = input.read()
-            if (b < 0) {
-                done = true // EOF before the separator: return what we have
-            } else {
-                sb.append(b.toChar())
-                tail.add(b.toByte())
-                while (tail.size > HEAD_END.size) {
-                    tail.removeAt(0)
-                }
-                done = tailMatchesHeadEnd(tail)
-            }
-        }
-        return sb.toString()
-    }
-
-    /** True when [tail] holds the exact CRLFCRLF head terminator. */
-    private fun tailMatchesHeadEnd(tail: List<Byte>): Boolean =
-        tail.size == HEAD_END.size && tail.indices.all { i -> tail[i] == HEAD_END[i] }
-
-    private fun readFully(
-        input: InputStream,
-        buf: ByteArray,
-    ) {
-        var offset = 0
-        while (offset < buf.size) {
-            val read = input.read(buf, offset, buf.size - offset)
-            if (read < 0) break
-            offset += read
-        }
-    }
-
-    private fun reason(status: Int): String =
-        when (status) {
-            200 -> "OK"
-            401 -> "Unauthorized"
-            404 -> "Not Found"
-            else -> "Status"
-        }
-
     companion object {
         /** The model id the fixture registers providers for (also the first listed model). */
         const val MODEL_ID: String = "fixture-model-ev04"
-
-        /** The CRLFCRLF request-head terminator. */
-        private val HEAD_END: ByteArray =
-            "\r\n\r\n".encodeToByteArray()
     }
 }

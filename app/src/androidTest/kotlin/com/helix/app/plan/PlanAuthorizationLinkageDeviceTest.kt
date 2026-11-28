@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.PlanArtifact
@@ -95,9 +97,11 @@ class PlanAuthorizationLinkageDeviceTest {
         // Backstop (same as SessionPermissionDeviceTest): a test that died mid-approval leaves its
         // dispatch BLOCKED in the broker, holding an exclusive scheduler slot for the process
         // lifetime. Cancel any approval still pending on this class's session before the next test.
-        pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn(sessionId).isNotEmpty()) {
+        while (System.currentTimeMillis() < deadline &&
+            container.storage.pendingApprovalIdsOn(sessionId).isNotEmpty()
+        ) {
             Thread.sleep(50)
         }
     }
@@ -152,7 +156,7 @@ class PlanAuthorizationLinkageDeviceTest {
         saveConfig(SessionPermissionMode.APPROVAL_REQUIRED, System.currentTimeMillis())
         val handle = dispatchOnThread("pa-call-ro-$run", "pa-turn-ro-$run")
         // An approval card IS created — the plan approval did not auto-allow the mutation.
-        val approvalId = approvalIdOf("pa-call-ro-$run")
+        val approvalId = container.storage.approvalIdOf("pa-call-ro-$run")
         container.chatService.denyApproval(approvalId)
         val outcome = handle.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, outcome.code)
@@ -357,18 +361,6 @@ class PlanAuthorizationLinkageDeviceTest {
         }
     }
 
-    /** Polls the storage-backed approval record (the source of truth) until the broker creates it. */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
-    }
-
     private fun toolCallsOn(sessionId: String) =
         container.storage.turns
             .listBySession(sessionId)
@@ -380,16 +372,6 @@ class PlanAuthorizationLinkageDeviceTest {
                 .byToolCall(it.callId)
                 ?.id
         }
-
-    /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
-    private fun pendingApprovalIdsOn(sessionId: String): List<String> =
-        toolCallsOn(sessionId)
-            .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-            .mapNotNull {
-                container.storage.approvals
-                    .byToolCall(it.callId)
-                    ?.id
-            }
 
     companion object {
         const val PLAN_AUTH_TOOL_NAME = "hxadev.planauth"

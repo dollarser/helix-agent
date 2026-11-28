@@ -2,6 +2,8 @@ package com.helix.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.OperationEffect
@@ -93,27 +95,14 @@ class SessionPermissionDeviceTest {
         // dispatch BLOCKED in the broker, holding an exclusive scheduler slot for the process
         // lifetime. Cancel any approval still pending on this class's session and wait for it to
         // settle so the slot is free before the next test starts.
-        pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn(sessionId).isNotEmpty()) {
+        while (System.currentTimeMillis() < deadline &&
+            container.storage.pendingApprovalIdsOn(sessionId).isNotEmpty()
+        ) {
             Thread.sleep(50)
         }
     }
-
-    /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
-    private fun pendingApprovalIdsOn(sessionId: String): List<String> =
-        container.storage.turns
-            .listBySession(sessionId)
-            .flatMap { turn ->
-                container.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-                    .mapNotNull {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.id
-                    }
-            }
 
     /** Seeds the session + turn rows the tool_calls foreign keys require. */
     private fun ensureTurn(turnId: String) {
@@ -248,18 +237,6 @@ class SessionPermissionDeviceTest {
         }
     }
 
-    /** Polls the storage-backed approval record (the source of truth) until the broker creates it. */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
-    }
-
     @Test
     fun aDisabledToolStopsBeforeAnyCardAtTheExecutionEntry() {
         val executions = AtomicInteger()
@@ -302,7 +279,7 @@ class SessionPermissionDeviceTest {
             setToolDisabled(false, now),
         )
         val h2 = dispatchOnThread("sp-call-2b-$run", "sp-turn-2-$run")
-        val approvalId = approvalIdOf("sp-call-2b-$run")
+        val approvalId = container.storage.approvalIdOf("sp-call-2b-$run")
         container.chatService.denyApproval(approvalId)
         val reEnabled = h2.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, reEnabled.code)
