@@ -47,7 +47,7 @@ def parse(raw):
             bundle = {}
     if started or not records or bundle:
         raise ValueError('Incomplete or empty instrumentation')
-    if not re.search(r'^INSTRUMENTATION_CODE: -1\s*$', raw, re.M):
+    if [line.strip() for line in raw.splitlines() if line.startswith('INSTRUMENTATION_CODE:')] != ['INSTRUMENTATION_CODE: -1']:
         raise ValueError('Missing successful runner termination')
     if 'INSTRUMENTATION_FAILED' in raw or 'Process crashed' in raw:
         raise ValueError('Runner failed')
@@ -64,13 +64,15 @@ def to_xml(records):
     return ET.tostring(suite, encoding='unicode') + '\n'
 
 
-def require_passed(raw):
+def require_passed(raw, *, classes=None):
     """Validate actual per-method outcomes, without a hard-coded suite size."""
     records = parse(raw)
+    if classes is not None and {name for name, _ in records} != set(classes):
+        raise ValueError('Observed test classes differ from the selected classes')
     if any(code != 0 for code, _ in records.values()) or 'FAILURES!!!' in raw:
         raise ValueError('Instrumentation contains failed or skipped tests')
-    totals = {int(value) for value in re.findall(r'^INSTRUMENTATION_STATUS: numtests=(\d+)\s*$', raw, re.M)}
-    if totals and totals != {len(records)}:
+    totals = re.findall(r'^INSTRUMENTATION_STATUS: numtests=(.*)$', raw, re.M)
+    if any(value.strip() != str(len(records)) for value in totals):
         raise ValueError('Declared instrumentation total differs from observed methods')
     return records
 

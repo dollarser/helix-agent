@@ -30,6 +30,21 @@ class InstrumentationXmlTest(unittest.TestCase):
                 raw = ''.join(event(1, str(i)) + event(0, str(i)) for i in range(count))
                 self.assertEqual(len(require_passed(raw + 'INSTRUMENTATION_CODE: -1\n')), count)
 
+    def test_malformed_total_and_conflicting_runner_ends_cannot_pass(self):
+        valid = event(1) + event(0) + 'INSTRUMENTATION_CODE: -1\n'
+        for raw in ['INSTRUMENTATION_STATUS: numtests=unknown\n' + valid, valid + 'INSTRUMENTATION_CODE: 0\n']:
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                require_passed(raw)
+
+    def test_requested_classes_must_all_run_and_no_other_class_can_substitute(self):
+        first = event(1) + event(0)
+        second = first.replace('class=Fixture', 'class=Other')
+        final = 'INSTRUMENTATION_CODE: -1\n'
+        self.assertEqual(len(require_passed(first + second + final, classes=['Fixture', 'Other'])), 2)
+        for raw, classes in [(first, ['Fixture', 'Other']), (first + second, ['Fixture']), (second, ['Fixture'])]:
+            with self.subTest(classes=classes), self.assertRaises(ValueError):
+                require_passed(raw + final, classes=classes)
+
     def test_pass_validation_rejects_skips_failures_and_dynamic_total_mismatch(self):
         for code in (-1, -2, -3, -4):
             with self.subTest(code=code), self.assertRaises(ValueError):

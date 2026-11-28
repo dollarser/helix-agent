@@ -5,6 +5,8 @@ Date: 2026-09-16
 Related HXA: HXA-059, HXA-193
 Affected modules: app AndroidTest
 
+以下命令、测试类和结果对应 2026-09-16 的验证。2026-11-29 起 SGLang 专项冒烟永久退役。
+
 ## Problem
 
 main 的真实 SGLang smoke 在表单输入后直接点击 cleartext 确认和保存，没有滚动与启用态同步；Provider 行操作又使用全局 tag。测试注释声称五阶段能力探测，实际只点击普通连接检查。

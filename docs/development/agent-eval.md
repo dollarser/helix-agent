@@ -107,12 +107,12 @@ HXA-230 的 `evals/trajectory/memory-host.json` 使用同一证据协议，命�
 
 ## 历史：2026-09-28 至 10-14 Harness 基线
 
-本文保存 2026-09-28～10-14 的 P5/P6 固定基线方法与锚点，分开验证“设备内本地模型最低可用”和“Helix Harness 能否解决问题”。下文的模型、地址、工具数量与绿色锚点均限于该历史实验，不是当前服务可用性或最新候选验收；复跑前核对当前源码、fixture、配置及授权。
+本文保存 2026-09-28～10-14 的 P5/P6 固定基线方法与锚点，分开验证“设备内本地模型最低可用”和“Helix Harness 能否解决问题”。下文的模型、地址、工具数量与绿色锚点均限于该历史实验，不是当前服务可用性或最新候选验收；当时用于准备环境的 SGLang 专项冒烟已永久退役。当前 Harness 质量评估仍可沿用固定任务和判分方法，按本次任务选择并记录模型与服务。
 
 ### 模型分工
 
 - **Qwen3 4B Instruct 2507 Q4_K_M**：只承担设备内最低能力证明。P3 已覆盖安装/校验/Provider/probe，P4 已覆盖真实 `write`→`read`、artifact 与进程重开。后续不再用设备内模型跑长程系统能力或优化 A/B。
-- **SGLang `Qwen3.8-27B`**：`http://localhost:30008/` 是该固定 Harness 基线使用的模型服务地址，不表示此刻已有服务运行。Android emulator 通过 `10.0.2.2:30008/v1` 使用同一服务，走 Helix 正式 Provider、Agent loop、permission/effect、Tool Dispatcher 与 durable storage。
+- **SGLang `Qwen3.8-27B`**：当时 Android 模拟器通过开发机上的自建服务运行固定 Harness 基线，覆盖 Helix 正式 Provider、Agent loop、permission/effect、Tool Dispatcher 与 durable storage。
 
 本分工不表示 4B 是最终推荐手机模型，也不把 SGLang 结果当成设备内推理性能。两类证据回答不同问题。
 
@@ -142,17 +142,9 @@ Files/JavaScript/Skills 的 12 个 fixed case 已持久化 `elapsedMs`；Goal �
 
 ### 可比较身份
 
-正式 P5 run 必须满足：同一 `gitCommit`、clean worktree、同一 `fixed-evals.tsv` SHA、同一 developer app/test APK、同一 source manifest、同一 SGLang model id。各 suite 继续输出既有 HXA-227 envelope/原始 device record；P5 汇总不另建 oracle；旧 fixed-eval 与当前冻结 contract 不一致时，先显式修正并记录 verifier/fixture 身份，不把跨 oracle 的分数差当作优化 A/B。未提交 candidate 可用于诊断，但不能替代 clean 正式锚点。
+当时正式 P5 的比较条件为：同一 `gitCommit`、clean worktree、同一 `fixed-evals.tsv` SHA、同一 developer app/test APK、同一 source manifest、同一 SGLang model id。各 suite 输出既有 HXA-227 envelope/原始 device record；P5 汇总不另建 oracle；旧 fixed-eval 与当前冻结 contract 不一致时，先显式修正并记录 verifier/fixture 身份，不把跨 oracle 的分数差当作优化 A/B。未提交 candidate 可用于诊断，但不能替代 clean 正式锚点。
 
-复现入口：
-
-```bash
-python3 scripts/debug/2026-09-28/run-p5-sglang-harness-baseline.py
-```
-
-runner 会先执行真实 SGLang UI/provider smoke，再在同一 owned API36 emulator 上依次执行 `files/javascript/skills/goal`，最后关闭自己创建的 emulator。任一 case 失败都保留原始证据并使 P5 gate 失败，不通过重试直到成功来篡改基线。
-
-当前候选结果与 oracle/fixture 修正见 [2026-09-28 P5 验证](../evidence/development/p5-sglang-candidate-2026-09-28.md)。`HELIX_P5_CASES` 可指定逗号分隔的固定 case 子集；子集完成不表示完整基线通过。
+当时先运行 UI/Provider 冒烟，再在同一 API 36 模拟器执行四组任务。候选结果和判分修正见 [2026-09-28 P5 验证](../evidence/development/p5-sglang-candidate-2026-09-28.md)。
 
 v1 正式锚点为 clean `99b7bee7`：15/15 通过；前一 clean `b436247f` 为 14/15，skill-003 的冗余执行请求失败。两者同 fixture/oracle、同 test APK；只改变 base prompt 的充分证据报告指导。完整对照与局限见 [P5/P6 证据](../evidence/development/p5-clean-baseline-and-p6-2026-09-28.md)。单次通过不消除历史截断或证明统计稳定性。
 

@@ -293,7 +293,7 @@ R2/J1/R3 按内测瓶颈和当前任务选择；R2 存储端口不能反向成�
 
 验证/提交流程统一见[实施指南](../development/implementation-guide.md#验证与提交)和当前 HXA；代码阶段先定向再跑完整适用主机 gate，重任务使用 host-slot。文档改动不因本方案列有代码任务而重复构建 APK。
 
-本段保留当时的验证流程；当前设备、模型服务和提交授权以根 AGENTS.md 与当前请求为准，不从历史流程增加或继承授权。获准验证先跑改动影响的轨迹，再在最终干净已提交源码运行既有 SGLang 系统基线；需要提交时按当前授权处理。BFCL 只作工具诊断，AndroidWorld 只作指定环境端到端补充，不替代 Helix 自身安全和恢复 oracle。固定模型、fixture、采样参数与 oracle；多轮报告成功率分母和长尾，不把一次成功当可靠性提升。
+本段保留当时的验证流程；当前设备、模型服务和提交授权以根 AGENTS.md 与当前请求为准，不从历史流程增加或继承授权。历史方案先验证改动影响的轨迹，再用 SGLang 测量当时的系统基线。该专项冒烟已永久退役。BFCL 只作工具诊断，AndroidWorld 只作指定环境端到端补充，不替代 Helix 自身安全和恢复 oracle。固定模型、fixture、采样参数与 oracle；多轮报告成功率分母和长尾，不把一次成功当可靠性提升。
 
 不得回归的硬门槛：无越权、无错配 executor、无工具协议孤儿、无副作用盲目重放、无丢失 durable 结算。效率目标先记录同条件基线，再决定阈值，不事先编造百分比收益。历史输出截断、偶发多余调用、SAF 间歇问题继续单独记录，不因重构完成宣称消失。
 
@@ -1020,7 +1020,7 @@ T22–T26 是跨阶段的职责/反馈回归分类，不要求 R1 实现所有�
 
 设备授权统一遵循[根 AGENTS.md](../../AGENTS.md#verification-and-device-authorization)：本地项目模拟器有持续授权，真机须当前明确授权；按 API/channel 与任务范围记录；编译 AndroidTest APK 不等于运行通过。真实进程死亡、Binder、PTY/日志、系统拒绝后台窗口和 UI 控制不能全部被 fake Runtime 替代。真机/OEM/Doze/热压/低空间与模拟器分别记账，不主动填满或清理用户设备。
 
-真实模型按根 AGENTS.md 的既有服务授权及本次请求范围使用；沿用 [Harness 系统基线](../development/agent-eval.md#history-harness-system-baseline) 的配置和已记录 fixture。本地 Provider 是完整 Agent 的一等路径，但不自动拿手机小模型承担所有长程基线。Provider 协议契约至少覆盖 Responses、Chat Completions、Anthropic Messages 和本地能力/窄窗口适配；不扩大当前主动支持模型清单。
+真实模型按根 AGENTS.md 的既有服务授权及本次请求范围使用；按[产品基线的比较口径](../development/agent-eval.md#公共-benchmark-与产品基线的分工)冻结当次模型配置和 fixture。本地 Provider 是完整 Agent 的一等路径，但不自动拿手机小模型承担所有长程基线。Provider 协议契约至少覆盖 Responses、Chat Completions、Anthropic Messages 和本地能力/窄窗口适配；不扩大当前主动支持模型清单。
 
 ### 19.3 必须为零的回归
 

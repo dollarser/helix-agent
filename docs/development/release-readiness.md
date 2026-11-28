@@ -65,7 +65,7 @@ python3 scripts/with-host-slot.py -- python3 scripts/run-acceptance-matrix.py \
 
 - 设备内模型继续聚焦 **Qwen3 4B Instruct 2507 Q4_K_M**，复用现有 ModelScope/Hugging Face 精选入口及高级导入。0.6B/1.7B 只留历史对照，不重新投入主动验收。
 - 本地模型优化先测 load、prefill、decode、首响应、PSS/RSS 与 cancel-to-exit；模拟器固定任务不定义手机最低配置。KV/prefix、线程/batch、逐 token 输出及 GPU/NPU 仅在存在瓶颈证据后另行决定，不是本轮缺失功能。
-- Harness 回归沿用固定任务方法，实际模型/服务由当前任务选择并冻结身份，不要求复活历史 SGLang 部署；规范、身份和统计口径见[系统基线](agent-eval.md#history-harness-system-baseline)。BFCL/AndroidWorld 是诊断，不是官方榜单结果或扩大权限的理由。
+- Harness 回归沿用固定任务方法，实际模型/服务由当前任务选择并冻结身份，证据与统计口径见[公共评测与产品基线的分工](agent-eval.md#公共-benchmark-与产品基线的分工)。BFCL/AndroidWorld 是诊断，不是官方榜单结果或扩大权限的理由。
 - Global/Project Memory 的生产接线及 HXA-246 本地主机、API36 双渠道 UI/Memory 和项目记忆进程恢复已交付，范围见[原任务](../completion-records/HXA-246.md)。[HXA-293 的固定样本实验](../completion-records/HXA-293.md)未证明候选优于默认策略。真实任务中的过时信息与跨会话污染仍须据实核验；其他设备和长稳保留为未覆盖边界。
 - 统一 PDF/DOCX 阅读由 [HXA-284](../completion-records/HXA-284.md)交付，已有 API36 及 OnePlus/API34 原生读取与真实模型切片，见[重构前收尾](../evidence/development/pre-refactor-closeout-2026-10-15.md)和[真机记录](../evidence/development/device-ui-model-validation-2026-10-15.md)。完整 R8 文档矩阵、大文档资源峰值、其他格式、编辑/生成、OCR 与完整 Office 排版不由这些切片推导通过。
 - `helix-docs` 使用内置 Skill 与按需离线章节。2026-10-15 后续优化补齐八章中文资源，版本/编号/applicationId/渠道/可调试状态由安装宿主提供；未知事实为 null，不再硬编码旧版本或声称通用 Release 签名。构建 commit/dirty、签名证书、静态帮助 UI 和源文档自动生成未包含，验证边界见[本轮记录](../evidence/development/preview-polish-2026-10-15.md)。
