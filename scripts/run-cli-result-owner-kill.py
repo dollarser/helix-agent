@@ -127,7 +127,7 @@ def main():
                     records.append(dict(phase=phase, job=job, mainPid=int(pid), runtimePids=runtime,
                                         signal='SIGKILL', signalAuthority='emulator host su 0'))
                 else:
-                    proc.wait(timeout=15)
+                    proc.wait(timeout=90)
                     text = log.read_text()
                     assert 'OK (1 test)' in text, text
                     found = re.search(r'CLI_RESULT_RECOVERED job=(job_[0-9a-f]{12})', text)

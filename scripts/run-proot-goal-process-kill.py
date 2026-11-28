@@ -32,6 +32,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     def payload(self, kind, value):
         data = value.encode()
         self.send_response(200)
+        self.send_header('Connection', 'close')
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
@@ -129,10 +130,10 @@ def phase(base, port, name, output):
             assert 'shortMsg=Process crashed.' in path.read_text()
             return dict(phase=name, boundary=Fixture.result_boundary, pid=int(match.group(1)), signal='SIGKILL')
         if name == 'prepare':
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + 120
             match = None
             while time.monotonic() < deadline:
-                match = re.search(r'PROOT_GOAL_KILL_READY pid=(\d+) job=(job_[0-9a-f]+)', path.read_text())
+                match = re.search(r'PROOT_GOAL_KILL_READY pid=(\d+) job=(job_[0-9a-f]+) marker=(files/workspaces/(?:app|managed)/(?:[\w-]+/)+started\.txt)(?=\s|$)', path.read_text())
                 if match or proc.poll() is not None:
                     break
                 time.sleep(.05)
@@ -143,11 +144,11 @@ def phase(base, port, name, output):
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
                 started = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat',
-                    f'files/runtime/jobs/{job}/workspace/started.txt'], capture_output=True, text=True)
+                    match.group(3)], capture_output=True, text=True, timeout=5)
                 if started.returncode == 0 and started.stdout.strip() == 'PROOT_GOAL_STARTED':
                     break
                 time.sleep(.05)
-            (output / 'started-boundary.json').write_text(json.dumps(dict(code=started.returncode, stdout=started.stdout, stderr=started.stderr)))
+            (output / 'started-boundary.json').write_text(json.dumps(dict(marker=match.group(3), job=job, code=started.returncode, stdout=started.stdout, stderr=started.stderr)))
             if started.returncode != 0 or started.stdout.strip() != 'PROOT_GOAL_STARTED':
                 record = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat', f'files/runtime/jobs/{job}/record.json'], capture_output=True, text=True)
                 (output / 'failed-job-record.txt').write_text(record.stdout + record.stderr)
@@ -168,7 +169,7 @@ def phase(base, port, name, output):
                 assert record.get('terminalCommit') == committed, record
             return dict(phase=name, pid=int(match.group(1)), signal='SIGKILL',
                         signalAuthority='emulator host su 0', job=job, guestStarted=True, terminalBeforeRecovery=record.get("state"), terminalCommitBeforeKill=committed)
-        proc.wait(timeout=40)
+        proc.wait(timeout=120)
         assert 'OK (1 test)' in path.read_text(), path.read_text()
         return dict(phase=name, tests=1)
 

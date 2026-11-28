@@ -15,7 +15,7 @@ paths = [
     'app/src/test/kotlin/com/helix/app/runcontrol/RunControlStoreTest.kt',
     'app/src/test/kotlin/com/helix/app/chat/ChatEnvironmentContextTest.kt',
     'tools/files/src/main/kotlin/com/helix/tools/files/WriteTool.kt',
-    'tools/files/src/main/kotlin/com/helix/tools/files/FilesListTool.kt',
+    'tools/files/src/main/kotlin/com/helix/tools/files/ReadTool.kt',
 ]
 commands = [
     ['./gradlew', 'spotlessApply', '-PspotlessIdeHook=' + ','.join(str(Path(p).resolve()) for p in paths)],
