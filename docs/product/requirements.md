@@ -172,7 +172,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 ### UJ-07：MCP 与 Skill
 
 1. 用户添加 MCP Server，连接测试并查看服务器声明的 tools/resources/prompts。
-2. 用户逐项启用需要的工具；动态工具以 `mcp.<server>.<tool>` 注册。
+2. 用户逐项启用需要的工具。Agent 使用工具发现结果中的执行注册名调用，Helix 按绑定的服务器和原始工具名发送 `tools/call`。见 [MCP 工具发现](../adr/mcp/001-client-and-discovery.md)。
 3. 用户从本地目录或 zip 导入 Skill，检查 `SKILL.md`、脚本、资源和 hash。
 4. Agent 只预载 Skill 名称/描述，匹配任务后再按需读取正文。
 5. MCP annotation 和 Skill 指令不能绕过 Helix 的 Policy、Approval 或执行限制。
@@ -180,7 +180,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 ### UJ-08：委托给 A2A Agent
 
 1. 用户添加 A2A endpoint，Helix 获取 Agent Card，展示 provider、origin、协议版本、输入/输出模式和 Skill 列表。
-2. 用户连接测试并启用需要的远端 Skill；只有固定 Agent Card/Skill snapshot 才进入 Tool Registry，命名为 `a2a.<agent>.<skill>`。
+2. 用户连接测试并启用需要的远端 Skill。只有固定的 Agent Card/Skill 快照才进入 Tool Registry。Agent 使用发现结果中的执行注册名委托给对应的远端 Skill。
 3. Agent 提议委托任务时，Helix 展示远端 Agent、origin、发送的数据类别/Artifact、目标 Skill 和可取消性，再按普通网络 ToolCall 执行。
 4. Helix 保存本地 call ID 与远端 task/context ID 的映射；同步或 SSE 事件有界回填，断线后只查询同一远端 Task，不盲目重发。
 5. 远端文本、状态和 Artifact 均标记为不可信；它们不能产生 Approval Proof、直接调用本机工具或充当本机副作用的验证证据。需要本机后续动作时，由 Helix 创建新的 ToolCall。
@@ -215,7 +215,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 | FR-LLM-007 | P1 | 上下文裁剪 | 永不截断待执行工具参数和审批上下文 |
 | FR-LLM-008 | P2 | 第三方订阅协议 Provider | 官方 CLI 路线停止；订阅模块持有 token（同 UID，不构成凭据隔离），developer/Advanced 与 API Key Provider 统一选择，consumer 关闭 |
 | FR-LLM-009 | P0 | Provider 数据去向分类 | Network 按实际 endpoint 标记 loopback、已授权局域网、公有云或未知远端；直接设备内推理单独标 `ON_DEVICE_LOCAL`；不按 Ollama/SGLang/vLLM 模板名猜测 |
-| FR-LLM-010 | P0 | 高敏数据出网门控 | Standard 逐次展示数据类别、Provider/origin 和 scope；Advanced 仅允许精确、限时、可撤销规则；凭据类数据始终拒绝；`ON_DEVICE_LOCAL` 推理本身不是网络出网 |
+| FR-LLM-010 | P0 | 高敏数据出网门控 | 两渠道均按[会话授权策略](../adr/permissions/001-session-authorization.md)决定拒绝、询问或放行。需询问时展示数据类别、Provider/origin 和范围。`FULL_ACCESS` 范围内免逐次确认，仍执行 TLS 校验与审计。应用认证材料仅由专用客户端使用。`ON_DEVICE_LOCAL` 推理不产生网络出网 |
 | FR-LLM-011 | P1 | Provider provisioning / transport / auth 正交建模 | UI 可分 API/Self-hosted、Subscription、On-device；底层不以三分类替代 Network/On-device transport、residence 与认证事实 |
 
 ### 5.3 Agent Runtime
@@ -443,7 +443,7 @@ NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/R
 ### 2026-09-03：M7 增加 A2A Client
 
 - 所有者请求：在 M7 的 MCP 与 Skills 之外加入已成为主流互操作协议的 A2A。
-- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、`a2a.<agent>.<skill>` Tool bridge、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 验证；HXA-077～079 已完成对应 Client-only 交付。
+- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、按已注册 Skill 绑定执行的工具桥接、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 验证；HXA-077～079 已完成对应 Client-only 交付。
 - 产品边界：A2A 与 MCP 互补而非替代；Helix 仍是本机父 Agent，A2A endpoint 是用户配置的外部服务，不是 `ExecutionTarget`/远程 Worker。M7 不托管 A2A Server/webhook，不开放远端直接 ToolCall、任意 peer 通信、递归多 Agent 或凭据/批准继承；这是首阶段边界而非永久否定。后续可按“前台 LAN Server → 用户自备 VPN/隧道/relay → proposal 型反向调用 → 单独决定有界远端 scope”演进。
 - 阶段理由：普通手机的公网入站受 NAT/动态网络和 Android 后台生命周期约束；递归编排还需要预算、循环、级联取消和恢复合同。Advanced 用户可以承担网络入口与外部基础设施的选择责任，但不能替代可达性、任务状态和重复副作用语义。
 - 决定状态：项目所有者于 2026-09-04 接受 ADR-A2A-001 的 Client-only 产品、协议和信任边界。HXA-077 选择自有 OkHttp/kotlinx.serialization 最小 Client（官方 Java SDK 仅保留 Spike），HXA-078/079 已交付 Agent 配置/发现、Task Tool bridge、持久恢复与 API29/36 专项模拟器证据；物理真机、真实第三方 Agent/代理网络和签名发行仍按发布/外部验收边界单独记账。
