@@ -55,6 +55,14 @@ class EntityMappingTest {
         assertEquals(emptyList<String>(), EntityMappers.parseStringListJson("[]"))
     }
 
+    @Test
+    fun `canonical string list preserves exact escape spellings and unicode`() {
+        val value = "\u0000\b\t\n\u000c\r\u001b\u001f \"\\/<>\u2028\u2029中文"
+        val expected = """["\u0000\b\t\n\f\r\u001b\u001f \"\\/<>""" + "\u2028\u2029中文\"]"
+        assertEquals(expected, EntityMappers.stringListJson(listOf(value)))
+        assertEquals(listOf(value), EntityMappers.parseStringListJson(expected))
+    }
+
     private fun goal(): StoredGoal =
         StoredGoal(
             id = "goal-xyz789",

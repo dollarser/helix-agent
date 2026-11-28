@@ -2,6 +2,7 @@ package com.helix.core.storage.content
 
 import com.helix.core.storage.internal.asLong
 import com.helix.core.storage.internal.asString
+import com.helix.core.storage.internal.escapeJsonString
 import com.helix.core.storage.internal.parseStrictObject
 
 /**
@@ -23,7 +24,8 @@ data class ContentRef(
     }
 
     /** Canonical storage form: `{"path":"...","size":N,"sha256":"..."}` (ADR-0001 style). */
-    fun toStorageString(): String = "{\"path\":\"${escape(relativePath)}\",\"size\":$size,\"sha256\":\"$sha256\"}"
+    fun toStorageString(): String =
+        "{\"path\":\"${escapeJsonString(relativePath)}\",\"size\":$size,\"sha256\":\"$sha256\"}"
 
     companion object {
         private val HEX_CHARS: Set<Char> = "0123456789abcdef".toSet()
@@ -40,47 +42,5 @@ data class ContentRef(
         }
 
         fun expectedPath(sha256: String): String = "content/${sha256.substring(0, 2)}/$sha256"
-
-        internal fun escape(value: String): String =
-            value
-                .map { char ->
-                    when (char) {
-                        '"' -> {
-                            "\\\""
-                        }
-
-                        '\\' -> {
-                            "\\\\"
-                        }
-
-                        '\n' -> {
-                            "\\n"
-                        }
-
-                        '\r' -> {
-                            "\\r"
-                        }
-
-                        '\t' -> {
-                            "\\t"
-                        }
-
-                        '\b' -> {
-                            "\\b"
-                        }
-
-                        '\u000C' -> {
-                            "\\f"
-                        }
-
-                        else -> {
-                            if (char < ' ') {
-                                "\\u${char.code.toString(16).padStart(4, '0')}"
-                            } else {
-                                char.toString()
-                            }
-                        }
-                    }
-                }.joinToString("")
     }
 }
