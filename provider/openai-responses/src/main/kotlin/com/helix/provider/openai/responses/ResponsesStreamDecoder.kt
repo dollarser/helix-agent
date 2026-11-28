@@ -4,6 +4,8 @@ import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ToolCallId
 import com.helix.provider.api.StreamDecoder
+import com.helix.provider.api.wire.SseEvent
+import com.helix.provider.api.wire.SseReader
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,7 +18,7 @@ import kotlinx.serialization.json.longOrNull
 /**
  * OpenAI Responses stream decoder (HXA-022, doc 02 section 6.2, doc 10 section 2.1).
  *
- * Feeds raw HTTP body chunks into an incremental [ResponsesSseParser] and maps the
+ * Feeds raw HTTP body chunks into an incremental [SseReader] and maps the
  * vendor SSE events to the internal [ModelEvent] contract. The Agent Loop never
  * sees vendor JSON.
  *
@@ -57,7 +59,7 @@ import kotlinx.serialization.json.longOrNull
 public class ResponsesStreamDecoder(
     private val decodeToolName: (String) -> String? = { it },
 ) : StreamDecoder {
-    private val parser = ResponsesSseParser()
+    private val parser = SseReader()
 
     // Known, recorded trade-off (M3 closeout review): the vendor CHUNK parser is lenient
     // where kotlinx has no strict switch — duplicate object KEYS are last-wins accepted,

@@ -140,6 +140,11 @@ Responses function 工具显式发送 `strict: false`，保持 canonical input s
 
 ## Decision history
 
+- 2026-11-29：OpenAI Chat、Responses 与 Anthropic 的 HTTP 流共用 `provider/api` 中的增量 UTF-8 和 SSE 分帧。各适配器分别解释事件、判断完成并映射错误；分块方式不改变模型事件语义。此前一次分块修复需要同步改三份读取器（`31c622c49`）。两家官方 SDK 同样由 SSE decoder 生成事件，再交给上层 stream 解释。[OpenAI Python v1.109.1](https://github.com/openai/openai-python/blob/v1.109.1/src/openai/_streaming.py) · [Anthropic Python v0.49.0](https://github.com/anthropics/anthropic-sdk-python/blob/v0.49.0/src/anthropic/_streaming.py)
+  - Antigravity 订阅复用同一分帧器。按 WHATWG SSE，增量解码只剥离流首一个 UTF-8 BOM，CR、LF 和 CRLF 都可结束一行，多个 `data:` 值用 LF 连接。两个官方 SDK 可作为分帧与协议解释分层的依据；BOM 规则来自标准。Helix 延续严格 UTF-8 校验以及各入口的 EOF 契约。三个 HTTP provider 保留已换行的待发数据，丢弃未换行的末行；Antigravity 还处理未换行的末行，按响应中的完成原因、拒绝或错误结算，缺终态报协议错误。[WHATWG SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#interpreting-an-event-stream)
+  - Google 的 Gemini JS SDK 以 `TextDecoderStream("utf8", { fatal: true })` 严格解码，再对 `data:` 的 JSON 做独立解析。Antigravity 的 2 MiB 限额、EOF 收尾和工具回放沿用本地订阅契约。[Google Generative AI JS v0.24.1](https://github.com/google-gemini/generative-ai-js/blob/v0.24.1/src/requests/stream-reader.ts)
+  - HTTP provider 延续每行 1,048,576、事件 data 缓冲区 8,388,608 个 UTF-16 单元的上限，分帧失败时丢弃本次 feed 的事件。Antigravity 延续每行 2 MiB 原始字节上限；每次追加 data 时，既有缓冲区长度加当前原始字段行长度最多 2,097,152 个 UTF-16 单元。它按线序交付已解出的事件，遇到协议终态即停止读取本块。
+
 - **2026-11-12（API Key 显示）**：所有者要求可主动查看自行配置服务的已保存 Key。默认隐藏，只有点击眼睛才经服务层按需读取；显示值与替换输入分离，查看不写配置。隐藏、关闭、切换服务或进入后台时丢弃展示引用并取消读取，过期响应不得恢复显示；窗口禁用截图/最近任务预览，不记录明文日志，不把展示值放入保存状态。内置服务与订阅凭据不开放此入口。
 
 - **2026-10-28**：Owner 授权统一推理域名直接切换，采用三基址与派生端点；移除独立官方 ASR/TTS 地址配置和旧语音令牌白名单。保留 2026-10-21 等历史阶段事实，当前契约以本 Decision 与[统一网关说明](../../development/cloud-speech-integration.md#当前统一网关owner-契约2026-10-28)为准。通过本地 mock 验证，不因此授权真实账号/音频/付费模型调用。

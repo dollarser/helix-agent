@@ -10,6 +10,61 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AntigravityStreamTest {
+    @Test fun bomCommentsMultilineJsonAndBareCrWorkOneByteAtATime() {
+        val decoder = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+        val json = frame("""[{"text":"甲\uFEFF乙"}]""", "STOP").removePrefix("data: {").trimEnd()
+        val bytes = "\uFEFF: heartbeat\revent: message\rdata: {\rdata: $json\r\r".toByteArray()
+        val events = bytes.flatMap { decoder.feed(byteArrayOf(it)) } + decoder.finish()
+        assertEquals("甲\uFEFF乙", events.filterIsInstance<ModelEvent.TextDelta>().single().text)
+        assertEquals("stop", (events.last() as ModelEvent.Completed).finishReason)
+    }
+
+    @Test fun terminalStopsBeforeMalformedTailAndEarlierDeltaSurvivesFailure() {
+        val invalid = byteArrayOf(0xff.toByte())
+        for (reason in listOf(null, "STOP")) {
+            val decoder = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+            val events = decoder.feed(frame("""[{"text":"ok"}]""", reason).toByteArray() + invalid)
+            assertEquals("ok", (events.first() as ModelEvent.TextDelta).text)
+            if (reason ==
+                null
+            ) {
+                assertTrue(events.last() is ModelEvent.Error)
+            } else {
+                assertTrue(events.last() is ModelEvent.Completed)
+            }
+            assertTrue(decoder.finish().isEmpty())
+        }
+    }
+
+    @Test fun emptyDataAndTruncatedUtf8EndInProtocolError() {
+        for (wire in listOf("data:\n\n".toByteArray(), byteArrayOf(0xef.toByte(), 0xbb.toByte()))) {
+            val decoder = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+            assertTrue((decoder.feed(wire) + decoder.finish()).single() is ModelEvent.Error)
+            assertTrue(decoder.finish().isEmpty())
+        }
+    }
+
+    @Test fun subscriptionLimitCountsWireBytesForLinesAndChargesDataFieldForFrames() {
+        val limit = 2 * 1024 * 1024
+        val comment = ":a" + "é".repeat((limit - 2) / 2)
+        val terminal = frame("[]", "MAX_TOKENS")
+        val decoder = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+        assertEquals(1, decoder.feed((comment + "\n" + terminal).toByteArray()).count { it is ModelEvent.Completed })
+        val oversized = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+        assertTrue(oversized.feed((comment + "a").toByteArray()).single() is ModelEvent.Error)
+
+        // The first data line leaves six UTF-16 units of room, including the next field prefix.
+        val first = "data:" + " ".repeat(limit - 6) + "\n"
+        for ((last, expectedError) in listOf("data: " to false, "data:  " to true)) {
+            val decoderForFrame = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No replay") }
+            assertTrue(decoderForFrame.feed(first.toByteArray()).isEmpty())
+            assertEquals(
+                expectedError,
+                decoderForFrame.feed((last + "\n").toByteArray()).any { it is ModelEvent.Error },
+            )
+        }
+    }
+
     @Test fun emptyTokenLimitedResponseRetainsItsTerminalReason() {
         val decoder = AntigravityStreamDecoder(emptyMap()) { _, _ -> error("No tool replay") }
         val events = decoder.feed(frame("[]", "MAX_TOKENS").toByteArray()) + decoder.finish()
