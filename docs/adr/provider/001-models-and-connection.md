@@ -468,6 +468,10 @@ Chat 明确返回 `length`、Responses 明确返回 `max_output_tokens` 且工�
 
 服务明确声明的部分模型目录不撤销用户已保存的模型选择；同账号目录缺席模型的既有 purpose 仅供历史绑定继续识别，不冒充当前目录可选项或新的授权。完整目录仍可淘汰已缺席条目，账号隔离保持；这不将分页传输失败当成合法 partial 成功。语义检索设置不会自动选首项、替换模型或启动索引。额度 scope 为 `cloud_text_tokens` 时显示“云文本”与实际数值，不以新文案推断额外收费规则；语义服务费用提示按当前选择区分官方额度与自定义服务。
 
+## Decision history — 2026-11-29：分页异常保留上次成功目录
+
+模型目录使用 `has_more` 时只接受 JSON 布尔值。值为 `true` 时必须取得有效的 `last_id` 才能读取下一页。任意页的分页标志类型错误使整次刷新失败，保留上次成功的目录、模型元数据与成功时间。这样单个畸形响应不会令已有会话误报模型下架。字段类型与游标用法见 [Models API](https://platform.claude.com/docs/en/api/models/list.md) 和 [Python SDK 分页实现](https://github.com/anthropics/anthropic-sdk-python/blob/v0.49.0/src/anthropic/pagination.py)。
+
 ## Decision history — 2026-11-18：目录刷新与历史模型下架
 
 Owner 根据主流 Agent 调研要求优化模型目录生命周期。内置目录先展示缓存，登录/账号变化、进入绑定内置服务的会话、该会话回到前台及打开模型选择器均触发按有效期刷新；成功 5 分钟、失败/部分结果 1 分钟，手动刷新防连点 3 秒，单飞与 10 秒超时保持。模型列表和上下文窗口共享同一份带输出模态过滤的分页结果，未知窗口一分钟后可重查。普通自配 Provider 仍按显式发现/保存刷新，不后台遍历用户端点；其目录不是手工模型 ID 的撤销依据。

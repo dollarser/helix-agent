@@ -260,7 +260,7 @@ internal class DefaultAppContainer(
                             SubscriptionProviderModule.openAccount(appContext, providerId)
                         },
                     ),
-            ).also { it.refresh() }
+            )
         }
 
     /**

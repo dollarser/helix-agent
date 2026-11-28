@@ -44,13 +44,10 @@ class LocalModelService(
         )
 
     init {
-        val known =
-            storage.providerConfigs
-                .list()
-                .map { it.id }
-                .toSet()
-        store.list().filter { it.id !in known }.forEach { asset ->
-            register(asset, context.getString(com.helix.app.R.string.local_model_recovered, asset.id.take(8)))
+        for (asset in store.list()) {
+            if (storage.providerConfigs.find(asset.id) == null) {
+                register(asset, context.getString(com.helix.app.R.string.local_model_recovered, asset.id.take(8)))
+            }
         }
     }
 
@@ -61,7 +58,7 @@ class LocalModelService(
     fun provider(config: ProviderConfig): LocalModelProvider? {
         if (config.provisioning != ProviderProvisioningKind.ON_DEVICE_ASSET) return null
         val asset =
-            store.list().singleOrNull { it.id == config.model }
+            store.find(config.model)
                 ?: throw com.helix.provider.api.local.LocalRuntimeException(
                     com.helix.core.model.ModelErrorCode.MODEL_ASSET_INVALID,
                 )
@@ -141,7 +138,7 @@ class LocalModelService(
         )
     }
 
-    fun assetSize(model: String): Long? = store.list().firstOrNull { it.id == model }?.sizeBytes
+    fun assetSize(model: String): Long? = store.find(model)?.sizeBytes
 
     suspend fun unload(model: String) {
         val status = runtime.runtimeStatus()
@@ -152,7 +149,7 @@ class LocalModelService(
 
     suspend fun delete(model: String) {
         val asset =
-            store.list().singleOrNull { it.id == model }
+            store.find(model)
                 ?: runtime
                     .runtimeStatus()
                     .loaded

@@ -126,17 +126,18 @@ object ModelCatalogDiscovery {
         val root =
             runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
                 ?: return Page(WireModelCatalogParser.parseModelIds(body, outputModalitiesOnly))
-        val more = root["has_more"] as? JsonPrimitive
-        if (more != null && more.content !in setOf("true", "false")) return Page(incomplete("Invalid pagination flag"))
+        if (root["has_more"] != JsonPrimitive(true)) {
+            return Page(WireModelCatalogParser.parseModelIds(body, outputModalitiesOnly))
+        }
         val cursor = (root["last_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (more?.content == "true" && (cursor.isNullOrBlank() || cursor.length > 256)) {
+        if (cursor.isNullOrBlank() || cursor.length > 256) {
             return Page(incomplete("Model directory is missing a valid last_id"))
         }
         // Other pagination protocols remain explicit failures rather than partial success.
         val normalized = JsonObject(root.filterKeys { it != "has_more" })
         return Page(
             WireModelCatalogParser.parseModelIds(normalized.toString(), outputModalitiesOnly),
-            cursor.takeIf { more?.content == "true" },
+            cursor,
         )
     }
 

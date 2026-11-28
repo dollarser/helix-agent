@@ -21,15 +21,23 @@ internal object WireModelCatalogParser {
     ): ModelCatalogResult {
         val parsed = parseListObject(body)
         val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-        if ((root?.get("has_more") as? JsonPrimitive)?.content == "true" ||
-            (root?.get("nextPageToken") as? JsonPrimitive)?.content?.isNotEmpty() == true
-        ) {
-            return ModelCatalogResult.Failed(
-                ModelErrorCode.PROTOCOL,
-                "Paginated directory requires a supported provider adapter",
-                false,
-            )
-        }
+        val more = root?.get("has_more")
+        val hasNextToken = (root?.get("nextPageToken") as? JsonPrimitive)?.content?.isNotEmpty() == true
+        val paginationError =
+            when {
+                more != null && more != JsonPrimitive(true) && more != JsonPrimitive(false) -> {
+                    "Invalid pagination flag"
+                }
+
+                more == JsonPrimitive(true) || hasNextToken -> {
+                    "Paginated directory requires a supported provider adapter"
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (paginationError != null) return ModelCatalogResult.Failed(ModelErrorCode.PROTOCOL, paginationError, false)
         return when (parsed) {
             is ModelListParse.Problem -> {
                 ModelCatalogResult.Failed(ModelErrorCode.PROTOCOL, boundedDetail(parsed.detail), false)

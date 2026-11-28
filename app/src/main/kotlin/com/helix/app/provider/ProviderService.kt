@@ -280,8 +280,7 @@ class ProviderService(
      */
     fun refresh() {
         workScope.launch {
-            refreshManagedAccounts()
-            refreshNow()
+            if (managedAccountsEnabled) accountObservation.refreshAll() else refreshNow()
         }
     }
 
@@ -318,9 +317,10 @@ class ProviderService(
     /** One persisted provider as its UI row (a corrupt row throws IAE, fail-closed). */
     private fun rowUi(entity: ProviderConfigEntity): ProviderRowUi {
         val evidence = testStatus.modelEvidence.read(entity.id, entity.transportIdentity)
-        return providerRowUi(entity, statusFor(entity.id)).copy(
+        val status = statusFor(entity.id)
+        return providerRowUi(entity, status).copy(
             modelSelection = testStatus.selectedModels.selection(entity.id),
-            backendModels = evidence.catalog ?: (statusFor(entity.id) as? ConnectionTestStatus.Passed)?.modelIds,
+            backendModels = evidence.catalog ?: (status as? ConnectionTestStatus.Passed)?.modelIds,
             modelVerifications = evidence.verifications,
             modelGenerations = evidence.generations,
             accountState = if (managed.isManaged(entity.id)) testStatus.accounts.read(entity.id) else null,

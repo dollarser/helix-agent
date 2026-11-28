@@ -24,7 +24,7 @@ internal class ManagedAccountObservation(
         withContext(Dispatchers.IO) {
             accountSync.withLock {
                 val sources = storage.providerConfigs.list().filter { managed.isManaged(it.id) }
-                if (sources.isEmpty()) return@withLock
+                if (sources.isEmpty()) return@withLock refreshNow()
                 val observed =
                     try {
                         managed.accounts()

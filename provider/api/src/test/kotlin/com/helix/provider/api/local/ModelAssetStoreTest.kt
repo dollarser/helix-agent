@@ -35,6 +35,25 @@ class ModelAssetStoreTest {
         assertEquals(bytes.toList(), reopened.verifiedFile(asset).readBytes().toList())
     }
 
+    @Test fun directLookupOnlyReturnsPublishedRegularAssets() {
+        val store = ModelAssetStore(directory.root)
+        val asset = store.publish(hash, bytes.size.toLong(), bytes.inputStream())
+        assertEquals(asset, store.find(hash))
+        val other = "a".repeat(64)
+        assertEquals(null, store.find("../$hash"))
+        assertEquals(null, store.find(other))
+        directory.root.resolve("$other.gguf").createNewFile()
+        assertEquals(null, store.find(other))
+        val link = "b".repeat(64)
+        java.nio.file.Files.createSymbolicLink(
+            directory.root.resolve("$link.gguf").toPath(),
+            store.verifiedFile(asset).toPath(),
+        )
+        assertEquals(null, store.find(link))
+        store.delete(asset)
+        assertEquals(null, store.find(hash))
+    }
+
     @Test fun staleAndForeignPublicationConfirmationsCannotClearNewData() {
         val store = ModelAssetStore(directory.root)
         val partial = directory.root.resolve("$hash.part").apply { writeText("old") }
