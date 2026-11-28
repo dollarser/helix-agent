@@ -22,11 +22,11 @@
 ```bash
 # 在目标项目根目录查询；从其他位置调用时明确 --path
 codegraph query DEFAULT_MAX_ACTIONS --limit 3 --json
-codegraph node --file tools/automation/src/main/kotlin/com/helix/tools/automation/AutomationTools.kt --offset 241 --limit 12
+codegraph node --file extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationTools.kt --offset 150 --limit 12
 # 大范围任务先看少量关联结构，不灌入全部代码
 codegraph context 'AutomationTools action' --max-nodes 6 --no-code
 # 精确文本与文档标题候选；标题命中仍需排除代码围栏中的示例
-rg -n -F 'sideEffectFree' tools/automation/src/main/kotlin/com/helix/tools/automation/AutomationTools.kt
+rg -n -F 'sideEffectFree' extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationTools.kt
 rg -n '^#{1,4} ' docs/architecture/harness-refactor-plan.md
 ```
 

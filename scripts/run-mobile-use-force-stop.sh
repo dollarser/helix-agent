@@ -6,10 +6,37 @@ if [[ $# -ne 1 ]]; then
   exit 2
 fi
 
+cd "$(dirname "$0")/.."
 serial="$1"
-package_name="com.helix.extensions.mobileuse.automation.test"
+package_name="com.helix.extensions.mobileuse.test"
 runner="$package_name/androidx.test.runner.AndroidJUnitRunner"
-apk="tools/automation/build/outputs/apk/androidTest/debug/automation-debug-androidTest.apk"
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$(dirname "$(dirname "$(command -v adb)")")}}"
+./gradlew :extensions:mobile-use:assembleDebugAndroidTest
+apk="$(python3 - "$sdk" "$package_name" <<'PYTHON'
+import json, subprocess, sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+sdk, expected = sys.argv[1:]
+folder = Path('extensions/mobile-use/build/outputs/apk/androidTest/debug')
+metadata = json.loads((folder / 'output-metadata.json').read_text())
+if metadata['applicationId'] != expected or metadata['variantName'] != 'debugAndroidTest':
+    sys.exit('Unexpected mobile-use build identity')
+entry, = metadata['elements']
+name = entry['outputFile']
+if Path(name).name != name or entry['type'] != 'SINGLE':
+    sys.exit('Expected one local mobile-use APK')
+apk = folder / name
+manifest = ET.fromstring(subprocess.check_output([
+    Path(sdk) / 'cmdline-tools/latest/bin/apkanalyzer', 'manifest', 'print', apk]))
+android = '{http://schemas.android.com/apk/res/android}'
+test, = manifest.findall('instrumentation')
+if (manifest.get('package'), test.get(android + 'targetPackage'), test.get(android + 'name')) != (
+        expected, expected, 'androidx.test.runner.AndroidJUnitRunner'):
+    sys.exit('Unexpected mobile-use instrumentation manifest')
+print(apk)
+PYTHON
+)"
 setup_class="com.helix.extensions.mobileuse.automation.AutomationForceStopSetupDeviceTest"
 recovery_class="com.helix.extensions.mobileuse.automation.AutomationForceStopRecoveryDeviceTest"
 original_services="$(adb -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r')"
@@ -29,14 +56,17 @@ run_test() {
       "$runner"
   )"
   printf '%s\n' "$output"
-  if ! printf '%s\n' "$output" | rg -Fq 'OK (1 test)'; then
-    echo "instrumentation failed: $test_class" >&2
-    exit 1
-  fi
+  printf '%s\n' "$output" | PYTHONPATH=scripts python3 -c '
+import sys
+from instrumentation_junit import require_passed
+records = require_passed(sys.stdin.read(), classes=[sys.argv[1]])
+if set(records) != {(sys.argv[1], "processRestartCannotRestoreSessionTokenOrNotification")}:
+    sys.exit("Missing expected recovery method")' "$test_class"
 }
 
-./gradlew --no-daemon --max-workers=2 :extensions:mobile-use:assembleDebugAndroidTest
 adb -s "$serial" install -r -t "$apk" >/dev/null
+installed_path="$(adb -s "$serial" shell pm path "$package_name" | tr -d '\r')"
+expected_hash="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
 setup_output="$(mktemp)"
 
 cleanup() {
@@ -55,6 +85,10 @@ cleanup() {
   adb -s "$serial" uninstall "$package_name" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+[[ "$installed_path" == package:/* ]]
+installed_hash="$(adb -s "$serial" shell sha256sum "${installed_path#package:}" | cut -d' ' -f1)"
+[[ "$expected_hash" == "$installed_hash" ]] || { echo "Installed APK digest mismatch" >&2; exit 1; }
+printf 'Verified installed %s sha256=%s\n' "$runner" "$installed_hash"
 
 adb -s "$serial" shell am instrument -w -r \
   -e class "$setup_class" -e hxa093ForceStopPhase setup \
@@ -79,9 +113,12 @@ if [[ -z "$live_pid" ]]; then
   echo "setup process already exited before host force-stop" >&2
   exit 1
 fi
-if ! adb -s "$serial" shell dumpsys notification --noredact |
-  awk '/Notification List:/{active=1} /mArchive=/{active=0} active' |
-  rg -F "|$package_name|4900|" >/dev/null; then
+active_notifications() {
+  adb -s "$serial" shell dumpsys notification |
+    awk '/Notification List:/{seen=1; active=1} /mArchive=/{active=0} active; END {if (!seen) exit 1}'
+}
+notifications="$(active_notifications)"
+if [[ "$notifications" != *"|$package_name|4900|"* ]]; then
   echo "live session notification absent before host force-stop" >&2
   exit 1
 fi
@@ -91,13 +128,17 @@ wait "$setup_pid" || true
 setup_pid=""
 cat "$setup_output"
 
-if adb -s "$serial" shell pidof "$package_name" | rg -q '[0-9]'; then
+processes="$(adb -s "$serial" shell ps -A -o NAME | tr -d '\r')"
+if ! grep -Fx 'system_server' <<<"$processes" >/dev/null; then
+  echo "incomplete process list after force-stop" >&2
+  exit 1
+fi
+if grep -Fx "$package_name" <<<"$processes" >/dev/null; then
   echo "force-stop left the automation process alive" >&2
   exit 1
 fi
-if adb -s "$serial" shell dumpsys notification --noredact |
-  awk '/Notification List:/{active=1} /mArchive=/{active=0} active' |
-  rg -F "|$package_name|4900|" >/dev/null; then
+notifications="$(active_notifications)"
+if [[ "$notifications" == *"|$package_name|4900|"* ]]; then
   echo "force-stop left the automation foreground notification visible" >&2
   exit 1
 fi

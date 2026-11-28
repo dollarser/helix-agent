@@ -69,6 +69,7 @@ Spike sources and historical evidence remain tracked. This changes default proje
 
 - [Device baseline](device_baseline/README.md): source manifest generation, explicit-serial execution and strict result classification. Generated manifests live in `build/device-baseline/`.
 - [Acceptance fixtures](fixtures/README.md): private helpers called by the existing acceptance runners; grouped by conversation, extension recovery, product evidence and performance.
+- `run-mobile-use-force-stop.sh <adb-serial>`: builds and verifies the mobile-use Debug library test APK, then checks live session termination and recovery on the selected test device.
 - `run-mobile-use-eval.py`: opt-in model evaluation with its original evidence and restoration checks; imports the shared instrumentation parser from `scripts/`.
 - [FFmpeg experiments](experiments/ffmpeg/README.md): pinned Lite/Plus/Ready sources, licenses, host contracts and artifact preparation; frozen archive paths are documented there.
 
