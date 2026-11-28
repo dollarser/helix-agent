@@ -1,12 +1,19 @@
 package com.helix.app.ui
 
+import com.helix.core.model.ToolCallState
 import com.helix.core.model.TurnState
 import com.helix.feature.conversation.presentation.ChatScreenState
 import com.helix.feature.conversation.presentation.ConversationSearchController
 import com.helix.feature.conversation.presentation.MessageUi
+import com.helix.feature.conversation.presentation.RecoveryFacts
+import com.helix.feature.conversation.presentation.SubscriptionRecoveryUi
+import com.helix.feature.conversation.presentation.ToolTimelinePosition
 import com.helix.feature.conversation.presentation.ToolTimelineRow
+import com.helix.feature.conversation.presentation.TurnRecoveryPanelUi
 import com.helix.feature.conversation.presentation.TurnUi
+import com.helix.feature.conversation.presentation.conversationTimelineProjection
 import com.helix.feature.conversation.presentation.findMatches
+import com.helix.feature.conversation.presentation.recoverySummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,9 +23,9 @@ class ConversationSearchTest {
         val screen =
             createScreen(messages = listOf(MessageUi("hit", "user", "needle", "turn-1", 42)))
                 .copy(hasOlderMessages = true, hasNewerMessages = true)
-        assertEquals(2, findMatches("needle", screen).single().listIndex)
+        assertEquals(2, findMatches("needle", conversationTimelineProjection(screen)).single().listIndex)
         val controller = ConversationSearchController()
-        controller.onQueryChange("needle", screen)
+        controller.onQueryChange("needle", conversationTimelineProjection(screen))
         assertEquals("hit", controller.selectTarget("hit")?.targetId)
         assertNull(controller.selectTarget("gone"))
         assertEquals("hit", controller.currentMatch?.targetId)
@@ -35,7 +42,7 @@ class ConversationSearchTest {
                         MessageUi("a2", "assistant", "match", "turn-1"),
                     ),
             )
-        val matches = findMatches("match", screen)
+        val matches = findMatches("match", conversationTimelineProjection(screen))
         assertEquals(listOf("q1", "a1", "q2", "a2"), matches.map { it.targetId })
         assertEquals(listOf(0, 1, 2, 3), matches.map { it.listIndex })
     }
@@ -64,9 +71,80 @@ class ConversationSearchTest {
                         )
                     },
             )
-        val matches = findMatches("match", screen)
-        assertEquals(listOf("before", "earlier", "later", "after"), matches.map { it.targetId })
+        val matches = findMatches("match", conversationTimelineProjection(screen))
+        val expected = listOf("before", "tool-6:turn-1earlier", "tool-6:turn-1later", "after")
+        assertEquals(expected, matches.map { it.targetId })
         assertEquals(listOf(0, 1, 2, 3), matches.map { it.listIndex })
+    }
+
+    @Test fun projectedIndicesFollowRecoveryGroupsAndCurrentTurn() {
+        val past = TurnUi("past", TurnState.FAILED, null, "failed", true)
+        val current = TurnUi("current", TurnState.RECEIVING_MODEL, "match stream", null, false)
+        val summary =
+            recoverySummary(RecoveryFacts("FAILED", null, emptyList(), false, false, null, false, false, emptyList()))
+        val panel = TurnRecoveryPanelUi(past.id, "FAILED", summary, true, null, null)
+        val tool =
+            ToolTimelineRow(
+                "past",
+                "a",
+                "read",
+                "match",
+                "done",
+                null,
+                null,
+                state = ToolCallState.COMPLETED,
+                position = ToolTimelinePosition(1, 0),
+            )
+        val screen =
+            createScreen(
+                messages = listOf(MessageUi("answer", "assistant", "match answer", current.id, 7)),
+                tools = listOf(tool, tool.copy(callId = "b", position = ToolTimelinePosition(1, 1))),
+            ).copy(
+                turns = listOf(past, current),
+                activeTurn = current,
+                hasOlderMessages = true,
+                hasNewerMessages = true,
+                subscriptionRecoveries = listOf(SubscriptionRecoveryUi(past.id, "request")),
+                recoveryPanels =
+                    mapOf(past.id to panel),
+            )
+        assertStreamingPositions(screen)
+        val failed = current.copy(state = TurnState.FAILED, errorLabel = "error")
+        val updated =
+            conversationTimelineProjection(
+                screen.copy(
+                    activeTurn = failed,
+                    hasOlderMessages = false,
+                    messages = listOf(screen.messages.single().copy(content = "updated")),
+                    recoveryPanels = mapOf(current.id to panel.copy(turnId = current.id)),
+                ),
+            )
+        assertEquals(listOf("answer", "turn-error", "recovery-current"), updated.rows.takeLast(3).map { it.key })
+        assertEquals(4, updated.messageIndices["answer"])
+        assertEquals(listOf(1, 1), findMatches("match", updated).map { it.listIndex })
+        assertEquals(4, findMatches("updated", updated).single().listIndex)
+    }
+
+    private fun assertStreamingPositions(screen: ChatScreenState) {
+        val projection = conversationTimelineProjection(screen)
+        assertEquals(
+            listOf(
+                "older-messages",
+                "latest-messages",
+                "group-tool-4:pasta",
+                "operations-past",
+                "error-past",
+                "recovery-past",
+                "answer",
+                "streaming",
+            ),
+            projection.rows.map { it.key },
+        )
+        assertEquals(6, projection.messageIndices["answer"])
+        assertNull(projection.messageIndices["missing"])
+        val matches = findMatches("match", projection)
+        assertEquals(listOf("tool-4:pasta", "tool-4:pastb", "answer", "streaming"), matches.map { it.targetId })
+        assertEquals(listOf(2, 2, 6, 7), matches.map { it.listIndex })
     }
 
     private fun createScreen(
@@ -88,7 +166,7 @@ class ConversationSearchTest {
     @Test
     fun emptyConversationReturnsNoMatches() {
         val screen = createScreen()
-        val matches = findMatches("test", screen)
+        val matches = findMatches("test", conversationTimelineProjection(screen))
         assertEquals(0, matches.size)
     }
 
@@ -103,7 +181,7 @@ class ConversationSearchTest {
                     ),
             )
 
-        val matches = findMatches("coroutines", screen)
+        val matches = findMatches("coroutines", conversationTimelineProjection(screen))
         assertEquals(2, matches.size)
         assertEquals("m1", matches[0].targetId)
         assertEquals("m2", matches[1].targetId)
@@ -132,9 +210,9 @@ class ConversationSearchTest {
                     ),
             )
 
-        val matches = findMatches("main.kt", screen)
+        val matches = findMatches("main.kt", conversationTimelineProjection(screen))
         assertEquals(1, matches.size)
-        assertEquals("call-1", matches[0].targetId)
+        assertEquals("tool-6:turn-1call-1", matches[0].targetId)
     }
 
     @Test
@@ -150,7 +228,7 @@ class ConversationSearchTest {
             )
 
         val controller = ConversationSearchController()
-        controller.onQueryChange("match", screen)
+        controller.onQueryChange("match", conversationTimelineProjection(screen))
 
         assertEquals(3, controller.matches.size)
         assertEquals(0, controller.currentMatchIndex)

@@ -91,7 +91,7 @@ class ConversationToolGroupsDeviceTest : ConversationDeviceTestFixture(usesClipb
         compose.setContent {
             MaterialTheme {
                 Column(Modifier.height(420.dp).verticalScroll(rememberScrollState())) {
-                    ToolTimelineGroup(rows, intents, "call-39")
+                    ToolTimelineGroup(rows, intents, rows.last().timelineKey)
                 }
             }
         }

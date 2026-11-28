@@ -4,14 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.conversationEntries
 
 data class SearchMatch(
     val targetId: String,
     val listIndex: Int,
     val snippet: String,
+    val messageSequence: Long? = null,
 )
 
 class ConversationSearchController {
@@ -24,6 +22,9 @@ class ConversationSearchController {
     var currentMatchIndex by mutableIntStateOf(0)
         private set
 
+    private var searchedProjection: ConversationTimelineProjection? = null
+    private var searchedQuery = ""
+
     val currentMatch: SearchMatch?
         get() =
             if (matches.isNotEmpty() && currentMatchIndex in matches.indices) {
@@ -34,21 +35,23 @@ class ConversationSearchController {
 
     fun onQueryChange(
         newQuery: String,
-        screen: ChatScreenState,
+        projection: ConversationTimelineProjection,
     ) {
         query = newQuery
-        updateMatches(screen)
+        updateMatches(projection)
     }
 
-    fun updateMatches(screen: ChatScreenState) {
+    fun updateMatches(projection: ConversationTimelineProjection) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            matches = emptyList()
-            currentMatchIndex = 0
+            resetMatches()
             return
         }
-        val found = findMatches(trimmed, screen)
+        if (searchedProjection === projection && searchedQuery == trimmed) return
+        val found = findMatches(trimmed, projection)
         matches = found
+        searchedProjection = projection
+        searchedQuery = trimmed
         if (currentMatchIndex >= found.size) {
             currentMatchIndex = if (found.isNotEmpty()) found.size - 1 else 0
         }
@@ -75,6 +78,12 @@ class ConversationSearchController {
 
     fun clear() {
         query = ""
+        resetMatches()
+    }
+
+    private fun resetMatches() {
+        searchedProjection = null
+        searchedQuery = ""
         matches = emptyList()
         currentMatchIndex = 0
     }
@@ -82,103 +91,56 @@ class ConversationSearchController {
 
 fun findMatches(
     query: String,
-    screen: ChatScreenState,
-): List<SearchMatch> {
-    val results = mutableListOf<SearchMatch>()
-    val entries = conversationEntries(screen)
-    val emptyConversation =
-        screen.activeTurn == null &&
-            listOf(screen.messages, screen.toolTimeline, screen.subscriptionRecoveries, screen.taskLedger)
-                .all { it.isEmpty() }
-    if (emptyConversation) return emptyList()
+    projection: ConversationTimelineProjection,
+): List<SearchMatch> =
+    buildList {
+        projection.rows.forEachIndexed { index, row ->
+            when (row) {
+                is ConversationRow.Content -> {
+                    when (val content = row.content) {
+                        is ConversationContent.Message -> {
+                            val message = content.value
+                            if (message.content.contains(query, ignoreCase = true)) {
+                                add(SearchMatch(message.id, index, message.content, message.sequence))
+                            }
+                        }
 
-    var currentIndex = (if (screen.hasOlderMessages) 1 else 0) + (if (screen.hasNewerMessages) 1 else 0)
-    for (entry in entries) {
-        currentIndex = scanEntryMatches(entry, screen, query, currentIndex, results)
-    }
-    return results
-}
+                        is ConversationContent.Tool -> {
+                            addToolMatch(content.value, query, index)
+                        }
 
-private fun scanEntryMatches(
-    entry: ConversationEntry,
-    screen: ChatScreenState,
-    query: String,
-    startIndex: Int,
-    results: MutableList<SearchMatch>,
-): Int {
-    var currentIndex = startIndex
-
-    for (content in com.helix.feature.conversation.presentation
-        .groupCompletedTools(entry.timeline)) {
-        val itemIndex = currentIndex++
-        if (content is ConversationContent.ToolGroup) {
-            content.values.forEach { tool ->
-                contentMatch(
-                    ConversationContent
-                        .Tool(tool),
-                    query,
-                    itemIndex,
-                )?.let(results::add)
-            }
-        } else {
-            contentMatch(content, query, itemIndex)?.let(results::add)
-        }
-    }
-    if (entry.recoveries.isNotEmpty()) currentIndex++
-
-    // 4. Past error
-    val past = screen.turns.firstOrNull { it.id == entry.key && it.id != screen.activeTurn?.id }
-    if (past?.state == TurnState.FAILED && past.errorLabel != null) {
-        currentIndex++
-    }
-
-    // 5. Past recovery
-    val pastPanel = if (entry.key != screen.activeTurn?.id) screen.recoveryPanels[entry.key] else null
-    if (pastPanel != null) {
-        currentIndex++
-    }
-
-    return currentIndex
-}
-
-private fun contentMatch(
-    content: ConversationContent,
-    query: String,
-    itemIndex: Int,
-): SearchMatch? =
-    when (content) {
-        is ConversationContent.ToolGroup -> {
-            content.values.firstNotNullOfOrNull {
-                contentMatch(
-                    ConversationContent
-                        .Tool(it),
-                    query,
-                    itemIndex,
-                )
-            }
-        }
-
-        is ConversationContent.Message -> {
-            content.value.let { message ->
-                if (message.content.contains(query, ignoreCase = true)) {
-                    SearchMatch(message.id, itemIndex, message.content)
-                } else {
-                    null
+                        is ConversationContent.ToolGroup -> {
+                            content.values.forEach { addToolMatch(it, query, index) }
+                        }
+                    }
                 }
-            }
-        }
 
-        is ConversationContent.Tool -> {
-            content.value.let { tool ->
-                val arguments = presentToolPayload(tool.toolName, tool.requestSummary).text
-                val result = tool.resultSummary?.let { presentToolPayload(tool.toolName, it).text }
-                if (tool.toolName.contains(query, ignoreCase = true) ||
-                    arguments.contains(query, ignoreCase = true) || result?.contains(query, ignoreCase = true) == true
-                ) {
-                    SearchMatch(tool.callId, itemIndex, result?.takeIf(String::isNotEmpty) ?: arguments)
-                } else {
-                    null
+                is ConversationRow.Progress -> {
+                    val text = row.turn.streamingText
+                    if (!row.turn.state.isTerminal && !text.isNullOrBlank() &&
+                        text.contains(query, ignoreCase = true)
+                    ) {
+                        add(SearchMatch(row.key, index, text))
+                    }
+                }
+
+                else -> {
+                    Unit
                 }
             }
         }
     }
+
+private fun MutableList<SearchMatch>.addToolMatch(
+    tool: ToolTimelineRow,
+    query: String,
+    index: Int,
+) {
+    val arguments = presentToolPayload(tool.toolName, tool.requestSummary).text
+    val result = tool.resultSummary?.let { presentToolPayload(tool.toolName, it).text }
+    if (tool.toolName.contains(query, ignoreCase = true) || arguments.contains(query, ignoreCase = true) ||
+        result?.contains(query, ignoreCase = true) == true
+    ) {
+        add(SearchMatch(tool.timelineKey, index, result?.takeIf(String::isNotEmpty) ?: arguments))
+    }
+}

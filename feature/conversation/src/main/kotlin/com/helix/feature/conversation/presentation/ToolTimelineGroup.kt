@@ -25,7 +25,7 @@ fun ToolTimelineGroup(
 ) {
     val first = rows.first()
     var expanded by rememberSaveable(first.turnId, first.callId) { mutableStateOf(false) }
-    val containsTarget = rows.any { it.callId == currentTarget }
+    val containsTarget = rows.any { it.timelineKey == currentTarget }
     LaunchedEffect(currentTarget, containsTarget) { if (containsTarget) expanded = true }
     Column(Modifier.fillMaxWidth().testTag("tool-group-${first.callId}")) {
         TextButton(
@@ -43,6 +43,6 @@ fun ToolTimelineGroup(
                 ),
             )
         }
-        if (expanded) rows.forEach { ToolTimelineItem(it, intents, it.callId == currentTarget) }
+        if (expanded) rows.forEach { ToolTimelineItem(it, intents, it.timelineKey == currentTarget) }
     }
 }

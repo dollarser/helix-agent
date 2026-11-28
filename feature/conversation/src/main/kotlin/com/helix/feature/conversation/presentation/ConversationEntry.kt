@@ -8,6 +8,7 @@ data class ConversationEntry(
     val messages: List<MessageUi>,
     val tools: List<ToolTimelineRow>,
     val recoveries: List<SubscriptionRecoveryUi>,
+    val forkMessageId: String? = null,
 ) {
     val timeline: List<ConversationContent>
         get() =
@@ -18,37 +19,40 @@ data class ConversationEntry(
             ).sortedWith(
                 compareBy<ConversationContent> { it.sequence }.thenBy { it.index },
             )
-
-    fun forkMessageId(screen: ChatScreenState): String? {
-        val turn = screen.turns.firstOrNull { it.id == key }
-        val running =
-            (turn != null && !turn.state.isTerminal) ||
-                (screen.activeTurn?.id == key && screen.isSending)
-        val candidate = messages.lastOrNull { it.role == "assistant" }
-        val inheritedIntermediate =
-            candidate?.turnId == null && candidate != null &&
-                screen.messages.getOrNull(screen.messages.indexOf(candidate) + 1)?.role == "assistant"
-        return candidate?.id?.takeUnless { running || inheritedIntermediate }
-    }
 }
 
-fun conversationEntries(screen: ChatScreenState): List<ConversationEntry> {
+fun conversationEntries(
+    screen: ChatScreenState,
+    turnsById: Map<String, TurnUi> = screen.turns.associateBy { it.id },
+): List<ConversationEntry> {
     val keys = linkedSetOf<String>()
     // Inherited history has no live execution identity; it precedes newly executed Turns.
     screen.messages.takeWhile { it.turnId == null }.forEach { keys += "message-${it.id}" }
-    screen.turns.forEach { keys += it.id }
+    keys += turnsById.keys
     screen.messages.forEach { keys += it.turnId ?: "message-${it.id}" }
     screen.toolTimeline.forEach { keys += it.turnId }
     screen.subscriptionRecoveries.forEach { keys += it.turnId }
     val messages = screen.messages.groupBy { it.turnId ?: "message-${it.id}" }
     val tools = CommandTitle.attachOriginalTitles(screen.toolTimeline).groupBy { it.turnId }
     val recoveries = screen.subscriptionRecoveries.groupBy { it.turnId }
+    val inheritedIntermediate =
+        screen.messages.indices.mapNotNullTo(mutableSetOf()) { index ->
+            val message = screen.messages[index]
+            message.id.takeIf { message.turnId == null && screen.messages.getOrNull(index + 1)?.role == "assistant" }
+        }
     return keys.map { key ->
+        val turnMessages = messages[key].orEmpty()
+        val running = turnsById[key]?.state?.isTerminal == false || (screen.activeTurn?.id == key && screen.isSending)
         ConversationEntry(
             key,
-            messages[key].orEmpty(),
+            turnMessages,
             tools[key].orEmpty(),
             recoveries[key].orEmpty(),
+            turnMessages
+                .lastOrNull {
+                    it.role == "assistant"
+                }?.id
+                ?.takeUnless { running || it in inheritedIntermediate },
         )
     }
 }
@@ -71,7 +75,7 @@ sealed interface ConversationContent {
     ) : ConversationContent {
         override val sequence: Long get() = requireNotNull(values.first().position).sequence
         override val index: Int get() = requireNotNull(values.first().position).index
-        override val key: String get() = "tool-group-${values.first().turnId}-${values.first().callId}"
+        override val key: String get() = "group-${values.first().timelineKey}"
     }
 
     data class Tool(
@@ -79,6 +83,6 @@ sealed interface ConversationContent {
     ) : ConversationContent {
         override val sequence: Long get() = value.position?.sequence ?: Long.MAX_VALUE
         override val index: Int get() = value.position?.index ?: 0
-        override val key: String get() = "tool-${value.callId}"
+        override val key: String get() = value.timelineKey
     }
 }

@@ -32,7 +32,9 @@ data class ToolTimelineRow(
     val state: com.helix.core.model.ToolCallState = com.helix.core.model.ToolCallState.PENDING,
     val startedAtElapsedMs: Long? = null,
     val originalJob: ToolTitleSource? = null,
-)
+) {
+    internal val timelineKey get() = "tool-${turnId.length}:$turnId$callId"
+}
 
 data class ToolTitleSource(
     val name: String,

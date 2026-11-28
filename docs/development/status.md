@@ -34,6 +34,12 @@
 
 ## 最新验收及未通过项
 
+**11-29 长聊天搜索、历史定位与流式跟随**　展示、搜索与历史定位共用时间线行索引。相同查询在同一窗口投影上复用匹配结果，窗口或流式内容变化后重新匹配。流式跟随按实际布局滚动。双渠道 Debug 主机门禁通过。API 36 arm64 Developer Debug 的时间线和消息交互设备回归 13/13 通过，覆盖连续增长、上滑后保持阅读位置及显式回到最新。[Compose 性能实践](https://developer.android.com/develop/ui/compose/performance/bestpractices)
+
+每轮使用同一份 2,000 Turn 夹具，按基线、候选、候选、基线交替安装。每版每项交互测 6 次。首轮搜索输入至旧消息可见的中位数从 833 增至 1,017 ms；消除重复扫描后，复测同轮基线与最终候选分别为 1,125 和 930 ms。复测历史跳转为 504 和 440 ms，抽屉为 114 和 116 ms，输入法为 143 和 40 ms。端到端计时含测试同步，两轮基线有波动。
+
+独立启动 Activity 后每版执行两轮固定手势，四轮均确认可见消息位置改变。复测两版合并各自有效帧的 P95 为 35.25 和 33.84 ms，超过实际截止时间的比例分别为 60/906（6.62%）和 60/920（6.52%）。单轮 P95 范围重叠。两版交互计时共用 `probe2-test.apk`。构建来源见 `build/ui-interaction-20261129/retest/provenance.json`，两轮原值见同级 `perf/paired-results.json` 与 `perf-retest/paired-results.json`，逐方法回执见 `perf-retest/library-01/methods.json`。已关闭专用只读副本，日用 `Helix_API_36` 已覆盖安装，实装摘要与最终候选一致，见 `retest/install-daily.log`。
+
 **11-29 公共实现与测试夹具整理**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 已单独编译。设备运行器和 PRoot 恢复宿主脚本的 Python 测试共 25/25 通过。API 36 Developer Debug 代表用例 7/7 通过，覆盖审批、MCP、模型回环请求、取消断连、失败重试和私有进程初始化。PRoot 两阶段另有 2/2 通过：运行中终止 `:proot` 后按原 Job ID 查询，状态为 `ORPHANED`、无退出码，命令启动标记仍只有一条。日用 `Helix_API_36` 已覆盖安装，实装 APK 的 SHA-256 与设备回归候选一致。本轮构建、逐方法回执和安装记录位于 `build/cleanup-20261129/joint/`。本机默认 SGLang 端口连接被拒，未执行真实服务冒烟。
 
 **11-29 模块职责重构**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 集成回归 28/28，覆盖 Goal 容量复查与实际发送的搜索配置边界、会话切换、回答后重开草稿与附件，以及文件服务授权。独立 SAF 9/9，包含空游标与零行结果的区分；共享存储授权和撤权各 1/1。日用 `Helix_API_36` 已覆盖安装，实装摘要与设备回归 APK 一致。最终构建、逐项设备回执和安装记录位于 `build/modularity-20261129/receipt-checked/`。
