@@ -174,14 +174,17 @@ helix_smoke_class="com.helix.app.provider.SelfHostedSmokeTest"
 helix_runner="com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
 
 adb shell am instrument -w -r \
+  -e realSelfHosted true \
   -e helix.smoke.host "${helix_host_ip}" \
   -e class "${helix_smoke_class}#sglangConfigurationCheckAndModelListPass" \
   "${helix_runner}"
 adb shell am instrument -w -r \
+  -e realSelfHosted true \
   -e helix.smoke.host "${helix_host_ip}" \
   -e class "${helix_smoke_class}#sglangTextStreamCompletesWithTextDelta" \
   "${helix_runner}"
 adb shell am instrument -w -r \
+  -e realSelfHosted true \
   -e helix.smoke.host "${helix_host_ip}" \
   -e class "${helix_smoke_class}#sglangToolCallCompletesWithClosedToolIndex" \
   "${helix_runner}"

@@ -34,6 +34,8 @@
 
 ## 最新验收及未通过项
 
+**11-29 公共实现与测试夹具整理**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 已单独编译。设备运行器和 PRoot 恢复宿主脚本的 Python 测试共 25/25 通过。API 36 Developer Debug 代表用例 7/7 通过，覆盖审批、MCP、模型回环请求、取消断连、失败重试和私有进程初始化。PRoot 两阶段另有 2/2 通过：运行中终止 `:proot` 后按原 Job ID 查询，状态为 `ORPHANED`、无退出码，命令启动标记仍只有一条。日用 `Helix_API_36` 已覆盖安装，实装 APK 的 SHA-256 与设备回归候选一致。本轮构建、逐方法回执和安装记录位于 `build/cleanup-20261129/joint/`。本机默认 SGLang 端口连接被拒，未执行真实服务冒烟。
+
 **11-29 模块职责重构**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 集成回归 28/28，覆盖 Goal 容量复查与实际发送的搜索配置边界、会话切换、回答后重开草稿与附件，以及文件服务授权。独立 SAF 9/9，包含空游标与零行结果的区分；共享存储授权和撤权各 1/1。日用 `Helix_API_36` 已覆盖安装，实装摘要与设备回归 APK 一致。最终构建、逐项设备回执和安装记录位于 `build/modularity-20261129/receipt-checked/`。
 
 **11-28 工具链**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 干净基线 5/5，覆盖完整脚本[审批](../adr/permissions/003-dispatch-and-audit.md)、[MCP 发现](../adr/mcp/001-client-and-discovery.md)与禁用、[后台命令](../adr/runtime/002-terminal-and-jobs.md)注册与收取、等待不续租、运行时死亡后保留未知结果。旧模拟器两条夹具在安装前已为零字节，原因未明；重建后重启校验一致。该轮使用受控夹具。构建、实装摘要与设备证据在 `build/contract-review-20261128/` 下的 `verified-debug.log`、`accepted.sha256` 和 `device-accepted/clean-baseline/`。
