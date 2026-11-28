@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Device-free self-test for the EV-04 combined-soak FIXTURE's PURE logic.
 
-Companion to scripts/test-run-ev04-mainapp-soak-logic.py (which tests the RUNNER's judgment).
+Companion to scripts/tests/soak/test-run-ev04-mainapp-soak-logic.py (which tests the RUNNER's judgment).
 This one tests the pure, device-independent logic that the Kotlin fixture
 (app/src/androidTest/kotlin/com/helix/app/MainAppCombinedSoakDeviceTest.kt) MUST implement,
 by encoding that logic as a reference here and asserting it is CONSISTENT with the runner's
@@ -15,7 +15,7 @@ Kotlin fixture mirrors it line-for-line. The on-device pilot is what proves the 
 ACCOUNTING + FILE-CONTRACT logic is right and device-independent.
 
 Device-independent + deterministic (no adb, no emulator, no network). Run with:
-    python3 scripts/test-run-ev04-mainapp-soak-fixture-logic.py
+    python3 scripts/tests/soak/test-run-ev04-mainapp-soak-fixture-logic.py
 Exits 0 iff every check passes.
 """
 import importlib.util
@@ -23,8 +23,8 @@ import json
 import pathlib
 import sys
 
-HERE = pathlib.Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("ev04", HERE / "run-ev04-mainapp-soak.py")
+SCRIPTS = pathlib.Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("ev04", SCRIPTS / "run-ev04-mainapp-soak.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 

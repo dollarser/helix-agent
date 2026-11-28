@@ -3,14 +3,15 @@
 
 Device-independent and deterministic: it exercises the runner's PURE forensics-first judgment
 (`classify`) + presets/gates against synthetic evidence, so the decision logic is verified without an
-emulator (and without touching the two live EV-02 soaks). Run with:  python3 scripts/test-hxa103-runner-logic.py
+emulator (and without touching the two live EV-02 soaks). Run with:  python3 scripts/tests/soak/test-hxa103-runner-logic.py
 """
 import importlib.util
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("ev03", HERE / "run-hxa103-browser-soak.py")
+SCRIPTS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SCRIPTS))
+spec = importlib.util.spec_from_file_location("ev03", SCRIPTS / "run-hxa103-browser-soak.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 

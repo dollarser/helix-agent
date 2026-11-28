@@ -5,9 +5,7 @@
 ## 主机协议
 
 ```sh
-python3 scripts/test-run-browser-autofill-soak-faults.py
-python3 scripts/test-run-ev04-mainapp-soak-logic.py
-python3 scripts/test-run-ev04-mainapp-soak-fixture-logic.py
+python3 -m unittest discover -s scripts/tests -p 'test_soak_contracts.py'
 ./gradlew spotlessApply detekt test lintDebug :app:lintConsumerDebug :app:lintDeveloperDebug --continue --max-workers=1
 ./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest :feature:browser:assembleDebugAndroidTest --max-workers=1
 sh scripts/debug/2026-09-09/run-documentation-gates.sh

@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * for the MCP class) — this proves the RUNTIME plumbing (turn loop / dispatcher / approvals /
  * goal settlement / browser host / MCP egress) over a long window, NOT model capability.
  *
- * Contract (mirrored line-for-line by scripts/test-run-ev04-mainapp-soak-fixture-logic.py):
+ * Contract (mirrored line-for-line by scripts/tests/soak/test-run-ev04-mainapp-soak-fixture-logic.py):
  *  - `blockTaskGrid(block, flavor)` covers each expected class exactly once per block; the four
  *    base non-goal classes rotate by block; developer adds `proot`+`cli`; `goal` is ALWAYS last.
  *  - Goal parity: odd blocks COMPLETED (model goal_report), even blocks PAUSED (explicit user pause) -> 6/6 over 12.

@@ -6,7 +6,7 @@ Device-independent and deterministic: it exercises the runner's PURE decision lo
 (single-process, sampling-failure attribution that never fakes 0, forensics-first judgment) against
 SYNTHETIC done/cycles/logcat/instrumentation evidence -- so the judgment is verified without an
 emulator (and without touching the live EV-02 soaks). Run with:
-    python3 scripts/test-run-ev04-mainapp-soak-logic.py
+    python3 scripts/tests/soak/test-run-ev04-mainapp-soak-logic.py
 
 The EV-04 judgment model under test (scoping §4/§5, master plan:58-68):
     per-task-class assertions + goal success/Stop parity (odd/even blocks, 6/6 for round2h)
@@ -24,8 +24,8 @@ import tempfile
 import time
 import types
 
-HERE = pathlib.Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("ev04", HERE / "run-ev04-mainapp-soak.py")
+SCRIPTS = pathlib.Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("ev04", SCRIPTS / "run-ev04-mainapp-soak.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 Runner = m.Runner

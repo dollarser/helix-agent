@@ -139,7 +139,7 @@ def _on_signal(signum, _frame):
 
 # =====================================================================
 #  Pure, device-independent decision logic (unit-tested by
-#  scripts/test-run-ev04-mainapp-soak-logic.py). No I/O in this block.
+#  scripts/tests/soak/test-run-ev04-mainapp-soak-logic.py). No I/O in this block.
 # =====================================================================
 
 def expected_classes(flavor):

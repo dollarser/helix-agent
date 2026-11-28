@@ -25,8 +25,8 @@ import tempfile
 import time
 import types
 
-HERE = pathlib.Path(__file__).resolve().parent
-RUNNER_PATH = HERE / "run-browser-autofill-soak.py"
+SCRIPTS = pathlib.Path(__file__).resolve().parents[2]
+RUNNER_PATH = SCRIPTS / "run-browser-autofill-soak.py"
 
 spec = importlib.util.spec_from_file_location("soak_runner", RUNNER_PATH)
 mod = importlib.util.module_from_spec(spec)
