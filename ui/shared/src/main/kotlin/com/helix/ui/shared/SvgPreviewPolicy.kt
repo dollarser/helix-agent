@@ -1,7 +1,5 @@
 package com.helix.ui.shared
 
-import kotlinx.serialization.json.JsonPrimitive
-
 /** Explicit static SVG only. No arbitrary HTML, DTD/entity processing or external resource resolution. */
 internal object SvgPreviewPolicy {
     const val MAX_CHARS = 65_536
@@ -27,15 +25,8 @@ internal object SvgPreviewPolicy {
         nonce: String,
     ): String {
         require(valid(source))
-        require(nonce.matches(Regex("[a-zA-Z0-9_-]{16,64}")))
-        require(size.isFinite() && size in 10f..64f)
-        val data =
-            JsonPrimitive(source)
-                .toString()
-                .replace("<", "\\u003c")
-                .replace(">", "\\u003e")
-                .replace("\u2028", "\\u2028")
-                .replace("\u2029", "\\u2029")
+        requirePreviewParameters(nonce, size)
+        val data = previewScriptString(source)
 
         fun color(value: Int) = "#%06x".format(value and 0xffffff)
         return """

@@ -1,6 +1,5 @@
 package com.helix.ui.shared
 
-import kotlinx.serialization.json.JsonPrimitive
 import java.net.URI
 
 /** Closed local presentation resources. This is not an HTML/browser or Agent execution surface. */
@@ -33,15 +32,8 @@ internal object FormulaPreviewPolicy {
         inline: Boolean = false,
     ): String {
         require(source.isNotBlank() && source.length <= MAX_CHARS && '\u0000' !in source)
-        require(nonce.matches(Regex("[a-zA-Z0-9_-]{16,64}")))
-        require(size.isFinite() && size in 10f..64f)
-        val data =
-            JsonPrimitive(source)
-                .toString()
-                .replace("<", "\\u003c")
-                .replace(">", "\\u003e")
-                .replace("\u2028", "\\u2028")
-                .replace("\u2029", "\\u2029")
+        requirePreviewParameters(nonce, size)
+        val data = previewScriptString(source)
 
         fun color(value: Int) = "#%06x".format(value and 0xffffff)
         val backgroundColor = if (inline) "transparent" else color(background)
