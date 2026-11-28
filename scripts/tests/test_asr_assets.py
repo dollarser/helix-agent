@@ -11,37 +11,93 @@ from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-spec = importlib.util.spec_from_file_location('asr_assets', SCRIPTS / 'build-asr-assets.py')
-asr = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(asr)
+
+
+def load_recipe(filename):
+    spec = importlib.util.spec_from_file_location(filename, SCRIPTS / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+asr = load_recipe('build-asr-assets.py')
+tts = load_recipe('build-tts-assets.py')
+download = load_recipe('prepare-asr-download-assets.py')
 
 
 class AsrAssetsTest(unittest.TestCase):
-    def test_prepared_cache_is_relocatable_but_rejects_changed_inputs_and_corrupt_bytes(self):
-        recipes = [(asr, 'BUILD', 'input_signature')]
-        for filename, output, signature in [('build-tts-assets.py', 'BUILD', 'signature'),
-                                             ('prepare-asr-download-assets.py', 'OUTPUT', 'inputs')]:
-            spec = importlib.util.spec_from_file_location(filename, SCRIPTS / filename)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            recipes.append((module, output, signature))
-        for module, output, signature in recipes:
-            with self.subTest(recipe=module.__name__), tempfile.TemporaryDirectory() as folder:
+    def test_required_artifacts_include_runtime_licenses_and_locked_fixtures(self):
+        notices = {'SOURCES.txt', 'sherpa-Apache-2.0.txt', 'onnxruntime-ThirdPartyNotices.txt',
+                   'onnxruntime-LICENSE.txt', 'eigen-COPYING.MPL2.txt', 'kissfft-LICENSES-BSD-3-Clause.txt'}
+        licenses = {'assets/asr-licenses/' + name for name in notices}
+        self.assertLessEqual(licenses | {'asr-only.aar', 'test-assets/asr-test/0.wav'}, asr.required_outputs())
+        for recipe, model, base, required in (
+            (download, 'asr', 'test-assets/asr-model/', licenses | {'assets/asr-model-lock.json',
+                                                                    'assets/asr-licenses/model-Apache-2.0.txt'}),
+            (tts, 'tts', 'test-assets/tts-test/', {'speech.aar', 'assets/tts-model-lock.json',
+                                                   'assets/tts-licenses/BUILD.txt', 'assets/tts-licenses/Melo-MIT.txt',
+                                                   'assets/tts-licenses/sherpa-Apache-2.0.txt'}),
+        ):
+            models = json.loads((asr.ROOT / 'config' / model / 'model.lock.json').read_text())['files']
+            self.assertLessEqual(required | {base + name for name in models}, recipe.required_outputs())
+
+    def test_prepared_cache_requires_complete_outputs_and_matching_files(self):
+        for recipe, output, signature in ((asr, 'BUILD', 'input_signature'), (tts, 'BUILD', 'signature'),
+                                          (download, 'OUTPUT', 'inputs')):
+            with self.subTest(recipe=recipe.__name__), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
-                payload = root / 'payload.bin'
-                payload.write_bytes(b'verified')
-                inputs = {'recipe': 'locked', 'lock': 'locked'}
-                (root / 'manifest.json').write_text(json.dumps({'inputs': inputs, 'outputs': {
-                    'payload.bin': {'size': payload.stat().st_size, 'sha256': asr.digest(payload)}}}))
-                with patch.object(module, output, root), patch.object(module, signature, return_value=inputs):
-                    module.verify()  # No native source tree, compiler, download or device required.
-                    payload.write_bytes(b'corrupt!')
-                    with self.assertRaises(ValueError):
-                        module.verify()
-                    payload.write_bytes(b'verified')
-                    with patch.object(module, signature, return_value={'recipe': 'changed', 'lock': 'locked'}):
+                outputs = {}
+                for name in recipe.required_outputs():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b'good')
+                    outputs[name] = {'size': 4, 'sha256': asr.digest(path)}
+
+                def record(entries):
+                    (root / 'manifest.json').write_text(json.dumps({'inputs': 'locked', 'outputs': entries}))
+
+                with patch.object(recipe, output, root), patch.object(recipe, signature, return_value='locked'):
+                    record(outputs)
+                    recipe.verify()
+                    for name in outputs:
+                        with self.subTest(omitted=name):
+                            record({key: row for key, row in outputs.items() if key != name})
+                            with self.assertRaisesRegex(ValueError, 'missing='):
+                                recipe.verify()
+                    for invalid in ({}, {'../outside': {}}, outputs | {'/outside': {}}):
+                        record(invalid)
                         with self.assertRaises(ValueError):
-                            module.verify()
+                            recipe.verify()
+                    record(outputs)
+                    extra = root / 'test-assets/stale.bin'
+                    extra.touch()
+                    with self.assertRaisesRegex(ValueError, 'Unexpected prepared asset'):
+                        recipe.verify()
+                    extra.unlink()
+                    with patch.object(recipe, signature, return_value='changed'):
+                        with self.assertRaises(ValueError):
+                            recipe.verify()
+                    path = root / sorted(outputs)[0]
+                    path.write_bytes(b'evil')
+                    with self.assertRaises(ValueError):
+                        recipe.verify()
+                    path.unlink()
+                    with self.assertRaises(ValueError):
+                        recipe.verify()
+
+    def test_tts_signature_tracks_asr_recipe_and_prepared_manifest(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(tts.asr, 'BUILD', Path(folder)):
+            recipe = Path(folder) / 'recipe.py'
+            manifest = Path(folder) / 'manifest.json'
+            recipe.write_text('original')
+            manifest.write_text('{}')
+            with patch.object(tts.asr, '__file__', str(recipe)):
+                original = tts.signature()
+                recipe.write_text('changed')
+                self.assertNotEqual(original, tts.signature())
+                recipe.write_text('original')
+                manifest.write_text('{"outputs": {}}')
+                self.assertNotEqual(original, tts.signature())
 
     def test_rejects_archive_traversal(self):
         for name in ('../escape', '/absolute', 'root/../escape'):

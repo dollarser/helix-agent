@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'build/asr-download'
 LOCK = ROOT / 'config/asr/model.lock.json'
 
+spec = importlib.util.spec_from_file_location('asr', ROOT / 'scripts/build-asr-assets.py')
+asr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(asr)
+
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -30,9 +34,6 @@ def assert_no_weights(assets):
 
 
 def prepare():
-    spec = importlib.util.spec_from_file_location('asr', ROOT / 'scripts/build-asr-assets.py')
-    asr = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(asr)
     asr.verify()
     assets = OUTPUT / 'assets'
     if assets.exists(): shutil.rmtree(assets)
@@ -68,18 +69,18 @@ def prepare():
     verify()
 
 
+def required_outputs():
+    models = json.loads(LOCK.read_text())['files']
+    return asr.license_outputs() | {'assets/asr-model-lock.json', 'assets/asr-licenses/model-Apache-2.0.txt'} | {
+        'test-assets/asr-model/' + name for name in models}
+
+
 def verify():
     record = json.loads((OUTPUT / 'manifest.json').read_text())
     if record['inputs'] != inputs():
         raise ValueError('Run python3 scripts/prepare-asr-download-assets.py')
     assert_no_weights(OUTPUT / 'assets')
-    for name, row in record['outputs'].items():
-        relative = Path(name)
-        if relative.is_absolute() or '..' in relative.parts:
-            raise ValueError('Invalid prepared asset path')
-        path = OUTPUT / relative
-        if path.stat().st_size != row['size'] or sha(path) != row['sha256']:
-            raise ValueError('ASR download asset mismatch: ' + name)
+    asr.verify_outputs(OUTPUT, record['outputs'], required_outputs())
     print('ASR download descriptor/licenses verified; no production model weights')
 
 

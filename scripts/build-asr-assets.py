@@ -18,6 +18,14 @@ LOCK = ROOT / 'config/asr/dependencies.lock.json'
 ABIS = ('arm64-v8a', 'x86_64')
 
 
+DEPENDENCY_NOTICES = {
+    'kaldi_native_fbank': ['LICENSE'], 'kaldi_decoder': ['LICENSE'], 'kaldifst': ['LICENSE'],
+    'openfst': ['COPYING', 'AUTHORS'], 'simple-sentencepiece': ['LICENSE'],
+    'kissfft': ['COPYING', 'LICENSES/BSD-3-Clause'], 'json': ['LICENSE.MIT'],
+    'eigen': ['COPYING.MPL2', 'COPYING.BSD', 'COPYING.MINPACK', 'COPYING.APACHE', 'COPYING.README'],
+}
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -47,13 +55,41 @@ def input_signature():
             'notices': {p.name: digest(p) for p in sorted((ROOT / 'config/asr/notices').glob('*.txt'))}}
 
 
+def license_outputs():
+    names = {'SOURCES.txt', 'sherpa-Apache-2.0.txt'}
+    names.update(p.name for p in (ROOT / 'config/asr/notices').glob('*.txt'))
+    for dependency, paths in DEPENDENCY_NOTICES.items():
+        names.update(dependency + '-' + path.replace('/', '-') + '.txt' for path in paths)
+    return {'assets/asr-licenses/' + name for name in names}
+
+
+def required_outputs():
+    return license_outputs() | {'asr-only.aar', 'test-assets/asr-test/0.wav'}
+
+
+def verify_outputs(root, outputs, required):
+    if not isinstance(outputs, dict):
+        raise ValueError('Expected a speech manifest output map')
+    missing = sorted(required - outputs.keys())
+    unexpected = sorted(outputs.keys() - required)
+    if missing or unexpected:
+        raise ValueError(f'Speech manifest paths differ: missing={missing}, unexpected={unexpected}')
+    # Gradle packages these directories wholesale, including files absent from the manifest.
+    for folder in ('assets', 'test-assets'):
+        for path in (root / folder).rglob('*'):
+            if path.is_symlink() or (path.is_file() and path.relative_to(root).as_posix() not in required):
+                raise ValueError('Unexpected prepared asset: ' + str(path))
+    for name in sorted(required):
+        path = root / name
+        if path.resolve() != root.resolve() / name or not matches(path, outputs[name]['sha256'], outputs[name]['size']):
+            raise ValueError('Missing or modified speech output: ' + name)
+
+
 def verify():
     manifest = json.loads((BUILD / 'manifest.json').read_text())
     if manifest['inputs'] != input_signature():
         raise ValueError('ASR input lock/recipe changed; run python3 scripts/build-asr-assets.py')
-    for name, value in manifest['outputs'].items():
-        if not matches(BUILD / safe_relative(name), value['sha256'], value['size']):
-            raise ValueError('Missing or modified ASR output: ' + name)
+    verify_outputs(BUILD, manifest['outputs'], required_outputs())
     print('ASR JNI/audio/attribution integrity verified (host-only)')
 
 
@@ -74,12 +110,7 @@ def attribution():
     output.mkdir(parents=True, exist_ok=True)
     deps = BUILD / 'native/arm64-v8a/_deps'
     files = {'sherpa-Apache-2.0.txt': BUILD / 'source/LICENSE'}
-    for dependency, names in {
-        'kaldi_native_fbank': ['LICENSE'], 'kaldi_decoder': ['LICENSE'], 'kaldifst': ['LICENSE'],
-        'openfst': ['COPYING', 'AUTHORS'], 'simple-sentencepiece': ['LICENSE'],
-        'kissfft': ['COPYING', 'LICENSES/BSD-3-Clause'], 'json': ['LICENSE.MIT'],
-        'eigen': ['COPYING.MPL2', 'COPYING.BSD', 'COPYING.MINPACK', 'COPYING.APACHE', 'COPYING.README'],
-    }.items():
+    for dependency, names in DEPENDENCY_NOTICES.items():
         for name in names:
             files[dependency + '-' + name.replace('/', '-') + '.txt'] = deps / (dependency + '-src') / name
     # The ORT distribution embeds its corresponding notices in META-INF.
