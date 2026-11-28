@@ -18,14 +18,23 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.MainActivity
 import com.helix.app.files.SharedStorageAccess
+import com.helix.core.model.AgentMode
+import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
+import com.helix.core.model.OperationEffect
+import com.helix.core.model.OperationRule
+import com.helix.core.model.SafetyProfile
+import com.helix.core.model.SessionPermissionMode
+import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
+import com.helix.core.policy.DataOrigin
+import com.helix.core.policy.SessionPermissionConfig
+import com.helix.core.policy.WorkspaceScope
+import com.helix.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -33,7 +42,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.time.Instant
 import java.util.UUID
 
 class SharedStorageDeviceTest {
@@ -53,13 +61,13 @@ class SharedStorageDeviceTest {
                 assertTrue(access.isGranted())
                 assertTrue(folder.mkdir())
                 folder.resolve("readme.txt").writeText("shared storage fixture")
-                verifyAgentCannotReadManualRoot(folderName)
                 compose.navigateTo("files")
                 compose.onNodeWithTag("files-shared-open").performClick()
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("files-entry-$folderName").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("files-entry-$folderName").performScrollTo().assertIsDisplayed()
+                verifyExternalReadDenial(folderName)
                 val manager = compose.container().fileManager
                 assertTrue(manager.sources().single { it.scopeId == SharedStorageAccess.SCOPE_ID }.supportsMutation)
                 assertThrows(Exception::class.java) { manager.list(SharedStorageAccess.SCOPE_ID, "../") }
@@ -254,22 +262,43 @@ class SharedStorageDeviceTest {
         }
     }
 
-    private fun verifyAgentCannotReadManualRoot(folder: String) {
-        val pipeline = compose.container().toolPipeline
-        val descriptor = pipeline.registry.resolve(ToolName("read"), ToolVersion(1))
-        val result =
-            pipeline.registry.executor(descriptor.name, descriptor.version).execute(
-                ExecutableToolCall(
-                    toolCallId = "manual-root-boundary",
-                    toolName = "read",
-                    toolVersion = "1",
+    private fun verifyExternalReadDenial(folder: String) {
+        val container = compose.container()
+        val storage = container.storage
+        val session = "manual-root-${UUID.randomUUID()}"
+        val turn = "$session-turn"
+        val now = System.currentTimeMillis()
+        storage.sessions.create(session, "Manual root boundary", null, null, now)
+        try {
+            val rules =
+                SessionPermissionConfig.copyPreset(SessionPermissionMode.FULL_ACCESS) +
+                    (OperationEffect.FILE_READ_EXTERNAL to OperationRule.DENY)
+            container.sessionPermissionEdit.saveSessionConfig(session, SessionPermissionConfig.custom(rules), now)
+            storage.turns.start(turn, session, now)
+            val request =
+                ToolDispatchRequest(
+                    toolCallId = "$turn-read",
+                    turnId = turn,
+                    sessionId = session,
+                    toolName = ToolName("read"),
+                    toolVersion = ToolVersion(1),
                     args = buildJsonObject { put("path", "scope:${SharedStorageAccess.SCOPE_ID}:$folder/readme.txt") },
+                    mode = AgentMode.ACT,
+                    profile = SafetyProfile.STANDARD,
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-                    deadline = Instant.now().plusSeconds(10),
-                    cancel = NoCancellation,
-                ),
-            )
-        assertTrue(result is ToolExecutorResult.Failed)
+                    dataOrigin = DataOrigin.WORKSPACE,
+                    scope = WorkspaceScope(requireNotNull(storage.workspaces.binding(session)).workspaceId),
+                    uiToken = "chat:$turn",
+                    onExecutionStarting = { error("Denied external read reached execution") },
+                )
+            val outcome = container.toolPipeline.dispatcher.dispatch(request)
+            assertTrue("Expected a session permission denial, got $outcome", outcome is ToolDispatchOutcome.Denied)
+            val denial = outcome as ToolDispatchOutcome.Denied
+            assertEquals(DispatchOutcomeCode.OPERATION_DENIED, denial.code)
+            assertTrue(denial.detail, OperationEffect.FILE_READ_EXTERNAL.name in denial.detail)
+        } finally {
+            storage.deleteSessionPermanently(session)
+        }
     }
 
     @Test fun deniedRootHasNoReadableSource() {

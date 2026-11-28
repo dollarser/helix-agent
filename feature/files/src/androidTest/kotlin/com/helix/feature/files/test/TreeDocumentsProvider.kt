@@ -46,6 +46,7 @@ class TreeDocumentsProvider : ContentProvider() {
         sortOrder: String?,
     ): Cursor? {
         val segments = documentSegments(uri)
+        if (segments.getOrNull(1) == "no-cursor") return null
         val cursor = MatrixCursor(COLUMNS)
         when {
             // `content://<auth>/document/<parentId>/children` — the child listing (the exact
@@ -84,8 +85,10 @@ class TreeDocumentsProvider : ContentProvider() {
     /** Refuse loss of tree identity, even though the fixture shares its provider UID. */
     private fun documentSegments(uri: Uri): List<String> {
         val segments = uri.pathSegments
-        require(segments.size >= 4 && segments[0] == "tree" && segments[1] == "root") {
-            "Expected a tree-scoped document URI"
+        require(segments.size >= 4 && segments[0] == "tree") { "Expected a tree-scoped document URI" }
+        val root = segments[1]
+        require(root == "root" || (root in setOf("no-cursor", "empty-result") && root == segments[3])) {
+            "Unexpected tree identity"
         }
         return segments.drop(2)
     }

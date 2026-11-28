@@ -387,18 +387,12 @@ internal class DefaultAppContainer(
             }
         }
 
-    private val sessionWorkspaces =
+    private val sessionWorkspaces: com.helix.app.chat.SessionWorkspaceService =
         com.helix.app.chat.SessionWorkspaceService(
             storage.workspaces,
             directScopeRoots,
         ) { path ->
-            com.helix.app.files
-                .SafManualFileBackend(
-                    context.contentResolver,
-                    featureFiles.grantStore,
-                    safTree,
-                    path.scopeId,
-                ).directoryIdentity(path.relativePath)
+            documentBackends.raw(path.scopeId).directoryIdentity(path.relativePath)
         }
 
     /** Dynamic OS grant and catalog lookup; scope resolution independently checks the selected resource. */
@@ -421,31 +415,15 @@ internal class DefaultAppContainer(
             ).recover()
     }
 
-    private fun documentBackend(scope: String): com.helix.core.workspace.WorkspaceFileBackend? {
-        val resource = storage.workspaces.find(scope)
-        if (!scope.startsWith("saf-") && resource?.backend != "SAF") return null
-        return com.helix.app.files.BoundDocumentBackend(scope, sessionWorkspaces::source) { sourceScope ->
-            com.helix.app.files.SafManualFileBackend(
-                appContext.contentResolver,
-                featureFiles.grantStore,
-                safTree,
-                sourceScope,
-            )
-        }
-    }
+    private val documentBackends: AppDocumentBackends =
+        AppDocumentBackends(context, { storage.workspaces.find(it)?.backend == "SAF" }, sessionWorkspaces::source)
 
     private fun workspaceWritable(scope: String): Boolean =
         runCatching {
             val resource = requireNotNull(storage.workspaces.find(scope))
             if (resource.backend == "SAF") {
                 val source = sessionWorkspaces.source(FileScopePath(scope, ""))
-                com.helix.app.files
-                    .SafManualFileBackend(
-                        appContext.contentResolver,
-                        featureFiles.grantStore,
-                        safTree,
-                        source.scopeId,
-                    ).supportsMutation(source.relativePath)
+                documentBackends.raw(source.scopeId).supportsMutation(source.relativePath)
             } else {
                 checkSharedWriteAccess(scope)
                 java.nio.file.Files
@@ -476,7 +454,7 @@ internal class DefaultAppContainer(
     private val workspaceStore: WorkspaceArtifactStore =
         WorkspaceArtifactStore(
             scopeRoots,
-            documentBackend = ::documentBackend,
+            documentBackend = documentBackends::select,
             metadataRoot = ::workspaceMetadata,
             checkWriteAccess = ::checkSharedWriteAccess,
             externalScope = { SharedStorageAccess.isScope(it) || storage.workspaces.find(it)?.ownership == "EXTERNAL" },
@@ -530,16 +508,14 @@ internal class DefaultAppContainer(
     private val fileServices =
         AppFileServices(
             context,
+            workspaceStore,
             scopeRoots,
             APP_SCOPE_ID,
             appContext::resolveLocalized,
             checkSharedWriteAccess = ::checkSharedWriteAccess,
             rootOperations = RootFileModule.create(context),
-            documentBackend = ::documentBackend,
-            metadataRoot = ::workspaceMetadata,
+            documents = documentBackends,
             workspaceWritable = ::workspaceWritable,
-            sourceReference = sessionWorkspaces::source,
-            externalScope = { SharedStorageAccess.isScope(it) || storage.workspaces.find(it)?.ownership == "EXTERNAL" },
             workspaceCleanup = { scope ->
                 val cleanup = {
                     com.helix.app.files.WorkspaceCleanupAdmission(executionOwnership).run {
@@ -588,14 +564,7 @@ internal class DefaultAppContainer(
                     storage.workspaces,
                     sessionWorkspaces,
                     directScopeRoots,
-                    { scope ->
-                        com.helix.app.files.SafManualFileBackend(
-                            context.contentResolver,
-                            featureFiles.grantStore,
-                            safTree,
-                            scope,
-                        )
-                    },
+                    documentBackends::raw,
                     fileServices::verifiedLocalDirectory,
                     com.helix.app.projects
                         .PublicHelixRoot(appContext, this)::primaryLocation,

@@ -183,3 +183,9 @@ DSH 挂载观察策略后在宿主记录读取版本，`edit` 只需路径和新
 ## Decision history — 2026-11-27：系统共享卷
 
 Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动文件管理器复制的本地路径可在对话中按卷定位；复制 SAF 引用时保留 Provider 身份。[路径契约](001-session-paths.md)
+
+## Decision history — 2026-11-29：SAF 查询结果与后端选择
+
+目录枚举成功并返回零行时，文件服务可显示空目录；查询子项或根文档元数据收到 null cursor 时，浏览和状态查询报告 provider I/O 失败。Android 的 `ContentResolver.query` 允许 provider 返回 null，也可能在 provider 崩溃时返回 null。Gemini CLI v0.34.0 的 `ls` 在 `readdir` 成功返回零项时报告空目录，在枚举失败时返回工具错误；VS Code 1.105.1 的磁盘文件服务也向调用方抛出枚举错误。[Android ContentResolver](https://developer.android.com/reference/android/content/ContentResolver#query(android.net.Uri,java.lang.String%5B%5D,java.lang.String,java.lang.String%5B%5D,java.lang.String)) · [Gemini CLI ls](https://github.com/google-gemini/gemini-cli/blob/v0.34.0/packages/core/src/tools/ls.ts#L198-L204) · [VS Code 文件服务](https://github.com/microsoft/vscode/blob/1.105.1/src/vs/platform/files/node/diskFileSystemProvider.ts#L110-L138)
+
+生产容器与独立文件服务使用同一后端选择逻辑。原始 SAF scope 逐次核验树授权与访问模式；已绑定的 SAF 工作区还须逐次解析登记的来源、核对文档身份并限定相对路径，再访问对应树。Android 的持久授权和 provider 提供的文档能力共同约束写操作。[Android SAF](https://developer.android.com/training/data-storage/shared/documents-files#persist-permissions)

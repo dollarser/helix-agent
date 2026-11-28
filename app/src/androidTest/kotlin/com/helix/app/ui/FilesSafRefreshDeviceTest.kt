@@ -15,8 +15,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.AppFileServices
+import com.helix.app.files.SharedStorageAccess
 import com.helix.app.files.SystemSafPickerControls
 import com.helix.core.workspace.ScopeRootResolver
+import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.files.ContentResolverSafPermissionRelease
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,17 +129,15 @@ class FilesSafRefreshDeviceTest {
 
                 override fun getCacheDir(): File = File(root, "cache").apply { check(isDirectory || mkdirs()) }
             }
+        val roots = ScopeRootResolver { root.toPath() }
+        val checkWrite: (String) -> Unit = { check(!SharedStorageAccess.isScope(it)) }
         return AppFileServices(
             context,
-            ScopeRootResolver { root.toPath() },
+            WorkspaceArtifactStore(roots, checkWriteAccess = checkWrite),
+            roots,
             "app",
             { _, _ -> "" },
-            checkSharedWriteAccess = {
-                check(
-                    !com.helix.app.files.SharedStorageAccess
-                        .isScope(it),
-                )
-            },
+            checkSharedWriteAccess = checkWrite,
         )
     }
 

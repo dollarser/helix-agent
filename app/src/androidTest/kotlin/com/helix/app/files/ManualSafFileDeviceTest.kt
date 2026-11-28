@@ -126,8 +126,12 @@ class ManualSafFileDeviceTest {
     @Test fun bidirectionalSyncUsesActualDocumentsProviderAndStopsOnRevocation() {
         withBackend { saf, _, id ->
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            require(context.packageName.endsWith(".asrvalidation"))
-            val root = File(context.noBackupFilesDir, "sync-local-${UUID.randomUUID()}").apply { mkdirs() }
+            val root =
+                java.nio.file.Files
+                    .createTempDirectory(
+                        context.noBackupFilesDir.toPath(),
+                        "sync-local-",
+                    ).toFile()
             try {
                 File(root, "left").mkdirs()
                 File(root, "left/local.txt").writeText("local synthetic")
@@ -168,7 +172,18 @@ class ManualSafFileDeviceTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val authority = "${instrumentation.context.packageName}.manualfiles"
-        val tree = DocumentsContract.buildTreeDocumentUri(authority, "root")
+        val providerRoot = DocumentsContract.buildTreeDocumentUri(authority, "root")
+        val subtree =
+            requireNotNull(
+                DocumentsContract.createDocument(
+                    context.contentResolver,
+                    DocumentsContract.buildDocumentUriUsingTree(providerRoot, "root"),
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    "manual-${UUID.randomUUID()}",
+                ),
+            )
+        val rootId = DocumentsContract.getDocumentId(subtree)
+        val tree = DocumentsContract.buildTreeDocumentUri(authority, rootId)
         val registry = File(context.cacheDir, "manual-grants-${UUID.randomUUID()}.json")
         val grants = SafGrantStore(registry.toPath())
         val id = grants.grant(tree.toString(), "Fixture").scopeId
@@ -176,7 +191,7 @@ class ManualSafFileDeviceTest {
             SafTreeScopeService(
                 grants,
                 SafTreeGrantCheck {
-                    SafTreeGrantFacts(live, authority, "root", true, writable)
+                    SafTreeGrantFacts(live, authority, rootId, true, writable)
                 },
             )
         val backend = SafManualFileBackend(context.contentResolver, grants, service, id)
@@ -187,6 +202,7 @@ class ManualSafFileDeviceTest {
             writable = true
             live = true
             backend.children("").forEach { ops.delete(id, it) }
+            check(DocumentsContract.deleteDocument(context.contentResolver, subtree))
             registry.delete()
         }
     }
