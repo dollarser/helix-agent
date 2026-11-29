@@ -121,25 +121,31 @@ internal class ShellBackgroundDisplay(
     /** Local viewing only. Copies the cached frame without observing or changing the input target. */
     fun preview(width: Int): ByteArray? =
         synchronized(lock) {
-            val source = frames.pixels?.takeUnless { closed } ?: return@synchronized null
-            var thumbnail: Bitmap? = null
-            var thumbnailWidth = 0
-            try {
-                encodeBackgroundPreview(width) { targetWidth, quality ->
-                    if (thumbnailWidth != targetWidth) {
-                        thumbnail?.takeUnless { it === source }?.recycle()
-                        thumbnail = Bitmap.createScaledBitmap(source, targetWidth, HEIGHT * targetWidth / WIDTH, true)
-                        thumbnailWidth = targetWidth
-                    }
-                    java.io.ByteArrayOutputStream().use { bytes ->
-                        check(requireNotNull(thumbnail).compress(Bitmap.CompressFormat.JPEG, quality, bytes))
-                        bytes.toByteArray()
-                    }
-                }
-            } finally {
-                thumbnail?.takeUnless { it === source }?.recycle()
-            }
+            if (closed) null else frames.preview(width, ::encodePreview)
         }
+
+    private fun encodePreview(
+        source: Bitmap,
+        width: Int,
+    ): ByteArray? {
+        var thumbnail: Bitmap? = null
+        var thumbnailWidth = 0
+        return try {
+            encodeBackgroundPreview(width) { targetWidth, quality ->
+                if (thumbnailWidth != targetWidth) {
+                    thumbnail?.takeUnless { it === source }?.recycle()
+                    thumbnail = Bitmap.createScaledBitmap(source, targetWidth, HEIGHT * targetWidth / WIDTH, true)
+                    thumbnailWidth = targetWidth
+                }
+                java.io.ByteArrayOutputStream().use { bytes ->
+                    check(requireNotNull(thumbnail).compress(Bitmap.CompressFormat.JPEG, quality, bytes))
+                    bytes.toByteArray()
+                }
+            }
+        } finally {
+            thumbnail?.takeUnless { it === source }?.recycle()
+        }
+    }
 
     override fun close() = dispose(release = true)
 

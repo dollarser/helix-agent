@@ -12,6 +12,21 @@ internal class BackgroundFrameCache(
         private set
 
     private var packedRows: ByteBuffer? = null
+    private var previewWidth = 0
+    private var previewBytes: ByteArray? = null
+
+    /** Bytes are immutable to the caller. Keep only the last successful encoding of this frame. */
+    fun preview(
+        requestedWidth: Int,
+        encode: (Bitmap, Int) -> ByteArray?,
+    ): ByteArray? {
+        val source = pixels ?: return null
+        val cached = if (requestedWidth == previewWidth) previewBytes else null
+        return cached ?: encode(source, requestedWidth)?.also { bytes ->
+            previewWidth = requestedWidth
+            previewBytes = bytes
+        }
+    }
 
     fun update(
         buffer: ByteBuffer,
@@ -38,11 +53,13 @@ internal class BackgroundFrameCache(
                 target
             }
         val bitmap = pixels ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        previewBytes = null
         bitmap.copyPixelsFromBuffer(packed)
         pixels = bitmap
     }
 
     fun clear() {
+        previewBytes = null
         pixels?.recycle()
         pixels = null
         packedRows = null

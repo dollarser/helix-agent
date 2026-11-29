@@ -87,6 +87,36 @@ class BackgroundFrameCacheDeviceTest {
         assertFrame(fresh, second)
     }
 
+    @Test fun previewEncodesOncePerFrameAndRequestedWidth() {
+        val widths = mutableListOf<Int>()
+        val encode = { image: Bitmap, width: Int ->
+            widths.add(width)
+            byteArrayOf(Color.green(image.getPixel(0, 0)).toByte())
+        }
+        assertNull(cache.preview(480, encode))
+        cache.update(rgbaFrame(first, 8), 8, 4)
+        val initial = cache.preview(480, encode)
+        repeat(10) { assertSame(initial, cache.preview(480, encode)) }
+        assertNotSame(initial, cache.preview(240, encode))
+        assertNotSame(initial, cache.preview(480, encode))
+        cache.update(rgbaFrame(second, 12), 12, 4)
+        assertArrayEquals(byteArrayOf(-1), cache.preview(480, encode))
+        cache.clear()
+        assertNull(cache.preview(480, encode))
+        cache.update(rgbaFrame(first, 8), 8, 4)
+        assertNotSame(initial, cache.preview(480, encode))
+        assertEquals(listOf(480, 240, 480, 480, 480), widths)
+    }
+
+    @Test fun unavailableEncodingDoesNotReturnStaleSizeOrPreventRetry() {
+        cache.update(rgbaFrame(first, 8), 8, 4)
+        val initial = cache.preview(240) { _, _ -> byteArrayOf(1) }
+        assertNull(cache.preview(480) { _, _ -> null })
+        assertSame(initial, cache.preview(240) { _, _ -> error("unexpected re-encode") })
+        val retry = cache.preview(480) { _, _ -> byteArrayOf(2) }
+        assertArrayEquals(byteArrayOf(2), retry)
+    }
+
     private fun rgbaFrame(
         colors: IntArray,
         rowStride: Int,
