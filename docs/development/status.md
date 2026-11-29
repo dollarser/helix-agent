@@ -34,6 +34,10 @@
 
 ## 最新验收及未通过项
 
+**11-29 静态预览编码复用**　最终候选在 API 36 Developer Debug 同机对照中，480 px 静态预览三个 8 秒窗口共读取 80→84 次，JPEG 编码由 80 次降至 3 次。读取中位耗时为 28.36→21.00 ms，P95 为 125.30→123.10 ms。动画窗口的 79 次读取对应 79 次编码，各窗采到 5 种画面。隐藏预览时两版均为零读取、零编码。无探针候选通过 8 项缓存、1 项实际后台显示和 17 项预览 UI 测试，日用 `Helix_API_36` 已覆盖安装并核对 APK 摘要。性能数据见 `build/preview-final-ab/summary.json`，设备和安装回执见 `build/static-preview-release/recheck/{verified-device,daily-install}.json`。
+
+**11-29 双渠道发版验收**　修正缓存函数的 Detekt `ReturnCount` 后，冻结候选通过 `scripts/check-all.sh --all`。首次设备验收中，两套夹具按旧描述查找 `tools_search`，在返回脚本化工具调用前中断。改为按请求中唯一的规范工具名匹配后，使用与失败轮逐字节相同的应用 APK 在 API 36 模拟器复验：Standard 和 Developer 的隔离签名 Release/R8 会话流程各 1/1 通过，覆盖工具结果回填、进程重启与取消；Debug Room 核心组各 36/36 通过，零跳过、零未完成。夹具回归 2/2 通过。完整门禁回执为 `build/static-preview-release/recheck/release-all.exit`，设备复验与首次失败记录索引见 `build/static-preview-release/recheck/fixture-repair/device-handoff.json`。本轮设备范围为模拟器。
+
 **11-29 后台预览清晰度**　API 36 Developer Debug 在 1080 × 2400、420 dpi 下，294 px 宽的聊天小窗由 240 px 升至 480 px 档。按后台原图等比缩小并对齐，固定信息文字区域的灰度均方根误差由 14.94 降至 10.02（0–255）。同一静态图在 API 36 上交替测量两档，各预热 10 次、计时 40 次，缩放加 JPEG 编码中位数由 1.28 ms 增至 3.87 ms。无探针候选的预览界面回归 17/17 通过。双方截图和回执在 `build/preview-clarity/`；本次未使用物理设备。
 
 **11-29 Mobile Use 后台帧缓存**　Helper 在显示生命周期内复用 RGBA 位图，带行填充时复用紧凑缓冲区。API 36 arm64 Developer Debug 在同一次启动中先测基线、再测候选，两版使用同一聊天页测试 APK，各完成 12 个窗口、60 次工具截图。动画下缓存位图分配速率从约 69.4 MiB/s 降至稳态 0，更新率保持约 10 帧/s。预览关闭和开启时 Helper CPU 分别从 12.2% 降至 5.6%、13.4% 降至 6.0%（单核为 100%）。截图延迟随窗口波动。双渠道 Debug 门禁通过。无探针像素与边界回归 6/6，生产后台显示场景 1/1，覆盖实际截图、跨轮复用及撤权释放。日用模拟器已覆盖安装并核对无探针候选摘要。同机数据和原始回执位于 `build/preview-cache-opt/device-ab-20261129-063554/`。
