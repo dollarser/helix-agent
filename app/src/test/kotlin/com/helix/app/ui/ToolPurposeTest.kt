@@ -1,6 +1,5 @@
 package com.helix.app.ui
 
-import com.helix.app.R
 import com.helix.feature.conversation.presentation.ToolPurpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,6 +17,20 @@ class ToolPurposeTest {
         assertEquals(ConversationR.string.tool_purpose_execute, ToolPurpose.actionRes("ui_future_action"))
         assertEquals(ConversationR.string.tool_purpose_execute, ToolPurpose.actionRes("custom_operation"))
         assertNull(ToolPurpose.target("""{"text":"private input","targetToken":"opaque-node-id"}"""))
+    }
+
+    @Test fun officeEditShowsTheOriginalOrNewCopyWithoutReplacementText() {
+        val tool = "documents_edit"
+        val original = """{"path":"scope:ws:source.docx","newText":"private"}"""
+        val same = """{"path":"scope:ws:source.docx","filename":"source.docx"}"""
+        for (arguments in listOf(original, same)) {
+            assertEquals(ConversationR.string.tool_purpose_edit_office_original, ToolPurpose.actionRes(tool, arguments))
+            assertEquals("source.docx", ToolPurpose.target(arguments, tool))
+        }
+        val copy = """{"path":"docs/source.docx","filename":"revised.docx","oldText":"private"}"""
+        assertEquals(ConversationR.string.tool_purpose_edit_office_copy, ToolPurpose.actionRes(tool, copy))
+        assertEquals("revised.docx", ToolPurpose.target(copy, tool))
+        assertNull(ToolPurpose.target("""{"newText":"private"}""", tool))
     }
 
     @Test fun summaryUsesTargetRatherThanFileBodyOrCommand() {

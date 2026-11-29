@@ -1697,8 +1697,12 @@
     <string name="knowledge_pdf_text_only">Text extraction may omit images, scanned text and complex layout. No text does not mean an empty document.</string>
     <string name="knowledge_pdf_coverage">Processed %1$d / %2$d pages; verify against the original page numbers.</string>
     <string name="knowledge_pdf_coverage_unknown">Page coverage is unverified. Extract again or view the original.</string>
+    <string name="citation_block">Word block %1$d</string>
+    <string name="citation_slide">Slide %1$d</string>
+    <string name="knowledge_office_blocks">Word blocks processed: %1$d / %2$d</string>
+    <string name="knowledge_office_slides">Slides processed: %1$d / %2$d</string>
     <string name="citation_page">Page %1$d</string>
-    <string name="citation_no_text">No text was extracted. View the original; this does not mean the page is empty.</string>
+    <string name="citation_no_text">No text was extracted at this location. View the original.</string>
     <string name="run_metrics_counts">This turn: %1$d model requests · %2$d tool-call records</string>
     <string name="run_metrics_hint">Client timings; throughput uses reported output tokens / total request time. — means unavailable or unreported.</string>
     <string name="run_metrics_request">Request %1$d</string>

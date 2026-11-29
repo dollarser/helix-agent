@@ -7,7 +7,9 @@ import org.junit.Test
 
 class DocumentToolDiscoveryTest {
     @Test fun discoveringAnyDocumentOperationLoadsTheCompleteAvailableReadingGroup() {
-        val all = listOf("inspect", "read", "view").map(DocumentTools::descriptor)
+        val all =
+            listOf("inspect", "read", "view", "html_to_pdf", "edit")
+                .map(DocumentTools::descriptor)
         for (matched in all) {
             assertEquals(
                 DocumentTools.names,

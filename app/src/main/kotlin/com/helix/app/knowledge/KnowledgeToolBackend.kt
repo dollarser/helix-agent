@@ -40,14 +40,14 @@ internal class KnowledgeToolBackend(
 
     override suspend fun readDocuments(keys: Set<Pair<String, String>>) = global.readDocuments(keys)
 
-    override suspend fun originalPdf(
+    override suspend fun original(
         call: ExecutableToolCall,
         id: String,
-        file: Int,
-        page: Int,
+        location: KnowledgeOriginalLocation,
+        revision: String,
         offset: Int,
         limit: Int,
-    ) = global.originalPdf(call, id, file, page, offset, limit)
+    ) = global.original(call, id, location, revision, offset, limit)
 
     override fun references(
         call: ExecutableToolCall,

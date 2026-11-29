@@ -99,6 +99,9 @@
     <string name="tool_details_hide">Hide details</string>
     <string name="tool_status_detail">Status: %1$s</string>
     <string name="tool_purpose_write">Write file</string>
+    <string name="tool_purpose_edit_office_original">Edit original Office file</string>
+    <string name="tool_purpose_edit_office_copy">Create edited Office copy</string>
+    <string name="tool_purpose_export_pdf">Create PDF</string>
     <string name="tool_purpose_edit">Edit file</string>
     <string name="tool_purpose_read">Read content</string>
     <string name="tool_purpose_inspect">Inspect information</string>

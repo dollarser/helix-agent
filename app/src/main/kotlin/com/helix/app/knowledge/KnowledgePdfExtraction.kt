@@ -50,14 +50,78 @@ internal class KnowledgePdfExtraction(
         }
     }
 
-    suspend fun extract(bytes: ByteArray): Result {
+    fun readOffice(
+        bytes: ByteArray,
+        format: String,
+        location: Int,
+        work: DocumentParseWork,
+        offset: Int,
+        limit: Int,
+    ): JsonObject {
+        require(format in knowledgeOfficeTypes.values && location > 0 && offset >= 0 && limit in 1..4096)
+        work.checkActive()
+        return withOriginalFile(bytes) { file ->
+            val raw = parser.importedOffice(file, format, location, work)
+            KnowledgeOfficePage(format, raw, location).read(offset, limit).also { work.checkActive() }
+        }
+    }
+
+    suspend fun extractOffice(
+        bytes: ByteArray,
+        format: String,
+        budget: Int,
+    ): Result {
+        require(format in knowledgeOfficeTypes.values && budget in 0..MAX_KNOWLEDGE_TEXT)
+        val collector = OfficeImportText(format, budget)
+        if (bytes.isEmpty()) return collector.result(null, "MALFORMED_DOCUMENT")
+        val coroutine = currentCoroutineContext()
+        val work = DocumentParseWork(Instant.now().plusSeconds(20)) { coroutine[Job]?.isActive == false }
+        var total: Int? = null
+        return try {
+            withOriginalFile(bytes) { file ->
+                val inspection = parser.importedOffice(file, format, 1, work, inspect = true)
+                val count = inspection.getValue(if (format == "docx") "blockCount" else "slideCount").jsonPrimitive.int
+                require(count >= 0)
+                total = count
+                while (collector.count < count && collector.hasCapacity) {
+                    coroutine.ensureActive()
+                    val start = collector.count + 1
+                    val page = KnowledgeOfficePage(format, parser.importedOffice(file, format, start, work), start)
+                    check(page.total == count)
+                    collector.append(page)
+                }
+                collector.result(count, null)
+            }
+        } catch (failure: DocumentException) {
+            coroutine.ensureActive()
+            collector.result(total, failure.code)
+        }
+    }
+
+    private inline fun <T> withOriginalFile(
+        bytes: ByteArray,
+        read: (java.io.File) -> T,
+    ): T {
+        val file = Files.createTempFile(context.cacheDir.toPath(), "knowledge-original-", null).toFile()
+        return try {
+            file.writeBytes(bytes)
+            read(file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    suspend fun extract(
+        bytes: ByteArray,
+        budget: Int = MAX_KNOWLEDGE_TEXT,
+    ): Result {
         if (Build.VERSION.SDK_INT < 35 &&
             (
                 Build.VERSION.SDK_INT < 31 || android.os.ext.SdkExtensions
                     .getExtensionVersion(Build.VERSION_CODES.S) < 13
             )
         ) {
-            return limited(bytes)
+            return limited(bytes, budget)
         }
         val job = currentCoroutineContext()[Job]
         val work = DocumentParseWork(Instant.now().plusSeconds(20)) { job?.isActive == false }
@@ -66,7 +130,7 @@ internal class KnowledgePdfExtraction(
             file.writeBytes(bytes)
             val inspection = parser.importedPdfPage(file, 1, true, work)
             val total = inspection.getValue("pageCount").jsonPrimitive.int
-            val collector = PdfImportText()
+            val collector = PdfImportText(budget)
             var page = 1
             var failure: String? = null
             while (page <= total && collector.hasCapacity && failure == null) {
@@ -88,7 +152,10 @@ internal class KnowledgePdfExtraction(
         }
     }
 
-    private fun limited(bytes: ByteArray): Result {
+    private fun limited(
+        bytes: ByteArray,
+        budget: Int,
+    ): Result {
         val extracted = DocumentTextExtractor.extract(TextAttachmentKind.PDF, bytes)
         val text =
             when (extracted) {
@@ -97,7 +164,7 @@ internal class KnowledgePdfExtraction(
                 ExtractedText.Unreadable -> ""
             }
         return Result(
-            text,
+            knowledgeTextPrefix(text, budget),
             buildJsonObject {
                 put("reason", "platform_text_unavailable")
                 put("processedPages", 0)

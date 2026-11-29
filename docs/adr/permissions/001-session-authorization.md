@@ -812,3 +812,45 @@ VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同�
 2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)
 
 另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。本地验收回执保存在 `build/floating-journey/` 下的 `accepted-fixed-api36/instrumentation.txt`、`asr-cold-api36/instrumentation.txt` 和 `daily-install.json`。
+
+### Decision history — 2026-11-29：缩小常驻手机控制条，保留失败后的会话入口
+
+运行状态与“查看会话”共用一个原生按钮，不再另设跨屏状态窗；接管仍可单击，移位不依赖拖动。只有控件实际占用的区域接收用户触摸，不以覆盖目标应用的大块透明触摸层换取视觉紧凑。用户点开会话后，启动请求不等于窗口已经打开；若未能打开，在原入口短暂提示并允许用户重试，不自动重启，也不把未确认归因为权限不足。[Android 后台 Activity 启动限制](https://developer.android.com/guide/components/activities/background-starts) · [Android 会话气泡](https://developer.android.com/develop/ui/views/notifications/bubbles)
+
+常驻控制条的布局只改变人手操作时的遮挡范围。纯语义观察排除 Helix 窗口；主屏像素截图与物理操作仍须先确认浮窗已移除，移除未确认不派发。后台屏继续使用其绑定的显示，不为避让切换后端或显示。以上均不改变授权或审批绑定。
+
+API 36 上曾实测到控件节点已消失、无障碍全屏截图首帧仍含旧按钮；不能把 View 移除或等待两帧当作旧缓冲区一定消失。控制窗现先提交透明帧，再移除窗口并确认物理操作可继续；未收到帧提交确认时沿原有超时拒绝操作，不派发坐标输入。此保证针对 Helix 自己的主屏操作和截图，不替其他应用或系统截图过滤窗口。[Android 帧提交回调](https://developer.android.com/reference/android/view/ViewTreeObserver#registerFrameCommitCallback(java.lang.Runnable))
+
+本次最终完整 Debug 门禁通过。API 36 独立模拟器窗口回归连续两轮各 16/16（含实际无障碍整屏首图、原接管按钮位置下层点击与读屏节点过滤），应用浮窗旅程 3/3（含启动失败提示、手动重试与恢复原会话）。日用 Helix_API_36 已保留数据安装同一 Developer Debug APK，核验摘要并启动主页面。证据：`build/compact-bar-20261129/windows-10-{1,2}.log`、`build/compact-chat-20261129/debug-stable.log`、`journey-stable/instrumentation.txt` 和 `daily.json`（后两项位于同一验收目录）。
+
+### Decision history — 2026-11-29：在浮窗核对当前审批，区分接管和关闭入口
+
+原生审批卡沿用 HXA-270 的就地人工审阅。宿主从当前审批快照取出操作、目标、网络来源和登记的预计影响，用户在收合状态下即可滚动核对。详情保留完整参数、策略确认原因和授权范围。拒绝和本次批准始终绑定正在显示的请求，换项需要新的手势。插件不从本地化文案推断操作后果。[HXA-270 的设计依据](../../completion-records/HXA-270.md) · [Copilot Studio 人工审阅](https://learn.microsoft.com/en-us/microsoft-copilot-studio/human-supervision-computer-use)
+
+“接管”向原任务提交停止请求，申请停止期间显示“正在停止”。任务结束后的“关闭入口”仅撤去返回控件，原会话仍可从历史打开。
+
+原生窗口模块在 API 29 通过 15 项窗口、手势与恢复测试，并另验真实强停后恢复；API 36 通过 16 项，包含无障碍截图。两端覆盖中英文、常规及两倍字号、长目标滚动和排队请求换项。设备回执位于 `build/mobile-overlay-review-5626/accepted-5626.log`、`accepted-5628.log` 和 `accepted-force-stop.log`。
+
+浮窗聊天仍使用原会话页面。输入法出现时按系统报告的可用高度调整窗口；短窗口可滚动到编辑区。API 36 在 1.5 倍字号下复现过固定高度使键盘遮住编辑器。修复后窄竖屏 4/4（含宿主审批摘要映射）、横屏 3/3，均使用 Gboard 拼音选中“你好”，并经过多行草稿收起重开及选择题流程。回执为 `build/chat-panel-5610/port12.log` 与 `land12.log`。[Android 窗口与输入法 Insets](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
+
+2026-11-30，完整 `scripts/check-all.sh --debug` 通过。日用 `Helix_API_36` 保留数据覆盖安装通过上述聊天旅程的普通 Developer Debug APK，已比对设备端摘要并启动主页面。完整门禁与安装记录位于 `build/floating-review-20261129/debug-accepted.log` 和 `daily.json`。
+
+### Decision history — 2026-11-30：审批首屏与读屏审阅
+
+长路径、包名或网络目标会占去收合卡片的多行空间。首屏应让用户识别当前操作、对象和已知影响，并能进一步核对完整对象。依据 HXA-270 的就地审阅设计，所有显示值取自同一条请求快照；用户决定仍绑定原请求。读屏顺序依据 Android 对有意义标签、关联内容和标题的指导，批准与拒绝保留各自可操作的节点。[Copilot Studio 人工审阅](https://learn.microsoft.com/en-us/microsoft-copilot-studio/human-supervision-computer-use) · [Android 无障碍设计原则](https://developer.android.com/guide/topics/ui/accessibility/principles)
+
+原生卡将长对象居中省略，读屏节点和可展开详情保留完整可读值。审批区向系统提供当前请求的窗格标题，API 34 起也为标题声明初始焦点偏好，由读屏服务决定实际落点。同一请求刷新时保留用户的阅读位置；切换请求后，先前按下的批准或拒绝按钮必须重新按下才能决定新请求。
+
+API 36 上，首屏布局、换项手势和宿主映射共 4/4 通过，覆盖长路径、长包名、网络来源、中英界面及 1 倍和 2 倍字号。TalkBack 16.0 队列测试通过：读到拒绝按钮后刷新可保留焦点，换项后点击旧按钮不会产生决定。右滑遍历仍待解决：手势送达后下一项未获焦，逐项有声播报尚未验证。最终设备回执位于 `build/approval-5628/`。
+
+完整 Debug 门禁和 Developer Debug 测试包构建通过。同一冻结候选在 API 29（竖屏、系统 Google Pinyin、1 倍字号）和 API 36（横屏、Gboard、1.5 倍字号）各通过 3/3。其中每台两例实点“你好”、恢复草稿、发送并回答选择题，分别覆盖普通悬浮窗和仅无障碍入口；API 36 还验证键盘展开时可回看助手回复并在原光标插入字符。第三例覆盖启动失败与撤回。设备回执在 `build/floating-input-20261130/final-{29,36}.log`。日用 `Helix_API_36` 已覆盖安装同一普通 Developer Debug APK，设备端 SHA-256 一致，主页面启动成功。冻结清单与安装回执保存在 `build/floating-validation-20261130/`。
+
+日用 API 36 上真实模型审批通过 4/4。测试账号登录后，夹具刷新内置模型目录，等待会话选模就绪再发送。四次请求均在原生审批窗展示对象和影响，决定前无文件写入或回环工具调用。批准写入后，文件内容及模型返回的摘要均匹配；批准网络请求后，服务收到恰好一次调用，模型返回服务生成的随机值。拒绝时文件不存在或服务调用数为零，模型随后报告了拒绝结果。最终回执和实装包摘要位于 `build/live-approval-5674/`。
+
+### Decision history — 2026-11-30：浮窗启动等待绑定目标会话
+
+Codex SDK 用 `resumeThread(savedThreadId)` 续接指定线程。Claude Code 用 `--desktop --resume <session-id>` 在桌面窗口打开指定会话。两者都以用户指定的身份确定恢复目标。[Codex SDK：恢复线程](https://github.com/openai/codex/blob/main/sdk/typescript/README.md#resuming-an-existing-thread) · [Claude Code CLI：桌面窗口与会话恢复](https://code.claude.com/docs/en/cli-reference)
+
+Helix 主界面与浮窗共享会话选择，历史内容异步发布。用户打开浮窗时，宿主记录目标会话和该次导航版本。等待期间如有新导航，旧启动结束并保留新选择；即使随后又切回原会话，也不能用新导航完成旧启动。Activity 恢复时再次核对导航版本与屏幕会话，两者匹配才展示并回报 `OPENED`。已展示后，用户仍可在抽屉里切换会话，旋转后继续查看当前选择。该版本检查是 Helix 对共享导航和 Android 窗口生命周期的本地处理。
+
+API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回归。其中一项在 Activity 创建与恢复之间切换会话，验证旧启动只回报一次失败、浮窗关闭且新选择保留。[浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)

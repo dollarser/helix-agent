@@ -1,11 +1,15 @@
 package com.helix.app.tool
 
 import com.helix.app.application.tools.BoundFileIdentity
+import com.helix.app.documents.HtmlPdfExport
+import com.helix.app.documents.OfficeTextExport
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.policy.OperationFootprint
 import com.helix.core.policy.RmCommandRule
 import com.helix.core.workspace.FileScopePath
+import com.helix.extensions.documents.HtmlPdfTool
+import com.helix.extensions.documents.OfficeTextTool
 import com.helix.tools.framework.CallEffectClassification
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDispatchRequest
@@ -204,6 +208,9 @@ class SessionToolEffectClassifier(
         descriptor: ToolDescriptor,
     ): CallEffectClassification {
         val name = descriptor.name.value
+        if (name == OfficeTextTool.NAME || name == HtmlPdfTool.NAME) {
+            return documentMutation(request, name)
+        }
         val source =
             if (name == "documents_inspect") {
                 (request.args["path"] as? JsonPrimitive)?.content
@@ -220,6 +227,36 @@ class SessionToolEffectClassifier(
         } else {
             fileFootprint(name, JsonObject(mapOf("path" to JsonPrimitive(source))), request.sessionId, readTool = true)
         }
+    }
+
+    private fun documentMutation(
+        request: ToolDispatchRequest,
+        name: String,
+    ): CallEffectClassification {
+        val workspace = sessionWorkspace(request.sessionId)
+        val reference = (request.args["path"] as? JsonPrimitive)?.content
+        val source = reference?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() }
+        val filename = (request.args["filename"] as? JsonPrimitive)?.content
+        val destination =
+            runCatching {
+                when {
+                    name == HtmlPdfTool.NAME -> HtmlPdfExport.destination(requireNotNull(filename))
+                    source == null -> null
+                    OfficeTextExport.editsOriginal(source, filename) -> source
+                    else -> OfficeTextExport.destination(requireNotNull(filename))
+                }
+            }.getOrNull()
+        val mutation =
+            if (destination != null && insideWorkspace(destination, workspace)) {
+                OperationEffect.FILE_MUTATION_WORKSPACE
+            } else {
+                OperationEffect.FILE_MUTATION_EXTERNAL
+            }
+        val effects = mutableSetOf(mutation)
+        if (name == OfficeTextTool.NAME || reference != null) {
+            effects += fileReadEffect(source != null && insideWorkspace(source, workspace))
+        }
+        return CallEffectClassification(OperationFootprint(effects))
     }
 
     private fun undetermined(effect: OperationEffect) =
@@ -273,8 +310,7 @@ class SessionToolEffectClassifier(
             if (reference == null || !reference.startsWith(SCOPE_PREFIX)) continue
             val path = runCatching { FileScopePath.fromModelReference(reference) }.getOrNull()
             val inWorkspace = path != null && insideWorkspace(path, workspaceId)
-            val read =
-                if (inWorkspace) OperationEffect.FILE_READ_WORKSPACE else OperationEffect.FILE_READ_EXTERNAL
+            val read = fileReadEffect(inWorkspace)
             val mutation =
                 if (inWorkspace) OperationEffect.FILE_MUTATION_WORKSPACE else OperationEffect.FILE_MUTATION_EXTERNAL
             when {
@@ -369,6 +405,9 @@ class SessionToolEffectClassifier(
         private val TARGET_KEYS: Set<String> = setOf("path", "destination")
     }
 }
+
+private fun fileReadEffect(inWorkspace: Boolean): OperationEffect =
+    if (inWorkspace) OperationEffect.FILE_READ_WORKSPACE else OperationEffect.FILE_READ_EXTERNAL
 
 private fun ToolDescriptor.isDeviceFileHandoff(): Boolean =
     origin == ToolOrigin.BuiltInOrigin && name.value in setOf(DeviceFileTools.SHARE, DeviceFileTools.OPEN)

@@ -124,6 +124,7 @@ internal class DocumentWorkspaceOperations(
         expectedHash: String?,
         turnId: String?,
         createOnly: Boolean,
+        beforeReplace: (() -> Unit)?,
     ): WriteOutcome {
         require(bytes.size <= MAX_BYTES) { "Document exceeds bounded write size" }
         backend.validateMutation(path.relativePath)
@@ -132,6 +133,7 @@ internal class DocumentWorkspaceOperations(
         if (expectedHash != null && (!exists || sha256(readAll(path)) != expectedHash)) {
             throw PreconditionHashMismatch(expectedHash, "missing-or-changed")
         }
+        beforeReplace?.invoke()
         // After create/open, any error can leave a partial effect. Convert it to I/O uncertainty;
         // the existing write/edit executor reports requiresReview and never claims a rollback.
         try {

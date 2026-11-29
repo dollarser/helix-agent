@@ -5,6 +5,26 @@
 #include <stdio.h>
 #include <sys/ioctl.h>
 #include <linux/fs.h>
+#include <sys/syscall.h>
+#include <errno.h>
+
+/* Bionic's renameat2 wrapper arrived at API 30; the kernel syscall also exists on API 29. */
+JNIEXPORT jint JNICALL
+Java_com_helix_core_storage_WorkspaceNativeIdentity_renameExclusive(JNIEnv *env, jobject self,
+                                                                    jbyteArray source, jbyteArray target) {
+    (void)self;
+    jbyte *src = (*env)->GetByteArrayElements(env, source, NULL);
+    if (src == NULL) return ENOMEM;
+    jbyte *dst = (*env)->GetByteArrayElements(env, target, NULL);
+    int error = ENOMEM;
+    if (dst != NULL) {
+        error = syscall(__NR_renameat2, AT_FDCWD, (const char *)src,
+                        AT_FDCWD, (const char *)dst, RENAME_NOREPLACE) == 0 ? 0 : errno;
+        (*env)->ReleaseByteArrayElements(env, target, dst, JNI_ABORT);
+    }
+    (*env)->ReleaseByteArrayElements(env, source, src, JNI_ABORT);
+    return error;
+}
 
 /* Read-only identity query. Never use mtime/ctime as a substitute for birth time. */
 JNIEXPORT jstring JNICALL

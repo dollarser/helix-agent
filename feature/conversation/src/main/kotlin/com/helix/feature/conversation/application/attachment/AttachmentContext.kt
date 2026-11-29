@@ -116,7 +116,9 @@ object AttachmentContext {
         append("SHA-256：${block.sha256}\n")
         append("附件路径（已绑定来源）：${block.source.toModelReference()}\n")
         append("正文未载入。")
-        if (block.kind == TextAttachmentKind.PDF || block.kind == TextAttachmentKind.DOCX) {
+        if (block.kind.isPresentation) {
+            append("按需用文档插件 documents_inspect 检查演示文稿，documents_read 读取选定幻灯片；未启用时请用户选择文档插件。")
+        } else if (block.kind == TextAttachmentKind.PDF || block.kind == TextAttachmentKind.DOCX) {
             append("按需用文档插件 documents_inspect/read 读取页或内容块，documents_view 查看图表/扫描页；未启用时请用户选择文档插件。")
         } else {
             append("按需用 read 读取；工具报告的截断范围之外仍未读取。")

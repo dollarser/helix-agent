@@ -6,6 +6,8 @@ import com.helix.core.model.Clock
 import com.helix.core.model.citation.Citation
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.ContentRef
+import com.helix.core.storage.content.FileContentStore
+import com.helix.core.storage.repository.DocumentSnapshotRepository
 import com.helix.feature.conversation.application.ConversationHistoryReader
 import com.helix.feature.conversation.application.ConversationHistoryRequest
 import com.helix.feature.conversation.presentation.ChatScreenProjection
@@ -46,6 +48,42 @@ class ConversationWorkspaceDetailsDeviceTest {
                     fixture.storage.turns
                         .listBySession("session")
                         .isEmpty(),
+                )
+            }
+        }
+
+    @Test fun presentationSourcesKeepTheirFormatSpecificMediaTypes() =
+        Fixture().use { fixture ->
+            runBlocking {
+                val signatures =
+                    mapOf(
+                        "ppt" to byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31),
+                        "pptx" to byteArrayOf(80, 75, 3, 4),
+                    )
+                val storage = fixture.storage
+                val snapshots =
+                    DocumentSnapshotRepository(
+                        storage.documentSnapshots,
+                        storage.contentStore as FileContentStore,
+                        storage::withTransaction,
+                    )
+                for ((extension, magic) in signatures) {
+                    snapshots.create(
+                        "session",
+                        "scope:app:deck.$extension",
+                        { magic.inputStream() },
+                        {},
+                    )
+                }
+                val sources =
+                    fixture.details().conversationDocumentSources("session").associate {
+                        it.fileName to
+                            it.mediaType
+                    }
+                assertEquals("application/vnd.ms-powerpoint", sources["deck.ppt"])
+                assertEquals(
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                    sources["deck.pptx"],
                 )
             }
         }

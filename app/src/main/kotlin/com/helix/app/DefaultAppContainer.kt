@@ -58,6 +58,7 @@ import com.helix.core.policy.LiveEgressRules
 import com.helix.core.policy.PolicyEngine
 import com.helix.core.policy.effectiveAvailability
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.publishNewWorkspaceFile
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
@@ -457,6 +458,7 @@ internal class DefaultAppContainer(
             documentBackend = documentBackends::select,
             metadataRoot = ::workspaceMetadata,
             checkWriteAccess = ::checkSharedWriteAccess,
+            atomicCreate = ::publishNewWorkspaceFile,
             externalScope = { SharedStorageAccess.isScope(it) || storage.workspaces.find(it)?.ownership == "EXTERNAL" },
         ).also { it.ensureLayout(APP_SCOPE_ID) }
 
@@ -710,13 +712,35 @@ internal class DefaultAppContainer(
             toolVision.artifactSink,
         )
         toolVision.registerTools(toolRegistry)
+        val documentParser =
+            com.helix.app.documents
+                .AndroidDocumentParser(context, documentSnapshots::file)
+        val officeEdits =
+            com.helix.app.documents.OfficeTextExport(
+                workspaceStore,
+                context.cacheDir,
+                ownsTurn = { session, turn -> storage.turns.resolve(turn).sessionId == session },
+                register = toolVision.artifactSink::registerAndGetId,
+                edit = documentParser::editOffice,
+                resolveSource = sessionWorkspaces::source,
+            )
         pluginRegistry.register(
             com.helix.extensions.documents.DocumentsPlugin(
                 context,
                 documentSnapshots,
-                com.helix.app.documents
-                    .AndroidDocumentParser(context, documentSnapshots::file),
+                documentParser,
                 toolVision.imagePublisher,
+                com.helix.app.documents.HtmlPdfExport(
+                    workspaceStore,
+                    context.cacheDir,
+                    ownsTurn = { session, turn -> storage.turns.resolve(turn).sessionId == session },
+                    register = toolVision.artifactSink::registerAndGetId,
+                    render = { html, output ->
+                        com.helix.app.documents
+                            .renderHtmlPdf(context, html, output)
+                    },
+                ),
+                officeEdits,
             ),
         )
         pluginRegistry.register(

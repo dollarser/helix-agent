@@ -560,7 +560,8 @@ class ChatService(
     private val screenNavigationGate = Any()
 
     // Protected by screenNavigationGate. Same-session screen reads do not change the navigation owner.
-    private var navigationRevision = 0L
+    private val _navigationRevision = MutableStateFlow(0L)
+    val navigationRevision = _navigationRevision.asStateFlow()
     private val screenReadRevision =
         java.util.concurrent.atomic
             .AtomicLong()
@@ -570,11 +571,14 @@ class ChatService(
     private var openSessionId: String?
         get() = openSession.get()
         set(value) {
-            synchronized(screenNavigationGate) {
-                navigationRevision++
-                screenReadRevision.incrementAndGet()
-                openSession.set(value)
-            }
+            selectNavigationTarget(value)
+        }
+
+    private fun selectNavigationTarget(id: String?): Long =
+        synchronized(screenNavigationGate) {
+            screenReadRevision.incrementAndGet()
+            openSession.set(id)
+            (_navigationRevision.value + 1).also { _navigationRevision.value = it }
         }
 
     @Volatile
@@ -1008,6 +1012,18 @@ class ChatService(
 
     /** Opens a session: loads its persisted messages and selected model identity. */
     fun openSession(id: String) {
+        selectSession(id)
+    }
+
+    /** Capture the navigation that a newly opening window must actually present. */
+    fun selectSessionForPresentation(id: String): Long? {
+        synchronized(screenNavigationGate) {
+            if (openSessionId == id) return navigationRevision.value
+        }
+        return if (sessions.value.any { it.id == id }) selectSession(id) else null
+    }
+
+    private fun selectSession(id: String): Long? {
         val openingSearchQuery =
             sessionSearch.value
                 .takeIf { state ->
@@ -1017,10 +1033,10 @@ class ChatService(
                     }
                 }?.query
         dismissGoalReminder()
-        if (preparingDraft) return
+        if (preparingDraft) return null
         cancelPendingSend()
         drafts.clear()
-        openSessionId = id
+        val revision = selectNavigationTarget(id)
         conversationLaunchStore.selectSession(id)
         clearStagedAttachments()
         clearSessionSearch()
@@ -1042,6 +1058,7 @@ class ChatService(
             refreshScreen()
             if (openingSearchQuery != null && openSessionId == id) findHistoryMessage(openingSearchQuery, null, null)
         }
+        return revision
     }
 
     /**
@@ -3818,12 +3835,12 @@ class ChatService(
             synchronized(screenNavigationGate) {
                 val id = openSessionId ?: return null
                 if (sessionDraft?.session?.id == id) return null
-                id to navigationRevision
+                id to navigationRevision.value
             }
         // A failed read propagates. Only a successful missing-row read can close this identity.
         val exists = catalog.selection(captured.first) != null
         return synchronized(screenNavigationGate) {
-            if (openSessionId != captured.first || navigationRevision != captured.second ||
+            if (openSessionId != captured.first || navigationRevision.value != captured.second ||
                 sessionDraft?.session?.id == captured.first
             ) {
                 return@synchronized null

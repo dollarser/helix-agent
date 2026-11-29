@@ -44,8 +44,15 @@ class DocumentsPluginContentTest {
         assertTrue(required.contains("do not prove pixels"))
         assertTrue(skill.body.contains("Pass its documentRef to documents_read and documents_view"))
         assertTrue(skill.body.contains("returned sourceSha256 as version evidence"))
-        listOf("sourceSha256", "nextCursor", "no reliable page numbers", "REF_EXPIRED", "imagePrepared=false")
-            .forEach { assertTrue("Missing document workflow boundary: $it", skill.body.contains(it)) }
+        listOf(
+            "sourceSha256",
+            "startSlide",
+            "PPT/PPTX",
+            "nextCursor",
+            "no reliable page numbers",
+            "REF_EXPIRED",
+            "imagePrepared=false",
+        ).forEach { assertTrue("Missing document workflow boundary: $it", skill.body.contains(it)) }
     }
 
     @Test fun selectionAndDisableGuardTheShippedToolsAndSkillTogether() {

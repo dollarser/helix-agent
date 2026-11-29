@@ -40,6 +40,35 @@ class FileToolArgumentsTest {
         }
     }
 
+    @Test fun officeEditFreezesOnlySourcePathBeforeApproval() {
+        val descriptor =
+            com.helix.extensions.documents.OfficeTextTool
+                .descriptor()
+        assertEquals(true, FileToolArguments.handles(descriptor))
+        val args = """{"path":"report.docx","filename":"edited.docx","sourceSha256":"pinned","oldText":"../literal"}"""
+        val tool = descriptor.name.value
+        val bound = FileToolArguments.bindRequest(args, FileScopePath("first", "project"), tool)
+        val body = Json.parseToJsonElement(bound).jsonObject
+        assertEquals("scope:first:project/report.docx", body.getValue("path").jsonPrimitive.content)
+        assertEquals("edited.docx", body.getValue("filename").jsonPrimitive.content)
+        assertEquals("pinned", body.getValue("sourceSha256").jsonPrimitive.content)
+        assertEquals("../literal", body.getValue("oldText").jsonPrimitive.content)
+        assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("changed", "later"), tool))
+    }
+
+    @Test fun inPlaceOfficeEditNeverRebindsToALaterDirectory() {
+        val descriptor =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("edit")
+        assertEquals(true, FileToolArguments.handles(descriptor))
+        val args = """{"path":"deck.pptx","sourceSha256":"pinned","newText":"scope:other:not-a-path"}"""
+        val tool = descriptor.name.value
+        val bound = FileToolArguments.bindRequest(args, FileScopePath("first", "project"), tool)
+        val expected = Json.parseToJsonElement(args.replace("deck.pptx", "scope:first:project/deck.pptx"))
+        assertEquals(expected, Json.parseToJsonElement(bound))
+        assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("other", "later"), tool))
+    }
+
     @Test fun skillImportSourceIsFrozenBeforeApprovalWithoutChangingExpectedHash() {
         for (tool in listOf("skills_preview", "skills_install")) {
             val input = """{"path":".agents/skills/demo","expectedHash":"pinned"}"""

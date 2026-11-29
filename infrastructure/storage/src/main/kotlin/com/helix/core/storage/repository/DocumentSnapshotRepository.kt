@@ -27,7 +27,7 @@ class DocumentSnapshotRepository(
     ): DocumentSnapshotEntity {
         require(session.isNotBlank() && path.startsWith("scope:"))
         val format = path.substringAfterLast('.', "").lowercase()
-        if (format !in setOf("pdf", "docx")) throw Unavailable("UNSUPPORTED_FORMAT")
+        if (format !in setOf("pdf", "docx", "ppt", "pptx")) throw Unavailable("UNSUPPORTED_FORMAT")
         checkActive()
         return content.stageBinary().use { staged ->
             // Open, read, copy, close and verification can all block on a SAF provider. None may
@@ -54,16 +54,16 @@ class DocumentSnapshotRepository(
         file: File,
         format: String,
     ) {
-        val magic = ByteArray(5)
-        val count = file.inputStream().use { it.read(magic) }
-        val valid =
-            if (format == "pdf") {
-                count == 5 && magic.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))
-            } else {
-                count >= 4 && magic[0] == 80.toByte() && magic[1] == 75.toByte() && magic[2] == 3.toByte() &&
-                    magic[3] == 4.toByte()
+        val expected =
+            when (format) {
+                "pdf" -> "%PDF-".toByteArray(Charsets.US_ASCII)
+                "docx", "pptx" -> byteArrayOf(80, 75, 3, 4)
+                "ppt" -> byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31)
+                else -> throw Unavailable("UNSUPPORTED_FORMAT")
             }
-        if (!valid) throw Unavailable("UNSUPPORTED_FORMAT")
+        val prefix = ByteArray(expected.size)
+        val count = file.inputStream().use { it.read(prefix) }
+        if (count != expected.size || !prefix.contentEquals(expected)) throw Unavailable("UNSUPPORTED_FORMAT")
     }
 
     fun resolve(

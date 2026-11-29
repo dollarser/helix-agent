@@ -5,6 +5,7 @@ import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.VisualArtifact
+import com.helix.core.model.isReviewModeAdmitted
 import com.helix.core.workspace.FileScopePath
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.Idempotency
@@ -15,6 +16,8 @@ import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolImagePublication
 import com.helix.tools.framework.ToolOrigin
+import com.helix.tools.framework.ToolSchemaValidation
+import com.helix.tools.framework.ToolSchemaValidator
 import com.helix.tools.framework.VisualPreparationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -44,6 +47,37 @@ import org.junit.Test
 import java.time.Instant
 
 class DocumentToolsTest {
+    @Test fun officeEditAcceptsBothDestinationsAndCannotRunInPlanMode() {
+        val descriptor = DocumentTools.descriptor("edit")
+        assertEquals("documents_edit", descriptor.name.value)
+        assertTrue(DocumentTools.owns(descriptor))
+        assertFalse(descriptor.operationClass.isReviewModeAdmitted)
+        assertEquals(Idempotency.NON_IDEMPOTENT, descriptor.idempotency)
+        val edit =
+            buildJsonObject {
+                put("path", "scope:app:original.docx")
+                put("sourceSha256", hash)
+                put("location", 1)
+                put("oldText", "draft")
+                put("newText", "final")
+            }
+        val editCopy = JsonObject(edit + ("filename" to JsonPrimitive("copy.docx")))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, edit))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, editCopy))
+        val directory = JsonObject(edit + ("filename" to JsonPrimitive("sibling/original.docx")))
+        assertNotEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, directory))
+        val result =
+            buildJsonObject {
+                put("path", "scope:app:original.docx")
+                put("mediaType", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                put("sha256", hash)
+                put("size", 123)
+            }
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, result))
+        val artifact = JsonObject(result + ("artifactRef" to JsonPrimitive("new-id")))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, artifact))
+    }
+
     @Test fun pagedNativeTextMatchesThePublicInputAndOutputSchemas() {
         val descriptor = DocumentTools.descriptor("read")
         val input =
@@ -73,6 +107,63 @@ class DocumentToolsTest {
             com.helix.tools.framework.ToolSchemaValidator
                 .validate(descriptor.outputSchema, output),
         )
+    }
+
+    @Test fun slideReadUsesTheSameSnapshotAndCannotRequestPdfArgumentsOrView() {
+        for (format in listOf("ppt", "pptx")) {
+            val deck = snapshot.copy(sourcePath = "scope:ws:deck.$format", format = format)
+            val deckSnapshots =
+                object : DocumentSnapshots by snapshots {
+                    override fun resolve(
+                        call: ExecutableToolCall,
+                        reference: String,
+                    ) = deck
+                }
+            val bindings =
+                DocumentTools
+                    .bindings(
+                        deckSnapshots,
+                        DocumentParser { bound, actual, op ->
+                            assertEquals(deck, actual)
+                            assertEquals("read", op)
+                            assertEquals(
+                                2,
+                                bound.args
+                                    .getValue("startSlide")
+                                    .jsonPrimitive.int,
+                            )
+                            DocumentResult(
+                                Json
+                                    .parseToJsonElement(
+                                        """{"slideCount":2,"slides":[{"slide":2,"text":"second"}]}""",
+                                    ).jsonObject,
+                            )
+                        },
+                        noImage,
+                    ).associateBy { it.descriptor.name.value }
+            val read = bindings.getValue("documents_read")
+            val request = call("read", """{"documentRef":"ref","startSlide":2}""")
+            val result = read.executor.execute(request) as ToolExecutorResult.Completed
+            assertEquals(
+                hash,
+                result.output.jsonObject
+                    .getValue("sourceSha256")
+                    .jsonPrimitive.content,
+            )
+            for ((schema, data) in listOf(
+                read.descriptor.inputSchema to request.args,
+                read.descriptor.outputSchema to result.output,
+            )) {
+                assertEquals(
+                    com.helix.tools.framework.ToolSchemaValidation.Valid,
+                    com.helix.tools.framework.ToolSchemaValidator
+                        .validate(schema, data),
+                )
+            }
+            assertTrue(read.executor.execute(call("read")) is ToolExecutorResult.Failed)
+            assertTrue(bindings.getValue("documents_view").executor.execute(call("view")) is ToolExecutorResult.Failed)
+            assertTrue("powerpoint" in read.descriptor.discovery.keywords)
+        }
     }
 
     private val hash = "a".repeat(64)

@@ -215,6 +215,78 @@ class SessionToolEffectClassifierTest {
         assertTrue(expired.effects.isEmpty())
     }
 
+    @Test fun htmlPdfCreationRequiresBothTheExactDestinationMutationAndAnySourceRead() {
+        val classifier = SessionToolEffectClassifier { "scope:app:output" }
+        val tool =
+            com.helix.extensions.documents.HtmlPdfTool
+                .descriptor()
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, tool.operationClass)
+        assertEquals(
+            setOf(OperationEffect.FILE_MUTATION_WORKSPACE),
+            classifier
+                .classify(
+                    request("""{"filename":"报告.pdf","html":"scope:other:not-a-path"}"""),
+                    tool,
+                ).footprint.effects,
+        )
+        assertEquals(
+            setOf(OperationEffect.FILE_MUTATION_WORKSPACE, OperationEffect.FILE_READ_EXTERNAL),
+            classifier
+                .classify(
+                    request("""{"filename":"report.pdf","path":"scope:other:secret.html"}"""),
+                    tool,
+                ).footprint.effects,
+        )
+        val external = SessionToolEffectClassifier { "scope:other:." }
+        assertEquals(
+            setOf(OperationEffect.FILE_MUTATION_EXTERNAL, OperationEffect.FILE_READ_WORKSPACE),
+            external
+                .classify(
+                    request("""{"filename":"report.pdf","path":"scope:other:report.html"}"""),
+                    tool,
+                ).footprint.effects,
+        )
+    }
+
+    @Test fun editingOfficeTextNeverBorrowsTheDestinationReadScope() {
+        val classifier = SessionToolEffectClassifier { "scope:app:output" }
+        val tool =
+            com.helix.extensions.documents.OfficeTextTool
+                .descriptor()
+        val args = request("""{"filename":"copy.docx","path":"scope:other:paper.docx"}""")
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, tool.operationClass)
+        assertEquals(
+            setOf(OperationEffect.FILE_MUTATION_WORKSPACE, OperationEffect.FILE_READ_EXTERNAL),
+            classifier.classify(args, tool).footprint.effects,
+        )
+    }
+
+    @Test fun inPlaceOfficeEditReadsAndMutatesTheSameSourceAndFailsClosed() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        val tool =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("edit")
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_MUTATION_WORKSPACE),
+            classifier.classify(request("""{"path":"scope:ws:project/paper.docx"}"""), tool).footprint.effects,
+        )
+        val path = "scope:ws:project/paper.docx"
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_MUTATION_WORKSPACE),
+            classifier.classify(request("""{"path":"$path","filename":"paper.docx"}"""), tool).footprint.effects,
+        )
+        assertEquals(
+            setOf(OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_MUTATION_EXTERNAL),
+            classifier.classify(request("""{"path":"$path","filename":"copy.docx"}"""), tool).footprint.effects,
+        )
+        for (path in listOf("scope:ws:sibling/paper.docx", "scope:app:output/copy.docx", "unbound.pptx")) {
+            assertEquals(
+                setOf(OperationEffect.FILE_READ_EXTERNAL, OperationEffect.FILE_MUTATION_EXTERNAL),
+                classifier.classify(request("""{"path":"$path"}"""), tool).footprint.effects,
+            )
+        }
+    }
+
     @Test fun pdfReadingUsesTheFrozenSourceAndNeverClaimsWorkspacePrivilegeForExternalFiles() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         val tool =

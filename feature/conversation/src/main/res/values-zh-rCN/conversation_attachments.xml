@@ -2,6 +2,8 @@
 <resources>
     <string name="category_video">视频</string>
     <string name="kind_docx">DOCX 文档</string>
+    <string name="kind_ppt">PPT 演示文稿</string>
+    <string name="kind_pptx">PPTX 演示文稿</string>
     <string name="admission_snapshot_missing">附件「%1$s」已不存在或无法读取，已阻止发送；请重新选择该文件</string>
     <string name="kind_html">HTML 网页</string>
     <string name="category_other">其他类型</string>

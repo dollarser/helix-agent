@@ -51,8 +51,8 @@ class KnowledgeOriginalPdfToolsTest {
     @Test fun nativeIoInterruptionSettlesAsCancelledAndNeverPublishesAPage() {
         val f = KnowledgeReferenceFixture(temporary.root, "Preview", "SOURCE", "INCOMPLETE")
         var cancelled = false
-        f.afterPdfRead = { cancelled = true }
-        f.pdfFailure =
+        f.afterOriginalRead = { cancelled = true }
+        f.originalFailure =
             com.helix.extensions.documents
                 .DocumentException("PARSER_CONNECTION_FAILED")
         val result =
@@ -69,12 +69,12 @@ class KnowledgeOriginalPdfToolsTest {
                     },
             )
         assertTrue(result is ToolExecutorResult.Cancelled)
-        assertEquals(listOf("selected"), f.pdfReads)
+        assertEquals(listOf("selected"), f.originalReads)
     }
 
     @Test fun selectedOriginalTailIsReadableWithoutEnablingOrExpandingGlobalAccess() {
         val f = KnowledgeReferenceFixture(temporary.root, "Preview only", "SOURCE", "INCOMPLETE")
-        f.pdfPages[57] = "x".repeat(25_000) + "独特末尾答案"
+        f.originalLocations[KnowledgeOriginalLocation(0, "page", 57)] = "x".repeat(25_000) + "独特末尾答案"
 
         fun request(
             id: String,
@@ -107,9 +107,9 @@ class KnowledgeOriginalPdfToolsTest {
             f.enabled = global
             assertTrue(f.execute("knowledge_read", request("private", 0)) is ToolExecutorResult.Failed)
         }
-        assertEquals(listOf("selected"), f.pdfReads)
+        assertEquals(listOf("selected"), f.originalReads)
         f.documents["selected"] = "Changed preview"
         assertTrue(f.execute("knowledge_read", request("selected", 0)) is ToolExecutorResult.Failed)
-        assertEquals(listOf("selected"), f.pdfReads)
+        assertEquals(listOf("selected"), f.originalReads)
     }
 }

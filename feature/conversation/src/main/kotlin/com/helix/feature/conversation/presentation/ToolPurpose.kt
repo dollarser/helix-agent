@@ -17,19 +17,23 @@ object ToolPurpose {
         modelIntent: String? = null,
         originalJob: ToolTitleSource? = null,
     ): String {
-        val label = stringResource(actionRes(name))
+        val label = stringResource(actionRes(name, arguments))
         if (name in CommandTitle.launchers) return CommandTitle.title(arguments, modelIntent) ?: label
         val target =
             if (name in CommandTitle.controls) {
                 originalJob?.let { text(it.name, it.arguments, it.description) }
             } else {
-                target(arguments)
+                target(arguments, name)
             }
         return target?.let { "$label · $it" } ?: label
     }
 
-    fun actionRes(name: String): Int =
+    fun actionRes(
+        name: String,
+        arguments: String = "{}",
+    ): Int =
         CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: when {
+            name == "documents_edit" -> officeEditActionRes(arguments)
             name == "code_linux_job_start" -> R.string.tool_job_start
             name in CommandTitle.launchers -> R.string.tool_run_command
             isRead(name) -> R.string.tool_purpose_read
@@ -77,6 +81,7 @@ object ToolPurpose {
         mapOf(
             "view_image" to R.string.tool_view_image,
             "write" to R.string.tool_purpose_write,
+            "documents_html_to_pdf" to R.string.tool_purpose_export_pdf,
             "edit" to R.string.tool_purpose_edit,
             "documents_view" to R.string.tool_purpose_read,
             "files_mkdir" to R.string.tool_mkdir,
@@ -169,43 +174,62 @@ object ToolPurpose {
 
     private fun isInspect(name: String): Boolean = name in inspectActions
 
-    fun target(arguments: String): String? {
-        val fields =
-            try {
-                Json.parseToJsonElement(arguments) as? JsonObject
-            } catch (_: IllegalArgumentException) {
-                null
-            } ?: return null
-        return listOf(
-            "destination",
-            "path",
-            "source",
-            "packageName",
-            "url",
-            "query",
-            "tabId",
-            "name",
-        ).firstNotNullOfOrNull { key ->
+    fun target(
+        arguments: String,
+        tool: String? = null,
+    ): String? {
+        val fields = parseArguments(arguments) ?: return null
+        val keys =
+            when (tool) {
+                "documents_html_to_pdf" -> listOf("filename")
+                "documents_edit" -> listOfNotNull(officeEditTargetField(fields))
+                else -> listOf("destination", "path", "source", "packageName", "url", "query", "tabId", "name")
+            }
+        return keys.firstNotNullOfOrNull { key ->
             (fields[key] as? JsonPrimitive)
                 ?.takeIf { it.isString }
                 ?.content
                 ?.takeIf { it.isNotBlank() }
-                ?.let { displayTarget(it, key in setOf("destination", "path", "source")) }
+                ?.let { displayTarget(it, key in setOf("destination", "path", "source", "filename")) }
         }
     }
+
+    private fun parseArguments(arguments: String): JsonObject? =
+        try {
+            Json.parseToJsonElement(arguments) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+    private fun officeEditActionRes(arguments: String): Int =
+        when (officeEditTargetField(parseArguments(arguments))) {
+            "filename" -> R.string.tool_purpose_edit_office_copy
+            "path" -> R.string.tool_purpose_edit_office_original
+            else -> R.string.tool_purpose_edit
+        }
+
+    fun officeEditTargetField(fields: JsonObject?): String? {
+        val path = fields?.get("path") as? JsonPrimitive
+        val filename = fields?.get("filename")
+        return when {
+            path == null || !path.isString || path.content.isBlank() -> null
+            filename == null -> "path"
+            filename !is JsonPrimitive || !filename.isString || filename.content.isBlank() -> null
+            filename.content == fileName(path.content) -> "path"
+            else -> "filename"
+        }
+    }
+
+    private fun fileName(raw: String): String =
+        runCatching { FileScopePath.fromModelReference(raw).name }.getOrNull()
+            ?: raw.trimEnd('/').substringAfterLast('/').ifEmpty { raw }
 
     /** File titles show only the name; directories and exact references remain in details. */
     private fun displayTarget(
         raw: String,
         filePath: Boolean,
     ): String {
-        val label =
-            if (filePath) {
-                runCatching { FileScopePath.fromModelReference(raw).name }.getOrNull()
-                    ?: raw.trimEnd('/').substringAfterLast('/').ifEmpty { raw }
-            } else {
-                raw
-            }
+        val label = if (filePath) fileName(raw) else raw
         val text = label.replace('\n', ' ').replace('\r', ' ')
         return if (text.length <= TARGET_LIMIT) text else text.take(40) + "…" + text.takeLast(TARGET_LIMIT - 41)
     }

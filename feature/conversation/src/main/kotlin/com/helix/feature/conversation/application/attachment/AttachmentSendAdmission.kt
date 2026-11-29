@@ -233,6 +233,8 @@ object AttachmentSendAdmission {
             TextAttachmentKind.JSON -> R.string.kind_json
             TextAttachmentKind.PDF -> R.string.kind_pdf
             TextAttachmentKind.DOCX -> R.string.kind_docx
+            TextAttachmentKind.PPT -> R.string.kind_ppt
+            TextAttachmentKind.PPTX -> R.string.kind_pptx
             TextAttachmentKind.HTML -> R.string.kind_html
         }
 

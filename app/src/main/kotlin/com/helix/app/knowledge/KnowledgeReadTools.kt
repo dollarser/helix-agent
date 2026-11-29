@@ -33,6 +33,7 @@ internal object KnowledgeReadTools {
             "KNOWLEDGE_REVISION_REQUIRED" to "Pass contentHash from the preceding knowledge_read page.",
             "KNOWLEDGE_CURSOR_REQUIRES_SELECTION" to "A cursor is only valid for the same selected-reference search.",
             "KNOWLEDGE_CURSOR_CHANGED" to "Restart the same selected search without cursor; do not edit a cursor.",
+            "KNOWLEDGE_ORIGINAL_NOT_IN_BACKUP" to "The backup did not include this original.",
             "KNOWLEDGE_ORIGINAL_UNVERIFIED" to "Re-extract or reimport the original to verify its identity.",
         )
 
@@ -54,12 +55,12 @@ internal object KnowledgeReadTools {
         suspend fun readDocuments(keys: Set<Pair<String, String>>): Map<Pair<String, String>, JsonObject?> =
             keys.associateWith { (kind, id) -> read(kind, id) }
 
-        /** Text-only libraries may have no original PDF capability. */
-        suspend fun originalPdf(
+        /** Text-only libraries may have no original-file capability. */
+        suspend fun original(
             call: ExecutableToolCall,
             id: String,
-            file: Int,
-            page: Int,
+            location: KnowledgeOriginalLocation,
+            revision: String,
             offset: Int,
             limit: Int,
         ): JsonObject? = null
@@ -85,9 +86,10 @@ internal object KnowledgeReadTools {
                         "Selected references search only their fixed revisions; omitted references use the " +
                         "enabled library's bounded catalog search. Literal matches and hybrid candidates " +
                         "are labelled separately. Continue nextCursor even after an empty selected page. " +
+                        "When a hit includes originalRead, use its arguments with the same reference pair. " +
                         "Recover reference manifests with session_history/read; never expand their scope."
                 } else {
-                    "Read a bounded knowledge text page or extracted text from a PDF page, not original file bytes. " +
+                    "Read knowledge text, an original PDF page, DOCX body block, or PPT/PPTX slide as text. " +
                         "Use kind/id from knowledge_search or a user reference manifest. Selected references " +
                         "need no whole-library toggle; otherwise library access must be enabled. " +
                         "Changed/deleted revisions fail rather than substituting current text. " +
@@ -111,6 +113,8 @@ internal object KnowledgeReadTools {
                 "id":{"type":"string","minLength":1,"maxLength":100},
                 "fileIndex":{"type":"integer","minimum":0,"maximum":7},
                 "page":{"type":"integer","minimum":1,"maximum":1000000},
+                "block":{"type":"integer","minimum":1,"maximum":1000000},
+                "slide":{"type":"integer","minimum":1,"maximum":1000000},
                 "offset":{"type":"integer","minimum":0,"maximum":2000000},
                 "limit":{"type":"integer","minimum":1,"maximum":4096},
                 "contentHash":{"type":"string","pattern":"^[a-f0-9]{64}$"}"""
@@ -138,7 +142,7 @@ internal object KnowledgeReadTools {
                         if (search) {
                             setOf("query", "cursor")
                         } else {
-                            setOf("kind", "id", "offset", "limit", "contentHash", "fileIndex", "page")
+                            setOf("kind", "id", "offset", "limit", "contentHash", "fileIndex", "page", "block", "slide")
                         }
                     require(call.args.keys.all { it in common || it in fields })
                     val referenceId = text(call, "referenceInputId")

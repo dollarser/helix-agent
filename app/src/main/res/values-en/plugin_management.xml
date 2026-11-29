@@ -8,7 +8,7 @@
     <string name="plugin_components_summary">%1$d skills · %2$d connections</string>
     <string name="plugin_configuration">Setup</string>
     <string name="plugin_browser_description">Read and interact with webpages in conversation tabs under the current website permissions.</string>
-    <string name="plugin_documents_description">Read PDF and Word documents with page, block and image sources.</string>
+    <string name="plugin_documents_description">Read documents, edit Word or PowerPoint text in place or save a copy, and create PDFs from HTML.</string>
     <string name="plugin_chat_reply_description">Understand chats and draft replies. Reading a phone chat also needs Mobile Use. Does not send automatically.</string>
     <string name="plugin_guidance_tools">Guidance and tools</string>
     <string name="plugin_details">Details</string>

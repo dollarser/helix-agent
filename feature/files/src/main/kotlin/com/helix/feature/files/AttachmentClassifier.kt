@@ -43,22 +43,25 @@ object AttachmentClassifier {
         // P0-B document batch (doc PX-05): a magic-recognized CONTAINER is an extracted-document
         // text attachment. These are BYTES, not UTF-8, so they must be caught BEFORE the UTF-8
         // gate below — a PDF is BINARY to the encoding probe and would otherwise be unsupported.
-        // Recognition is by the trusted magic table (the bytes win); the extension only breaks the
-        // zip-family tie (a .docx is a zip container, so `application/zip` + `.docx` name → DOCX;
-        // any other zip stays an unsupported archive). The model-visible text is then EXTRACTED
-        // (DocumentTextExtractor), still surfaced as UNTRUSTED.
         if (probe.mimeType == "application/pdf") {
             return AttachmentClassification.TextAttachment(TextAttachmentKind.PDF)
         }
-        if (probe.mimeType == "application/zip" && extensionOf(fileName) == "docx") {
-            return AttachmentClassification.TextAttachment(TextAttachmentKind.DOCX)
-        }
+        val extension = extensionOf(fileName)
+        // The filename disambiguates a container family. Presentation bytes stay opaque here.
+        val officeKind =
+            when {
+                probe.mimeType == "application/zip" && extension == "docx" -> TextAttachmentKind.DOCX
+                probe.mimeType == "application/zip" && extension == "pptx" -> TextAttachmentKind.PPTX
+                probe.mimeType == "application/x-ole-storage" && extension == "ppt" -> TextAttachmentKind.PPT
+                else -> null
+            }
+        if (officeKind != null) return AttachmentClassification.TextAttachment(officeKind)
         // The trusted, byte-derived encoding gate: only clean UTF-8 is a text attachment.
         // UTF-16 / binary / empty are never materialized as text here.
         if (probe.encoding != ContentProbe.Encoding.UTF8) {
             return AttachmentClassification.UnsupportedAttachment(unsupportedCategory(probe, fileName))
         }
-        val kind = TEXT_KIND_BY_EXTENSION[extensionOf(fileName)]
+        val kind = TEXT_KIND_BY_EXTENSION[extension]
         return if (kind != null) {
             AttachmentClassification.TextAttachment(kind)
         } else {

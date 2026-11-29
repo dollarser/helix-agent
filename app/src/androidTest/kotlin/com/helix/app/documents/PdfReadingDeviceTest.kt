@@ -156,7 +156,7 @@ class PdfReadingDeviceTest {
 
     @Test fun realIsolatedDocxWorkerReadsChineseTableAndEmbeddedPixels() {
         withReader { root, reader ->
-            writeDocxFixture(root)
+            writeDocxFixture(File(root, "fixture.docx"))
             val snapshot = DocumentSnapshot("fixture", "scope:pdf:fixture.docx", "a".repeat(64), "docx")
             val text = reader.parse(call(), snapshot, "read").metadata
             assertEquals(3, text.getValue("blocks").jsonArray.size)
@@ -169,63 +169,6 @@ class PdfReadingDeviceTest {
                 assertEquals(android.graphics.Color.GREEN, image.getPixel(12, 12))
             } finally {
                 image.recycle()
-            }
-        }
-    }
-
-    private fun writeDocxFixture(root: File) {
-        val w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-        val r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-        val pack = "http://schemas.openxmlformats.org/package/2006"
-        val png = java.io.ByteArrayOutputStream()
-        val fixture = androidx.core.graphics.createBitmap(24, 24)
-        try {
-            fixture.eraseColor(android.graphics.Color.GREEN)
-            assertTrue(fixture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png))
-        } finally {
-            fixture.recycle()
-        }
-        val parts =
-            mapOf(
-                "[Content_Types].xml" to (
-                    """
-                    <Types xmlns="$pack/content-types">
-                    <Override PartName="/word/document.xml"
-                    ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-                    </Types>
-                    """.trimIndent().toByteArray()
-                ),
-                "_rels/.rels" to (
-                    """
-                    <Relationships xmlns="$pack/relationships">
-                    <Relationship Id="main" Type="$r/officeDocument" Target="word/document.xml"/>
-                    </Relationships>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/document.xml" to (
-                    """
-                    <w:document xmlns:w="$w" xmlns:r="$r"
-                    xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body>
-                    <w:p><w:r><w:t>中文文档测试</w:t></w:r></w:p>
-                    <w:tbl><w:tr><w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
-                    <w:p><w:r><w:drawing><a:blip r:embed="pic"/></w:drawing></w:r></w:p>
-                    </w:body></w:document>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/_rels/document.xml.rels" to (
-                    """
-                    <Relationships xmlns="$pack/relationships">
-                    <Relationship Id="pic" Type="$r/image" Target="media/pic.png"/>
-                    </Relationships>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/media/pic.png" to png.toByteArray(),
-            )
-        java.util.zip.ZipOutputStream(File(root, "fixture.docx").outputStream()).use { zip ->
-            parts.forEach { (name, bytes) ->
-                zip.putNextEntry(java.util.zip.ZipEntry(name))
-                zip.write(bytes)
-                zip.closeEntry()
             }
         }
     }
@@ -284,6 +227,63 @@ class PdfReadingDeviceTest {
             )
         } finally {
             root.deleteRecursively()
+        }
+    }
+}
+
+internal fun writeDocxFixture(file: File) {
+    val w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    val r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    val pack = "http://schemas.openxmlformats.org/package/2006"
+    val png = java.io.ByteArrayOutputStream()
+    val fixture = androidx.core.graphics.createBitmap(24, 24)
+    try {
+        fixture.eraseColor(android.graphics.Color.GREEN)
+        assertTrue(fixture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png))
+    } finally {
+        fixture.recycle()
+    }
+    val parts =
+        mapOf(
+            "[Content_Types].xml" to (
+                """
+                <Types xmlns="$pack/content-types">
+                <Override PartName="/word/document.xml"
+                ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                </Types>
+                """.trimIndent().toByteArray()
+            ),
+            "_rels/.rels" to (
+                """
+                <Relationships xmlns="$pack/relationships">
+                <Relationship Id="main" Type="$r/officeDocument" Target="word/document.xml"/>
+                </Relationships>
+                """.trimIndent().toByteArray()
+            ),
+            "word/document.xml" to (
+                """
+                <w:document xmlns:w="$w" xmlns:r="$r"
+                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body>
+                <w:p><w:r><w:t>中文文档测试</w:t></w:r></w:p>
+                <w:tbl><w:tr><w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                <w:p><w:r><w:drawing><a:blip r:embed="pic"/></w:drawing></w:r></w:p>
+                </w:body></w:document>
+                """.trimIndent().toByteArray()
+            ),
+            "word/_rels/document.xml.rels" to (
+                """
+                <Relationships xmlns="$pack/relationships">
+                <Relationship Id="pic" Type="$r/image" Target="media/pic.png"/>
+                </Relationships>
+                """.trimIndent().toByteArray()
+            ),
+            "word/media/pic.png" to png.toByteArray(),
+        )
+    java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->
+        parts.forEach { (name, bytes) ->
+            zip.putNextEntry(java.util.zip.ZipEntry(name))
+            zip.write(bytes)
+            zip.closeEntry()
         }
     }
 }

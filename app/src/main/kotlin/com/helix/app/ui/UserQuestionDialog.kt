@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -140,6 +141,12 @@ private fun QuestionDialogContent(
     onLater: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val composerFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(question.id) {
+        composerFocus.clearFocus()
+        keyboard?.hide()
+    }
     val draft = editor.draft
     var sending by remember(question.id) { mutableStateOf(false) }
     var failed by remember(question.id) { mutableStateOf(false) }

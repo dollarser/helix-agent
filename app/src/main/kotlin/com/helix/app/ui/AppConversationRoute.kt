@@ -626,6 +626,7 @@ internal fun AppConversationRoute(
                     onVoiceCaptureStarted = { reader?.leave() },
                     navigationIsPermanent = LocalNavigationIsPermanent.current,
                     playback = {
+                        com.helix.app.FloatingChatCollapseAction(navigateAfterSave)
                         val frame = speechFrame
                         if (replyAudioSettings != null && speechConsent != null) {
                             AutomaticReplyAudioControl(
@@ -832,7 +833,7 @@ internal fun AppConversationRoute(
                         if (connectors != null && sessionId != null &&
                             screen.pendingAttachments.any {
                                 it.fileName.substringAfterLast('.', "").lowercase() in
-                                    setOf("pdf", "docx")
+                                    setOf("pdf", "docx", "ppt", "pptx")
                             }
                         ) {
                             DocumentPluginPreparation(connectors, sessionId, connectorsOpen) {

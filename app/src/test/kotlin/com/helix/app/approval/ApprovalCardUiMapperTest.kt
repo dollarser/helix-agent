@@ -273,6 +273,7 @@ class ApprovalCardUiMapperTest {
         fun card(
             tool: String,
             path: String,
+            filename: String? = null,
         ) = ApprovalUiMapper.buildCard(
             approvalId = "overlay-target",
             binding = jsBinding().copy(toolName = tool),
@@ -281,6 +282,7 @@ class ApprovalCardUiMapperTest {
             arguments =
                 buildJsonObject {
                     put("path", path)
+                    filename?.let { put("filename", it) }
                     put("text", "private contents")
                 },
             profile = SafetyProfile.STANDARD,
@@ -293,6 +295,13 @@ class ApprovalCardUiMapperTest {
             terminalDetail = null,
         )
         val display = com.helix.app.plugin.NativeApprovalDisplay
+        val path = "scope:ws:notes/original.docx"
+        assertEquals(path, display.concreteTarget(card("documents_edit", path)))
+        assertEquals(path, display.concreteTarget(card("documents_edit", path, "original.docx")))
+        assertEquals(
+            "scope:app:output/revision.docx",
+            display.concreteTarget(card("documents_edit", path, "revision.docx")),
+        )
         assertEquals("notes/a", display.concreteTarget(card("write", "notes/a")))
         assertEquals("notes/b", display.concreteTarget(card("write", "notes/b")))
         assertNull(display.concreteTarget(card("write", "https://private/?token=secret")))

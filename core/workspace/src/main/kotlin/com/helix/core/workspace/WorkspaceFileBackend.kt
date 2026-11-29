@@ -35,6 +35,7 @@ interface WorkspaceFileBackend {
 data class WorkspaceFileInfo(
     val directory: Boolean,
     val size: Long,
+    val supportsWrite: Boolean = true,
 )
 
 /** A create-only write found an occupied name before writing any target bytes. */

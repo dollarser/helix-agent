@@ -43,7 +43,12 @@ internal object FileToolArguments {
                 (
                     com.helix.extensions.documents.DocumentTools
                         .owns(descriptor) &&
-                        descriptor.name.value == "documents_inspect"
+                        descriptor.name.value in
+                        setOf(
+                            "documents_inspect",
+                            com.helix.extensions.documents.HtmlPdfTool.NAME,
+                            com.helix.extensions.documents.OfficeTextTool.NAME,
+                        )
                 )
         )
 

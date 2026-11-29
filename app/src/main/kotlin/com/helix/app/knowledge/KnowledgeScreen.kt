@@ -1,6 +1,5 @@
 package com.helix.app.knowledge
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -502,12 +501,7 @@ private fun KnowledgeDetail(
                         openFailed = false
                         noViewer = false
                         try {
-                            val uri = service.originalUri(item, index)
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW)
-                                    .setDataAndType(uri, metadata.getString("mime"))
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                            )
+                            context.startActivity(service.openOriginalIntent(item, index))
                         } catch (_: android.content.ActivityNotFoundException) {
                             noViewer = true
                         } catch (_: Exception) {

@@ -7,6 +7,8 @@ import android.util.Log
 import android.view.Choreographer
 import com.helix.core.model.TurnState
 import com.helix.extensions.mobileuse.automation.AutomationRuntimePresentation
+import com.helix.extensions.plugin.PluginConversationLaunchResult
+import com.helix.extensions.plugin.PluginConversationReturn
 import com.helix.extensions.plugin.PluginTaskHost
 import com.helix.extensions.plugin.PluginTaskIdentity
 import com.helix.tools.framework.ExecutableToolCall
@@ -56,7 +58,7 @@ internal class MobileUseOverlay(
     private val floatingConversationOpen: Boolean get() = host.floatingConversationOpen
     private val focusGate = Any()
     private var compactReads = 0
-    private var resumeChat: (() -> Unit)? = null
+    private val navigation = OverlayConversationNavigation(android.os.SystemClock::uptimeMillis)
 
     override fun retainCompactForObservation(): AutoCloseable? =
         synchronized(focusGate) {
@@ -72,7 +74,8 @@ internal class MobileUseOverlay(
     @Suppress("TooGenericExceptionCaught") // Platform window failures must not terminate the tool service.
     private fun render() {
         handler.removeCallbacks(tick)
-        if (closed) return
+        // The suppression handler owns clear/commit/detach; a queued UI refresh must not cut it short.
+        if (closed || state.suppressing()) return
         val owner = state.owner
         val snapshot = owner?.let(host::snapshot)
         try {
@@ -80,7 +83,7 @@ internal class MobileUseOverlay(
                 enabled() && !service.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
             val source = if (available) surface() else null
             if (source == null) {
-                resumeChat = null
+                navigation.reset()
                 if (floatingConversationOpen) host.dismissFloatingConversation()
             }
             updateWindows(source)
@@ -90,7 +93,11 @@ internal class MobileUseOverlay(
             Log.w("MobileUseOverlay", "Presentation unavailable: ${error.javaClass.simpleName}")
             detach()
         }
-        if (floatingConversationOpen || resumeChat != null || snapshot?.active == true) handler.postDelayed(tick, 500)
+        if (floatingConversationOpen || navigation.resume != null ||
+            snapshot?.active == true
+        ) {
+            handler.postDelayed(tick, 500)
+        }
     }
 
     private fun renderControls(
@@ -103,12 +110,22 @@ internal class MobileUseOverlay(
         } else if (owner != null && state.visible(owner, snapshot)) {
             displayed = owner
             val stopping = !state.allowed() || snapshot?.state == TurnState.CANCELLING
-            windows?.show(overlayLabel(stopping, snapshot), stopping, snapshot?.approvals.orEmpty())
-        } else if (resumeChat != null && state.canResume()) {
-            windows?.show(R.string.mobile_overlay_view_chat, false, dismissResume = {
-                resumeChat = null
-                render()
-            })
+            windows?.show(
+                overlayLabel(stopping, snapshot),
+                stopping,
+                snapshot?.approvals.orEmpty(),
+                openFailed = navigation.failed(owner),
+            )
+        } else if (navigation.resume != null && state.canResume()) {
+            windows?.show(
+                R.string.mobile_overlay_view_chat,
+                false,
+                dismissResume = {
+                    navigation.reset()
+                    render()
+                },
+                openFailed = navigation.failed(navigation.resume),
+            )
         } else {
             detach()
         }
@@ -149,13 +166,11 @@ internal class MobileUseOverlay(
         synchronized(focusGate) {
             if (compactReads > 0 || physicalInputOccupied()) return
             val owner = displayed
-            val resume = resumeChat
+            val resume = navigation.resume
             if (owner != null && state.canNavigate(owner)) {
-                resumeChat = null
-                host.openConversation(owner)
+                host.openConversation(owner, navigation.begin(owner))
             } else if (resume != null && state.canResume()) {
-                resumeChat = null
-                resume()
+                resume.open(navigation.begin(resume))
             }
         }
         render()
@@ -230,34 +245,43 @@ internal class MobileUseOverlay(
         hidden: CountDownLatch,
     ) {
         val panelWasOpen = floatingConversationOpen
-        if (panelWasOpen) host.yieldFloatingConversation()?.let { resumeChat = it }
+        if (panelWasOpen) host.yieldFloatingConversation()?.let(navigation::yielded)
         if (!panelWasOpen && state.reuseHiddenConfirmation() && windows?.attached != true) {
             confirmed.set(true)
             hidden.countDown()
         } else if (!panelWasOpen && windows == null) {
             confirmed.set(state.confirmHidden(ticket))
             hidden.countDown()
-        } else if (!detach()) {
-            hidden.countDown()
         } else {
-            // Activity.finish is asynchronous; confirm physical removal, then two compositor frames.
-            fun awaitRemoval() {
-                if (released.get()) return
-                if (floatingConversationOpen) {
-                    Choreographer.getInstance().postFrameCallback { awaitRemoval() }
+            val surface = windows
+            val finish = {
+                if (released.get() || !detach()) {
+                    hidden.countDown()
                 } else {
-                    Choreographer.getInstance().postFrameCallback {
-                        Choreographer.getInstance().postFrameCallback {
-                            confirmed.set(
-                                !floatingConversationOpen && windows?.attached != true &&
-                                    state.confirmHidden(ticket),
-                            )
-                            hidden.countDown()
-                        }
-                    }
+                    awaitDetachedFrames(ticket, released, confirmed, hidden)
                 }
             }
-            awaitRemoval()
+            if (surface == null) finish() else surface.clearForOperation(finish)
+        }
+    }
+
+    private fun awaitDetachedFrames(
+        ticket: Any,
+        released: AtomicBoolean,
+        confirmed: AtomicBoolean,
+        hidden: CountDownLatch,
+    ) {
+        if (released.get()) return
+        val frames = Choreographer.getInstance()
+        frames.postFrameCallback {
+            if (floatingConversationOpen) {
+                awaitDetachedFrames(ticket, released, confirmed, hidden)
+            } else {
+                frames.postFrameCallback {
+                    confirmed.set(!floatingConversationOpen && windows?.attached != true && state.confirmHidden(ticket))
+                    hidden.countDown()
+                }
+            }
         }
     }
 
@@ -289,7 +313,7 @@ internal class MobileUseOverlay(
         val remove =
             Runnable {
                 closed = true
-                resumeChat = null
+                navigation.reset()
                 host.dismissFloatingConversation()
                 handler.removeCallbacks(tick)
                 if (!detach()) error.set(IllegalStateException("MOBILE_USE_WINDOW_CLEANUP_FAILED"))
@@ -329,3 +353,52 @@ private fun overlayLabel(
         snapshot?.state in setOf(TurnState.WAITING_MODEL, TurnState.RECEIVING_MODEL) -> R.string.mobile_overlay_thinking
         else -> R.string.mobile_overlay_working
     }
+
+/** A retained return action is consumed by a presented panel, never merely by a click. Main thread only. */
+internal class OverlayConversationNavigation(
+    private val now: () -> Long,
+) {
+    var resume: PluginConversationReturn? = null
+        private set
+    private var attempt: Any? = null
+    private var failedEntry: Any? = null
+    private var failureUntil = 0L
+
+    fun yielded(action: PluginConversationReturn) {
+        reset()
+        resume = action
+    }
+
+    fun reset() {
+        attempt = null
+        failedEntry = null
+        resume = null
+    }
+
+    fun failed(entry: Any?) = entry != null && failedEntry == entry && now() < failureUntil
+
+    fun begin(entry: Any): (PluginConversationLaunchResult) -> Unit {
+        val ticket = Any()
+        attempt = ticket
+        failedEntry = null
+        return { result ->
+            if (attempt === ticket) {
+                attempt = null
+                when (result) {
+                    PluginConversationLaunchResult.OPENED -> {
+                        reset()
+                    }
+
+                    PluginConversationLaunchResult.WITHDRAWN -> {
+                        Unit
+                    }
+
+                    PluginConversationLaunchResult.FAILED -> {
+                        failedEntry = entry
+                        failureUntil = now() + 3000L
+                    }
+                }
+            }
+        }
+    }
+}

@@ -25,7 +25,10 @@ internal data class DocxPackage(
 internal object DocxPackageReader {
     private const val MAIN_TYPE = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")
 
-    fun read(source: InputStream): DocxPackage {
+    fun read(
+        source: InputStream,
+        mainContentType: String = MAIN_TYPE,
+    ): DocxPackage {
         val parts = readMembers(source)
         val types = readTypes(parts["[Content_Types].xml"] ?: throw DocumentException("UNSUPPORTED_FORMAT"))
         val root = relations(parts["_rels/.rels"] ?: throw DocumentException("MALFORMED_DOCUMENT"))
@@ -36,17 +39,25 @@ internal object DocxPackageReader {
             }
         checkDocument(mainRelation != null, "UNSUPPORTED_FORMAT")
         val main = partTarget("root.xml", mainRelation!!.target)
-        checkDocument(types[main] == MAIN_TYPE && main in parts, "UNSUPPORTED_FORMAT")
-        val prefix = main.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-        val relPath = prefix + "_rels/" + main.substringAfterLast('/') + ".rels"
-        val rels = parts[relPath]?.let(::relations).orEmpty()
-        rels.values.filterNot { it.external }.forEach { partTarget(main, it.target) }
+        checkDocument(types[main] == mainContentType && main in parts, "UNSUPPORTED_FORMAT")
+        val rels = relationsFor(parts, main)
         val warnings = mutableListOf<String>()
         if (rels.values.any { it.external }) warnings += "External relationships are not fetched."
         if (parts.keys.any { it.endsWith("vbaProject.bin", true) || it.contains("/embeddings/") }) {
             warnings += "Macro/embedded objects are not executed or rendered."
         }
         return DocxPackage(parts, main, rels, warnings)
+    }
+
+    fun relationsFor(
+        parts: Map<String, ByteArray>,
+        main: String,
+    ): Map<String, DocxRelation> {
+        val prefix = main.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val relPath = prefix + "_rels/" + main.substringAfterLast('/') + ".rels"
+        val rels = parts[relPath]?.let(::relations).orEmpty()
+        rels.values.filterNot { it.external }.forEach { partTarget(main, it.target) }
+        return rels
     }
 
     private fun readMembers(source: InputStream): Map<String, ByteArray> {
@@ -58,7 +69,11 @@ internal object DocxPackageReader {
                 val entry = zip.nextEntry ?: break
                 checkDocument(names.size < 2048, "RESOURCE_LIMIT")
                 checkDocument(safeEntry(entry.name) && names.add(entry.name), "MALFORMED_DOCUMENT")
-                if (!entry.isDirectory) parts[entry.name] = budget.read(zip, entry.name)
+                if (entry.isDirectory) {
+                    checkDocument(zip.read() == -1, "MALFORMED_DOCUMENT")
+                } else {
+                    parts[entry.name] = budget.read(zip, entry.name)
+                }
             }
         }
         return parts
@@ -107,17 +122,28 @@ internal object DocxPackageReader {
             }
         checkDocument(!uri.isAbsolute && uri.rawAuthority == null && uri.rawQuery == null, "MALFORMED_DOCUMENT")
         checkDocument(
-            uri.rawFragment == null && uri.rawPath == uri.path && !target.contains('\\'),
+            uri.rawFragment == null && safeEscapes(uri.rawPath) && !target.contains('\\'),
             "MALFORMED_DOCUMENT",
         )
         val normalized =
             URI("/$main")
                 .resolve(uri)
                 .normalize()
-                .path
+                .rawPath
                 .removePrefix("/")
         checkDocument(safeEntry(normalized), "MALFORMED_DOCUMENT")
         return normalized
+    }
+
+    // Keep the OPC part's escaped spelling; never decode separators, dots, controls or double escapes.
+    internal fun safeEscapes(raw: String): Boolean {
+        var at = raw.indexOf('%')
+        while (at >= 0) {
+            val value = raw.substring(at + 1, minOf(at + 3, raw.length)).toIntOrNull(16) ?: -1
+            if (at + 3 > raw.length || (value != 32 && value < 128)) return false
+            at = raw.indexOf('%', at + 3)
+        }
+        return true
     }
 
     private fun attribute(

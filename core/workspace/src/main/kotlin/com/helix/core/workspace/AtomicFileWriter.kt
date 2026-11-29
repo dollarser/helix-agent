@@ -43,9 +43,10 @@ object AtomicFileWriter {
         bytes: ByteArray,
         expectedPreviousSha256: String? = null,
         createOnly: Boolean = false,
+        beforeReplace: (() -> Unit)? = null,
     ): String {
         val hash = sha256HexOf(bytes)
-        writeAtomicStream(target, expectedPreviousSha256, createOnly) { it.write(bytes) }
+        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforeReplace = beforeReplace) { it.write(bytes) }
         return hash
     }
 
@@ -69,8 +70,12 @@ object AtomicFileWriter {
         target: Path,
         expectedPreviousSha256: String? = null,
         createOnly: Boolean = false,
+        beforeAtomicCreate: (() -> Unit)? = null,
+        atomicCreate: (Path, Path) -> Unit = ::linkNew,
+        beforeReplace: (() -> Unit)? = null,
         sourceInto: (OutputStream) -> Unit,
     ) {
+        require(beforeAtomicCreate == null || createOnly)
         require(!createOnly || expectedPreviousSha256 == null)
         val directory = target.parent
         require(directory != null) { "target must have a parent directory" }
@@ -86,9 +91,15 @@ object AtomicFileWriter {
                 }
             val dirToSync = temp.toRealPath().parent ?: directory
             if (createOnly) {
-                publishNew(temp, target)
+                if (beforeAtomicCreate != null) {
+                    beforeAtomicCreate()
+                    atomicCreate(temp, target)
+                } else {
+                    publishNew(temp, target)
+                }
             } else {
                 if (expectedPreviousSha256 != null) verifyPreviousHash(target, expectedPreviousSha256)
+                beforeReplace?.invoke()
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             }
             bestEffortDirectoryFsync(dirToSync)
@@ -261,3 +272,14 @@ open class AbandonedWrite(
 
 /** Marker for the fail-closed workspace file errors this layer produces (doc 13: bounded output). */
 interface WorkspaceFileError
+
+internal fun linkNew(
+    temp: Path,
+    target: Path,
+) {
+    try {
+        Files.createLink(target, temp)
+    } catch (_: FileAlreadyExistsException) {
+        throw WriteDestinationExists()
+    }
+}

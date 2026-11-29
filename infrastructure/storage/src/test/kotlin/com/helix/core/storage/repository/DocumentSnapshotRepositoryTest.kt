@@ -87,12 +87,34 @@ class DocumentSnapshotRepositoryTest {
             )
         }
 
+    @Test fun presentationSnapshotsRetainTheirFormatAndSessionScope() =
+        fixture { repository, _, _ ->
+            for ((extension, prefix) in listOf(
+                "PPTX" to byteArrayOf(80, 75, 3, 4),
+                "PPT" to byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31),
+            )) {
+                val path = "scope:ws:slides.$extension"
+                val snapshot = repository.create("one", path, { prefix.inputStream() }) { }
+                assertEquals(extension.lowercase(), snapshot.format)
+                assertArrayEquals(prefix, repository.file("one", snapshot.id) { }.readBytes())
+                assertEquals(
+                    "REF_EXPIRED",
+                    assertThrows(DocumentSnapshotRepository.Unavailable::class.java) {
+                        repository.resolve("two", snapshot.id, { error("Cross-session access") }) { }
+                    }.code,
+                )
+            }
+        }
+
     @Test fun malformedInputsAndCancellationNeverPublishBindings() =
         fixture { repository, index, _ ->
             for ((path, bytes) in listOf(
                 "scope:ws:a.pdf" to "notpdf",
                 "scope:ws:a.doc" to "%PDF-data",
                 "scope:ws:a.docx" to "%PDF-data",
+                "scope:ws:a.ppt" to "PK\u0003\u0004",
+                "scope:ws:a.pptx" to "%PDF-data",
+                "scope:ws:a.pptm" to "PK\u0003\u0004",
             )) {
                 assertThrows(DocumentSnapshotRepository.Unavailable::class.java) {
                     repository.create("s", path, { bytes.byteInputStream() }) { }

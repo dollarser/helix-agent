@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,11 +18,11 @@ internal class KnowledgeAgentAccess(
     private val prefs: SharedPreferences,
     private val store: KnowledgeStore,
     private val semantic: KnowledgeSemanticService? = null,
-    private val readPdf: suspend (
+    private val readOriginal: suspend (
         com.helix.tools.framework.ExecutableToolCall,
         String,
-        Int,
-        Int,
+        KnowledgeOriginalLocation,
+        String,
         Int,
         Int,
     ) -> JsonObject? =
@@ -68,14 +69,14 @@ internal class KnowledgeAgentAccess(
             }
         }
 
-    override suspend fun originalPdf(
+    override suspend fun original(
         call: com.helix.tools.framework.ExecutableToolCall,
         id: String,
-        file: Int,
-        page: Int,
+        location: KnowledgeOriginalLocation,
+        revision: String,
         offset: Int,
         limit: Int,
-    ) = readPdf(call, id, file, page, offset, limit)
+    ) = readOriginal(call, id, location, revision, offset, limit)
 
     override suspend fun search(query: String): JsonObject =
         withContext(Dispatchers.IO) {
@@ -94,8 +95,22 @@ internal class KnowledgeAgentAccess(
                             .reasonFor(it.extracted.ifBlank { it.rawText }) == null
                     }.take(8)
                     .map {
-                        val excerpt = it.extracted.ifBlank { it.rawText }.take(512)
-                        entry("source", it.id, it.title, excerpt, it.state)
+                        val body = it.extracted.ifBlank { it.rawText }
+                        val item = entry("source", it.id, it.title, body.take(512), it.state)
+                        val start = body.indexOf(query, ignoreCase = true)
+                        val hint =
+                            if (start >= 0 && it.extraction.isNotBlank()) {
+                                knowledgeOriginalReadHint(
+                                    it.id,
+                                    knowledgeSourceRevision(it),
+                                    body,
+                                    Json.parseToJsonElement(it.extraction) as? JsonArray,
+                                    start until start + query.length,
+                                )
+                            } else {
+                                null
+                            }
+                        if (hint == null) item else JsonObject(item + ("originalRead" to hint))
                     }
             val noteItems =
                 notes

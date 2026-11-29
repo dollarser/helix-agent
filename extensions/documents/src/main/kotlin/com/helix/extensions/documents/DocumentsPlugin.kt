@@ -11,6 +11,8 @@ class DocumentsPlugin(
     snapshots: DocumentSnapshots,
     parser: DocumentParser,
     images: ToolImagePublication,
+    pdfExport: com.helix.tools.framework.ToolExecutor,
+    editText: com.helix.tools.framework.ToolExecutor,
 ) : HelixPlugin {
     override val manifest =
         context.assets.open("plugins/documents/plugin.json").use {
@@ -34,7 +36,12 @@ class DocumentsPlugin(
             .bufferedReader()
             .use { it.readText() }
     override val preferredTools = DocumentTools.names
-    private val bindings = DocumentTools.bindings(snapshots, parser, images)
+    private val bindings =
+        DocumentTools.bindings(snapshots, parser, images) +
+            com.helix.tools.framework
+                .ToolBinding(HtmlPdfTool.descriptor(), pdfExport) +
+            com.helix.tools.framework
+                .ToolBinding(OfficeTextTool.descriptor(), editText)
 
     init {
         require(manifest.name == DocumentTools.origin.pluginId)
@@ -47,7 +54,8 @@ class DocumentsPlugin(
     override fun tools() = bindings
 
     override fun runtimeTarget() =
-        "PDF / DOCX local reading. No extra backend. DOCX has no page layout, macro execution or external downloads."
+        "PDF/DOCX reading, PPT/PPTX slide text, HTML to PDF creation and DOCX/PPTX text edits in place or to a copy. " +
+            "No slides rendered, macros or downloads."
 
     companion object {
         const val SKILL_NAME = "document-reading"

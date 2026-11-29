@@ -51,8 +51,9 @@ class OwnedVisualRequestProbeDeviceTest {
     }
 
     @Test fun lookupRequiresCompleteUniqueBoundPayload() {
-        val workflow = Json.parseToJsonElement("""{"steps":[1,2],"text":"a/b"}""").jsonObject
-        val reordered = """{"text":"a\/b","steps":[1,2]}"""
+        val workflow =
+            Json.parseToJsonElement("""{"packageName":"com.example","goal":"打开列表","markdown":"# 步骤\na/b"}""").jsonObject
+        val reordered = """{"markdown":"# 步骤\na\/b","goal":"打开列表","packageName":"com.example"}"""
         val payload = """{"status":"found","revision":"r","workflow":$reordered}"""
         val trailer = """{"callRef":"turn/local","executorPayloadTruncated":false}"""
 
@@ -77,7 +78,7 @@ class OwnedVisualRequestProbeDeviceTest {
             return lookupWireFacts(request, "wire", "turn/local", "r", workflow).getBoolean("completeBoundResult")
         }
         assertTrue(delivered())
-        assertFalse(delivered(payload.replace("[1,2]", "[2,1]")))
+        assertFalse(delivered(payload.replace("# 步骤", "步骤")))
         assertFalse(delivered(payload.replace("\"r\"", "\"other\"")))
         assertFalse(delivered(payload.replace("\"revision\":\"r\",", "")))
         assertFalse(delivered(payload.replace("found", "missing")))

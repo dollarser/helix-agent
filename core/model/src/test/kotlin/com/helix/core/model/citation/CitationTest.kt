@@ -17,6 +17,16 @@ class CitationTest {
         assertEquals("session", message.kind)
     }
 
+    @Test fun officeLocationsIdentifyOneUnitOfAnOriginalSource() {
+        val base = "helix://knowledge/source/doc?revision=$hash&range=1:3"
+        assertEquals(2, Citation.parse("$base&file=0&slide=2")?.slide)
+        assertEquals(9, Citation.parse("$base&file=1&block=9")?.block)
+        listOf("&slide=1", "&file=0&slide=0", "&file=0&page=1&block=2", "&file=0&block=1&slide=2").forEach {
+            assertNull(Citation.parse(base + it))
+        }
+        assertNull(Citation.parse(base.replace("source/doc", "note/doc") + "&file=0&block=1"))
+    }
+
     @Test fun malformedAndAuthorityBearingLinksCannotNavigate() {
         listOf(
             "helix:opaque",

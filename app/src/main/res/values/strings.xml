@@ -1697,8 +1697,12 @@
     <string name="knowledge_pdf_text_only">仅提取文本，图像、扫描文字和复杂版式可能遗漏；无文本不代表空文档。</string>
     <string name="knowledge_pdf_coverage">已处理 %1$d / %2$d 页；按实际页码核对原文。</string>
     <string name="knowledge_pdf_coverage_unknown">页覆盖尚未核实；可重新提取，或查看原文。</string>
+    <string name="citation_block">Word 第 %1$d 个内容块</string>
+    <string name="citation_slide">第 %1$d 张幻灯片</string>
+    <string name="knowledge_office_blocks">已处理 Word 内容块 %1$d / %2$d</string>
+    <string name="knowledge_office_slides">已处理幻灯片 %1$d / %2$d</string>
     <string name="citation_page">第 %1$d 页</string>
-    <string name="citation_no_text">该页未提取到文字；可查看原文，不代表空页。</string>
+    <string name="citation_no_text">此处未提取到文字，可查看原件。</string>
     <string name="run_metrics_counts">本轮 %1$d 次模型请求 · %2$d 条工具调用记录</string>
     <string name="run_metrics_hint">客户端计时；速率按报告输出 Token / 请求总耗时计算。— 表示未记录或未报告。</string>
     <string name="run_metrics_request">请求 %1$d</string>

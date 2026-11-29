@@ -1,5 +1,6 @@
 package com.helix.app
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -9,22 +10,32 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.view.doOnDetach
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.helix.app.language.AppLanguageStore
+import com.helix.extensions.plugin.PluginConversationLaunchResult
+import com.helix.extensions.plugin.PluginConversationReturn
 import com.helix.extensions.plugin.PluginTaskIdentity
-import com.helix.ui.shared.HelixTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -42,52 +53,105 @@ class FloatingChatActivity : ComponentActivity() {
         val canShow =
             app.startupOnboarding.value == StartupOnboarding.COMPLETE &&
                 !getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
-        val validLaunch = intent.getLongExtra(TICKET, -1) == generation && canShow
-        if (!validLaunch || target == null || container == null) {
-            finishAndRemoveTask()
+        if (intent.getLongExtra(TICKET, -1) != generation || target == null) {
+            // A late intent must not remove a newer Activity sharing this task affinity.
+            finish()
             return
         }
         owner = this
+        if (!canShow || container == null) {
+            finishAndRemoveTask()
+            return
+        }
+        lifecycleScope.launch { openPanel(container, target) }
+    }
+
+    private suspend fun openPanel(
+        container: AppContainer,
+        target: String,
+    ) {
+        val chat = container.chatService
+        // A presented panel can rotate after drawer navigation. A pending one keeps its revision.
+        val opening = pending != null
+        val selection =
+            if (opening) {
+                openingTarget ?: chat.selectSessionForPresentation(target)?.let { revision ->
+                    FloatingSessionTarget(target, revision).also { openingTarget = it }
+                }
+            } else {
+                null
+            }
+        val ready = selection?.awaitScreen(chat.navigationRevision, chat.screen.map { it.openSessionId }) ?: !opening
+        if (ready) {
+            lifecycle.withResumed { presentPanel(container, selection) }
+        } else if (owner === this) {
+            finishAndRemoveTask()
+        }
+    }
+
+    private fun presentPanel(
+        container: AppContainer,
+        selection: FloatingSessionTarget?,
+    ) {
+        if (owner !== this || requested == null || isFinishing) return
+        val chat = container.chatService
+        if (selection != null && !selection.matches(chat.navigationRevision.value, chat.screen.value.openSessionId)) {
+            finishAndRemoveTask()
+            return
+        }
+        setContent {
+            BackHandler(onBack = ::finishAndRemoveTask)
+            FloatingChatContent(container)
+        }
+        configurePanelWindow()
+        settle(PluginConversationLaunchResult.OPENED)
+    }
+
+    private fun configurePanelWindow() {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
         )
         val metrics = resources.displayMetrics
         val config = resources.configuration
-        window.setLayout(
-            (minOf(config.screenWidthDp * 0.94f, 680f) * metrics.density).roundToInt(),
-            (config.screenHeightDp * 0.78f * metrics.density).roundToInt(),
-        )
-        val chat = container.chatService
-        // On rotation the user may already have chosen another conversation from the drawer.
-        lifecycleScope.launch {
-            if (savedInstanceState == null) {
-                if (chat.screen.value.openSessionId != target) {
-                    if (chat.sessions.value.none { it.id == target } ||
-                        chat.screen.value.preparingDraft
+        val width = (minOf(config.screenWidthDp * 0.94f, 680f) * metrics.density).roundToInt()
+        val preferred =
+            (
+                config.screenHeightDp * metrics.density *
+                    if (config.screenHeightDp <
+                        600
                     ) {
-                        finishAndRemoveTask()
-                        return@launch
+                        1f
+                    } else {
+                        0.78f
                     }
-                    chat.openSession(target)
-                    chat.screen.first { it.openSessionId == target }
+            ).roundToInt()
+        window.setLayout(width, preferred)
+        val decor = window.decorView
+        val visible = android.graphics.Rect()
+
+        fun resize() {
+            decor.getWindowVisibleDisplayFrame(visible)
+            val target =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    val metrics = windowManager.currentWindowMetrics
+                    val insets =
+                        metrics.windowInsets.getInsets(
+                            android.view.WindowInsets.Type
+                                .systemBars() or
+                                android.view.WindowInsets.Type
+                                    .ime(),
+                        )
+                    minOf(preferred, metrics.bounds.height() - insets.top - insets.bottom)
+                } else {
+                    minOf(preferred, visible.height())
                 }
-            }
-            setContent {
-                BackHandler(onBack = ::finishAndRemoveTask)
-                HelixTheme {
-                    Column {
-                        TextButton(
-                            onClick = ::finishAndRemoveTask,
-                            modifier =
-                                androidx.compose.ui.Modifier
-                                    .align(Alignment.End),
-                        ) {
-                            Text(stringResource(R.string.floating_chat_collapse))
-                        }
-                        HelixApp(container, floating = true)
-                    }
-                }
-            }
+            if (target > 0 && window.attributes.height != target) window.setLayout(width, target)
+        }
+        decor.viewTreeObserver.addOnGlobalLayoutListener(::resize)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(decor) { view, insets ->
+            view.post(::resize)
+            androidx.core.view.ViewCompat
+                .onApplyWindowInsets(view, insets)
         }
     }
 
@@ -109,6 +173,8 @@ class FloatingChatActivity : ComponentActivity() {
         private const val TICKET = "floating_launch"
         private val openState = MutableStateFlow(false)
         internal val expanded = openState.asStateFlow()
+        private var pending: ((PluginConversationLaunchResult) -> Unit)? = null
+        private var openingTarget: FloatingSessionTarget? = null
         private var requested: String? = null
         private var owner: FloatingChatActivity? = null
         private var generation by mutableLongStateOf(0L)
@@ -118,14 +184,17 @@ class FloatingChatActivity : ComponentActivity() {
         internal fun open(
             context: Context,
             task: PluginTaskIdentity,
-        ) = launch(context, task.conversationId)
+            onResult: (PluginConversationLaunchResult) -> Unit = {},
+        ) = launch(context, task.conversationId, onResult)
 
         private fun launch(
             context: Context,
             session: String,
+            onResult: (PluginConversationLaunchResult) -> Unit,
         ) {
             check(Looper.myLooper() == Looper.getMainLooper())
-            if (openState.value) return
+            if (openState.value) return onResult(PluginConversationLaunchResult.WITHDRAWN)
+            pending = onResult
             val ticket = ++generation
             requested = session
             openState.value = true
@@ -136,44 +205,51 @@ class FloatingChatActivity : ComponentActivity() {
                         putExtra(TICKET, ticket)
                     },
                 )
+
+                // A returned startActivity is not evidence that Android actually presented the panel.
+                Handler(Looper.getMainLooper()).postDelayed({
+                    if (generation == ticket && pending != null) {
+                        owner?.finishAndRemoveTask() ?: clear()
+                    }
+                }, 3000)
             } catch (denied: SecurityException) {
                 android.util.Log.w("FloatingChat", "Activity launch denied by Android", denied)
                 clear()
-            } finally {
-                // Android may silently decline a background activity launch.
-                Handler(Looper.getMainLooper()).postDelayed({
-                    if (generation == ticket &&
-                        owner == null
-                    ) {
-                        clear()
-                    }
-                }, 3000)
+            } catch (missing: ActivityNotFoundException) {
+                android.util.Log.w("FloatingChat", "Activity unavailable", missing)
+                clear()
             }
         }
 
         /** Navigation only: capture a session, not a Turn or permission. Never hold the destroyed Activity. */
-        internal fun yieldToDevice(context: Context): (() -> Unit)? {
+        internal fun yieldToDevice(context: Context): PluginConversationReturn? {
             val activity = owner
             val session =
-                if (activity?.isFinishing == true) {
-                    null
-                } else {
-                    requested?.let {
+                when {
+                    activity?.isFinishing == true -> {
+                        null
+                    }
+
+                    activity == null || pending != null -> {
+                        requested
+                    }
+
+                    else -> {
                         (context.applicationContext as HelixApplication)
                             .readyAppContainerOrNull()
                             ?.chatService
                             ?.screen
                             ?.value
-                            ?.openSessionId
-                            ?: it
+                            ?.openSessionId ?: requested
                     }
                 }
             collapse()
-            return session?.let { { launch(context, it) } }
+            return session?.let { PluginConversationReturn { result -> launch(context, it, result) } }
         }
 
         internal fun collapse() {
             check(Looper.myLooper() == Looper.getMainLooper())
+            settle(PluginConversationLaunchResult.WITHDRAWN)
             requested = null
             val activity = owner
             if (activity == null) clear() else activity.finishAndRemoveTask()
@@ -183,6 +259,44 @@ class FloatingChatActivity : ComponentActivity() {
             owner = null
             requested = null
             openState.value = false
+            settle(PluginConversationLaunchResult.FAILED)
         }
+
+        private fun settle(result: PluginConversationLaunchResult) {
+            val callback = pending
+            pending = null
+            openingTarget = null
+            callback?.invoke(result)
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun FloatingChatContent(container: AppContainer) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minimum = 300.dp
+        val scroll = rememberScrollState()
+        val short = maxHeight < minimum
+        androidx.compose.runtime.LaunchedEffect(short, scroll.maxValue) {
+            if (short) scroll.scrollTo(scroll.maxValue)
+        }
+        val viewport = if (short) Modifier.verticalScroll(scroll) else Modifier
+        // In the scrolled layout the composer and its controls must not consume the history's
+        // entire weighted height. Keep a readable timeline above them, including at large font sizes.
+        val contentHeight = if (short) minimum + 144.dp else maxHeight
+        Box(viewport.height(contentHeight)) { HelixApp(container, floating = true) }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun FloatingChatCollapseAction(beforeCollapse: (() -> Unit) -> Unit = { it() }) {
+    val panel = androidx.activity.compose.LocalActivity.current as? FloatingChatActivity ?: return
+    IconButton(onClick = { beforeCollapse(panel::finishAndRemoveTask) }) {
+        Icon(
+            painterResource(com.helix.ui.shared.R.drawable.ic_expand_summary),
+            stringResource(R.string.floating_chat_collapse),
+        )
     }
 }

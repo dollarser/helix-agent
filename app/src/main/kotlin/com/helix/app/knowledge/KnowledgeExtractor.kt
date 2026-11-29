@@ -19,7 +19,7 @@ internal class KnowledgeExtractor(
 ) {
     @Suppress("TooGenericExceptionCaught") // Failed extraction is durable, never a fabricated success.
     suspend fun extract(original: CollectedSource) {
-        val working = store.save(original.copy(state = "EXTRACTING"))
+        val working = store.save(original.copy(state = "EXTRACTING", extraction = "", extracted = ""))
         val sections = mutableListOf<String>()
         val notes = mutableListOf<String>()
         val reports = mutableListOf<kotlinx.serialization.json.JsonObject>()
@@ -60,62 +60,59 @@ internal class KnowledgeExtractor(
         val files = JSONArray(item.filesJson)
         for (index in 0 until files.length()) {
             val mime = files.getJSONObject(index).getString("mime")
-            val bytes = knowledgeOriginal(store, item, index).bytes
-            files
-                .getJSONObject(index)
-                .put(
-                    "sha256",
-                    java.security.MessageDigest
-                        .getInstance("SHA-256")
-                        .digest(bytes)
-                        .joinToString("") { "%02x".format(it) },
-                ).put("size", bytes.size)
-            if (mime == "application/pdf") {
-                val result = pdf.extract(bytes)
-                val prefix = sections.sumOf { it.length } + sections.size * 2
-                sections += result.text
-                reports +=
-                    kotlinx.serialization.json.JsonObject(
-                        result.coverage +
-                            mapOf(
-                                "fileIndex" to kotlinx.serialization.json.JsonPrimitive(index),
-                                "textStart" to kotlinx.serialization.json.JsonPrimitive(prefix),
-                            ),
-                    )
-                if (result.incomplete) notes += "pdf-text-only"
-                if (result.text.isBlank()) notes += "no-readable-text"
+            val original = knowledgeOriginal(store, item, index)
+            val bytes = original.bytes
+            files.getJSONObject(index).put("sha256", original.hash).put("size", bytes.size)
+            val office = knowledgeOfficeFormat(mime, files.getJSONObject(index).optString("name"))
+            if (mime == "application/pdf" || office != null) {
+                reports += extractStructured(index, office, bytes, sections, notes)
                 continue
             }
-            val kind =
-                when (mime) {
-                    "text/html" -> TextAttachmentKind.HTML
-                    "application/pdf" -> TextAttachmentKind.PDF
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> TextAttachmentKind.DOCX
-                    else -> null
-                }
-            val result =
-                when {
-                    kind != null -> {
-                        DocumentTextExtractor.extract(kind, bytes)
-                    }
-
-                    mime.startsWith("text/") -> {
-                        val text = bytes.toString(Charsets.UTF_8)
-                        if (text.length > MAX_KNOWLEDGE_TEXT) {
-                            ExtractedText.Truncated(text.take(MAX_KNOWLEDGE_TEXT))
-                        } else {
-                            ExtractedText.Success(text)
-                        }
-                    }
-
-                    else -> {
-                        ExtractedText.Unreadable
-                    }
-                }
-            appendResult(result, sections, notes)
+            appendResult(extractSimple(mime, bytes), sections, notes)
         }
         return files.toString()
     }
+
+    private suspend fun extractStructured(
+        index: Int,
+        office: String?,
+        bytes: ByteArray,
+        sections: MutableList<String>,
+        notes: MutableList<String>,
+    ): kotlinx.serialization.json.JsonObject {
+        val previousEnd = sections.sumOf { it.length } + (sections.size - 1).coerceAtLeast(0) * 2
+        val prefix = minOf(MAX_KNOWLEDGE_TEXT, previousEnd + if (sections.isEmpty()) 0 else 2)
+        val budget = MAX_KNOWLEDGE_TEXT - prefix
+        val result = office?.let { pdf.extractOffice(bytes, it, budget) } ?: pdf.extract(bytes, budget)
+        if (result.text.isNotEmpty()) sections += result.text
+        if (result.incomplete) notes += if (office == null) "pdf-text-only" else "office-text-only"
+        if (result.text.isBlank()) notes += "no-readable-text"
+        val start = if (result.text.isEmpty()) minOf(previousEnd, MAX_KNOWLEDGE_TEXT) else prefix
+        return kotlinx.serialization.json.JsonObject(
+            result.coverage +
+                mapOf(
+                    "fileIndex" to kotlinx.serialization.json.JsonPrimitive(index),
+                    "textStart" to kotlinx.serialization.json.JsonPrimitive(start),
+                ),
+        )
+    }
+
+    private fun extractSimple(
+        mime: String,
+        bytes: ByteArray,
+    ): ExtractedText =
+        when {
+            mime == "text/html" -> DocumentTextExtractor.extract(TextAttachmentKind.HTML, bytes)
+            mime.startsWith("text/") -> boundedText(bytes.toString(Charsets.UTF_8))
+            else -> ExtractedText.Unreadable
+        }
+
+    private fun boundedText(text: String): ExtractedText =
+        if (text.length > MAX_KNOWLEDGE_TEXT) {
+            ExtractedText.Truncated(knowledgeTextPrefix(text, MAX_KNOWLEDGE_TEXT))
+        } else {
+            ExtractedText.Success(text)
+        }
 
     private fun appendResult(
         result: ExtractedText,

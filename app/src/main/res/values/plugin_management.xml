@@ -8,7 +8,7 @@
     <string name="plugin_components_summary">%1$d 个技能 · %2$d 个连接</string>
     <string name="plugin_configuration">配置</string>
     <string name="plugin_browser_description">读取和操作网页。浏览会话中的标签，按当前授权访问网站。</string>
-    <string name="plugin_documents_description">读取 PDF 和 Word 文档，保留页码、段落与图像来源。</string>
+    <string name="plugin_documents_description">阅读文档、修改 Word 或 PowerPoint 原文件或另存副本，或将 HTML 生成为 PDF。</string>
     <string name="plugin_chat_reply_description">理解聊天内容并起草回复。读取手机聊天时还需选用 手机操作；不会自动发送。</string>
     <string name="plugin_guidance_tools">提示与工具</string>
     <string name="plugin_details">详情</string>

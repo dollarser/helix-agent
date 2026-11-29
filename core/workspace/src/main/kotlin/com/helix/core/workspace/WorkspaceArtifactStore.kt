@@ -38,6 +38,7 @@ class WorkspaceArtifactStore(
     private val metadataRoot: (String) -> Path? = { null },
     private val externalScope: (String) -> Boolean = { false },
     private val deleteMovedSource: (Path) -> Unit = { Files.delete(it) },
+    private val atomicCreate: (Path, Path) -> Unit = ::linkNew,
     private val checkWriteAccess: (String) -> Unit = {},
 ) {
     /**
@@ -141,15 +142,17 @@ class WorkspaceArtifactStore(
         turnId: String? = null,
         purpose: String = "OUTPUT",
         createOnly: Boolean = false,
+        beforeReplace: (() -> Unit)? = null,
     ): WriteOutcome {
         checkWriteAccess(path.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
         require(WorkspaceLayout.regionOf(path.relativePath) == region) {
             "destination must stay inside the $region region"
         }
+        require(beforeReplace == null || expectedPreviousSha256 != null)
         require(!createOnly || expectedPreviousSha256 == null)
         documents(path)?.let { backend ->
-            val outcome = backend.write(path, bytes, expectedPreviousSha256, turnId, createOnly)
+            val outcome = backend.write(path, bytes, expectedPreviousSha256, turnId, createOnly, beforeReplace)
             if (sink != null && sessionId != null) sink.register(sessionId, outcome.record.copy(purpose = purpose))
             return outcome
         }
@@ -164,7 +167,14 @@ class WorkspaceArtifactStore(
             WorkspaceQuota.ensureRoom(root, bytes.size.toLong(), quotaPolicy.maxWorkspaceBytes)
         }
 
-        val writtenHash = AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly)
+        val writtenHash = AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly, beforeReplace)
+
+        // Guarded replacement callers require a readback receipt, as on the document backend.
+        if (beforeReplace !=
+            null
+        ) {
+            check(AtomicFileWriter.sha256Hex(target) == writtenHash) { "Replacement not verified" }
+        }
 
         // Post-publish usage: under a serialized writer this is provably ≤ the cap (see the
         // class KDoc); it is the figure the UI shows and the next pre-check re-reads. It is
@@ -208,6 +218,8 @@ class WorkspaceArtifactStore(
      *
      * @param path the model reference (scope:...) of the destination.
      * @param region one of [WorkspaceLayout.regions]; the destination must stay inside it.
+     * @param beforeAtomicCreate when supplied, check immediately before exclusive atomic publication;
+     * fail instead of overwriting or falling back to a non-atomic copy.
      * @param expectedBytes the caller's declared byte count, or -1 when undeclared (quota input).
      * @param maxBytes the hard streaming cap; a write past it is abandoned, never published.
      * @param sessionId owning session for the artifact row (may be null to register as orphan).
@@ -223,6 +235,7 @@ class WorkspaceArtifactStore(
         sessionId: String? = null,
         sink: ArtifactSink? = null,
         turnId: String? = null,
+        beforeAtomicCreate: (() -> Unit)? = null,
         sourceInto: (OutputStream) -> Unit,
     ): WriteOutcome {
         checkWriteAccess(path.scopeId)
@@ -241,6 +254,9 @@ class WorkspaceArtifactStore(
         val digest = MessageDigest.getInstance("SHA-256")
         AtomicFileWriter.writeAtomicStream(
             target,
+            createOnly = beforeAtomicCreate != null,
+            beforeAtomicCreate = beforeAtomicCreate,
+            atomicCreate = atomicCreate,
         ) { out -> sourceInto(CappedDigestOutputStream(out, digest, maxBytes)) }
         val writtenHash = digest.digest().joinToString("") { "%02x".format(it) }
 
@@ -285,6 +301,22 @@ class WorkspaceArtifactStore(
             }
             output.toByteArray()
         }
+    }
+
+    /** Validate an existing writable user file without opening it for mutation. */
+    fun requireWritableOriginal(path: FileScopePath): String {
+        val region = requireNotNull(WorkspaceLayout.regionOf(path.relativePath))
+        checkWriteAccess(path.scopeId)
+        val backend = documentBackend(path.scopeId)
+        if (backend != null) {
+            backend.validateMutation(path.relativePath)
+            val stat = requireNotNull(backend.stat(path.relativePath))
+            require(!stat.directory && stat.supportsWrite)
+        } else {
+            val target = resolveContained(path, resolve(path.scopeId))
+            require(Files.isRegularFile(target) && Files.isWritable(target))
+        }
+        return region
     }
 
     /** Verified scope resolution for streaming artifact registration; the caller owns closing. */

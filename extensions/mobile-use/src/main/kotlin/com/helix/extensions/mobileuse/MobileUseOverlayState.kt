@@ -61,6 +61,9 @@ internal class MobileUseOverlayState(
             snapshot?.approvals?.any { it.id == approvalId } == true
 
     @Synchronized
+    fun suppressing(): Boolean = hidden.isNotEmpty()
+
+    @Synchronized
     fun suppress(): Any = Any().also { hidden.add(it) }
 
     @Synchronized

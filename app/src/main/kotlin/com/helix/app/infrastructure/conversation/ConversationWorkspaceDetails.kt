@@ -106,10 +106,12 @@ class ConversationWorkspaceDetails internal constructor(
                     sessionId,
                     source.sourcePath,
                     path.relativePath.substringAfterLast('/'),
-                    if (source.format == "pdf") {
-                        "application/pdf"
-                    } else {
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    when (source.format) {
+                        "pdf" -> "application/pdf"
+                        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        "ppt" -> "application/vnd.ms-powerpoint"
+                        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                        else -> "application/octet-stream"
                     },
                     ref.size,
                     ref.sha256,

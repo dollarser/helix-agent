@@ -222,6 +222,7 @@ object ContentProbe {
             byteArrayOf(0x47, 0x49, 0x46, 0x38) to "image/gif",
             byteArrayOf(0x25, 0x50, 0x44, 0x46) to "application/pdf",
             byteArrayOf(0x50, 0x4B, 0x03, 0x04) to "application/zip",
+            byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31) to "application/x-ole-storage",
             byteArrayOf(0x1F.toByte(), 0x8B.toByte()) to "application/gzip",
             byteArrayOf(0x42, 0x5A, 0x68) to "application/x-bzip2",
             byteArrayOf(0xFD.toByte(), 0x37, 0x7A, 0x58, 0x5A) to "application/x-xz",

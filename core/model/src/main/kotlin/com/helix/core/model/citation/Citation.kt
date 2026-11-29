@@ -12,6 +12,8 @@ data class Citation(
     val end: Int,
     val fileIndex: Int? = null,
     val page: Int? = null,
+    val block: Int? = null,
+    val slide: Int? = null,
 ) {
     fun excerpt(text: String): String {
         val count = text.codePointCount(0, text.length)
@@ -28,7 +30,7 @@ data class Citation(
             val query = fields.associate { it[0] to it[1] }
             require(
                 query.keys == setOf("revision", "range") ||
-                    query.keys == setOf("revision", "range", "file", "page"),
+                    listOf("page", "block", "slide").any { query.keys == setOf("revision", "range", "file", it) },
             )
             return query
         }
@@ -42,6 +44,11 @@ data class Citation(
             return range
         }
 
+        private fun Map<String, String>.position(key: String): Int? =
+            get(key)?.toInt()?.also {
+                require(it in 1..1_000_000)
+            }
+
         fun parse(value: String): Citation? =
             try {
                 require(value.length <= 1024)
@@ -52,7 +59,6 @@ data class Citation(
                 require(parts.size == 2 && parts.all { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) })
                 val query = query(uri)
                 val file = query["file"]?.toInt()?.also { require(it in 0..7) }
-                val page = query["page"]?.toInt()?.also { require(it in 1..1_000_000) }
                 val revision = query.getValue("revision")
                 require(revision.matches(Regex("[a-f0-9]{64}")))
                 val range = range(query.getValue("range"))
@@ -60,7 +66,18 @@ data class Citation(
                     "knowledge" -> {
                         require(parts[0] in setOf("source", "note"))
                         require(file == null || parts[0] == "source")
-                        Citation(parts[0], parts[1], null, revision, range[0], range[1], file, page)
+                        Citation(
+                            parts[0],
+                            parts[1],
+                            null,
+                            revision,
+                            range[0],
+                            range[1],
+                            file,
+                            page = query.position("page"),
+                            block = query.position("block"),
+                            slide = query.position("slide"),
+                        )
                     }
 
                     "session" -> {
@@ -85,4 +102,6 @@ data class CitationContent(
     val excerpt: String,
     val page: Int? = null,
     val noText: Boolean = false,
+    val block: Int? = null,
+    val slide: Int? = null,
 )

@@ -14,6 +14,7 @@ data class PluginTaskApproval(
     val title: String,
     val summary: String,
     val details: String,
+    val target: String = "",
 )
 
 data class PluginTaskSnapshot(
@@ -24,6 +25,13 @@ data class PluginTaskSnapshot(
 ) {
     val active: Boolean
         get() = !state.isTerminal && state != TurnState.NEEDS_REVIEW && state != TurnState.INTERRUPTED
+}
+
+/** Main-thread acknowledgement for a single user click. A withdrawn request is not a launch failure. */
+enum class PluginConversationLaunchResult { OPENED, FAILED, WITHDRAWN }
+
+fun interface PluginConversationReturn {
+    fun open(onResult: (PluginConversationLaunchResult) -> Unit)
 }
 
 /** User-operated native surfaces only. No tool execution, automatic permission grant, or storage access. */
@@ -51,12 +59,15 @@ interface PluginTaskHost {
     fun dismissFloatingConversation() {}
 
     /** Yield for physical-device use; only an explicit subsequent human click may invoke this return action. */
-    fun yieldFloatingConversation(): (() -> Unit)? {
+    fun yieldFloatingConversation(): PluginConversationReturn? {
         dismissFloatingConversation()
         return null
     }
 
-    fun openConversation(task: PluginTaskIdentity)
+    fun openConversation(
+        task: PluginTaskIdentity,
+        onResult: (PluginConversationLaunchResult) -> Unit,
+    )
 }
 
 /** Optional trusted native presentation notified by the host's approval sink, never by tool arguments. */

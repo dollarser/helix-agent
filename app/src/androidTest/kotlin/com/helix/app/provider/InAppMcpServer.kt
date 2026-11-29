@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class InAppMcpServer(
     concurrentRequests: Boolean = false,
+    private val readText: String = READ_TEXT,
     private val onMethod: (String) -> Unit = {},
 ) : AutoCloseable {
     private val workers =
@@ -167,7 +168,7 @@ internal class InAppMcpServer(
                 JSONObject()
                     .put(
                         "content",
-                        JSONArray().put(JSONObject().put("type", "text").put("text", READ_TEXT)),
+                        JSONArray().put(JSONObject().put("type", "text").put("text", readText)),
                     ).put("isError", false)
             }
 

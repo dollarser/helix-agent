@@ -147,6 +147,23 @@ class AttachmentClassifierTest {
     }
 
     @Test
+    fun presentationLabelsRequireMatchingContainerMagicAndExtension() {
+        val cfb = byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31)
+        val zip = byteArrayOf(80, 75, 3, 4, 20, 0)
+
+        fun classify(
+            bytes: ByteArray,
+            name: String,
+        ) = AttachmentClassifier.classify(ContentProbe.probeBytes(bytes, bytes.size.toLong()), name)
+        assertEquals(AttachmentClassification.TextAttachment(TextAttachmentKind.PPT), classify(cfb, "deck.PpT"))
+        assertEquals(AttachmentClassification.TextAttachment(TextAttachmentKind.PPTX), classify(zip, "deck.PPTX"))
+        assertEquals(unsupported(AttachmentCategory.DOCUMENT), classify(cfb, "deck.pptx"))
+        assertEquals(unsupported(AttachmentCategory.DOCUMENT), classify(zip, "deck.ppt"))
+        assertEquals(unsupported(AttachmentCategory.DOCUMENT), classify(cfb.dropLast(1).toByteArray(), "deck.ppt"))
+        assertEquals(unsupported(AttachmentCategory.DOCUMENT), classify(cfb, "budget.xls"))
+    }
+
+    @Test
     fun utf8HtmlIsAnExtractedTextAttachment() {
         // HTML is UTF-8 text (it passes the encoding gate); the extension picks the kind and the
         // extractor parses the real bytes.

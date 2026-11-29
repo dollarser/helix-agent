@@ -2,6 +2,7 @@ package com.helix.app.plugin
 
 import android.content.Context
 import com.helix.app.FloatingChatActivity
+import com.helix.extensions.plugin.PluginConversationLaunchResult
 import com.helix.extensions.plugin.PluginTaskHost
 import com.helix.extensions.plugin.PluginTaskIdentity
 import com.helix.extensions.plugin.PluginTaskSnapshot
@@ -61,8 +62,17 @@ internal class PluginTaskHostAdapter(
         access.requestStop(task)
     }
 
-    override fun openConversation(task: PluginTaskIdentity) {
-        if (task(task) != null) FloatingChatActivity.open(context, task)
+    override fun openConversation(
+        task: PluginTaskIdentity,
+        onResult: (PluginConversationLaunchResult) -> Unit,
+    ) {
+        if (task(task) !=
+            null
+        ) {
+            FloatingChatActivity.open(context, task, onResult)
+        } else {
+            onResult(PluginConversationLaunchResult.WITHDRAWN)
+        }
     }
 
     override val floatingConversationOpen: Boolean get() = FloatingChatActivity.expanded.value

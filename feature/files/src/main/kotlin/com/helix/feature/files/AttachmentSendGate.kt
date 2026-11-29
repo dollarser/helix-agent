@@ -134,7 +134,7 @@ object AttachmentSendGate {
         s: StagedAttachment,
         text: AttachmentMaterialization.Text,
     ): String? =
-        if (text.kind.isExtractedDocument) {
+        if (text.kind.isPresentation || text.kind.isExtractedDocument) {
             text.content
         } else {
             try {

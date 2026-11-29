@@ -66,7 +66,16 @@ object AttachmentMaterializer {
             }
             when (val classification = AttachmentClassifier.classify(ContentProbe.probe(file), fileName)) {
                 is AttachmentClassification.TextAttachment -> {
-                    if (classification.kind.isExtractedDocument) {
+                    if (classification.kind.isPresentation) {
+                        AttachmentMaterialization.Text(
+                            fileName = name,
+                            kind = classification.kind,
+                            content = "",
+                            sha256 = actual,
+                            truncated = false,
+                            sizeBytes = Files.size(file),
+                        )
+                    } else if (classification.kind.isExtractedDocument) {
                         // PDF / DOCX / HTML: the raw bytes are a container, not UTF-8 text. The
                         // model-visible content is EXTRACTED on-device (best-effort, fail-closed);
                         // the SHA and size still bind the FULL raw file.

@@ -99,6 +99,9 @@
     <string name="tool_details_hide">收起详情</string>
     <string name="tool_status_detail">状态：%1$s</string>
     <string name="tool_purpose_write">写入文件</string>
+    <string name="tool_purpose_edit_office_original">修改 Office 原文件</string>
+    <string name="tool_purpose_edit_office_copy">创建编辑后的 Office 副本</string>
+    <string name="tool_purpose_export_pdf">生成 PDF</string>
     <string name="tool_purpose_edit">修改文件</string>
     <string name="tool_purpose_read">读取内容</string>
     <string name="tool_purpose_inspect">查询信息</string>

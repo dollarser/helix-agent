@@ -42,6 +42,8 @@ enum class TextAttachmentKind {
     JSON,
     PDF,
     DOCX,
+    PPT,
+    PPTX,
     HTML,
     ;
 
@@ -52,6 +54,10 @@ enum class TextAttachmentKind {
      */
     val isExtractedDocument: Boolean
         get() = this == PDF || this == DOCX || this == HTML
+
+    /** Presentation bodies are read only through explicit document plugin operations. */
+    val isPresentation: Boolean
+        get() = this == PPT || this == PPTX
 }
 
 /**

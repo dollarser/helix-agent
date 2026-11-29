@@ -110,6 +110,19 @@ class AttachmentContextTest {
     }
 
     @Test
+    fun presentationsAdvertiseOnlyExplicitPluginInspectionAndSlideReading() {
+        for (kind in listOf(TextAttachmentKind.PPT, TextAttachmentKind.PPTX)) {
+            val attachment = block("PRIVATE_SLIDE_TEXT", false, "deck.${kind.name.lowercase()}", kind)
+            val message = AttachmentContext.buildUserMessageContent("", listOf(attachment))
+            assertTrue(message.contains("documents_inspect"))
+            assertTrue(message.contains("documents_read"))
+            assertFalse(message.contains("documents_view"))
+            assertFalse(message.contains("PRIVATE_SLIDE_TEXT"))
+            assertEquals("scope:app:$relativePath", pathValueOf(message))
+        }
+    }
+
+    @Test
     fun everyNonImageKindUsesMetadataOnlyRegardlessOfSize() {
         for (kind in TextAttachmentKind.entries) {
             for (content in listOf("NEVER_INLINE_MARKER", "🙂".repeat(5000))) {

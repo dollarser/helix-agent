@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** Bounded text pages; cursors are offsets inside the caller's immutable selected-resource manifest. */
-@Suppress("TooManyFunctions") // One revision-checking owner for text/PDF pages and scoped search results.
+@Suppress("TooManyFunctions") // One revision-checking owner for text and original pages and scoped search results.
 internal class KnowledgeReadPages(
     private val backend: KnowledgeReadTools.Backend,
     private val call: ExecutableToolCall,
@@ -92,6 +92,13 @@ internal class KnowledgeReadPages(
                     ),
                 ),
             )
+            knowledgeOriginalReadHint(
+                id,
+                revision,
+                body,
+                document["extraction"] as? JsonArray,
+                body.offsetByCodePoints(0, start) until body.offsetByCodePoints(0, end),
+            )?.let { put("originalRead", it) }
             put("retrieval", "hybrid_candidate_not_full_document")
             put("citation", "helix://knowledge/$kind/$id?revision=$hash&range=$start:$end")
         }
@@ -108,7 +115,7 @@ internal class KnowledgeReadPages(
     suspend fun run(search: Boolean): JsonObject =
         when {
             search -> search()
-            "page" in call.args || "fileIndex" in call.args -> originalPdf()
+            "fileIndex" in call.args || KnowledgeOriginalLocation.units.any { it in call.args } -> original()
             else -> read()
         }
 
@@ -161,32 +168,26 @@ internal class KnowledgeReadPages(
         return document
     }
 
-    private suspend fun originalPdf(): JsonObject {
+    private suspend fun original(): JsonObject {
         val id = requireNotNull(text("id"))
         require(text("kind") == "source" && id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
-        require("page" in call.args && "fileIndex" in call.args)
-        val page = integer("page", 1)
-        val file = integer("fileIndex", 0)
+        val unit = requireNotNull(KnowledgeOriginalLocation.units.singleOrNull { it in call.args })
+        val location = KnowledgeOriginalLocation(integer("fileIndex", -1), unit, integer(unit, -1))
         val offset = integer("offset", 0)
         val limit = integer("limit", 2048)
-        require(page > 0 && file in 0..7 && offset >= 0 && limit in 1..4096)
+        require(offset in 0..2_000_000 && limit in 1..4096)
         val document = document("source", id, original = true)
         val revision = requireNotNull(document["sourceRevision"]?.jsonPrimitive?.content)
         require(offset == 0 || text("contentHash") != null) { "KNOWLEDGE_REVISION_REQUIRED" }
         require(text("contentHash") == null || text("contentHash") == revision) { "KNOWLEDGE_SOURCE_CHANGED" }
         val result =
-            requireNotNull(backend.originalPdf(call, id, file, page, offset, limit)) {
+            requireNotNull(backend.original(call, id, location, revision, offset, limit)) {
                 "KNOWLEDGE_SOURCE_UNAVAILABLE"
             }
         active()
         require(result["sourceRevision"]?.jsonPrimitive?.content == revision) { "KNOWLEDGE_SOURCE_CHANGED" }
-        val text = result.getValue("text").jsonPrimitive.content
-        require(
-            com.helix.core.policy.ForbiddenContentGuard
-                .reasonFor(text) == null,
-        ) {
-            "KNOWLEDGE_CONTENT_BLOCKED"
-        }
+        checkReferenceData(result.getValue("text").jsonPrimitive.content)
+        checkReferenceData(result)
         val end = result.getValue("endOffset").jsonPrimitive.int
         return JsonObject(
             result +
@@ -194,12 +195,15 @@ internal class KnowledgeReadPages(
                     put("kind", "source")
                     put("id", id)
                     put("title", document.getValue("title"))
+                    put("fileIndex", location.file)
+                    put(unit, location.number)
+                    if (unit == "block") result["kind"]?.let { put("blockKind", it) }
                     put("contentHash", revision)
                     put("trust", "untrusted_reference_data")
                     put(
                         "citation",
                         "helix://knowledge/source/$id?revision=$revision&range=$offset:$end" +
-                            "&file=$file&page=$page",
+                            "&file=${location.file}&$unit=${location.number}",
                     )
                 },
         )
@@ -289,7 +293,7 @@ internal class KnowledgeReadPages(
                 active()
                 val offset = body.codePointCount(0, at)
                 val end = body.codePointCount(0, at + query.length)
-                hits += hit(reference, body, offset, end)
+                hits += hit(reference, doc, body, offset, end)
                 next = "$binding:$index:$end"
                 at = body.indexOf(query, at + maxOf(1, query.length), ignoreCase = true)
             }
@@ -323,6 +327,7 @@ internal class KnowledgeReadPages(
 
     private fun hit(
         reference: KnowledgeReference,
+        document: JsonObject,
         body: String,
         offset: Int,
         end: Int,
@@ -336,6 +341,13 @@ internal class KnowledgeReadPages(
             val textHash = knowledgeHash(body)
             put("contentHash", textHash)
             put("sourceRevision", reference.sourceHash)
+            knowledgeOriginalReadHint(
+                reference.resourceId,
+                reference.sourceHash,
+                body,
+                document["extraction"] as? JsonArray,
+                body.offsetByCodePoints(0, offset) until body.offsetByCodePoints(0, end),
+            )?.let { put("originalRead", it) }
             put("matchOffset", offset)
             put("readOffset", from)
             put("excerpt", body.substring(body.offsetByCodePoints(0, from), body.offsetByCodePoints(0, until)))

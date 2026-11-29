@@ -41,8 +41,14 @@ private fun LazyListState.endAnchorVisible(): Boolean {
         anchor.offset + anchor.size <= layout.viewportEndOffset
 }
 
-private fun LazyListState.needsEndScroll(lastIndex: Int): Boolean =
-    lastIndex >= 0 && !isScrollInProgress && canScrollForward
+private fun LazyListState.endScrollTarget(): Int? {
+    val layout = layoutInfo
+    val lastIndex = layout.totalItemsCount - 1
+    if (lastIndex < 0 || isScrollInProgress || !canScrollForward) return null
+    // In a very short viewport even the trailing padding can fill the list. Repeating the same
+    // scrollToItem cannot move its last item any further and would trigger another layout forever.
+    return lastIndex.takeUnless { firstVisibleItemIndex == it && firstVisibleItemScrollOffset == 0 }
+}
 
 /** Following is presentation state: user scrolling never changes the running task. */
 @Composable
@@ -96,7 +102,7 @@ private fun FollowingTimeline(
         // Each completed layout can expose more of a growing reply even when the item count stays fixed.
         snapshotFlow { state.layoutInfo }.collect { layout ->
             val lastIndex = layout.totalItemsCount - 1
-            if (following && state.needsEndScroll(lastIndex)) {
+            if (following && state.endScrollTarget() != null) {
                 automaticScroll = true
                 try {
                     state.scrollToItem(lastIndex)

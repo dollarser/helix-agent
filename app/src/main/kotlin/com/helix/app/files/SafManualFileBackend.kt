@@ -162,7 +162,14 @@ internal class SafManualFileBackend(
         tree(true)
     }
 
-    override fun stat(path: String): WorkspaceFileInfo? = lookup(path)?.let { WorkspaceFileInfo(it.directory, it.size) }
+    override fun stat(path: String): WorkspaceFileInfo? =
+        lookup(path)?.let {
+            WorkspaceFileInfo(
+                it.directory,
+                it.size,
+                it.flags and Document.FLAG_SUPPORTS_WRITE.toLong() != 0L,
+            )
+        }
 
     override fun children(path: String): List<String> =
         entries(requireNotNull(lookup(path)).uri).map { it.name }.also {

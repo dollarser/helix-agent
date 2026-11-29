@@ -20,12 +20,11 @@ private val originalExtensions =
         "text/plain" to "txt",
         "text/html" to "html",
         "application/pdf" to "pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
         "image/png" to "png",
         "image/jpeg" to "jpg",
         "image/gif" to "gif",
         "image/webp" to "webp",
-    )
+    ) + knowledgeOfficeTypes
 
 internal fun knowledgeOriginal(
     store: KnowledgeStore,
@@ -38,7 +37,15 @@ internal fun knowledgeOriginal(
     val reference = files.getJSONObject(index).getString("reference")
     require(!reference.startsWith("unavailable:backup:")) { "KNOWLEDGE_ORIGINAL_NOT_IN_BACKUP" }
     require(reference in store.documents.references("originals/${item.id}")) { "Original is outside this source" }
-    return store.documents.read(reference, MAX_FILE_BYTES)
+    val original = store.documents.read(reference, MAX_FILE_BYTES)
+    val manifest = files.getJSONObject(index)
+    if (manifest.has("sha256")) require(manifest.getString("sha256") == original.hash) { "KNOWLEDGE_SOURCE_CHANGED" }
+    if (manifest.has("size")) {
+        require(manifest.getLong("size") == original.bytes.size.toLong()) {
+            "KNOWLEDGE_SOURCE_CHANGED"
+        }
+    }
+    return original
 }
 
 internal class KnowledgeImporter(
@@ -125,10 +132,13 @@ internal class KnowledgeImporter(
         if (previous.rawText != incoming.rawText || previous.sourceUrl != incoming.sourceUrl) return false
         return try {
             val files = JSONArray(previous.filesJson)
-            require(files.length() == JSONArray(incoming.filesJson).length())
+            val fresh = JSONArray(incoming.filesJson)
+            require(files.length() == fresh.length())
             val digest = MessageDigest.getInstance("SHA-256")
             digest.update(previous.rawText.toByteArray())
             for (index in 0 until files.length()) {
+                fun type(file: JSONObject) = knowledgeImportMime(file.getString("mime"), file.optString("name"))
+                require(type(files.getJSONObject(index)) == type(fresh.getJSONObject(index)))
                 val bytes = knowledgeOriginal(store, previous, index).bytes
                 digest.update(MessageDigest.getInstance("SHA-256").digest(bytes))
             }
@@ -159,15 +169,22 @@ internal class KnowledgeImporter(
                     null,
                     null,
                 )?.use { if (it.moveToFirst()) it.getString(0)?.take(200) else null } ?: "Shared file ${index + 1}"
-        val mime = context.contentResolver.getType(uri) ?: intent.type ?: "application/octet-stream"
+        val mime =
+            (context.contentResolver.getType(uri) ?: intent.type ?: "application/octet-stream")
+                .substringBefore(';')
+                .trim()
+                .lowercase()
         val part = java.io.ByteArrayOutputStream()
         val fileDigest = MessageDigest.getInstance("SHA-256")
         requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
             copyBounded(input, part, fileDigest)
         }
-        val stored = "$index.${originalExtensions[mime] ?: "bin"}"
-        val published = store.documents.save("originals/$id", stored, part.toByteArray(), mimeType = mime)
-        digest.update(fileDigest.digest())
+        val stored = "$index.${originalExtensions[knowledgeImportMime(mime, name)] ?: "bin"}"
+        val storageMime = if (mime == "*/*") "application/octet-stream" else mime
+        val published = store.documents.save("originals/$id", stored, part.toByteArray(), mimeType = storageMime)
+        val capturedHash = fileDigest.digest()
+        check(published.hash == capturedHash.joinToString("") { "%02x".format(it) }) { "KNOWLEDGE_SOURCE_CHANGED" }
+        digest.update(capturedHash)
         return JSONObject()
             .put("name", name)
             .put("mime", mime)

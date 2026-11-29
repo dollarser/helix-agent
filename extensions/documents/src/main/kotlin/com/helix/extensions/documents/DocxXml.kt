@@ -28,7 +28,7 @@ internal object DocxXml {
 
     fun parse(
         bytes: ByteArray,
-        expectedRoot: Pair<String, String>,
+        expectedRoot: Pair<String, String>?,
         content: DefaultHandler2,
     ) {
         checkDocument(bytes.size <= MAX_BYTES, "RESOURCE_LIMIT")
@@ -54,7 +54,7 @@ internal object DocxXml {
     }
 
     private class Guard(
-        private val expected: Pair<String, String>,
+        private val expected: Pair<String, String>?,
         private val content: DefaultHandler2,
     ) : DefaultHandler2() {
         private var depth = 0
@@ -64,6 +64,24 @@ internal object DocxXml {
             publicId: String?,
             systemId: String?,
         ): Unit = throw SAXException("DTD forbidden")
+
+        override fun comment(
+            ch: CharArray,
+            start: Int,
+            length: Int,
+        ) = content.comment(ch, start, length)
+
+        override fun startCDATA() = content.startCDATA()
+
+        override fun startPrefixMapping(
+            prefix: String,
+            uri: String,
+        ) = content.startPrefixMapping(prefix, uri)
+
+        override fun processingInstruction(
+            target: String,
+            data: String?,
+        ) = content.processingInstruction(target, data)
 
         override fun resolveEntity(
             publicId: String?,
@@ -77,9 +95,7 @@ internal object DocxXml {
             attributes: Attributes,
         ) {
             if (++depth > 64) throw SAXException("XML depth limit")
-            if (depth == 1 &&
-                (uri != expected.first || localName != expected.second)
-            ) {
+            if (depth == 1 && expected != null && expected != (uri to localName)) {
                 throw SAXException("Unexpected XML root")
             }
             content.startElement(uri, localName, qName, attributes)

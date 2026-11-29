@@ -1,10 +1,9 @@
 package com.helix.app.plugin
 
 import android.content.Context
-import com.helix.app.R
-import com.helix.app.approval.ApprovalUiMapper
 import com.helix.extensions.plugin.PluginTaskApproval
 import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.feature.conversation.presentation.ToolPurpose
 import com.helix.feature.conversation.presentation.approvalProfileLabel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -23,42 +22,56 @@ internal object NativeApprovalDisplay {
             args: List<String> = emptyList(),
         ) = context.getString(res, *args.toTypedArray())
 
-        val details = details(context, card)
+        val target = concreteTarget(card)
+        val details = details(context, card, target)
         return PluginTaskApproval(
             card.approvalId,
-            label(
-                com.helix.feature.conversation.presentation.ToolPurpose
-                    .actionRes(card.toolName),
-            ),
+            label(ToolPurpose.actionRes(card.toolName, card.arguments)),
             listOfNotNull(
-                context.getString(
-                    ConversationR.string.approval_field_line,
-                    label(ConversationR.string.approval_target),
-                    concreteTarget(card) ?: label(card.targetRes),
-                ),
                 label(card.operationRes, card.operationArgs.map { label(it) }),
-                card.networkOrigin,
+                card.expectedImpact.takeIf { it.isNotBlank() }?.let {
+                    context.getString(
+                        ConversationR.string.approval_field_line,
+                        label(ConversationR.string.approval_expected_impact),
+                        it,
+                    )
+                },
             ).joinToString("\n"),
             details,
+            card.networkOrigin ?: target ?: label(card.targetRes),
         )
     }
 
     /** Only known identity fields, never commands, entered text, URL queries or a generic JSON fallback. */
     internal fun concreteTarget(card: ApprovalCardUi): String? {
+        val args = Json.parseToJsonElement(card.arguments) as? JsonObject
         val field =
             when (card.toolName) {
                 "ui_launch", "ui_apps" -> "packageName"
                 "read", "write", "edit" -> "path"
-                else -> return null
-            }
-        val args = Json.parseToJsonElement(card.arguments) as? JsonObject
+                "documents_edit" -> ToolPurpose.officeEditTargetField(args)
+                "documents_html_to_pdf" -> "filename"
+                else -> null
+            } ?: return null
         val target = (args?.get(field) as? JsonPrimitive)?.takeIf { it.isString }?.content
-        return target?.takeIf {
-            it.isNotBlank() &&
-                it.none { ch -> Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT.toInt() } &&
-                if (field == "packageName") PACKAGE_NAME.matches(it) else "://" !in it && '?' !in it && '#' !in it
+        return target?.takeIf { safeTarget(it, field) }?.let {
+            if (card.toolName == "documents_edit" && field == "filename") "scope:app:output/$it" else it
         }
     }
+
+    private fun safeTarget(
+        target: String,
+        field: String,
+    ): Boolean =
+        target.isNotBlank() &&
+            target.none { ch -> Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT.toInt() } &&
+            if (field ==
+                "packageName"
+            ) {
+                PACKAGE_NAME.matches(target)
+            } else {
+                "://" !in target && '?' !in target && '#' !in target
+            }
 
     private val PACKAGE_NAME = Regex("[a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
@@ -66,6 +79,7 @@ internal object NativeApprovalDisplay {
     private fun details(
         context: Context,
         card: ApprovalCardUi,
+        target: String?,
     ): String {
         fun label(
             res: Int,
@@ -78,7 +92,7 @@ internal object NativeApprovalDisplay {
         ) = context.getString(ConversationR.string.approval_field_line, label(res), value)
         return listOfNotNull(
             line(ConversationR.string.approval_source, label(card.sourceRes, card.sourceArgs)),
-            line(ConversationR.string.approval_target, label(card.targetRes)),
+            line(ConversationR.string.approval_target, listOfNotNull(label(card.targetRes), target).joinToString("\n")),
             line(
                 ConversationR.string.approval_scope,
                 if (card.scope ==
