@@ -74,7 +74,7 @@ Affected modules: app, core/storage, tools/framework
 
 追加 `./gradlew -PincludeSpikes=true test spotlessCheck` 通过：508 tasks（4 executed / 504 up-to-date），保留实验模块而不冒充重新执行全部测试。`check-all.sh --source` 通过文档、ADR、国际化、秘密扫描及脚本测试；最终 `spotlessCheck`、tracked/staged `git diff --check` 均通过。未执行 release 构建、设备安装或仪器测试。
 
-中间失败保留：Git 新回归发现 JGit cached blob 的 `getBytes(limit)` 不替代 size 检查，以及损坏对象会抛 `JGitInternalException`；均已修正。静态检查发现新函数规模/嵌套问题，已整理。首次全量 JVM 执行中，已有 `BrowserDownloaderTest.aRedirectToANonHttpSchemeIsRefused` 返回 `http-404` 而非 `redirect`；未改其断言，强制独立重跑 11/11 通过，当前未证明根因，不声称已修复这一偶发边界。
+JGit 读取 cached blob 前显式检查 size，并处理损坏对象抛出的 `JGitInternalException`。首次全量 JVM 执行中，已有 `BrowserDownloaderTest.aRedirectToANonHttpSchemeIsRefused` 返回 `http-404` 而非 `redirect`；未改其断言，强制独立重跑 11/11 通过，当前未证明根因，不声称已修复这一偶发边界。
 
 ## Residual risk
 

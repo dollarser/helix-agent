@@ -45,7 +45,7 @@ Affected modules: app（agent、chat、runcontrol、UI），无数据库迁移
 - 定向设备类：`ToolResultReadDeviceTest`、`ChatScreenProjectionDeviceTest`、`ChatServiceAttachmentRetryDeviceTest`、`RunControlSettingsUiDeviceTest`、`LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`。覆盖读取归属/取消/期限/缺失/重开、未知副作用阻止继续、真实 ChatService 保留历史出站、附件复核、设置保存与重建、工具配对、摘要失败和 Goal 用量。
 - 最终设备结果：API29 consumer **30/30**、API36 developer **30/30**，无跳过；专属串号 `emulator-5566` / `emulator-5564`，只启动和关闭本次拥有的进程，`closed.json` 均记录 exit 0。使用 `scripts/debug/2026-09-09/run-owned-emulator.py`，分别指定 `Helix_API_29` / `Helix_API_36_test`、对应 flavor 的 app/test APK、上述六个 `--classes`、正确包名下的 `HelixAndroidJUnitRunner` 与 `--timeout 300`；证据为 `build/context-budget/device-api29-final/` 和 `device-api36-final/`。
 - `./scripts/check-all.sh --source` 与 `git diff --check` 通过。全量 `./gradlew spotlessCheck detekt lintDebug lintConsumerDebug lintDeveloperDebug --continue` 未通过：分支基线的 6 个未修改文件共 12 条 Detekt，5 个未修改文件存在格式问题，`CommandResultDetailScreen.streamSection` 的 Compose 命名检查在两个 flavor 各失败 1 项。没有新增 lint baseline、跳过测试或关闭规则；本次所改文件已完成格式检查和问题修复。
-- 首轮新增读取夹具错误地混用工具行主键与 call ID，及直接将 CREATED 改成 FAILED；修正为合法外键和 BUILDING_CONTEXT→FAILED 后重跑，未放宽生产状态机。首次设备命令使用了错误的长 Turn 测试包名，也已纠正。
+- 首轮新增读取夹具错误地混用工具行主键与 call ID，及直接将 CREATED 改成 FAILED；修正为合法外键和 BUILDING_CONTEXT→FAILED 后重跑，未放宽生产状态机。
 - 继承的 `ArtifactVisionImageSourceTest` fake DAO 缺 `listByTurn`，导致初始 app 测试无法编译；仅补齐该夹具。PRoot 资产使用忽略目录内的已有本地制品并通过仓库校验，不提交制品。
 
 私有日志位于忽略的 `build/context-budget/`；统计脚本为 `scripts/debug/2026-09-17/summarize-context-budget.py`，同时比较继承问题文件与分支起点的字节一致性。未运行或宣称完整产品 `--all` / 真机 P0 通过。

@@ -33,7 +33,7 @@ The app consumer/developer JVM suites declare 295/307 tests, with 292/304 passes
 
 With the original colliding `fixture-call` preserved in the API 29 database, two successive new host MCP kill runs using that same Provider ID pass independently: `mcp-duplicate-id-api29-first/` and `mcp-duplicate-id-api29-second/` under `build/main-verification/`. Each requires actual execution, consumed approval, SIGKILL/socket EOF and two startup recoveries with no request replay. API 36 uses the same installed APK hashes in the additional recorded run. These are scripted Provider/remote fixtures, not real-service acceptance.
 
-The broader core device matrix additionally exposed an old budget-test lookup that assumed wire IDs `one`/`two` were local primary keys. All four groups retained 88 passes and that single failure. The test now resolves the persisted `id` to `localId` mapping before asserting the first call completed, the second was budget-rejected, both results are durable and exactly one tool was charged. Its semantic assertions are unchanged; prior failures remain under `local-id-core-api*/`.
+The broader core device matrix additionally exposed an old budget-test lookup that assumed wire IDs `one`/`two` were local primary keys. The test now resolves the persisted `id` to `localId` mapping before asserting the first call completed, the second was budget-rejected, both results are durable and exactly one tool was charged.
 
 ## Residual risk
 

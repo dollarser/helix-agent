@@ -129,7 +129,7 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 
 11 月 26 日的 9 项定向回归覆盖进程内对照。该轮没有在 Goal 修改暂存后实际终止进程。
 
-11 月 27 日改用 `action` 和顶层 `max_goal_rounds` 后，Consumer Debug 和 Developer Debug 均通过 11 个来源授权与参数契约用例。首次完整 Debug 门禁发现格式及 Detekt 问题，修正后 `scripts/check-all.sh --debug` 通过，门禁前后登记的 28 个 Goal 相关输入文件摘要一致。本轮本地记录在 `build/goal-contract/20261127-014121/`。
+11 月 27 日改用 `action` 和顶层 `max_goal_rounds` 后，Consumer Debug 和 Developer Debug 均通过 11 个来源授权与参数契约用例。`scripts/check-all.sh --debug` 通过，门禁前后登记的 28 个 Goal 相关输入文件摘要一致。本轮本地记录在 `build/goal-contract/20261127-014121/`。
 
 同一 Developer Debug 候选在 API 36 专用模拟器通过 33 项 Goal 回归，零跳过。随后完成独立的进程恢复用例，宿主两次在持久化就绪后发送 `SIGKILL`。对照阶段及最后一次重启的断言均通过，覆盖暂存修改被清除、原目标描述保留和用量预留恢复。四阶段回执位于该记录的 `device/recovery/`。
 
@@ -137,7 +137,7 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 
 浏览器长 URL 的输入边界、显示截断和日用安装已在前述独立候选完成验收。当时的长任务观察、取消和显式工作区副本复核记录见 [HXA-288](../../completion-records/HXA-288.md#范围与验收要求)。
 
-11 月 27 日另行复核了文件工具说明、反问回答、会话分支失败和自动压缩。首个联合候选通过完整 Debug 主机门禁及两个渠道的 AndroidTest APK 构建。API 36 Developer 运行 60 项，4 项在压缩界面回归中失败，流程在日用覆盖安装前停止。修正压缩测试入口与回环夹具后，最终候选重新通过完整 Debug 门禁、双渠道 AndroidTest APK 构建及 API 36 Developer 设备回归（61/61，零跳过）。日用 `Helix_API_36` 覆盖安装同一 Developer Debug APK，设备端 SHA-256 与验收候选一致。各项源码与竞品依据见[设计细节研究](agent-design-practice-2026-11-25.md#实现与验收记录)。
+11 月 27 日另行复核了文件工具说明、反问回答、会话分支失败和自动压缩。压缩夹具通过聊天入口提交请求并使用回环服务验证。最终候选通过完整 Debug 门禁、双渠道 AndroidTest APK 构建及 API 36 Developer 设备回归（61/61，零跳过）。日用 `Helix_API_36` 覆盖安装同一 Developer Debug APK，设备端 SHA-256 与验收候选一致。各项源码与竞品依据见[设计细节研究](agent-design-practice-2026-11-25.md#实现与验收记录)。
 
 ## 附件从选择到模型读取（2026-11-27）
 

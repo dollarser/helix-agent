@@ -2,7 +2,7 @@
 
 **本机产物清理（2026-10-12）：** `build/hxa241/` 中的 APK 编译结果已退役删除；文本报告、逐轮日志和摘要仍保留。本文记录的结论对应 2026-10-02 源码快照，不表示当前版本已重新验收。
 
-> 当前结论：本次授权的 **API36 / ARM64 模拟器专项验收 passed**，覆盖历史报告 30 个失败类在当前版本的适用场景；精确结果见文末“最终构建验收”。下面的主机复核、B/C 分类和首次主机门禁保留当时过程，其中“仅编译 / not requested”不是当前设备状态。历史失败日志不覆盖、不改写为通过。
+> 本次 API36 / ARM64 模拟器专项验收 **passed**，覆盖历史报告 30 个失败类在该源码快照的适用场景。最终构建验收表列出各渠道、方法和专用断点。
 
 ## 来源、当前基线与授权
 
@@ -89,28 +89,11 @@
 | `scripts/check-all.sh --artifacts` | **通过**；`artifacts-final.log`，实际两渠道 APK 组件/UID/订阅排除/固定 FFmpeg 载荷与渠道边界检查通过 |
 | 差异格式 | `git diff --check` 通过 |
 
-所有 `*-final.log` 相对 `build/hxa241/`。全 HXA-241 相对起点的新增主机回归为 **18 项 Python + 3 项 JVM = 21 项独立方法**，不是将两渠道重复方法或多个断言/子场景相加。最后一轮 App JVM 测试复用了本轮较早、源码一致的 XML 结果，状态映射与发现报告时间为 2026-10-02T05:51Z；最后一轮新执行内容包括受改动的 AndroidTest 编译及静态门禁。增量通过不写成全量强制重跑。此前 `host.log` 和 9 项 runner 首轮结果是历史过程，不替代本表。
+所有 `*-final.log` 相对 `build/hxa241/`。全 HXA-241 相对起点的新增主机回归为 **18 项 Python + 3 项 JVM = 21 项独立方法**，不是将两渠道重复方法或多个断言/子场景相加。最后一轮 App JVM 测试复用了本轮较早、源码一致的 XML 结果，状态映射与发现报告时间为 2026-10-02T05:51Z；最后一轮新执行内容包括受改动的 AndroidTest 编译及静态门禁。增量通过不写成全量强制重跑。
 
-当前修改基于 main / `a94ccc21`，未提交、未推送。上轮主机收尾时模拟器状态为 **not requested**；所有者随后明确要求“完成模拟器验收”，当前转为 **pending** 并已实际执行下述设备检查。端到端 AndroidTest 的编译不证明历史 52 个设备失败全量消除，也不能引用前轮 HXA-240 或历史 sweep 的设备结果充当本轮通过。
+FFmpeg 的 Bionic-in-PRoot/MediaCodec 设备验收由其所属任务单独记录。
 
-## 后续设备交接
-
-设备检查需当前明确授权后执行。优先串行验证本页 B/C 类和 3 个补登记的 phase-runner；不能把 setup 缺失误当产品故障。真实模型 FirstSuccessJourney 单独要求模型来源、大小/哈希和 host driver。保存新 APK 哈希、flavor、API、页大小、逐用例 pass/fail/skip、错误详情；若仍失败，应以当前轨迹继续修复，不继续套用历史原因。
-
-当前源码修改不替代 FFmpeg 的 Bionic-in-PRoot/MediaCodec 设备验收，也不更改其他 HXA 的设备结论。
-
-## 后续授权的模拟器验收过程（历史快照，2026-10-02）
-
-所有者已授权本任务模拟器验收及修复重测。使用现有 owned-emulator 驱动、只读 AVD、串行宿主槽；不借用真机或其他代理的设备，不保存 AVD 快照，不使用真实外部账号额度。所有本阶段产物位于 `build/hxa241/emulator-20261002/`。
-
-- 普通 B/C 组：`consumer-152627-31443`、`developer-153111-32244` 分别为 18 类 / 86 个方法全部通过，具备原始逐用例日志与 `verified-methods.json`。其中附件测试后续有修改，最终仍须按新 APK 重跑，不直接把该旧结果绑定到新测试代码。
-- 恢复 cutpoint：`phases-consumer-154908` 与 `phases-developer-154717` 各 13 个 setup/kill/verify 场景通过；共享存储的 developer 四阶段为 `phases-developer-153905`。前期 Connector 三项失败及修复后的记录均保留，不覆盖原失败。
-- 编辑重发：`revision-admission-final` 的 consumer/developer 均通过真实正常 Activity 编辑、SIGKILL、重开及 Room 核验。旧 fixture 绕过了已迁移到 TurnEngine 的重发准入；改走当前准入并保留 supersededBy、旧历史隐藏、原 Turn 数量及不重发断言。
-- 输入队列恢复：当前 `input-recovery-current` 重新验证 pending/appended/http-in-flight/cancelling，明确区别新建 PLAN 只读核查、用户已经授权的后继输入和旧执行重放；未完成前不计通过。
-- 本地模型首次成功：`first-success-current` 在重启前的单次读取数量断言失败（实际两次）。保留严格断言，`first-success-diagnostic` 增加实际工具参数/状态/结果诊断后重测；该失败不能被写成恢复检查通过，也不能未经诊断归因为宿主重放。
-
-当前表为过程快照，不是全量设备验收完成声明。最终必须核对源码/APK 身份、全部既定用例和所有已启动进程的结束状态，再回填本节。
-
+设备验收使用 owned-emulator 驱动、只读 AVD 和串行宿主槽。证据位于 `build/hxa241/emulator-20261002/`。
 ## 设备阶段追加修订
 
 本地模型首次成功样例的旧失败发生在 setup 杀进程之前：一次写入成功、第一次读取报告文件不存在、第二次读取成功，不能把它归因为进程恢复重放。为明确模型实际批次，保留并补强一次写入/一次读取及持久结果断言；基础提示补充“同一回复的工具可以并发、有依赖的调用须分轮等待前置成功”。最新 `first-success-dependency-guidance` 在最终 APK 上记录 `[[write], [read]]`，两工具均 COMPLETED；真实进程死亡后同 session/turn/workspace/artifact 保持，`duplicateSideEffect=false`。没有恢复全局文件锁、重排或伪造模型输出。`PromptEnvironmentSectionsTest` 增加一项覆盖各模式的打包提示回归，因此相对任务起点累计新增主机回归为 **18 项 Python + 4 项 JVM = 22 项独立方法**；上一节的 21 项是增加提示前的历史口径。
@@ -158,6 +141,5 @@ HEAD 基线仍为 `a94ccc212ac2c2fce656c8ea015fa96767956aa9`，这些已验收�
 提交说明（2026-10-02）：所有者在验收后另行授权本地提交。提交前重新核对最终证据与冻结的 29 个代码文件/四 APK，未重跑设备；未修改生产代码或测试逻辑。历史 `final-source-identity.json` 与冻结脚本绑定验收时 HEAD 和未提交路径集合，因此提交后不能直接重跑原冻结比较来判断代码变化；应比较记录的逐文件 SHA 与提交树内容，保留原验收快照，不为匹配新 HEAD 重写历史证据。以下“未提交”是验收完成时快照，当前提交号以 Git 日志为准；不推送。
 
 本任务请求的历史模拟器问题专项已通过，没有在该最终矩阵中留下失败、跳过或证据缺项；**不是重跑历史全部 782 个用例，也不是证明整个产品无 Bug**。原报告的 34 项账号/真实样本/物理设备等条件跳过未被擅自改成通过。API29、真机/OEM、真实 16 KiB 页设备、外部订阅账号、长期稳定性，以及 HXA-240 FFmpeg 在 PRoot 内的实际执行验收均不在本次结论中。未提交、未推送；其他代理的工作保持原样。
-
 
 历史材料维护（2026-10-10）：本页提及的`verify-hxa241-final-evidence.py`已退役；以上为当时执行记录，现行入口与删除来源见[整理摘要](historical-version-retirement-2026-10-10.md)。

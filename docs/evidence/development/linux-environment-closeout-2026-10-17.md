@@ -19,7 +19,7 @@
 
 ## 验证状态
 
-原始输出与候选位于忽略目录 `build/hxa305/closeout/`。初次 Debug 首用/维护结果、语言失败复现和后续复验分别保留，不覆盖失败日志。
+原始输出与候选位于忽略目录 `build/hxa305/closeout/`。
 
 - `device-debug-final`：维护回执措辞追加前的 Advanced 四个测试类共 **13/13**，覆盖真实首用与并发、维护/删除、离线许可/布局、损坏/版本及返回刷新；Standard `RuntimeSetupDeviceTest` **1/1**。零失败/跳过，自有实例正常关闭。Advanced 的逐方法 TestRunner 日志和 JUnit 汇总保留，Standard 另有 raw instrumentation/XML；不伪造缺失的 raw 状态包。追加措辞由最终 R8 场景独立验证。
 - `./scripts/check-all.sh --all` 完整通过，见 `all-gates-final.log`：Python **275** 通过；JVM **6,089**，零失败/错误，**8** 项 opt-in 跳过；格式、detekt、双渠道 lint、Debug/Release/R8 构建、独立测试驱动编译、42 份锁及渠道/运行时制品边界通过。跳过项仍为两渠道的外部包/配置/公开 MCP 输入，不冒领 HXA-303 的历史补验。

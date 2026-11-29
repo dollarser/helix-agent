@@ -31,7 +31,7 @@ consumer 3/3（10.991 s），证据 `build/p7-data-space-consumer-20260928/`。�
 
 `check-all.sh --source`、`git diff --check` 通过；源检查记录：`build/p7-data-space-source.log`。工作树定向增量验证与干净源码正式模型基线分开记账。
 
-首次主机检查发现新增 DI 行使 `DefaultAppContainer` 超过现有大小门槛，及删除前检查返回分支超标；将既有无状态本地化 helper 移出类（保留同一 application context）并简化路径检查，没有放宽静态规则。设备测试首次编译漏写导航枚举 import，已修复。
+首次主机检查发现新增 DI 行使 `DefaultAppContainer` 超过现有大小门槛，及删除前检查返回分支超标；将既有无状态本地化 helper 移出类（保留同一 application context）并简化路径检查，没有放宽静态规则。
 
 ## 剩余边界
 

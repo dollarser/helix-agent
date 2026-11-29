@@ -54,7 +54,7 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 - `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false' scripts/check-all.sh --all`：通过，含格式、detekt、Debug/Release lint、全量 JVM 测试、两渠道 Debug/Release APK、release-smoke 测试 APK 编译、依赖锁、渠道/运行时边界及文档/ADR/i18n/秘密扫描。
 - `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1 -Dorg.gradle.parallel=false`：通过，未运行设备 instrumentation。
 - 新增 10 个测试方法，应用层方法分别在两渠道执行；Consumer Debug 1427 项、Developer Debug 1562 项，各有 5 项既有条件跳过，均零失败/错误。Android 工具模块 63 项、存储模块 243 项，均零失败/错误/跳过。
-- 初次完整门禁在 lint 分析 DevicePageToolTest 时出现内部 FIR 错误；保留原失败日志，固定源码后重跑 `:app:lintConsumerDebug` 通过，随后完整门禁通过。没有禁用 lint、跳过测试或修改基线；根因尚未确定，不把重跑通过当成已定位原因。
+- `DevicePageToolTest` 曾触发 Lint 内部 FIR 错误，根因未确定。相同源码下 `:app:lintConsumerDebug` 和完整门禁均通过，原有规则与基线保持有效。
 - 本地忽略的 `build/tool-contracts-*` 保存日志、构建指纹与源码绑定；只在主机验收通过后记录最终候选。后续只补充文档，没有修改应用/测试源码。
 
 ## 2026-11-23 模型接口审查范围

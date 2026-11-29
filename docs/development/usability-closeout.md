@@ -76,7 +76,7 @@ TTS 取消故障注入在读取以 EOF 结束时复现 expected IDLE / actual FA
 
 ## 最终 Release 模拟器与清理
 
-最终独立测试签名 Consumer Release 构建成功；`apksigner verify` 通过，非 Debug，ASR 引擎/锁描述存在且权重不随包。`run-release-smoke.py --verify-reinstall` 在指定 API36 ARM64 模拟器运行：三个基础 UI 用例通过，语言标签选择准备一项通过，同候选覆盖安装后语言/首次使用配置保留一项通过。原先标签点击失败证据保留，不覆盖为历史成功。该结果只证明本候选同包覆盖配置保留，不证明生产签名、跨版本数据库迁移或 Advanced Release 的设备完整矩阵；两渠道 Release/R8 主机产物均通过。
+最终独立测试签名 Consumer Release 构建成功；`apksigner verify` 通过，非 Debug，ASR 引擎/锁描述存在且权重不随包。`run-release-smoke.py --verify-reinstall` 在指定 API36 ARM64 模拟器运行：三个基础 UI 用例通过，语言标签选择准备一项通过，同候选覆盖安装后语言/首次使用配置保留一项通过。该结果只证明本候选同包覆盖配置保留，不证明生产签名、跨版本数据库迁移或 Advanced Release 的设备完整矩阵；两渠道 Release/R8 主机产物均通过。
 
 Release runner 自动移除两个临时 Release 包；随后移除本轮独立 Advanced Debug 包与测试包。原有三个日常 Helix 包保留，既有测试账号已退出，临时凭据桥及 reverse 均关闭。没有操作真机、清除日常数据、修改签名凭据、推送或发布。
 

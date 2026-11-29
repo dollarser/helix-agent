@@ -67,7 +67,7 @@ HXA-125 两阶段测试明确传入 `connectorExternal=true`：第一阶段从 C
 
 生产 schema 适配新增两项 JVM 回归覆盖必填参数仍校验、来源 hash 保留、未知方言/约束及嵌套声明仍拒绝。两 flavor 离线 JVM 与 MCP 合计 574 项：570 通过、4 项预期跳过（两 flavor 各 2 项外部联网 opt-in 测试），无失败或错误。
 
-原始日志在 `app/build/outputs/hxa-125-device/`，保留 `before-schema-fix` 初始失败日志、最终两阶段 instrument 日志及仅含协议/PID 的 logcat 摘要。HXA-124 回归日志位于 `app/build/outputs/connector-acceptance/`。模拟器设备验收为 consumer 的共用实现，developer 本轮仅构建/JVM 验证。此测试不经过 LLM 自动选工具或手工 UI 点击，不承诺完整 agent 任务成功。
+原始日志在 `app/build/outputs/hxa-125-device/`，包含最终两阶段 instrument 日志及仅含协议/PID 的 logcat 摘要。HXA-124 回归日志位于 `app/build/outputs/connector-acceptance/`。模拟器设备验收为 consumer 的共用实现，developer 本轮仅构建/JVM 验证。此测试不经过 LLM 自动选工具或手工 UI 点击，不承诺完整 agent 任务成功。
 
 ## 样本来源与复现
 
@@ -139,7 +139,6 @@ JVM 回归：Skills 40/40；consumer 267 项中 264 通过、3 个本机输入/�
 
 Android 样本测试现在断言整包成功安装，而非旧的失败行为；通过真实 ContentResolver、ConnectorService、SkillRepository 验证 4 个 Skill 默认禁用、逐个启停/读取、两个钉钉原文备份与输入字节一致、移除，以及导入时未注册或连接 MCP。设备日志沿用 `app/build/outputs/hxa-125-supplied/`（最新结果）；旧失败结论保留在本页历史段，不再代表当前行为。
 
-
 最终验证：以上命令均 exit 0；API 29/36 各 1/1 原包安装测试，HXA-124 各 6/6 + 1/1 + 1/1 回归通过；spotless/detekt、docs/ADR/i18n/lockfiles/secrets 与 diff 门禁通过。仅两台专用 AVD 用于测试，完成后关闭删除，未影响其他 worktree 的设备。
 
 | 修复后 APK | SHA-256 |
@@ -183,7 +182,6 @@ python3 -m unittest discover -s scripts/tests -p test_export_codex_mcp.py
 
 最终全部 exit 0；docs、ADR、i18n、lockfiles、secrets 与 diff 门禁通过。双 flavor debug APK 和 consumer AndroidTest APK 均完成构建。本次没有重新执行设备测试，既有模拟器证据保留其原始测试版本边界。仅本地合并，未推送。
 
-
 ## WorkBuddy 用户真实导出验收（2026-09-08）
 
 用户提供 2026-09-07 的 WorkBuddy 导出目录及《Agent 连接器体系技术解析》。此处以导出文件为样本证据，技术解析中的服务工具数和宿主内部机制不当作 Helix 的运行证据。原始材料不纳入仓库，未读取其他应用密钥或迁移登录态；Claude/Grok 订阅账号调用按用户决定暂时搁置，与 Connector bearer 服务验收分开。
@@ -208,9 +206,8 @@ bash scripts/accept-hxa-125-workbuddy.sh <dedicated-api36-serial> build/main-ver
 
 真实样本 JVM 测试覆盖四个 Skill staging/commit 后的全部文件字节一致性。Android 专项走真实 ContentResolver/ConnectorService/SkillRepository，校验 ZIP hash、默认禁用、显式启用/读取正文及全部 references、停用和移除；导入前后 MCP 注册列表不变，不连接真实服务。每个 API 的单个测试方法遍历两个包和全部四个 Skill，不能把方法数写成服务调用数。
 
-原始日志位于本地忽略目录 `build/main-verification/workbuddy-sample/`，首轮功能失败保留为 `initial-failure.xml`，格式和静态检查的中间失败亦保留；最新结果单独记录。真实样本测试在无输入环境下仍为显式 opt-in，不能把默认跳过当成功。
+原始日志位于本地忽略目录 `build/main-verification/workbuddy-sample/`。真实样本测试在无输入环境下仍为显式 opt-in，不能把默认跳过当成功。
 
 剩余边界：这两个市场包的导入验收补齐 WorkBuddy 真实样本缺口；账号级配置中的其他端点仅作结构检查，没有证明其握手、认证或业务兼容。市场包没有认证字段，`needsCredential=false` 只说明配置未声明凭据，不能推断服务可匿名调用。Skill 中宿主名称/工具名仍原样保留，不承诺原文可在 Helix 自动完成 GitHub/可灵任务。独立 bearer 服务的无效凭据、拒绝、厂商撤销与重连仍待账号；HXA-125 保持 in progress，不提前启动 HXA-126。
-
 
 最终结果：上述 Gradle 命令 exit 0（`final-regression.log`）；Skills 42/42、MCP 37/37；consumer 316 项中313通过、3个其他样本/联网 opt-in 跳过，developer 340项中337通过、3个同类跳过，均无失败/错误。WorkBuddy 真实样本在双 flavor 各1/1，未跳过。API29/36 最终测试 APK 各1/1，状态码0且无失败/假设跳过；两次每次覆盖两个包、4个Skill、全部9个引用文件。两项已有导出脚本测试、样本打包重现 hash、Shell/Python 语法及 docs/ADR/i18n/lockfiles/secrets/Runtime边界检查通过。生产 APK 与测试 APK 指纹及原始 XML 汇总见同目录 `result.json`；不把此受影响回归称为全项目全量重跑。

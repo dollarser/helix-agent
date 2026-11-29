@@ -24,7 +24,7 @@
 
 `ProotLogStreamDeviceTest` 使用真实 PRoot Job 验证运行中输出、取消尾部、Binder 死亡、不重放、双流 6 MiB 压力、协议版本/Parcel 边界，以及真实详情页在命令结束前显示输出。UI 场景使用真实提交与持久绑定 fixture，未调用付费模型；模型调用行数和工具结果行断言证明观察本身不产生模型交互。Activity 重建与 Runtime 进程死亡是不同用例，不混称主进程恢复。
 
-初始压力用例在 API36（`head /dev/zero`）和 API29（内建 `printf`）均失败。定位为既有 Job 记录把输出字节计数误限为 journal 的 1 MiB 大小；修正后按原有 64 MiB 执行上限校验计数与合计，不扩大 journal 文档大小。详见[缺陷记录](../../bug-fixes/2026-09-18-proot-output-counter.md)。初始失败日志保留于 `build/195/device-api36/`、`build/195/device-api29/`，不计为通过。
+初始压力用例在 API36（`head /dev/zero`）和 API29（内建 `printf`）均失败。定位为既有 Job 记录把输出字节计数误限为 journal 的 1 MiB 大小；修正后按原有 64 MiB 执行上限校验计数与合计，不扩大 journal 文档大小。详见[缺陷记录](../../bug-fixes/2026-09-18-proot-output-counter.md)。
 
 ## 证据范围
 

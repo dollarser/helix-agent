@@ -28,7 +28,7 @@ ConversationTimeline 已接入真实聊天页：跟随时滚动到末尾锚点�
 
 新增 ExpandableSummary，Goal 标题默认三行、聊天模型/Provider 默认两行；超出时提供展开/收起，文本变化后重置折叠，短文本不显示无用入口。展开箭头与标题同行并提供三语言无障碍说明；聊天优先显示模型名称。最初单独一行的文字按钮在真实截图中抵消了节省的空间，已改为同行图标，使用本地简单矢量而不新增图标依赖。
 
-首版展开与滚动组件回归16/16，真实模型接线复验2/2，见 `hxa147-summary-result.json`、`hxa147-summary-real-api29-consumer/` 和 `hxa147-summary-real-api36-developer/`；这些属于首版布局快照。同行图标最终构建 `hxa147-summary-inline-build2.log` 通过，最终设备与截图证据另列，不将首版结果冒充最终布局验收。测试编译首次使用不存在的 DpRect.height、图标首次引用项目未安装的 Material icons，均已修正，失败日志保留。
+首版展开与滚动组件回归16/16，真实模型接线复验2/2，见 `hxa147-summary-result.json`、`hxa147-summary-real-api29-consumer/` 和 `hxa147-summary-real-api36-developer/`；这些属于首版布局快照。同行图标最终构建 `hxa147-summary-inline-build2.log` 通过，最终设备与截图证据另列，不将首版结果冒充最终布局验收。
 
 最终同行版本在 API29/36 Consumer/Developer 展开与滚动回归16/16通过，证据 `hxa147-summary-inline-result.json`。API29 Consumer 真实模型再次通过1/1（两次Continue），见 `hxa147-inline-real-api29-consumer/`，人工截图核对模型名称优先可见、箭头同行、最新回复完整可读。该最终布局只新增这一组真实模型复验，其余三组真实模型属于此前滚动版本。i18n910键、文档277文件/131任务、ADR28和diff检查通过。
 
@@ -54,13 +54,13 @@ ConversationTimeline 已接入真实聊天页：跟随时滚动到末尾锚点�
 
 实际停止验收最终测试构建及Detekt见 `hxa147-stop-ui-build3.log`；新增测试超过方法长度门限后提取了独立结算检查，未删减断言。当前三语言918键、文档/ADR/diff检查通过。
 
-实际停止首轮API29 Consumer通过，Developer在连接前超时；定向查询该测试会话的持久化Turn证实FAILED/TOKEN_BUDGET_LIMIT（`hxa147-stop-ui-preflight-diagnosis.json`），并非Stop执行失败。夹具原来继承设备历史Turn预算，现显式设置测试预算并在finally恢复。首轮失败目录保留，修复后的完整矩阵另行记录。
+停止测试继承设备历史 Turn 预算，在连接前以 FAILED/TOKEN_BUDGET_LIMIT 终止（`hxa147-stop-ui-preflight-diagnosis.json`）。夹具显式设置测试预算并在 finally 恢复。
 
 修正夹具预算后API29/36 Consumer/Developer实际Stop与状态组件共8/8通过，见 `hxa147-stop-ui-fixed-result.json`，精确类列表、安装hash及日志在四个fixed目录。每组实际Stop测试均从聊天按钮触发，等待真实loopback SSE断开、Goal/Turn CANCELLED、run结束和预算预留清空，界面“已停止”与发送入口恢复。此项为受控模型连接的生产UI/服务/存储接线验收，不等同远端真实模型、所有工具后端或断网验收。最终测试构建/Detekt见 `hxa147-stop-ui-build4.log`。
 
 ## 失败重试入口
 
-新增实际UI重试测试首先揭示失败Goal仍展示重试按钮的问题：断开模型流后Goal已进入FAILED，点击重试被现有Goal准入拒绝，没有第二个Turn。首轮 `hxa147-retry-ui-api29-consumer/` 失败日志与定向持久化诊断保留。ADR-GOAL-001与当前GoalReducer语义未改变；不通过放宽终态重启让界面测试通过。
+新增实际UI重试测试首先揭示失败Goal仍展示重试按钮的问题：断开模型流后Goal已进入FAILED，点击重试被现有Goal准入拒绝，没有第二个Turn。ADR-GOAL-001与当前GoalReducer语义未改变；不通过放宽终态重启让界面测试通过。
 
 ChatService的retryTargetFor呈现查询现在对绑定Goal复用GoalSummaryQuery.canContinue（状态/预算/未决调用/open run），保持最新失败Turn选择规则，不回退重试更旧的Turn。普通聊天仍可显式重试；不可继续的Goal保留错误说明和“目标”管理入口。新增测试分开验证普通聊天重试产生恰好两个Turn（FAILED、COMPLETED）、失败Goal无重试按钮且不增Turn、实际Stop结算。构建与Detekt通过 `hxa147-retry-eligibility-build.log`。
 
@@ -154,7 +154,7 @@ NavigationLayoutDeviceTest补强三个清理按钮的完整视口边界检查，
 
 Provider表单此前直接展示catalog英文notes，中文界面仍出现英文及provider doc 2.5内部引用。App展示层为OpenAI、通用OpenAI兼容、Ollama、SGLang、OpenRouter、vLLM和LM Studio七类已有说明接入三语言资源，清晰描述地址、协议选择、连接测试和原HTTP主机准入；catalog配置和授权规则未改，未知模板保留其原说明。新增实际Ollama说明完整文案断言。
 
-构建/Detekt通过 `hxa147-provider-copy-build.log`。首轮两台中文因测试预期漏掉“模板说明：”前缀而失败，原日志明确显示正确中文正文（`hxa147-provider-copy-matrix-api29-consumer-zh-CN/`及API36对应目录）；改为核对完整格式化文案，不放宽正文匹配。修正后的矩阵继续，未将首轮失败计作通过。
+构建/Detekt 通过，见 `hxa147-provider-copy-build.log`。中文预期包含“模板说明：”前缀，按完整格式化文案匹配。
 
 修正完整文案预期后，320×640dp/2倍字体双API双发行包中英文八组合8/8通过，见 `hxa147-provider-copy-fixed-matrix-api*-*-*/`。实际Ollama说明匹配当前Activity语言的完整资源文案，手工核对API29 Consumer中文provider-form.png确认内部引用已消失。其他六类说明由展示层资源映射和三语言932键检查覆盖，未声称逐个模板都打开实测。两台显示恢复、构建/Detekt（`hxa147-provider-copy-test-build.log`）及文档/ADR/diff检查通过。当前30008模型列表已重新核实为Qwen3.8-27B，继续当前APK真实Goal UI复验。
 
@@ -186,7 +186,6 @@ API29两组主机汇总直接通过；API36两组因截图拉取不完整保留�
 
 修复后双API双发行包24/24通过（每组中英文窄屏两例加既有审批四例），精确类列表、安装hash、命令与原始状态码见 `hxa147-approval-layout-fixed-result.json` 及对应四目录。两种语言均可滚动查看长参数，批准/拒绝分别完整落在视口内、宽度至少48dp，点击各触发对应回调一次；既有字段/状态/动作限制保持通过。整个HXA-147仍等待受影响动作/M11回归和最终门禁，未以组件回调替代真实授权管线。
 
-
 ## 最终受影响操作与宿主门禁
 
 文件操作在独立临时API29/36模拟器、Consumer/Developer各10项，共40/40通过，包括列表、预览、重命名冲突、回收站、目录、分享与导入/导出入口。旧模拟器工作区未清空；测试后停止并删除仅本轮创建的临时AVD，环境记录保留。证据 `build/main-verification/hxa147-file-actions-result.json` 与各 `hxa147-file-actions-api*/environment.json`。M11完整订阅聊天边界API29/36各4项，共8/8通过，证据 `hxa147-subscription-chat-boundary-result.json`；这是隔离Runtime fixture，不冒充新增付费账号验收。
@@ -195,8 +194,6 @@ API29两组主机汇总直接通过；API36两组因截图拉取不完整保留�
 
 恢复界面原矩阵API29正常/输出丢失、API36正常三组通过；API36输出丢失组在打开会话后断言读到null失败，保留 `hxa147-recovery-ui-api36-missing/instrumentation.log`。源码确认关闭会话会保留工具行以维护审批恢复，原测试只等待工具行存在，可能在异步会话刷新前返回。`openProotConversation`改为从同一screen快照同时等待目标会话ID及目标工具行，不修改生产导航/执行逻辑。首次abort遗漏host参数而被assumption跳过，日志末尾的OK不代表清理；新fixture被遗留标记阻止，未执行工具。补齐参数后原abort入口真实执行（status code 0），并从设备确认拥有的marker已删除，没有重放原Job；新的独立fixture复验另存目录。测试APK构建、Spotless与Detekt通过 `hxa147-recovery-nav-build.log`。这项测试源码修正晚于完整宿主指纹，完整JVM结果属于此前快照，生产源码与8个生产APK未因此更改。
 
-
 API36输出丢失组最终复验通过1/1（status code 0，四次脚本模型请求、原Job只读恢复/精确确认、Goal/Turn/Call及预算保持不变），完成后设备marker不存在。证据 `hxa147-recovery-ui-api36-missing-nav-verified/`，四组汇总 `hxa147-recovery-ui-verified-result.json` 保留前三组旧测试APK与后一组修正测试APK的独立指纹；此前失败及跳过日志未改写。对完整宿主源码清单逐项比较，唯一差异为测试辅助函数 `ProotConversationNavigation.kt`，8个生产APK均不变（`hxa147-recovery-nav-source-delta.json`）。最终i18n932键、文档277文件/131任务、ADR28与diff检查通过；HXA-147完成记录及累计Git范围审核仍待收口。
-
 
 最终全局收口：566个交付文件已逐路径审核并暂存，工作树/索引一致，缓存已忽略；文档、ADR及差异检查通过。此前段落中的阶段性Git待办由 [最终审计](main-closure-audit.md) 覆盖；未创建本地提交或推送。

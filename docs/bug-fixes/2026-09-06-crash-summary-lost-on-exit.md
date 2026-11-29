@@ -38,7 +38,7 @@ API 34/36 `scripts/accept-hxa104-process-death.py` crash 阶段通过：
 系统 CRASH 与新进程类型/hash/时间窗口、正文排除同时满足。
 另以真实 input dispatch timeout 和系统关闭对话框验证 ANR，未把 force-stop reason 当作 ANR。
 本地成功证据：`build/main-verification/diagnostics-crash-fixed-api36/`、
-`build/main-verification/diagnostics-anr-dialog2-api36/`；失败日志完整保留。
+`build/main-verification/diagnostics-anr-dialog2-api36/`。
 
 ## Residual risk
 

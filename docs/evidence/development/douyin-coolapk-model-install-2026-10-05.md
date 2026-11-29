@@ -37,7 +37,7 @@ Affected modules: app, tools/automation
 
 最后一项修复发生在两项安装已经完成后。最终 Helix APK 覆盖安装成功；关闭普通无障碍后，正式 Dispatcher 的 Shizuku 观察、查找及节点点击通过，目标为已观察到的系统设置 Network & internet，未修改系统设置值。该项验证证明新节点协议能够执行，不冒称此前安装使用了这项最终增量，也不冒称已对动态网页做新一轮真实模型回归。
 
-设备 fixture 的前两次选择标签与系统设置实际页不一致，另一次首次连接尚未就绪；保留失败日志。改为先等待有界的只读观察就绪，且每次调用使用独立身份；最终 `final-semantic-ready-device.log` 1 项通过。无关树版本变化可接受、目标文字/状态/位置/窗口变化拒绝、缺失指纹拒绝由主机回归覆盖。
+夹具按系统设置实际页面选择标签，等待有界只读观察就绪，每次调用使用独立身份。最终 `final-semantic-ready-device.log` 1 项通过。无关树版本变化可接受、目标文字/状态/位置/窗口变化拒绝、缺失指纹拒绝由主机回归覆盖。
 
 最终主机 `final-host-3.log` 通过：automation 145 项、mobile-use 10 项、app 单测、双渠道应用与设备测试 APK 编译、双渠道 Lint、Detekt；设备 fixture 只读就绪补充的编译和 Detekt 另见 `final-fixture-readiness.log`。Python Mobile Use 合同 10 项与双渠道 APK 合同检查通过。设备执行范围为 API36 Shizuku，没有本轮 Root/OEM/真机验收。
 

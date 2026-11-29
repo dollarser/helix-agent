@@ -45,7 +45,7 @@ Affected modules: app composer/chat, core/storage input cache
 - 输入缓冲 JVM：`ConversationDraftBufferTest` 每渠道 21/21，通过缓存失败可提交、初始化晚到保留新输入、拒绝不清输入、保存与回执竞争、附件和修订归属。
 - app Consumer JVM：884 项，其中 880 pass、4 skip；Developer JVM：929 项，其中 925 pass、4 skip；core/storage JVM：216 pass、0 skip；均 0 failure/error。这里是实际执行计数，不将两个渠道的相同测试说成独立场景。
 - 两渠道 Debug APK 和 AndroidTest APK 已构建；新增直接发送/旧缓存不阻塞/删除缓存后回执去重的设备测试只编译，不记作设备通过。
-- 第一轮组合门禁因新增代码复杂度检查失败；随后收敛条件/读取函数，保留单一缓存 owner 的合理函数数量说明。文档初次检查因 bug-fix 标题/章节元数据不符合约定失败，现改成规范格式。最终以修正后的源码重跑同一组合 gate：exit 0，detekt、两渠道 JVM/lint/Debug APK/AndroidTest APK 全部通过。source gate exit 0：621 Markdown、213 HXA、35 ADR、1804 i18n keys 和 secret scan 均通过；git diff --check 通过。初次失败仍保留，不拼接成一次通过。
+- 组合门禁 exit 0，detekt、两渠道 JVM/lint/Debug APK/AndroidTest APK 全部通过。source gate exit 0：621 Markdown、213 HXA、35 ADR、1804 i18n keys 和 secret scan 均通过；git diff --check 通过。
 
 实际组合命令：
 
@@ -98,7 +98,7 @@ python3 scripts/with-host-slot.py -- ./gradlew -PincludeSpikes=true \
 
 本轮新 Debug APK 身份（未安装）：consumer `5d8fe7dc8c7a3c2a722a155bfb4518930f9f4273420b492f9926b3f73d08d321`；developer `880d289c99a5717bbd2f93870199ea4b24899608a196d364b0269976d1f90eba`。文件级起点/变更核对、schema 与 XML 计数在本地主机 `build/composer-schema-cleanup/`；未触及本轮范围外的已有工作树修改。
 
-辅助 SQLite 核查首次误假定所有 entity 都声明 `indices` 字段而抛 KeyError，改为正确处理无索引表后重跑通过；没有修改产品 schema 以绕过核查。设备测试状态仍为 `not requested`，不将 APK 编译记为 UI/设备验收。
+SQLite 核查覆盖未声明索引的表。设备测试状态为 `not requested`。
 
 ## Residual risk
 

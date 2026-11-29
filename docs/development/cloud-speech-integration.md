@@ -185,7 +185,7 @@ Owner 已确认语音与 Qwen 使用同一个 ClientID。经现有 `BuiltInModel
 
 实际 Android profile：Standard 14 pass / 0 skip / 0 fail，`build/speech-emulator-consumer-client-id-20261021/` 的冻结 APK、原始 instrumentation、`cloud-speech-result.txt`、键盘设置与退出记录均已保存。合成输入“你好，这是模拟器语音接入测试。”，返回 PCM16 mono 24 kHz、73920 帧；全局插值为 16 kHz 后上传 ASR，返回“你好这是模拟器语音接入测试”。本项判定传输/解码/上传成功，没有替换或放宽此前严格质量测试。
 
-Advanced 并发 profile 为 13 pass / 1 fail，真实 TTS 返回 HTTP409，原始证据 `build/speech-emulator-developer-client-id-20261021/`。这与 Standard 同时请求发生，可能为服务并发限制，但客户端没有错误体证据，尚不认定原因；不自动重放。其他实例退出后仅复验受影响的 CloudSpeechDeviceTest；首次在启动前因5596端口占用退出，未安装/执行，改为5584并保留启动失败日志。串行结果随后更新。
+Advanced 并发 profile 为 13 pass / 1 fail，真实 TTS 返回 HTTP409，原始证据 `build/speech-emulator-developer-client-id-20261021/`。这与 Standard 同时请求发生，可能为服务并发限制，但客户端没有错误体证据，尚不认定原因；不自动重放。其他实例退出后仅复验受影响的 CloudSpeechDeviceTest。
 
 Advanced 串行复验完成：`build/speech-emulator-developer-client-id-20261021-serial/` 中 CloudSpeechDeviceTest 2 pass / 0 skip / 0 fail，保持同一 APK/测试 APK；实际返回 24 kHz、86400 帧，ASR 同为“你好这是模拟器语音接入测试”，原始结果与关闭记录已保存。结合先前同源 13 项客户端通过，Advanced 所有 14 个唯一用例均取得通过证据，但不是一次全套无失败执行；并发 409 的原失败仍保留。串行成功支持并发冲突的推测，尚不能证明其具体限制；需要服务端说明并发/排队契约，客户端继续不自动重试。Standard 一次全套 14 pass。两个渠道真实传输已验证，ClientID 不再是阻塞；WS、声学/外放和先前严格质量对照的边界保持开放。
 
@@ -310,7 +310,7 @@ TTS 下载改用 [ModelScope 镜像](https://modelscope.cn/models/AdamLee/vits-m
 
 Advanced 实际下载/识别、Standard 假传输边界、实验模型比较分别属于不同验收。尚未验证真机内存/热量/实际麦克风、云端账号服务与其他 App 外部编辑；未更新日常包、未上传音频、未推送或发布。APK 和原始结果保存在各自成功构建对应的本地证据目录。
 
-语音新路由/授权 JVM 8 项通过；文件错误展示 JVM 3 项、输入框文案契约 3 项通过。独立 API36 最终恢复/语音批次 11 项通过：首次授权前不开连接、重复使用不再询问、授权保存失败无连接/不改输入，以及真实进程退出后的计划身份恢复。此前 43 项文档/语音和 42 项计划/文档批次分别通过；测试条件及候选不同，不合并成唯一测试数量。后续错误文案更新由定点主机测试验证，没有实际向其他应用分享文件。首轮完整 Debug 的 KTX Lint 错误和随后输入框文案契约失败均保留，已修复；最新完整门禁结果仍以本地对应最终日志为准。日常 APK 未覆盖，未进行真实录音、线上账号/语音调用或真机验收。
+语音新路由/授权 JVM 8 项通过；文件错误展示 JVM 3 项、输入框文案契约 3 项通过。独立 API36 最终恢复/语音批次 11 项通过：首次授权前不开连接、重复使用不再询问、授权保存失败无连接/不改输入，以及真实进程退出后的计划身份恢复。此前 43 项文档/语音和 42 项计划/文档批次分别通过；测试条件及候选不同，不合并成唯一测试数量。后续错误文案更新由定点主机测试验证，没有实际向其他应用分享文件。最新完整门禁结果仍以本地对应最终日志为准。日常 APK 未覆盖，未进行真实录音、线上账号/语音调用或真机验收。
 
 
 ## 2026-11-05：自动朗读只播放最终回答

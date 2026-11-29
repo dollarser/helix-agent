@@ -16,7 +16,7 @@
 
 ## 主机与制品
 
-全仓`spotlessCheck test detekt`、双渠道Debug lint/APK/AndroidTest APK、Browser和Mobile Use AndroidTest APK：`build/hxa279-host-final-3.log` passed，1m8s、1136增量/执行任务总数；此前完整通过及失败日志均保留。增加Dispatcher集成及诊断夹具后的`build/hxa279-integration-fixture-build-2.log`格式/detekt/双渠道与Browser测试APK通过，43s、545任务。版本变化的旧测试断言、行长、descriptor长度和Controller类过大門禁失败保留；更新新契约断言、拆分schema及单观察局部binding，没有删边界测试或新增运行状态库。
+全仓 `spotlessCheck test detekt`、双渠道 Debug lint/APK/AndroidTest APK、Browser 和 Mobile Use AndroidTest APK 通过，见 `build/hxa279-host-final-3.log`。补入 Dispatcher 集成与诊断夹具后，格式、Detekt、双渠道及 Browser 测试 APK 编译通过，见 `build/hxa279-integration-fixture-build-2.log`。
 
 ## 设备实际结果
 

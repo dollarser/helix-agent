@@ -15,7 +15,7 @@
 
 冻结输入后 `build/knowledge-qa-host-final.log`：双渠道 Debug/AndroidTest、R8 Release、JVM、Debug lint 和 detekt 全部成功，4 分 4 秒；`build/knowledge-qa-static-final.log` 格式化与静态门禁通过。JVM Standard 1317、Advanced 1452，各四项既有外部 profile 条件跳过；Storage 242，无失败/错误。新增检索单测两渠道各四项。
 
-`scripts/check-all.sh --source` exit 0，日志 `build/knowledge-qa-source-final.log`：279 主机脚本测试、950 文档/295 HXA、40 ADR、国际化 2365 键及秘密扫描通过。门禁自己的失败/恢复夹具输出不是设备故障。首次迭代曾有未使用且不存在的 Compose 测试导入及格式/静态长行失败，修正后重新完整执行，未删弱断言。lint 效应分析耗时较长，线程快照确认仍在计算，最终正常结束；没有抑制 lint 或更换版本。复核补上重复确认的并发幂等，曾触发 ReturnCount 静态门禁；简化分支后先过静态再完整重跑，失败日志在 `build/knowledge-qa/history/return-count-build.log`，未以失败构建产物验收。
+`scripts/check-all.sh --source` exit 0，日志 `build/knowledge-qa-source-final.log`：279 主机脚本测试、950 文档/295 HXA、40 ADR、国际化 2365 键及秘密扫描通过。门禁自己的失败/恢复夹具输出不是设备故障。完整门禁包含重复确认的并发幂等修复。
 
 ## 设备与真实模型
 

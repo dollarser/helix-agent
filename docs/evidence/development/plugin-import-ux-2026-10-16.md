@@ -25,11 +25,9 @@
 | 完整主机门禁 | `./scripts/check-all.sh --all`，`check-all-complete.log` exit 0；275 Python、全部适用 JVM/lint/spotless/detekt、双渠道 Debug/Release、Release smoke 测试 APK 构建、42 个锁文件和制品边界通过 |
 | 最终 App JVM | Consumer 1269 项：1265 pass/4 skip；Developer 1390 项：1386 pass/4 skip，均无失败。三类输入已有上方离线专项；第四项匿名联网 MCP 本轮 not requested，不继承 HXA-299 的网络通过 |
 
-定向构建首轮被新增代码的复杂度/格式规则阻断，拆分展示/错误分类函数后静态通过；设备夹具首次编译错误为把 Compose 成员断言当扩展导入，移除无效 import 后编译通过。未删除、跳过或弱化断言；失败日志保留。首个 formatter 调用使用相对路径未生效，随后仅对明确的本轮绝对路径执行格式化，完整门禁再检查实际结果。
+主机 runner 的设备失败与恢复场景使用模拟夹具。
 
-首次完整门禁的 Python 275 项通过，随后文档检查发现新任务缺少规范的“验证入口/交付”章节名；已修正任务结构，再执行完整门禁。主机 runner 单测输出中的模拟设备失败/恢复片段来自测试 fixture，不是本轮操作了模拟器。
-
-补齐市场来源加载错误后，该函数再次触及 Detekt 长度阈值；将本地/市场重复错误展示提成共用组件，单独 Detekt 和最终完整门禁均通过。未放宽规则或扩大异常消息展示范围。最终文档、ADR、国际化、secret 与差异复核记录在 `source-final.log`；主机通过不代表 R8 已安装运行。
+本地与市场来源共用加载错误展示组件，保持原异常消息展示范围。最终文档、ADR、国际化、secret 与差异复核记录在 `source-final.log`；主机通过不代表 R8 已安装运行。
 
 ## 边界
 

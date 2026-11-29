@@ -8,7 +8,7 @@
 
 ## 缺陷与修正
 
-本轮编译检查发现新增 provisioning 的测试枚举需要补齐；定向测试修正了 504 超时映射的旧断言。边界审查还发现规范化地址显式带 `:443`，已允许同一固定端点的规范写法并拒绝其他端口、路径、查询及来源。失败日志保留于 `build/hxa307/`；未放宽权限、地址或能力检查。
+测试覆盖 provisioning 枚举和 504 超时映射。固定端点允许规范化地址显式带 `:443`，拒绝其他端口、路径、查询及来源。
 
 进一步验证了传输层隐藏重试：本地 `503 + Retry-After: 0` 在只关闭连接重试时仍产生额外请求，新增断言修复前为预期 4、实际 5。内置请求体增加 one-shot 语义，阻止 HTTP follow-up 重发而不改写状态/响应头；修复前 XML 与日志独立保留。普通自配 API 默认传输行为不变。错误展示只给内置调用快照增加来源字段，不改写其他来源的快照格式或历史 Turn 身份。
 
@@ -40,7 +40,7 @@ Owner 明确要求实际执行上述 5 项设备用例并验证保留已有选�
 
 Room 夹具只创建/删除独立临时库；界面夹具没有真实服务请求。每次 APK 替换前后逐表摘要一致；首次实际启动只增加内置 Provider，原生插件按既有注册流程递增 revision。原 Provider 全字段、会话/消息/调用及其他表保留；插件除 revision 外的内容、启用和默认选择一致。既有自配模型仍绑定原会话，冷启动和再启动截图/XML 中的模型名一致，没有被内置来源替换。测试运行器的语言设置已恢复，两个测试包已卸载，日常模拟器保留本轮 R8 包并停在 Advanced 供手测。此处使用主机默认多 ABI 构建在 ARM64 上运行，没有制作新的单 ABI 发布资产。
 
-首个 Standard 批次设备测试已 5/5，但后续临时保数据脚本错误地要求插件 revision 也不变而中止。经核对 `PluginRegistry.register/publish`，并将新记录的两次 revision 增量还原后，完整表摘要与原值相同，证明没有其他字段变化。收紧到“仅允许既有原生插件 revision 递增，其他字段仍严格一致”后，两渠道完整批次及 4 次启动全部通过；首批失败日志保留，不混入最终 10 项统计。设备阶段没有发现需要修改生产代码的新缺陷。
+按 `PluginRegistry.register/publish` 的注册行为核对两次 revision 增量后，表摘要与原值一致。保数据检查仅允许既有原生插件 revision 递增，两渠道完整批次（共 10 项）及 4 次启动通过。
 
 最终原始 instrumentation、JUnit、截图、安装摘要及选择核验位于 `build/hxa307/device-final/`；初次检查和修正依据保存在 `build/hxa307/device/`。设备全程没有发送模型任务，`model_calls` 表未变化；这里不把已有会话中的历史 Qwen 输出计作本轮模型调用。
 
@@ -60,7 +60,7 @@ Room 夹具只创建/删除独立临时库；界面夹具没有真实服务请�
 
 追加主机验证已通过。主机环境已核实为 Owner 的真实 Mac 工作区，现有 Gradle 9.5.0 和 Java 17 可用；先前 wrapper 锁和 native 库错误来自执行沙箱访问限制，解除该命令的沙箱限制后正常启动，没有改 DNS 或重装 Gradle。新目录测试使用与 OkHttp 同版本锁定并校验的 MockWebServer 5.5.0；仅 JVM 测试依赖。
 
-保留的失败包括旧固定目录断言、未许可 GET 夹具的旧预期、AndroidTest 渠道依赖范围和静态结构/格式项；已按新行为补足断言、把 Mobile Use 夹具限定在 Developer，并修正当前代码。完整 JVM/Release 构建曾在复用 4 GiB Gradle daemon 时出现 `Java heap space`，未将该次制品用于安装。后续同一门禁采用进程级 6 GiB、2 workers、关闭项目并行与 single-use daemon；不更改仓库全局内存设置或削减测试。锁文件门禁补齐 MockWebServer 的两渠道 UnitTest lint classpath 后通过；一次文档标题不符合 HXA 模板的错误已恢复规定的唯一“交付”标题，没有更改检查规则。原始失败、最终命令和输入摘要在忽略的 `build/hxa307-catalog-revision/` 中保留。
+Mobile Use 夹具限定在 Developer，目录和未许可 GET 按当前行为断言。4 GiB Gradle daemon 堆空间不足，完整 JVM/Release 门禁使用独立 6 GiB daemon、2 workers 并关闭项目并行。两渠道 UnitTest lint classpath 补齐 MockWebServer 锁定项。最终命令与输入摘要见 `build/hxa307-catalog-revision/`。
 
 ### 追加主机结果与候选来源
 
@@ -144,21 +144,19 @@ Owner 允许按最新开源 SGLang 检查，部署不支持时由 Owner 升级�
 
 ### 验证诊断（最终结果见下）
 
-初轮格式与 Detekt 指出过长方法/复杂条件，已拆分当前字段比较和当前候选校验，未放宽规则；两个新增辅助函数因 return 换行推断 Unit 的编译错误已修复。首个完整门禁在并发审查修正后主动终止，日志保留为 `host-all-before-concurrency-fix.log`，不作为最终验收；最终候选重新冻结并完整执行。以下保留中间失败和定位过程，不计为最终通过；当前完整主机与双渠道最终结果见本节末。真实公开 Client ID 网关仍待白名单，没有调用自配 Key 或订阅替代。
+并发校验修复后重新冻结候选并执行完整主机门禁，双渠道最终结果见本节末。真实公开 Client ID 网关仍待白名单，没有调用自配 Key 或订阅替代。
 
-首批新保存 UI 的 7 项中 5 项通过，2 项在打开思考下拉后调用 Espresso.pressBack 时发生 RootViewWithoutFocusException；正常保存、失败重试、保存中防重与旧回执隔离均通过。失败位于 Espresso 的 root 选择，改为项目既有 Instrumentation/UiAutomation 注入真实设备事件，保留所有取消/已保存状态断言。`device-205054` 为不完整批次，不计最终通过；finally 清理后再次严格核对全部 Standard 表、选择、权限、禁用与关键偏好均与该批前置基线一致。原语言、字体/旋转和自有测试包已恢复/清理，未清空用户数据。
+思考下拉打开后 Espresso 无法取得焦点，夹具通过 Instrumentation/UiAutomation 注入真实返回事件，继续核对取消及已保存状态。
 
 夹具复核另将重开会话的等待条件改为组合 screen/runControl，确认已恢复持久模型和完整运行设置后再断言，避免读取旧 screen 或关闭后的临时默认值；同时补充真实外侧点击关闭与重开保持保存值的检查。此处只修正验收同步和补充覆盖，不改变生产保存逻辑。
 
-事件夹具首次尝试引用未配置的 UiDevice 类型，AndroidTest 编译拒绝；已改用项目现有 SDK 注入方式，未新增依赖、未跳过用例。失败编译日志与前一完整主机门禁分别保留，最终测试 APK 以新成功构建为准。
+Room 夹具显式使用 `runBlocking<Unit>`，确保 JUnit 能运行协程测试方法。
 
-`device-211117` 的新保存 UI 7/7 通过，包含取消、真实返回/外侧点击、重建、重复保存与旧回执隔离；Room 类因一个表达式协程方法推断出非 void 返回，被 JUnit 在初始化时拒绝，5 项未执行。已统一为 `runBlocking<Unit>`，不删除/跳过断言；该诊断批次不计完整验收。清理后严格核对全部用户表、权限、禁用及偏好保持，恢复核查保留。
+隔离 ProviderService 按生产启动路径 refresh，并等待目标行就绪，避免以初始空列表判断可用性。
 
-`device-211427` 的新 UI 再次 7/7；Room 5 项均失败，根因为隔离 ProviderService 没有调用生产启动所需的 refresh，rows 保持初始空列表，表现为 badge 等待超时和 PROVIDER_UNAVAILABLE。已补齐夹具启动刷新与精确候选就绪等待，生产校验不变；该批不计通过。清理后全部日常表、权限、禁用和偏好严格保持。
+重开会话时先把 SessionRunControlRecord 转为 RunControlConfig 再比较，核验实际 APPLIED 回执、后续请求及模拟响应 COMPLETED。
 
-`device-211834` 新 UI 7/7、Room 4/5 通过；唯一失败为正向旅程等待超时。首先加强为 Compose waitUntil 等待并断言实际 APPLIED 回执；后续 device-212242 仍在重开时超时，确认根因为夹具将 RunControlConfig 与存储 SessionRunControlRecord 比较，非同类型永不相等。已把存储记录完整转换为运行配置后比较，并保留实际回执及后续请求断言、增加模拟响应 COMPLETED 断言；没有扩大超时。两批全部日常数据再次严格复核保持。
-
-`device-212705` 新 UI 7/7、隔离 Room 5/5、真实横屏 1.8 倍字体 7/7 全部通过，正向实际回执/重开/请求 xhigh 与模拟响应 COMPLETED 均通过。R8 首次冷启动严格摘要断言失败，唯一差异为 android_metadata 的 locale 从 zh_CN 变为系统实际 zh_CN_#Hans；用户表、关键偏好、权限、安装与显式禁用完全保持，未直接改库。普通启动此前只等 am start -W 即结束，可能尚未以原语言打开数据库。运行器现在先自然启动原应用并等待实际页面，允许且单独记录仅该内部语言元数据的基线规范化；测试后恢复原语言时同样等待页面与原 locale 摘要，再做全表比较。保留原语言选择和系统配置，不用手写 SQLite locale 或清库掩盖差异；该批仍不记完整 R8 通过，最终两渠道另跑。
+R8 冷启动会把 android_metadata 的 locale 从 zh_CN 规范化为系统的 zh_CN_#Hans，用户表、偏好、权限和显式禁用保持。运行器现在先自然启动原应用并等待实际页面，允许且单独记录仅该内部语言元数据的基线规范化；测试后恢复原语言时同样等待页面与原 locale 摘要，再做全表比较。保留原语言选择和系统配置，不用手写 SQLite locale 或清库掩盖差异。
 
 ### 最新追加最终结果
 

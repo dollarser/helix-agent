@@ -31,7 +31,7 @@
 
 设备均开启硬件键盘及软键盘。最终双API实际节点按键nihao、候选“你好”、中文进入probe及真实ConversationComposer草稿、零发送断言各1/1；人工核验两份当前pinyin-preedit.png显示“ni hao”及中文候选。IME内部预编辑、候选事实、应用提交效果分别核对，不将UTF-8注入算拼音通过。API36的Latin包名实际包含中文拼音；API29初次只有英文布局，完整ime list -a发现已有Google Pinyin，在自有只读克隆启用/选择，并按观察到的“Pinyin keyboard”节点完成首次QWERTY选择，不修改日常输入法或安装新输入法。
 
-保存可见性新增断言的当前双API Consumer窄屏九项再次通过。API29默认尺寸一次在IME/Insets动画中读到key的0×0临时几何，保留失败日志；当前夹具增加有界等待实际显示后仍执行原key和新增保存可见断言。中文夹具失败分别是无候选的英文IME、首次布局选择和错误地要求每个拼音字母先出现在应用TextFieldValue.composition或无障碍节点text；截图证明预编辑在IME自有窗口。最终使用实际候选与提交断言，截图人工核查预编辑，不跳过中文效果。辅助脚本一次误选原AVD上旧Developer runner导致class-not-found，改为显式目标包后重跑；该失败不记产品缺陷或通过。
+保存可见性新增断言的当前双API Consumer窄屏九项再次通过。API29默认尺寸一次在IME/Insets动画中读到key的0×0临时几何；当前夹具增加有界等待实际显示后仍执行原key和新增保存可见断言。中文夹具失败分别是无候选的英文IME、首次布局选择和错误地要求每个拼音字母先出现在应用TextFieldValue.composition或无障碍节点text；截图证明预编辑在IME自有窗口。最终使用实际候选与提交断言，截图人工核查预编辑，不跳过中文效果。
 
 ## 六轮真实模型发现提示对照
 

@@ -37,7 +37,7 @@ Slack 特有规则采用[官方 PKCE 说明](https://docs.slack.dev/authenticati
 
 - `./scripts/check-all.sh --all`：exit 0；完整 source、spotless、detekt、各变体 lint、JVM、Debug/Release 组装和 APK 边界通过。最终日志保存在工作树 `build/oauth-merge-review/`。双 flavor 测试 APK 组装通过。
 - JVM：consumer 707 项（4 skip）、developer 752 项（4 skip）、MCP 52 项（0 skip），均 0 failure/error。OAuth 子集为 app 每 flavor 22 项、MCP 15 项，全部通过；skip 没有计入通过数。
-- `run-oauth-boundary-probe.py --output build/oauth-merge-review/probe-fixed`：exit 0；实际编译类验证 `consumeReturnedNull=true`、`unrelatedJsonSurvived=true`，保存源码/类 SHA256，原失败日志未覆盖。
+- `run-oauth-boundary-probe.py --output build/oauth-merge-review/probe-fixed`：exit 0；实际编译类验证 `consumeReturnedNull=true`、`unrelatedJsonSurvived=true`，保存源码/类 SHA256。
 - `accept-hxa-126-oauth.py --output build/oauth-device-acceptance-21c1f5da`：exit 0；四组每组 OAuth 5 项 + Connector 5 项全部通过，包含真实 Android Keystore、杀进程后新 PID 恢复及一次性消费。每组均启动并关闭自有模拟器，原始 APK、测试 APK 和 PID/逐方法报告保留在该目录。
 
 | 设备批次 | 通过 | App APK SHA256 |

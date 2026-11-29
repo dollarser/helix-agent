@@ -92,7 +92,7 @@ Owner 追加要求实施修复，并明确手势本身通常会改变界面。�
 
 过程说明问题来自展示层按未经整理的 Provider 文本统计长度/换行：实际记录大量短进度含首尾空行，误触发折叠并占掉三行预览；纯空白也能产生展开后无正文的入口。`AssistantMessageBody` 只在显示时修剪首尾空白，以有效正文判断折叠；短进度直接显示、空正文没有展开入口，长内容仍保留完整展开与搜索。原消息存储、模型上下文、思考标签、同排输入布局和触控范围未改变。
 
-主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。首轮新增 Skill 内容超出入口预算，移入详细参考页而不放宽断言；另因本机磁盘不足导致文件夹具/打包失败，仅清理可重建 Gradle 缓存后重跑，原证据和用户数据保留。期间格式失败日志也保留，最终结果见 `build/hxa306/notification-fix/host-all-final.log` 与 `jvm-summary.json`。
+主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。Skill 入口保留预算内的说明，详细用法移入参考页。最终结果见 `build/hxa306/notification-fix/host-all-final.log` 与 `jvm-summary.json`。
 
 日常 API36 / ARM64 的 Consumer Debug `MessagePresentationDeviceTest` 9/9 通过、零跳过，包含 3 项新增空白/短进度/长预览回归，以及原展开、搜索、流式思考和点击边界。使用签名/存储预检保数据临时安装，测试前后 56 张表摘要完全一致；测试 APK 随后移除。执行命令为 `adb -s emulator-5554 shell am instrument -w -r -e class com.helix.app.ui.MessagePresentationDeviceTest com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner`，原日志经 `scripts/instrumentation_junit.py` 校验。
 

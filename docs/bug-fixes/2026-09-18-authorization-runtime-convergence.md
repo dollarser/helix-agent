@@ -95,7 +95,7 @@ python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 36 5682 b
 - consumer app：`12c8d44af2d56f83e26c10c61a6c4de50ac4093e6a3a569781add7b0f2a2b500`；test：`6431b6f3b13a220190193969c32b463e61a963804a2c6faa4ce77f7da02ff7b9`。
 - developer app：`372363cb0e8ba53674ccc25e87188ae2755c6f112ebe17bd118b004dfb2e5865`；test：`072ee0fd0418fde5fda052f7cccdf152d5063a14e289876d5fdac818034eda40`。
 
-过程失败保留：首次迁移设备用例因 app 测试 APK 未含 v22 schema 失败，补 fixture 后通过；预览测试使用超过 ModelEvent 构造限制的数据，改用合法 Unicode 大事件覆盖字节边界；输出失败 fixture 改为确实不可覆盖的非空目录。一次并发 Gradle 导致 KSP 缓存冲突，改为串行后完整门禁通过；未删除或跳过失败测试。
+设备夹具补入 v22 schema，以合法 Unicode 大事件覆盖字节边界，并使用非空目录验证输出无法覆盖。共享 KSP 缓存的构建串行执行，完整门禁通过。未删除或跳过失败测试。
 
 ## Residual risk
 

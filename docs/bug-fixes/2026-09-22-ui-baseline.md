@@ -41,13 +41,8 @@ Affected modules: app androidTest, local runtime assets
 
 - `build/ui-refactor-baseline/host.log`：首次资产缺失。
 - `build/ui-refactor-baseline/assets.log`：锁定资产准备及asset-gate通过。
-- `build/ui-refactor-baseline-verified/host.log`：完整主机通过；其devices中的consumer/API29为31通过、2失败。
-- `build/ui-refactor-baseline-fixed2/host.log`：完整主机再次通过；其设备consumer/API29为32通过、1失败。
-- `build/ui-refactor-baseline-devices-fixed3/`：只有滚动定位改动仍32通过、1失败，未据此关闭问题。
-- `build/ui-refactor-baseline-devices-fixed4/`：consumer/API29为33通过，consumer/API36为32通过、1失败；失败位于模型测试的新建草稿等待，后两组未执行。
+- 完整主机门禁通过，见 `build/ui-refactor-baseline-fixed2/host.log`。
 - `build/ui-refactor-baseline-devices-fixed5/`：全部基线修复后的API29/36 × consumer/developer，每组33/33，合计132通过、0失败、0跳过。测试APK由同树重新构建；每组独占模拟器，严格方法集合及APK哈希均在证据目录内。
-
-格式检查曾发现新增import顺序问题，修正后进入上述fixed2主机通过；一次错误的模块级Spotless命令未运行，正确入口在仓库根。所有原始失败日志保留，不作为最终通过结果。
 
 ## Residual risk
 

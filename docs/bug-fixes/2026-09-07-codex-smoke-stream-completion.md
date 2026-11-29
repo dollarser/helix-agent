@@ -100,7 +100,7 @@ Runtime 全部 JVM 88/88、零跳过；模块 Lint、Debug APK、Release Kotlin 
 
 修复前八项中两项失败：非对象项没有返回协议分类，数字 slug 被接受。修复后八项均通过，包括顺序、隐藏/空名称过滤、空目录、畸形 JSON、字段类型、超限及精确字节上限。
 
-Runtime JVM 96/96、零跳过，模块 Lint、Debug 构建、Release Kotlin 编译和 Spotless 通过。根 Detekt 14→13，整体门禁仍未通过。命令、首轮失败与复验日志、产物 hash：`build/main-verification/codex-smoke-catalog-result.json`。
+Runtime JVM 96/96、零跳过，模块 Lint、Debug 构建、Release Kotlin 编译和 Spotless 通过。根 Detekt 14→13，整体门禁仍未通过。复验结果与产物 hash：`build/main-verification/codex-smoke-catalog-result.json`。
 
 ### Codex 探测刷新异常被统一改写
 

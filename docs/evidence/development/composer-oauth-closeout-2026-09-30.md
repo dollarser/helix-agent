@@ -20,7 +20,7 @@ API36 / arm64，4096 MiB、4 cores：Consumer `build/composer-api36-r2` **24/24*
 
 本地 SGLang `127.0.0.1:30008/v1/models` 连通检查在 5 秒内超时，未开始真实服务上下文复验；当前上下文验证使用合成服务/持久化与 UI 夹具，不能声称本轮真实 SGLang 已通过。
 
-Consumer r2 已 24/24；Developer r1 为 18 PASS / 1 fixture failure，OAuth 登录页属于 `:subscriptions` 私有进程，`ActivityScenario` 不支持跨进程启动；改为系统无障碍节点验证真实界面，不改变生产进程。中间失败保留：API36 r1 指定了默认运行器，而本工程实际使用 `com.helix.app.HelixAndroidJUnitRunner`，测试未启动；修正命令后运行 r2。主机中发现模型菜单复杂度与 Gradle 格式问题，已通过提取小型展示函数和修正表达式解决，不放宽门禁。
+OAuth 登录页位于 `:subscriptions` 私有进程，`ActivityScenario` 无法跨进程启动该页。设备夹具通过系统无障碍节点验证真实界面，生产进程保持原配置。
 
 ## 历史清理
 

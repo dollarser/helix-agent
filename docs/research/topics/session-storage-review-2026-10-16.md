@@ -144,6 +144,6 @@ Message 的 kind 与文件中的 JSON 已表达多种内容，但数据库对 ch
 
 - 已核对当前实体、DAO、ContentStore、历史构建/压缩、列表/搜索/UI 投影、分支、隐私删除及相关 ADR，并使用 CodeGraph 查找持久层结构；源码优先于历史索引。
 - 本轮临时脚本：`scripts/local/debug/2026-10-16/session_storage_queries.py`；结果：`build/session-storage-review-2026-10-16/sqlite-query-probe.json`。均位于忽略路径，只使用当前导出 schema 和虚构数据的内存 SQLite，没有打开真实用户数据库。
-- 主机 SQLite 3.53.4：53 张表及索引成功建库，8 条查询的计划已检查；搜索遗漏与创建时间排序断言通过，合成库外键检查通过。首次探针因无索引实体省略 `indices` 字段而失败，修正探针读取可选字段后完整重跑通过；生产源码未变。
+- 主机 SQLite 3.53.4：53 张表及索引成功建库，8 条查询的计划已检查；搜索遗漏与创建时间排序断言通过，合成库外键检查通过。探针按可选字段读取无索引实体的 `indices`；生产源码未变。
 - 查询计划来自主机 SQLite，不等于 Android Room/设备运行通过，也不是性能基准。未运行本轮 JVM/Gradle、模型服务、模拟器或真机；设备与真实模型均为 `not requested`。既有任务测试不计为本轮结果。
-- `./scripts/check-docs.sh` 通过：899 份 Markdown、279 个 HXA；`./scripts/verify-adr.sh` 通过：37 个当前 ADR；`git diff --check` 通过。53 个表名与当前导出 schema 的唯一集合一致；辅助清单校验最初的正则遗漏含数字的 A2A 表名，修正后重跑通过。尚无生产修复或性能提升可宣称。
+- `./scripts/check-docs.sh` 通过：899 份 Markdown、279 个 HXA；`./scripts/verify-adr.sh` 通过：37 个当前 ADR；`git diff --check` 通过。53 个表名与当前导出 schema 的唯一集合一致，包括含数字的 A2A 表名。尚无生产修复或性能提升可宣称。

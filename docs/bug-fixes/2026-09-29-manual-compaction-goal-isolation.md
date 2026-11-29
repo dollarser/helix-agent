@@ -33,7 +33,7 @@ Turn 准入依据会话模式选择 Goal，没有区分手动维护指令；重�
 - 主机：双渠道 `testConsumerDebugUnitTest/testDeveloperDebugUnitTest`、`lintConsumerDebug/lintDeveloperDebug`、debug APK / AndroidTest APK 构建、`spotlessCheck`、`detekt` 通过；源码/文档检查 `check-all.sh --source` 与 `git diff --check` 通过。
 - 所有者授权 API36 arm64 独占模拟器 `Helix_HXA229_Closeout_API36`（4 GiB）：consumer **27/27**、developer **27/27**。运行 `GoalInputSchedulingDeviceTest`、`ContextCompactionDeviceTest`、`LongTurnCompactionDeviceTest`；完成后自动关闭设备。
 - 新增四类真实 ChatService/Room 场景：无 Goal、已有暂停 Goal、运行中取消、无可压缩历史后重试。断言摘要无工具、无 Goal 绑定/新建/续跑，既有 Goal 及用量和所选 GOAL 模式保持不变；同时覆盖既有队列与自动压缩回归。
-- 中间失败保留：第一轮 consumer 23/27，仅一轮历史被最新历史保护规则全部保留，三个摘要请求等待超时；补足三轮历史后第二轮 26/27。剩余重试测试在 UI 发布可重试目标前调用，调整为等待 `retryTargetTurnId` 与目标一致，第三轮双渠道全部通过。未降低断言或修改压缩保护规则。
+- 夹具提供三轮历史，使最新历史保护规则生效后仍有可压缩内容。重试等待 `retryTargetTurnId` 指向目标轮次。双渠道通过。
 - 可复跑入口：`scripts/debug/2026-09-29/run-compact-goal-checks.py`，通过 `scripts/with-host-slot.py` 串行执行；再次运行须使用新的输出目录。当前源码基于 `7480141b` 加本轮未提交修改。原始本机日志与 APK 摘要位于忽略目录 `build/compact-goal-api36-r3-{consumer,developer}/`（`artifacts.json`），主机日志 `build/compact-goal-host-final.log`、测试编译日志 `build/compact-goal-test-r7.log`。
 
 ## Residual risk
