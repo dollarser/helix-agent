@@ -136,9 +136,10 @@ class MobileUseLearningRecoveryDeviceTest {
                     val summary = RecoverySummaryBuilder.build(f.storage, TURN)
                     assertTrue(summary.contains("call=$CALL $SAVE [INTERRUPTED]"))
                     assertTrue(summary.contains("\"packageName\":\"com.example.fixture\""))
-                    assertTrue(summary.contains("\"goal\":\"open-list\""))
+                    assertTrue(summary.contains("\"goal\":\"打开列表\""))
                     assertFalse(summary.contains("expectedRevision"))
-                    assertFalse(summary.contains("\"steps\""))
+                    assertFalse(summary.contains("\"markdown\""))
+                    assertFalse(summary.contains("打开目标列表并确认标题"))
                     assertEquals(listOf(CALL), f.storage.toolCallReviews.unresolvedToolCallIds(TURN))
                     assertNull(f.storage.toolResults.byToolCall(CALL))
                 }
@@ -227,7 +228,7 @@ class MobileUseLearningRecoveryDeviceTest {
         ) {
             val call = "rejected-$index"
             val model = round.snapshot().modelCallId
-            val args = """{"packageName":"com.example.fixture","goal":"open-list","expectedRevision":"new"}"""
+            val args = """{"packageName":"com.example.fixture","goal":"打开列表","expectedRevision":"new"}"""
             beginSave(round, call, args)
             RoomToolSettlementStore(storage, StorageAuditSink(storage.auditEvents, ::id), clock, ::id).persistDenied(
                 PreDispatchDenialCommand(
@@ -237,7 +238,7 @@ class MobileUseLearningRecoveryDeviceTest {
                     args,
                     "1",
                     DispatchOutcomeCode.INVALID_ARGUMENTS,
-                    "Missing steps",
+                    "Missing markdown",
                     PreDispatchDenialKind.FRAMEWORK_REJECTED,
                     null,
                     ToolSettlementOrigin(model, 0),
@@ -250,7 +251,7 @@ class MobileUseLearningRecoveryDeviceTest {
                         ModelRole.TOOL,
                         ChatHistoryBuilder.KIND_TOOL_RESULT,
                         """{"id":"provider-$call","tool":"$SAVE","status":"INVALID_ARGUMENTS",""" +
-                            """"summary":"Missing steps"}""",
+                            """"summary":"Missing markdown"}""",
                     ),
                 ),
                 "next-$index",
@@ -270,9 +271,8 @@ class MobileUseLearningRecoveryDeviceTest {
         }
 
         suspend fun dispatchSave(round: TurnRoundCoordinator) {
-            val args = """{"packageName":"com.example.fixture","goal":"open-list","versionCode":"unknown",
-                "steps":[{"action":"tap","role":"list"}],
-                "verify":{"predicate":"visible","role":"item"},"expectedRevision":"new"}"""
+            val args = """{"packageName":"com.example.fixture","goal":"打开列表",
+                "markdown":"# 步骤\n\n打开目标列表并确认标题。","expectedRevision":"new"}"""
             beginSave(round, CALL, args)
             val gateway = RoomToolGatewayStore(storage, clock, ::id)
             val row =
@@ -340,7 +340,7 @@ class MobileUseLearningRecoveryDeviceTest {
         const val ANSWER = "The requested list is open."
         val reviewKind =
             ChatHistoryBuilder.REVIEW_PREFIX + bindingOwner("plugin", "mobile-use") + "." + SAVE +
-                """|{"packageName":"com.example.fixture","expectedRevision":"new","goal":"open-list"}"""
+                """|{"packageName":"com.example.fixture","expectedRevision":"new","goal":"打开列表"}"""
 
         fun id() = UUID.randomUUID().toString()
     }

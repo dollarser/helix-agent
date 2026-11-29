@@ -6,7 +6,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -19,8 +18,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class MobileUseWorkflowSettingsStateTest {
-    private fun entry(revision: String) =
-        MobileUseWorkflowEntry("org.example", "create-note", revision, JsonObject(emptyMap()))
+    private fun entry(revision: String) = MobileUseWorkflowEntry("org.example", "创建笔记", revision, "# 步骤\n\n1. 打开笔记列表。")
 
     @Test fun staleDeleteRefreshesWithoutDeletingReplacement() =
         runBlocking {

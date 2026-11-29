@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,16 +17,23 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.helix.app.HelixApplication
 import com.helix.app.R
 import com.helix.app.automation.MobileUseDisplayOptions
 import com.helix.app.automation.MobileUseSettings
 import com.helix.app.automation.MobileUseSettingsState
 import com.helix.app.automation.MobileUseWorkflowDialog
+import com.helix.app.automation.MobileUseWorkflowSettings
 import com.helix.app.automation.MobileUseWorkflowSettingsState
+import com.helix.app.eval.OwnedAccessibilityBackend
+import com.helix.app.eval.WorkflowIsolationFixture
 import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
 import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import kotlinx.serialization.json.jsonObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -175,15 +184,41 @@ class AutomationSettingsAuthorizationDeviceTest {
         compose.onNodeWithTag("mobile-use-save-settings").assertIsEnabled()
     }
 
+    @Test fun youTubeMarkdownIsIdenticalAcrossAuthorizedSessionsAndSettings() {
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val pkg = "com.google.android.youtube"
+        val goal = "查找热门视频"
+        val markdown = "# 查找热门视频\n\n1. 点按搜索。\n2. 输入本次请求的关键词。\n3. 提交搜索。\n\n**成功标志：** 搜索结果可见。"
+        val plugins = app.appContainer.pluginService
+        runBlocking { app.runtimeRecoveryReady.await() }
+        val plugin = plugins.list().single { it.native?.pluginId == "mobile-use" }
+        try {
+            plugins.setEnabled(plugin.id, true)
+            WorkflowIsolationFixture(app, pkg, goal, markdown).use { fixture ->
+                runBlocking(Dispatchers.IO) {
+                    OwnedAccessibilityBackend(app).use { backend ->
+                        backend.connect()
+                        fixture.prepare(JSONObject())
+                    }
+                }
+                compose.setContent { MaterialTheme { MobileUseWorkflowSettings(app) } }
+                compose.onNodeWithText(app.getString(R.string.mobile_use_workflows)).performClick()
+                compose.waitUntil(5_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
+                val row = hasText(goal) and hasText(pkg)
+                compose.onNode(hasScrollAction()).performScrollToNode(row)
+                compose.onNode(row).performClick()
+                compose.onNodeWithText(pkg).assertIsDisplayed()
+                compose.onNodeWithText(markdown).assertIsDisplayed()
+            }
+        } finally {
+            plugins.setEnabled(plugin.id, plugin.enabled)
+        }
+    }
+
     @Test fun workflowDetailsDeleteOnlyTheReviewedRevision() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val workflow =
-            kotlinx.serialization.json.Json
-                .parseToJsonElement(
-                    """{"steps":[{"action":"tap","role":"list"}],"verify":{"predicate":"visible","role":"item"}}""",
-                ).jsonObject
-        val first = MobileUseWorkflowEntry("org.example", "open-list", "first", workflow)
-        val second = MobileUseWorkflowEntry("org.example", "open-list", "second", workflow)
+        val first = MobileUseWorkflowEntry("org.example", "打开列表", "first", "1. 打开列表。")
+        val second = first.copy(revision = "second", markdown = "1. 打开列表。\n2. 确认列表项可见。")
         val current =
             java.util.concurrent.atomic
                 .AtomicReference<MobileUseWorkflowEntry?>(first)
@@ -192,8 +227,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         kotlinx.coroutines.runBlocking { state.reload() }
         compose.setContent { MaterialTheme { MobileUseWorkflowDialog(state) {} } }
         compose.onNodeWithText(first.goal).performClick()
-        val step = context.getString(R.string.mobile_use_workflow_step, 1, "tap · list")
-        compose.onNodeWithText(step).assertIsDisplayed()
+        compose.onNodeWithText(first.markdown).assertIsDisplayed()
         val delete = context.getString(R.string.files_delete)
         current.set(second)
         compose.onNodeWithText(delete).performClick()
@@ -201,6 +235,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(changed).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(current.get() === second)
         compose.onNodeWithText(second.goal).performClick()
+        compose.onNodeWithText(second.markdown).assertIsDisplayed()
         compose.onNodeWithText(delete).performClick()
         val empty = context.getString(R.string.mobile_use_workflows_empty)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(empty).fetchSemanticsNodes().isNotEmpty() }

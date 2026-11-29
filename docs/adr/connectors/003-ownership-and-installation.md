@@ -395,3 +395,11 @@ IME 未暴露时在写入文本前拒绝。平台已确认写入文本、随后 
 Documents 通过 `documentRef` 读取或查看已检查的版本，结果中的 `sourceSha256` 随引用保留。Browser 普通阅读在技能正文中完成：检查会话标签、快照正文和截断状态；涉及表单、文件传输、视觉证据或恢复时再查详细参考。视觉结论需要实际回填的图像，未知效果先观察。Mobile Use 常驻说明保留何时查找、核验、保存或跳过路线，以及授权、令牌、屏幕交还和未知效果边界；保存字段由当前工具 schema 和按需参考提供。Playwright MCP 的语义快照和 Computer Use 的实际截图支持这两种观察方式，Helix 的标签、文档和屏幕身份由宿主绑定。[Playwright MCP](https://github.com/microsoft/playwright-mcp) · [Computer Use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)
 
 MCP 安装结果不明时，用 `plugins_preview` 重查原路径。当前 hash 等于原 `expectedHash` 且 `installedId` 非空才确认该包当前已安装。路径不可读、内容变化或身份缺失时，保留原调用的不确定性；缺回执不会触发自动重装。安装后的连接、凭据和会话选择仍需各自的证据。[审查记录](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)
+
+## Decision history — 2026-11-29：按应用保存 Markdown 操作经验
+
+YouTube 实际会话首次保存因缺少 `versionCode` 被拒，补 `unknown` 后相同路线写入成功。版本号没有参与查找或更新。保存工具改收授权包名、可用中文的目标标题、Markdown 正文和预期修订。正文由已验证的操作编写，说明适用情形、步骤与成功标志。创建与并发更新沿用 `expectedRevision`。候选只返回包内标题，读取选定标题时提供正文；设置页使用同一份内容。任务结果与经验的最终保存回执分别呈现。
+
+Claude Code 用按需读取的 Markdown 笔记积累经验，Codex 与 Agent Skills 将通用技能和按需参考分开。AppAgent 在手机探索后复用对控件的观察。Helix 把通用操作指导保留在 `android-ui-task`，由插件私有目录保存各应用的路线，以便在不同项目中按当前会话对该包的授权读取。正文作为不可信参考，每一步仍要在当前界面核验。跳过敏感路线，避免写入真实输入、账户信息、令牌和授权选择。[Claude Code memory](https://code.claude.com/docs/en/memory) · [Codex skills](https://learn.chatgpt.com/docs/build-skills) · [Agent Skills 规范](https://agentskills.io/specification) · [AppAgent](https://github.com/mnotgod96/AppAgent)
+
+验收：完整 Debug 门禁通过。Developer Debug 在 API 36 模拟器实跑 7 项，全部通过、无跳过：覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。日用模拟器覆盖安装了与验收包 SHA-256 相同的 APK，主页面启动成功；已有 YouTube 三步搜索路线经一次性外部转换并读回核对，旧快照保留。此次验证的是经验保存和复用，不是实时 YouTube 搜索或热度排序。证据：`build/youtube-markdown/debug-gate-3.log`、`build/youtube-markdown/device-accepted/`、`build/youtube-markdown/daily.json`。

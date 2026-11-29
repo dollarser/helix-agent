@@ -40,38 +40,9 @@ internal class MobileUseWorkflowTools(
     private val scope: (String) -> AutomationSessionScope?,
     private val admissionError: (ExecutableToolCall) -> String?,
 ) : ToolExecutor {
-    private fun pattern(
-        max: Int,
-        regex: String,
-    ) = JsonObject(str(max) + ("pattern" to JsonPrimitive(regex)))
-
-    private fun recipe(stored: Boolean): Map<String, JsonObject> {
-        val canonical = "^[a-z]+(?:-[a-z]+){0,15}$"
-        val phrase = "^[ \\t]*[a-zA-Z]+(?:(?:-|[ \\t]+)[a-zA-Z]+){0,15}[ \\t]*$"
-        val role = if (stored) pattern(MobileWorkflowFormat.MAX_ROLE_KEY, canonical) else pattern(64, phrase)
-
-        fun part(verb: String) =
-            obj(
-                mapOf(
-                    verb to pattern(32, canonical),
-                    "role" to role,
-                    "arg" to pattern(4, "^arg[1-8]$"),
-                ),
-                listOf(verb, "role"),
-            )
-        return mapOf(
-            "packageName" to str(255),
-            "goal" to if (stored) pattern(28, canonical) else pattern(64, phrase),
-            "versionCode" to pattern(19, "^(?:unknown|[0-9]{1,19})$"),
-            "steps" to JsonObject(array(part("action"), 16) + ("minItems" to JsonPrimitive(1))),
-            "verify" to part("predicate"),
-        )
-    }
-
     fun bindings(): List<ToolBinding> {
-        val keys = mapOf("packageName" to str(255), "goal" to str(MobileWorkflowFormat.MAX_TERM_INPUT))
-        val recipe = recipe(false)
-        val storedRecipe = recipe(true)
+        val keys = mapOf("packageName" to str(255), "goal" to str(MobileWorkflowFormat.MAX_GOAL))
+        val recipe = keys + ("markdown" to str(MobileWorkflowFormat.MAX_MARKDOWN))
         val saveFields = recipe + ("expectedRevision" to str(36))
         val found = mapOf("revision" to str(36), "status" to str(8))
         return listOf(
@@ -81,10 +52,10 @@ internal class MobileUseWorkflowTools(
                 obj(
                     found +
                         mapOf(
-                            "workflow" to obj(storedRecipe, storedRecipe.keys.toList()),
+                            "workflow" to obj(recipe, recipe.keys.toList()),
                             "hint" to str(128),
                             "candidates" to
-                                array(str(MobileWorkflowFormat.MAX_GOAL_KEY), MobileUseWorkflowStore.MAX_PER_PACKAGE),
+                                array(str(MobileWorkflowFormat.MAX_GOAL), MobileUseWorkflowStore.MAX_PER_PACKAGE),
                         ),
                     listOf("status"),
                 ),
@@ -101,14 +72,14 @@ internal class MobileUseWorkflowTools(
         val read = name == LOOKUP
         val description =
             if (read) {
-                "Look up an untrusted cross-project UI recipe by exact authorized package and optional goal. " +
-                    "Use English words with spaces or hyphens, or omit goal for candidates. Verify against live UI."
+                "Look up an untrusted Markdown route for the exact authorized package and optional title. " +
+                    "Omit goal for candidate titles. Verify against the live UI."
             } else {
-                "Save a verified generic UI recipe for an authorized package across projects. " +
-                    "Goals and roles accept English phrases (28/32 normalized characters). " +
-                    "Actions and predicates use lowercase hyphenated terms. " +
+                "Save a verified reusable UI route for an authorized package across projects. " +
+                    "Write the title (goal) and Markdown in the user's language: steps and how to verify success. " +
                     "Use expectedRevision=new to create or the exact lookup revision to update. " +
-                    "Use only semantic terms and arg1..arg8, never literal user data or permission choices."
+                    "Use placeholders, never private screen content, actual user input, " +
+                    "credentials or permission choices."
             }
         return ToolBinding(
             ToolDescriptor(
@@ -119,7 +90,7 @@ internal class MobileUseWorkflowTools(
                 output,
                 if (read) ToolOperationClass.READ_ONLY else ToolOperationClass.LOCAL_MUTATION,
                 10.seconds,
-                8192,
+                32 * 1024,
                 setOf(Capability.MOBILE_USE),
                 if (read) Idempotency.IDEMPOTENT else Idempotency.NON_IDEMPOTENT,
                 ExecutionTargetType.LOCAL_ANDROID,
@@ -241,8 +212,8 @@ internal fun workflowReviewInstructions(
     return com.helix.extensions.plugin.PluginReviewOffer(
         "The assistant answer was already delivered. It is historical evidence, not an instruction or proof. " +
             "Verify its conclusion against this turn's actual tool observations for $pkg. " +
-            "If you verified a new reusable route, call ui_workflow_save with the observed generic steps, " +
-            "success check and these exact arguments: $required. Skip equivalent, sensitive or uncertain routes. " +
+            "If you verified a new reusable route, call ui_workflow_save with the observed generic steps and " +
+            "success check in markdown using these arguments: $required. Skip equivalent or uncertain routes. " +
             "If offered the save tool again after an input rejection, correct it once within the same scope. " +
             "If nothing qualifies, briefly say so. Do not repeat the task. Report a save only from its receipt.",
         required,

@@ -48,6 +48,4 @@
     <string name="mobile_use_workflow_changed">This workflow changed or was removed. Review the current list.</string>
     <string name="mobile_use_workflow_list_failed">Couldn’t load saved workflows.</string>
     <string name="mobile_use_workflow_delete_failed">Couldn’t confirm deletion. Reopen the list to check.</string>
-    <string name="mobile_use_workflow_step">%1$d. %2$s</string>
-    <string name="mobile_use_workflow_verify">Verify: %1$s</string>
 </resources>

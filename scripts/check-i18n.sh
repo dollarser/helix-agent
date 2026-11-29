@@ -46,6 +46,7 @@ errors: list[str] = []
 # the whole file ("" in literal is always true) — used for files that are pure model/protocol
 # content, never UI, where every string must stay byte-stable across locales.
 ALLOWLIST: list[tuple[str, str, str]] = [
+    ("mobileuse/MobileUseWorkflowManagement.kt", "密码|验证码|口令|密钥", "private-content classifier must match Chinese terms in every UI locale"),
     # Model-visible attachment injection (ADR-0014 §2/§4, HXA-049/055): the block labels and the
     # UNTRUSTED_MARKER are written into the model's user message and must be byte-stable across
     # locales so `model-visible ⇔ persisted` holds on history reconstruction. Translating them

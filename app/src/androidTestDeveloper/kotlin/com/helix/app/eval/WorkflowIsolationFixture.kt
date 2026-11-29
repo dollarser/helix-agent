@@ -20,18 +20,42 @@ import java.util.UUID
 
 internal class WorkflowIsolationFixture(
     private val app: HelixApplication,
+    private val pkg: String = "${app.packageName}.test",
+    private val goal: String = "示例 " + UUID.randomUUID().toString().take(8),
+    private val markdown: String = "# 打开列表\n\n1. 点按列表。\n2. 确认列表项可见。",
 ) : AutoCloseable {
     private val c = app.appContainer
     private val store = MobileUseWorkflowManagement.open(app)
-    private val pkg = "${app.packageName}.test"
-    private val goal = "sample-" + List(16) { ('a'..'z').random() }.joinToString("")
     private var saved: MobileUseWorkflowEntry? = null
 
     fun prepare(row: JSONObject): MobileUseWorkflowEntry {
+        val entry =
+            inAuthorizedSession { session, turn ->
+                val args =
+                    JSONObject()
+                        .put("packageName", pkg)
+                        .put("goal", goal)
+                        .put("markdown", markdown)
+                        .put("expectedRevision", "new")
+                val result = dispatch(session, turn, "ui_workflow_save", args) as ToolDispatchOutcome.Succeeded
+                val payload = JSONObject(result.result.payload)
+                check(payload.getString("status") == "saved")
+                store
+                    .list()
+                    .single {
+                        it.packageName == pkg && it.goal == goal && it.revision == payload.getString("revision")
+                    }.also { saved = it }
+            }
+        check(entry.markdown == markdown)
+        inAuthorizedSession { session, turn -> verifyPackages(session, turn, entry, row) }
+        return entry
+    }
+
+    private fun <T> inAuthorizedSession(block: (String, String) -> T): T {
         val session = UUID.randomUUID().toString()
         val turn = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
-        c.storage.sessions.create(session, "Isolation fixture", null, null, now)
+        c.storage.sessions.create(session, "Workflow fixture", null, null, now)
         try {
             c.storage.turns.start(turn, session, now)
             c.sessionPermissionEdit.saveSessionConfig(
@@ -40,23 +64,7 @@ internal class WorkflowIsolationFixture(
                 now,
             )
             check(selectMobileUseForTest(session, setOf(pkg), false))
-            val args =
-                JSONObject(
-                    """{"versionCode":"unknown","steps":[{"action":"tap","role":"list"}],
-                    "verify":{"predicate":"visible","role":"item"},"expectedRevision":"new"}""",
-                ).put("packageName", pkg)
-                    .put("goal", goal)
-            val result = dispatch(session, turn, "ui_workflow_save", args) as ToolDispatchOutcome.Succeeded
-            val payload = JSONObject(result.result.payload)
-            val entry =
-                store.list().single {
-                    it.packageName == pkg && it.goal == goal &&
-                        it.revision == payload.getString("revision")
-                }
-            saved = entry
-            check(payload.getString("status") == "saved")
-            verifyPackages(session, turn, entry, row)
-            return entry
+            return block(session, turn)
         } finally {
             deselectMobileUseForTest(session)
             c.storage.deleteSessionPermanently(session)
@@ -73,12 +81,16 @@ internal class WorkflowIsolationFixture(
             dispatch(session, turn, "ui_workflow_lookup", JSONObject().put("packageName", target).put("goal", goal))
         val found = JSONObject((lookup(pkg) as ToolDispatchOutcome.Succeeded).result.payload)
         check(found.getString("status") == "found" && found.getString("revision") == entry.revision)
+        val workflow = found.getJSONObject("workflow")
+        check(workflow.keys().asSequence().toSet() == setOf("packageName", "goal", "markdown"))
+        check(workflow.getString("packageName") == pkg && workflow.getString("goal") == goal)
+        check(workflow.getString("markdown") == markdown)
         val otherPackage = "com.helix.feature.files.test"
         check(selectMobileUseForTest(session, setOf(otherPackage), false))
         val missing = JSONObject((lookup(otherPackage) as ToolDispatchOutcome.Succeeded).result.payload)
         check(
             missing.getString("status") == "missing" && goal !in missing.toString() &&
-                entry.revision !in missing.toString(),
+                entry.revision !in missing.toString() && !missing.has("workflow"),
         )
         val denied = lookup(pkg)
         check(

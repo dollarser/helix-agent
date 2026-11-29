@@ -31,10 +31,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import com.helix.ui.shared.R as SharedR
 
 @Composable
@@ -106,7 +102,7 @@ private fun WorkflowContent(
             entry != null -> {
                 Column(Modifier.indicatedVerticalScroll(rememberScrollState())) {
                     Text(entry.packageName, style = MaterialTheme.typography.labelMedium)
-                    WorkflowSteps(entry.workflow)
+                    Text(entry.markdown)
                 }
             }
 
@@ -132,23 +128,6 @@ private fun WorkflowContent(
         }
     }
 }
-
-@Composable
-@Suppress("FunctionName")
-private fun WorkflowSteps(workflow: JsonObject) {
-    workflow.getValue("steps").jsonArray.forEachIndexed { index, part ->
-        Text(stringResource(R.string.mobile_use_workflow_step, index + 1, part.jsonObject.summary("action")))
-    }
-    Text(
-        stringResource(
-            R.string.mobile_use_workflow_verify,
-            workflow.getValue("verify").jsonObject.summary("predicate"),
-        ),
-    )
-}
-
-private fun JsonObject.summary(verb: String): String =
-    listOfNotNull(this[verb], this["role"], this["arg"]).joinToString(" · ") { it.jsonPrimitive.content }
 
 internal class MobileUseWorkflowSettingsState(
     private val list: () -> List<MobileUseWorkflowEntry>,

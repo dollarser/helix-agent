@@ -267,7 +267,7 @@ class MobileUsePlugin(
             com.helix.extensions.mobileuse.tools
                 .MobileUseWorkflowTools(
                     origin,
-                    MobileUseWorkflowStore(java.io.File(noBackupDirectory, "mobile-use/workflows")),
+                    MobileUseWorkflowStore.open(noBackupDirectory),
                     scope,
                     admissionError,
                 ).bindings()

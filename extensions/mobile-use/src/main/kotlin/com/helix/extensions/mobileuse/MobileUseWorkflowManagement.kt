@@ -8,14 +8,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.UUID
 
 /** User-facing administration only. Neither enumeration across apps nor deletion is a tool. */
@@ -33,7 +34,7 @@ data class MobileUseWorkflowEntry(
     val packageName: String,
     val goal: String,
     val revision: String,
-    val workflow: JsonObject,
+    val markdown: String,
 )
 
 internal class WorkflowRejected(
@@ -43,99 +44,46 @@ internal class WorkflowRejected(
 ) : IllegalArgumentException(code, cause)
 
 internal object MobileWorkflowFormat {
-    const val MAX_GOAL_KEY = 28
-    const val MAX_ROLE_KEY = 32
-    const val MAX_TERM_INPUT = 64
-    private const val GOAL_GUIDANCE = "Use generic English words with spaces or hyphens (28 characters normalized)."
-    private val goalInput = Regex("[A-Za-z \\t-]+")
-    private val wordSpace = Regex("[ \\t]+")
-    private val term = Regex("[a-z]+(?:-[a-z]+)*")
-    private val sensitive =
-        Regex("\\b(password|passcode|pin|otp|credential|token|secret|permission|approval|root|sudo|biometric)\\b")
-    private val version = Regex("unknown|[0-9]{1,19}")
-    private val arg = Regex("arg[1-8]")
-    private val fields = setOf("packageName", "goal", "versionCode", "steps", "verify")
+    const val MAX_GOAL = 96
+    const val MAX_MARKDOWN = 4096
+    private val privateTerms =
+        Regex(
+            """(?i)\b(password|passcode|pin|otp|credential|token|secret|permission|approval|root|sudo|biometric)\b|""" +
+                """密码|验证码|口令|密钥""",
+        )
+    private val email = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 
     fun validatePackage(pkg: String) = checkInput(AndroidPackageName.isValid(pkg))
 
-    fun goalKey(input: String): String? = semanticKey(input, MAX_GOAL_KEY)
-
-    private fun semanticKey(
-        input: String,
-        maximum: Int,
-    ): String? {
-        if (input.length > MAX_TERM_INPUT || !goalInput.matches(input) ||
-            ForbiddenContentGuard.reasonFor(input) != null
-        ) {
-            return null
+    fun goalKey(input: String): String? {
+        if (input.codePointCount(0, input.length) > MAX_GOAL || !safeText(input, multiline = false)) return null
+        return Normalizer.normalize(input.trim(), Normalizer.Form.NFC).takeIf {
+            it.codePointCount(0, it.length) in
+                1..MAX_GOAL
         }
-        val key = input.trim(' ', '\t').lowercase().replace(wordSpace, "-")
-        return key.takeIf {
-            it.length <= maximum && term.matches(it) && !sensitive.containsMatchIn(it) &&
-                ForbiddenContentGuard.reasonFor(it) == null
-        }
-    }
-
-    fun requireGoalKey(input: String): String =
-        goalKey(input) ?: throw WorkflowRejected("WORKFLOW_INVALID_GOAL. $GOAL_GUIDANCE")
-
-    fun canonicalForSave(workflow: JsonObject): JsonObject {
-        val goal = requireGoalKey(workflow.text("goal"))
-        val steps = workflow["steps"] as? JsonArray ?: throw WorkflowRejected("WORKFLOW_INVALID")
-        checkInput(steps.size in 1..16)
-        val parts = steps.mapIndexed { index, step -> canonicalRole(step as? JsonObject, "steps[$index]") }
-        return JsonObject(
-            workflow +
-                mapOf(
-                    "goal" to JsonPrimitive(goal),
-                    "steps" to JsonArray(parts),
-                    "verify" to canonicalRole(workflow["verify"] as? JsonObject, "verify"),
-                ),
-        ).also(::validate)
-    }
-
-    private fun canonicalRole(
-        part: JsonObject?,
-        path: String,
-    ): JsonObject {
-        val value = part?.get("role") as? JsonPrimitive
-        val role = value?.takeIf { it.isString }?.content?.let { semanticKey(it, MAX_ROLE_KEY) }
-        if (part == null || role == null) {
-            throw WorkflowRejected(
-                "WORKFLOW_INVALID_ROLE: $path.role: use generic English words with spaces or " +
-                    "hyphens (max 64 input, 32 normalized); omit sensitive terms.",
-            )
-        }
-        return JsonObject(part + ("role" to JsonPrimitive(role)))
     }
 
     fun validate(workflow: JsonObject) {
-        checkInput(workflow.keys == fields)
+        checkInput(workflow.keys == setOf("packageName", "goal", "markdown"))
         validatePackage(workflow.text("packageName"))
-        checkTerm(workflow.text("goal"), MAX_GOAL_KEY)
-        checkInput(version.matches(workflow.text("versionCode")))
-        val steps = workflow["steps"] as? JsonArray ?: throw WorkflowRejected("WORKFLOW_INVALID")
-        checkInput(steps.size in 1..16)
-        steps.forEach { validatePart(it as? JsonObject, "action") }
-        validatePart(workflow["verify"] as? JsonObject, "predicate")
-        checkInput(ForbiddenContentGuard.reasonFor(workflow.toString()) == null)
+        checkInput(goalKey(workflow.text("goal")) != null)
+        val body = workflow.text("markdown")
+        checkInput(
+            body.codePointCount(0, body.length) in 1..MAX_MARKDOWN && body.isNotBlank() &&
+                safeText(body, multiline = true),
+        )
     }
 
-    private fun validatePart(
-        part: JsonObject?,
-        verb: String,
-    ) {
-        if (part == null) throw WorkflowRejected("WORKFLOW_INVALID")
-        checkInput(part.keys.all { it in setOf(verb, "role", "arg") })
-        checkTerm(part.text(verb), 32)
-        checkTerm(part.text("role"), 32)
-        if ("arg" in part) checkInput(arg.matches(part.text("arg")))
-    }
-
-    private fun checkTerm(
-        value: String,
-        max: Int,
-    ) = checkInput(value.length <= max && term.matches(value) && !sensitive.containsMatchIn(value))
+    private fun safeText(
+        text: String,
+        multiline: Boolean,
+    ): Boolean =
+        text.toByteArray().toString(Charsets.UTF_8) == text &&
+            text.none {
+                (it.isISOControl() && !(multiline && it in "\n\r\t")) ||
+                    (!multiline && it in "\u2028\u2029")
+            } && ForbiddenContentGuard.reasonFor(text) == null &&
+            !privateTerms.containsMatchIn(text) && ('@' !in text || !email.containsMatchIn(text))
 
     private fun checkInput(ok: Boolean) {
         if (!ok) throw WorkflowRejected("WORKFLOW_INVALID")
@@ -145,7 +93,7 @@ internal object MobileWorkflowFormat {
 internal fun JsonObject.text(key: String): String =
     (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw WorkflowRejected("WORKFLOW_INVALID")
 
-/** Per-app snapshots under noBackupFilesDir. Only the host process owns this store. */
+/** One atomically published Markdown document per package and title. Only the host process owns this store. */
 internal class MobileUseWorkflowStore(
     private val directory: File,
 ) : MobileUseWorkflowManagement {
@@ -157,23 +105,32 @@ internal class MobileUseWorkflowStore(
         synchronized(lock) {
             MobileWorkflowFormat.validatePackage(pkg)
             guard()
-            val entries = read(packageFile(pkg), pkg)
             val key = goal?.let(MobileWorkflowFormat::goalKey)
-            val hit = entries.singleOrNull { it.goal == key }
-            guard()
-            buildJsonObject {
-                if (hit == null) {
-                    put("status", "missing")
-                    if (goal != null && key == null) {
-                        put("hint", "Look up a matching candidate. If none fits, explore the current UI.")
+            val hit = key?.let { readIfPresent(pkg, it) }
+            val result =
+                buildJsonObject {
+                    if (hit == null) {
+                        put("status", "missing")
+                        if (goal != null && key == null) {
+                            put("hint", "Look up a matching candidate. If none fits, explore the current UI.")
+                        }
+                        val goals = files(pkg).map { read(it, pkg).goal }.sorted()
+                        put("candidates", JsonArray(goals.map(::JsonPrimitive)))
+                    } else {
+                        put("status", "found")
+                        put(
+                            "workflow",
+                            buildJsonObject {
+                                put("packageName", pkg)
+                                put("goal", hit.goal)
+                                put("markdown", hit.markdown)
+                            },
+                        )
+                        put("revision", hit.revision)
                     }
-                    put("candidates", JsonArray(entries.map { it.goal }.sorted().map(::JsonPrimitive)))
-                } else {
-                    put("status", "found")
-                    put("workflow", hit.workflow)
-                    put("revision", hit.revision)
                 }
-            }
+            guard()
+            result
         }
 
     fun save(
@@ -182,102 +139,109 @@ internal class MobileUseWorkflowStore(
         guard: () -> Unit,
     ): String =
         synchronized(lock) {
-            val normalized =
-                try {
-                    MobileWorkflowFormat.canonicalForSave(workflow)
-                } catch (invalid: WorkflowRejected) {
-                    throw WorkflowRejected(invalid.code, rejectedSaveInput = true, cause = invalid)
-                }
-            val goal = normalized.text("goal")
+            try {
+                MobileWorkflowFormat.validate(workflow)
+            } catch (invalid: WorkflowRejected) {
+                throw WorkflowRejected(invalid.code, rejectedSaveInput = true, cause = invalid)
+            }
+            val goal = requireNotNull(MobileWorkflowFormat.goalKey(workflow.text("goal")))
             val pkg = workflow.text("packageName")
-            val file = packageFile(pkg)
             guard()
-            val entries = read(file, pkg)
-            val prior = entries.find { it.goal == goal }
+            val prior = readIfPresent(pkg, goal)
             if (expected != (prior?.revision ?: "new")) throw WorkflowRejected("WORKFLOW_REVISION_CONFLICT")
-            if (prior == null && entries.size >= MAX_PER_PACKAGE) throw WorkflowRejected("WORKFLOW_PACKAGE_FULL")
+            if (prior == null && files(pkg).size >= MAX_PER_PACKAGE) throw WorkflowRejected("WORKFLOW_PACKAGE_FULL")
             val revision = UUID.randomUUID().toString()
-            replace(
-                file,
-                entries.filterNot { it.goal == goal } + MobileUseWorkflowEntry(pkg, goal, revision, normalized),
-                guard,
-            )
+            val metadata =
+                buildJsonObject {
+                    put("version", 1)
+                    put("packageName", pkg)
+                    put("goal", goal)
+                    put("revision", revision)
+                }
+            replace(route(pkg, goal), "---\n$metadata\n---\n${workflow.text("markdown")}", guard)
             revision
         }
 
     override fun list(): List<MobileUseWorkflowEntry> =
         synchronized(lock) {
-            if (Files.notExists(directory.toPath())) return@synchronized emptyList()
-            Files.newDirectoryStream(directory.toPath(), "*.json").use { files ->
-                files.flatMap { read(it.toFile(), null) }.sortedWith(compareBy({ it.packageName }, { it.goal }))
-            }
+            files(null).map { read(it, null) }.sortedWith(compareBy({ it.packageName }, { it.goal }))
         }
 
     override fun delete(entry: MobileUseWorkflowEntry): Boolean =
         synchronized(lock) {
             MobileWorkflowFormat.validatePackage(entry.packageName)
-            val goal = MobileWorkflowFormat.requireGoalKey(entry.goal)
-            val file = packageFile(entry.packageName)
-            val entries = read(file, entry.packageName)
-            val rest = entries.filterNot { it.goal == goal && it.revision == entry.revision }
-            if (rest.size == entries.size) return@synchronized false
-            if (rest.isEmpty()) Files.delete(file.toPath()) else replace(file, rest) {}
+            val goal = MobileWorkflowFormat.goalKey(entry.goal) ?: throw WorkflowRejected("WORKFLOW_INVALID")
+            if (readIfPresent(entry.packageName, goal)?.revision != entry.revision) return@synchronized false
+            Files.delete(route(entry.packageName, goal).toPath())
             true
         }
 
-    private fun packageFile(pkg: String): File {
-        val hash = MessageDigest.getInstance("SHA-256").digest(pkg.toByteArray()).joinToString("") { "%02x".format(it) }
-        return File(directory, "$hash.json")
+    private fun route(
+        pkg: String,
+        goal: String,
+    ) = File(directory, "${digest(pkg)}-${digest(goal)}.md")
+
+    private fun checkDirectory() {
+        if (Files.isSymbolicLink(directory.parentFile.toPath()) || Files.isSymbolicLink(directory.toPath())) {
+            throw IOException("Invalid workflow directory")
+        }
+    }
+
+    private fun files(pkg: String?): List<File> {
+        checkDirectory()
+        if (Files.notExists(directory.toPath(), NOFOLLOW_LINKS)) return emptyList()
+        val glob = pkg?.let { "${digest(it)}-*.md" } ?: "*.md"
+        return Files.newDirectoryStream(directory.toPath(), glob).use { paths -> paths.map { it.toFile() } }
+    }
+
+    private fun readIfPresent(
+        pkg: String,
+        goal: String,
+    ): MobileUseWorkflowEntry? {
+        checkDirectory()
+        val file = route(pkg, goal)
+        if (Files.notExists(file.toPath(), NOFOLLOW_LINKS)) return null
+        return read(file, pkg)
     }
 
     private fun read(
         file: File,
         pkg: String?,
-    ): List<MobileUseWorkflowEntry> {
-        if (Files.notExists(file.toPath())) return emptyList()
-        check(file.length() in 1..MAX_FILE_BYTES)
-        val snapshot = Json.parseToJsonElement(file.readText()).jsonObject
-        check(snapshot["version"] == JsonPrimitive(1))
-        val entries =
-            snapshot.getValue("entries").jsonArray.map {
-                val row = it.jsonObject
-                val workflow = row.getValue("workflow").jsonObject
-                MobileWorkflowFormat.validate(workflow)
-                val name = workflow.text("packageName")
-                check((pkg == null || pkg == name) && packageFile(name) == file)
-                val revision = row.text("revision")
-                check(UUID.fromString(revision).toString() == revision)
-                MobileUseWorkflowEntry(name, workflow.text("goal"), revision, workflow)
-            }
-        check(entries.size <= MAX_PER_PACKAGE && entries.distinctBy { it.goal }.size == entries.size)
-        return entries
+    ): MobileUseWorkflowEntry {
+        val path = file.toPath()
+        if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) !in 1..MAX_FILE_BYTES) {
+            throw IOException("Invalid workflow file")
+        }
+        val text = Files.newInputStream(path, NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
+        try {
+            val parts = text.split('\n', limit = 4)
+            require(parts.size == 4 && parts[0] == "---" && parts[2] == "---")
+            val meta = Json.parseToJsonElement(parts[1]).jsonObject
+            require(meta["version"] == JsonPrimitive(1))
+            val name = meta.text("packageName")
+            val goal = meta.text("goal")
+            val revision = meta.text("revision")
+            require((pkg == null || pkg == name) && route(name, goal) == file)
+            require(MobileWorkflowFormat.goalKey(goal) == goal)
+            require(UUID.fromString(revision).toString() == revision)
+            val workflow = JsonObject(meta - "version" - "revision" + ("markdown" to JsonPrimitive(parts[3])))
+            MobileWorkflowFormat.validate(workflow)
+            return MobileUseWorkflowEntry(name, goal, revision, parts[3])
+        } catch (invalid: IllegalArgumentException) {
+            throw IOException("Invalid workflow file", invalid)
+        }
     }
 
     private fun replace(
         file: File,
-        entries: List<MobileUseWorkflowEntry>,
+        document: String,
         guard: () -> Unit,
     ) {
-        val snapshot =
-            buildJsonObject {
-                put("version", 1)
-                put(
-                    "entries",
-                    JsonArray(
-                        entries.map {
-                            buildJsonObject {
-                                put("revision", it.revision)
-                                put("workflow", it.workflow)
-                            }
-                        },
-                    ),
-                )
-            }
         Files.createDirectories(directory.toPath())
-        val temporary = Files.createTempFile(directory.toPath(), "snapshot", ".tmp").toFile()
+        val temporary = Files.createTempFile(directory.toPath(), "route", ".tmp").toFile()
         try {
             temporary.outputStream().use {
-                it.write(snapshot.toString().toByteArray())
+                it.write(document.toByteArray())
                 it.fd.sync()
             }
             guard()
@@ -294,7 +258,7 @@ internal class MobileUseWorkflowStore(
 
     companion object {
         const val MAX_PER_PACKAGE = 32
-        private const val MAX_FILE_BYTES = 256L * 1024
+        private const val MAX_FILE_BYTES = 32L * 1024
         private val lock = Any()
 
         fun open(context: Context) = open(context.applicationContext.noBackupFilesDir)
@@ -302,3 +266,6 @@ internal class MobileUseWorkflowStore(
         fun open(noBackupDirectory: File) = MobileUseWorkflowStore(File(noBackupDirectory, "mobile-use/workflows"))
     }
 }
+
+private fun digest(value: String): String =
+    MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }

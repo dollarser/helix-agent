@@ -14,7 +14,6 @@ import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolSchemaValidation
 import com.helix.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -26,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -40,9 +40,7 @@ class MobileUseWorkflowTest {
     private val workflow =
         Json
             .parseToJsonElement(
-                """{"packageName":"$pkg","goal":"add-note","versionCode":"unknown",
-                    "steps":[{"action":"fill","role":"note-field","arg":"arg1"}],
-                    "verify":{"predicate":"matches","role":"saved-note","arg":"arg1"}}""",
+                """{"packageName":"$pkg","goal":"创建笔记","markdown":"# 创建笔记\n\n1. 打开列表。\n2. 确认新建项可见。"}""",
             ).jsonObject
     private val saveArgs = JsonObject(workflow + ("expectedRevision" to JsonPrimitive("new")))
 
@@ -105,7 +103,7 @@ class MobileUseWorkflowTest {
         listOf(null, "create-note").forEach { goal ->
             val missing = store.lookup(pkg, goal) {}
             assertEquals("missing", missing.text("status"))
-            assertEquals(listOf(JsonPrimitive("add-note")), missing.getValue("candidates").jsonArray)
+            assertEquals(listOf(JsonPrimitive("创建笔记")), missing.getValue("candidates").jsonArray)
             assertFalse("workflow" in missing)
         }
     }
@@ -126,7 +124,7 @@ class MobileUseWorkflowTest {
             }
         assertEquals(null, workflowReviewInstructions(grant, listOf(scoped, token)))
         val observed = requireNotNull(workflowReviewInstructions(grant, listOf(scoped, snapshot, token)))
-        assertEquals(JsonPrimitive("open-recent-notes"), observed.requiredArguments["goal"])
+        assertEquals(JsonPrimitive("Open Recent Notes"), observed.requiredArguments["goal"])
         assertEquals(JsonPrimitive(pkg), observed.requiredArguments["packageName"])
         assertEquals(JsonPrimitive("new"), observed.requiredArguments["expectedRevision"])
         val facts = listOf(lookup, action)
@@ -150,170 +148,87 @@ class MobileUseWorkflowTest {
         assertEquals(null, workflowReviewInstructions(grant, facts + lookup.copy(succeeded = false)))
     }
 
-    @Test fun phraseAndHyphenatedGoalShareOneManagedRevision() {
-        val phrase = "Open Recent Notes"
-        val key = "open-recent-notes"
-        val padded = phrase.replace(" ", "\t  ").padStart(MobileWorkflowFormat.MAX_TERM_INPUT)
-        val schemas = tools.bindings().associate { it.descriptor.name.value to it.descriptor.inputSchema }
-
-        fun execute(
-            name: String,
-            args: JsonObject,
-        ): ToolExecutorResult {
-            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schemas.getValue(name), args))
-            return tools.execute(call(name, args))
-        }
-
-        fun save(
-            goal: String,
-            expected: String,
-        ) = execute(
-            MobileUseWorkflowTools.SAVE,
-            JsonObject(
-                saveArgs + mapOf("goal" to JsonPrimitive(goal), "expectedRevision" to JsonPrimitive(expected)),
-            ),
-        )
-
-        fun lookup(goal: String) =
-            execute(
-                MobileUseWorkflowTools.LOOKUP,
-                JsonObject(mapOf("packageName" to JsonPrimitive(pkg), "goal" to JsonPrimitive(goal))),
-            ) as ToolExecutorResult.Completed
-
-        assertEquals(17, phrase.length)
-        val oversized = JsonObject(saveArgs + ("goal" to JsonPrimitive(" $padded")))
-        assertTrue(
-            ToolSchemaValidator.validate(schemas.getValue(MobileUseWorkflowTools.SAVE), oversized) is
-                ToolSchemaValidation.Invalid,
-        )
-        val saved = save(padded, "new") as ToolExecutorResult.Completed
+    @Test fun markdownIsStoredVerbatimWithSafeNamesAndNfcTitleIdentity() {
+        val rawTitle = " ../目录/📝 Cafe\u0301 "
+        val title = "../目录/📝 Café"
+        val body = "# 创建笔记\n\n1. 打开列表。\r\n---\n确认结果。\n"
+        val args = JsonObject(saveArgs + mapOf("goal" to JsonPrimitive(rawTitle), "markdown" to JsonPrimitive(body)))
+        val saved = tools.execute(call(MobileUseWorkflowTools.SAVE, args)) as ToolExecutorResult.Completed
+        val file = folder.root.listFiles()!!.single()
+        assertTrue(file.name.matches(Regex("[0-9a-f]{64}-[0-9a-f]{64}\\.md")))
+        assertEquals(body, file.readText().split('\n', limit = 4).last())
         val entry = store.list().single()
-        assertEquals(key, entry.goal)
-        assertEquals(key, entry.workflow.text("goal"))
-        assertEquals(listOf(JsonPrimitive(key)), store.lookup(pkg, null) {}.getValue("candidates").jsonArray)
-        listOf(phrase, key, padded).forEach {
-            val hit = lookup(it).output.jsonObject
-            assertEquals(entry.workflow, hit["workflow"])
-            assertEquals(saved.output.jsonObject["revision"], hit["revision"])
+        assertEquals(title, entry.goal)
+        assertEquals(body, entry.markdown)
+        listOf(rawTitle, title).forEach { query ->
+            val found = store.lookup(pkg, query) {}
+            assertEquals(saved.output.jsonObject["revision"], found["revision"])
+            assertEquals(title, found.getValue("workflow").jsonObject.text("goal"))
+            assertEquals(body, found.getValue("workflow").jsonObject.text("markdown"))
+            val descriptor =
+                tools
+                    .bindings()
+                    .single { it.descriptor.name.value == MobileUseWorkflowTools.LOOKUP }
+                    .descriptor
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, found))
         }
-        assertEquals("WORKFLOW_REVISION_CONFLICT", (save(key, "new") as ToolExecutorResult.Failed).detail)
-        assertTrue(save(phrase, entry.revision) is ToolExecutorResult.Completed)
-        assertFalse(store.delete(entry))
-        assertTrue(store.delete(store.list().single().copy(goal = phrase)))
     }
 
-    @Test fun invalidOptionalGoalsDiscoverOnlyAuthorizedCandidatesAndCannotBeSaved() {
-        store.save(workflow, "new") {}
-        val other = "org.other"
-        val otherFields = mapOf("packageName" to JsonPrimitive(other), "goal" to JsonPrimitive("other-goal"))
-        store.save(JsonObject(workflow + otherFields), "new") {}
-        val before = store.list()
-        val invalidGoals =
-            listOf("", "Enter PaSsWoRd", "account@example.com", "a".repeat(29), "use--notes", "open\nnotes", "Key")
-        invalidGoals.forEach { invalid ->
-            val goal = JsonPrimitive(invalid)
-            val query = JsonObject(mapOf("packageName" to JsonPrimitive(pkg), "goal" to goal))
-            val result = tools.execute(call(MobileUseWorkflowTools.LOOKUP, query)) as ToolExecutorResult.Completed
-            val miss = result.output.jsonObject
-            assertEquals("missing", miss.text("status"))
-            assertEquals(listOf(JsonPrimitive("add-note")), miss.getValue("candidates").jsonArray)
-            assertTrue(miss.text("hint").contains("candidate"))
-            val outside = JsonObject(query + ("packageName" to JsonPrimitive(other)))
-            val denied = tools.execute(call(MobileUseWorkflowTools.LOOKUP, outside))
-            assertEquals("WORKFLOW_TARGET_NOT_AUTHORIZED", (denied as ToolExecutorResult.Failed).detail)
-            val rejected = tools.execute(call(MobileUseWorkflowTools.SAVE, JsonObject(saveArgs + ("goal" to goal))))
-            assertTrue((rejected as ToolExecutorResult.Failed).detail.contains("English words"))
-        }
-        assertEquals(before, store.list())
-    }
-
-    @Test fun observedVersionPageRecipeSurvivesSaveAndFreshStoreLookup() {
-        val input =
-            Json
-                .parseToJsonElement(
-                    """{"expectedRevision":"new","goal":"version page","packageName":"$pkg","versionCode":"unknown",
-                "steps":[{"action":"click","role":"menu button"},{"action":"click","role":"settings"},
-                {"action":"scroll","arg":"arg1","role":"settings list"},{"action":"click","role":"about Chrome"}],
-                "verify":{"arg":"arg1","predicate":"contains","role":"app version"}}""",
-                ).jsonObject
-        val save = tools.bindings().single { it.descriptor.name.value == MobileUseWorkflowTools.SAVE }
-        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(save.descriptor.inputSchema, input))
-        val receipt = tools.execute(call(MobileUseWorkflowTools.SAVE, input)) as ToolExecutorResult.Completed
-        val found = MobileUseWorkflowStore(folder.root).lookup(pkg, "version-page") {}
-        assertEquals(receipt.output.jsonObject["revision"], found["revision"])
-        val route = found.getValue("workflow").jsonObject
-        assertEquals("version-page", route.text("goal"))
-        assertEquals(
-            listOf("menu-button", "settings", "settings-list", "about-chrome"),
-            route.getValue("steps").jsonArray.map { it.jsonObject.text("role") },
-        )
-        assertEquals("app-version", route.getValue("verify").jsonObject.text("role"))
-    }
-
-    @Test fun saveAndLookupUseCanonicalStepAndVerificationRoles() {
-        val bindings = tools.bindings().associateBy { it.descriptor.name.value }
-        val raw = " ".repeat(32) + "A".repeat(32)
-        val input =
-            Json
-                .parseToJsonElement(
-                    saveArgs
-                        .toString()
-                        .replace("note-field", "Recent Notes List")
-                        .replace("saved-note", raw),
-                ).jsonObject
-        val save = bindings.getValue(MobileUseWorkflowTools.SAVE).descriptor
-        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(save.inputSchema, input))
-        assertTrue(tools.execute(call(MobileUseWorkflowTools.SAVE, input)) is ToolExecutorResult.Completed)
-        val query = JsonObject(workflow.filterKeys { it in setOf("goal", "packageName") })
-        val found = tools.execute(call(MobileUseWorkflowTools.LOOKUP, query)) as ToolExecutorResult.Completed
-        val lookup = bindings.getValue(MobileUseWorkflowTools.LOOKUP).descriptor
-        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(lookup.outputSchema, found.output))
-        val canonical =
-            found.output.jsonObject
-                .getValue("workflow")
-                .jsonObject
-        assertEquals(
-            "recent-notes-list",
-            canonical
-                .getValue("steps")
-                .jsonArray
-                .single()
-                .jsonObject
-                .text("role"),
-        )
-        assertEquals("a".repeat(32), canonical.getValue("verify").jsonObject.text("role"))
-        assertEquals("arg1", canonical.getValue("verify").jsonObject.text("arg"))
-        assertEquals(canonical, store.list().single().workflow)
-    }
-
-    @Test fun invalidRolesIdentifyLocationWithoutEchoOrWrite() {
+    @Test fun invalidContentIsNeitherEchoedNorSavedAndDeniedPackagesRemainIsolated() {
         val revision = store.save(workflow, "new") {}
         val before = store.list()
         val args = JsonObject(saveArgs + ("expectedRevision" to JsonPrimitive(revision)))
-        for ((old, location) in listOf("note-field" to "steps[0].role", "saved-note" to "verify.role")) {
-            for (value in listOf(
-                JsonPrimitive("PassWord Entry"),
-                JsonPrimitive("a".repeat(33)),
-                JsonPrimitive(" ".repeat(64) + "A"),
-                JsonPrimitive("a.b"),
-                JsonPrimitive(123),
-                JsonNull,
-            )) {
-                val raw = args.toString().replace(JsonPrimitive(old).toString(), value.toString())
-                val bad = Json.parseToJsonElement(raw).jsonObject
-                val result = tools.execute(call(MobileUseWorkflowTools.SAVE, bad)) as ToolExecutorResult.Failed
-                assertEquals(JsonPrimitive(true), result.auditDetail?.get("saveInputRejected"))
-                assertTrue(result.sideEffectFree && !result.requiresReview)
-                assertTrue(result.detail.contains(location) && result.detail.contains("English words"))
-                assertFalse(result.detail.contains(value.content))
+        val invalid = listOf("account@example.com", "PaSsWoRd entry", "sk-" + "a".repeat(20), "验证码", "\u0000", " ")
+        for (key in listOf("goal", "markdown")) {
+            for (value in invalid + "A".repeat(if (key == "goal") 97 else 4097)) {
+                val bad = JsonObject(args + (key to JsonPrimitive(value)))
+                val failure = tools.execute(call(MobileUseWorkflowTools.SAVE, bad)) as ToolExecutorResult.Failed
+                assertTrue(failure.sideEffectFree && !failure.requiresReview)
+                assertEquals(JsonPrimitive(true), failure.auditDetail?.get("saveInputRejected"))
+                assertEquals("WORKFLOW_INVALID", failure.detail)
                 assertEquals(before, store.list())
             }
         }
-        for ((old, bad) in listOf("fill" to "Fill", "matches" to "Match Value", "arg1" to "Arg1")) {
-            val invalid = Json.parseToJsonElement(args.toString().replace(old, bad)).jsonObject
-            assertTrue(tools.execute(call(MobileUseWorkflowTools.SAVE, invalid)) is ToolExecutorResult.Failed)
-            assertEquals(before, store.list())
+        val query = JsonObject(mapOf("packageName" to JsonPrimitive(pkg), "goal" to JsonPrimitive(invalid.first())))
+        assertTrue(store.lookup(pkg, invalid.first()) {}.text("hint").contains("candidate"))
+        val outside = JsonObject(query + ("packageName" to JsonPrimitive("org.other")))
+        val denied = tools.execute(call(MobileUseWorkflowTools.LOOKUP, outside)) as ToolExecutorResult.Failed
+        assertEquals("WORKFLOW_TARGET_NOT_AUTHORIZED", denied.detail)
+    }
+
+    @Test fun oldSnapshotsAreIgnoredAndLinksCannotRetargetReadsWritesOrDeletes() {
+        folder.root.resolve("snapshot.json").writeText("old fixture")
+        assertTrue(store.list().isEmpty())
+        store.save(workflow, "new") {}
+        val entry = store.list().single()
+        val file =
+            folder.root
+                .listFiles()!!
+                .single { it.extension == "md" }
+                .toPath()
+        val target = file.resolveSibling("outside")
+        Files.move(file, target)
+        Files.createSymbolicLink(file, target)
+        val before = Files.readAllBytes(target)
+        val failed = tools.execute(call(MobileUseWorkflowTools.LOOKUP, JsonObject(workflow - "markdown")))
+        assertEquals("WORKFLOW_STORAGE_ERROR", (failed as ToolExecutorResult.Failed).detail)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { store.save(workflow, entry.revision) {} }
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { store.delete(entry) }
+        assertTrue(before.contentEquals(Files.readAllBytes(target)))
+    }
+
+    @Test fun failureBeforeReplacePreservesPublishedDocumentAndCleansTemporaryFile() {
+        val revision = store.save(workflow, "new") {}
+        val before = store.list().single()
+        var checks = 0
+        org.junit.Assert.assertThrows(WorkflowRejected::class.java) {
+            store.save(JsonObject(workflow + ("markdown" to JsonPrimitive("Changed"))), revision) {
+                if (++checks == 2) throw WorkflowRejected("REVOKED")
+            }
         }
+        assertEquals(2, checks)
+        assertEquals(listOf(before), store.list())
+        assertEquals(listOf("md"), folder.root.listFiles()!!.map { it.extension })
     }
 
     @Test fun managementAndStaleToolWritesCannotClobberCompetingRevisions() {
@@ -370,10 +285,8 @@ class MobileUseWorkflowTest {
 
     @Test fun malformedAndSensitiveInputsAreRejectedAndCapacityIsBounded() {
         val save = call(MobileUseWorkflowTools.SAVE, saveArgs)
-        listOf("fill/note-field", "password-field", "account@example.com", "arg9").forEach { unsafe ->
-            val bad = Json.parseToJsonElement(saveArgs.toString().replace("note-field", unsafe)).jsonObject
-            assertTrue(tools.execute(save.copy(args = bad)) is ToolExecutorResult.Failed)
-        }
+        val legacy = JsonObject(saveArgs - "markdown" + ("steps" to JsonPrimitive("old")))
+        assertTrue(tools.execute(save.copy(args = legacy)) is ToolExecutorResult.Failed)
         repeat(MobileUseWorkflowStore.MAX_PER_PACKAGE) { index ->
             store.save(
                 JsonObject(

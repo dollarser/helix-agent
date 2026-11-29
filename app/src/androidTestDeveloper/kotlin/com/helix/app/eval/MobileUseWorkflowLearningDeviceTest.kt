@@ -31,7 +31,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
@@ -234,7 +236,7 @@ class MobileUseWorkflowLearningDeviceTest {
                                                 "goal",
                                                 it.goal,
                                             ).put("revision", it.revision)
-                                            .put("workflow", JSONObject(it.workflow.toString()))
+                                            .put("workflow", JSONObject(it.workflowPayload().toString()))
                                     },
                                 ),
                             )
@@ -572,7 +574,7 @@ class MobileUseWorkflowLearningDeviceTest {
                     it["localId"] == JsonPrimitive(call.callId) && it["name"] == JsonPrimitive(LOOKUP)
                 }
             val wire = (binding?.get("id") as? JsonPrimitive)?.content
-            val facts = lookupWireFacts(request, wire, ref, entry?.revision, entry?.workflow)
+            val facts = lookupWireFacts(request, wire, ref, entry?.revision, entry?.workflowPayload())
             val durableBound = wire != null && envelope?.optString("id") == wire
             facts.put("manifestEnvelopeBound", durableBound)
             facts.put("durableExecutorPayloadTruncated", envelope?.opt("executorPayloadTruncated") ?: JSONObject.NULL)
@@ -737,7 +739,7 @@ class MobileUseWorkflowLearningDeviceTest {
         return entries.singleOrNull { entry ->
             args.optString("packageName") == entry.packageName &&
                 result.optString("status") == "found" && result.optString("revision") == entry.revision &&
-                recipe == entry.workflow
+                recipe == entry.workflowPayload()
         }
     }
 
@@ -781,7 +783,8 @@ class MobileUseWorkflowLearningDeviceTest {
                     entry.revision,
                     "\"goal\":\"${entry.goal}\"",
                     "goal ${entry.goal}",
-                    entry.workflow.getValue("steps").toString(),
+                    entry.markdown,
+                    JsonPrimitive(entry.markdown).toString(),
                 )
             } + listOfNotNull(LOOKUP, SAVE, uniqueMarker)
         val checked = ConcurrentHashMap<String, Boolean>()
@@ -842,7 +845,7 @@ class MobileUseWorkflowLearningDeviceTest {
                     learned.any {
                         it.revision in text || (uniqueMarker != null && uniqueMarker in text) ||
                             (it.packageName in text && it.goal in text) ||
-                            it.workflow.toString() in text
+                            it.markdown in text || JsonPrimitive(it.markdown).toString() in text
                     }
                 },
             ) { "Plugin workflow found in general $scopeName memory" }
@@ -862,6 +865,13 @@ class MobileUseWorkflowLearningDeviceTest {
         const val SAVE = "ui_workflow_save"
     }
 }
+
+private fun MobileUseWorkflowEntry.workflowPayload(): JsonObject =
+    buildJsonObject {
+        put("packageName", packageName)
+        put("goal", goal)
+        put("markdown", markdown)
+    }
 
 /** Inspects only the payload of a unique ordered assistant/result pair in this accepted request. */
 internal fun lookupWireFacts(

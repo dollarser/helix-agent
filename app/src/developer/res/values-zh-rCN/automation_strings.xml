@@ -48,6 +48,4 @@
     <string name="mobile_use_workflow_changed">这条经验已更改或移除，请重新查看。</string>
     <string name="mobile_use_workflow_list_failed">无法读取经验列表。</string>
     <string name="mobile_use_workflow_delete_failed">无法确认删除结果，请重新查看。</string>
-    <string name="mobile_use_workflow_step">%1$d. %2$s</string>
-    <string name="mobile_use_workflow_verify">验证：%1$s</string>
 </resources>

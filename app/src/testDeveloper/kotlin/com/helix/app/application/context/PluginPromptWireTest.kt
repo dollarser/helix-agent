@@ -121,7 +121,6 @@ class PluginPromptWireTest {
             assertEquals(state, enabled, name in names)
         }
         assertFalse(system.contains("expectedRevision"))
-        assertFalse(system.contains("arg1..arg8"))
         assertFalse(system.contains("memory_write"))
     }
 
@@ -149,8 +148,9 @@ class PluginPromptWireTest {
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
             assertTrue(details.contains("Use ui_device and current tool results"))
             val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
-            assertTrue(workflow.contains("candidates"))
+            assertTrue(workflow.contains("candidate"))
             assertTrue(workflow.contains("expectedRevision"))
+            assertTrue(workflow.contains("markdown", ignoreCase = true))
             assertFalse(details.contains("host prefers ready Root"))
             assertTrue(skills.listForModel("s", "t").single().enabled)
         } else {
@@ -165,15 +165,32 @@ class PluginPromptWireTest {
         system: String,
     ) {
         assertEquals(1, Regex("\\[MOBILE_USE]").findAll(system).count())
-        val descriptions =
-            wire.getValue("tools").jsonArray.associate {
-                val function = it.jsonObject.getValue("function").jsonObject
-                function.getValue("name").jsonPrimitive.content to
-                    function.getValue("description").jsonPrimitive.content
-            }
-        assertTrue(descriptions.getValue("ui_snapshot").contains("replaces earlier tokens"))
-        assertTrue(descriptions.getValue("ui_set_text").contains("canImeEnter=true"))
-        assertTrue(descriptions.getValue("ui_click").contains("verify the effect"))
+        val functions =
+            wire
+                .getValue("tools")
+                .jsonArray
+                .map { it.jsonObject.getValue("function").jsonObject }
+                .associateBy { it.getValue("name").jsonPrimitive.content }
+
+        fun description(name: String) =
+            functions
+                .getValue(name)
+                .getValue("description")
+                .jsonPrimitive.content
+        val save = functions.getValue("ui_workflow_save").getValue("parameters").jsonObject
+        val fields = setOf("packageName", "goal", "markdown", "expectedRevision")
+        assertEquals(fields, save.getValue("properties").jsonObject.keys)
+        assertEquals(
+            fields,
+            save
+                .getValue("required")
+                .jsonArray
+                .map { it.jsonPrimitive.content }
+                .toSet(),
+        )
+        assertTrue(description("ui_snapshot").contains("replaces earlier tokens"))
+        assertTrue(description("ui_set_text").contains("canImeEnter=true"))
+        assertTrue(description("ui_click").contains("verify the effect"))
         assertTrue(system.contains("that screenshot's returned frame"))
         assertTrue(system.contains("never automatic replay"))
     }
