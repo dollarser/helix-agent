@@ -46,6 +46,38 @@ class MobileUseSettingsStateTest {
             assertNull(store.find("conversation"))
         }
 
+    @Test fun failedOrCancelledBackgroundCheckCannotSelectOrWrite() =
+        runBlocking {
+            val state = MobileUseSettingsState(store)
+            state.load()
+            state.selectBackground(true) { error("backend disconnected") }
+            assertFalse(state.background)
+            assertEquals(com.helix.app.R.string.mobile_use_shell_unavailable, state.backgroundError)
+            try {
+                state.selectBackground(true) { throw CancellationException("left settings") }
+                fail("cancellation must propagate")
+            } catch (_: CancellationException) {
+                assertFalse(state.busy)
+                assertFalse(state.background)
+                assertTrue(records.isEmpty())
+            }
+        }
+
+    @Test fun savedBackgroundSelectionIsNotRetargetedOnReopen() =
+        runBlocking {
+            val state = MobileUseSettingsState(store)
+            state.load()
+            state.selectBackground(true) { null }
+            assertTrue(state.save())
+            val reopened = MobileUseSettingsState(store)
+            reopened.load()
+            assertTrue(reopened.background)
+            reopened.selectBackground(false) { error("disabling must not require a backend") }
+            assertNull(reopened.backgroundError)
+            assertFalse(reopened.background)
+            assertTrue(store.executionSettings().first)
+        }
+
     @Test fun changingBackToOriginalScopeIsNotDirty() =
         runBlocking {
             store.configureGlobal(setOf("com.example.allowed"), false)

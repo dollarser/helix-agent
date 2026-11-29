@@ -80,6 +80,13 @@ internal object AutomationModule {
     ): android.graphics.Bitmap? =
         runtime?.permissionCenter?.backgroundPreview(value.sessionId, value.turnId, value.generation, width)
 
+    fun backgroundUnavailableReason(): Int? =
+        when {
+            android.os.Build.VERSION.SDK_INT < 31 -> com.helix.app.R.string.mobile_use_background_unsupported
+            runtime?.permissionCenter?.backgroundBackendReady() == true -> null
+            else -> com.helix.app.R.string.mobile_use_shell_unavailable
+        }
+
     private fun backgroundDefault(): Boolean =
         android.os.Build.VERSION.SDK_INT >= 31 &&
             com.helix.tools.deviceaccess.DeviceAccess

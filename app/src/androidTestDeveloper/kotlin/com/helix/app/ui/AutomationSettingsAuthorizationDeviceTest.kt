@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,7 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.R
+import com.helix.app.automation.MobileUseDisplayOptions
 import com.helix.app.automation.MobileUseSettings
+import com.helix.app.automation.MobileUseSettingsState
 import com.helix.app.automation.MobileUseWorkflowDialog
 import com.helix.app.automation.MobileUseWorkflowSettingsState
 import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
@@ -26,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicReference
 
 class AutomationSettingsAuthorizationDeviceTest {
     @get:Rule val compose = createComposeRule()
@@ -41,11 +46,10 @@ class AutomationSettingsAuthorizationDeviceTest {
                 MobileUseSettings(ApplicationProvider.getApplicationContext(), store) { permissionsOpened = true }
             }
         }
-        compose.waitForIdle()
+        waitForScope()
         compose.onNodeWithTag("permission-root-authorize").assertDoesNotExist()
         compose.onNodeWithTag("permission-shizuku-manage").assertDoesNotExist()
         compose.onNodeWithTag("permission-accessibility").assertDoesNotExist()
-        compose.onNodeWithTag("mobile-use-advanced").performClick()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().assertIsSelected()
         assertTrue(store.globalConfiguration()!!.scope.allApplications)
         assertTrue(records.isEmpty())
@@ -75,6 +79,29 @@ class AutomationSettingsAuthorizationDeviceTest {
         assertTrue(store.find("session")!!.scope.permitsPackage("com.example.allowed"))
     }
 
+    @Test fun backgroundCheckboxChecksCurrentBackendOnEveryEnable() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = MobileUseGrantStore({ emptyList() }, { _, _ -> error("unexpected write") }, { null })
+        val state = MobileUseSettingsState(store)
+        kotlinx.coroutines.runBlocking { state.load() }
+        val reason = AtomicReference<Int?>(R.string.mobile_use_shell_unavailable)
+        compose.setContent { MaterialTheme { MobileUseDisplayOptions(state, reason::get) } }
+        val checkbox = compose.onNodeWithTag("mobile-use-background-display")
+        checkbox.assertIsOff().performClick()
+        compose.waitUntil(5_000) { state.backgroundError == R.string.mobile_use_shell_unavailable }
+        checkbox.assertIsOff()
+        compose.onNodeWithText(context.getString(R.string.mobile_use_shell_unavailable)).assertIsDisplayed()
+        reason.set(null)
+        checkbox.performClick()
+        compose.waitUntil(5_000) { state.background }
+        checkbox.assertIsOn()
+        reason.set(R.string.mobile_use_shell_unavailable)
+        checkbox.performClick().assertIsOff().performClick()
+        compose.waitUntil(5_000) { state.backgroundError == R.string.mobile_use_shell_unavailable }
+        checkbox.assertIsOff()
+        assertFalse(state.dirty)
+    }
+
     @Test fun failedSaveKeepsScopeEditableAndDoesNotGrantAccess() {
         val store = MobileUseGrantStore({ emptyList() }, { _, _ -> error("write failed") }, { null })
         compose.setContent {
@@ -82,8 +109,7 @@ class AutomationSettingsAuthorizationDeviceTest {
                 MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {}
             }
         }
-        compose.waitForIdle()
-        compose.onNodeWithTag("mobile-use-advanced").performClick()
+        waitForScope()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().assertIsSelected()
         compose.onNodeWithTag("mobile-use-save-settings").performScrollTo().performClick()
         compose.waitUntil(
@@ -104,8 +130,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         compose.setContent {
             MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {} }
         }
-        compose.waitForIdle()
-        compose.onNodeWithTag("mobile-use-advanced").performClick()
+        waitForScope()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().assertIsNotSelected()
         assertFalse(store.globalConfiguration()!!.scope.allApplications)
         assertTrue(store.globalConfiguration()!!.scope.permitsPackage("com.example.allowed"))
@@ -121,7 +146,6 @@ class AutomationSettingsAuthorizationDeviceTest {
                 MobileUseSettings(ApplicationProvider.getApplicationContext(), store, onBack = { left = true }) {}
             }
         }
-        compose.onNodeWithTag("mobile-use-advanced").performClick()
         waitForScope()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().performClick()
         androidx.test.espresso.Espresso
@@ -144,7 +168,6 @@ class AutomationSettingsAuthorizationDeviceTest {
             MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {} }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("mobile-use-reload").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("mobile-use-advanced").performClick()
         compose.onNodeWithTag("mobile-use-save-settings").assertIsNotEnabled()
         fail.set(false)
         compose.onNodeWithTag("mobile-use-reload").performScrollTo().performClick()

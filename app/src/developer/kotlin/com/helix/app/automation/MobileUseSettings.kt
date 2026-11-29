@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,10 +46,6 @@ internal fun MobileUseSettings(
 ) {
     val state = rememberSaveable(saver = MobileUseSettingsState.saver(store)) { MobileUseSettingsState(store) }
     var picker by remember { mutableStateOf(false) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.loaded) {
-        if (state.loaded && !state.applied && !state.failed) advanced = true
-    }
     val scope = rememberCoroutineScope()
     val applications = remember(context) { AutomationApplicationCatalog(context) }
     LaunchedEffect(store) { state.load() }
@@ -90,24 +85,19 @@ internal fun MobileUseSettings(
                 }
             }
             MobileUseWorkflowSettings(context)
-            TextButton({ advanced = !advanced }, Modifier.testTag("mobile-use-advanced")) {
-                Text(stringResource(R.string.mobile_use_advanced_configuration))
-            }
-            if (advanced) {
-                MobileUseDisplayOptions(state)
-                MobileUseScopeOptions(state, onSelectApplications = { picker = true })
-                MobileUseSaveStatus(state)
-                Button(
-                    onClick = { scope.launch { if (state.save()) onSaved() } },
-                    enabled = state.canSave,
-                    modifier = Modifier.fillMaxWidth().testTag("mobile-use-save-settings"),
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.busy) R.string.provider_save_saving else R.string.mobile_use_save_settings,
-                        ),
-                    )
-                }
+            MobileUseDisplayOptions(state)
+            MobileUseScopeOptions(state, onSelectApplications = { picker = true })
+            MobileUseSaveStatus(state)
+            Button(
+                onClick = { scope.launch { if (state.save()) onSaved() } },
+                enabled = state.canSave,
+                modifier = Modifier.fillMaxWidth().testTag("mobile-use-save-settings"),
+            ) {
+                Text(
+                    stringResource(
+                        if (state.saving) R.string.provider_save_saving else R.string.mobile_use_save_settings,
+                    ),
+                )
             }
             MobileUseLoadStatus(state) { scope.launch { state.load() } }
         }
@@ -297,43 +287,25 @@ private fun finishMobileUseExit(
 
 @Composable
 @Suppress("FunctionName")
-private fun MobileUseDisplayOptions(state: MobileUseSettingsState) {
-    var shellStatus by remember { mutableStateOf(R.string.mobile_use_shell_unavailable) }
-    LaunchedEffect(Unit) {
-        shellStatus =
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (com.helix.tools.deviceaccess.DeviceAccess
-                        .root("mobile-use")
-                        ?.connectedBinder() != null
-                ) {
-                    R.string.mobile_use_shell_ready
-                } else if (!com.helix.tools.deviceaccess.DeviceAccess
-                        .shizukuReady()
-                ) {
-                    R.string.mobile_use_shell_unavailable
-                } else if (!com.helix.tools.deviceaccess.DeviceAccess
-                        .shizukuGranted()
-                ) {
-                    R.string.mobile_use_shell_permission
-                } else {
-                    R.string.mobile_use_shell_ready
-                }
-            }
-    }
+internal fun MobileUseDisplayOptions(
+    state: MobileUseSettingsState,
+    unavailableReason: () -> Int? = AutomationModule::backgroundUnavailableReason,
+) {
+    val scope = rememberCoroutineScope()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.mobile_use_display_heading), style = MaterialTheme.typography.titleMedium)
             Row {
                 Checkbox(
                     state.background,
-                    { state.background = it },
+                    { enabled -> scope.launch { state.selectBackground(enabled, unavailableReason) } },
                     enabled = state.loaded && !state.busy,
                     modifier = Modifier.testTag("mobile-use-background-display"),
                 )
                 Text(stringResource(R.string.mobile_use_background_display))
             }
             Text(stringResource(R.string.mobile_use_display_help))
-            Text(stringResource(shellStatus))
+            state.backgroundError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             if (state.background) {
                 Row {
                     Checkbox(
