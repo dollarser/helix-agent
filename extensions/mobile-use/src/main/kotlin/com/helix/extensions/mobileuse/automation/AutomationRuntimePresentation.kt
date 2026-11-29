@@ -8,6 +8,9 @@ interface AutomationRuntimePresentation {
 
     fun stopBoundTask(task: com.helix.extensions.plugin.PluginTaskIdentity)
 
+    /** Prevent the compact controls from opening a focused chat midway through a physical-display read. */
+    fun retainCompactForObservation(): AutoCloseable? = AutoCloseable {}
+
     fun executionAllowed(): Boolean
 
     fun ownsWindow(windowId: Int): Boolean

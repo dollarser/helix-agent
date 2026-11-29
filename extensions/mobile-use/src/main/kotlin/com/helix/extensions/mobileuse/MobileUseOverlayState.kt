@@ -46,7 +46,10 @@ internal class MobileUseOverlayState(
             (restoreAt?.let { now() >= it } != false || snapshot.awaitingApproval)
 
     @Synchronized
-    fun canNavigate(expected: PluginTaskIdentity): Boolean = !closed && owner == expected
+    fun canResume(): Boolean = !closed && hidden.isEmpty() && restoreAt?.let { now() < it } != true
+
+    @Synchronized
+    fun canNavigate(expected: PluginTaskIdentity): Boolean = !closed && hidden.isEmpty() && owner == expected
 
     @Synchronized
     fun canReview(

@@ -130,6 +130,10 @@ internal object AutomationModule {
                     permissionCenter(context),
                     taskHost,
                     callActive = callActive,
+                    overlayLocales = {
+                        val store = com.helix.app.language.AppLanguageStore
+                        store.localeListFor(store.stored(context)).unwrap() as android.os.LocaleList
+                    },
                     overlayContext = {
                         if (android.provider.Settings.canDrawOverlays(context)) {
                             context.applicationContext

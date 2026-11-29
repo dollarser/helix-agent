@@ -21,11 +21,14 @@ internal class MobileUseOverlay(
     private val service: Context,
     private val host: PluginTaskHost,
     private val surface: () -> Context? = { service },
+    private val locales: () -> android.os.LocaleList = { service.resources.configuration.locales },
     private val enabled: () -> Boolean,
 ) : AutomationRuntimePresentation {
     private val handler = Handler(Looper.getMainLooper())
     private val state = MobileUseOverlayState(restoreDelayMillis = RESTORE_DELAY_MILLIS)
     private var windowContext: Context? = null
+
+    private var windowLocales: android.os.LocaleList? = null
 
     @Volatile private var windows: MobileUseOverlayWindows? = null
     private var displayed: PluginTaskIdentity? = null
@@ -50,6 +53,18 @@ internal class MobileUseOverlay(
         handler.post { render() }
     }
 
+    private val floatingConversationOpen: Boolean get() = host.floatingConversationOpen
+    private val focusGate = Any()
+    private var compactReads = 0
+    private var resumeChat: (() -> Unit)? = null
+
+    override fun retainCompactForObservation(): AutoCloseable? =
+        synchronized(focusGate) {
+            if (floatingConversationOpen) return null
+            compactReads++
+            AutoCloseable { synchronized(focusGate) { compactReads-- } }
+        }
+
     override fun executionAllowed(): Boolean = state.allowed()
 
     override fun ownsWindow(windowId: Int): Boolean = windows?.ownsWindow(windowId) == true
@@ -64,31 +79,62 @@ internal class MobileUseOverlay(
             val available =
                 enabled() && !service.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
             val source = if (available) surface() else null
-            if (source !== windowContext) {
-                check(detach()) { "Overlay detach failed" }
-                windows =
-                    source?.let { MobileUseOverlayWindows(it, ::takeOver, ::returnToConversation, ::reviewApproval) }
-                windowContext = source
+            if (source == null) {
+                resumeChat = null
+                if (floatingConversationOpen) host.dismissFloatingConversation()
             }
-            val visible = owner != null && source != null && state.visible(owner, snapshot, host.conversationVisible)
-            if (visible &&
-                !com.helix.extensions.mobileuse.automation.AutomationServiceController.physicalInput
-                    .isOccupied()
-            ) {
-                displayed = owner
-                val stopping = !state.allowed() || snapshot?.state == TurnState.CANCELLING
-                val label = overlayLabel(stopping, snapshot)
-                windows?.show(service.getString(label), stopping, snapshot?.approvals.orEmpty())
-            } else {
-                displayed = null
-                detach()
-            }
+            updateWindows(source)
+            renderControls(owner, snapshot)
         } catch (error: RuntimeException) {
             // The existing foreground notification remains available if Android refuses this UI.
             Log.w("MobileUseOverlay", "Presentation unavailable: ${error.javaClass.simpleName}")
             detach()
         }
-        if (owner != null && snapshot?.active == true) handler.postDelayed(tick, 500)
+        if (floatingConversationOpen || resumeChat != null || snapshot?.active == true) handler.postDelayed(tick, 500)
+    }
+
+    private fun renderControls(
+        owner: PluginTaskIdentity?,
+        snapshot: com.helix.extensions.plugin.PluginTaskSnapshot?,
+    ) {
+        displayed = null
+        if (host.conversationVisible || floatingConversationOpen || physicalInputOccupied()) {
+            detach()
+        } else if (owner != null && state.visible(owner, snapshot)) {
+            displayed = owner
+            val stopping = !state.allowed() || snapshot?.state == TurnState.CANCELLING
+            windows?.show(overlayLabel(stopping, snapshot), stopping, snapshot?.approvals.orEmpty())
+        } else if (resumeChat != null && state.canResume()) {
+            windows?.show(R.string.mobile_overlay_view_chat, false, dismissResume = {
+                resumeChat = null
+                render()
+            })
+        } else {
+            detach()
+        }
+    }
+
+    private fun physicalInputOccupied() =
+        com.helix.extensions.mobileuse.automation.AutomationServiceController.physicalInput
+            .isOccupied()
+
+    private fun updateWindows(source: Context?) {
+        val language = source?.let { locales() }
+        if (source !== windowContext || language != windowLocales) {
+            check(detach()) { "Overlay detach failed" }
+            windows =
+                source?.let {
+                    MobileUseOverlayWindows(
+                        it,
+                        ::takeOver,
+                        ::returnToConversation,
+                        ::reviewApproval,
+                        requireNotNull(language),
+                    )
+                }
+            windowContext = source
+            windowLocales = language
+        }
     }
 
     private fun takeOver() {
@@ -100,10 +146,18 @@ internal class MobileUseOverlay(
     }
 
     private fun returnToConversation() {
-        val owner = displayed ?: return
-        if (!state.canNavigate(owner)) return
-        // Navigation does not change the original execution identity, approval or cancellation.
-        host.openConversation(owner)
+        synchronized(focusGate) {
+            if (compactReads > 0 || physicalInputOccupied()) return
+            val owner = displayed
+            val resume = resumeChat
+            if (owner != null && state.canNavigate(owner)) {
+                resumeChat = null
+                host.openConversation(owner)
+            } else if (resume != null && state.canResume()) {
+                resumeChat = null
+                resume()
+            }
+        }
         render()
     }
 
@@ -121,6 +175,7 @@ internal class MobileUseOverlay(
     override fun hideForOperation(call: ExecutableToolCall): AutoCloseable? {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Physical operations cannot block the UI thread" }
         val ticket = state.suppress()
+        val timeout = if (floatingConversationOpen) ACTIVITY_REMOVAL_MILLIS else OVERLAY_REMOVAL_MILLIS
         val released = AtomicBoolean()
         val release =
             AutoCloseable {
@@ -132,31 +187,14 @@ internal class MobileUseOverlay(
         val hidden = CountDownLatch(1)
         val confirmed = AtomicBoolean()
         handler.post {
-            if (state.reuseHiddenConfirmation() && windows?.attached != true) {
-                confirmed.set(true)
+            if (!released.get() && !call.cancel.isCancelled() && Instant.now().isBefore(call.deadline)) {
+                confirmRemoval(ticket, released, confirmed, hidden)
+            } else {
                 hidden.countDown()
-                return@post
-            }
-            if (windows == null) {
-                confirmed.set(state.confirmHidden(ticket))
-                hidden.countDown()
-                return@post
-            }
-            if (!detach()) {
-                hidden.countDown()
-                return@post
-            }
-            // Security-sensitive system buttons reject touches while any Helix overlay window remains attached.
-            // Wait two frame boundaries so WindowManager/InputDispatcher observe the removal before capture/gesture.
-            Choreographer.getInstance().postFrameCallback {
-                Choreographer.getInstance().postFrameCallback {
-                    confirmed.set(windows?.attached != true && state.confirmHidden(ticket))
-                    hidden.countDown()
-                }
             }
         }
         return try {
-            val removed = hidden.await(500, TimeUnit.MILLISECONDS) && confirmed.get()
+            val removed = awaitConfirmation(call, hidden, timeout) && confirmed.get()
             val active = !call.cancel.isCancelled() && Instant.now().isBefore(call.deadline)
             if (removed && active) {
                 release
@@ -171,16 +209,61 @@ internal class MobileUseOverlay(
         }
     }
 
+    private fun awaitConfirmation(
+        call: ExecutableToolCall,
+        hidden: CountDownLatch,
+        timeoutMillis: Long,
+    ): Boolean {
+        val end = android.os.SystemClock.elapsedRealtime() + timeoutMillis
+        while (!call.cancel.isCancelled() && Instant.now().isBefore(call.deadline)) {
+            val remaining = end - android.os.SystemClock.elapsedRealtime()
+            if (remaining <= 0) break
+            if (hidden.await(minOf(remaining, CANCEL_CHECK_MILLIS), TimeUnit.MILLISECONDS)) return true
+        }
+        return false
+    }
+
+    private fun confirmRemoval(
+        ticket: Any,
+        released: AtomicBoolean,
+        confirmed: AtomicBoolean,
+        hidden: CountDownLatch,
+    ) {
+        val panelWasOpen = floatingConversationOpen
+        if (panelWasOpen) host.yieldFloatingConversation()?.let { resumeChat = it }
+        if (!panelWasOpen && state.reuseHiddenConfirmation() && windows?.attached != true) {
+            confirmed.set(true)
+            hidden.countDown()
+        } else if (!panelWasOpen && windows == null) {
+            confirmed.set(state.confirmHidden(ticket))
+            hidden.countDown()
+        } else if (!detach()) {
+            hidden.countDown()
+        } else {
+            // Activity.finish is asynchronous; confirm physical removal, then two compositor frames.
+            fun awaitRemoval() {
+                if (released.get()) return
+                if (floatingConversationOpen) {
+                    Choreographer.getInstance().postFrameCallback { awaitRemoval() }
+                } else {
+                    Choreographer.getInstance().postFrameCallback {
+                        Choreographer.getInstance().postFrameCallback {
+                            confirmed.set(
+                                !floatingConversationOpen && windows?.attached != true &&
+                                    state.confirmHidden(ticket),
+                            )
+                            hidden.countDown()
+                        }
+                    }
+                }
+            }
+            awaitRemoval()
+        }
+    }
+
     override fun hide() {
         state.hide()
-        handler.post {
-            if (state.owner == null) {
-                handler.removeCallbacks(tick)
-                detach()
-            } else {
-                render()
-            }
-        }
+        handler.post { render() }
     }
 
     @Suppress("TooGenericExceptionCaught") // WindowManager failures must refuse the operation, not report hidden.
@@ -206,6 +289,8 @@ internal class MobileUseOverlay(
         val remove =
             Runnable {
                 closed = true
+                resumeChat = null
+                host.dismissFloatingConversation()
                 handler.removeCallbacks(tick)
                 if (!detach()) error.set(IllegalStateException("MOBILE_USE_WINDOW_CLEANUP_FAILED"))
                 removed.countDown()
@@ -226,6 +311,11 @@ internal class MobileUseOverlay(
     }
 }
 
+// Removing the two service Views is synchronous. Finishing an Activity also waits for the
+// system's task transition, onDestroy, decor detachment and the post-removal frame fence.
+private const val OVERLAY_REMOVAL_MILLIS = 500L
+private const val ACTIVITY_REMOVAL_MILLIS = 3000L
+private const val CANCEL_CHECK_MILLIS = 50L
 private const val RESTORE_DELAY_MILLIS = 150L
 
 private fun overlayLabel(

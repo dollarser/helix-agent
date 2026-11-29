@@ -798,3 +798,17 @@ Helix 不保存运行时权限的拒绝历史。用户明确要求申请时，�
 ## Decision history — 2026-11-27：两渠道 Agent 共享存储授权
 
 Owner 要求两渠道复用系统授权与卷能力。查询在缺权时仍可用；申请沿用既有前台交接和拒绝恢复，回执只说明系统流程是否发起。取得系统授权后，每次文件调用仍核对原目标及会话策略。[平台契约](../platform/001-distribution.md) · [文件寻址](../workspace/001-session-paths.md)
+
+### Decision history — 2026-11-29：手机操作配置与原会话悬浮交互
+
+手机操作的常用配置直接展示。后台屏要求 API 31+。选择时按执行层的实际顺序检查 Root、已连接的电脑 ADB helper 和 Shizuku；仅无障碍可用时使用主屏。Mika 的 AgentDisplay 也依赖特权 Shell 通道；Binder 当前存活仅说明此刻可达，不能保证稍后创建显示成功。[Mika 后端研究记录](../../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md) · [Android IBinder.isBinderAlive](https://developer.android.com/reference/android/os/IBinder#isBinderAlive())
+
+点击设置不发起 Root 或 Shizuku 授权；保存之后发生断连，执行仍须重新核验，禁止静默转向主屏。执行屏幕区域只需呈现选择与当前可采取的恢复动作。
+
+用户点开手机操作悬浮窗，可在目标应用上方继续原会话，读取历史和新输出、输入下一条消息、回答选择以及处理审批。悬浮和主页面使用同一会话身份、持久状态和动作入口，遵循 Helix 当前语言。收起只改变观看位置，不接管、取消或批准。主屏物理操作先等待浮动窗口移除；为操作让位后保留可关闭的返回入口，用户可在原轮次结束后查看最终答复。锁屏或窗口授权失效时清除该入口。审批动作仍绑定原请求。
+
+VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同一会话。Android 的会话气泡也采用可收起的跨应用会话窗口，系统通知气泡受用户通知设置及会话资格控制。Helix 用户已可通过无障碍悬浮窗进入手机操作，因此在已有入口提供对话，不把启用系统通知气泡作为前提。[VS Code Chat sessions](https://code.visualstudio.com/docs/copilot/chat/chat-sessions) · [Android Bubbles](https://developer.android.com/develop/ui/views/notifications/bubbles)
+
+2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)
+
+另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。本地验收回执保存在 `build/floating-journey/` 下的 `accepted-fixed-api36/instrumentation.txt`、`asr-cold-api36/instrumentation.txt` 和 `daily-install.json`。

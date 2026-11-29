@@ -17,12 +17,21 @@ import com.helix.extensions.plugin.PluginTaskApproval
 /** Two small trusted windows: the entire status surface passes touches through. Main-thread only. */
 @Suppress("TooManyFunctions") // Keep native window layout, lifecycle and approval controls under the same owner.
 internal class MobileUseOverlayWindows(
-    private val service: Context,
+    private val windowOwner: Context,
     takeOver: () -> Unit,
     returnToConversation: () -> Unit,
     private val review: (String, Boolean) -> Unit,
+    locales: android.os.LocaleList = windowOwner.resources.configuration.locales,
 ) {
-    private val manager = service.getSystemService(WindowManager::class.java)
+    // The host app bundles all locales (app/build.gradle.kts disables language splits).
+    @field:android.annotation.SuppressLint("AppBundleLocaleChanges")
+    private val service =
+        windowOwner.createConfigurationContext(
+            android.content.res.Configuration().apply {
+                setLocales(locales)
+            },
+        )
+    private val manager = windowOwner.getSystemService(WindowManager::class.java)
     private val status =
         TextView(service).apply {
             setTextColor(Color.WHITE)
@@ -44,6 +53,12 @@ internal class MobileUseOverlayWindows(
             ellipsize = android.text.TextUtils.TruncateAt.END
             minimumHeight = dp(48)
             setOnClickListener { takeOver() }
+        }
+    private val dismissResumeButton =
+        Button(service).apply {
+            setText(android.R.string.cancel)
+            minimumHeight = dp(48)
+            visibility = View.GONE
         }
     private val returnButton =
         Button(service).apply {
@@ -128,16 +143,21 @@ internal class MobileUseOverlayWindows(
         controls.addView(approvalPanel, LinearLayout.LayoutParams(-1, -2))
         controls.addView(takeOverButton, LinearLayout.LayoutParams(-1, -2))
         controls.addView(returnButton, LinearLayout.LayoutParams(-1, -2))
+        controls.addView(dismissResumeButton, LinearLayout.LayoutParams(-1, -2))
         controls.addView(moveButton, LinearLayout.LayoutParams(-1, -2))
     }
 
     // Remove a partially attached pair, then propagate the platform failure.
     @Suppress("TooGenericExceptionCaught")
     fun show(
-        text: String,
+        label: Int,
         stopping: Boolean,
         pending: List<PluginTaskApproval> = emptyList(),
+        dismissResume: (() -> Unit)? = null,
     ) {
+        takeOverButton.visibility = if (dismissResume == null) View.VISIBLE else View.GONE
+        dismissResumeButton.visibility = if (dismissResume == null) View.GONE else View.VISIBLE
+        dismissResumeButton.setOnClickListener { dismissResume?.invoke() }
         if (presentApproval(pending, stopping) &&
             added
         ) {
@@ -153,12 +173,13 @@ internal class MobileUseOverlayWindows(
                 throw error
             }
         }
+        val text = service.getString(label)
         if (status.text.toString() != text) {
             status.text = text
             describeMove()
         }
         takeOverButton.isEnabled = !stopping
-        status.visibility = View.VISIBLE
+        status.visibility = if (dismissResume == null) View.VISIBLE else View.GONE
         controls.visibility = View.VISIBLE
         windowIds = setOf(windowId(status), windowId(controls)).filter { it >= 0 }.toSet()
     }
@@ -308,7 +329,7 @@ internal class MobileUseOverlayWindows(
             .LayoutParams(
                 dp(width),
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                if (service is AccessibilityService) {
+                if (windowOwner is AccessibilityService) {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                 } else {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -318,7 +339,7 @@ internal class MobileUseOverlayWindows(
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 // Android 12+ treats application overlays as untrusted touch occluders.
-                if (statusLayer && service !is AccessibilityService && android.os.Build.VERSION.SDK_INT >= 31) {
+                if (statusLayer && windowOwner !is AccessibilityService && android.os.Build.VERSION.SDK_INT >= 31) {
                     alpha =
                         service
                             .getSystemService(android.hardware.input.InputManager::class.java)
@@ -329,7 +350,9 @@ internal class MobileUseOverlayWindows(
                     (if (bottom) Gravity.BOTTOM else Gravity.TOP) or if (statusLayer) Gravity.START else Gravity.END
                 x = dp(8)
                 y = dp(if (approval != null && !statusLayer) 96 else 48)
-                setTitle(if (statusLayer) "Mobile Use status" else "Mobile Use controls")
+                val title =
+                    if (statusLayer) R.string.mobile_overlay_status_window else R.string.mobile_overlay_controls_window
+                setTitle(service.getString(title))
             }
     }
 

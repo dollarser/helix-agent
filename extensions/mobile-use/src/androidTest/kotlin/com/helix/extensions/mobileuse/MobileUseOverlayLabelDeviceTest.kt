@@ -45,7 +45,7 @@ class MobileUseOverlayLabelDeviceTest {
         val configured =
             context.createConfigurationContext(
                 Configuration(context.resources.configuration).apply {
-                    setLocale(Locale.forLanguageTag(language))
+                    setLocale(Locale.forLanguageTag(if (language == "en") "zh-CN" else "en"))
                     fontScale = scale
                 },
             )
@@ -54,29 +54,18 @@ class MobileUseOverlayLabelDeviceTest {
         var windows: MobileUseOverlayWindows? = null
         try {
             instrumentation.runOnMainSync {
-                windows = MobileUseOverlayWindows(configured, { stopped++ }, { returned++ }, { _, _ -> })
-                windows!!.show("Fixture", false)
+                windows =
+                    MobileUseOverlayWindows(
+                        configured,
+                        { stopped++ },
+                        { returned++ },
+                        { _, _ -> },
+                        android.os.LocaleList(Locale.forLanguageTag(language)),
+                    )
+                windows.show(R.string.mobile_overlay_working, false)
             }
-            val labels =
-                listOf(
-                    R.string.mobile_overlay_take_over,
-                    R.string.mobile_overlay_view_chat,
-                    R.string.mobile_overlay_move,
-                ).map(configured::getString)
-            val deadline = SystemClock.elapsedRealtime() + 5000
-            var measured = false
-            while (!measured && SystemClock.elapsedRealtime() < deadline) {
-                instrumentation.runOnMainSync {
-                    measured =
-                        labels.all { label ->
-                            views().filterIsInstance<TextView>().any { button ->
-                                button.text.toString() == label && button.layout != null
-                            }
-                        }
-                }
-                if (!measured) SystemClock.sleep(20)
-            }
-            assertTrue("Actual overlay did not finish layout", measured)
+            val labels = if (language == "en") listOf("Take over", "View chat", "Move") else listOf("接管", "查看会话", "移位")
+            awaitLayout(labels)
             instrumentation.runOnMainSync {
                 for (label in labels) {
                     val button = views().filterIsInstance<TextView>().single { it.text.toString() == label }
@@ -99,6 +88,23 @@ class MobileUseOverlayLabelDeviceTest {
         } finally {
             instrumentation.runOnMainSync { windows?.remove() }
         }
+    }
+
+    private fun awaitLayout(labels: List<String>) {
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        var measured = false
+        while (!measured && SystemClock.elapsedRealtime() < deadline) {
+            instrumentation.runOnMainSync {
+                measured =
+                    labels.all { label ->
+                        views().filterIsInstance<TextView>().any { button ->
+                            button.text.toString() == label && button.layout != null
+                        }
+                    }
+            }
+            if (!measured) SystemClock.sleep(20)
+        }
+        assertTrue("Actual overlay did not finish layout", measured)
     }
 
     private fun views(): List<View> = WindowInspector.getGlobalWindowViews().flatMap(::descendants)

@@ -2,6 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="connector_oauth_advanced">Advanced connection settings</string>
     <string name="app_name">Helix</string>
+    <string name="floating_chat_collapse">Collapse floating conversation</string>
     <string name="connector_oauth_client_setup">Discover client configuration</string>
     <string name="connector_oauth_client_issuer">Authorization server: %1$s\nExact redirect: %2$s</string>
     <string name="connector_oauth_client_document">Your HTTPS client metadata URL</string>
@@ -1137,6 +1138,8 @@
     <string name="user_question_custom">Custom answer</string>
     <string name="user_question_failed">Answer not sent. Check the conversation and try again.</string>
     <string name="user_question_send">Send answer</string>
+    <string name="user_question_later">Later</string>
+    <string name="user_question_pending">Pending %1$d/%2$d: %3$s</string>
     <string name="user_question_skip">Skip</string>
     <string name="user_question_title">Your preference</string>
     <string name="git_diff_read_error">Could not read the diff. Refresh the repository and try again.</string>

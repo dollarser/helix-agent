@@ -27,6 +27,7 @@ class MobileUsePlugin(
     private val taskHost: com.helix.extensions.plugin.PluginTaskHost? = null,
     private val overlayContext: (() -> Context?)? = null,
     private val callActive: (String, String) -> Boolean = { _, _ -> false },
+    private val overlayLocales: () -> android.os.LocaleList = { context.resources.configuration.locales },
     private val enabled: () -> Boolean = { true },
 ) : HelixPlugin,
     com.helix.extensions.plugin.PluginApprovalPresentation,
@@ -121,7 +122,7 @@ class MobileUsePlugin(
             MobileUseOverlay(appContext, host, surface = {
                 overlayContext?.invoke()
                     ?: if (overlayContext == null) permissionCenter.accessibilityOverlayContext() else null
-            }, enabled = enabled)
+            }, locales = overlayLocales, enabled = enabled)
         val resource =
             com.helix.extensions.plugin.NativeResource<
                 com.helix.extensions.mobileuse.automation.AutomationRuntimePresentation,

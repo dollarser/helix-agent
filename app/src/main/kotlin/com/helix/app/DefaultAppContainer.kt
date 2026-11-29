@@ -672,11 +672,6 @@ internal class DefaultAppContainer(
                                 chatService.reviewNativeApproval(task.conversationId, task.turnId, approval, approve)
                             },
                             requestStop = { task -> chatService.takeOverTask(task.conversationId, task.turnId) },
-                            openConversation = { task ->
-                                val exists = chatService.sessions.value.any { it.id == task.conversationId }
-                                if (exists) chatService.openSession(task.conversationId)
-                                exists
-                            },
                         ),
                     ),
             conversationExists = { storage.sessions.find(it) != null },

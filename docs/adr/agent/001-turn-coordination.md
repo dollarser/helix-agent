@@ -593,6 +593,12 @@ OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可�
 
 [DeepSeek Harness 问题投影](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/interaction/user-questions/src/projection.ts#L235-L326) 按调用身份将会话事件折叠为待答和已结算的问题；不依赖界面当前显示哪些工具行。[OpenCode 的问题服务](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/question/index.ts#L105-L169) 也按请求 ID 列出、答复和拒绝待答问题，但其内存表不作为 Android 进程恢复的依据。Helix 的对应事实是 Room 中未被替换的问题/忽略记录、原 `ask_user` 调用成功和最新答复投递状态。服务直接观察这些事实；退出再进入或切换会话不会依赖发送状态或时间线窗口重新发现问题。已撤回或失败的答复以新尝试身份可重答，已受理或暂停投递不重复提问。展示和忽略均不代表回答或授权。
 
+## Decision history — 2026-11-29：收起选择题后继续回答
+
+同一会话在主页面与浮动聊天窗口共用待答入口。按返回键、点弹窗外部或选择稍后回答只收起面板；待答问题继续由 Room 提供，用户可从聊天界面点开再答。显式“跳过”才写入该题的忽略记录；“发送回答”沿用普通消息投递。收起不构成答案，不改变原轮次的权限或排队规则。按请求标识区分展示、提交和拒绝的参考见上节。
+
+API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/helix/app/chat/PendingQuestionHostsDeviceTest.kt)
+
 ## Decision history — 2026-11-29：工具卡随会话消息分页
 
 打开会话读取最近 100 条有效消息。加载更早消息扩大窗口，定位搜索命中固定窗口上界，回到最新时收起历史。模型调用按原工具请求消息的位置和批内序号显示；一页可包含超过 200 次调用。没有模型消息绑定的回调随所属 Turn 的可见消息显示。最新页也保留无消息的直接调用及未结算控件。已替换 Turn 从查询中排除。实时卡片以 Turn 和调用 ID 合并，查看结果使用持久调用行主键。

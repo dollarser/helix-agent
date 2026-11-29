@@ -108,6 +108,7 @@ internal fun AppConversationRoute(
     onExtensions: () -> Unit = {},
     onConfigureModelSource: ((ProviderProvisioningKind) -> Unit)? = null,
     onMobileUseSession: (String) -> Unit = {},
+    userQuestions: com.helix.app.chat.UserQuestionService? = null,
     onPluginConfigure: (String, com.helix.app.plugin.PluginSetupReason?) -> Unit = { _, _ -> onExtensions() },
 ) {
     val screen by chatService.screen.collectAsStateWithLifecycle()
@@ -754,6 +755,16 @@ internal fun AppConversationRoute(
                             localCommands = buffer.editable && !buffer.sending && editMessageId == null,
                         ),
                     composerStatus = {
+                        if (userQuestions != null && sessionId != null) {
+                            PendingUserQuestions(
+                                userQuestions,
+                                chatService,
+                                sessionId,
+                                allowDialog =
+                                    screen.pendingDisclosure == null &&
+                                        imageDisclosures.none { it.sessionId == sessionId },
+                            )
+                        }
                         if (screen.isNewConversation) {
                             com.helix.app.projects.ui.DraftProjectShortcut(
                                 projects,

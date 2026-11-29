@@ -44,6 +44,18 @@ interface PluginTaskHost {
         approve: Boolean,
     )
 
+    /** Includes a pending user launch until its window is physically detached. */
+    val floatingConversationOpen: Boolean get() = false
+
+    /** Main-thread request to relinquish the physical foreground; not a tool permission. */
+    fun dismissFloatingConversation() {}
+
+    /** Yield for physical-device use; only an explicit subsequent human click may invoke this return action. */
+    fun yieldFloatingConversation(): (() -> Unit)? {
+        dismissFloatingConversation()
+        return null
+    }
+
     fun openConversation(task: PluginTaskIdentity)
 }
 

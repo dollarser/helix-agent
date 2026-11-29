@@ -303,6 +303,11 @@ class MainActivity : ComponentActivity() {
         readyContainer?.providerService?.refresh()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && FloatingChatActivity.expanded.value) FloatingChatActivity.collapse()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -355,7 +360,7 @@ private fun drawerDirection(direction: androidx.compose.ui.unit.LayoutDirection)
 // threshold does not model UI composition well, so it is suppressed here only.
 @Suppress("FunctionName", "LongMethod")
 @Composable
-internal fun HelixApp(container: AppContainer) {
+internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
     val application = androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication
     val repository = container.shellRepository
     val navController = rememberNavController()
@@ -371,30 +376,30 @@ internal fun HelixApp(container: AppContainer) {
             com.helix.app.ui
                 .NavigationDeparture(mobileUseDialog::dismiss)
         }
-    com.helix.app.ui
-        .DevicePageNavigation(navController, departure)
-    com.helix.app.ui
-        .ForegroundPermissionRequests()
-    com.helix.app.reminder.ReminderNavigation(
-        (androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication).reminders,
-        navController,
-        departure,
-    )
-    com.helix.app.scheduled
-        .ScheduledNavigation(container.scheduledAgents, navController, departure)
     val knowledge = (androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication).knowledge
     var citationUrl by androidx.compose.runtime.saveable
         .rememberSaveable { mutableStateOf<String?>(null) }
     var metricsMessageId by androidx.compose.runtime.saveable
         .rememberSaveable { mutableStateOf<String?>(null) }
-    com.helix.app.knowledge
-        .KnowledgeNavigation(knowledge, navController, departure)
-    com.helix.app.plugin.PluginTaskNavigation
-        .Observe(navController, departure)
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val direction = drawerDirection(androidx.compose.ui.platform.LocalLayoutDirection.current)
-    com.helix.app.goal
-        .GoalReminderNavigation(container.chatService, navController, departure)
+    ActiveConversationHost(floating) {
+        com.helix.app.ui
+            .DevicePageNavigation(navController, departure)
+        com.helix.app.ui
+            .ForegroundPermissionRequests()
+        com.helix.app.reminder.ReminderNavigation(
+            (androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication).reminders,
+            navController,
+            departure,
+        )
+        com.helix.app.scheduled
+            .ScheduledNavigation(container.scheduledAgents, navController, departure)
+        com.helix.app.knowledge
+            .KnowledgeNavigation(knowledge, navController, departure)
+        com.helix.app.goal
+            .GoalReminderNavigation(container.chatService, navController, departure)
+    }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val newFromDrawer = drawerDraftAction(container.chatService, navController, departure)
@@ -443,8 +448,6 @@ internal fun HelixApp(container: AppContainer) {
                 }
             }, onDismiss = { citationUrl = null })
         }
-        com.helix.app.ui
-            .UserQuestionDialog(container)
         com.helix.app.ui.AdaptiveHelixNavigation(
             drawerState = drawerState,
             drawerContent = {
@@ -902,98 +905,18 @@ private fun DestinationScreen(
         }
 
         ShellDestination.Sessions -> {
-            val application = androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication
-            val accountIdentity by application.account.identityState.collectAsStateWithLifecycle()
-            val accountStatus by application.account.status.collectAsStateWithLifecycle()
-            AppConversationRoute(
-                container.chatService,
-                container.toolVisionConsent,
-                container.taskDashboard,
-                container.conversationDetails,
-                container.conversationExperts,
-                container.providerService,
-                container.privacyDeletionService,
-                container.fileManager,
-                accountEntry = { changed ->
-                    com.helix.app.ui.AccountAccessEntry(
-                        com.helix.app.ui.AccountEntryPresentation.MODEL_PICKER,
-                        application.account,
-                        onRefreshProviders = container.providerService::refresh,
-                        onChanged = changed,
-                    )
-                },
-                voiceInput = { dictation, actions ->
-                    com.helix.app.ui.OfflineAsrGate(
-                        application.account,
-                        application.speechSettings,
-                        application.offlineAsr,
-                        actions.onDismiss,
-                        actions.onError,
-                    ) {
-                        com.helix.app.ui.InlineVoiceInput(
-                            onDismiss = actions.onDismiss,
-                            onAccept = actions.onAccept,
-                            onPreview = actions.onPreview,
-                            onError = actions.onError,
-                            dictation = dictation,
-                            account = application.account,
-                            speechSettings = application.speechSettings,
-                            consent = application.speechConsent,
-                            onStopSpeech = application::stopSpeechForInput,
-                            captureFactory = { context, scope ->
-                                com.helix.app.voice.VoiceCapture(
-                                    context,
-                                    scope,
-                                    application.speechSettings.asrFactory(application.account) {
-                                        com.helix.app.voice
-                                            .OfflineAsrFactory(context)
-                                    },
-                                )
-                            },
-                        )
-                    }
-                },
-                knowledge = application.knowledge.references,
-                reader = application.readAloud,
-                speechConsent = application.speechConsent,
-                replyAudioSettings = application.replyAudioSettings,
-                accountIdentity = accountIdentity,
-                accountStatus = accountStatus,
-                sessionPermissionEdit = container.sessionPermissionEdit,
-                skills = container.skillRepository,
-                sessionExport = container.sessionExport,
-                sessionAccess = container.sessionAccessService,
-                sessionCreation = container.sessionCreationService,
-                connectors = container.pluginService,
-                onManageExperts = { navController.navigateFrom(sourceEntry, EXPERTS_ROUTE) },
-                onExtensions = { navController.navigateFrom(sourceEntry, ShellDestination.Extensions.route) },
-                onPluginConfigure = { id, reason -> navController.configurePluginFrom(sourceEntry, id, reason) },
-                onMobileUseSession = onMobileUseSession,
-                onNavigation = onOpenDrawer,
-                onModels = { navController.navigateFrom(sourceEntry, ShellDestination.Models.route) },
-                onConfigureModelSource = { source ->
-                    navController.navigateFrom(sourceEntry, "${ShellDestination.Models.route}?source=${source.name}")
-                },
-                onAgentDefaults = { navController.navigateFrom(sourceEntry, SETTINGS_DEFAULTS_ROUTE) },
-                onPermissions = { navController.navigateFrom(sourceEntry, SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
-                onSessionSettings = { navController.navigateFrom(sourceEntry, CONVERSATION_SETTINGS_ROUTE) },
-                projects = container.projects,
-                projectParent = remember(container, application) { ProjectParentDirectory(application, container) },
-                onOpenProject = { id ->
-                    navController.navigateFrom(sourceEntry, projectRoute(id))
-                },
-                onOpenWorkingDirectory = { path ->
-                    navController.navigateFrom(
+            val expanded by FloatingChatActivity.expanded.collectAsStateWithLifecycle()
+            if (!expanded || androidx.activity.compose.LocalActivity.current is FloatingChatActivity) {
+                androidx.compose.runtime.key(FloatingChatActivity.editorGeneration) {
+                    SharedConversationDestination(
+                        container,
+                        navController,
                         sourceEntry,
-                        com.helix.app.ui
-                            .fileLocationRoute(path, directory = true),
+                        onMobileUseSession,
+                        onOpenDrawer,
                     )
-                },
-                onGit = { navController.navigateFrom(sourceEntry, ShellDestination.Git.route) },
-                onOpenCommandDetail = { turnId, callId ->
-                    navController.navigateFrom(sourceEntry, commandDetailRoute(turnId, callId))
-                },
-            )
+                }
+            }
         }
 
         // P0-B: the cross-session task dashboard (doc section 13).
