@@ -4,17 +4,49 @@
 
 面向用户整理重要变化，最新版本在前，不直接堆叠 Git 提交记录；分类方式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。开发预览不承诺稳定的数据或 API 兼容性。下列已发布日期采用 UTC；未发布候选不填写发布日期。
 
+## 0.0.13（开发预览候选，相对 0.0.12）
+
+### 新功能
+
+- 对话中可按页阅读 PPT/PPTX 和讲者备注，编辑 DOCX/PPTX 文字并选择覆盖或另存，也可将静态 HTML 报告导出为 PDF。
+- 知识库可搜索选定的 Office 资料，并从引用直接读回 Word 内容块或演示文稿中的指定页。
+- Advanced 手机操作支持在浮窗里继续对话、回答待处理问题和审批操作，也可按应用保存和复用 Markdown 操作经验。
+
+### 改进
+
+- 文件管理器支持递归搜索，浏览器可重开标签页、重试下载。手机操作预览根据窗口宽度调整清晰度，并复用未变化的画面。
+
+### 错误修复
+
+- PPTX 表格保留空列；同页文本框和单元格出现相同原文时，编辑会提示歧义。PDF 导出正确处理透明度，知识库按实际识别的 Office 类型打开原件。
+- 浮窗打开期间切换会话会保留新选择；选择后台屏时会立即检查后端能否使用。
+
+### 文档
+
+- 文档插件说明补充了原件覆盖与另存、表格文字定位及 PDF 半透明颜色示例。
+
 ## [0.0.12](https://github.com/dollarser/helix-agent/releases/tag/v0.0.12) - 2026-11-18（开发预览）
 
-邮箱登录与免密码改名、统一账号资料和注册返回登录；单卡人机验证；模型目录刷新与历史选择保护；附件按需读取、稳定引用和恢复；长标题、内部路径及窗口闪烁修复。
+### 新功能
 
-[Release notes](docs/product/releases/v0.0.12.md). versionCode = 1.
+- 支持使用邮箱和密码登录、注册时省略用户名，以及登录后免密码改名。
+
+### 改进
+
+- 头像和用户名集中在账号资料页。注册成功后返回登录并保留邮箱；注册、找回密码和绑定邮箱使用单卡验证。
+- 模型目录缓存五分钟，刷新失败时保留缓存。模型下架时保留原选择并提示切换。非图片附件通过稳定引用按需读取。
+
+### 错误修复
+
+- 修复 PDF/DOCX 附件引用；长会话标题不再遮住时间，列表不再显示内部路径，返回账号子页时减少闪烁。
+
+[版本说明](docs/product/releases/v0.0.12.md) · [v0.0.11 → v0.0.12](https://github.com/dollarser/helix-agent/compare/v0.0.11...v0.0.12)
 
 ## [0.0.11](https://github.com/dollarser/helix-agent/releases/tag/v0.0.11) - 2026-11-14（GitHub 开发预览）
 
 [相对 v0.0.10 的变化](https://github.com/dollarser/helix-agent/compare/v0.0.10...v0.0.11) · [版本说明](docs/product/releases/v0.0.11.md) · [English notes](docs/product/releases/v0.0.11.en.md)
 
-### 新增
+### 新功能
 
 - 设置 → 关于 Helix 中的手动检查更新：读取 ModelScope 元数据，按当前包名和设备 ABI 选择最高语义版本；另一次点击才交给浏览器下载，不后台检查、不自动安装、不清理数据。
 - 跨会话历史读取、管理、创建与任务投递的独立权限，支持任务排队及调整活动 Turn。
@@ -23,20 +55,23 @@
 - Advanced 通过已有 PRoot/Job Runtime 提供 FFmpeg 媒体工作流。
 - 电脑 ADB helper 支持 Android 12+ 的非 debuggable Advanced 构建，使用应用签发的一次性、进程绑定交接票据。Standard 不包含该入口；未新增无线配对或跨进程任务恢复。
 
-### 调整
+### 改进
 
 - API 设置集中在一页，统一保存/取消，连接和模型检查分开；模型选择按服务分组。
 - 工具调用使用简洁摘要，详情分组且可复制；业务内容与内部诊断分开展示，不覆盖底层工具、模型或审计原值。
 - 上下文压缩、有界工具发现、缓存计量和 Goal 协调保留持久化执行与恢复边界。
 - 本地发版验收必须实跑会话、成功工具结果回填、进程重启后的历史、取消、不重放和继续；非核心体验优化另行按变更检查。
-- FFmpeg 随包说明反映当前 Runtime 接入及有界 Android 验证。原生文件字节和原始许可证保留，精确对应源码材料见版本说明。
-- 中英文 README 聚焦核心功能、真实界面预览和 GitHub/ModelScope 下载入口；版本变化集中到双语更新日志，保留已核实的历史发布日期及明确的预览版升级风险。
 
-### 修复
+### 错误修复
 
 - 生产 Room 拒绝有界 `tools.cost` 诊断，导致普通会话在模型请求前失败的问题。未知诊断类型和载荷长度限制仍保留。
 - 真实 SAF 搜索、授权撤销、目录交接，以及刷新和布局处理。
 - MediaCodec 编码初始化调用 flush 的问题，该操作的行为仅对解码器有定义。实际支持仍取决于设备编解码器、尺寸及像素格式。
+
+### 文档
+
+- FFmpeg 随包说明反映当前 Runtime 接入及有界 Android 验证。原生文件字节和原始许可证保留，精确对应源码材料见版本说明。
+- 中英文 README 聚焦核心功能、真实界面预览和 GitHub/ModelScope 下载入口；版本变化集中到双语更新日志，保留已核实的历史发布日期及明确的预览版升级风险。
 
 ### 升级与验证说明
 
@@ -46,19 +81,19 @@ versionName 为 0.0.11，versionCode 和 Helix 自有内部版本保持 1。数�
 
 ## [0.0.10](https://github.com/dollarser/helix-agent/releases/tag/v0.0.10) - 2026-11-06（开发预览）
 
-### 新增
+### 新功能
 
 - 会话草稿关联项目，工作目录范围、来源检索及文件/结果预览更完整。
 - Root 任务屏、可调预览、本地应用备份和可选的首次权限设置。
 - 行内公式、离线 Mermaid/SVG 预览，以及连续听写和回复朗读改进。
 
-### 调整
+### 改进
 
 - 插件、技能和专家管理统一；会话菜单精简，需要配置时在选择能力后明确引导。
 - Mobile Use 的 token/帧恢复、后台任务保留及有界诊断历史更可操作。
 - 快速暂存检查和精确推送快照 hooks 与既有 CI 门禁配合。
 
-### 修复
+### 错误修复
 
 - 浏览器输入与归属恢复、账号变化后的模型选择、SAF 授权保留及有界完整文本读取。
 - 备份中断清理和启动时数据库复检失败。
@@ -69,11 +104,69 @@ versionCode 保持 1，开发签名证书不变。Room schema 兼容不覆盖旧
 
 [中文版本说明](docs/product/releases/v0.0.10.md) · [English release notes](docs/product/releases/v0.0.10.en.md) · [完整源码比较](https://github.com/dollarser/helix-agent/compare/v0.0.9...v0.0.10)
 
-## 更早的预览说明
+## 0.0.9 - 2026-10-29
 
-即使旧下载已不再列出，历史说明仍予保留。只有发布记录能够证实时才列日期，不拿构建或提交时间代替。
+### 新功能
 
-- **[0.0.9](https://github.com/dollarser/helix-agent/releases/tag/v0.0.9) - 2026-10-29：**[中文](docs/product/releases/v0.0.9.md) / [English](docs/product/releases/v0.0.9.en.md)。
-- **0.0.8：**[中文](docs/product/releases/v0.0.8.md) / [English](docs/product/releases/v0.0.8.en.md)。
-- **0.0.7 - 2026-10-24：**[中文](docs/product/releases/v0.0.7.md) / [English](docs/product/releases/v0.0.7.en.md) / [历史发布记录](docs/evidence/development/v0.0.7-publication-2026-10-24.md)。
-- **0.0.6：**[中文](docs/product/releases/v0.0.6.md) / [English](docs/product/releases/v0.0.6.en.md)。说明分别保留原预览与后续重发的事实。
+- 可在设置中创建、编辑和导入专家。选择专家时，会话保留当时的指令快照。
+
+### 改进
+
+- 会话加号聚焦材料、引用和已有能力。引用选择支持搜索和重试，插件选择在点击应用后生效。
+
+### 错误修复
+
+- 取消听写会保留原草稿；识别失败或结果为空时可在原面板重试。
+
+[版本说明](docs/product/releases/v0.0.9.md) · [v0.0.8 → v0.0.9](https://github.com/dollarser/helix-agent/compare/v0.0.8...v0.0.9)
+
+[发布页](https://github.com/dollarser/helix-agent/releases/tag/v0.0.9)
+
+## 0.0.8
+
+### 新功能
+
+- 知识、笔记、导入资料和附件保存为共享目录中的开放文件，可经系统授权恢复旧资料库。会话可以引用选定内容。
+
+### 改进
+
+- 离线语音识别模型改为按需下载，简化下载、取消和失败反馈。
+
+### 错误修复
+
+- Advanced 新建终端不再受旧任务的停止或未知状态阻挡；读到实际 shell 提示符后才显示就绪。
+
+[版本说明](docs/product/releases/v0.0.8.md) · [v0.0.7 → v0.0.8](https://github.com/dollarser/helix-agent/compare/v0.0.7...v0.0.8)
+
+## 0.0.7 - 2026-10-24
+
+### 新功能
+
+- 通过账号登录访问内置模型。知识库分开管理原始资料、Markdown 笔记和资料问答。
+
+### 改进
+
+- 编辑已发消息时可先改稿再发送。Advanced Linux 作业默认直接使用已授权工作区，生成的文件留在原处。
+- 云端语音支持分段请求和连续流，停止朗读和停止 Agent 可以分别操作。
+
+[版本说明](docs/product/releases/v0.0.7.md) · [v0.0.6 → v0.0.7](https://github.com/dollarser/helix-agent/compare/v0.0.6...v0.0.7)
+
+[历史发布记录](docs/evidence/development/v0.0.7-publication-2026-10-24.md)
+
+## 0.0.6
+
+### 新功能
+
+- 可从动态目录选择内置模型，无需自行填写 API 密钥。
+
+### 改进
+
+- 模型和思考强度可一并保存或取消。Advanced 在首次获准的 Linux 作业或手动终端启动时准备运行环境。
+
+### 错误修复
+
+- 修复 Linux 作业标准输出未回填、清理目录时沿符号链接误删外部文件，以及自动标题覆盖手动命名。
+
+[版本说明](docs/product/releases/v0.0.6.md) · [v0.0.5 → v0.0.6](https://github.com/dollarser/helix-agent/compare/v0.0.5...v0.0.6)
+
+10 月 18 日同版本重发；10 月 20 日记录的本地候选没有替换该发布包。
