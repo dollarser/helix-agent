@@ -10,7 +10,9 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 > **开发预览，Android 10+，ARM64 APK。** 尚非稳定发行，使用开发签名。升级不保证可以覆盖安装或保留历史数据，请先另存重要内容；卸载会删除应用私有数据。功能、签名及升级条件以下载版本的说明为准，版本变化见[更新日志](CHANGELOG.zh-CN.md)。
 
-**当前源码为 v0.0.13 开发预览候选。** 两个渠道均可编辑 Word 和 PowerPoint 文字、将静态 HTML 导出为 PDF，并按知识库引用核对 Office 原文。Advanced 还可在手机操作浮窗里继续对话。见[v0.0.13 候选说明](docs/product/releases/v0.0.13.md)和[已发布的 v0.0.12 说明](docs/product/releases/v0.0.12.md)。
+**v0.0.13 开发预览 · 2026-11-30 UTC。** 两个渠道均可编辑 Word 和 PowerPoint 文字、将静态 HTML 导出为 PDF，并按知识库引用核对 Office 原文。Advanced 还可在手机操作浮窗里继续对话。 [版本说明](docs/product/releases/v0.0.13.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
 
 ## 能做什么
 
@@ -68,7 +70,7 @@ Root、Shizuku 和无障碍能力不同，不能保证操作所有应用。Advan
 
 ## 数据、隐私与控制
 
-在“设置 → 运行环境”中可管理 QuickJS。v0.0.13 候选默认开启原生访问，保留用户此前关闭的选择。原生脚本可按应用权限访问 Android API、私有文件和网络；关闭会停止运行中的原生脚本，后续脚本默认在隔离环境执行。同页的“脚本调用工具”开关也默认开启，可单独关闭。脚本可以并发请求彼此独立的工具，每次请求都按当前会话权限检查。
+在“设置 → 运行环境”中可管理 QuickJS。v0.0.13 默认开启原生访问，保留用户此前关闭的选择。原生脚本可按应用权限访问 Android API、私有文件和网络；关闭会停止运行中的原生脚本，后续脚本默认在隔离环境执行。同页的“脚本调用工具”开关也默认开启，可单独关闭。脚本可以并发请求彼此独立的工具，每次请求都按当前会话权限检查。
 
 - 本机执行不等于完全离线。使用远程模型/语音时，所需消息、上下文、工具结果、文件片段或图像会发送给所选服务；本地推理也不阻止联网工具访问网络。
 - 线上语音首次使用需确认；听写只进入草稿，不自动发送。停止朗读与停止 Agent 是不同操作。

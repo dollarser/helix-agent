@@ -4,9 +4,13 @@
 
 面向用户整理重要变化，最新版本在前，不直接堆叠 Git 提交记录；分类方式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。开发预览不承诺稳定的数据或 API 兼容性。下列已发布日期采用 UTC；未发布候选不填写发布日期。
 
-## 0.0.13（开发预览候选，相对 0.0.12）
+## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30（开发预览）
 
-[候选构建与验收范围](docs/evidence/development/v0.0.13-candidate.md)
+[版本说明](docs/product/releases/v0.0.13.md) · [v0.0.12 → v0.0.13](https://github.com/dollarser/helix-agent/compare/v0.0.12...v0.0.13)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
+
+安装前请另存重要资料。覆盖升级可能失败或丢失历史数据，卸载会删除应用私有数据。
 
 ### 新功能
 

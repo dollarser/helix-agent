@@ -4,9 +4,13 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
-## 0.0.13 (Development preview candidate, since 0.0.12)
+## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30 (Development preview)
 
-[Candidate builds and verification scope](docs/evidence/development/v0.0.13-candidate.md)
+[Release notes](docs/product/releases/v0.0.13.en.md) · [v0.0.12 → v0.0.13](https://github.com/dollarser/helix-agent/compare/v0.0.12...v0.0.13)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
+
+Save important data before installing. An in-place update may fail or lose data. Uninstalling deletes private app data.
 
 ### New features
 

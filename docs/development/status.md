@@ -72,7 +72,7 @@
 | 执行与凭据 | Core 回放摘要匹配最终 Debug 源码；双进程死亡后两次恢复同一 Job，guest 只启动一次。API 36 子分支访问父 Job 被拒（1/1）；JS 死亡后终端及四个 Job 继续占槽，释放一槽后新 Job 成功。插件撤销、卸载和取消 4/4，在途调用全部退出后才清凭据。Notion、Linear 厂商撤销旧凭据后均由 HTTP 200 转为 401 | [Core 与上下文](../completion-records/HXA-234.md) · [原身份 Job 观察](../completion-records/HXA-236.md) · [执行容量与表单](../completion-records/HXA-238.md) · [插件生命周期](../completion-records/HXA-235.md) · [HXA-125](../completion-records/HXA-125.md) · [既有厂商撤销记录](mcp-oauth-acceptance.md) |
 | 会话与提醒 | API 36 强杀后两个会话各自恢复草稿及权限，零消息、零 Turn。引导、终端、后台等待、跨会话查证及投递按既有范围归档。提醒重启与强制 Doze 见 10-19 模拟器记录，通知与强停恢复见 11-18 真机记录 | [输入框草稿与权限](../completion-records/HXA-239.md) · [引导与终端](../completion-records/HXA-237.md) · [J2 同执行等待与后台释放](../completion-records/HXA-248.md) · [受控跨会话查证与投递](../completion-records/HXA-295.md) · [本机提醒](../completion-records/HXA-309.md) |
 | 账号与语音 | Owner 实测注册、登录、免密码改名、验证后发码、重置及新密码登录。Debug 门禁、API 36 Developer 28 项账号用例及 14 次布局复测通过；导航 26 项及录屏、目录 24 项核心和 9 项 UI 回归通过。API 36 生产额度读取与 TTS→ASR 往返通过，冻结 WAV 严格比对 10/10；**旧失败音频未复测**。Owner 真机口述与朗读正常 | [账号任务](tasks/HXA-307.md#2026-11-19-账号交互统一与免密码改名) · [账号导航](tasks/HXA-307.md#用户页返回闪烁) · [模型目录](tasks/HXA-307.md#2026-11-18-目录刷新与历史选择) · [会话列表](ui-prototype-integration.md#实际安装入口复核与内部路径隐藏2026-11-18) · [云端语音](tasks/HXA-307.md#2026-11-21-同句新音频的云识别基线) · [本机朗读](tasks/HXA-310.md) |
-| 开发预览 | 11-18 UTC 发布 v0.0.12，证据覆盖本地主机、双渠道核心/R8、签名安装和分发；多设备、长稳与商店正式发行在范围外 | [发布记录](../evidence/development/v0.0.12-publication-2026-11-18.md) |
+| 开发预览 | 2026-11-30 UTC 发布 v0.0.13。Standard 和 Advanced 均提供 ARM64 APK，版本源码为 `09f0383b1` | [版本说明](../product/releases/v0.0.13.md)、[签名、公开回读与 CI](../evidence/development/v0.0.13-candidate.md#公开发布结果) |
 
 ## 查阅方式
 

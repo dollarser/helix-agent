@@ -10,7 +10,9 @@ Helix brings mobile interaction, a browser, files and tools into one conversatio
 
 > **Development preview: Android 10+, ARM64 APKs.** These are not stable releases and use a development certificate. In-place updates and historical data retention are not guaranteed. Save important material first; uninstalling removes private application data. Check the downloaded version's notes for features, signing and upgrade conditions, and the [changelog](CHANGELOG.md) for version changes.
 
-**The current source is the v0.0.13 development preview candidate.** Both channels can edit Word and PowerPoint text, export static HTML to PDF and check Office source passages from knowledge citations. Advanced also supports chat from the Mobile Use overlay. See the [v0.0.13 candidate notes](docs/product/releases/v0.0.13.en.md) and the [published v0.0.12 notes](docs/product/releases/v0.0.12.en.md).
+**v0.0.13 development preview · 2026-11-30 UTC.** Both channels can edit Word and PowerPoint text, export static HTML to PDF and check Office source passages from knowledge citations. Advanced also supports chat from the Mobile Use overlay. [Release notes](docs/product/releases/v0.0.13.en.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
 
 ## What it does
 
@@ -68,7 +70,7 @@ Capabilities follow the installed channel rather than an in-app permission tier.
 
 ## Data and control
 
-In **Settings → Execution environments**, you can manage QuickJS native access. The v0.0.13 candidate enables it by default and respects an earlier choice to turn it off. Native scripts can access Android APIs, private files and the network with the app’s permissions. Turning it off stops active native scripts and isolates new scripts by default. The separate switch for tool calls from scripts is also on by default. Scripts can request independent tools concurrently. Each call uses the current conversation’s permissions.
+In **Settings → Execution environments**, you can manage QuickJS native access. v0.0.13 enables it by default and respects an earlier choice to turn it off. Native scripts can access Android APIs, private files and the network with the app’s permissions. Turning it off stops active native scripts and isolates new scripts by default. The separate switch for tool calls from scripts is also on by default. Scripts can request independent tools concurrently. Each call uses the current conversation’s permissions.
 
 - On-device execution does not mean fully offline operation. Remote model/voice services receive necessary messages, context, tool results, file excerpts or images. Local inference does not prevent network tools from using the internet.
 - Online voice requires first-use confirmation. Dictation enters the draft without sending it. Stopping playback does not stop the agent.
