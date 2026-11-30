@@ -1,5 +1,7 @@
 # 独立文档处理插件设计
 
+当前用户操作见[处理文档](workspace.md#处理文档)，包括按页阅读演示文稿、替换 Office 文字、另存副本与导出 PDF。
+
 日期：2026-10-14。性质：已实施功能的原始设计与取舍记录。现行工具契约见[文档 ADR](../adr/workspace/006-pdf-reading.md)，开发与验收见 [HXA-284](../completion-records/HXA-284.md)。下文“建议/拟议/首轮预算”保留设计阶段表述，不替代实际实现；2026-10-15 已补主机、API36 原生文档及 Qwen 合成文件验收，见[收尾证据](../evidence/development/pre-refactor-closeout-2026-10-15.md)，不是本次文档整理重测。
 
 Owner要求：参考Codex PDF和Documents插件，设计Helix独立文档插件，优先PDF与Word图文阅读；初始轮仅写方案；2026-10-14 Owner追加“按这个思路实现插件”。后续补充以最优方案为主，不要求兼容或复用旧实现。宿主授权、视觉和成果能力保持统一，内部实现可重构。

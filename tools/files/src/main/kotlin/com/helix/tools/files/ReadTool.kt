@@ -96,7 +96,8 @@ object ReadTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "True hashes a file (up to 32 MiB) for edit/write. False requests no hash.",
+                                    "Return the whole-file SHA-256 (up to 32 MiB), independent of window size. " +
+                                        "Use maxBytes=1 for a digest check.",
                                 ),
                             )
                         },

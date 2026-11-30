@@ -271,30 +271,25 @@ object ApprovalUiMapper {
         )
     }
 
-    private fun absentEgressLabel(
-        descriptor: ToolDescriptor,
-        arguments: JsonObject,
-    ): Int {
+    private fun absentEgressLabel(descriptor: ToolDescriptor): Int {
         if (descriptor.operationClass != ToolOperationClass.CODE_EXECUTION) return ApprovalCardUi.NO_EGRESS
-        val canUseNetwork =
-            when (descriptor.executionTarget) {
-                ExecutionTargetType.LOCAL_PROOT -> true
-                ExecutionTargetType.LOCAL_QUICKJS -> quickJsNetwork(arguments) != ConversationR.string.approval_no
-                else -> false
+        return when (descriptor.executionTarget) {
+            ExecutionTargetType.LOCAL_PROOT, ExecutionTargetType.LOCAL_QUICKJS -> {
+                ConversationR.string.approval_egress_unspecified
             }
-        return if (canUseNetwork) ConversationR.string.approval_egress_unspecified else ApprovalCardUi.NO_EGRESS
-    }
 
-    private fun quickJsNetwork(arguments: JsonObject): Int {
-        val native = stringArg(arguments, "access") == "native"
-        val bridge = arguments["toolBridge"] == JsonPrimitive(true)
-        return when {
-            native && bridge -> ConversationR.string.approval_network_native_bridge
-            native -> ConversationR.string.approval_network_native
-            bridge -> ConversationR.string.approval_network_isolated_bridge
-            else -> ConversationR.string.approval_no
+            else -> {
+                ApprovalCardUi.NO_EGRESS
+            }
         }
     }
+
+    private fun quickJsNetwork(arguments: JsonObject): Int =
+        if (stringArg(arguments, "access") == "native") {
+            ConversationR.string.approval_network_native
+        } else {
+            ConversationR.string.approval_network_isolated
+        }
 
     private fun prootInputs(
         descriptor: ToolDescriptor,
@@ -480,7 +475,7 @@ object ApprovalUiMapper {
             dataCategoryRes = categoryLabel(dataOrigin, egressCategory),
             boundedRule = boundedRule,
             codeExecution = codeExecutionUi(descriptor, arguments),
-            absentEgressRes = absentEgressLabel(descriptor, arguments),
+            absentEgressRes = absentEgressLabel(descriptor),
             expectedImpact = expectedImpact(descriptor.description),
             verifierRes = VERIFIER_TEXT,
             confirmationDetail = confirmationDetail,

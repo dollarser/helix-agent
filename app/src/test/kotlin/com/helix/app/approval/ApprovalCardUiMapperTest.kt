@@ -327,7 +327,7 @@ class ApprovalCardUiMapperTest {
     // ------------------------------------------------------------------ code-execution card (HXA-053)
 
     @Test
-    fun codeExecutionCardShowsFullCodeInputSummaryLimitsOfflineAndHash() {
+    fun codeExecutionCardShowsFullCodeInputSummaryLimitsNetworkBoundaryAndHash() {
         val code = "return { doubled: input.n * 2 }"
         val args =
             buildJsonObject {
@@ -356,29 +356,23 @@ class ApprovalCardUiMapperTest {
         // The fixed §4.1 limits are displayed (the model cannot change them; HXA-069: res id + args).
         assertEquals(R.string.approval_limits_value, e.limitsRes)
         assertEquals(listOf("10", "64", "256"), e.limitsArgs)
-        // Default isolated execution has neither direct network nor a tool bridge.
-        assertEquals(ConversationR.string.approval_no, e.networkRes)
+        assertEquals(ConversationR.string.approval_network_isolated, e.networkRes)
     }
 
     @Test
-    fun quickJsNetworkDistinguishesNativeAccessFromAuthorizedBridgeCalls() {
-        fun network(
-            access: String,
-            bridge: Boolean,
-        ) = requireNotNull(
-            ApprovalUiMapper.codeExecutionUi(
-                CodeJavascriptRunTool.descriptor(),
-                buildJsonObject {
-                    put("code", "return 1")
-                    put("access", access)
-                    put("toolBridge", bridge)
-                },
-            ),
-        ).networkRes
-        assertEquals(ConversationR.string.approval_no, network("isolated", false))
-        assertEquals(ConversationR.string.approval_network_isolated_bridge, network("isolated", true))
-        assertEquals(ConversationR.string.approval_network_native, network("native", false))
-        assertEquals(ConversationR.string.approval_network_native_bridge, network("native", true))
+    fun quickJsNetworkShowsDirectAccessRiskForTheSelectedMode() {
+        fun network(access: String) =
+            requireNotNull(
+                ApprovalUiMapper.codeExecutionUi(
+                    CodeJavascriptRunTool.descriptor(),
+                    buildJsonObject {
+                        put("code", "return 1")
+                        put("access", access)
+                    },
+                ),
+            ).networkRes
+        assertEquals(ConversationR.string.approval_network_isolated, network("isolated"))
+        assertEquals(ConversationR.string.approval_network_native, network("native"))
         assertEquals(
             R.string.approval_target_native_quickjs,
             ApprovalUiMapper.targetLabel(ExecutionTargetType.LOCAL_QUICKJS, true),
@@ -445,7 +439,7 @@ class ApprovalCardUiMapperTest {
                 terminalDetail = null,
             )
         assertNotNull("buildCard must attach the code-execution section for the JS tool", card.codeExecution)
-        // No egress → the card renders the explicit 无出网.
+        assertEquals(ConversationR.string.approval_egress_unspecified, card.absentEgressRes)
         assertNull(card.networkOrigin)
     }
 

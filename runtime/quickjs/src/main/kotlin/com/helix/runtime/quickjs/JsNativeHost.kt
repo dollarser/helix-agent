@@ -126,14 +126,14 @@ internal class JsNativeHost(
             context: Context,
             deadlineNanos: Long,
             cancelled: AtomicBoolean,
-            toolBridge: android.os.IBinder? = null,
+            toolBridge: JsToolBridge.Session,
         ) {
             val host = JsNativeHost(context, deadlineNanos, cancelled)
             js.initOutboundChannel(
                 object : CallChannel {
                     override fun call(callJson: String): String =
-                        if (toolBridge != null && JsToolBridge.isRequest(callJson)) {
-                            JsToolBridge.call(toolBridge, callJson)
+                        if (JsToolBridge.isRequest(callJson)) {
+                            toolBridge.request(callJson)
                         } else {
                             nativeReply { host.invoke(callJson) }
                         }

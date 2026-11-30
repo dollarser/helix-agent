@@ -37,8 +37,8 @@ import kotlin.time.Duration.Companion.seconds
  * after staging, immediately before rename. External writers can still race the hash read and
  * rename. Document providers perform optimistic checks and may expose partial writes.
  *
- * Contract: LOCAL_MUTATION operation class, idempotent
- * (re-writing identical content has no additional effect), LOCAL_ANDROID, built-in origin, no
+ * Contract: LOCAL_MUTATION, non-idempotent (a fresh append is another effect),
+ * LOCAL_ANDROID, built-in origin, no
  * required capabilities (workspace writes need no OS permission). Ordinary workspace root files
  * are writable; `.helix/` internals remain protected.
  */
@@ -62,8 +62,10 @@ object WriteTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Write UTF-8 content to a file; " +
-                    "existing files require overwrite=true and a prior read of their current version. " +
+                "Create a new UTF-8 file directly with write(path,content); creation refuses an existing target. " +
+                    "To append verbatim at EOF or replace an existing file, first read that target with " +
+                    "maxBytes=1, includeSha256=true (in the same script call), " +
+                    "then set append=true or overwrite=true. " +
                     "The parent directory must already exist: " +
                     "use files_mkdir first when creating a new output directory " +
                     "(discover it with tools_search if needed). Writes persist after task failure/cancellation; " +
@@ -76,7 +78,7 @@ object WriteTool {
             timeout = 30.seconds,
             maxOutputBytes = 8 * 1024,
             requiredCapabilities = emptySet(),
-            idempotency = Idempotency.IDEMPOTENT,
+            idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
@@ -101,6 +103,16 @@ object WriteTool {
                             maxLength = MAX_CONTENT_LENGTH,
                             description = "The UTF-8 text content to write",
                         ),
+                    )
+                    put(
+                        "append",
+                        buildJsonObject {
+                            put("type", JsonPrimitive("boolean"))
+                            put(
+                                "description",
+                                JsonPrimitive("Extend an existing text file, up to 32 MiB; not with overwrite."),
+                            )
+                        },
                     )
                     put(
                         "overwrite",
@@ -208,15 +220,25 @@ object WriteTool {
                     }
                 }
             val expected = call.observedFileVersion?.hex
+            val suffix = parsed.content.toByteArray(Charsets.UTF_8)
+            val bytes =
+                if (parsed.append) {
+                    AppendText.prepare(store, parsed.path, ok.sizeBytes, suffix, requireNotNull(expected))
+                } else {
+                    suffix
+                }
+            if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
             val outcome =
                 publish(
                     parsed.path,
-                    parsed.content.toByteArray(Charsets.UTF_8),
+                    bytes,
                     ok.region,
                     expected,
                     call,
                 )
             ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists, expected))
+        } catch (e: AppendText.Refused) {
+            ToolExecutorResult.Failed(requireNotNull(e.message), sideEffectFree = true)
         } catch (e: WriteDestinationExists) {
             ToolExecutorResult.Failed(
                 "file already exists; re-read before overwrite: ${parsed.path.toModelReference()}",
@@ -274,24 +296,42 @@ object WriteTool {
                     "destination is a directory, not a file: ${parsed.path.toModelReference()}"
                 }
 
-                st.isRegularFile && !parsed.overwrite -> {
-                    "file already exists; read it and pass overwrite=true to replace it: " +
-                        parsed.path.toModelReference()
-                }
-
-                !parsed.overwrite && observedVersion != null -> {
-                    "a version-guarded replacement requires overwrite=true"
-                }
-
-                parsed.overwrite && observedVersion == null -> {
-                    "Read the target again. For a partial read or a file over 32 KiB, use includeSha256=true."
-                }
-
                 else -> {
-                    null
+                    versionGuard(parsed, st.isRegularFile, observedVersion)
                 }
             }
-        return reject?.let { WritePreflight.Reject(it) } ?: WritePreflight.Ok(region, st.isRegularFile)
+        return reject?.let { WritePreflight.Reject(it) } ?: WritePreflight.Ok(region, st.isRegularFile, st.sizeBytes)
+    }
+
+    private fun versionGuard(
+        parsed: Parsed,
+        exists: Boolean,
+        observedVersion: String?,
+    ): String? {
+        val guarded = parsed.overwrite || parsed.append
+        return when {
+            parsed.append && !exists -> {
+                "Append needs an existing file. Create the first block with write(path,content)."
+            }
+
+            exists && !guarded -> {
+                "file already exists; read it, then append=true to extend or overwrite=true to replace: " +
+                    parsed.path.toModelReference()
+            }
+
+            !guarded && observedVersion != null -> {
+                "a version-guarded replacement requires overwrite=true"
+            }
+
+            guarded && observedVersion == null -> {
+                "Read the target again with maxBytes=1 and includeSha256=true. " +
+                    "In a script, read and write in the same invocation."
+            }
+
+            else -> {
+                null
+            }
+        }
     }
 
     /** The resolved pre-publish state of a `write`, or a stable reject message. */
@@ -299,6 +339,7 @@ object WriteTool {
         data class Ok(
             val region: String,
             val exists: Boolean,
+            val sizeBytes: Long,
         ) : WritePreflight
 
         data class Reject(
@@ -322,6 +363,7 @@ object WriteTool {
         val path: FileScopePath,
         val content: String,
         val overwrite: Boolean,
+        val append: Boolean,
     )
 
     /**
@@ -338,9 +380,11 @@ object WriteTool {
         // Defensive cap: the schema already bounds `content`, but the executor must not depend
         // on the caller validating it — an unbounded payload would be held whole in memory.
         val oversized = content != null && content.length > MAX_CONTENT_LENGTH
-        if (missing || "expectedSha256" in args || oversized) return null
         val overwrite = boolValue(args["overwrite"]) ?: false
-        return Parsed(path, content, overwrite)
+        val append = boolValue(args["append"]) ?: false
+        val invalidOptions = "expectedSha256" in args || (overwrite && append)
+        if (missing || oversized || invalidOptions) return null
+        return Parsed(path, content, overwrite, append)
     }
 
     /** Reads an optional boolean argument, or null when absent/not a boolean. */

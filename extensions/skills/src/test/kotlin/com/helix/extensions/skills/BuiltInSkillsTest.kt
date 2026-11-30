@@ -187,6 +187,31 @@ class BuiltInSkillsTest {
         }
     }
 
+    @Test
+    fun `selected bundled library has matching inventory and cannot be read under a stale key`() {
+        val root = Files.createTempDirectory("bundled-js")
+        try {
+            val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
+            val key = repository.list().single { it.key.name == "data-transform" }.key
+            val library = repository.scripts(key, "s", null).single()
+            assertEquals("scripts/count-values.js", library.relativePath)
+            val resource = repository.readResource(key, library.relativePath, "s")
+            assertEquals("utf-8", resource.encoding)
+            assertEquals(library.sha256, resource.sha256)
+            assertEquals(library.sizeBytes, resource.sizeBytes)
+            assertThrows(IllegalArgumentException::class.java) {
+                repository.readResource(key.copy(snapshotHash = "stale"), library.relativePath, "s")
+            }
+            repository.setEnabled(key, false, SkillEnablementScope.SESSION, "s")
+            assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "s", null) }
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { repository.readResource(key, library.relativePath, "s") }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     private fun helpRevision(manifest: String): String =
         Regex(""""revision"\s*:\s*"([a-f0-9]{64})"""")
             .find(manifest)

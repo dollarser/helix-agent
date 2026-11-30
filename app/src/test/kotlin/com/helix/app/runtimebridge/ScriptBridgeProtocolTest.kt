@@ -8,7 +8,10 @@ import org.junit.Test
 class ScriptBridgeProtocolTest {
     @Test fun transportCredentialsCannotSelectIdentityOrBecomeToolArguments() {
         val text = """{"proof":"ephemeral-proof","id":"one","tool":"time_now","args":{}}"""
-        assertEquals("time_now", ScriptBridgeProtocol.decode(text, "ephemeral-proof").tool)
+        assertEquals(
+            "time_now",
+            (ScriptBridgeProtocol.decode(text, "ephemeral-proof") as ScriptBridgeProtocol.Request).tool,
+        )
         assertThrows(IllegalArgumentException::class.java) { ScriptBridgeProtocol.decode(text, "other-proof") }
         assertThrows(IllegalArgumentException::class.java) {
             ScriptBridgeProtocol.decode(

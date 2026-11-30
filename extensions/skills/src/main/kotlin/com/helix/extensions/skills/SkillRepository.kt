@@ -263,10 +263,7 @@ class SkillRepository(
         read(key, sessionId, turnId)
         return synchronized(lock) {
             require(isEnabled(key, sessionId)) { "Skill is disabled" }
-            val directory = records.getValue(key).directory ?: return@synchronized emptyList()
-            val preview = inspector.inspect(directory, key.source)
-            require(preview.snapshotHash == key.snapshotHash) { "SKILL_SNAPSHOT_CHANGED" }
-            preview.scripts
+            inspectFiles(key).filter { it.kind == SkillFileKind.SCRIPT }
         }
     }
 

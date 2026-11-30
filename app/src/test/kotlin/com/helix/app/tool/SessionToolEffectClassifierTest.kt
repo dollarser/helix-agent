@@ -395,6 +395,11 @@ class SessionToolEffectClassifierTest {
             )
         assertEquals(setOf(OperationEffect.COMMAND_EXECUTION), native.footprint.effects)
         assertEquals(linuxUndetermined, native.footprint.undeterminedEffects)
+
+        fun resolve(mode: SessionPermissionMode) =
+            SessionPermissionResolver.resolve(SessionPermissionConfig.of(mode), native.footprint, native.rmCommandHit)
+        assertTrue(resolve(SessionPermissionMode.APPROVAL_REQUIRED) is SessionPermissionResolution.RequiresApproval)
+        assertTrue(resolve(SessionPermissionMode.READ_ONLY) is SessionPermissionResolution.Denied)
     }
 
     @Test

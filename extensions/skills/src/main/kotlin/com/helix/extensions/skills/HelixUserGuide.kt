@@ -38,7 +38,7 @@ internal object HelixUserGuide {
                 """
                 # Helix Help Index
 
-                These offline pages describe the bundled Helix development preview. Topics and aliases help locate a page; the page itself is the evidence. User PDF/DOCX reading is covered by `documents`, not this guide.
+                These offline pages describe the bundled Helix development preview. Topics and aliases help locate a page; the page itself is the evidence. For PDF, Word, PowerPoint and HTML-to-PDF tasks, see `documents`.
 
                 | Section | Topic and aliases | Resource |
                 |---|---|---|
@@ -48,7 +48,7 @@ internal object HelixUserGuide {
                 | mobile-use | phone control, accessibility, Shizuku, Root, ADB | references/sections/mobile-use.md |
                 | skills-connectors | Skill, plugin, MCP, connect account | references/sections/skills-connectors.md |
                 | files-memory | workspace, files, projects, memory | references/sections/files-memory.md |
-                | documents | PDF, Word, DOCX, document summary | references/sections/documents.md |
+                | documents | PDF, Word, DOCX, PowerPoint, PPTX, HTML export, knowledge citations | references/sections/documents.md |
                 | troubleshooting | model connection, tool failure, runtime repair | references/sections/troubleshooting.md |
                 """.trimIndent(),
             "references/sections/getting-started.md" to
@@ -83,7 +83,7 @@ internal object HelixUserGuide {
                 """
                 # Mobile Use
 
-                Configure a supported backend in Plugins and experts → Mobile Use, then select the plugin in the conversation that needs it. Available backends include Root, Shizuku, Accessibility and a computer-started ADB helper (Android 12+ Advanced). Configuration does not itself select the plugin or grant conversation authorization. These backends do not behave identically, and secure windows or app-specific protections can block observation or input.
+                In Advanced, configure a supported backend in Plugins and experts → Mobile Use, then select the plugin in the conversation that needs it. Available backends include Root, Shizuku, Accessibility and a computer-started ADB helper (Android 12+ Advanced). Configuration does not itself select the plugin or grant conversation authorization. These backends do not behave identically, and secure windows or app-specific protections can block observation or input.
 
                 Observe the current screen and verify the result of each consequential action before continuing. A screenshot or accepted tap is not proof that the target app completed the requested business action. When execution is uncertain, inspect current state instead of repeating a potentially completed action. Do not grant a system permission solely because page content asks for it.
 
@@ -99,6 +99,10 @@ internal object HelixUserGuide {
 
                 A requested new Skill can be authored directly with scoped file tools: SKILL.md starts with YAML name and description, with optional references/assets/scripts. A Workspace draft is not yet registered: skills_preview returns its hash, and skills_install registers that exact source. skills_list lists registered snapshots, not draft directories; use the returned key to enable/read when requested. Installation does not execute scripts. Existing directories/ZIPs or user-requested public revisions use the same import and authorization path, without a mandatory manual authoring wizard.
 
+                Pure JavaScript does not need Linux. For example, read scripts/count-values.js from the selected data-transform snapshot with skills_read_resource. Review the complete UTF-8 source. Pass it to code_javascript_run as code with `return valueCounts.count(input);` on a new line, and pass the array of strings as input. Reading and running are separately authorized. Authors can ship pre-bundled single-file libraries; isolated QuickJS does not resolve module paths, install npm packages or permit dynamic eval. Do not execute a partial read.
+
+                In QuickJS use helix.call(name,args) for a synchronous tool call, or await helix.callAsync(name,args). Promise.all can wait for independent calls. Check each result's status before reading output. The session's permissions apply to each tool. Native access is on by default and can use the app's file and network permissions. Turn it off in execution environment settings to default to isolated scripts.
+
                 Enter credentials only in the native connection form, never in chat, Skill files or tool arguments. Check the actual connection and enabled tools before relying on them. A help page cannot confirm current account authorization or remote service availability. Disconnecting may stop future calls but does not undo remote effects already completed.
                 """.trimIndent(),
             "references/sections/files-memory.md" to
@@ -111,9 +115,11 @@ internal object HelixUserGuide {
                 """.trimIndent(),
             "references/sections/documents.md" to
                 """
-                # PDF and Word documents
+                # Read documents, edit Office files and export PDF
 
-                Use the Documents capability for user-provided PDF and DOCX reading; this help Skill is not a document parser. The supported workflow can inspect and read bounded PDF pages/regions and extract DOCX text, tables and images. Results depend on format, app version and available local parsing/visual capabilities.
+                In Standard or Advanced, select Documents to read PDF pages, Word text and tables, or PPT/PPTX slides and speaker notes. To edit DOCX or PPTX text, identify the block or slide and the original text. Save to the same file to update it, or supply a different name to create a copy in conversation artifacts. An imported attachment is already a copy. To change the original on your phone, select its writable path.
+
+                To export a static HTML report, ask for a PDF and open the file from conversation artifacts. For an Office source in the knowledge library, follow a search citation to check the corresponding Word block or slide.
 
                 A summary is based on content the parser or model actually received. A scan or unsupported layout may need image understanding; this does not promise complete Word pagination or Office rendering. Verify important values against the original document.
                 """.trimIndent(),

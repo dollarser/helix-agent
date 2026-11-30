@@ -68,6 +68,10 @@ object LinuxRunTool {
 
     private const val MAX_FILES_PER_JOB: Int = 64
 
+    internal const val SCRIPT_TOOL_HELP =
+        "With user-enabled delegation: Python `import helix; helix.call(name, args)`; " +
+            "Node `import {call} from '/tmp/helix.mjs'; await call(name, args)`. Normal tool authorization applies."
+
     private val commandSchema = inputSchema()
     private val commandFields = (commandSchema.getValue("properties") as JsonObject).keys
 
@@ -92,7 +96,8 @@ object LinuxRunTool {
                     "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
                     "Requires ADVANCED and current session authorization. " +
-                    "For FFmpeg read /data/helix-media/bin/README.md. Longer tasks use code_linux_job_start.",
+                    "For FFmpeg read /data/helix-media/bin/README.md. Longer tasks use code_linux_job_start. " +
+                    SCRIPT_TOOL_HELP,
             inputSchema = commandSchema,
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.CODE_EXECUTION,
@@ -130,14 +135,6 @@ object LinuxRunTool {
                                 "Optional deliverable paths relative to workspace, not cwd. " +
                                     "In-place files stay there; no output/ convention or copy is required.",
                             )
-                        },
-                    )
-                    put(
-                        "toolBridge",
-                        buildJsonObject {
-                            put("type", "boolean")
-                            put("default", false)
-                            put("description", "Python/Node tools require user delegation. No retries.")
                         },
                     )
                     put(

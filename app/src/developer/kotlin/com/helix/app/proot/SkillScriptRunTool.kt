@@ -32,7 +32,7 @@ internal object SkillScriptRunTool {
         val base = LinuxRunTool.descriptor()
         val properties =
             base.inputSchema.getValue("properties").jsonObject.filterKeys {
-                it in setOf("workspace", "cwd", "artifacts", "timeoutSeconds", "toolBridge")
+                it in setOf("workspace", "cwd", "artifacts", "timeoutSeconds")
             } +
                 mapOf(
                     "source" to
@@ -62,7 +62,7 @@ internal object SkillScriptRunTool {
                         "Resources stage at /tmp/skill (HELIX_SKILL_ROOT); no source writeback. " +
                         "scripts/manifest.json declares commands/python/node needs; probes precede execution. " +
                         "Missing dependencies fail without installation. " +
-                        "toolBridge is user-controlled; delegated tools follow normal authorization.",
+                        LinuxRunTool.SCRIPT_TOOL_HELP,
                 inputSchema =
                     buildJsonObject {
                         put("type", "object")

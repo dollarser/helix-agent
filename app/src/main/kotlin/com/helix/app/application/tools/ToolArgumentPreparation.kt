@@ -61,16 +61,40 @@ internal object ToolArgumentPreparation {
     fun prepare(
         raw: String,
         descriptor: ToolDescriptor?,
+        defaultNativeJavascript: () -> Boolean = { false },
         directory: () -> FileScopePath,
     ): Result {
         val shape = parseObject(raw)
-        if (shape !is Ready || !FileToolArguments.handles(descriptor)) return shape
-        val parsed = shape.args
+        if (shape !is Ready) return shape
+        val javascript =
+            descriptor?.name?.value == "code_javascript_run" &&
+                descriptor.origin == com.helix.tools.framework.ToolOrigin.BuiltInOrigin
+        return when {
+            // Freeze the process identity before persistence, effect classification and approval.
+            javascript && "access" !in shape.args -> {
+                val access = if (defaultNativeJavascript()) "native" else "isolated"
+                Ready(JsonObject(shape.args + ("access" to kotlinx.serialization.json.JsonPrimitive(access))))
+            }
 
+            FileToolArguments.handles(descriptor) -> {
+                normalizePaths(shape.args, descriptor?.name?.value, directory)
+            }
+
+            else -> {
+                shape
+            }
+        }
+    }
+
+    private fun normalizePaths(
+        parsed: JsonObject,
+        tool: String?,
+        directory: () -> FileScopePath,
+    ): Result {
         // A broken trusted directory lookup is an infrastructure failure, not malformed model input.
         val boundDirectory = directory()
         return try {
-            Ready(FileToolArguments.normalize(parsed, boundDirectory, descriptor?.name?.value))
+            Ready(FileToolArguments.normalize(parsed, boundDirectory, tool))
         } catch (_: IllegalArgumentException) {
             // Never expose raw values/exception text or repair a path to make a rejected call execute.
             Rejected.INVALID_FILE_PATH

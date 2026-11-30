@@ -40,7 +40,7 @@ internal class DetachedJobControl(
                             put("jobId", record.jobId)
                             put("state", record.state.wire)
                             put("terminal", record.state.isTerminal)
-                            put("exitCode", record.exitCode)
+                            putJobExit(record)
                             put("elapsedDurationMs", record.elapsedDurationMs)
                             put("terminalCommit", record.terminalCommit)
                             // A terminal process does not prove that host effects/imports have settled.

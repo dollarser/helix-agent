@@ -12,6 +12,7 @@ import com.helix.runtime.quickjs.JsExecutionStatus
 import com.helix.runtime.quickjs.JsHash
 import com.helix.tools.framework.CanonicalArgs
 import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.HostToolBridge
 import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDiscoveryHints
@@ -48,7 +49,7 @@ fun interface JsExecutor {
 
 /**
  * The `code_javascript_run` built-in tool (roadmap HXA-053): runs Agent-generated JavaScript
- * in the isolated, offline QuickJS backend (doc 03) and backfills the bounded JSON result.
+ * in a fresh QuickJS engine in the isolated or native process and backfills the bounded JSON result.
  *
  * Contract (doc 03 §4.1 / §5, mobile-tool-orchestration §3.1):
  * - [ToolOperationClass.CODE_EXECUTION]: current session effect rules determine approval.
@@ -56,9 +57,8 @@ fun interface JsExecutor {
  * - [ExecutionTargetType.LOCAL_QUICKJS]: the non-reentrant QuickJS engine is serialized by
  *   the host scheduler. Physical capacity and original execution ownership govern admission;
  *   code and file effects do not introduce a global execution lock.
- * - The model sees ONLY the business inputs [code] and [input]; the §4.1 limits are NEVER
- *   schema parameters (the model cannot raise them) — the executor applies the fixed
- *   [JsExecutionLimits.DEFAULTS] and the isolated backend enforces them again.
+ * - The model supplies `code`, optional JSON `input` and optional `access`. The executor
+ *   applies [JsExecutionLimits.DEFAULTS] for both execution modes.
  *
  * The 11 [JsExecutionStatus] outcomes map to the dispatcher's stable ToolResult semantics:
  * SUCCESS → a bounded JSON result; TIMEOUT → the dispatcher timeout; CANCELLED → the
@@ -79,26 +79,31 @@ object CodeJavascriptRunTool {
     private const val MAX_DETAIL_CHARS: Int = 512
 
     /**
-     * The registered contract. Input: `code` (the `helixMain` body) + optional `input` (a JSON
-     * value). NO limit parameter is exposed — limits are fixed §4.1 defaults applied by the
-     * backend. Output: the bounded JSON result + its byte length.
+     * Runs a JavaScript function body with optional input and access mode. The result
+     * contains the serialized JSON document and its UTF-8 byte length.
      */
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Run a synchronous JavaScript function body; return JSON, not a Promise. No top-level await. " +
-                    "Default access=isolated is offline. " +
-                    "access=native requires the user's Runtime native-access switch; discovery does not enable it. " +
-                    "Prefer read/write/files_mkdir for workspace files. Native runs in a private app-UID process. " +
-                    "Native APIs: native.files.readText/writeText/list/mkdirs/delete(path,...); " +
-                    "native.net.request(url,method='GET',body=null,headers={}); native.android.context; " +
-                    "native.java.create(type,types=[],args=[]), call(target,method,types=[],args=[]), " +
+                "Fresh QuickJS function body; await or return a Promise. " +
+                    "Access defaults to settings. With script tools: " +
+                    "const r=helix.call('read',{path,offset,maxBytes:131072}); " +
+                    "if(r.status!=='SUCCEEDED') throw Error(JSON.stringify(r)); const page=r.output; " +
+                    "Use page.text, page.nextOffset, page.eof. For escape-heavy text reduce maxBytes; " +
+                    "256 KiB per JSON request/reply. " +
+                    "await helix.callAsync(tool,args) has the same shape. Return counts. " +
+                    "Create: write; append: write(append=true); replace: edit. " +
+                    "Compare readback in one window if small. " +
+                    "Native requires access enabled; runs privately with app permissions. " +
+                    "native.files.readText/writeText/list/mkdirs/delete(path,...); " +
+                    "native.net.request(url,method='GET',body=null,headers={}); " +
+                    "native.android.context; native.java.create(type,types=[],args=[]), " +
+                    "call(target,method,types=[],args=[]), " +
                     "staticCall(type,method,types=[],args=[]), field(target,name), staticField(type,name). " +
-                    "Java types are exact names (e.g. java.lang.String, int); objects are opaque handles. " +
-                    "Native access includes app-private files; Android grants still apply. Synchronous APIs, " +
-                    "10 s execution, 256 KiB output; 64 MiB limits JS heap only, not native allocations.",
+                    "Use exact Java types (java.lang.String, int); objects are opaque handles. " +
+                    "10 s execution, 256 KiB output, 64 MiB JS heap.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.CODE_EXECUTION,
@@ -123,7 +128,6 @@ object CodeJavascriptRunTool {
                 "properties",
                 buildJsonObject {
                     put("access", accessSchema())
-                    put("toolBridge", bridgeSchema())
                     put(
                         "code",
                         buildJsonObject {
@@ -132,8 +136,8 @@ object CodeJavascriptRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "The `helixMain` function body to run. It may read the " +
-                                        "closure variable `input` and must `return` a JSON-" +
+                                    "JavaScript function body. Read the " +
+                                        "variable `input` and `return` a JSON-" +
                                         "serializable value.",
                                 ),
                             )
@@ -143,23 +147,10 @@ object CodeJavascriptRunTool {
                         "input",
                         buildJsonObject {
                             put(
-                                "type",
-                                JsonArray(
-                                    listOf(
-                                        JsonPrimitive("object"),
-                                        JsonPrimitive("array"),
-                                        JsonPrimitive("string"),
-                                        JsonPrimitive("number"),
-                                        JsonPrimitive("integer"),
-                                        JsonPrimitive("boolean"),
-                                    ),
-                                ),
-                            )
-                            put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional JSON value passed to the code as the closure " +
-                                        "variable `input` (bounded to 2 MiB).",
+                                    "Any JSON value (up to 2 MiB). Omitted or explicit null gives " +
+                                        "the script `input === null`.",
                                 ),
                             )
                         },
@@ -170,24 +161,15 @@ object CodeJavascriptRunTool {
             put("additionalProperties", JsonPrimitive(false))
         }
 
-    private fun bridgeSchema(): JsonObject =
-        buildJsonObject {
-            put("type", "boolean")
-            put("default", false)
-            put(
-                "description",
-                "Synchronous helix.call(tool,args): const r=helix.call('time_now',{}); return r; " +
-                    "No top-level await; do not return a Promise. " +
-                    "Uses task authorization and user delegation. No automatic retries.",
-            )
-        }
-
     private fun accessSchema(): JsonObject =
         buildJsonObject {
             put("type", "string")
             put("enum", JsonArray(listOf(JsonPrimitive("isolated"), JsonPrimitive("native"))))
-            put("default", "isolated")
-            put("description", "native grants direct app-UID reach for this entire script; not workspace confined.")
+            put(
+                "description",
+                "Omit to use the Runtime setting. Native uses the app UID for the entire script; " +
+                    "isolated uses a separate UID.",
+            )
         }
 
     private fun outputSchema(): JsonObject =
@@ -239,7 +221,6 @@ object CodeJavascriptRunTool {
      * rebind a not-yet-reclaimed instance. The id is internal (never bound into the approval
      * hash), so it is free to be random.
      */
-    @Suppress("ReturnCount") // Reject unavailable delegation before runtime admission.
     private fun executeOnce(
         runner: JsExecutor,
         call: ExecutableToolCall,
@@ -250,14 +231,7 @@ object CodeJavascriptRunTool {
         val inputBytes: ByteArray? =
             call.args["input"]?.let { CanonicalArgs.canonicalize(it).toByteArray(StandardCharsets.UTF_8) }
         val nativeAccess = (call.args["access"] as? JsonPrimitive)?.content == "native"
-        val bridgeRequested = (call.args["toolBridge"] as? JsonPrimitive)?.content == "true"
-        if (bridgeRequested && call.hostToolBridge == null) {
-            return ToolExecutorResult.Failed(
-                "HOST_TOOL_BRIDGE_UNAVAILABLE",
-                sideEffectFree = true,
-            )
-        }
-        val effectful = nativeAccess || bridgeRequested
+        val bridge = call.hostToolBridge?.let(::ExecutionBridge)
         val limits = JsExecutionLimits.DEFAULTS
         val params =
             JsExecuteParams(
@@ -266,14 +240,20 @@ object CodeJavascriptRunTool {
                 inputJsonUtf8 = inputBytes,
                 limits = limits,
                 nativeAccess = nativeAccess,
-                toolBridge = call.hostToolBridge,
+                toolBridge = bridge,
             )
-        val result = runner.execute(params, JsCancellation { call.cancel.isCancelled() })
+        val result =
+            try {
+                runner.execute(params, JsCancellation { call.cancel.isCancelled() })
+            } finally {
+                bridge?.finish()
+            }
+        val effectful = nativeAccess || bridge?.attempted == true
         // The isolated engine acknowledges an in-flight interrupt as INTERRUPTED. Only the
         // live caller cancellation signal authorizes interpreting that acknowledgement as Stop.
         return if (result.status == JsExecutionStatus.INTERRUPTED && call.cancel.isCancelled()) {
             ToolExecutorResult.CancelledWithEffectTruth(
-                detail = "JavaScript execution was cancelled; native effects, if enabled, require review.",
+                detail = "JavaScript execution was cancelled; check any native or delegated effects.",
                 sideEffectFree = !effectful,
                 requiresReview = effectful,
                 auditDetail = executionDetail(result, code, inputBytes, limits, nativeAccess),
@@ -314,7 +294,7 @@ object CodeJavascriptRunTool {
             JsExecutionStatus.TIMEOUT -> {
                 ToolExecutorResult.TimedOutWithEffectTruth(
                     detail =
-                        "JavaScript execution exceeded its deadline; native effects, if enabled, require review.",
+                        "JavaScript execution exceeded its deadline; check any native or delegated effects.",
                     sideEffectFree = !effectful,
                     requiresReview = effectful,
                     auditDetail = audit,
@@ -323,7 +303,7 @@ object CodeJavascriptRunTool {
 
             JsExecutionStatus.CANCELLED -> {
                 ToolExecutorResult.CancelledWithEffectTruth(
-                    detail = "JavaScript execution was cancelled; native effects, if enabled, require review.",
+                    detail = "JavaScript execution was cancelled; check any native or delegated effects.",
                     sideEffectFree = !effectful,
                     requiresReview = effectful,
                     auditDetail = audit,
@@ -356,14 +336,14 @@ object CodeJavascriptRunTool {
     private fun failureResult(
         result: JsExecutionResult,
         audit: JsonObject,
-        nativeAccess: Boolean,
+        effectful: Boolean,
     ): ToolExecutorResult.Failed {
         val (detail, sideEffectFree) = failureSpec(result)
         val rejectedBeforeExecution =
             result.status in setOf(JsExecutionStatus.REQUEST_REJECTED, JsExecutionStatus.BIND_FAILED)
         return ToolExecutorResult.Failed(
             detail,
-            sideEffectFree = sideEffectFree && (!nativeAccess || rejectedBeforeExecution),
+            sideEffectFree = sideEffectFree && (!effectful || rejectedBeforeExecution),
             auditDetail = audit,
         )
     }
@@ -448,5 +428,26 @@ object CodeJavascriptRunTool {
     private fun boundedDetail(detail: String): String {
         val trimmed = detail.trim()
         return if (trimmed.length <= MAX_DETAIL_CHARS) trimmed else trimmed.take(MAX_DETAIL_CHARS) + "…"
+    }
+}
+
+/** Serializes child admission with final effect accounting, not with child execution or cancellation. */
+private class ExecutionBridge(
+    private val host: HostToolBridge,
+) : HostToolBridge by host {
+    private var finished = false
+    var attempted = false
+        private set
+
+    override fun request(json: String): String {
+        synchronized(this) {
+            check(!finished) { "BRIDGE_CLOSED" }
+            attempted = true
+        }
+        return host.request(json)
+    }
+
+    @Synchronized fun finish() {
+        finished = true
     }
 }

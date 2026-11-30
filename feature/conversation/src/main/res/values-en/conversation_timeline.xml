@@ -36,9 +36,8 @@
     <string name="approval_network_origin">Network origin</string>
     <string name="approval_no">No</string>
     <string name="approval_no_permanent_allow">Applies to this action only.</string>
-    <string name="approval_network_isolated_bridge">No direct network; tool calls require their own authorization</string>
-    <string name="approval_network_native">Direct network with app permissions</string>
-    <string name="approval_network_native_bridge">Direct network with app permissions; tool calls require their own authorization</string>
+    <string name="approval_network_isolated">No direct network access. Each tool call is checked against session permissions.</string>
+    <string name="approval_network_native">Can access the network directly with app permissions. Each tool call is checked against session permissions.</string>
     <string name="approval_egress_unspecified">Not specified before execution</string>
     <string name="approval_online">Online</string>
     <string name="approval_scope">Scope</string>

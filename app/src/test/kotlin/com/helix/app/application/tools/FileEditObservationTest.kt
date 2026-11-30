@@ -92,6 +92,50 @@ class FileEditObservationTest {
         toolName: String = "edit",
     ) = FileEditObservation.bind(toolName, args, messages) { turn, call -> verified[turn to call] }
 
+    @Test fun scriptProofNeedsTheLatestVerifiedAndAcknowledgedReadInTheSameParent() {
+        val reads = ScriptReadObservations()
+        val identity = BoundFileIdentity()
+        val path = FileScopePath.fromModelReference(target)
+        val args = Json.parseToJsonElement(overwrite).jsonObject
+        val version = Sha256(sha("original"))
+        val payload =
+            CanonicalArgs.canonicalize(
+                buildJsonObject {
+                    put("type", "file")
+                    put("path", target)
+                    put("sha256", version.hex)
+                },
+            )
+        val output = BoundToolResult(payload, Sha256(sha(payload)), false, 1)
+        reads.begin("read", path, identity)
+        reads.settled("read", ToolDispatchOutcome.Cancelled) { error("cancelled") }
+        reads.settled("read", ToolDispatchOutcome.Succeeded(output.copy(truncated = true))) { error("truncated") }
+        reads.settled("read", ToolDispatchOutcome.Succeeded(output)) { sha("wrong envelope") }
+        assertEquals(null, reads.receipt("read"))
+        reads.settled("read", ToolDispatchOutcome.Succeeded(output)) { sha(payload) }
+        val token = requireNotNull(reads.receipt("read"))
+        reads.acknowledge("wrong-token")
+        assertEquals(null, reads.bind("write", args, identity))
+        reads.acknowledge(token)
+        assertEquals(version, reads.bind("write", args, identity))
+        assertEquals(version, reads.bind("edit", Json.parseToJsonElement(replaceAll).jsonObject, identity))
+        assertEquals(
+            null,
+            reads.bind(
+                "write",
+                Json.parseToJsonElement(overwrite.replace("scope:ws:", "scope:other:")).jsonObject,
+                identity,
+            ),
+        )
+        val other = ScriptReadObservations()
+        other.acknowledge(token)
+        assertEquals(null, other.bind("write", args, identity))
+        reads.begin("failed", path, identity)
+        reads.settled("failed", ToolDispatchOutcome.Cancelled) { error("cancelled") }
+        reads.acknowledge(token)
+        assertEquals(null, reads.bind("write", args, identity))
+    }
+
     @get:org.junit.Rule val temp = org.junit.rules.TemporaryFolder()
 
     @Test fun singleEditUsesCurrentUniqueTextWhileBulkChangesRequireTheObservedVersion() {

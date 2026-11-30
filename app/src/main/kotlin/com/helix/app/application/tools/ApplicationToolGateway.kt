@@ -49,6 +49,7 @@ internal class ApplicationToolGateway(
     private val workspaceScopeId: String,
     private val absoluteFilePaths: AbsoluteFileToolPath?,
     private val fileIdentity: BoundFileIdentity,
+    private val defaultNativeJavascript: () -> Boolean,
 ) : AgentToolGateway,
     ToolExecution {
     private val requests = ToolDispatchRequests(toolPipeline, liveHandles, lanScopes)
@@ -617,7 +618,7 @@ internal class ApplicationToolGateway(
         descriptor: ToolDescriptor?,
         sessionId: String,
     ): ToolArgumentPreparation.Result =
-        ToolArgumentPreparation.prepare(rawArgsJson, descriptor) {
+        ToolArgumentPreparation.prepare(rawArgsJson, descriptor, defaultNativeJavascript) {
             FileToolArguments.directory(workspaceScopeId, store.directoryRef(sessionId))
         }
 
@@ -722,7 +723,14 @@ internal class ApplicationToolGateway(
                 bindingRef = binding?.ref,
                 bindingRequired = true,
             )
-        val prepared = bindScriptBudget(initial, parent, callbackCancel)
+        val budgeted = bindScriptBudget(initial, parent, callbackCancel)
+        val reads =
+            (parent?.hostToolBridge as? ScriptReadOwner)?.reads?.takeIf {
+                FileToolArguments.handles(binding?.descriptor)
+            }
+        val request = budgeted.request
+        if (request == null && toolNameRaw == "read") reads?.invalidate()
+        val prepared = budgeted.copy(request = request?.let { reads?.prepare(it, fileIdentity) ?: it })
         prepared.preSettled?.let { return it }
         val batch = toolPipeline.scheduler.scheduleBatch(listOf(prepared.request!!), parent?.toolCallId)
         val settlement = batch.settlements.single()
@@ -746,6 +754,9 @@ internal class ApplicationToolGateway(
         )
         batch.firstError?.let { error ->
             throw error
+        }
+        if (toolNameRaw == "read") {
+            reads?.settled(toolCallId, outcome) { store.verifiedReadPayloadHash(turn.sessionId, turnId, toolCallId) }
         }
         return outcome
     }

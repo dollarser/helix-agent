@@ -78,7 +78,7 @@ internal object DetachedJobTools {
                     "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
                     "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
                     "otherwise its same handle. Query/cancel by originalCallId or use jobs_await; " +
-                    "never replay an uncertain submission.",
+                    "never replay an uncertain submission. " + LinuxRunTool.SCRIPT_TOOL_HELP,
             inputSchema = JsonObject(base.inputSchema + ("properties" to JsonObject(properties))),
             outputSchema = resultSchema,
             maxOutputBytes = COLLECTION_OUTPUT_BYTES + 256L,

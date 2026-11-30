@@ -11,6 +11,8 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ## Decision
 
+“脚本调用工具”开启时，宿主为有原任务身份的 Linux 脚本提供工具调用入口。每个子调用按原会话权限独立裁决。后台 Job 的入口受原 Turn 生命周期、Job 状态与审批期限约束。
+
 - 一次性 Job、异步 Job、手动 PTY Session 分开建模；观察页面不启动执行。后台启动返回 accepted 不是完成，结束事件不自动唤醒模型。
 - 日志批次绑定 Job/generation、游标、stream、字节和结束/截断标志；重复读取幂等，跨 Job 拒绝，缺口可见。慢读端不阻塞进程 drain，UTF-8 跨批解码。初始限额：IPC 每批 32 KiB、每 Job UI 缓存 256 KiB、spool 每 Job 4 MiB/总 16 MiB；参数变化需压力证据。日志预览不代替最终结果与产物哈希。
 - Developer 工具 `code_linux_job_read_log` 每页按当前会话解析原调用；模型按原 `logRef`、来源和流回传 `nextCursor` 续读同一脱敏快照。失配后可选择从首页重读。
@@ -214,7 +216,7 @@ DocumentsContract 不保证独占创建、原子替换 rename、锁等 Git 所�
 
 ## Decision history — 2026-11-01：Python/Node 任务工具桥与脚本资源
 
-Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。显式 `toolBridge=true` 且用户开启脚本委托时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import helix; helix.call(name,args)` 与 Node `import {call} from '/tmp/helix.mjs'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
+Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。当时要求用户开关与逐次选择同时满足（2026-11-30 移除逐次选择），此时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import helix; helix.call(name,args)` 与 Node `import {call} from '/tmp/helix.mjs'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
 
 前台桥随原调用结束关闭；后台 Job 只能在原 Turn 活跃、原持久 Job 未终结及批准 deadline 内保留，不能借短提交调用结束扩大权限或跨任务恢复。主进程/Runtime 重启不恢复临时能力，也不重放未确认请求。PRoot 与应用共享 UID，不声称强凭据隔离。Skill 仅将经固定 tree hash 校验的脚本资源暂存到 Job `/tmp/skill`，仍在用户选定的真实工作区执行，源资源无写回。stdin/日志/产物沿原运行器交付，不新增第二套任务循环。
 
@@ -257,3 +259,13 @@ Claude Agent SDK、OpenCode 和 Gemini CLI 的 shell 工具均接受单字符串
 同步 Linux 命令的唯一工具 ID 为 `bash`。工具目录、模型请求、权限规则、审批、执行与新调用记录共用此名，移除 `code_linux_run` 的注册和别名转发。这样模型从目录发现的名称与用户在审批和审计中看到的名称一致。后台工具 `code_linux_job_start` 继续按原调用身份观察与收取，两种入口都要求 `script`，由 `/bin/sh -c` 执行。
 
 OpenCode v1.2.0 用 `Tool.define("bash", …)` 定义内置工具，将 `BashTool` 注册到工具目录，再以 `tools[item.id]` 组装模型工具表。这为注册 ID 与模型工具名共用 `bash` 提供了同层先例。Helix 的执行 shell、审批与 Job 生命周期由本 ADR 规定。[工具定义](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts#L55) · [注册目录](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/registry.ts#L101) · [模型工具表](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/session/prompt.ts#L777-L782)
+
+## Decision history — 2026-11-30：任务内脚本按需请求工具
+
+`bash`、`code_linux_job_start` 与 `skills_run` 移除模型侧的工具桥参数。宿主按用户开关与原任务身份提供入口，子调用继续经过 Dispatcher 的权限、审批与审计流程。独立手动终端没有原会话调用身份。官方先例及授权边界见 [QuickJS ADR](003-quickjs.md)。
+
+## Decision history — 2026-11-30：后台 Linux Job 区分运行器失败与命令退出
+
+[Claude Code Bash](https://code.claude.com/docs/en/tools-reference#bash-tool) 按命令及其退出码解释结果，并可在后台继续运行；公开文档未规定启动失败的结构化字段。[Hermes terminal](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/terminal_tool.py#L3218-L3225) 单独返回后台启动错误，而[进程观察器](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/process_registry.py#L1426-L1435) 读取实际子进程的 returncode。Helix 采用这一区分，不沿用异常文字或 `-1` 哨兵。
+
+运行器在产生 `FAILED` 的分支将已知事实作为闭集 `failureReason` 与终态一起原子写入 journal 并纳入 `terminalCommit`：执行器拒绝、loader 不可用、启动进程失败、不能确认子进程 PID、其余生命周期异常。最后一类仅说明运行器异常，不说明命令是否已启动。AUTO start 完成时复用 collect 的同一结果；观察到已知终态的后台提交也引用原记录。没有实测退出码就保留 `exitCode: null`；无原因的记录不推断，不把取消、超时或 ORPHANED 改写成启动失败，不向模型返回异常正文、路径或堆栈。

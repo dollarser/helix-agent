@@ -289,6 +289,9 @@ val projectDependencies =
     )
 
 subprojects {
+    plugins.withId("com.android.base") {
+        apply(from = rootProject.file("config/quickjs/upstream.gradle.kts"))
+    }
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> { lint { ignoreTestSources = true } }
     }
@@ -511,6 +514,16 @@ subprojects {
                 // BuildConfig gates the DEBUG-only crash-injection seam in
                 // JsExecutionService (release builds compile the seam out).
                 extensions.configure<LibraryExtension> {
+                    ndkVersion = "28.2.13676358"
+                    defaultConfig.externalNativeBuild.cmake {
+                        abiFilters("arm64-v8a", "x86_64")
+                        arguments += "-DANDROID_STL=c++_static"
+                        arguments += "-DHELIX_ZIPLINE_BUILD=${layout.buildDirectory.dir("zipline").get().asFile}"
+                    }
+                    externalNativeBuild.cmake {
+                        path = rootProject.file("config/quickjs/CMakeLists.txt")
+                        version = "3.31.6"
+                    }
                     buildFeatures {
                         buildConfig = true
                     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="background_tasks">本会话任务</string>
+    <string name="background_tasks">任务</string>
     <string name="chat_active_list">返回会话列表</string>
     <string name="chat_archive">归档</string>
     <string name="chat_archived_list">已归档会话</string>

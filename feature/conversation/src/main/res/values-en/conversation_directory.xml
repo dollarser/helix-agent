@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="background_tasks">Session tasks</string>
+    <string name="background_tasks">Tasks</string>
     <string name="chat_active_list">Back to sessions</string>
     <string name="chat_archive">Archive</string>
     <string name="chat_archived_list">Archived sessions</string>

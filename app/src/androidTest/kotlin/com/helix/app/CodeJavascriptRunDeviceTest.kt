@@ -1,5 +1,6 @@
 package com.helix.app
 
+import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.helix.app.test.approvalIdOf
@@ -8,7 +9,10 @@ import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ToolCallState
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
+import com.helix.runtime.quickjs.JsNativeAccessSettings
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -24,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
@@ -65,7 +70,7 @@ class CodeJavascriptRunDeviceTest {
 
     /** Per-run suffix: the device Room persists across test runs — ids must be unique. */
     private val run = System.nanoTime()
-    private val sessionId = "js-session"
+    private val sessionId = "js-session-$run"
 
     @Before
     fun setUp() {
@@ -110,16 +115,22 @@ class CodeJavascriptRunDeviceTest {
         ) {
             Thread.sleep(50)
         }
+        container.storage.turns
+            .listBySession(sessionId)
+            .forEach { container.toolPipeline.endTurn(it.id) }
+        container.storage.deleteSessionPermanently(sessionId)
     }
 
     // ------------------------------------------------------------------ pipeline helpers
 
     private fun jsArgs(
         code: String,
-        input: JsonObject? = null,
+        input: JsonElement?,
+        access: String?,
     ): String =
         buildJsonObject {
             put("code", code)
+            if (access != null) put("access", access)
             if (input != null) put("input", input)
         }.toString()
 
@@ -148,10 +159,11 @@ class CodeJavascriptRunDeviceTest {
         toolCallId: String,
         turnId: String,
         code: String,
-        input: JsonObject? = null,
+        input: JsonElement? = null,
+        access: String? = "isolated",
     ): DispatchHandle {
         ensureTurn(turnId)
-        val args = jsArgs(code, input)
+        val args = jsArgs(code, input, access)
         val latch = CountDownLatch(1)
         val outcome = arrayOf<ToolDispatchOutcome?>(null)
         val error = arrayOf<Throwable?>(null)
@@ -208,6 +220,111 @@ class CodeJavascriptRunDeviceTest {
             .getInstance("SHA-256")
             .digest(text.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun gatewayDeliversOmittedNullAndStructuredInputToJavascript() {
+        val structured = Json.parseToJsonElement("""{"rows":[1,null,"测试"],"enabled":false}""")
+        val code = "return { isNull: input === null, value: input };"
+        for ((label, argument) in listOf("omitted" to null, "explicit-null" to JsonNull, "structured" to structured)) {
+            val callId = "js-input-$label-$run"
+            val handle = dispatchJs(callId, "js-input-turn-$label-$run", code, argument)
+            val approvalId = container.storage.approvalIdOf(callId, timeoutMs = 60_000)
+            container.chatService.approveApproval(approvalId)
+            val actual = Json.parseToJsonElement(resultText(requireApprovedSuccess(handle.join(), callId)))
+            val expected =
+                buildJsonObject {
+                    put("isNull", label != "structured")
+                    put("value", argument ?: JsonNull)
+                }
+            assertEquals(label, expected, actual)
+        }
+    }
+
+    @Test fun omittedAccessWithNativeEnabledRunsNativeFileOperationsAfterParentApproval() =
+        verifyAccess(enabled = true, requested = null, expected = "native")
+
+    @Test fun omittedAccessWithNativeDisabledStaysIsolatedAfterEnablingWhilePending() =
+        verifyAccess(enabled = false, requested = null, expected = "isolated")
+
+    @Test fun explicitIsolationOverridesEnabledNativeSetting() =
+        verifyAccess(enabled = true, requested = "isolated", expected = "isolated")
+
+    @Test fun explicitNativeWithDisabledSettingIsBoundAndRefused() =
+        verifyAccess(enabled = false, requested = "native", expected = "native")
+
+    private fun verifyAccess(
+        enabled: Boolean,
+        requested: String?,
+        expected: String,
+    ) {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val settings = JsNativeAccessSettings(app)
+        val original = settings.enabled
+        val callId = "js-access-$run"
+        val turnId = "$callId-turn"
+        val marker = File(app.cacheDir, "$callId.txt")
+        val code =
+            "if (typeof native === 'undefined') return {mode:'isolated'}; " +
+                "native.files.writeText(input.path, input.value); return {value:native.files.readText(input.path)};"
+        val input =
+            buildJsonObject {
+                put("path", marker.absolutePath)
+                put("value", callId)
+            }
+        try {
+            settings.setEnabled(enabled)
+            val handle = dispatchJs(callId, turnId, code, input, requested)
+            val approval = container.storage.approvalIdOf(callId, timeoutMs = 60_000)
+            val row = awaitApprovalRow(callId)
+            assertEquals(Json.parseToJsonElement(jsArgs(code, input, expected)), Json.parseToJsonElement(row.argsJson))
+            assertTrue("Native write ran before parent approval", !marker.exists())
+            if (!enabled && requested == null) settings.setEnabled(true)
+            container.chatService.approveApproval(approval)
+            val outcome = handle.join()
+            assertNotNull(
+                container.storage.approvals
+                    .resolve(approval)
+                    .consumedAt,
+            )
+            assertEquals(
+                listOf(callId),
+                container.storage.toolCalls
+                    .listByTurn(turnId)
+                    .map { it.callId },
+            )
+            if (requested == "native" && !enabled) {
+                assertTrue(outcome.toString(), outcome is ToolDispatchOutcome.ExecutionFailed)
+                assertEquals("REQUEST_REJECTED", executionDetailOf(callId)["status"]?.jsonPrimitive?.content)
+                assertTrue(!marker.exists())
+            } else {
+                val result = Json.parseToJsonElement(resultText(outcome as ToolDispatchOutcome.Succeeded)).jsonObject
+                val isolated = expected == "isolated"
+                assertEquals(isolated.toString(), executionDetailOf(callId)["isolated"]?.jsonPrimitive?.content)
+                if (isolated) {
+                    assertEquals("isolated", result.getValue("mode").jsonPrimitive.content)
+                    assertTrue(!marker.exists())
+                } else {
+                    assertEquals(callId, result.getValue("value").jsonPrimitive.content)
+                    assertEquals(callId, marker.readText())
+                }
+            }
+        } finally {
+            settings.setEnabled(original)
+            check(!marker.exists() || marker.delete())
+        }
+    }
+
+    private fun awaitApprovalRow(callId: String): com.helix.core.storage.entity.ToolCallEntity {
+        // Creating the approval and publishing AWAITING_APPROVAL are separate Room transactions.
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        var row = container.storage.toolCalls.resolve(callId)
+        while (row.state == ToolCallState.PENDING.name && android.os.SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(20)
+            row = container.storage.toolCalls.resolve(callId)
+        }
+        assertEquals(ToolCallState.AWAITING_APPROVAL.name, row.state)
+        return row
+    }
 
     // ------------------------------------------------------------------ S1
 
@@ -311,7 +428,7 @@ class CodeJavascriptRunDeviceTest {
                 .resolve(approvalIdA)
                 .bindingHash
         container.chatService.approveApproval(approvalIdA)
-        val okA = handleA.join() as ToolDispatchOutcome.Succeeded
+        val okA = requireApprovedSuccess(handleA.join(), "js-s3-a-$run")
         assertTrue("call A must return 1", resultText(okA).contains("\"v\":1"))
 
         // Call 2: the SAME action with ONE character of code changed (v:1 -> v:10). A new card
@@ -327,9 +444,37 @@ class CodeJavascriptRunDeviceTest {
             bindingA != bindingB,
         )
         container.chatService.approveApproval(approvalIdB)
-        val okB = handleB.join() as ToolDispatchOutcome.Succeeded
+        val okB = requireApprovedSuccess(handleB.join(), "js-s3-b-$run")
         assertTrue("call B must return 10 (its own approval, not call A's)", resultText(okB).contains("\"v\":10"))
     }
+
+    private fun requireApprovedSuccess(
+        outcome: ToolDispatchOutcome,
+        callId: String,
+    ): ToolDispatchOutcome.Succeeded =
+        when (outcome) {
+            is ToolDispatchOutcome.Succeeded -> {
+                outcome
+            }
+
+            is ToolDispatchOutcome.ExecutionFailed -> {
+                val payload = Json.parseToJsonElement(auditRow(callId).redactedPayload).jsonObject
+                val detail = payload["executionDetail"] as? JsonObject
+                val status = (detail?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val known =
+                    com.helix.runtime.quickjs.JsExecutionStatus.entries
+                        .firstOrNull { it.name == status }
+                throw AssertionError("ExecutionFailed code=${outcome.code.name} status=${known?.name ?: "unavailable"}")
+            }
+
+            is ToolDispatchOutcome.Denied -> {
+                throw AssertionError("Denied code=${outcome.code.name}")
+            }
+
+            ToolDispatchOutcome.Cancelled -> {
+                throw AssertionError("Cancelled")
+            }
+        }
 
     // ------------------------------------------------------------------ S4
 

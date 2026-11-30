@@ -189,3 +189,17 @@ Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动�
 目录枚举成功并返回零行时，文件服务可显示空目录；查询子项或根文档元数据收到 null cursor 时，浏览和状态查询报告 provider I/O 失败。Android 的 `ContentResolver.query` 允许 provider 返回 null，也可能在 provider 崩溃时返回 null。Gemini CLI v0.34.0 的 `ls` 在 `readdir` 成功返回零项时报告空目录，在枚举失败时返回工具错误；VS Code 1.105.1 的磁盘文件服务也向调用方抛出枚举错误。[Android ContentResolver](https://developer.android.com/reference/android/content/ContentResolver#query(android.net.Uri,java.lang.String%5B%5D,java.lang.String,java.lang.String%5B%5D,java.lang.String)) · [Gemini CLI ls](https://github.com/google-gemini/gemini-cli/blob/v0.34.0/packages/core/src/tools/ls.ts#L198-L204) · [VS Code 文件服务](https://github.com/microsoft/vscode/blob/1.105.1/src/vs/platform/files/node/diskFileSystemProvider.ts#L110-L138)
 
 生产容器与独立文件服务使用同一后端选择逻辑。原始 SAF scope 逐次核验树授权与访问模式；已绑定的 SAF 工作区还须逐次解析登记的来源、核对文档身份并限定相对路径，再访问对应树。Android 的持久授权和 provider 提供的文档能力共同约束写操作。[Android SAF](https://developer.android.com/training/data-storage/shared/documents-files#persist-permissions)
+
+## Decision history — 2026-11-30：向已存在文件追加文本
+
+`write(append=true)` 将 `content` 的 UTF-8 字节原样放在已有普通文件末尾，换行由调用方提供。目标不存在时先用普通 `write` 创建。`append` 与 `overwrite` 互斥。这样分段生成一个文件时无需用 `edit` 匹配末段文本。Amazon Q CLI 的 `fs_write` 同样公开追加操作并在目标缺失时失败，其追加测试包含自动补换行；Helix 保留原始分块边界，以便逐字节还原内容。[Amazon Q CLI 追加测试](https://github.com/aws/amazon-q-developer-cli/blob/15cc8f3cd18c4272925ce1c7053268eedff1ea0a/crates/chat-cli/src/cli/chat/tools/fs_write.rs#L1179-L1222)
+
+追加沿用覆盖写的权限、目标版本检查和发布路径。脚本须在同一父执行中收到该目标的有效读取结果。版本冲突时重读目标；追加后文件大小受现有整文件哈希上限 32 MiB 约束。追加是非幂等操作，结果未知时须先核对已写内容再决定是否重试。
+
+本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/ScriptPagedDeliveryDeviceTest.kt)
+
+同一冻结候选通过 `scripts/check-all.sh --debug`，门禁前后源码输入一致，双渠道应用与测试 APK 均与冻结件逐字节相同。日用 `Helix_API_36` 已覆盖安装 Developer APK，设备端摘要与验收候选一致。
+
+## Decision history — 2026-12-01：按验证目标读回文件
+
+Claude Code 建议提供可执行的结果判据；rclone 的文件校验在支持时比较内容摘要，需要直接比对时读取文件内容。Helix 复用已有读写工具：能在一个窗口容纳的数据可直接与预期内容比对，有独立预期摘要时可用 `read(maxBytes=1,includeSha256=true)` 取得全文件摘要，宿主仍须扫描整个文件（上限 32 MiB）。仅与写入回执比较能确认发布后的内容一致，业务属性仍需对照输入和用户要求。超出单个窗口且需检查内容时，在一次分页遍历中检查各项属性。该选择适用于任意数量和大小的产物。[Claude Code 验收实践](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [rclone 校验语义](https://rclone.org/commands/rclone_check/)

@@ -43,6 +43,10 @@ modified artifact, not an unmodified upstream release. The original jar signatur
 files are removed from the modified artifact; Maven input verification is retained.
 Source, checksum, modification and build details: [local correction](config/jgit/README.md).
 
+## Zipline and QuickJS
+
+Helix builds the Android `libquickjs.so` for each supported ABI from Cash App Zipline 1.27.0. The engine uses the QuickJS C sources bundled by Zipline and the upstream Android JNI implementation. Helix adds one JNI entry point to execute a pending job on the engine thread. The Gradle dependency supplies the original Kotlin classes and consumer rules. The [build recipe](config/quickjs/CMakeLists.txt) pins the source revision and archive checksum. The APK includes the [Zipline Apache-2.0 license](app/src/main/assets/licenses/zipline-Apache-2.0.txt) and [QuickJS copyright notices and MIT licenses](app/src/main/assets/licenses/quickjs-MIT.txt). [Upstream source](https://github.com/cashapp/zipline/tree/48bbe69e9a9841ab206eb2dc13f9e566890f367b/zipline/native)
+
 ## Required process
 
 The locked Termux PRoot/talloc/libandroid-shmem packages, corresponding sources,

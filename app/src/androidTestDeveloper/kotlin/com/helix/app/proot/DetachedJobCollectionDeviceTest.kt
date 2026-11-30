@@ -141,6 +141,29 @@ class DetachedJobCollectionDeviceTest {
         }
     }
 
+    @Test fun prelaunchFailureReturnsSameSafeFactsOnAutoStartAndCollect() {
+        ensureInstalledRuntime(context)
+        val missing = File(context.cacheDir, "absent-private-${UUID.randomUUID()}")
+        Fixture(context, scriptDirectory = missing).use { f ->
+            finish(f, ProotJobState.FAILED)
+            val auto =
+                DetachedJobWait.finish(
+                    f.outputCollector(),
+                    f.call.copy(toolCallId = f.job.binding.toolCallId),
+                    ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) }),
+                    ToolExecutorResult.Completed(buildJsonObject { put("reason", "CONDITION_MET") }),
+                )
+            val start = (auto as ToolExecutorResult.Completed).output.jsonObject
+            val collected = (f.outputCollector().execute(f.call) as ToolExecutorResult.Completed).output.jsonObject
+            listOf(start, collected).forEach { result ->
+                assertEquals("LIFECYCLE_FAILED", result.getValue("failureReason").jsonPrimitive.content)
+                assertEquals(kotlinx.serialization.json.JsonNull, result.getValue("exitCode"))
+                assertFalse(result.toString().contains(missing.name))
+            }
+            assertEquals(start.getValue("terminalCommit"), collected.getValue("terminalCommit"))
+        }
+    }
+
     @Test fun failedExecutionPreservesDiagnosticsWithoutInventingUserArtifacts() {
         ensureInstalledRuntime(context)
         Fixture(context, "printf failure-out; printf failure-err >&2; exit 7").use { f ->
@@ -318,12 +341,14 @@ class DetachedJobCollectionDeviceTest {
         private val context: HelixApplication,
         script: String = "printf collection-proof > result.txt",
         declareArtifact: Boolean = false,
+        scriptDirectory: File? = null,
     ) : AutoCloseable {
         private val name = "bound-control-${UUID.randomUUID()}"
         private val root = File(context.cacheDir, name)
         private val live = File(context.filesDir, "workspaces/app/$name").canonicalFile.apply { check(mkdirs()) }
         private val paths = if (declareArtifact) listOf("result.txt") else emptyList()
-        val job = DetachedJobFixture(context, script, workspace = live, artifacts = paths)
+        val job =
+            DetachedJobFixture(context, script, workspace = live, artifacts = paths, scriptDirectory = scriptDirectory)
 
         val storage = HelixStorage.open(context, name, File(root, "content"))
         val owner = ExecutionOwnership.Owner(job.binding.executionId, job.binding.jobId)

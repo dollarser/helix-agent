@@ -156,6 +156,61 @@ class WriteToolTest {
     private fun sha(b: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    @Test
+    fun appendIsExactAndAReplayWithTheSameObservationCannotDuplicateContent() {
+        val root = root()
+        val target = root.resolve("out.txt")
+        Files.writeString(target, "α".repeat(180_000))
+        val before = Files.readAllBytes(target)
+        val guarded = Sha256(sha(before))
+        val args =
+            buildJsonObject {
+                put("path", JsonPrimitive("scope:ws:out.txt"))
+                put("content", JsonPrimitive("末\n"))
+                put("append", JsonPrimitive(true))
+            }
+        val executor = WriteTool.executor(store(root))
+        val request = call(args).copy(observedFileVersion = guarded)
+        assertTrue(executor.execute(call(args)) is ToolExecutorResult.Failed)
+        val receipt = json(executor.execute(request))
+        val expected = before + "末\n".toByteArray()
+        assertEquals(sha(expected), receipt.getValue("sha256").jsonPrimitive.content)
+        assertTrue(executor.execute(request) is ToolExecutorResult.Failed)
+        assertTrue(Files.readAllBytes(target).contentEquals(expected))
+        Files.delete(target)
+        assertTrue(executor.execute(request) is ToolExecutorResult.Failed)
+        assertFalse(Files.exists(target))
+    }
+
+    @Test
+    fun appendPreservesConcurrentChangeAndCancellationBeforePublish() {
+        val root = root()
+        val target = root.resolve("out.txt")
+        Files.writeString(target, "a")
+        val store = store(root)
+        val args =
+            buildJsonObject {
+                put("path", JsonPrimitive("scope:ws:out.txt"))
+                put("content", JsonPrimitive("b"))
+                put("append", JsonPrimitive(true))
+            }
+        val request = call(args).copy(observedFileVersion = Sha256(sha("a".toByteArray())))
+        var checks = 0
+        val cancelled =
+            object : CancelSignal {
+                override fun isCancelled(): Boolean = ++checks > 1
+            }
+        assertEquals(ToolExecutorResult.Cancelled, WriteTool.executor(store).execute(request.copy(cancel = cancelled)))
+        assertEquals("a", Files.readString(target))
+        val racing =
+            WriteTool.executorWithPublisher(store) { path, bytes, region, expected, _ ->
+                Files.writeString(target, "newer")
+                store.writeArtifact(path, bytes, region, expected)
+            }
+        assertTrue(racing.execute(request) is ToolExecutorResult.Failed)
+        assertEquals("newer", Files.readString(target))
+    }
+
     @Test fun explicitEmptyHashIsInvalidEvenForCreation() {
         val root = root()
         assertTrue(write(root, "scope:ws:new.txt", "v1", publicHash = "") is ToolExecutorResult.Failed)
@@ -243,7 +298,7 @@ class WriteToolTest {
         assertEquals("write", d.name.value)
         assertEquals(1, d.version.value)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
-        assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
+        assertEquals(Idempotency.NON_IDEMPOTENT, d.idempotency)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
         assertTrue(ToolSchema.check(d.inputSchema).isEmpty())
         assertTrue(ToolSchema.check(d.outputSchema).isEmpty())

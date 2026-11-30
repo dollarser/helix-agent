@@ -6,6 +6,8 @@ Notable changes for users, newest first. Entries are curated rather than copied 
 
 ## 0.0.13 (Development preview candidate, since 0.0.12)
 
+[Candidate builds and verification scope](docs/evidence/development/v0.0.13-candidate.md)
+
 ### New features
 
 - Read PPT/PPTX slides and speaker notes in chat, edit DOCX/PPTX text in place or save a copy, and export static HTML reports to PDF.
@@ -14,11 +16,15 @@ Notable changes for users, newest first. Entries are curated rather than copied 
 
 ### Improvements
 
+- JavaScript scripts can wait for independent tool calls with `await` and `Promise.all`. Each call follows the conversation’s permissions. When the engine provides a location, script errors show the line in your script, including after `await`.
+- JavaScript native access is on by default unless you previously turned it off. Native scripts can access files and the network with the app’s permissions. Turn it off in runtime settings to use isolated execution by default.
+- Large text files can be transformed in batches and the results appended to an existing file, preserving line breaks across batches.
 - Search folders recursively, reopen browser tabs and retry downloads. Mobile Use adjusts preview resolution to the window width and reuses unchanged frames.
 
 ### Bug fixes
 
 - PPTX tables preserve empty columns, and edits flag duplicate text across text boxes and cells on a slide. PDF export respects CSS alpha, and the library opens Office originals with their detected type.
+- Advanced background Linux jobs report known runner failures separately from the command’s exit status. An unavailable exit code stays unknown.
 - Switching conversations while the overlay opens preserves the new selection. Selecting the background display now checks backend availability immediately.
 
 ### Documentation

@@ -14,7 +14,7 @@ class JsAbiAssemblyTest {
     @Test
     fun templateShapeMatchesTheDoc32Wrapper() {
         val program = JsAbiAssembly.build("return 1;", "null", 262144)
-        assertTrue(program.startsWith("((__helixInputJson) => {\n"))
+        assertTrue(program.contains("})(async (__helixInputJson) => {\n"))
         assertTrue("strict mode first statement", program.contains("\"use strict\";\n"))
         assertTrue(program.contains("const input = JSON.parse(__helixInputJson);"))
         // `input` stays the IIFE local const: helixMain is parameterless and captures
@@ -24,9 +24,9 @@ class JsAbiAssemblyTest {
             "user source is the helixMain body; input is NOT a parameter",
             program.contains("function helixMain() {\nreturn 1;\n  }"),
         )
-        assertTrue("IIFE invocation with the input literal", program.endsWith("})(null);\n"))
+        assertTrue("IIFE invocation with the input literal", program.endsWith("}, null);\n"))
         // Exactly one invocation splice point — the literal can appear nowhere else.
-        assertEquals(program.lastIndexOf("})("), program.indexOf("})("))
+        assertEquals(program.lastIndexOf("}, null);"), program.indexOf("}, null);"))
     }
 
     @Test
@@ -70,7 +70,7 @@ class JsAbiAssemblyTest {
     @Test
     fun outputLimitThrowRunsAfterTheUserErrorCatch() {
         val program = JsAbiAssembly.build("return 1;", "null", 100)
-        val userCall = program.indexOf("value = helixMain();")
+        val userCall = program.indexOf("value = await helixMain();")
         val encode = program.indexOf("const out = stringify(value);")
         val limitThrow = program.indexOf("throw \"helix output limit exceeded: \" + out.length;")
         assertTrue("encode after the user call", userCall in 0 until encode)
@@ -82,13 +82,13 @@ class JsAbiAssemblyTest {
     fun undefinedResultMapsToJsonNull() {
         val program = JsAbiAssembly.build("return 1 // no return statement", "null", 100)
         assertTrue(program.contains("if (out === undefined) return \"null\";"))
-        assertTrue(program.contains("return out;\n})("))
+        assertTrue(program.contains("return out;\n},"))
     }
 
     @Test
     fun nullInputInjectsTheUnquotedNullLiteral() {
         val program = JsAbiAssembly.build("return 1;", JsAbiAssembly.inputLiteral(null), 100)
-        assertTrue(program.endsWith("})(null);\n"))
+        assertTrue(program.endsWith("}, null);\n"))
         assertEquals("null", JsAbiAssembly.inputLiteral(ByteArray(0)))
     }
 
@@ -96,7 +96,7 @@ class JsAbiAssemblyTest {
     fun inputLiteralIsSplicedVerbatimAtTheInvocation() {
         val literal = JsInputLiteral.encode("""{"k":"v"}""")
         val program = JsAbiAssembly.build("return 1;", literal, 100)
-        assertTrue(program.endsWith("})($literal);\n"))
+        assertTrue(program.endsWith("}, $literal);\n"))
     }
 
     @Test

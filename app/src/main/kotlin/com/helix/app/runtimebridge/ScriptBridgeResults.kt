@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 internal fun bridgeResult(
     id: String,
     result: ToolDispatchOutcome,
+    receipt: String? = null,
 ): String {
     val encoded =
         buildJsonObject {
@@ -18,6 +19,7 @@ internal fun bridgeResult(
                 is ToolDispatchOutcome.Succeeded -> {
                     put("status", "SUCCEEDED")
                     putOutput(result.result)
+                    if (!result.result.truncated && receipt != null) put("receipt", receipt)
                 }
 
                 is ToolDispatchOutcome.Denied -> {
@@ -42,7 +44,7 @@ internal fun bridgeResult(
                 }
             }
         }.toString()
-    return if (encoded.toByteArray().size <= ScriptBridgeProtocol.MAX_BYTES) {
+    return if (encoded.toByteArray().size < ScriptBridgeProtocol.MAX_BYTES) {
         encoded
     } else {
         buildJsonObject {

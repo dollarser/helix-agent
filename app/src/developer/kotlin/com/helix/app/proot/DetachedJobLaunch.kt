@@ -176,7 +176,9 @@ internal class DetachedJobLaunch(
                         put("accepted", true)
                         put("originalCallId", call.toolCallId)
                         put("jobId", spec.jobId)
-                        put("state", requireNotNull(reply.record).state.wire)
+                        val record = requireNotNull(reply.record)
+                        put("state", record.state.wire)
+                        if (record.state.isTerminal) putJobExit(record)
                         put("executionComplete", false)
                         put("execution", linuxExecutionInfo(call, spec.jobId))
                     },

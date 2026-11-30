@@ -26,14 +26,21 @@ internal object FileEditObservation {
         fileIdentity: BoundFileIdentity = BoundFileIdentity(),
         verifiedPayloadHash: (turnId: String, callId: String) -> String?,
     ): Sha256? {
-        val args =
-            when (toolName) {
-                "edit" -> objectOrNull(arguments)?.takeIf { it["replaceAll"] == JsonPrimitive(true) }
-                "write" -> objectOrNull(arguments)?.takeIf { it["overwrite"] == JsonPrimitive(true) }
-                else -> null
-            }
-        val target = args?.takeUnless { "expectedSha256" in it }?.boundPath() ?: return null
+        val target = objectOrNull(arguments)?.let { mutationTarget(toolName, it) } ?: return null
         return latestVersion(messages, target, fileIdentity, verifiedPayloadHash)?.let(::Sha256)
+    }
+
+    fun mutationTarget(
+        toolName: String,
+        args: JsonObject,
+    ): FileScopePath? {
+        val guarded =
+            when (toolName) {
+                "edit" -> args["replaceAll"] == JsonPrimitive(true)
+                "write" -> args["overwrite"] == JsonPrimitive(true) || args["append"] == JsonPrimitive(true)
+                else -> false
+            }
+        return if (guarded && "expectedSha256" !in args) args.observedFilePath() else null
     }
 
     private fun latestVersion(
@@ -49,7 +56,7 @@ internal object FileEditObservation {
             val reads =
                 step.toolCalls.mapNotNull { call ->
                     if (call.name.value != "read") return@mapNotNull null
-                    val path = objectOrNull(call.argumentsJson)?.boundPath() ?: return@mapNotNull null
+                    val path = objectOrNull(call.argumentsJson)?.observedFilePath() ?: return@mapNotNull null
                     if (fileIdentity.sameFile(path, target)) call to path else null
                 }
             if (reads.isNotEmpty()) {
@@ -71,7 +78,15 @@ internal object FileEditObservation {
         verifiedPayloadHash: (String, String) -> String?,
     ): String? {
         val identity = verifiedIdentity(reply, verifiedPayloadHash) ?: return null
-        val payload = objectOrNull(reply.text.removePrefix(SUCCESS).substringBeforeLast(DELIVERY))
+        return verifiedVersion(reply.text.removePrefix(SUCCESS).substringBeforeLast(DELIVERY), target, identity)
+    }
+
+    fun verifiedVersion(
+        text: String,
+        target: String,
+        identity: String,
+    ): String? {
+        val payload = objectOrNull(text)
         return when {
             payload == null || payload.string("type") != "file" -> null
             payload.string("path") != target || "truncated" in payload -> null
@@ -114,15 +129,15 @@ internal object FileEditObservation {
         } catch (_: IllegalArgumentException) {
             null
         }
-
-    private fun JsonObject.boundPath(): FileScopePath? =
-        string("path")?.let { reference ->
-            try {
-                FileScopePath.fromModelReference(reference).takeIf { it.toModelReference() == reference }
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-        }
-
-    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
+
+internal fun JsonObject.observedFilePath(): FileScopePath? =
+    string("path")?.let { reference ->
+        try {
+            FileScopePath.fromModelReference(reference).takeIf { it.toModelReference() == reference }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

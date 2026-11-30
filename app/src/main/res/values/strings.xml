@@ -32,7 +32,7 @@
     <string name="provider_account_connected">账号连接正常</string>
     <string name="provider_account_connection_test">检查账号连接</string>
     <string name="context_server_window_unreported">服务未提供此模型的上下文上限；可手动设置，估算值不代表官方上限。</string>
-    <string name="chat_artifacts_count">本会话成果 (%1$d)</string>
+    <string name="chat_artifacts_count">成果 (%1$d)</string>
     <string name="chat_artifacts_title">本会话产物</string>
     <string name="chat_artifacts_back">返回产物列表</string>
 
@@ -595,7 +595,7 @@
     <string name="context_compacted">上下文已压缩，原始消息和附件仍保留。</string>
     <string name="context_compacted_usage">压缩后输入估算：%1$s tokens\n模型上下文上限：%2$s tokens</string>
     <string name="background_tasks_empty">暂无任务</string>
-    <string name="background_tasks_hint">这里只显示当前会话的任务。跨会话进度可在「设置 → 更多工具 → 全部任务」查看。查看结果不会再次执行。</string>
+    <string name="background_tasks_hint">如需查看其他会话的任务，请前往「设置 → 更多工具 → 全部任务」。</string>
     <string name="background_tasks_active">进行中</string>
     <string name="background_tasks_results">待回收</string>
     <string name="background_tasks_history">已回收</string>
@@ -1132,7 +1132,7 @@
     <string name="runtime_entry_failed">无法打开运行时页面，请检查运行时是否已启用后重试。</string>
     <string name="artifacts_share_unavailable">无法打开分享面板，请稍后重试或选择其他导出方式。</string>
     <string name="quickjs_native_title">QuickJS native access</string>
-    <string name="quickjs_native_description">Run only trusted scripts. Enabling this allows access to app files, network and Android APIs, including private data, subject to system permissions. Disabling interrupts tasks but cannot undo completed actions.</string>
+    <string name="quickjs_native_description">By default, scripts can use Android APIs, private files and the network with app permissions. Turning this off isolates new scripts and stops running native scripts.</string>
     <string name="quickjs_native_enable">Enable</string>
     <string name="quickjs_native_cancel">Cancel</string>
     <string name="user_question_custom">Custom answer</string>

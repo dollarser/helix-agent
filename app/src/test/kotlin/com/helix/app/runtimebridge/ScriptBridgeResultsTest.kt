@@ -37,6 +37,27 @@ class ScriptBridgeResultsTest {
         assertFalse(large.containsKey("output"))
     }
 
+    @Test fun oversizedOrTruncatedReadReplyCannotAcknowledgeTheUndeliveredPayload() {
+        fun reply(
+            size: Int,
+            truncated: Boolean = false,
+        ) = Json
+            .parseToJsonElement(
+                bridgeResult(
+                    "child",
+                    ToolDispatchOutcome.Succeeded(
+                        BoundToolResult("\"${"x".repeat(size)}\"", Sha256("b".repeat(64)), truncated, 1),
+                    ),
+                    "private-token",
+                ),
+            ).jsonObject
+        assertEquals("private-token", reply(1).getValue("receipt").jsonPrimitive.content)
+        assertFalse(reply(1, true).containsKey("receipt"))
+        val oversized = reply(ScriptBridgeProtocol.MAX_BYTES)
+        assertEquals("RESULT_TOO_LARGE", oversized.getValue("status").jsonPrimitive.content)
+        assertFalse(oversized.containsKey("receipt"))
+    }
+
     private fun encode(
         payload: String,
         truncated: Boolean = false,

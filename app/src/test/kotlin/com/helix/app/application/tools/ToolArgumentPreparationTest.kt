@@ -19,6 +19,30 @@ import org.junit.Test
 class ToolArgumentPreparationTest {
     private val directory = FileScopePath("app", "project")
 
+    @Test fun javascriptModeIsPinnedOnlyWhenOmitted() {
+        val descriptor =
+            com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
+                .descriptor()
+
+        fun bind(
+            raw: String,
+            enabled: Boolean,
+        ): String {
+            val result =
+                ToolArgumentPreparation.prepare(
+                    raw,
+                    descriptor,
+                    { enabled },
+                ) { error("Unexpected directory lookup") }
+            return (result as ToolArgumentPreparation.Ready).args.getValue("access").toString()
+        }
+        assertEquals("\"native\"", bind("{}", true))
+        assertEquals("\"isolated\"", bind("{}", false))
+        assertEquals("\"isolated\"", bind("""{"access":"isolated"}""", true))
+        assertEquals("\"native\"", bind("""{"access":"native"}""", false))
+        assertEquals("null", bind("""{"access":null}""", true))
+    }
+
     @Test fun malformedJsonAndNonObjectsDoNotResolveTheDirectory() {
         for (raw in listOf("not json", "[]", "null", "42", "\"text\"", "{\"path\":}")) {
             assertEquals(

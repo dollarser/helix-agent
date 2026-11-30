@@ -132,6 +132,7 @@ internal class ConversationComposition(
     nativeWebSearchEnabled: () -> Boolean = { false },
     absoluteFilePaths: com.helix.app.application.tools.AbsoluteFileToolPath? = null,
     fileIdentity: BoundFileIdentity = BoundFileIdentity(),
+    defaultNativeJavascript: () -> Boolean = { false },
 ) {
     private val sessionRunControls = SessionRunControlStore(storage, runControlStore)
     private val goalContinuation = GoalContinuationDriver(RoomGoalContinuationFacts(storage))
@@ -174,6 +175,7 @@ internal class ConversationComposition(
             attachmentStaging.workspaceScopeId,
             absoluteFilePaths,
             fileIdentity,
+            defaultNativeJavascript,
         )
     val toolExecution: ToolExecution get() = toolCalls
 

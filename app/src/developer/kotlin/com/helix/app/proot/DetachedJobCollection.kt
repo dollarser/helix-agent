@@ -93,7 +93,7 @@ internal class DetachedJobCollection(
                 put("originalCallId", binding.toolCallId)
                 put("jobId", record.jobId)
                 put("state", record.state.wire)
-                put("exitCode", record.exitCode)
+                putJobExit(record)
                 put("terminalCommit", record.terminalCommit)
                 put("settlementPending", false)
                 put("acknowledged", receipt != null)
@@ -209,3 +209,8 @@ private fun streamSummary(
 }
 
 private fun hasCapturedArchive(record: ProotJobRecord) = record.outputManifestSha256 != null && !record.evidenceExpired
+
+internal fun kotlinx.serialization.json.JsonObjectBuilder.putJobExit(record: ProotJobRecord) {
+    put("exitCode", record.exitCode)
+    record.failureReason?.let { put("failureReason", it.name) }
+}

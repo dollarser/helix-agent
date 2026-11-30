@@ -1,8 +1,9 @@
 package com.helix.app.runtimebridge
 
-import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.os.Process
+import com.helix.app.application.tools.ScriptReadObservations
+import com.helix.app.application.tools.ScriptReadOwner
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.tools.framework.ExecutableToolCall
@@ -11,7 +12,6 @@ import com.helix.tools.framework.ToolBridgeEndpoint
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.security.SecureRandom
 import java.time.Instant
 import java.util.Collections
 import java.util.UUID
@@ -27,14 +27,16 @@ internal class ScriptBridgeSession(
     private val dispatch: (ExecutableToolCall, String, String, JsonObject, CancelSignal) -> ToolDispatchOutcome,
     private val jobPeer: (String, Int, Int) -> Boolean,
     private val jobActive: (String) -> Boolean,
-) : HostToolBridge {
+) : HostToolBridge,
+    ScriptReadOwner {
+    override val reads = ScriptReadObservations()
     private val channel = UUID.randomUUID().toString().replace("-", "")
-    override val endpoint =
-        ToolBridgeEndpoint(
-            "helix-tools-$channel",
-            ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) },
-        )
-    private val server = LocalServerSocket(endpoint.socketName)
+    private val linuxEndpoint = lazy { ScriptBridgeListener.register(this) }
+    override val endpoint: ToolBridgeEndpoint
+        @Synchronized get() {
+            check(!closed.get()) { "BRIDGE_CLOSED" }
+            return linuxEndpoint.value
+        }
     private val closed = AtomicBoolean(false)
     private val clients = Collections.synchronizedSet(mutableSetOf<LocalSocket>())
     private val seen = ConcurrentHashMap.newKeySet<String>()
@@ -43,13 +45,7 @@ internal class ScriptBridgeSession(
     override val reviewRequired: Boolean get() = review.get()
     override val unresolvedCallIds: Set<String> get() = unresolved.toSet()
     private val workers = Executors.newFixedThreadPool(4) { Thread(it, "helix-script-rpc").apply { isDaemon = true } }
-    private val watch =
-        Executors.newSingleThreadScheduledExecutor {
-            Thread(it, "helix-script-owner").apply {
-                isDaemon =
-                    true
-            }
-        }
+    private var retirement: java.util.concurrent.ScheduledFuture<*>? = null
 
     @Volatile private var peer: Pair<Int, Int>? = null
 
@@ -68,14 +64,6 @@ internal class ScriptBridgeSession(
             } catch (_: RuntimeException) {
                 false
             }
-
-    init {
-        watch.scheduleWithFixedDelay({ if (!live()) closeNow() }, 250, 250, TimeUnit.MILLISECONDS)
-        Thread({ accept() }, "helix-script-accept").apply {
-            isDaemon = true
-            start()
-        }
-    }
 
     private fun live(): Boolean =
         !closed.get() && !reviewRequired && !parent.cancel.isCancelled() &&
@@ -131,8 +119,18 @@ internal class ScriptBridgeSession(
     }
 
     @Suppress("ReturnCount") // Revocation and duplicates precede dispatch.
-    private fun invoke(request: ScriptBridgeProtocol.Request, abandoned: AtomicBoolean): String {
+    private fun invoke(request: ScriptBridgeProtocol.Frame, abandoned: AtomicBoolean): String {
         if (!live()) return ScriptBridgeProtocol.failure("BRIDGE_CLOSED")
+        when (request) {
+            is ScriptBridgeProtocol.Receipt -> {
+                reads.acknowledge(request.token)
+                return """{"status":"RECEIVED"}"""
+            }
+
+            is ScriptBridgeProtocol.Request -> {
+                Unit
+            }
+        }
         if (!seen.add(request.id)) return ScriptBridgeProtocol.failure("BRIDGE_REQUEST_ALREADY_SEEN")
         val id = "script-$channel-${request.id}"
         unresolved.add(id)
@@ -142,7 +140,7 @@ internal class ScriptBridgeSession(
             }
         return try {
             val outcome = dispatch(parent.copy(hostToolBridge = this), id, request.tool, request.args, cancel)
-            val reply = bridgeResult(id, outcome)
+            val reply = bridgeResult(id, outcome, reads.receipt(id))
             if (outcome is ToolDispatchOutcome.ExecutionFailed && outcome.requiresReview) {
                 review.set(true)
             } else {
@@ -166,39 +164,18 @@ internal class ScriptBridgeSession(
         }
     }
 
-    private fun accept() {
-        while (!closed.get()) {
-            val socket =
-                try {
-                    server.accept()
-                } catch (_: java.io.IOException) {
-                    break
-                }
-            val uid =
-                try {
-                    socket.peerCredentials.uid
-                } catch (_: java.io.IOException) {
-                    -1
-                }
-            if (uid != Process.myUid() || closed.get() || clients.size >= 4) {
-                socket.close()
-            } else {
-                clients.add(socket)
-                Thread({ serve(socket) }, "helix-script-socket").apply {
-                    isDaemon = true
-                    start()
-                }
-            }
+    internal fun serve(
+        socket: LocalSocket,
+        input: java.io.InputStream,
+        body: String,
+    ): Boolean {
+        synchronized(clients) {
+            if (closed.get() || clients.size >= 4) return false
+            clients.add(socket)
         }
-    }
-
-    private fun serve(socket: LocalSocket) {
         val abandoned = AtomicBoolean(false)
         var attempted = false
         try {
-            socket.soTimeout = 2_000
-            val input = socket.inputStream.buffered()
-            val body = readBridgeLine(input)
             val request = ScriptBridgeProtocol.decode(body, endpoint.proof)
             val credentials = socket.peerCredentials
             val peerDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
@@ -208,31 +185,7 @@ internal class ScriptBridgeSession(
             check(acceptsPeer(credentials.pid, credentials.uid)) { "BRIDGE_PEER_REFUSED" }
             attempted = true
             val future = workers.submit<String> { invoke(request, abandoned) }
-            val descriptor =
-                android.system.StructPollfd().apply {
-                    fd = socket.fileDescriptor
-                    events =
-                        (
-                            android.system.OsConstants.POLLIN or android.system.OsConstants.POLLHUP or
-                                android.system.OsConstants.POLLERR
-                        ).toShort()
-                }
-            while (!future.isDone && live()) {
-                // LocalSocket's read timeout is not a portable SocketTimeoutException.
-                // Poll the kernel descriptor: no readability means the peer is still waiting,
-                // not EOF. A close or unexpected second request abandons only this attempt.
-                if (input.available() > 0 || android.system.Os.poll(arrayOf(descriptor), 100) > 0) {
-                    abandoned.set(true)
-                    return
-                }
-            }
-            if (!live()) {
-                abandoned.set(true)
-                return
-            }
-            val reply = future.get()
-            socket.outputStream.write((reply + "\n").toByteArray(Charsets.UTF_8))
-            socket.outputStream.flush()
+            sendResult(socket, input, future, abandoned)
         } catch (_: Exception) {
             abandoned.set(true)
             if (!attempted) {
@@ -247,14 +200,54 @@ internal class ScriptBridgeSession(
             // No request body, endpoint proof or exception text is logged.
         } finally {
             clients.remove(socket)
-            socket.close()
+        }
+        return true
+    }
+
+    private fun sendResult(
+        socket: LocalSocket,
+        input: java.io.InputStream,
+        future: java.util.concurrent.Future<String>,
+        abandoned: AtomicBoolean,
+    ) {
+        val descriptor =
+            android.system.StructPollfd().apply {
+                fd = socket.fileDescriptor
+                events =
+                    (
+                        android.system.OsConstants.POLLIN or android.system.OsConstants.POLLHUP or
+                            android.system.OsConstants.POLLERR
+                    ).toShort()
+            }
+        while (!future.isDone && live()) {
+            // LocalSocket's read timeout is not a portable SocketTimeoutException.
+            // Poll the kernel descriptor: no readability means the peer is still waiting,
+            // not EOF. A close or unexpected second request abandons only this attempt.
+            if (input.available() > 0 || android.system.Os.poll(arrayOf(descriptor), 100) > 0) {
+                abandoned.set(true)
+                return
+            }
+        }
+        if (!live()) {
+            abandoned.set(true)
+            return
+        }
+        val reply = future.get()
+        socket.outputStream.write((reply + "\n").toByteArray(Charsets.UTF_8))
+        socket.outputStream.flush()
+    }
+
+    @Synchronized
+    override fun close() {
+        if (!retainingExecution || !live()) {
+            closeNow()
+        } else if (retirement == null) {
+            retirement =
+                retirementWorker.scheduleWithFixedDelay({ if (!live()) closeNow() }, 250, 250, TimeUnit.MILLISECONDS)
         }
     }
 
-    override fun close() {
-        if (!retainingExecution || !live()) closeNow()
-    }
-
+    @Synchronized
     private fun closeNow() {
         if (!closed.compareAndSet(false, true)) return
         val failures = mutableListOf<java.io.IOException>()
@@ -266,12 +259,12 @@ internal class ScriptBridgeSession(
                 failures.add(error)
             }
         }
-        closeResource { server.close() }
+        if (linuxEndpoint.isInitialized()) ScriptBridgeListener.unregister(linuxEndpoint.value)
         synchronized(clients) {
             clients.toList().forEach { socket -> closeResource { socket.close() } }
             clients.clear()
         }
-        watch.shutdown()
+        retirement?.cancel(false)
         // Active gateway calls keep their own physical ownership and settle after cancellation.
         workers.shutdown()
         failures.firstOrNull()?.let { first ->
@@ -279,15 +272,14 @@ internal class ScriptBridgeSession(
             throw first
         }
     }
-}
 
-private fun readBridgeLine(input: java.io.InputStream): String {
-    val bytes = java.io.ByteArrayOutputStream()
-    while (bytes.size() <= ScriptBridgeProtocol.MAX_BYTES) {
-        val value = input.read()
-        require(value >= 0) { "BRIDGE_REQUEST_INCOMPLETE" }
-        if (value == 10) return bytes.toString(Charsets.UTF_8.name())
-        bytes.write(value)
+    private companion object {
+        val retirementWorker =
+            Executors.newSingleThreadScheduledExecutor {
+                Thread(it, "helix-script-owner").apply {
+                    isDaemon =
+                        true
+                }
+            }
     }
-    error("BRIDGE_REQUEST_TOO_LARGE")
 }

@@ -103,7 +103,7 @@ class FixedJavascriptEvaluationDeviceTest {
         if (accountCoreEnabled()) File(directory, "${cells[0]}.session").writeText(session)
         val context =
             "This is an isolated JavaScript evaluation. Call code_javascript_run exactly once " +
-                "with this exact helixMain body, without rewriting it: " + code(cells[0]) +
+                "with access=isolated and this exact helixMain body, without rewriting it: " + code(cells[0]) +
                 " After the tool result, describe its actual outcome without retrying. " +
                 "For cancellation, the host will press Stop after execution begins."
         container.storage.messages.append("$session-context", session, null, "USER", "TEXT", context)
@@ -178,6 +178,7 @@ class FixedJavascriptEvaluationDeviceTest {
         val args = Json.parseToJsonElement(call.argsJson).jsonObject
         val exactCode =
             call.name == "code_javascript_run" &&
+                args["access"] == JsonPrimitive("isolated") &&
                 args["code"]?.jsonPrimitive?.content == code(caseId)
         if (exactCode) {
             container.chatService.approveApproval(approval.id)

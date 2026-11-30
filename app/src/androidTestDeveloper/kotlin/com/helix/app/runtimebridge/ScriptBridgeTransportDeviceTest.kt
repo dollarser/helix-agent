@@ -54,6 +54,30 @@ class ScriptBridgeTransportDeviceTest {
         assertFalse(lease.acceptsPeer(Process.myPid(), Process.myUid()))
     }
 
+    @Test fun sharedListenerKeepsOverlappingRunsAndTheirRetirementIndependent() {
+        fun lease(count: AtomicInteger) =
+            ScriptBridgeSession(parent(), { true }, { _, _, _, _, _ ->
+                count.incrementAndGet()
+                ToolDispatchOutcome.Cancelled
+            }, { _, _, _ -> false }, { false }).apply { bindPeer(Process.myPid(), Process.myUid()) }
+
+        val firstCalls = AtomicInteger()
+        val secondCalls = AtomicInteger()
+        lease(firstCalls).use { first ->
+            lease(secondCalls).use { second ->
+                assertEquals(first.endpoint.socketName, second.endpoint.socketName)
+                val firstRequest = """{"proof":"${first.endpoint.proof}","id":"one","tool":"time_now","args":{}}"""
+                val secondRequest = firstRequest.replace(first.endpoint.proof, second.endpoint.proof)
+                assertTrue(exchange(second, firstRequest).contains("CANCELLED"))
+                first.close()
+                assertTrue(exchange(second, firstRequest).contains("REFUSED"))
+                assertTrue(exchange(second, secondRequest).contains("CANCELLED"))
+                assertEquals(1, firstCalls.get())
+                assertEquals(1, secondCalls.get())
+            }
+        }
+    }
+
     @Test fun clientDisconnectCancelsOriginalAttemptWithoutReleasingItsPhysicalExecutionEarly() {
         val started = CountDownLatch(1)
         val cancelled = CountDownLatch(1)

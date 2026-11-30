@@ -150,7 +150,7 @@ Owner 根据单主循环与渐进披露调研要求减少可证实的重复开�
 
 Owner 授权补齐 Skill 脚本使用。`skills_scripts` 列举启用、可调用且完整 tree hash 未变化的快照脚本；`skills_read_resource` 可将 `scripts/` 作为有界数据读取。读取不执行，不把来源未知文件自动视为可信。Developer 的 `skills_run` 复用现有 Linux 执行器、会话授权、真实目录、取消、输出和产物；只支持明确识别的 `.py/.js/.mjs/.sh`，参数数组不做 shell 拼接。固定快照再次核验并由 Runtime 复制后核对同一 hash；资源位于 `/tmp/skill`，工作区不因此复制，源快照无写回。Standard 仍可发现/读脚本，不能宣称未装载的 Linux 运行器可执行。
 
-可选 `scripts/manifest.json` 是声明数据，格式为 `{"scripts":{"scripts/example.py":{"commands":["git"],"python":["json"],"node":["package-name"]}}}`。清单显示 `not_probed`；运行前以实际 PATH、Python 模块与 Node resolve 探测，缺失输出 `missing` 并失败，不自动安装；该字段不是完整依赖求解、权限声明或执行许可。用户 Skill 启停与显式激活契约保留，模型仍须通过正常工具授权。工具桥需独立用户开关及调用参数，不因启用 Skill 而打开。
+可选 `scripts/manifest.json` 是声明数据，格式为 `{"scripts":{"scripts/example.py":{"commands":["git"],"python":["json"],"node":["package-name"]}}}`。清单显示 `not_probed`；运行前以实际 PATH、Python 模块与 Node resolve 探测，缺失输出 `missing` 并失败，不自动安装；该字段不是完整依赖求解、权限声明或执行许可。用户 Skill 启停与显式激活契约保留，模型仍须通过正常工具授权。当时工具桥要求用户开关及逐次调用参数。
 
 ## Decision history — 2026-11-02：Agent 创建与公开来源安装
 
@@ -248,3 +248,29 @@ Owner 要求技能名称直接出现在输入框中，以有边框的整体标�
 普通帮助从对应语言索引进入章节；版本或渠道影响答案时读取 manifest，再按其中的 `path` 或 `translations` 直接取正文。引用实际章节和随包修订，缺失的构建事实保持未知。web-research 用已配置的 `web_search` 找来源、`web_fetch` 取正文；浏览器搜索与交互、原始 HTTP 响应按问题选择。搜索摘要不能代替已读页面。
 
 创作技能后，`skills_install` 的成功回执提供准确的 source、ownerId、name 和 snapshotHash。仅在结果不明或用户要求核实可发现性时列表；请求可用时仍按指定范围启用并读回。Agent Skills 的正文和按需资源分层支持此读取方式；安装身份、渠道和启用范围来自 Helix 自己的生产工具。[Agent Skills 规范](https://agentskills.io/specification) · [本次逐项对照](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)
+
+## Decision history — 2026-11-30：Skill 脚本沿用原任务授权
+
+`skills_run` 沿用 [Linux 脚本入口](../runtime/002-terminal-and-jobs.md)。用户开启“脚本调用工具”后，脚本可直接请求子调用，每次请求按原会话权限检查并按需审批。启用 Skill、读取脚本或批准运行均不授予子工具权限。
+
+## Decision history — 2026-11-30：在隔离 QuickJS 复用纯 JS
+
+[Claude Code](https://code.claude.com/docs/en/skills#add-supporting-files) 让 SKILL.md 指向按需读取的辅助文件或通过现有运行器执行的脚本；[Codex](https://developers.openai.com/codex/skills/) 同样把 `scripts/` 作为可选内容。这是打包布局、按需读取及复用现有工具的先例，不是 QuickJS 加载协议或权限先例。
+
+固定的 Zipline 1.27.0 [QuickJs](https://github.com/cashapp/zipline/blob/1.27.0/zipline/src/hostMain/kotlin/app/cash/zipline/QuickJs.kt) 提供 evaluate/compile/execute，没有公开的源文件解析回调；[ZiplineCompiler](https://github.com/cashapp/zipline/blob/1.27.0/zipline-cli/src/main/kotlin/app/cash/zipline/cli/ZiplineCompiler.kt) 与加载器使用预编译字节码、依赖和 manifest。Helix 将工具 `code` 当函数体交给裸 QuickJs，不是该模块部署管线，不接收外部字节码。相对 ESM 导入、Node require、运行时解析/npm 安装不是本路径。需要宿主 API 的 Node 库也不会因打包而兼容。
+
+两渠道均可用 `skills_read_resource(skill,path)` 从请求绑定的可读快照取得完整 UTF-8 内容；读取失败、编码不符或结果不完整即停止。检查内容后，单独调用 `code_javascript_run(code,input)`，用自包含函数体或预先打成单文件的纯 JS 库加静态调用语句，把数据放在 `input`，不使用动态 eval。示例为 `data-transform/scripts/count-values.js`。库随快照取 hash；执行绑定实际提交的代码，不证明模型原样转录，也不从 Skill 身份继承授权。执行失败报告真实结果，不静默改走 native、Linux 或同名快照。此路径不依赖脚本调用工具开关，不新增模型参数或内建模块解析器。
+
+验证范围：独立 Zipline JVM 1.27.0 探针用随包库核对重复 Unicode、特殊键和空数组，非法输入报错；函数体内静态 import、裸 require 和动态 eval 均失败。该探针不证明 Android 快照读取、调度或模型消费。`BuiltInSkillsTest` 覆盖库存、内容与失效身份；`SkillJavascriptReuseDeviceTest` 对 Android 生产读取与独立执行做集成检查。
+
+## Decision history — 2026-11-30：大文件转换的发现与核验
+
+`data-transform` 在描述中点明适用情境（分批清洗数据并交付单一文件），正文说明如何分页读取、拼接跨页记录、分段更新目标并读回核对。顺序生成目标文件时，首段用 `write` 创建。后续每段在同一次脚本执行中读取目标版本、核对大小，再以 `write(append=true)` 原样追加。需要替换已有内容时使用 `edit`。按用途和触发情境写描述、为易错步骤提供操作与校验方法，依据 [Anthropic Skill 编写指南](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)。
+
+沿用已有真实模型基线，在独立工作区以相同提示和输入分别复测自由选工具与指定隔离运行两种情境。验收时逐字节比较落盘的单一目标文件，并核对模型最终答复中的行数。确定性脚本单独验证工具能力。
+
+分块效率取决于编码后的读回体积与转换结果的膨胀程度。Skill 指导先取样，再在每条 256 KiB 消息预算内扩大读取窗口，将多条记录合并写入。这样可减少同一文件的调度、目标版本核对与写入次数。窗口大小由数据决定。[Anthropic 程序化工具调用实践](https://www.anthropic.com/engineering/advanced-tool-use)展示了在脚本内聚合数据以减少模型往返；具体分页预算和文件版本核对来自 Helix 的运行环境。
+
+API 36 Developer 的 `ScriptPagedDeliveryDeviceTest` 三组均逐字节交付 9,000 行、333,000 字节，包含末尾换行。相同追加算法每批处理 1,000 行时共调用工具 35 次，批处理耗时 9.230 秒；每批 3,000 行时共调用 11 次，耗时 3.319 秒。使用尾部标记和 `edit` 的 1,000 行对照为 35 次、13.258 秒。计数包含父脚本和子工具，计时覆盖处理循环。该固定长度样本的单轮计时仅用于比较相同设备上的三组操作。
+
+已登录 `gpt-6-luna` 的同提示自由组在 API 36 Developer 新会话中通过。落盘逐字节相同，9,000 行和末尾换行正确，最终答复报告了行数。本轮模型用了 7 步、6 次工具调用、41.431 秒，其中 `bash` 1 次、`read` 2 次、`tools_search` 2 次、`tools_read_result` 1 次。历史自由组为 37 步、346 次调用。本轮没有读取 `data-transform` 或执行 QuickJS，故这两个模型样本无法衡量 Skill 文案对分页策略的影响。

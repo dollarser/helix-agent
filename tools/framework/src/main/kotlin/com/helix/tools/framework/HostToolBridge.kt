@@ -38,5 +38,5 @@ interface HostToolBridge : AutoCloseable {
 }
 
 fun interface HostToolBridgeProvider {
-    fun open(call: ExecutableToolCall): HostToolBridge
+    fun open(call: ExecutableToolCall): HostToolBridge?
 }

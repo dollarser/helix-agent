@@ -25,7 +25,9 @@ internal class HostToolBridgeSettings(
         }
     }
 
-    fun allows(expectedRevision: Long): Boolean = enabled && revision == expectedRevision
+    fun enabledRevision(): Long? = synchronized(LOCK) { revision.takeIf { enabled } }
+
+    fun allows(expectedRevision: Long): Boolean = enabledRevision() == expectedRevision
 
     private companion object {
         val LOCK = Any()

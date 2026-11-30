@@ -32,7 +32,7 @@
     <string name="provider_account_connected">Account connected</string>
     <string name="provider_account_connection_test">Check account connection</string>
     <string name="context_server_window_unreported">The service has not reported this model’s context limit. You can set it manually; estimates are not official limits.</string>
-    <string name="chat_artifacts_count">Session outputs (%1$d)</string>
+    <string name="chat_artifacts_count">Outputs (%1$d)</string>
     <string name="chat_artifacts_title">Session outputs</string>
     <string name="chat_artifacts_back">Back to outputs</string>
 
@@ -594,7 +594,7 @@
     <string name="context_compacted">Context compacted. Original messages and attachments are preserved.</string>
     <string name="context_compacted_usage">Estimated input after compaction: %1$s tokens\nModel context limit: %2$s tokens</string>
     <string name="background_tasks_empty">No tasks yet</string>
-    <string name="background_tasks_hint">Only tasks from this session are shown. For tasks across sessions, open Settings → More tools → All tasks. Viewing results does not rerun them.</string>
+    <string name="background_tasks_hint">For other sessions, open Settings → More tools → All tasks.</string>
     <string name="background_tasks_active">Active</string>
     <string name="background_tasks_results">Uncollected</string>
     <string name="background_tasks_history">Collected</string>
@@ -1132,7 +1132,7 @@
     <string name="runtime_entry_failed">Unable to open the runtime page. Check that the runtime is enabled, then try again.</string>
     <string name="artifacts_share_unavailable">Could not open sharing. Try again later or use another export option.</string>
     <string name="quickjs_native_title">QuickJS native access</string>
-    <string name="quickjs_native_description">Run only trusted scripts. Enabling this allows access to app files, network and Android APIs, including private data, subject to system permissions. Disabling interrupts tasks but cannot undo completed actions.</string>
+    <string name="quickjs_native_description">By default, scripts can use Android APIs, private files and the network with app permissions. Turning this off isolates new scripts and stops running native scripts.</string>
     <string name="quickjs_native_enable">Enable</string>
     <string name="quickjs_native_cancel">Cancel</string>
     <string name="user_question_custom">Custom answer</string>

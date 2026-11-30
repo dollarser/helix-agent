@@ -1103,6 +1103,8 @@ internal class DefaultAppContainer(
 
     private val conversation =
         com.helix.app.composition.ConversationComposition(
+            defaultNativeJavascript = com.helix.runtime.quickjs
+                .JsNativeAccessSettings(context)::enabled,
             fileIdentity = fileIdentity,
             absoluteFilePaths =
                 com.helix.app.application.tools.AbsoluteFileToolPath(
