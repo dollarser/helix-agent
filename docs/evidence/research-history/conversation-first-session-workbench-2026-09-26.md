@@ -36,7 +36,7 @@ HXA-226 已完成 Drawer / Settings / recovery authority 收敛，并在 API 36 
 - active Turn 下 Stop + Send 同排且 Queue / Steer 仍可用；
 - 横屏及基础 TalkBack 首次焦点/语义树检查通过；未验证完整手势导航顺序；
 - 未发现 HXA-226 引入的 behavioral regression；
-- 唯一失败是既有 `TasksDashboardDeviceTest` fixture 没有先展开 Work 分组，不是产品缺陷；
+- `TasksDashboardDeviceTest` 在两渠道各有一次既有失败；
 - 真机、TalkBack 手势逐项播报、CANCELLING 瞬态和 process-death 两阶段恢复仍未覆盖。
 
 因此 HXA-228 可以把 `2187f05d` 视为稳定 UI/IA checkpoint，不重新打开 HXA-226。

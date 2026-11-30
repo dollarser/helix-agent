@@ -4,7 +4,7 @@
 
 修正三个测试工具缺陷：现有runner的finalize虽然按证据返回失败，run却固定return0；现已传播真实结果。app workload显式支持Consumer/Developer包名与instrumentation component，不将独立browser库误标为Developer。当前Room一项、前台服务六项、Activity资源一项共8项，而旧长稳入口仍断言7项；修正计数和诊断信息，完整保留所有用例及零ignore/assumption要求。预热失败不能计成成功的8项；独立browser loop不再被计成app嵌套JUnit套件。资源阈值FD+8、线程+16、PSS+96MiB不变，observe=false，无强制GC。
 
-第一次两渠道5668/5670，各实际拼音1/1通过；资源测试均在预热阶段因旧7项断言失败，FAIL_FUNCTIONAL及退出1正确传给owned runner，正常关闭。尚未测量资源，不算资源门禁失败。旧首轮JSON中的推导预热计数不是实际成功检查，不纳入验收总数；后续host回归确保失败预热记0。failed原始记录保留。
+第一次两渠道 5668/5670 的实际拼音各 1/1 通过。资源测试在预热阶段失败，runner 返回 FAIL_FUNCTIONAL、退出 1 并正常关闭。该轮没有资源测量，预热不计入成功检查。
 
 主机：新增7项身份/不可变共享配置/非法渠道与库归属/真实run退出码/失败预热计数回归通过，原26项分类与固定门禁检查保持通过。修正后的全仓test/detekt/spotless/双渠道lint/App和AndroidTest编译退出0，46秒、993任务（33执行）。source门禁172项host及文档/ADR/i18n/secret通过；对应resource-closeout-fix-host.log、resource-classification-host.log、resource-closeout-source-r2.log。没有生产源码变化。
 

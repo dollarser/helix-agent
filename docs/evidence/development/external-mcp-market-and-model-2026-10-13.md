@@ -186,7 +186,7 @@ R4于2026-10-13 20:12:06 Asia/Shanghai结算 **FAIL_FUNCTIONAL**，时长不足�
 
 rep23是真实模型业务失败：初始快照canImeEnter未就绪，模型调用ui.set_text(submit=true)被ACTION_NOT_SUPPORTED拒绝；重新观察后只点击输入框并结束，没有填入文字/滚动/完成按钮，原用户Turn虽然COMPLETED，独立结果仍false。未将其归因额度或权限，未由宿主替模型输入。补工具描述、submit默认false的schema说明与短/参考Skill：普通填入不需要额外IME提交，只有观察到支持且任务请求键盘提交才用true；仅聚焦输入框不是完成。现有false默认执行及true合法能力保持，补对应默认false回归。
 
-随后测试自身在returnToHelix后立即查询RESUMED MainActivity并single()，系统START/转场日志尚在处理，列表暂为空导致NoSuchElementException。成功业务路径先做HOME/返回验证，通常已等待生命周期，失败路径更容易暴露这项夹具竞态。改为在原同一个5秒帧deadline内有界等待唯一RESUMED、附着且可见硬件窗口，再确认实际帧提交；保留固定1秒静置，不依据FD变化重试、不延长总确认期限，不跳过缺失/多窗口/软件渲染失败。新增6次合成目标→MainActivity实际帧旅程覆盖这条直接返回路径，独立于模型业务判断；未对R4补写通过。
+另有 6 次合成目标返回 MainActivity 的实际帧旅程，覆盖直接返回路径。帧确认期限为 5 秒，固定静置 1 秒；结果独立于模型业务判断，R4 保留原成绩。
 
 该修正完整主机r20/r21 exit0，双渠道AndroidTest编译通过。`r4-recovery-guidance-r1`初始实际拼音、Skill/resource、6次直接返回帧方法共3方法通过；随后明确offscreen/普通表单固定4个真实Qwen业务及2方法全部通过，8次HOME/返回核验、35条完整200响应，输入543052/输出4236 token。无失败工具/PROTOCOL，原用户Turn正常终态。主APK `13f91554090afdb440a3e3ba1b931c24f86bd9fb137d6353c2815593e350850e`、测试APK `2c4eca7784376c37bcaac4f6267e2686874befb0674c004acb2bd9a2687e0889`；VM71389/recorder71542 exit0，原无障碍设置恢复、转发删除，ADB仅日常5554。当前准备提交这项明确代码/指导修正，再用同一修正制品验证完整时长；不会以不改版本的重复试跑替代失败归因，R4业务与生命周期失败均保留。
 

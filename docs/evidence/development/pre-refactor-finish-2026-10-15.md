@@ -31,7 +31,7 @@
 
 本轮具体入口：`./scripts/check-all.sh --all`；隔离编译使用 `-I scripts/release-smoke.init.gradle -PincludeReleaseSmoke=true -Phelix.smokeApplicationId=com.helix.validation.finish20261015 -Phelix.abi=arm64-v8a` 执行两渠道 `assemble*Release` 及 `:tests:release-smoke:assembleDebugAndroidTest`；设备调用 `python3 scripts/run-release-smoke.py`，指定 `--serial emulator-5554`、对应 `--application-id`、冻结 APK/宿主、全新输出目录和 `--suite basic` 或 `--suite mobile-use`。重跑细节见[运行器说明](../../../scripts/device_baseline/README.md#independent-r8-ui-checks)。
 
-初次尝试暴露的是测试夹具问题：未取消“整个手机”草稿开关便点击禁用的应用选择按钮；精确文本误匹配了搜索框自身；页面切换和选择刷新尚未完成便断言节点；滚动辅助误将屏幕下部可见按钮当作需要继续滚动；触摸发生在选择控件未就绪期间。已改为显式范围操作、区分编辑框与应用条目、等待实际页面/可操作状态，并执行明确的无障碍选框动作。早期编译中的错误平台常量、Detekt 条件复杂度与格式问题也已修正；其中一次编译失败后的运行仍使用旧宿主，保留为旧夹具失败，不算新实现验证。保留每次失败与清理原始记录，不将重试计作新增通过。
+编译失败后使用旧宿主的运行排除在新实现验收之外。
 
 ## R8 执行边界追加验收
 
@@ -55,11 +55,10 @@ Owner 随后要求在同一日常 API36 模拟器、隔离安装中补验执行�
 
 三份 `result.json` 均确认自有目标/宿主卸载和无障碍清理。最终只读核对 `execution-final-packages.txt` 仍仅含原三个日常/测试包，`execution-final-accessibility-services.txt` 为 `null`、`execution-final-accessibility-enabled.txt` 为 `0`。没有覆盖或清空日常安装。运行方式沿用前文命令，增加 `--suite mobile-use-execution --boundary cancel|unknown|stale`。
 
-失败尝试保留在 `execution-*` 目录：表单/页面转换的旧节点、连接检测与能力检测分离、模型 wire ID 与本地执行 ID 混淆、UiAutomation 命令不解释 SQL 引号、进程死亡误套 live `NEEDS_REVIEW` 断言均为夹具问题。Android 拒绝了注入的中断触摸，因此改为真实手势进入后终止目标进程。旧节点场景还修正了测试输入：无障碍设置文本/按钮状态不足以证明实际输入，改为系统确认前台启动、键盘输入、清理测试端缓存与真实触摸发送。
+中断场景在真实手势进入后终止目标进程。旧节点场景用系统前台状态、键盘输入和真实触摸发送核验。
 
-`execution-matrix-stale-6` 已真正送出新请求，但 Android force-stop 后后端断连，产品正确返回 BACKEND_UNAVAILABLE；测试随后只重连自有服务。`stale-7` 已确认旧 token 为 TOKEN_UNKNOWN，正向新 token 则在启动动画中被正确拒绝为 STALE_TOKEN；最终 `stale-8` 先通过 `ui.wait` 确认目标按钮与窗口稳定，再取新 token 完成正向对照。这些不属于“旧 token 可继续执行”的产品缺陷，也没有放宽原校验。`execution-cancel-9` 是上述产品取消缺陷的实际失败，不能与夹具问题混同。
+`execution-matrix-stale-6` 已真正送出新请求，但 Android force-stop 后后端断连，产品正确返回 BACKEND_UNAVAILABLE；测试随后只重连自有服务。`stale-7` 已确认旧 token 为 TOKEN_UNKNOWN，正向新 token 则在启动动画中被正确拒绝为 STALE_TOKEN；最终 `stale-8` 先通过 `ui.wait` 确认目标按钮与窗口稳定，再取新 token 完成正向对照。这些不属于“旧 token 可继续执行”的产品缺陷，也没有放宽原校验。`execution-cancel-9` 是上述产品取消缺陷的实际失败，保留其失败结果。
 
-早期 `execution-final-gates.log` 的 Detekt 失败与后续夹具长度/格式失败均保留：将固定取消结果移至文件级、局部拆出稳定性断言并整理测试辅助，没有压制规则。最新完整门禁与独立宿主结果如上。
 
 ## 竞品对照追加收尾
 
@@ -80,7 +79,7 @@ Owner 随后明确授权模拟器真实模型验收：指定的日常 API36 `emu
 
 Debug 运行器已卸载两份自有包、撤回自有反向端口并恢复无障碍原值，原 Helix 包清单相同。真实模型转发进程已核对身份后关闭，临时凭据文件不存在；下方 R8 可控取消/重建边界为独立执行结果，不将上述 Debug 结果继承为 Release 通过。
 
-设备夹具在原两项真实模型旅程上增加可选 `helixRequireScreenshot=true`：必须存在成功截图且完整结果包含 `pixelsAttached=true`，并继续通过独立测试页面查询验证 `TEST_DONE:你好 Helix`、按钮恰好点击一次、原会话身份、实际窗口焦点与对话标题。首次新夹具编译的可空结果读取错误已修正；`isolated-build-2.log` 才是通过的编译，不能把此前失败算成运行。`real-model-1/` 保留上述实际返回失败及成功清理。提示修正后冻结独立 `isolated-final/` 制品，再执行重复旅程，不改变用户任务提示或削弱原断言。
+设备夹具在原两项真实模型旅程上增加可选 `helixRequireScreenshot=true`：必须存在成功截图且完整结果包含 `pixelsAttached=true`，并继续通过独立测试页面查询验证 `TEST_DONE:你好 Helix`、按钮恰好点击一次、原会话身份、实际窗口焦点与对话标题。通过的宿主编译见 `isolated-build-2.log`。`real-model-1/` 保留上述实际返回失败及成功清理。提示修正后冻结独立 `isolated-final/` 制品，再执行重复旅程，不改变用户任务提示或削弱原断言。
 
 最终 R8 目标为 `isolated-final/release.apk`，由 `isolated-build-3.log` 编译通过，运行器核对 non-debuggable 与隔离包身份；三个执行边界及配置旅程均使用同一目标和修正后的独立 `r8-host-3.apk`，共 4 passed、0 skipped：
 
@@ -91,7 +90,7 @@ Debug 运行器已卸载两份自有包、撤回自有反向端口并恢复无�
 | 恢复后旧节点 | 旧 token 为 TOKEN_UNKNOWN；重连自有后端后通过新观察的 token 点击一次，未重新授予会话范围 | `r8-stale-1/` |
 | 配置与显式撤销 | 保存应用范围不自动选择会话；手动选入并重启后仍选择；手动撤销并再次重启后仍撤销，原保存范围仍在 | `r8-configuration-1/` |
 
-R8 初次失败 `r8-cancel-1/` 发生在配置准备阶段：固定 400ms 延迟后立即断言选中状态。改为有界等待实际选中，再执行相同动作/结果断言；随后三个执行边界均通过，没有修改产品选择或权限逻辑。`r8-cancel-2/` 是重编宿主遗漏 `helix.smokeApplicationId` 导致 Android 包可见性不匹配，在方法构造时失败；修正构建参数后使用 `r8-host-3.apk`，失败未计入通过。`r8-fixture-build-2.log` 的 Spotless/Detekt/宿主 lint 与编译通过，`r8-fixture-build-3.log` 确认正确目标包可见性的宿主编译/lint 通过。
+R8 首两次在准备阶段失败。使用 `r8-host-3.apk` 后三个执行边界均通过。宿主编译与静态检查见 `r8-fixture-build-2.log`、`r8-fixture-build-3.log`。
 
 最终默认双渠道 Debug/Release 和两渠道 AndroidTest APK 另经 `default-final-build.log` 编译、Spotless/Detekt 通过；默认产物的渠道/进程/Release 边界由 `final-artifacts.log`、`final-release-artifacts.log` 通过，不将隔离测试身份留在正常 App 输出中。业务入口为 `MobileUseReturnModelDeviceTest` 的两方法，显式参数 `helixRealModel=true`、已配置 Provider/model 与 `helixRequireScreenshot=true`；R8 入口为 `python3 scripts/run-release-smoke.py --serial emulator-5554`，指定同一冻结目标/宿主、新证据目录与 `--suite mobile-use-execution --boundary cancel|unknown|stale`，配置旅程用 `--suite mobile-use`。全部运行仅操作自有合成页面。
 

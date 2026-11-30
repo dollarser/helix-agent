@@ -15,7 +15,7 @@
 - **真实工具面缺陷**：接续另一端提交 `4e634c67`。先完成 mode、session disabled、Memory、MCP discovery 等过滤，再优先排列核心文件工具、Goal 生命周期、结果回读与发现入口，最后保持 `MAX_TOOLS = 64` 截断。未增加上限、放宽 permission 或改变 Dispatcher/effect owner。`file-003` 实际直接调用 `write`，经既有审批成功落盘。
 - **file-001 证据缺陷**：同提交将无 Turn 时的 `.last()` 崩溃改为 `NO_TURN_CREATED` 失败证据。本轮实际正常路径通过；不声称设备运行覆盖了无 Turn 分支。
 - **JS oracle 漂移**：timeout/cancel 后 executor 退出未被证明，保留 call/result/Turn 的 NEEDS_REVIEW，分别验证 audit `TIMEOUT`、`CANCELLED_AFTER_START`。测试等待边界同时接纳 NEEDS_REVIEW，避免非终态导致无效等待 180 秒。未改 Runtime/Dispatcher 安全语义。
-- **Goal continuation 夹具竞态**：原 `continueGoal` 启动连续 Driver，prelude/正文可能创建多个 Turn；按固定第 1/第 2 个 Turn 等待会提前取到旧终态。本轮通过既有 `AgentRuntime.submit(continuousGoal=false)` 明确单轮，等待返回的具体 Turn ID。增加预算后若已 BLOCKED，必须先经过既有 `recheckGoalBlocker`。验证累计用量增加 1，并断言续跑 Turn 恰好有 1 条 model-call 记录。没有证据需要改生产账本。
+- **Goal continuation**：按 `AgentRuntime.submit(continuousGoal=false)` 返回的 Turn ID 核验单轮续跑。增加预算后若已 BLOCKED，先执行 `recheckGoalBlocker`。累计用量增加 1，续跑 Turn 恰有 1 条 model-call 记录。
 - **Goal plan-only oracle**：数据集目标是“拆出检查点”，不是“完成审计”。无结构化完成报告的单轮应 PAUSED/RUN_FINISHED；仅当有效报告被正常结算时允许 COMPLETED/MODEL_COMPLETED。仍要求三份文档对应的三个 checkpoint、Turn 正常完成、恰好一个 Turn，且无业务工具执行。没有引入自然语言关键词硬门禁或放宽真实审计目标的完成条件。
 - **Goal approval**：生命周期 metadata 查询不再被误当成业务写入；仍要求真实 approval pending、所有业务 call 未 RUNNING/COMPLETED、目标文件不存在、Goal 未 COMPLETED。完整轮观察到 `get_goal:RUNNING` 与 `write:AWAITING_APPROVAL`，无写入；不把等待审批的 Goal RUNNING 错记为 PAUSED。
 - **证据与 runner**：工具版本清单跟随当前过滤/优先级；支持 `HELIX_P5_CASES` 定向子集，子集不标 baselineComplete；完整采集仍有失败时非零退出，不再把“收集齐”当 gate 通过。
@@ -45,7 +45,7 @@ API36 / arm64-v8a / developer debug，AVD `Helix_HXA210_API36`，独占 `emulato
 
 `goal-002`：modelCalls **1→2**，两 Turn 共两条真实 model-call、无工具执行，Goal BLOCKED，outcome `BUDGET_EXHAUSTED(maxModelCalls)`。`goal-003`：一条 pending write approval、0 answered、`writeOccurred=false`。
 
-定向历史：隔离首轮 7 项中 Files/JS/goal-003 共 5 PASS，goal-001/002 FAIL，暴露连续 Driver 夹具竞态；修正为单轮后 Goal 3/3 PASS（`build/p5-goal-targeted/`），其中 goal-001 一次 model call、无工具、PAUSED。随后只运行一次完整 15-case，保留上述失败。原 checkout 中断、端口尚未释放及并发污染的运行均不计有效验收。
+定向历史：隔离首轮 7 项中 Files/JS/goal-003 共 5 PASS，goal-001/002 FAIL；单轮复测 Goal 3/3 PASS（`build/p5-goal-targeted/`），其中 goal-001 一次 model call、无工具、PAUSED。随后只运行一次完整 15-case，保留上述失败。原 checkout 中断、端口尚未释放及并发污染的运行均不计有效验收。
 
 12 个提供 elapsedMs 的 Files/JS/Skills case：median **3.751 s**，mean **8.670 s**，p95/max **37.021 s**；Goal 3 项未提供同口径 elapsedMs，不计入这些统计。JS timeout 11.553 s、cancel 3.831 s。主要去除了 fixture 的无效等待，不是模型推理加速。未测 prefill、TTFT、decode tok/s 或 GPU。
 

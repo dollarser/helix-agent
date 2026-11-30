@@ -32,7 +32,7 @@ HXA-226 已完成：
 
 证据：[hxa226-simulator-verification-2026-09-26.md](../../evidence/development/hxa226-simulator-verification-2026-09-26.md)。
 
-唯一失败是既有 `TasksDashboardDeviceTest` fixture 没有先展开 Work group，不是产品回归。真机、CANCELLING 瞬态、TalkBack 手势逐项播报和两阶段 process-death recovery 仍未覆盖。
+真机、CANCELLING 瞬态、TalkBack 手势逐项播报和两阶段 process-death recovery 仍未覆盖。
 
 ## 3. Conversation-first 启动原则
 

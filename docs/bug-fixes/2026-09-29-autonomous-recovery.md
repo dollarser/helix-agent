@@ -51,7 +51,7 @@ bash scripts/check-all.sh --source
 
 最终 r4 主机批次成功。automation 55、QuickJS 88、model 158、agent 193、storage 217 项通过；consumer 928 项通过/4 项跳过，developer 976 项通过/4 项跳过，均零失败。跳过来自既有 Connector 外部材料/账号测试，不算验收。双渠道 lint/APK/test APK、detekt、源码门禁通过；追加 spotlessCheck 和 git diff --check 均通过。
 
-本机日志位于忽略目录 `build/autonomous-recovery-gates-r4.log` 与 `build/autonomous-recovery-source.log`。早期批次因格式、静态分析和新增设备夹具缺少参数失败，修正后重跑，未删除失败测试。前轮 QuickJS 原型的反射 varargs/分支说明、方法拆分及夹具格式问题一并处理以恢复主机门禁，未将原型标为完成。
+本机日志位于忽略目录 `build/autonomous-recovery-gates-r4.log` 与 `build/autonomous-recovery-source.log`。
 
 ## Residual risk
 

@@ -57,7 +57,7 @@ Owner进一步明确：内置模型目录与生成请求必须同时携带账号
 
 已移除无生产调用的旧 PublicClientWireClient 及其单标识协议测试，相关固定端点、禁止覆盖认证、重定向与无兜底边界由 AccountSessionTest、BuiltInAccountWireTest 和内置模型HTTP测试覆盖。内置服务连接固定为无自配Key alias，测试中的凭据查找器一旦被调用即失败。
 
-本次增补主机验证：`./gradlew :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt spotlessCheck :app:assembleConsumerDebug :app:assembleDeveloperDebug --offline --max-workers=1` 成功。Provider API 117项零失败；Consumer 1370、Developer 1505项零失败，各5项既有skip。新增2项账号双头测试，并将模型生成/目录本地HTTP测试接到生产 BuiltInAccountWire；覆盖双头、401刷新后保留标识、二次401不降级、未登录零网络及调用方覆盖认证拒绝。既有重定向、取消、工具与图像流测试仍通过。首次误用JVM模块不存在的testDebugUnitTest任务仅在任务选择阶段失败，改为test后完整重跑。ADR检查40项、文档检查957份/297任务通过，diff检查通过。日志位于本地忽略路径 `build/account-client-id-final.log`。本轮未重新登录、未执行设备测试、未提交或推送；新双头真实服务端验收尚未执行。
+本次增补主机验证：`./gradlew :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt spotlessCheck :app:assembleConsumerDebug :app:assembleDeveloperDebug --offline --max-workers=1` 成功。Provider API 117项零失败；Consumer 1370、Developer 1505项零失败，各5项既有skip。新增2项账号双头测试，并将模型生成/目录本地HTTP测试接到生产 BuiltInAccountWire；覆盖双头、401刷新后保留标识、二次401不降级、未登录零网络及调用方覆盖认证拒绝。既有重定向、取消、工具与图像流测试仍通过。ADR检查40项、文档检查957份/297任务通过，diff检查通过。日志位于本地忽略路径 `build/account-client-id-final.log`。本轮未重新登录、未执行设备测试、未提交或推送；新双头真实服务端验收尚未执行。
 
 ## 仅账号访问内置模型
 

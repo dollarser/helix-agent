@@ -17,7 +17,7 @@ Affected modules: app
 
 ## Root cause
 
-重新生成在进入 IO 协程之前读取 Room；会话导航主动清理返回栈；终端目录解析依赖当前聊天。异步持久刷新没有识别临时草稿，启动恢复在 IO 查询结束后没有与新的 UI 选择重新仲裁。旧测试也包含过时布局断言及窗口焦点/投影采样假设，生产修复与夹具修正分别记录。
+重新生成在进入 IO 协程之前读取 Room；会话导航主动清理返回栈；终端目录解析依赖当前聊天。异步持久刷新没有识别临时草稿，启动恢复在 IO 查询结束后没有与新的 UI 选择重新仲裁。
 
 ## Fix and invariants
 
@@ -54,7 +54,7 @@ Affected modules: app
 | --- | --- | --- |
 | `interaction-api36-consumer-r4/` | 37/37 通过 | 包含历史列表搜索；不是进程重启阶段 |
 | `interaction-api36-developer-closure/` | 45/45 通过 | 包含草稿竞争修复后的生命周期和真实终端 |
-| `interaction-api36-consumer-closure/` | 41/42 通过 | 新压力夹具过早把上一帧草稿 ID 当成最终选择；保留失败，不改写运行结果 |
+| `interaction-api36-consumer-closure/` | 41/42 通过 | 此轮未全数通过；最终 APK 的定向结果单列 |
 | `interaction-api36-developer-delivery/` | 12/12 通过 | 最终 APK：生命周期 5、导航 5、重新生成 1、设置确认 1 |
 | `interaction-api36-consumer-delivery/` | 12/12 通过 | 同上；确认修正后的草稿夹具及配置卡可读连接名称 |
 

@@ -576,20 +576,9 @@ Mobile Use ADB Bridge
 
 ---
 
-## 15. verifier 修复
+## 15. APK 验收口径
 
-Accessibility XML 在源码中是 symbolic flags，但编译 APK 中会变成数值：
-
-~~~text
-0x52
-~~~
-
-因此 scripts/verify-integrated-runtime-apks.py 已实验性修改为同时支持：
-
-- symbolic flags
-- numeric flags
-
-后续应保留这个修复，否则 release contract 会把正确的 compiled XML 误判成 flag 缺失。
+Accessibility XML 的 flags 在源码中可用符号名，在编译产物中可呈现为数值。验收发布包时应核对 APK 中实际的标志位，而非匹配源码拼写。
 
 ---
 

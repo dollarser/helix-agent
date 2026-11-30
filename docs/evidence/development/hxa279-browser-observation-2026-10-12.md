@@ -20,7 +20,7 @@
 
 ## 设备实际结果
 
-API36 arm64、自有Helix_HXA271_API36只读实例、4096 MiB/2核，保持host keyboard和IME。最初Browser引擎26/26 passed，43.499s；补owner替换后27/27 passed，94.922s，`build/hxa279-browser-device-final/`，PID93602关闭exit0。新增未知动作夹具首次28项中1项失败：`destroy()`按契约释放页面但保留可用Activity与逻辑标签，夹具误断言标签清空；改为实际hostView释放、原回调单次及未知结果断言，不修改生产释放语义。`build/hxa279-browser-device-current-2/`最终28/28 passed，Browser测试APK`ea337c965a5d44aaafa5454331cc0a0839f5d5bf93b41cf13f2d88e67c3d8ea5`，PID3608关闭0。矩阵首次启动因旧端口残留占用而四次未执行instrumentation，日志保留为startup-failure，改用独立端口后再执行，不记设备失败或通过。当前Mobile Use SDK/无障碍/浮窗8/8 passed，`build/hxa279-mobile-sdk-current/`，APK`00ff8369ca13c4a75717ddb7ebb5bb9edaeb843765c1251807b8143c271ef256`，PID3273关闭0。最终应用双渠道结果见下文。
+API36 arm64、自有Helix_HXA271_API36只读实例、4096 MiB/2核，保持host keyboard和IME。最初Browser引擎26/26 passed，43.499s；补owner替换后27/27 passed，94.922s，`build/hxa279-browser-device-final/`，PID93602关闭exit0。新增未知动作后首次 28 项中 1 项失败。最终验证实际 hostView 释放、单次回调及未知结果。`build/hxa279-browser-device-current-2/`最终28/28 passed，Browser测试APK`ea337c965a5d44aaafa5454331cc0a0839f5d5bf93b41cf13f2d88e67c3d8ea5`，PID3608关闭0。矩阵首次启动因旧端口残留占用而四次未执行instrumentation，日志保留为startup-failure，改用独立端口后再执行，不记设备失败或通过。当前Mobile Use SDK/无障碍/浮窗8/8 passed，`build/hxa279-mobile-sdk-current/`，APK`00ff8369ca13c4a75717ddb7ebb5bb9edaeb843765c1251807b8143c271ef256`，PID3273关闭0。最终应用双渠道结果见下文。
 
 ## 冻结六类Qwen旅程
 

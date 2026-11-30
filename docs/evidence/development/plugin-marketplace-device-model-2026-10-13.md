@@ -18,8 +18,7 @@ Developer/API36第二轮业务7项通过（包括真实Qwen4次工具调用、�
 ## 失败尝试与夹具修正
 
 - emulator-baseline的6项中2项UI失败：新文件选择器要求ActivityResultRegistryOwner，但本地化夹具用Application配置context覆盖后未传递Activity宿主。保留原失败，补传真实owner；同时更新旧市场标题断言。
-- 新界面用例首轮安装后等不到会话按钮：按钮位于展开详情，夹具补上真实展开操作，不移除确认/安装身份断言。
-- 首轮模型夹具遗漏Skill显式启用，Qwen真实尝试读取后停在启用审批。超时清理立即删除会话又早于后台取消结算，导致TURN_NOT_FOUND和测试进程崩溃。改为显式启用合成内容、等待AgentRuntime观察完成并核对持久终态后再删除；不是吞异常或放宽取消/权限语义。真机遗留的唯一合成Provider经原生产删除接口清理，原用户记录均保留。
+- 首轮 Qwen 实际尝试读取 Skill，停在启用审批。后续运行显式启用合成内容；真机遗留的合成 Provider 经生产删除接口清理，原用户记录保留。
 - Standard首候选错误请求Advanced，被既有渠道边界拒绝；下一候选误选Developer专属chat-reply，真实返回PLUGIN_NOT_INSTALLED。改用独立导入的Claude格式文件Skill，不隐藏渠道失败或新增隐蔽开关。
 - Developer第二轮业务7项通过，但2项UI在异步目录读取完成前断言条目不存在。增加对实际条目就绪的10秒有界等待，之后仅复测失败UI，未重复已通过的模型任务。
 - 新模型夹具复杂度门禁失败后拆出验证/清理函数，未修改阈值、删除断言或跳过测试。原失败和修正制品保留在ignored build/hxa281-acceptance。

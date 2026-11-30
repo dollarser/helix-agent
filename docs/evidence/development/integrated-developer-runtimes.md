@@ -51,7 +51,7 @@ CI 已接入 arm64 Linux 资产准备、同一 workflow 的 artifact 传输、ma
 | Runtime lint | cli-app、cli-client、proot-app、proot-client 的 Debug lint 均无问题 |
 | 全量门禁 | `check-all.sh` 已执行且失败：原有 27 项 detekt，主 App lint 12 错（API/Composable/i18n/JGit 等）；没有放宽门禁。新代码 detekt 问题已消除 |
 
-首轮设备失败原因和修复保留在 `device-api36-first`：缺失 RootFS；订阅测试未按 v16 scope 引用读取产物；Codex 测试沿用了早期文本 probe 假设。已补正确制品和 scope 读取，Codex 无账号 fixture 必须验证认证目录 probe 失败，不能宣称具备真实 tool/vision 能力；真实模型流通过 fixture 另验。
+首轮 `device-api36-first` 缺少 RootFS。补齐制品后，订阅产物按 v16 scope 读取。Codex 无账号 fixture 必须验证认证目录 probe 失败，不能宣称具备真实 tool/vision 能力；真实模型流通过 fixture 另验。
 
 复现主要命令（先设置本机 JDK 17 与 `ANDROID_HOME`，不把本机路径写入仓库）：
 

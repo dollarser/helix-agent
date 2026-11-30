@@ -16,7 +16,7 @@
 
 新 `MobileUseReturnModelDeviceTest` 两项分别提交无显式返回指令的任务、完成后明确停留指令；都要求填写合成输入、滚动后只点击一次完成并核查独立 fixture 结果。返回同时验原 Activity 焦点、实际 chat-title 和原 session；测试期间不代模型导航或收尾。
 
-失败轨迹保留：`build/mobile-return-live-r1.txt`、`r2` 两项各失败，只有只读调用，实际任务未完成；默认 UiAutomation 可抑制无障碍，即使不抑制也与 Shizuku 的 UiAutomation 连接争抢资源。日志为 UNSUPPORTED_UI/PRIVILEGED_DEVICE_FAILED/NO_ACTIVE_SESSION，不能证明返回指引失败或通过。移除测试 UiAutomation，复用 Compose 界面断言；`r3`、`r4` 又在模型提交前被重复 Activity 生命周期/同名标题节点夹具错误阻挡。修正为单一规则 Activity、限定 chat-title，没有放宽业务完成与原会话返回断言。测试编译首次因不存在 UiAutomator 依赖失败，改用项目现有能力，未增加依赖。
+失败轨迹保留：`build/mobile-return-live-r1.txt`、`r2` 两项各失败，只有只读调用，实际任务未完成；默认 UiAutomation 可抑制无障碍，即使不抑制也与 Shizuku 的 UiAutomation 连接争抢资源。日志为 UNSUPPORTED_UI/PRIVILEGED_DEVICE_FAILED/NO_ACTIVE_SESSION，不能证明返回指引失败或通过。`r3`、`r4` 在模型提交前结束，不能用于判断模型效果。
 
 最终 `build/mobile-return-live-r5.txt`：2/2 通过，45.871 秒。明确停留任务为 10 次模型/9 次工具调用，目标结果 TEST_DONE:你好 Helix 且点击一次、原 Activity 无焦点；默认返回任务为 13 次模型/12 次工具调用，验证目标结果后实际 ui.launch→ui.find→ui.snapshot，原 Activity 有焦点、chat-title 含本轮唯一标题、session 身份一致。返回任务中一次 ui.scroll 为 TOKEN_UNKNOWN（旧观察 token 已失效），模型重新 snapshot 后使用新 token，未重复完成操作；保留该失败而不宣称全调用无错误。每项只有一次有效完整模型验收，不作为普遍成功率或性能收益。
 

@@ -15,7 +15,7 @@ API29 consumer 的产物中心回归中，删除文件后再次点击产物，�
 
 ## Root cause
 
-`ArtifactFileSecondaryActions` 使用不可换行的 Row 容纳多个 TextButton，超过对话框宽度后末尾按钮越界。原测试未断言关闭按钮可见，也未确认弹窗确实消失，最终表现为重新读取超时。列表节点已组合但未完全显示，是独立的测试定位问题。
+`ArtifactFileSecondaryActions` 使用不可换行的 Row 容纳多个 TextButton，超过对话框宽度后末尾按钮越界。
 
 ## Fix and invariants
 

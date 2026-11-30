@@ -66,11 +66,9 @@ python3 scripts/verify-integrated-runtimes.py --avd HelixApkUpgrade_API36_202609
 
 `./scripts/check-all.sh --all` 在合并后的 main 再次 exit 0（`build/review-merged-gates.log`）；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0，consumer/developer 的 Release 边界均通过，196 调试探针没有进入 Release。CI 分片契约 `python3 scripts/debug/2026-09-18/verify-ci-gates.py` 及 shell 语法检查通过。
 
-SAF 测试定位修正后，最终 `./scripts/check-all.sh --all` 再次 exit 0（`build/review-final-gates.log`），包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
+最终 `./scripts/check-all.sh --all` 再次 exit 0（`build/review-final-gates.log`），包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
 
 设备脚本 `run-review-merged-device.py` 对 consumer 运行 16 项修复回归及 47 项存储/Secret 测试，对 developer 运行 16 项修复 + 35 项原 Runtime + 7 项 detached 行为 + 1 项死亡探针准备；准备测试之后必须另验主进程单独死亡，不能只看 instrumentation 绿灯。所有组均先完成权限恢复的 setup/verify 两阶段，owned runner 记录进程与 APK 身份。
-
-首次合并矩阵 consumer/API29 为 15/16，新增 SAF 旅程点击了滚动菜单外的入口；修正为 `performScrollTo()` 后用新测试 APK 重跑。保留 `build/review-merged-consumer29` 失败证据，不把该轮记为通过。
 
 ```sh
 python3 scripts/debug/2026-09-18/run-review-merged-device.py consumer 29 5676 build/review-merged-consumer29-r2

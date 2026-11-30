@@ -16,9 +16,9 @@
 
 最终生产源码 `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Xmx6g' ./scripts/check-all.sh --debug` 完整退出 0：源检查、文档／ADR／本地化／秘密、格式／Detekt／两渠道 Lint、全 JVM 与双渠道 Debug、依赖锁和变体／CLI 边界通过。App Standard 1475、Advanced 1637 项零失败，各保留 5 项既有跳过；新增一项穷举安装状态的 UI 映射 JVM 回归。没有重建引擎或改变 Core／工具框架／底层 Runtime 代码。
 
-独立 API36 ARM64 Standard 与 Advanced 最终各 4/4，通过被动 UI 不打开维护、实际适配三次查询不启动 :proot 进程、入口失败显示／仅显式点击重试清除错误，以及 Standard 模式无 Linux 管理入口。实际维护 Activity 的启动／安装／修复未执行，原 E2E 用例只更新当前 API 调用并编译，不据此宣称真实维修通过。既有 RuntimeSetup 测试误用包名尾缀判断渠道，本轮改用实际 AVAILABLE 能力事实，覆盖独立验证包而不削弱断言。
+独立 API36 ARM64 Standard 与 Advanced 最终各 4/4，通过被动 UI 不打开维护、实际适配三次查询不启动 :proot 进程、入口失败显示／仅显式点击重试清除错误，以及 Standard 模式无 Linux 管理入口。实际维护 Activity 的启动／安装／修复未执行，原 E2E 用例只更新当前 API 调用并编译，不据此宣称真实维修通过。
 
-已查看浅色与暗色／1.3 字体组件截图，文案、错误、按钮可见；这是实际 Compose 组件的合成夹具，不是 Standard 新增 Linux 页面或全应用视觉矩阵。首轮夹具漏安全区导致标题靠近系统栏，已修正并重跑；之后 Lint 指出测试预期文案需配置感知，改 stringResource 后再次通过。原编译、源链接及 Lint 失败均保留，不跳过门禁。原始证据位于忽略的 `build/architecture-closeout-2026-10-26/`：`accepted-debug-gate.log`、最终 `consumer-accepted/`／`developer-accepted/`（实际 APK 哈希、JUnit、组件截图及进程退出）、`test-counts.json`。两实例均关闭，未发送真实模型请求。早期共享资源映射编译失败已保留，原因是四项状态文案此前仅在 Developer，已按共享 UI 所有权移入 main；不借此扩大 Standard 的运行能力。纯 JVM／实际 Compose／真实 Runtime 启动／模型效果分开报告。日常包未更新，本轮设备仅独立模拟器；不清日常数据、使用真机或发送真实模型请求。
+已查看浅色与暗色／1.3 字体组件截图，文案、错误、按钮可见；这是实际 Compose 组件的合成夹具，不是 Standard 新增 Linux 页面或全应用视觉矩阵。原始证据位于忽略的 `build/architecture-closeout-2026-10-26/`：`accepted-debug-gate.log`、最终 `consumer-accepted/`／`developer-accepted/`（实际 APK 哈希、JUnit、组件截图及进程退出）、`test-counts.json`。两实例均关闭，未发送真实模型请求。早期共享资源映射编译失败已保留，原因是四项状态文案此前仅在 Developer，已按共享 UI 所有权移入 main；不借此扩大 Standard 的运行能力。纯 JVM／实际 Compose／真实 Runtime 启动／模型效果分开报告。日常包未更新，本轮设备仅独立模拟器；不清日常数据、使用真机或发送真实模型请求。
 
 
 ## 最终候选与交付范围

@@ -25,7 +25,7 @@
 | Developer 原生插件修复保持会话选择、权限与全局范围 | 1/1 | 1/1（同轮通用插件6项亦通过） | api29-repair-current、api36-current-final/instrumentation.txt |
 | Consumer 实际拼音按键、候选与中文草稿零发送 | 1/1 Google Pinyin | 1/1 Gboard | api29-pinyin-final、api36-pinyin-final/pinyin.txt及pinyin-preedit.png |
 
-原生 Mobile Use 只在 Developer 存在，首次 Consumer 夹具误用已移至正确渠道。另两次夹具分别缺少显式自动化配置、误将新会话已有 APPROVAL_REQUIRED 配置期望为 null；改为只授权自己的测试包、保存/恢复原配置并比较修复前后的权限快照后通过，不启用无障碍/Root、不新增授权。
+原生 Mobile Use 按 Developer 渠道验收，仅授权测试包，比较操作前后权限快照并恢复原配置；未启用无障碍或 Root。
 
 首次 Consumer 参数误用了不存在的 com.helix.agent.consumer.test；实际制品 applicationId=com.helix.agent.test，修正后重新运行，首次启动失败不能记作产品失败或设备通过。API36 大字体稳定失败发生于可编辑模型菜单与高级选项切换后 `provider-form-key` 可见性。几何在viewport内、截图却显示Dialog顶部越过状态栏且键盘仍在：只结束焦点未修复；手工根据IME高度改变body造成API36布局持续等待（300s超时），该方案撤回。最终使用Dialog自身decorFitsSystemWindows=false、safeDrawingPadding/imePadding及高级选项结束编辑，原断言在双API默认5项及窄屏9项通过；后续增加保存按钮屏内可见性断言，不削弱原检查。参考[Android官方Insets](https://developer.android.com/develop/ui/compose/system/insets-ui)，未引入依赖或新框架。失败截图与超时分别在api36-form-capture/form-failure.png、api36-insets-pinyin/follow-up.txt；最终布局方案不采用手工高度常量。
 

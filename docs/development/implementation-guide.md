@@ -25,7 +25,7 @@
 
 ## 验证与提交
 
-纯文档改动检查文档、链接和语义一致性。代码交付执行当前请求和 HXA 要求的[验证命令](verification-matrix.md)。设备与服务使用遵循 [AGENTS 授权](../../AGENTS.md#verification-and-device-authorization)。候选诊断与结果汇总见[调试手册](debugging-playbook.md)。
+纯文档改动检查文档、链接和语义一致性。代码交付执行当前请求和 HXA 要求的[验证命令](verification-matrix.md)。设备与服务使用遵循 [AGENTS 授权](../../AGENTS.md#verification-and-device-authorization)。编写夹具、设备测试和业务判据见[测试编写指南](writing-tests.md)；候选诊断与结果汇总见[调试手册](debugging-playbook.md)。
 
 本地 `build/` 保存任务所需的候选、交付物和验证原件。清理已修复问题的失败日志、设备转储和专用测试 APK 时，按[原始输出保留边界](../evidence/README.md#本地原始输出的保留边界)核对同场景复验与修复记录。对补丁、未提交脚本和工作树恢复包，先核对归属及其独有内容；其他任务仍需恢复的内容须有经过校验的副本才能清理。归属或恢复需求不明时保留原件。发布归档、当前基准和交付物按各自用途保留。长期文档只记稳定结论。
 

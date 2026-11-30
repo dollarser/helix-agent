@@ -22,12 +22,8 @@
 - PRoot 输入准备到期原先抛普通 IOException，落入 FAILED；用明确的停止异常进入既有取消/超时结算，保留未启动、零退出码/输出的断言。
 - Android SELinux 实测拒绝 app_data_file 硬链接，导致已验证产物无法发布。改用 CREATE_NEW 独占创建最终文件名、写入校验后的临时内容并 fsync，再校验和登记；绝不覆盖已有文件。中断遗留的部分文件不登记、重试摘要不符即拒绝，不能宣称文件系统回滚或原子完整发布。
 - 终端尚保留原工作区时，旧清理准入误以为普通执行准入仍是全局互斥。清理现在与终端启动共享短期控制锁，查询原持久终端记录并拒绝删除其目录；记录不可用时保留目录。不对普通工具、无关工作区施加全局执行锁。
-- 后台 Job 模型 fixture 连续搜索会替换发现窗口；改为模型脚本在每次所需工具前显式 tools.search，并为新增调用保留准确计数及足够预算，不改生产工具可见性或授权。
-- 旧测试 fixture 与当前协调器不符：恢复/Goal 终止状态写死 step 0，而当前 turn 已开始 step 1。使用该原 turn 的实际 step，保留状态机校验。
-- 两个 Kotlin 表达式测试隐式返回非 Unit，导致 JUnit 拒绝整个类。显式 Unit 后保留原断言。
-- 设置导航与订阅连接按钮布局测试仍断言旧界面；按当前权限子页及账户→连接→模型顺序检查。Composer 空输入读取 EditableText，避免把提示文案当输入。重试收尾等待实际 UI 投影清除，保留最终不存在断言。
-- API 29 测试调用 API 33 才有的 Parcelable API，改用已有 AndroidX 兼容接口。
-- Runtime 测试仍依赖旧 companion/exported/signature 结构：CLI 绑定用本地测试服务提供真实 metadata，保留缺服务拒绝回归；PRoot 检查现有私有宿主进程边界。独立工具执行测试对齐已接受的无全局执行锁契约，仍验证原 ownership 身份、CAS 释放及逐调用 audit。
+- 设备验收覆盖后台 Job 的工具发现和调用计数、恢复时原 Turn 的 step、设置及订阅导航、Composer 输入和重试投影。CLI 使用本地服务验证 metadata 与缺服务拒绝，PRoot 检查私有宿主边界；独立执行仍核对 ownership、CAS 释放及逐调用 audit。
+
 - CLI 真实账号测试的 ActivityScenario Rule 在 opt-in 检查前启动跨进程页面。移除未使用的 Rule，使未授权账号测试按原 opt-in 跳过。四个匿名公开订阅端点测试新增显式 `publicSubscriptionEndpoints=true`；缺失/false 跳过，非法值失败。首轮曾执行这四个匿名端点探针，未使用真实账号凭证或模型配额；后续默认不再访问这些端点，不能把首轮称为完全无外网测试。
 
 ## 首轮及中间复验（历史快照）
