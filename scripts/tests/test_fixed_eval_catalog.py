@@ -31,6 +31,16 @@ class FixedEvalCatalogTest(unittest.TestCase):
             {'OPENAI_RESPONSES', 'OPENAI_CHAT_COMPLETIONS', 'ANTHROPIC_MESSAGES'},
         )
 
+    def test_account_goal_inputs_preserve_case_ids_and_replace_historical_tasks(self):
+        original = [row for row in rows(ROOT / 'fixed-evals.tsv') if row[1] == 'goal']
+        live = rows(ROOT / 'live-goals.tsv')
+        self.assertEqual([row[:4] for row in original], [row[:4] for row in live])
+        for previous, current in zip(original, live, strict=True):
+            self.assertEqual(6, len(current))
+            self.assertTrue(all(field.strip() for field in current))
+            self.assertNotEqual(previous[4], current[4])
+            self.assertNotEqual(previous[5], current[5])
+
     def test_metadata_template_requires_every_reproduction_fact(self):
         text = (ROOT / 'run-metadata.template.json').read_text(encoding='utf-8')
         for field in (

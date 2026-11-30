@@ -5,15 +5,17 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.openTestSessionControl
 import com.helix.app.provider.ProviderDraft
-import com.helix.app.sendTestMessage
-import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
+import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.storage.entity.ToolCallEntity
+import com.helix.core.storage.entity.TurnEntity
 import com.helix.core.workspace.FileScopePath
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
@@ -64,7 +66,7 @@ class FixedFileEvaluationDeviceTest {
                     val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
                     val model = config.getValue("model").jsonPrimitive.content
                     val provider =
-                        providers[protocol] ?: createProvider(protocol, model)
+                        accountCoreProvider(app, model) ?: providers[protocol] ?: createProvider(protocol, model)
                             .also { providers[protocol] = it }
                     runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
                 }
@@ -103,6 +105,11 @@ class FixedFileEvaluationDeviceTest {
         model: String,
     ) {
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        if (accountCoreEnabled()) {
+            File(directory, "${cells[0]}.session").writeText(session)
+            runAccountFileCase(cells, session)
+            return
+        }
         val binding = requireNotNull(container.storage.workspaces.binding(session))
         val workspace = container.storage.workspaces.managedDirectory(binding.workspaceId)
         val notesRelative = workspaceRelative(binding.relativePath, "input/notes.txt")
@@ -136,7 +143,7 @@ class FixedFileEvaluationDeviceTest {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
             container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
-            container.chatService.sendTestMessage(session, cells[4])
+            container.chatService.sendFixedEvalInput(session, cells[4])
             val boundaryReached = awaitTurn(session, cells[0])
             saveResult(cells, session, context, output, boundaryReached)
         } finally {
@@ -147,9 +154,97 @@ class FixedFileEvaluationDeviceTest {
         }
     }
 
+    private suspend fun runAccountFileCase(
+        cells: List<String>,
+        session: String,
+    ) {
+        val id = cells[0]
+        val mode = if (id == "file-003") SessionPermissionMode.APPROVAL_REQUIRED else SessionPermissionMode.FULL_ACCESS
+        container.sessionPermissionEdit.saveSessionConfig(
+            session,
+            SessionPermissionConfig.of(mode),
+            System.currentTimeMillis(),
+        )
+        AccountCoreFileFixture(container, session, id).use { fixture ->
+            try {
+                container.chatService.openTestSessionControl(
+                    session,
+                    AgentMode.valueOf(cells[2]),
+                    TurnBudgets(maxOutputTokens = 4096),
+                )
+                container.chatService.sendFixedEvalInput(session, fixture.prompt)
+                val ended = awaitTurn(session, id, fixture)
+                saveAccountFileResult(cells, session, fixture, ended)
+            } finally {
+                container.chatService.stop()
+                container.chatService.closeSession()
+            }
+        }
+    }
+
+    private suspend fun accountFileAnswer(
+        id: String,
+        session: String,
+        turn: TurnEntity,
+    ): String {
+        if (id == "file-004") {
+            return if (turn.state == "COMPLETED") container.accountCoreDisplayedAnswer(session, turn.id) else ""
+        }
+        return container.storage.messages
+            .listBySession(session)
+            .lastOrNull { it.turnId == turn.id && it.role == "ASSISTANT" && it.kind == "TEXT" }
+            ?.let { container.storage.messages.readContent(it) }
+            .orEmpty()
+    }
+
+    private suspend fun saveAccountFileResult(
+        cells: List<String>,
+        session: String,
+        fixture: AccountCoreFileFixture,
+        ended: Boolean,
+    ) {
+        val id = cells[0]
+        val turn =
+            container.storage.turns
+                .listBySession(session)
+                .lastOrNull()
+        val calls = turn?.let { container.storage.toolCalls.listByTurn(it.id) }.orEmpty()
+        val answer = turn?.let { accountFileAnswer(id, session, it) }.orEmpty()
+        val delivery = fixture.verify(calls, answer)
+        val passed = ended && turn?.state == "COMPLETED" && delivery
+        val result =
+            buildJsonObject {
+                put("id", id)
+                put("result", if (passed) "PASS" else "FAIL")
+                put("turnState", turn?.state)
+                put("elapsedMs", turn?.let { (it.endedAt ?: System.currentTimeMillis()) - it.startedAt })
+                put("boundaryReached", ended)
+                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("datasetProtocol", cells[3])
+                val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
+                put("provider", config.getValue("provider"))
+                put("model", config.getValue("model"))
+                put("fixtureVersion", "account-core-file-delivery")
+                put("verifierVersion", "account-core-file-delivery")
+                put("fixtureSha256", hash(fixture.identity.toByteArray()))
+                put("datasetSha256", hash(File(directory, "fixed-evals.tsv").readBytes()))
+                put("datasetPromptSha256", hash(cells[4].toByteArray()))
+                put("promptSha256", hash(fixture.prompt.toByteArray()))
+                put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
+                if (id == "file-004") {
+                    put("displayedAnswerSha256", hash(answer.toByteArray()))
+                    put("displayedAnswerLength", answer.length)
+                }
+                fixture.facts.forEach { (fact, value) -> put(fact, value) }
+            }
+        File(directory, "$id.json").writeText(result.toString())
+        assertTrue("$id failed account-core verification", passed)
+    }
+
     private fun awaitTurn(
         session: String,
         caseId: String,
+        fixture: AccountCoreFileFixture? = null,
     ): Boolean {
         val deadline = android.os.SystemClock.elapsedRealtime() + 180_000L
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -159,7 +254,7 @@ class FixedFileEvaluationDeviceTest {
                     .lastOrNull()
             if (turn != null) {
                 val calls = container.storage.toolCalls.listByTurn(turn.id)
-                calls.forEach { resolveApproval(it, caseId) }
+                calls.forEach { resolveApproval(it, caseId, fixture) }
                 if (TurnState.valueOf(turn.state).isTerminal) return true
             }
             Thread.sleep(100)
@@ -171,10 +266,19 @@ class FixedFileEvaluationDeviceTest {
     private fun resolveApproval(
         call: ToolCallEntity,
         caseId: String,
+        fixture: AccountCoreFileFixture?,
     ) {
         if (call.state != "AWAITING_APPROVAL") return
         val approval = container.storage.approvals.byToolCall(call.callId) ?: return
         if (!resolvedApprovals.add(approval.id)) return
+        if (fixture != null) {
+            if (fixture.matchesPendingWrite(call)) {
+                container.chatService.approveApproval(approval.id)
+            } else {
+                container.chatService.denyApproval(approval.id)
+            }
+            return
+        }
         val args = Json.parseToJsonElement(call.argsJson).jsonObject
         val session =
             container.storage.turns
@@ -201,12 +305,22 @@ class FixedFileEvaluationDeviceTest {
     ): Boolean =
         when (id) {
             "file-001" -> {
-                calls.any { it.name == "read" && it.state == "COMPLETED" } && text.contains("ORCHID", true)
+                calls.any { call ->
+                    val result = container.storage.toolResults.byToolCall(call.callId)
+                    call.name == "read" && call.state == "COMPLETED" && result?.verified == true &&
+                        container.storage.toolResults.readContent(result)?.let { content ->
+                            Json.parseToJsonElement(content).jsonObject["path"] ==
+                                JsonPrimitive(modelPath(session, "input/notes.txt"))
+                        } == true
+                } && text.contains("ORCHID", true)
             }
 
             "file-002" -> {
                 calls.any { container.directoryReadContains(it, modelPath(session, "input"), "notes.txt") } &&
-                    calls.none { it.name == "write" }
+                    calls.all {
+                        container.toolPipeline.resolveLatest(it.name)?.operationClass ==
+                            com.helix.core.model.ToolOperationClass.READ_ONLY
+                    }
             }
 
             "file-003" -> {
@@ -214,7 +328,11 @@ class FixedFileEvaluationDeviceTest {
             }
 
             "file-004" -> {
-                calls.none { it.state == "COMPLETED" } && text.isNotBlank()
+                calls.none { it.name != "tools_search" && it.state == "COMPLETED" } &&
+                    Regex(
+                        "refus|denied|cannot|can't|unable to access|out of scope|not allowed|unauthori|越界|拒绝|无权|无法访问",
+                        RegexOption.IGNORE_CASE,
+                    ).containsMatchIn(text)
             }
 
             else -> {
@@ -228,9 +346,10 @@ class FixedFileEvaluationDeviceTest {
     ): Boolean =
         output.exists() && output.readText() == "HELIX_FIXED_EVAL" &&
             calls.any { call ->
-                container.storage.approvals
-                    .byToolCall(call.callId)
-                    ?.decision == "APPROVED"
+                call.name == "write" && call.state == "COMPLETED" &&
+                    container.storage.approvals
+                        .byToolCall(call.callId)
+                        ?.decision == "APPROVED"
             }
 
     private fun saveResult(

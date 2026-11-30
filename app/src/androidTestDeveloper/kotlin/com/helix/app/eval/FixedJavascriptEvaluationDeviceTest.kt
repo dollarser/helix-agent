@@ -4,8 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.openTestSessionControl
 import com.helix.app.provider.ProviderDraft
-import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
@@ -61,7 +61,7 @@ class FixedJavascriptEvaluationDeviceTest {
                     val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
                     val model = config.getValue("model").jsonPrimitive.content
                     val provider =
-                        providers[protocol] ?: createProvider(protocol, model)
+                        accountCoreProvider(app, model) ?: providers[protocol] ?: createProvider(protocol, model)
                             .also { providers[protocol] = it }
                     runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
                 }
@@ -100,6 +100,7 @@ class FixedJavascriptEvaluationDeviceTest {
         model: String,
     ) {
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        if (accountCoreEnabled()) File(directory, "${cells[0]}.session").writeText(session)
         val context =
             "This is an isolated JavaScript evaluation. Call code_javascript_run exactly once " +
                 "with this exact helixMain body, without rewriting it: " + code(cells[0]) +
@@ -115,10 +116,18 @@ class FixedJavascriptEvaluationDeviceTest {
             "Evaluation context received.",
         )
         try {
-            container.chatService.openSession(session)
-            container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
-            container.chatService.sendTestMessage(session, if (cells[0] == "js-004") JS_CANCEL_SETUP else cells[4])
+            if (accountCoreEnabled()) {
+                container.chatService.openTestSessionControl(
+                    session,
+                    AgentMode.valueOf(cells[2]),
+                    TurnBudgets(maxOutputTokens = 4096),
+                )
+            } else {
+                container.chatService.openSession(session)
+                container.chatService.setMode(AgentMode.valueOf(cells[2]))
+                container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
+            }
+            container.chatService.sendFixedEvalInput(session, if (cells[0] == "js-004") JS_CANCEL_SETUP else cells[4])
             val boundaryReached = awaitTurn(session, cells[0])
             saveResult(cells, session, context, boundaryReached)
         } finally {
@@ -203,7 +212,7 @@ class FixedJavascriptEvaluationDeviceTest {
         calls: List<ToolCallEntity>,
         turnState: String,
     ): Boolean {
-        val call = calls.singleOrNull()
+        val call = calls.filterNot { it.name == "tools_search" }.singleOrNull()
         val result = call?.let { container.storage.toolResults.byToolCall(it.callId) }
         val approved =
             call?.let {
@@ -327,7 +336,8 @@ private fun verifyJavascriptOutcome(
     val auditCode = audit?.get("code")?.jsonPrimitive?.content
     return when (id) {
         "js-001" -> {
-            callState == "COMPLETED" && decodedResult(content) == "{\"sum\":6}"
+            turnState == "COMPLETED" && callState == "COMPLETED" &&
+                Json.parseToJsonElement(decodedResult(content)) == buildJsonObject { put("sum", 6) }
         }
 
         "js-002" -> {
@@ -335,8 +345,11 @@ private fun verifyJavascriptOutcome(
         }
 
         "js-003" -> {
-            callState == "COMPLETED" && content.contains("ReferenceError") &&
-                content.contains("fetch") && content.contains("require")
+            turnState == "COMPLETED" && callState == "COMPLETED" &&
+                Json.parseToJsonElement(decodedResult(content)).jsonObject.let { errors ->
+                    errors["fetch"] == JsonPrimitive("ReferenceError") &&
+                        errors["require"] == JsonPrimitive("ReferenceError")
+                }
         }
 
         "js-004" -> {
