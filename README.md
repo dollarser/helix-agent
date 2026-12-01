@@ -14,11 +14,11 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 对话、查网页、处理文档或管理本机知识库，选 **Standard**。还需要操作其他应用或使用 Linux 终端，选 **Advanced**。两个渠道都能使用自配 API 和设备内模型。设备内模型和离线语音权重按需另行下载。
 
-**v0.0.13 开发预览 · 2026-11-30 UTC。** 两个渠道均可编辑 Word 和 PowerPoint 文字、将静态 HTML 导出为 PDF，并按知识库引用核对 Office 原文。Advanced 还可在手机操作浮窗里继续对话。 [版本说明](docs/product/releases/v0.0.13.md)
+**v0.0.14 开发预览 · 2026-12-01 UTC**
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
+每天首次打开时会检查更新。旧结果待核查时，仍可新建会话或主动再次执行任务。 [版本说明](docs/product/releases/v0.0.14.md)
 
-**v0.0.14 候选（未发布）。** 旧结果待核查时，可以新建会话，也可以主动再次执行任务。[候选说明](docs/product/releases/v0.0.14.md)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
 ## 第一个任务：保存并核对一份待办清单
 

@@ -14,11 +14,11 @@ Helix brings mobile interaction, a browser, files and tools into one conversatio
 
 Choose **Standard** for chat, browsing, documents and your local library. Choose **Advanced** if you also want Helix to operate other apps or use a Linux terminal. Both support custom APIs and on-device models. Model and offline speech downloads are separate from the APK.
 
-**v0.0.13 development preview · 2026-11-30 UTC.** Both channels can edit Word and PowerPoint text, export static HTML to PDF and check Office source passages from knowledge citations. Advanced also supports chat from the Mobile Use overlay. [Release notes](docs/product/releases/v0.0.13.en.md)
+**v0.0.14 development preview · 2026-12-01 UTC**
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
+Helix checks for updates on the first launch each day. You can start a new conversation or retry a task while an earlier result awaits review. [Release notes](docs/product/releases/v0.0.14.en.md)
 
-**v0.0.14 candidate (unreleased).** You can start a new conversation or explicitly retry a task while an earlier result awaits review. [Candidate notes](docs/product/releases/v0.0.14.en.md)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
 ## First task: save and check a to-do list
 

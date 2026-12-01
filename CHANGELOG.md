@@ -4,9 +4,11 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
-## 0.0.14 (unreleased candidate)
+## [0.0.14](https://github.com/dollarser/helix-agent/releases/tag/v0.0.14) - 2026-12-01 (Development preview)
 
-[Candidate notes](docs/product/releases/v0.0.14.en.md)
+[Release notes](docs/product/releases/v0.0.14.en.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
 - Start a new chat while the previous draft is being saved. A late attachment confirmation from the old chat cannot send or clear the new draft.
 - Send the same message again or explicitly rerun a scheduled task with a new request. Duplicate delivery of the original request is deduplicated, and earlier uncertain results stay available for review.

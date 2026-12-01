@@ -4,9 +4,11 @@
 
 面向用户整理重要变化，最新版本在前，不直接堆叠 Git 提交记录；分类方式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。开发预览不承诺稳定的数据或 API 兼容性。下列已发布日期采用 UTC；未发布候选不填写发布日期。
 
-## 0.0.14（未发布候选）
+## [0.0.14](https://github.com/dollarser/helix-agent/releases/tag/v0.0.14) - 2026-12-01 (开发预览)
 
-[候选说明](docs/product/releases/v0.0.14.md)
+[版本说明](docs/product/releases/v0.0.14.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
 - 旧草稿正在保存时仍可新建会话。旧会话迟到的附件确认不会发送或清空新草稿。
 - 再次发送相同消息或手动再次执行定时任务时，会创建新请求。同一请求重复送达只处理一次，旧结果仍可单独核查。
