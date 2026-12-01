@@ -66,6 +66,7 @@ object ModelCatalogDiscovery {
         val outputLimits = linkedMapOf<String, Long>()
         val contextWindows = linkedMapOf<String, Long>()
         val cursors = mutableSetOf<String>()
+        val searchModels = mutableSetOf<String>()
         var partial = false
         var pageUrl = url
         repeat(32) {
@@ -73,6 +74,7 @@ object ModelCatalogDiscovery {
             if (page.result !is ModelCatalogResult.Listed) return page.result
             partial = partial || page.result.partial
             ids += page.result.models
+            searchModels += page.result.nativeWebSearchModels
             page.result.contextWindows.forEach { (id, window) ->
                 contextWindows[id] = minOf(contextWindows[id] ?: window, window)
             }
@@ -88,6 +90,7 @@ object ModelCatalogDiscovery {
                     outputLimits,
                     partial,
                     contextWindows,
+                    searchModels,
                 )
             if (!cursors.add(cursor)) return incomplete("Model directory repeated a pagination cursor")
             // Only a cursor value is accepted. Never follow server-provided URLs with credentials.
@@ -123,17 +126,18 @@ object ModelCatalogDiscovery {
         val root =
             runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
                 ?: return Page(WireModelCatalogParser.parseModelIds(body, outputModalitiesOnly))
-        val more = root["has_more"] as? JsonPrimitive
-        if (more != null && more.content !in setOf("true", "false")) return Page(incomplete("Invalid pagination flag"))
+        if (root["has_more"] != JsonPrimitive(true)) {
+            return Page(WireModelCatalogParser.parseModelIds(body, outputModalitiesOnly))
+        }
         val cursor = (root["last_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (more?.content == "true" && (cursor.isNullOrBlank() || cursor.length > 256)) {
+        if (cursor.isNullOrBlank() || cursor.length > 256) {
             return Page(incomplete("Model directory is missing a valid last_id"))
         }
         // Other pagination protocols remain explicit failures rather than partial success.
         val normalized = JsonObject(root.filterKeys { it != "has_more" })
         return Page(
             WireModelCatalogParser.parseModelIds(normalized.toString(), outputModalitiesOnly),
-            cursor.takeIf { more?.content == "true" },
+            cursor,
         )
     }
 

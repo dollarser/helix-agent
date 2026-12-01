@@ -1,9 +1,11 @@
 package com.helix.app.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -11,8 +13,20 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
+import com.helix.app.HelixApplication
 import com.helix.app.files.FileManagerService
+import com.helix.app.files.FileSource
+import com.helix.app.files.FileSourceKind
+import com.helix.app.projects.ui.ProjectCreateDialog
+import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
@@ -23,6 +37,58 @@ import com.helix.ui.shared.R as SharedR
 
 class SessionDirectorySelectionDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun projectCreationSuggestsTheSelectedFolderButKeepsATypedNameOnReselection() =
+        fixture { files ->
+            val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+            val projects = requireNotNull(app.appContainer.projects)
+            val parentDirectory =
+                com.helix.app.projects
+                    .ProjectParentDirectory(app, app.appContainer)
+            compose.setContent {
+                MaterialTheme {
+                    ProjectCreateDialog(
+                        projects,
+                        files,
+                        parentDirectory,
+                        {},
+                        com.helix.app.R.string.nav_projects,
+                        { error("Unexpected match") },
+                        { error("Unexpected save") },
+                    )
+                }
+            }
+            compose.onNodeWithTag("project-save").assertIsNotEnabled()
+            compose.onNodeWithTag("project-instructions").assertDoesNotExist()
+            compose.onNodeWithText(app.getString(com.helix.app.R.string.project_description)).assertDoesNotExist()
+            compose.onNodeWithTag("project-choose-folder").performClick()
+            val source = "session-directory-source-fixture"
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(source).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(source).performScrollTo().performClick()
+            chooseFolder("current")
+            compose.onNodeWithTag("project-name").assertTextContains("current")
+            compose.onNodeWithTag("project-save").assertIsEnabled()
+            compose.onNodeWithTag("project-name").performTextReplacement("My project")
+            Espresso.closeSoftKeyboard()
+            compose.onNodeWithTag("project-choose-folder").performClick()
+            chooseFolder("child")
+            compose.onNodeWithTag("project-name").assertTextContains("My project")
+            compose.onNodeWithTag("project-use-default").performScrollTo().performClick()
+            compose.onNodeWithTag("project-use-default").assertDoesNotExist()
+            compose.onNodeWithTag("project-name").assertTextContains("My project")
+        }
+
+    private fun chooseFolder(name: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(name).performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("session-directory-confirm").assertIsEnabled() }.isSuccess
+        }
+        compose.onNodeWithTag("session-directory-confirm").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("session-directory-confirm").fetchSemanticsNodes().isEmpty()
+        }
+    }
 
     @Test fun currentDirectoryAndBrowsingSurviveRecreationUntilExplicitConfirmation() =
         fixture { files ->
@@ -48,6 +114,48 @@ class SessionDirectorySelectionDeviceTest {
             assertEquals(listOf("scope:fixture:current/child"), selected)
         }
 
+    @Test fun duplicateRootsCanBeFilteredAndConfirmedByExactScope() =
+        fixture { files ->
+            val selected = mutableListOf<String?>()
+            compose.setContent {
+                MaterialTheme {
+                    SessionDirectoryDialog(files, {}) {
+                        selected += it
+                        true
+                    }
+                }
+            }
+            val first = compose.onNodeWithTag("session-directory-source-fixture")
+            val second = compose.onNodeWithTag("session-directory-source-other")
+            val search = compose.onNodeWithTag("session-directory-search")
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("External folder").fetchSemanticsNodes().size == 2 }
+            search.performScrollTo().performTextReplacement("EXTERNAL FOLDER")
+            first.assertTextContains("fixture ·", substring = true)
+            second.assertTextContains("other ·", substring = true)
+            search.performTextReplacement("missing-source")
+            first.assertDoesNotExist()
+            second.assertDoesNotExist()
+            compose.onNodeWithText(filesEmptyMessage()).assertExists()
+            compose.onNodeWithTag("workspace-storage-permission").assertIsEnabled()
+            search.performTextReplacement("OFFLINE")
+            compose.onNodeWithTag("session-directory-source-offline").assertIsNotEnabled()
+            search.performTextReplacement("OTHER")
+            first.assertDoesNotExist()
+            second.assertTextContains("other ·", substring = true)
+            Espresso.closeSoftKeyboard()
+            second.performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("current").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(emptyList<String?>(), selected)
+            compose.onNodeWithTag("session-directory-confirm").performClick()
+            compose.waitUntil(10_000) { selected.isNotEmpty() }
+            assertEquals(listOf("scope:other:."), selected)
+        }
+
+    private fun filesEmptyMessage(): String =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(
+            com.helix.app.R.string.files_workspaces_empty,
+        )
+
     @Test fun projectAndIndependentChoicesRemainDistinctAndCancelDoesNotApply() =
         fixture { files ->
             val selected = mutableListOf<String?>()
@@ -60,6 +168,11 @@ class SessionDirectorySelectionDeviceTest {
                     }
                 }
             }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("session-directory-source-other").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("session-directory-source-other").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("current").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("session-directory-cancel").performClick()
             assertEquals(true, dismissed)
             assertEquals(emptyList<String?>(), selected)
@@ -145,7 +258,46 @@ class SessionDirectorySelectionDeviceTest {
                 ).assertIsDisplayed()
         }
 
-    private fun fixture(block: (FileManagerService) -> Unit) {
+    @Test fun directoryIsRecheckedOnResumeAndInspectionErrorsCanBeRetried() {
+        val reject =
+            java.util.concurrent.atomic
+                .AtomicBoolean(false)
+        val owner =
+            object : LifecycleOwner {
+                override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val message = context.getString(com.helix.app.R.string.workspace_inspection_failed)
+        fixture(beforeSources = { check(!reject.get()) }) { files ->
+            compose.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    MaterialTheme { SessionWorkspaceSection(files, "scope:fixture:current", true) {} }
+                }
+            }
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodesWithText("External folder / current").fetchSemanticsNodes().isNotEmpty() }
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                reject.set(true)
+            }
+            compose.runOnIdle { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(context.getString(com.helix.app.R.string.workspace_unavailable)).assertDoesNotExist()
+            reject.set(false)
+            compose.onNodeWithText(context.getString(SharedR.string.chat_retry)).performClick()
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodesWithText("External folder / current").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(message).assertDoesNotExist()
+        }
+    }
+
+    private fun fixture(
+        beforeSources: () -> Unit = {},
+        block: (FileManagerService) -> Unit,
+    ) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "directory-selection-")
         Files.createDirectories(root.resolve("current/child"))
@@ -166,23 +318,8 @@ class SessionDirectorySelectionDeviceTest {
                             { true },
                         ),
                     workspaceSources = {
-                        listOf(
-                            com.helix.app.files.FileSource(
-                                "fixture",
-                                "External folder",
-                                com.helix.app.files.FileSourceKind.WORKSPACE,
-                                true,
-                                workspaceBackend = "PATH",
-                            ),
-                            com.helix.app.files.FileSource(
-                                "owned",
-                                "Owned folder",
-                                com.helix.app.files.FileSourceKind.WORKSPACE,
-                                true,
-                                workspaceBackend = "PATH",
-                                ownerSessionId = "owner",
-                            ),
-                        )
+                        beforeSources()
+                        fixtureSources()
                     },
                 ),
             )
@@ -190,4 +327,37 @@ class SessionDirectorySelectionDeviceTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    private fun fixtureSources() =
+        listOf(
+            FileSource(
+                "fixture",
+                "External folder",
+                FileSourceKind.WORKSPACE,
+                true,
+                workspaceBackend = "PATH",
+                registeredRoot = FileScopePath("fixture-external", ""),
+            ),
+            FileSource(
+                "other",
+                "External folder",
+                FileSourceKind.WORKSPACE,
+                true,
+            ),
+            FileSource(
+                "offline",
+                "Unavailable folder",
+                FileSourceKind.WORKSPACE,
+                false,
+                available = false,
+            ),
+            FileSource(
+                "owned",
+                "Owned folder",
+                FileSourceKind.WORKSPACE,
+                true,
+                workspaceBackend = "PATH",
+                ownerSessionId = "owner",
+            ),
+        )
 }

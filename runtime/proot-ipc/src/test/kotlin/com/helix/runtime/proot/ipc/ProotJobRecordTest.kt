@@ -45,6 +45,24 @@ class ProotJobRecordTest {
             outputManifestSha256 = "f".repeat(64),
         )
 
+    @Test fun failureReasonIsBoundToTheTerminalCommitWithoutInventingAnExit() {
+        val unknown = pending().copy(state = ProotJobState.FAILED, terminalAtEpochMs = 2_000)
+        assertEquals(unknown, ProotJobRecordCodec.parse(ProotJobRecordCodec.encode(unknown)))
+        val commits =
+            ProotJobFailureReason.entries.map { reason ->
+                val known = unknown.copy(failureReason = reason)
+                val encoded = ProotJobRecordCodec.encode(known)
+                assertEquals(known, ProotJobRecordCodec.parse(encoded))
+                assertNull(known.exitCode)
+                assertThrows(ProotIpcException::class.java) {
+                    ProotJobRecordCodec.parse(encoded.replace(reason.name, "arbitrary"))
+                }
+                assertThrows(IllegalArgumentException::class.java) { known.copy(state = ProotJobState.CANCELLED) }
+                known.terminalCommit
+            }
+        assertEquals(commits.size + 1, (commits + unknown.terminalCommit).distinct().size)
+    }
+
     @Test
     fun aRecordRoundTripsThroughTheCodec() {
         assertEquals(pending(), ProotJobRecordCodec.parse(ProotJobRecordCodec.encode(pending())))

@@ -52,7 +52,14 @@ internal class AutomationClickMatchExecutor(
             }
 
             else -> {
-                clickUnique(snapshot, query)
+                val result = clickUnique(snapshot, query)
+                if (result is ToolExecutorResult.Completed) {
+                    val output = result.output as kotlinx.serialization.json.JsonObject
+                    val pkg = kotlinx.serialization.json.JsonPrimitive(snapshot.packageName)
+                    result.copy(output = kotlinx.serialization.json.JsonObject(output + ("actionPackage" to pkg)))
+                } else {
+                    result
+                }
             }
         }
     }

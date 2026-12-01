@@ -8,6 +8,8 @@ import com.helix.feature.conversation.application.ConversationMessageVisibility
 import com.helix.feature.conversation.application.ConversationScreenRequest
 import com.helix.feature.conversation.application.ConversationScreenSnapshot
 import com.helix.feature.conversation.application.ConversationSessionSnapshot
+import com.helix.feature.conversation.application.ConversationTimelineTurn
+import com.helix.feature.conversation.application.ConversationToolSnapshot
 import com.helix.feature.conversation.application.ConversationTurnSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -128,6 +130,21 @@ class ChatScreenProjectionTest {
                 toolTimeline = listOf(ToolTimelineRow("live", "call", "read", "{}", "pending", null, null)),
             )
         assertSame(latest, projection.applyHistory(read, latest, 1))
+    }
+
+    @Test fun expandedWindowMerges201CallsWithRepeatedWireIdsByTurn() {
+        val tools =
+            (0..200).map { i ->
+                ConversationToolSnapshot("t$i", "wire", "read", null, "{}", "COMPLETED", "COMPLETED", "$i", null, false)
+            }
+        val turns = tools.map { ConversationTimelineTurn(it.turnId, it.turnState) }
+        val read = snapshot(screen()).copy(tools = tools, liveTurns = turns)
+        val persisted = projection.toolTimelineFor(read, emptyList())
+        val live = persisted.last().copy(durationMs = 42)
+        val rows = projection.toolTimelineFor(read, listOf(live, live))
+        assertEquals(persisted.dropLast(1) + live, rows)
+        val firstPage = read.copy(tools = tools.takeLast(100))
+        assertEquals(rows.takeLast(100), projection.toolTimelineFor(firstPage, rows))
     }
 
     @Test fun closingHistoryRetainsTheLiveApprovalOverlay() {

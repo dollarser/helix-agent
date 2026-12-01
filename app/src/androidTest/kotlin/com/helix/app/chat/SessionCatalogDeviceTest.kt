@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.helix.app.infrastructure.conversation.RoomConversationWorkspace
 import com.helix.app.infrastructure.conversation.RoomSessionCatalog
 import com.helix.app.internal.InMemoryLineStore
+import com.helix.app.projects.createProjectFixture
 import com.helix.app.provider.ProviderFactory
 import com.helix.app.provider.ProviderService
 import com.helix.app.provider.ProviderTestStatusStore
@@ -162,13 +163,7 @@ class SessionCatalogDeviceTest {
     @Test fun projectDraftCommitsMembershipWithControlsAndRejectsStaleOrUnavailableContext() =
         Fixture().use { f ->
             val project =
-                runBlocking {
-                    com.helix.app.projects
-                        .ProjectService(
-                            f.storage,
-                        ) { it }
-                        .save(null, "Project", "", "", null)
-                }
+                f.storage.createProjectFixture("Project")
             val selected = requireNotNull(f.catalog.projectSelection(project))
             val row = DraftSession("project-draft", "", null, null, 3000, directoryRef = selected.directory)
             val draft = SessionDraft(row, f.controls.defaultSnapshot(), project = selected)
@@ -204,11 +199,8 @@ class SessionCatalogDeviceTest {
 
     @Test fun cachedUnsentProjectSelectionChangesDirectoryButExistingConversationKeepsIt() =
         Fixture().use { f ->
-            val service =
-                com.helix.app.projects
-                    .ProjectService(f.storage) { it }
-            val first = runBlocking { service.save(null, "First", "", "", null) }
-            val second = runBlocking { service.save(null, "Second", "", "", null) }
+            val first = f.storage.createProjectFixture("First")
+            val second = f.storage.createProjectFixture("Second")
             val id = f.catalog.create("unsent", null, null)
             f.catalog.selectProject(id, f.catalog.projectSelection(first))
             val directory =
@@ -302,6 +294,30 @@ class SessionCatalogDeviceTest {
                     .modelId,
             )
             assertEquals(next, f.controls.forSession(id))
+        }
+
+    @Test fun rememberedProjectUsesProjectDirectoryAndSurvivesReopenButNotDeletion() =
+        Fixture().use { f ->
+            val project = f.storage.createProjectFixture("default")
+            val id = f.catalog.create("first", null, null)
+            f.storage.projects.assign(id, project)
+            val selected = requireNotNull(f.catalog.projectSelection(project))
+            val custom = f.storage.workspaces.defaultDirectory("different", 1000)
+            f.storage.sessions.updateDetails(id, "custom directory", custom)
+            assertNull(f.catalog.lastStartedProject(true))
+            f.storage.projects.rememberStartedProject(id)
+            assertEquals(selected, f.catalog.lastStartedProject(true))
+            assertNull(f.catalog.projectSelection(null))
+            f.storage.projects.assign(id, null)
+            f.reopenStorage()
+            assertEquals(
+                project,
+                f.storage.projects
+                    .lastStartedProject()
+                    ?.id,
+            )
+            f.storage.projects.delete(project, selected.revision)
+            assertNull(f.storage.projects.lastStartedProject())
         }
 
     @Test fun missingDirectoryTargetDoesNotAllocateAnAuditIdentity() =

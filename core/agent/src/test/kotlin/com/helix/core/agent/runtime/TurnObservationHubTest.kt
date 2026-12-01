@@ -3,6 +3,7 @@ package com.helix.core.agent.runtime
 import com.helix.core.agent.runtime.TurnObservation
 import com.helix.core.agent.runtime.TurnObservationHub
 import com.helix.core.model.TurnState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -68,6 +69,43 @@ class TurnObservationHubTest {
             assertEquals(TurnState.COMPLETED, received.last().state)
         }
     }
+
+    @Test(timeout = 5000)
+    fun pausedCollectorSeesFinalStateAfterBurstWhileResubscriberGetsLatestText() =
+        runBlocking {
+            val hub = TurnObservationHub()
+            hub.open("t1")
+            val paused = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            val received = mutableListOf<TurnObservation>()
+            val collector =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    hub.observe("t1").collect {
+                        received += it
+                        paused.complete(Unit)
+                        resume.await()
+                    }
+                }
+            val first = observation(TurnState.RECEIVING_MODEL, "start")
+            hub.emit(first)
+            paused.await()
+            repeat(256) { hub.emit(observation(TurnState.RECEIVING_MODEL, "frame-$it")) }
+            assertEquals(
+                "frame-255",
+                hub
+                    .observe("t1")
+                    .take(1)
+                    .toList()
+                    .single()
+                    .streamingText,
+            )
+            val terminal = observation(TurnState.COMPLETED, "final")
+            hub.emit(terminal)
+            resume.complete(Unit)
+            collector.join()
+            assertEquals(listOf(first, terminal), received)
+            assertTrue(hub.observe("t1").toList().isEmpty())
+        }
 
     @Test
     fun lateSubscriberToLiveTurnReceivesLatestObservation() {

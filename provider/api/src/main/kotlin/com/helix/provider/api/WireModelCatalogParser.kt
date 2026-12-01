@@ -21,15 +21,23 @@ internal object WireModelCatalogParser {
     ): ModelCatalogResult {
         val parsed = parseListObject(body)
         val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-        if ((root?.get("has_more") as? JsonPrimitive)?.content == "true" ||
-            (root?.get("nextPageToken") as? JsonPrimitive)?.content?.isNotEmpty() == true
-        ) {
-            return ModelCatalogResult.Failed(
-                ModelErrorCode.PROTOCOL,
-                "Paginated directory requires a supported provider adapter",
-                false,
-            )
-        }
+        val more = root?.get("has_more")
+        val hasNextToken = (root?.get("nextPageToken") as? JsonPrimitive)?.content?.isNotEmpty() == true
+        val paginationError =
+            when {
+                more != null && more != JsonPrimitive(true) && more != JsonPrimitive(false) -> {
+                    "Invalid pagination flag"
+                }
+
+                more == JsonPrimitive(true) || hasNextToken -> {
+                    "Paginated directory requires a supported provider adapter"
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (paginationError != null) return ModelCatalogResult.Failed(ModelErrorCode.PROTOCOL, paginationError, false)
         return when (parsed) {
             is ModelListParse.Problem -> {
                 ModelCatalogResult.Failed(ModelErrorCode.PROTOCOL, boundedDetail(parsed.detail), false)
@@ -47,6 +55,7 @@ internal object WireModelCatalogParser {
     ): ModelCatalogResult =
         try {
             val collected = ArrayList<String>()
+            val searchModels = mutableSetOf<String>()
             val purposes = linkedMapOf<String, Set<ModelPurpose>>()
             val outputLimits = linkedMapOf<String, Long>()
             val contextWindows = linkedMapOf<String, Long>()
@@ -57,6 +66,9 @@ internal object WireModelCatalogParser {
                 val text = id.content
                 declaredOutputLimit(entry)?.let { outputLimits[text] = it }
                 ContextWindowDiscovery.window(entry)?.let { contextWindows[text] = it }
+                if ((entry["responses_tools"] as? JsonArray)?.contains(JsonPrimitive("web_search")) == true) {
+                    searchModels += text
+                }
                 collected += text
                 purposes[text] =
                     if (outputModalitiesOnly) ModelPurposes.outputModalities(entry) else ModelPurposes.parse(entry)
@@ -66,6 +78,7 @@ internal object WireModelCatalogParser {
                 purposes.filterValues { it.isNotEmpty() },
                 outputLimits,
                 contextWindows = contextWindows,
+                nativeWebSearchModels = searchModels,
             )
         } catch (error: IllegalArgumentException) {
             ModelCatalogResult.Failed(

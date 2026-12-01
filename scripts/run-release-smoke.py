@@ -21,18 +21,27 @@ CORE_CONVERSATION_CASE = (
     "com.helix.smoke.ReleaseConversationSmokeTest",
     "conversationToolBackfillAndCancellationSurviveProcessRestart",
 )
-SUITE_CLASSES = {
-    "basic": ("com.helix.smoke.ReleaseSmokeTest", CORE_CONVERSATION_CASE[0]),
-    "core": (CORE_CONVERSATION_CASE[0],),
-    "mobile-use": ("com.helix.smoke.MobileUseReleaseTest",),
-    "mobile-use-execution": ("com.helix.smoke.MobileUseExecutionReleaseTest",),
+BASIC_CASES = tuple(("com.helix.smoke.ReleaseSmokeTest", method) for method in (
+    "modelSetupNavigationReturnsToConversation",
+    "offlineResourcesAreVisibleBeforeCloudConfiguration",
+    "settingsAndAboutShowInstalledVersion",
+))
+REINSTALL_CASE = ("com.helix.smoke.ReleaseReinstallTest", "languageSelectionSurvivesOwnedReinstall")
+SUITE_CASES = {
+    "basic": (*BASIC_CASES, CORE_CONVERSATION_CASE),
+    "core": (CORE_CONVERSATION_CASE,),
+    "mobile-use": (("com.helix.smoke.MobileUseReleaseTest",
+                    "configuredScopeAndConversationChoiceSurviveRestartUntilUserRevokes"),),
+    "mobile-use-execution": (("com.helix.smoke.MobileUseExecutionReleaseTest", "requestedExecutionBoundary"),),
+    "reinstall": (REINSTALL_CASE,),
 }
 
 
 def require_suite_passed(raw, suite):
     records = require_passed(raw)
-    if suite in ("basic", "core") and CORE_CONVERSATION_CASE not in records:
-        raise ValueError("Required production conversation journey did not execute")
+    missing = ["#".join(case) for case in SUITE_CASES[suite] if case not in records]
+    if missing:
+        raise ValueError("Required tests did not execute: " + ", ".join(missing))
     return records
 
 
@@ -75,7 +84,7 @@ def main():
     parser.add_argument("--apk", required=True, type=Path)
     parser.add_argument("--test-apk", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
-    parser.add_argument("--suite", choices=tuple(SUITE_CLASSES), default="basic")
+    parser.add_argument("--suite", choices=tuple(suite for suite in SUITE_CASES if suite != "reinstall"), default="basic")
     parser.add_argument("--verify-reinstall", action="store_true")
     parser.add_argument("--boundary", choices=("cancel", "unknown", "stale"))
     parser.add_argument("--adb", default=shutil.which("adb"))
@@ -129,7 +138,7 @@ def main():
                                  if item and item != "null"]
             secure_setting(adb, "enabled_accessibility_services", ":".join(original_services + [service]))
             secure_setting(adb, "accessibility_enabled", "1")
-        test_classes = ",".join(SUITE_CLASSES[args.suite])
+        test_classes = ",".join(dict.fromkeys(cls for cls, _ in SUITE_CASES[args.suite]))
         extra = ["-e", "boundary", args.boundary] if args.boundary is not None else []
         try:
             result = subprocess.run(
@@ -155,13 +164,13 @@ def main():
                     command(adb + ["install", "-t", "-r", str(args.apk)])
                 check = subprocess.run(
                     adb + ["shell", "am", "instrument", "-w", "-r", "-e", "targetPackage", app,
-                           "-e", "class", "com.helix.smoke.ReleaseReinstallTest", "-e", "reinstallPhase", phase,
+                           "-e", "class", REINSTALL_CASE[0], "-e", "reinstallPhase", phase,
                            test_package + "/androidx.test.runner.AndroidJUnitRunner"],
                     check=True, capture_output=True, text=True, timeout=180,
                 )
                 text = check.stdout + check.stderr
                 (args.out_dir / ("reinstall-" + phase + ".log")).write_text(text)
-                require_passed(text)
+                require_suite_passed(text, "reinstall")
             metadata["sameCandidateReinstallConfigurationPassed"] = True
         metadata.update(status="passed", tests=len(records), methods=["#".join(key) for key in sorted(records)])
     except (OSError, ValueError, subprocess.SubprocessError) as failure:

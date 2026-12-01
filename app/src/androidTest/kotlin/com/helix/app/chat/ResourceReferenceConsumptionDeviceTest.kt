@@ -6,7 +6,10 @@ import com.helix.app.AppContainer
 import com.helix.app.MainActivity
 import com.helix.app.ToolArtifactRegistrationSink
 import com.helix.app.eval.SyntheticModelSubmission
+import com.helix.app.files.SharedStorageAccess
 import com.helix.app.mcp.McpResourceArtifactPublisher
+import com.helix.app.projects.ProjectCreationResult
+import com.helix.app.projects.ProjectDirectoryTarget
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.test.registeredFixtureToolName
@@ -15,7 +18,9 @@ import com.helix.core.model.AgentMode
 import com.helix.core.model.McpServerId
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.TurnState
+import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.storage.entity.ToolCallEntity
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
@@ -55,6 +60,156 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Offline replies exercise production admission, tools, Room and encoding, not model understanding. */
 class ResourceReferenceConsumptionDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun unregisteredAbsolutePathAndAliasReachNextRequest() = pastedFile(registered = false)
+
+    @Test fun registeredAbsolutePathAndAliasUseVolumeIdentity() = pastedFile(registered = true)
+
+    @Test fun approvedExternalReadReachesNextRequest() = pastedFile(registered = false, approve = true)
+
+    @Test fun deniedExternalReadWithholdsFileContent() = pastedFile(registered = false, approve = false)
+
+    @Suppress("LongMethod") // Observe execution, persisted identity and the following request for each spelling.
+    private fun pastedFile(registered: Boolean, approve: Boolean? = null) =
+        withLocalProvider { c, session, server ->
+            assumeTrue(InstrumentationRegistry.getArguments().getString("hxaStoragePhase") == "granted")
+            val access = SharedStorageAccess(InstrumentationRegistry.getInstrumentation().targetContext)
+            check(access.isGranted())
+            val dir = access.root().resolve("HelixCustom-${UUID.randomUUID()}").toFile()
+            check(dir.mkdir())
+            val file = File(dir, "测试 file.txt")
+            val marker = "PASTED_FILE_CONTENT_${UUID.randomUUID()}"
+            val folder = FileScopePath(SharedStorageAccess.SCOPE_ID, dir.name)
+            val expected = FileScopePath(folder.scopeId, "${dir.name}/${file.name}").toModelReference()
+            var projectId: String? = null
+            try {
+                file.writeText(marker)
+                if (registered) {
+                    val target = ProjectDirectoryTarget.Existing(folder.toModelReference())
+                    val created = requireNotNull(c.projects).create(dir.name, target) as ProjectCreationResult.Created
+                    projectId = created.projectId
+                    val external = requireNotNull(c.storage.projects.find(created.projectId))
+                    check(
+                        c.storage.workspaces
+                            .binding(session)
+                            ?.workspaceId != external.workspaceId,
+                    )
+                }
+                val mode =
+                    if (approve == null) SessionPermissionMode.FULL_ACCESS else SessionPermissionMode.APPROVAL_REQUIRED
+                c.sessionPermissionEdit.saveSessionConfig(
+                    session,
+                    SessionPermissionConfig.of(mode),
+                    System.currentTimeMillis(),
+                )
+                val requests = scriptPastedReads(server, file, includeAlias = approve == null)
+                var decisions = 0
+                val turn =
+                    submitAndWait(c, session, "Read this file: ${file.absolutePath}") { call ->
+                        val decision = checkNotNull(approve) { "Unexpected approval in Full Access" }
+                        assertEquals("read", call.name)
+                        assertEquals(expected, JSONObject(call.argsJson).getString("path"))
+                        val pending = requireNotNull(c.storage.approvals.byToolCall(call.id))
+                        check(pending.decision == null)
+                        decisions++
+                        if (decision) {
+                            c.chatService.approveApproval(pending.id)
+                        } else {
+                            c.chatService.denyApproval(pending.id)
+                        }
+                    }
+                assertEquals(if (approve == null) 0 else 1, decisions)
+                val calls = c.storage.toolCalls.listByTurn(turn)
+                assertEquals(if (approve == null) 2 else 1, calls.size)
+                assertEquals(calls.size + 1, requests.size)
+                calls.forEach { assertEquals(expected, JSONObject(it.argsJson).getString("path")) }
+                assertFalse(requests.first().contains(marker))
+                if (approve == false) {
+                    assertEquals("DENIED", calls.single().state)
+                    assertFalse(toolOutput(requests.last(), "pasted-read").contains(marker))
+                    assertFalse(requests.last().contains(marker))
+                } else {
+                    assertTrue(result(c, session, "read", "pasted-read").toString().contains(marker))
+                    assertTrue(toolOutput(requests[1], "pasted-read").contains(marker))
+                    if (approve == null) assertTrue(toolOutput(requests.last(), "alias-read").contains(marker))
+                }
+            } finally {
+                projectId?.let { id ->
+                    c.storage.projects
+                        .find(id)
+                        ?.let { requireNotNull(c.projects).delete(it) }
+                }
+                file.delete()
+                dir.delete()
+            }
+        }
+
+    private fun scriptPastedReads(
+        server: LoopbackModelServer,
+        file: File,
+        includeAlias: Boolean,
+    ): List<String> {
+        val requests = CopyOnWriteArrayList<String>()
+        val paths = mutableListOf("pasted-read" to file.absolutePath)
+        if (includeAlias) paths += "alias-read" to "/sdcard/${file.parentFile!!.name}/${file.name}"
+        server.scriptedChat = { body ->
+            requests += body
+            if (requests.size == 1) {
+                val messages = JSONObject(body).getJSONArray("messages")
+                val rows = (0 until messages.length()).map(messages::getJSONObject)
+                val user = rows.last { it.getString("role") == "user" }
+                check(user.getString("content").contains(file.absolutePath))
+            }
+            val step = paths.getOrNull(requests.lastIndex)
+            if (step == null) {
+                textAnswerStream("Read finished")
+            } else {
+                toolCallStream(
+                    step.first,
+                    JSONObject.quote(registeredFixtureToolName(body, "read")),
+                    JSONObject().put("path", step.second).toString(),
+                )
+            }
+        }
+        return requests
+    }
+
+    @Test
+    fun revokedSharedStorageDeniesAbsoluteRead() =
+        withLocalProvider { c, session, server ->
+            val args = InstrumentationRegistry.getArguments()
+            assumeTrue(args.getString("hxaStoragePhase") == "revoked")
+            val path = requireNotNull(args.getString("revokedFixturePath"))
+            val marker = requireNotNull(args.getString("revokedFixtureMarker"))
+            assertFalse(SharedStorageAccess(InstrumentationRegistry.getInstrumentation().targetContext).isGranted())
+            c.sessionPermissionEdit.saveSessionConfig(
+                session,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
+            val requests = CopyOnWriteArrayList<String>()
+            server.scriptedChat = { body ->
+                requests += body
+                if (requests.size == 1) {
+                    toolCallStream(
+                        "revoked-read",
+                        JSONObject.quote(registeredFixtureToolName(body, "read")),
+                        JSONObject().put("path", path).toString(),
+                    )
+                } else {
+                    textAnswerStream("Read finished")
+                }
+            }
+            val turn = submitAndWait(c, session, "Read this file: $path")
+            val call =
+                c.storage.toolCalls
+                    .listByTurn(turn)
+                    .single()
+            assertTrue(call.state, call.state in setOf("FAILED", "DENIED"))
+            assertEquals(2, requests.size)
+            assertTrue(toolOutput(requests.last(), "revoked-read").isNotBlank())
+            assertTrue(requests.none { it.contains(marker) })
+        }
 
     @Suppress("LongMethod") // Keep owned setup, execution, evidence and cleanup in one lifetime.
     @Test
@@ -592,7 +747,7 @@ class ResourceReferenceConsumptionDeviceTest {
             }
         }
 
-    private fun withLocalProvider(block: suspend (AppContainer, String, LoopbackModelServer) -> Unit) =
+    internal fun withLocalProvider(block: suspend (AppContainer, String, LoopbackModelServer) -> Unit) =
         runBlocking {
             val c = compose.container()
             check(
@@ -688,7 +843,7 @@ class ResourceReferenceConsumptionDeviceTest {
         }
     }
 
-    private suspend fun submitAndWait(
+    internal suspend fun submitAndWait(
         c: AppContainer,
         session: String,
         prompt: String,
@@ -721,7 +876,7 @@ class ResourceReferenceConsumptionDeviceTest {
         return turn.id
     }
 
-    private fun result(
+    internal fun result(
         c: AppContainer,
         session: String,
         name: String,
@@ -737,7 +892,7 @@ class ResourceReferenceConsumptionDeviceTest {
         return JSONObject(row.getString("summary"))
     }
 
-    private fun toolOutput(
+    internal fun toolOutput(
         body: String,
         id: String,
     ): String {

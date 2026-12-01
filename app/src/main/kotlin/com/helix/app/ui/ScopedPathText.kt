@@ -22,13 +22,14 @@ import com.helix.feature.conversation.R as ConversationR
 internal fun ScopedPathText(
     reference: String,
     displayName: String? = null,
+    fullLabel: String? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val path = runCatching { FileScopePath.fromModelReference(reference) }.getOrNull()
     val name = displayName?.takeIf { it.isNotBlank() && it != path?.scopeId } ?: stringResource(R.string.chat_directory)
     val relative = path?.relativePath.orEmpty()
     var details by rememberSaveable(reference) { mutableStateOf(false) }
-    Text(if (relative.isEmpty()) name else "$name / $relative")
+    Text(fullLabel ?: if (relative.isEmpty()) name else "$name / $relative")
     TextButton({ details = !details }) {
         Text(
             stringResource(

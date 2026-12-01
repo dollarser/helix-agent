@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.WorkspaceFileBackend
 import com.helix.core.workspace.WorkspaceFileInfo
+import com.helix.core.workspace.WriteDestinationExists
 import com.helix.feature.files.SafAccessMode
 import com.helix.feature.files.SafGrantStore
 import com.helix.feature.files.SafTreeScopeService
@@ -68,6 +69,10 @@ internal class SafManualFileBackend(
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent))
         val query = resolver.query(uri, COLUMNS, null, null, null)
         return requireNotNull(query) { "Provider listing failed" }.use { cursor ->
+            check(
+                !cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING) &&
+                    cursor.extras.getString(DocumentsContract.EXTRA_ERROR) == null,
+            ) { "Provider listing is incomplete" }
             buildList {
                 while (cursor.moveToNext()) {
                     require(size < 8192) { "Provider directory exceeds bounded listing limit" }
@@ -98,11 +103,37 @@ internal class SafManualFileBackend(
         return scope.writable && node.flags and flags.toLong() != 0L
     }
 
+    fun verifyProjectParent(
+        path: String,
+        write: Boolean,
+    ) {
+        val node = requireNotNull(lookup(path, write))
+        require(node.directory && (!write || node.flags and Document.FLAG_DIR_SUPPORTS_CREATE.toLong() != 0L))
+    }
+
     fun directoryIdentity(path: String): String {
         val node = requireNotNull(lookup(path)) { "Workspace document unavailable" }
         require(node.directory) { "Workspace must be a directory" }
+        return witness(node)
+    }
+
+    private fun witness(node: Node): String {
         val grant = requireNotNull(grants.find(scopeId))
         return "${node.uri.authority}:${DocumentsContract.getDocumentId(node.uri)}:${grant.grantedAtMillis}"
+    }
+
+    /** Never adopt a provider-renamed result or create a replacement while confirming an existing child. */
+    fun projectChild(
+        path: String,
+        allowCreate: Boolean,
+    ): Pair<String, Boolean> {
+        val existing = lookup(path, write = true)
+        if (existing != null) {
+            require(existing.directory) { "PROJECT_DIRECTORY_NOT_FOLDER" }
+            return witness(existing) to false
+        }
+        check(allowCreate) { "PROJECT_DIRECTORY_CHANGED" }
+        return witness(createNode(path, directory = true)) to true
     }
 
     /** Best effort only for the platform's local provider. Unsupported directory FDs remain SAF. */
@@ -131,7 +162,14 @@ internal class SafManualFileBackend(
         tree(true)
     }
 
-    override fun stat(path: String): WorkspaceFileInfo? = lookup(path)?.let { WorkspaceFileInfo(it.directory, it.size) }
+    override fun stat(path: String): WorkspaceFileInfo? =
+        lookup(path)?.let {
+            WorkspaceFileInfo(
+                it.directory,
+                it.size,
+                it.flags and Document.FLAG_SUPPORTS_WRITE.toLong() != 0L,
+            )
+        }
 
     override fun children(path: String): List<String> =
         entries(requireNotNull(lookup(path)).uri).map { it.name }.also {
@@ -146,9 +184,16 @@ internal class SafManualFileBackend(
         path: String,
         directory: Boolean,
     ) {
+        createNode(path, directory)
+    }
+
+    private fun createNode(
+        path: String,
+        directory: Boolean,
+    ): Node {
         val ref = FileScopePath(scopeId, path)
         require(!ref.isRoot)
-        check(lookup(path, true) == null) { "Destination already exists" }
+        if (lookup(path, true) != null) throw WriteDestinationExists()
         val parent = requireNotNull(lookup(ref.parent.relativePath, true))
         require(parent.flags and Document.FLAG_DIR_SUPPORTS_CREATE.toLong() != 0L) {
             "Provider does not support creating files"
@@ -167,10 +212,18 @@ internal class SafManualFileBackend(
         check(
             created.name == ref.name && created.directory == directory,
         ) { "Provider changed the requested name or type" }
+        return created.copy(uri = uri)
     }
 
-    override fun write(path: String): OutputStream {
-        val node = requireNotNull(lookup(path, true))
+    override fun createNewOutput(path: String): OutputStream {
+        val created = createNode(path, directory = false)
+        tree(write = true)
+        return openOutput(created)
+    }
+
+    override fun write(path: String): OutputStream = openOutput(requireNotNull(lookup(path, true)))
+
+    private fun openOutput(node: Node): OutputStream {
         require(node.flags and Document.FLAG_SUPPORTS_WRITE.toLong() != 0L) { "Provider does not support writing" }
         return resolver.openOutputStream(node.uri, "wt") ?: throw FileNotFoundException("Cannot write document")
     }

@@ -67,7 +67,7 @@ class ToolVisionConsent(
         return id.takeIf { allowed && granted(image, config, id) }
     }
 
-    /** Native screenshots reuse the owning Conversation grant; this never prompts or changes it. */
+    /** A separate file read can inherit the screen-sharing grant from its registered source. */
     suspend fun requestMobileScreen(
         image: ImageReference,
         config: ProviderConfig,

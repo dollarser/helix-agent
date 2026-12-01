@@ -16,7 +16,8 @@ internal fun announceProotReady(facts: Properties) {
         Bundle().apply {
             putString(
                 "stream",
-                "PROOT_GOAL_KILL_READY pid=${android.os.Process.myPid()} job=${facts.getProperty("job")}\n",
+                "PROOT_GOAL_KILL_READY pid=${android.os.Process.myPid()} job=${facts.getProperty("job")} " +
+                    "marker=${facts.getProperty("marker")}\n",
             )
         },
     )

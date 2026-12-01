@@ -1,6 +1,7 @@
 <resources>
     <string name="plugin_import_invalid">无法识别插件包，或其中的配置、技能、引用文件无效。请选择完整的 ZIP 或 MCP 配置后重试。</string>
     <string name="plugin_import_marketplace">这是市场目录。请从市场页的“添加来源”导入，再选择插件安装。</string>
+    <string name="plugin_import_namespace_conflict">其他已安装插件已占用此 MCP 命名空间。请更新或移除原安装后再导入。</string>
     <string name="plugin_import_conflict">安装或来源已变化。请重新选择文件并预览，再确认更新。</string>
     <string name="plugin_import_limit">文件、组件数量或存储超过导入限制。请使用较小的完整插件包。</string>
     <string name="plugin_import_unsupported">没有可导入的技能或连接，或压缩格式不受支持。请使用受支持的插件包。</string>
@@ -18,7 +19,7 @@
     <string name="plugin_import_removed_connections">移除连接：%1$s</string>
     <string name="plugin_import_changed_connections">连接目标或认证配置变化：%1$s</string>
     <string name="plugin_import_reconnect">新增或变化的连接需重新连接，可能需要重新授权；其他连接保持现状。</string>
-    <string name="plugin_import_choose_target">发现已有本地安装。选择要更新的插件，或单独安装；同名不代表同一来源。</string>
+    <string name="plugin_import_choose_target">发现已有本地安装。请选择要更新的插件；同名不代表同一来源。</string>
     <string name="plugin_import_separate">单独安装</string>
     <string name="plugin_import_already_installed">此包已安装，将使用已有安装。</string>
     <string name="plugin_import_done">已添加：%1$s</string>

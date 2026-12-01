@@ -19,8 +19,10 @@ class ToolModelSchemaProjectionTest {
         val descriptor =
             ReadTool.descriptor().copy(name = ToolName("a".repeat(64)))
         val raw =
-            TokenEstimator.utf8Bytes(descriptor.name.value) +
-                ModelInputEstimate.toolBytes(descriptor.description, descriptor.inputSchema.toString())
+            ModelInputEstimate.toolBytes(
+                descriptor.description,
+                descriptor.inputSchema.toString(),
+            )
         assertEquals(64, descriptor.name.value.length)
         assertTrue(raw <= ToolDiscoveryWorkset.bytes(descriptor))
     }
@@ -29,7 +31,10 @@ class ToolModelSchemaProjectionTest {
         for (descriptor in listOf(ReadTool.descriptor(), WriteTool.descriptor())) {
             val original = descriptor.inputSchema.toString()
             val projected = ToolModelSchemaProjection.project(descriptor)
-            assertEquals(ToolPresentationMetadata.augment(FileToolArguments.modelSchema(descriptor)), projected)
+            assertEquals(
+                descriptor.inputSchema["properties"],
+                Json.parseToJsonElement(projected.inputSchemaJson).jsonObject["properties"],
+            )
             assertNull(projected.bindingRef)
             assertEquals(original, descriptor.inputSchema.toString())
             assertEquals(

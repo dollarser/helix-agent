@@ -62,26 +62,26 @@
 
 - [x] **额外App完整回归矩阵**：20个实际测试类，每API/发行包59项，API29/36 × consumer/developer共236/236、零跳过。首次误用文件名作RunControl类名导致各组57通过加1个初始化失败，原记录保留；修正选择器后整组复验通过，非产品代码修复。证据 `current-additional-app-fixed-result.json`。
 
-- [x] **额外模块本地回归**：API29/36各22/22（Root未授权5、Accessibility完整服务1、CLI Runtime本地契约16）；零跳过，合成凭据，非真实账号。原服务测试虽通过但清理存在缺陷，随后已修正并重新验证，见下项。
-- [x] **Accessibility宿主强停证据收口**：空enabled列表清理已修正并在两API按原顺序复验；另修正setup返回后进程已被instrumentation杀掉的问题。新运行中强停API29/36均通过，各有完整服务1/1及恢复1/1；setup有意中断，不计JUnit通过。见 [清理修复](../../bug-fixes/2026-09-07-accessibility-test-empty-settings-cleanup.md) 与 [强停顺序修复](../../bug-fixes/2026-09-07-accessibility-host-kill-after-instrumentation-exit.md)。
+- [x] **额外模块本地回归**：API29/36各22/22（Root未授权5、Accessibility完整服务1、CLI Runtime本地契约16）；零跳过，合成凭据，非真实账号。
+- [x] **Accessibility 宿主强停**：API29/36 各通过完整服务 1/1、运行中强停后恢复 1/1。setup 有意中断，单列。证据 `build/main-verification/current-automation-live-force-stop/`。
 
 - [x] **QuickJS修复后全仓主机复验**：34个实际Test任务强制执行，2,602/2,602、零跳过；18模块Debug Lint、Spotless、Detekt通过。证据 `post-json-full-host-result.json`、独立XML与1,057项源码/配置hash快照；18个聚合test任务不重复计入用例。
 
 - [x] **PRoot冷绑定与包状态宿主验收**：HXA-083脚本在API29/36各八阶段通过，包含卸载、强停、实际进程死亡与重连。证据 `build/main-verification/proot-host-lifecycle/083-results.json`。
-- [x] **PRoot生命周期前置与forced idle**：修正前台am kill未杀进程却当低内存证据的问题；API29/36修正后完整脚本均通过，独立forced idle作业各1/1且恢复原配置。见 [缺陷记录](../../bug-fixes/2026-09-07-proot-lifecycle-host-preconditions.md)。不等于真实内存压力或自然Doze验收。
+- [x] **PRoot 生命周期与 forced idle**：API29/36 完整脚本均通过，独立 forced idle 作业各 1/1 且恢复原配置。真实内存压力和自然 Doze 未验。证据 `build/main-verification/proot-host-lifecycle/086-results.json`。
 
 - [x] **PRoot模块当前两API复验**：API29/36各56/56，无跳过，包含内置资产安装与执行；专用通知权限条件已满足。证据 `build/main-verification/current-proot-api*/`。宿主分阶段生命周期仍另验。
 
 - [x] **当前核心整组回归复验**：API29/36 × 两发行包各87/87，共348/348，无跳过；Provider fixture修正已进入整组。证据 `build/main-verification/current-core-fixed-api*/`。API29浏览器短时27/27、文件38/38、Android工具30/30另有独立模块证据。
 - [x] **Provider phase4波动核查**：源码要求完整工具调用，模型此次返回stop被正确判失败；无生产代码修复结论。同配置同APK一次复验browser4/4通过，原count0 FAIL保留。此次未改探测门禁、请求或模型配置。证据 `build/main-verification/fixed45-current-snapshot-api34/browser-probe-retry/`。
 
-- [x] **Provider UI 与 M11 管理行兼容**：测试清理保留 Runtime 管理行、作用于目标可编辑行并显式滚动，API 29/36 × 两发行包共 20/20，无跳过。见 [缺陷记录](../../bug-fixes/2026-09-07-provider-ui-managed-row-fixtures.md)。后续两发行包核心矩阵各87/87 × 两 API，原 developer 83/87 的失败记录仍保留。
+- [x] **Provider UI 与 M11 管理行**：API29/36 × 两发行包各 5/5，合计 20/20，无跳过；随后核心矩阵四组各 87/87。证据 `build/main-verification/current-provider-ui-final-api*/`。
 
 - [x] **QuickJS Android 深层 JSON 栈溢出**：共享校验器改为显式容器栈，保留 512 层上限和原深层往返测试；JVM 85/85、API 29/34/36 各75/75，无跳过，静态检查及四 App APK 构建通过。原失败保留，见 [修复记录](../../bug-fixes/2026-09-07-quickjs-json-validator-stack-overflow.md)。后续当前核心矩阵与同包固定45项已安装并验证包含该修复的主 App APK。
-- [x] **Accessibility 评测改用当前模型快照**：不再预先提供 setup token，由模型 ui.snapshot 后执行精确点击；生产失效规则不变，新主包/测试包 API34 真实模型3/3。原失败保留，见 [修复记录](../../bug-fixes/2026-09-07-accessibility-eval-current-snapshot.md)。后续同包45项已完成核对，含一次browser探测复验，见统一结果。
+- [x] **Accessibility 当前快照**：API34 真实模型 3/3，覆盖精确点击、前台变化后暂停及敏感界面拒绝。证据 `build/main-verification/fixed45-current-snapshot-api34/accessibility/`。
 
-- [x] **Goal API 29/36 两发行包组件/UI 回归**：修正新装首启前置后四组各 44/44，总计 176/176，无跳过。原始通知失败和一次 Worker 超时保留；后者未复现且根因未确定。见 [缺陷记录](../../bug-fixes/2026-09-07-goal-reminder-first-launch-fixture.md)。
-- [x] **固定评测 MCP 取消边界修正**：首轮宿主 mcp-004 execution count 为 0，保留 FAIL；添加真实服务端执行开始确认后，新测试包 4/4、计数 0/1/1/1，不放宽门禁。见 [缺陷记录](../../bug-fixes/2026-09-07-mcp-eval-cancel-before-remote-start.md)。后续同一当前主包/测试包的45项已复核通过，含一次保留失败的browser探测复验，见下方统一结果。
+- [x] **Goal 组件/UI**：API29/36 × 两发行包各 44/44，合计 176/176，无跳过。API29 developer 另曾观察到一次未复现的 Worker 启动超时，根因未定。
+- [x] **固定评测 MCP 取消**：API34 四项通过，宿主执行次数依次为 0/1/1/1。证据 `build/main-verification/fixed45-final-api34/mcp/result.json`。
 
 - [x] **当前 APK API 29/36 模块与 CLI 矩阵**：每台 77/77（显式入口 1、IPC 16、存储 47、恢复 9、Provider fixture 契约 4），无跳过；新装 Runtime FORCE_STOPPED 的首轮失败及显式打开前置记录在全量验证报告。完整 App 矩阵和真实网络验收仍独立待完成。
 
@@ -120,7 +120,7 @@
 - [x] **Goal 界面取消与保存重试**：保存/提醒不再把协程取消转为普通状态错误，保存重试清除旧错误；保存取消 Job 回归先失败后通过，相关 API 34 组合 11/11。提醒取消竞态与其正常操作回归区分记录。
 - [x] **生产 HTTP 模型流 SIGKILL 首组**：API 34 宿主 fixture 保持连接，App PID 核实后杀进程；两次启动保持预算计账 5076 tokens/5000 ms、调用数 1，宿主请求计数不增长。进一步修复恢复后 ModelCall 遗留 RUNNING，覆盖历史记录、元数据保留及幂等审计，相关设备组件 20/20。首组仅 OpenAI Chat 脚本模型；后续三协议双边界结果见下一项。
 - [x] **三协议模型流双边界 SIGKILL**：Chat/Responses/Anthropic × 等待响应头/部分正文，当前同一 APK 共六次真实杀进程、十二次启动恢复断言成功，6/6；每组调用数 1、预算/状态幂等、宿主请求数不增长。宿主脚本模型、API 34，真实服务与工具后端另测。
-- [x] **API 29/36 强杀脚本与模型恢复扩展**：修复 SELinux 拒绝 run-as SIGKILL 的宿主权限路径，保留原失败；当前安装 APK hash 核对后三协议双边界 12/12、12 次实际 SIGKILL、24 次恢复无重放。Goal 预算/删除四组另通过，累计 8 次强杀。仅模拟器宿主 su 0 控制与 HTTP fixture，不计应用 Root 或真实服务验收。证据 `model-kill-api29-36-host-signal-fixed/`、`goal-kill-api29-36-host-signal-fixed/`；[缺陷记录](../../bug-fixes/2026-09-07-emulator-sigkill-selinux-authority.md)。
+- [x] **API29/36 强杀恢复**：三协议双边界 12/12、12 次 SIGKILL、24 次恢复无重放；Goal 预算/删除四组通过，另有 8 次强杀。限于模拟器宿主 su 0 和 HTTP fixture。证据 `model-kill-api29-36-host-signal-fixed/`、`goal-kill-api29-36-host-signal-fixed/`。
 - [x] **当前工具调度与恢复基线**：最新 consumer 的 ToolSchedulerDeviceTest + ProcessRecoveryTest 18/18，通过生产调度集成及持久恢复 fixture；该组合不含真实工具后端 SIGKILL，不替代下列中断矩阵。
 - [x] **MCP 执行中主进程强杀**：developer API 29/36 各一组，真实 SDK/HTTP 远端开始 + RUNNING 后 SIGKILL，socket EOF；两次启动不重发，原调用 INTERRUPTED 且恢复审计保留 uncertainToolCall，审批已消费，Goal 预算不返还。脚本模型/合成远端，证据 `mcp-live-kill-api29-unique-call/`、`mcp-live-kill-api36/`；显式后续 Continue 与其他后端仍单列。
 - [x] **跨 Turn 重复 Provider 工具调用 ID 主键冲突修复**：本地执行/审批 ID 与协议 ID 分离，持久原 ID/localId 映射并按原协议 ID 回填。API 29 保留旧冲突数据连续复用两次、API 36 一次，三组强杀/六次恢复通过。JVM 新增四项身份/历史测试双变体通过；[缺陷记录](../../bug-fixes/2026-09-07-provider-tool-id-local-identity.md)。

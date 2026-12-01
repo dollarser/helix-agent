@@ -4,7 +4,7 @@
 
 所有者要求继续完成剩余工作，并明确授权独占 API36 模拟器、本地 SGLang、定向检查后提交、clean 正式 P5 后推送。订阅真实账号暂缓；不使用真机或其他账号。起点为 `36807507`，保留主目录已有未跟踪调试脚本。
 
-本次主要修复验证入口与当前产品契约之间的漂移；不改变生产权限、模型预算、UNKNOWN 或压缩收益判定。当前状态与开放工作仍由 [status](../../development/status.md)、[HXA-232](../../development/tasks/HXA-232.md) 和 [HXA-190](../../development/tasks/HXA-190.md) 管理。
+本次主要修复验证入口与当前产品契约之间的漂移；不改变生产权限、模型预算、UNKNOWN 或压缩收益判定。当前状态与开放工作仍由 [status](../../development/status.md)、[HXA-232](../../completion-records/HXA-232.md) 和 [HXA-190](../../completion-records/HXA-190.md) 管理。
 
 ## 修复
 

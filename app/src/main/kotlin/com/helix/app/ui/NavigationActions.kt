@@ -23,6 +23,8 @@ internal class NavigationCompletion(
 ) {
     private var consumed = false
 
+    fun isActive(): Boolean = !consumed && isCurrent()
+
     fun complete(action: () -> Unit): Boolean {
         if (consumed) return false
         consumed = true

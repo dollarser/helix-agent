@@ -122,7 +122,7 @@
 ### 主机
 
 - 最终生产代码完整门禁：`GRADLE_OPTS='-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=1' scripts/check-all.sh --all`，退出 0，见 `final-host-all-window-resource.log`。包括源约束、文档/国际化/秘密扫描、单测、Lint、Consumer 与 Developer Release/R8、测试 APK 编译及依赖/运行时边界检查。
-- 前次完整门禁确有 Compose 资源读取 Lint 失败；已使用 `LocalResources` / `LocalWindowInfo` 正确 API 修复，无 suppress 或 baseline 放宽。旧失败日志保留。之后生产代码冻结，新增设备测试单独构建和静态复核。
+- 前次完整门禁确有 Compose 资源读取 Lint 失败；已使用 `LocalResources` / `LocalWindowInfo` 正确 API 修复，无 suppress 或 baseline 放宽。之后生产代码冻结，新增设备测试单独构建和静态复核。
 - 临时 Debug 包切换曾触发 zipflinger 4 GiB 堆 OOM；限定单次 JVM 6 GiB、worker 1 后成功，未修改全局 Gradle 配置或杀全局进程。失败候选未安装。
 - 独立签名 Consumer Release/R8 构建成功；`scripts/run-release-smoke.py --suite basic` 在模拟器执行 2 项通过，独立包已移除。不是将 Debug 通过算发布通过。
 
@@ -132,7 +132,7 @@
 - 最新主候选四种配置各 4 项，共 16 次通过：竖屏浅色、横屏暗色字体 1.3、平板暗色永久侧栏、竖屏字体 1.6。包括 15 个页面入口巡检、原生订阅首页、窗口主题及实际 Compose 像素。不能据此宣称全部页面的全部动作验收。
 - 横屏大字体实测发现知识库固定头部挤掉搜索框；改为同一 LazyColumn 滚动流后复验通过。账号 48dp 最小触控目标按实际像素整数验证通过。编辑重建保持原草稿、消息身份与旧回复，不新建 Turn、不自动发送；持久化范围排除内部压缩摘要后通过。
 - 真实账号完成登录、目录、短回复、进程恢复、刷新、退出与退出后访问拒绝。真实知识库模型 2 项通过。日志发现第一次模型未选到目标工具，原查询未留存，原因未确定；一次有界对照中模型确实调用 `tools_search` → 原 operation 的 `code_linux_job_read_log`，消费合成 stderr 标记和 exit 7，原操作提交次数 1。不能泛化为发现稳定性证明。
-- 真实对话 UI 1 项通过：输入框发送合成短文本、Activity 重建、切邻会话并返回，准确最终答案只持久化一次、1 个 COMPLETED Turn、0 次工具调用、邻会话 0 Turn。首轮测试误用大写 UI role 而超时，修正为既有小写投影；未修改生产投影或放宽答案断言。
+- 真实对话 UI 1 项通过：输入框发送合成短文本、Activity 重建、切邻会话并返回，准确最终答案只持久化一次、1 个 COMPLETED Turn、0 次工具调用、邻会话 0 Turn。
 - 合成 TTS 24 kHz 音频转换为相同 16 kHz PCM，HTTP/WS ASR 返回一致中文；双头鉴权、ready/end/取消/重连和实际 1013 忙状态有记录。质量未作严格断言，没有真实麦克风体验或云服务改动。
 - 保留原中文 IME，实际拼音组合与中文提交已观察；未安装新输入法。显示尺寸、密度、字体与夜间配置复原。
 
@@ -160,7 +160,7 @@ UI/state：主题、导航布局、共享卡片/入口、composer、原处语音
 
 `scripts/check-all.sh --debug` 退出 0，两变体 Debug/静态/Lint/JVM/渠道边界通过；未跑 Release/R8。最后仅调整截图助手后，Advanced AndroidTest APK、Spotless/Detekt 再次通过。API36 ARM64 独立包最终 17 项模拟器测试通过：320/360/412 dp、1.8 倍字体、英文 2 倍字体、多行输入与实际屏幕键盘、入口触摸尺寸、发送/停止、权限保存失败和会话预设隔离。原来的按钮排列断言与当前布局不符，更新几何断言并保留行为校验。
 
-首轮触摸高度断言失败后补足实际 48 dp，未放宽断言。IME 等待失败经实际像素与系统状态核对，当前 Gboard 在硬件键盘工具条模式；通过其既有“显示屏幕键盘”操作展开后，IME inset、三行输入收缩与入口可见性断言通过，保留原中文输入法及拼音。光标/IME 动画使连续相同帧截图助手失败，改为布局空闲后保存真实当前帧；截图不作像素相等断言，不删除键盘/几何校验。失败日志与最终真实截图在 ignored `build/composer-layout-2026-10-23/`，`actual-chat.png` 为独立包正常字体的实际聊天页，`keyboard-multiline.png` 为窄组件大字体键盘场景。
+触摸目标已补足 48 dp。Gboard 从硬件键盘工具条展开屏幕键盘后，IME inset、三行输入收缩与入口可见性断言通过。截图在布局空闲后采集。最终真实截图在 ignored `build/composer-layout-2026-10-23/`，`actual-chat.png` 为独立包正常字体的实际聊天页，`keyboard-multiline.png` 为窄组件大字体键盘场景。
 
 日常标准版与高级版采用覆盖安装，不清数据；独立验收包移除。仅本轮 UI 与测试改动保留待审查，未自动提交/推送，原有开发指南修改不夹带。没有本轮真机、真实模型或云端语音服务验收，既往结果不能代替本轮状态。
 

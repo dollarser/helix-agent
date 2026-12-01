@@ -7,6 +7,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from instrumentation_junit import require_passed
+
 serial, destination = sys.argv[1:]
 output = Path(destination)
 owner = json.loads((output / 'owner.json').read_text())
@@ -35,13 +38,16 @@ try:
     for width in (320, 360, 412):
         command('shell', 'wm', 'size', f'{width * 5 // 2}x2400')
         command('shell', 'wm', 'density', '400')
-        result = command('shell', 'am', 'instrument', '-w', '-e', 'class',
+        result = command('shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                          'com.helix.app.ui.WorkspaceCleanupDialogDeviceTest',
                          '-e', 'workspaceWidth', str(width), runner)
         (output / f'cleanup-{width}.txt').write_text(result)
-        assert 'OK (6 tests)' in result and 'FAILURES!!!' not in result, result
+        records = require_passed(result, classes=['com.helix.app.ui.WorkspaceCleanupDialogDeviceTest'])
+        expected = {lang + scale for lang in ('chinese', 'english', 'system') for scale in ('Default', 'Large')}
+        if not expected <= {method for _, method in records}:
+            raise ValueError(f'Missing language/font coverage at {width}dp')
         results.append({'widthDp': width, 'fontScales': [1, 2],
-                        'languageModes': ['ZH_CN', 'EN', 'SYSTEM'], 'tests': 6, 'result': 'passed'})
+                        'languageModes': ['ZH_CN', 'EN', 'SYSTEM'], 'tests': len(records), 'result': 'passed'})
 finally:
     command('shell', 'wm', 'size', '1080x2400')
 archive = command('exec-out', 'run-as', package, 'tar', '-C', 'files', '-cf', '-', 'hxa210-ui-evidence', binary=True)

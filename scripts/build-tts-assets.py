@@ -66,17 +66,22 @@ def restrict_to_melo(source):
 
 
 def signature():
-    return {'recipe':sha(Path(__file__)), 'asrLock':sha(ROOT/'config/asr/dependencies.lock.json'),
+    return {'recipe':sha(Path(__file__)), 'asrInputs': asr.input_signature(),
+            'preparedAsr': sha(asr.BUILD / 'manifest.json'),
             'modelLock':sha(ROOT/'config/tts/model.lock.json')}
+
+
+def required_outputs():
+    models = json.loads((ROOT / 'config/tts/model.lock.json').read_text())['files']
+    return {'speech.aar', 'assets/tts-model-lock.json', 'assets/tts-licenses/BUILD.txt',
+            'assets/tts-licenses/Melo-MIT.txt', 'assets/tts-licenses/sherpa-Apache-2.0.txt'} | {
+                'test-assets/tts-test/' + name for name in models}
 
 
 def verify():
     manifest=json.loads((BUILD/'manifest.json').read_text())
     if manifest['inputs'] != signature(): raise ValueError('Run scripts/build-tts-assets.py after input changes')
-    for name, item in manifest['outputs'].items():
-        path=BUILD/name
-        if path.stat().st_size != item['size'] or sha(path) != item['sha256']:
-            raise ValueError('TTS artifact mismatch: '+name)
+    asr.verify_outputs(BUILD, manifest['outputs'], required_outputs())
     print('Pinned combined JNI/model integrity verified; no eSpeak/Piper linked')
 
 
@@ -125,6 +130,9 @@ def build():
             out.write(BUILD/'native'/abi/'lib/libsherpa-onnx-jni.so',f'jni/{abi}/libsherpa-onnx-jni.so')
             out.write(old/'ort/jni'/abi/'libonnxruntime.so',f'jni/{abi}/libonnxruntime.so')
         out.writestr('proguard.txt','-keep class com.k2fsa.sherpa.onnx.** { *; }\n')
+    for folder in ('assets', 'test-assets'):
+        if (BUILD / folder).exists():
+            shutil.rmtree(BUILD / folder)
     assets=BUILD/'assets/tts-licenses'; assets.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(BUILD/'source/LICENSE',assets/'sherpa-Apache-2.0.txt')
     shutil.copyfile(BUILD/'model/LICENSE',assets/'Melo-MIT.txt')

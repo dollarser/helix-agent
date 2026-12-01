@@ -1,5 +1,3 @@
-import java.security.MessageDigest
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -35,7 +33,7 @@ android {
         externalNativeBuild.cmake { abiFilters("arm64-v8a", "x86_64") }
         targetSdk = 36
         versionCode = 1
-        versionName = "0.0.12"
+        versionName = "0.0.13"
         testInstrumentationRunner =
             if (isolatedRoomValidation) {
                 "com.helix.app.HelixIsolatedRoomTestRunner"
@@ -123,6 +121,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.webkit)
+    implementation(libs.jsoup)
     implementation(files(rootProject.file("build/tts/speech.aar")))
     "developerImplementation"(project(":runtime:terminal-renderer"))
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
@@ -182,7 +181,6 @@ dependencies {
     implementation(project(":provider:anthropic"))
     implementation(project(":provider:catalog"))
 
-    add("developerImplementation", project(":feature:files-allfiles"))
     add("developerImplementation", project(":tools:device-access"))
     add("developerImplementation", project(":extensions:mobile-use"))
     add("developerImplementation", project(":extensions:chat-reply"))
@@ -275,57 +273,6 @@ androidComponents {
             setOf("**/libav*.so", "**/libsw*.so", "**/libhelix_ffmpeg.so", "**/libhelix_ffprobe.so"),
         )
     }
-}
-
-// Consumer builds do not depend on these generated runtime inputs.
-abstract class VerifyDeveloperRuntimeAssets : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val assetsDirectory: DirectoryProperty
-
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val nativeLoader: RegularFileProperty
-
-    @get:OutputFile
-    abstract val stamp: RegularFileProperty
-
-    @TaskAction
-    fun verify() {
-        val runtimeAssets = assetsDirectory.get().asFile
-        val lock = groovy.json.JsonSlurper().parse(runtimeAssets.resolve("runtime-lock.json")) as Map<*, *>
-        val rootfs = (lock["components"] as List<*>).map { it as Map<*, *> }.single { it["id"] == "alpine-rootfs" }
-        val archiveName = (rootfs["url"] as String).substringAfterLast('/').removeSuffix(".gz")
-        val archive = runtimeAssets.resolve("rootfs/$archiveName")
-        val required =
-            listOf("proot/proot", "proot/loader", "proot/lib/libtalloc.so.2", "proot/lib/libandroid-shmem.so")
-        check(archive.isFile && required.all { runtimeAssets.resolve(it).isFile }) {
-            "Developer runtime inputs missing; run scripts/build-proot-assets.sh before building developer."
-        }
-        val digest = MessageDigest.getInstance("SHA-256")
-        archive.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            var count = input.read(buffer)
-            while (count >= 0) {
-                digest.update(buffer, 0, count)
-                count = input.read(buffer)
-            }
-        }
-        val sha = digest.digest().joinToString("") { "%02x".format(it) }
-        check(sha == rootfs["sha256"]) { "Developer RootFS differs from runtime-lock.json" }
-        val runtimeAssetStamp = stamp.get().asFile
-        runtimeAssetStamp.parentFile.mkdirs()
-        runtimeAssetStamp.writeText(sha + "\n")
-    }
-}
-val verifyDeveloperRuntimeAssets =
-    tasks.register<VerifyDeveloperRuntimeAssets>("verifyDeveloperRuntimeAssets") {
-        assetsDirectory.set(rootProject.file("runtime/proot-app/src/main/assets/runtime"))
-        nativeLoader.set(rootProject.file("runtime/proot-app/src/main/jniLibs/arm64-v8a/libhelix_loader.so"))
-        stamp.set(layout.buildDirectory.file("runtime-verification/inputs.sha256"))
-    }
-tasks.matching { it.name.startsWith("preDeveloper") && it.name.endsWith("Build") }.configureEach {
-    dependsOn(verifyDeveloperRuntimeAssets)
 }
 
 val verifyAsrAssets by tasks.registering(Exec::class) {

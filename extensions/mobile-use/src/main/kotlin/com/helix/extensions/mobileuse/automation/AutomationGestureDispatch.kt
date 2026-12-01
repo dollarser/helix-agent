@@ -23,7 +23,7 @@ internal class AutomationGestureDispatch(
         call: ExecutableToolCall,
         currentTarget: () -> AutomationDisplayTarget?,
         permittedWindows: () -> Boolean,
-        dispatched: () -> Unit,
+        consumeFrame: () -> Boolean,
     ): AutomationActionResult {
         validateAutomationGesture(
             strokes,
@@ -49,11 +49,10 @@ internal class AutomationGestureDispatch(
         try {
             val accepted =
                 AutomationServiceController.withDeviceLease(session.id, mutation = true) { _, current ->
-                    if (!canDispatch(call, frame, current, currentTarget, permittedWindows)) {
+                    if (!canDispatch(call, frame, current, currentTarget, permittedWindows) || !consumeFrame()) {
                         false
                     } else {
                         entered = true
-                        dispatched()
                         service.dispatchGesture(gesture, callback, Handler(Looper.getMainLooper()))
                     }
                 } == true

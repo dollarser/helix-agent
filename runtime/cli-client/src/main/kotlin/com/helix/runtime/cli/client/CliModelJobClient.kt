@@ -59,8 +59,9 @@ class CliModelJobClient(
         images: List<CliImageSnapshot> = emptyList(),
         onProgress: ((List<ModelEvent>) -> Unit)? = null,
         replayOwner: String? = null,
+        accountRevision: String? = null,
     ): AwaitOutcome {
-        val payload = CliModelRequestCodec.encode(request, provider, images, replayOwner)
+        val payload = CliModelRequestCodec.encode(request, provider, images, replayOwner, accountRevision)
         val requestSha256 = cliPayloadSha256(payload)
         val connection = supervisor.openConnection()
         if (connection is CliRuntimeConnection.Refused) return AwaitOutcome.Unavailable(connection.cause)

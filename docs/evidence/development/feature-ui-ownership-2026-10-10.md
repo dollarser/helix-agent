@@ -12,8 +12,8 @@
 
 命令：`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`。
 
-feature-ui-host-r4.log退出0，993任务（57执行、936up-to-date）；全仓JVM、detekt/格式、双渠道Debug lint/App/AndroidTest通过。首轮脚本因文件级注解中止，保留失败日志，按Git原文及SHA仅恢复本次部分移动后修正；后续编译暴露共享控件与SaveResult导入遗漏，逐项补实际导入，不扩大可见性或弱化测试。
+feature-ui-host-r4.log退出0，993任务（57执行、936up-to-date）；全仓JVM、detekt/格式、双渠道Debug lint/App/AndroidTest通过。
 
-`./scripts/check-all.sh --source`首轮发现原HTTP策略测试固定旧ProviderFormDialog路径；仅更新读取路径，原断言保留。修正后153项host及文档/ADR/国际化/秘密门禁通过，日志feature-ui-source-r2.log；所有产物在ignored build/maintenance-followup-20261010/。
+HTTP 策略测试按迁移后的 ProviderFormDialog 路径执行原断言。修正后153项host及文档/ADR/国际化/秘密门禁通过，日志feature-ui-source-r2.log；所有产物在ignored build/maintenance-followup-20261010/。
 
 设备与真实模型状态not requested，未启动/借用模拟器、覆盖日常APK或访问账号。AndroidTest仅编译，不是设备pass；目录归属改善不证明运行性能改善。性能与真机黑屏边界仍开放。

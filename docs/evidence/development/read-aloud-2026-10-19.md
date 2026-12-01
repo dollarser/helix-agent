@@ -48,7 +48,7 @@ MeloTTS Chinese INT8 单音色，模型 53,517,430 字节，词表/分词/数字
 ## 失败与修正
 
 - 首轮真实合成崩溃：sherpa JNI 查找 `invoke(float[]) -> Integer`，Kotlin indy lambda 只有擦除入口，触发 NoSuchMethodError/CheckJNI abort。改为显式对象实现 typed invoke，R8 精确保留回调，重新构建/实测。旧崩溃日志保留在本机 `build/tts/`。
-- 初轮旧 ASR 弹窗四项失败：测试依赖已授予麦克风权限，但设备基线关闭；注入 PCM 本身不录音。runner 仅该组临时授予、finally 恢复基线；不以失败假称通过。
+- 旧 ASR 弹窗初轮四项失败。最终该组临时授予麦克风权限、注入 PCM，结束后恢复设备基线。
 - 编译期格式、导入/依赖和短文本分段断言问题已定位修正；不削弱非空 PCM、资源校验、取消容量或 UI 效果断言。
 
 ## 保留边界

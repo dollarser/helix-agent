@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from instrumentation_junit import parse, require_passed, to_xml
+from instrumentation_junit import parse, require_passed, summary_passed, to_xml
 
 
 def event(code, name='method'):
@@ -11,6 +11,12 @@ def event(code, name='method'):
 
 
 class InstrumentationXmlTest(unittest.TestCase):
+    def test_nonempty_junit_only(self):
+        self.assertTrue(summary_passed("\nOK (2 tests)\n"))
+        for output in ("BUILD SUCCESSFUL", "OK (0 tests)", "FAILURES!!!\nTests run: 1, Failures: 1",
+                       "OK (2 tests)\nINSTRUMENTATION_FAILED", "OK (1 test)\nProcess crashed"):
+            self.assertFalse(summary_passed(output), output)
+
     def test_cli_accepts_raw_results_and_rejects_summary_only(self):
         script = Path(__file__).resolve().parents[1] / 'instrumentation_junit.py'
         for raw, code in [(event(1) + event(0) + 'INSTRUMENTATION_CODE: -1\n', 0), ('OK (1 test)', 1)]:
@@ -23,6 +29,21 @@ class InstrumentationXmlTest(unittest.TestCase):
             with self.subTest(count=count):
                 raw = ''.join(event(1, str(i)) + event(0, str(i)) for i in range(count))
                 self.assertEqual(len(require_passed(raw + 'INSTRUMENTATION_CODE: -1\n')), count)
+
+    def test_malformed_total_and_conflicting_runner_ends_cannot_pass(self):
+        valid = event(1) + event(0) + 'INSTRUMENTATION_CODE: -1\n'
+        for raw in ['INSTRUMENTATION_STATUS: numtests=unknown\n' + valid, valid + 'INSTRUMENTATION_CODE: 0\n']:
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                require_passed(raw)
+
+    def test_requested_classes_must_all_run_and_no_other_class_can_substitute(self):
+        first = event(1) + event(0)
+        second = first.replace('class=Fixture', 'class=Other')
+        final = 'INSTRUMENTATION_CODE: -1\n'
+        self.assertEqual(len(require_passed(first + second + final, classes=['Fixture', 'Other'])), 2)
+        for raw, classes in [(first, ['Fixture', 'Other']), (first + second, ['Fixture']), (second, ['Fixture'])]:
+            with self.subTest(classes=classes), self.assertRaises(ValueError):
+                require_passed(raw + final, classes=classes)
 
     def test_pass_validation_rejects_skips_failures_and_dynamic_total_mismatch(self):
         for code in (-1, -2, -3, -4):

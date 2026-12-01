@@ -17,7 +17,7 @@ failures = []
 for index, channel in enumerate(("developer", "consumer")):
     package = "com.helix.agent" + (".developer" if channel == "developer" else "")
     env = os.environ.copy()
-    env.update(HXA214_PACKAGE=package, HELIX_MERGED_SGLANG=str(channel == "developer").lower())
+    env["HXA214_PACKAGE"] = package
     for phase in (("recovery",) if os.environ.get("HELIX_RECOVERY_ONLY") == "true" else ("suite", "recovery")):
         output = ROOT / "build" / f"{run_name}-{channel}-{phase}"
         command = [sys.executable, "scripts/run-owned-emulator.py",

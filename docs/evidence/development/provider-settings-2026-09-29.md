@@ -17,7 +17,7 @@
 
 最终双渠道 app unit、debug lint、debug APK、AndroidTest APK、spotlessCheck、detekt 全部通过（876 个 Gradle task，不是测试用例数），日志 `build/provider-settings-final-gates.log`。新增 `ProviderDraftDiscoveryTest` 每渠道 3/3，通过有/无 Key 的三种自部署模板请求、未确认明文拒绝、选择持久化且不伪造测试通过状态。凭据添加/保留/替换及表单多选另有 instrumentation 覆盖。
 
-`check-all.sh --source` 通过：618 Markdown、213 HXA、35 ADR、1814 三语言资源键；日志 `build/provider-settings-source.log`。`git diff --check` 通过。首次格式和静态检查发现的长行/参数与复杂度问题已修正并重跑；失败日志保留，不计为通过。
+`check-all.sh --source` 通过：618 Markdown、213 HXA、35 ADR、1814 三语言资源键；日志 `build/provider-settings-source.log`。`git diff --check` 通过。
 
 初始实现时，新建/更新界面 instrumentation 只编译，设备验证 `not requested`；未访问真实模型服务、订阅账号或付费额度。临时网络鉴权测试使用内存 WireClient，数据均为合成 fixture。窄屏、大字体、实际账号登录和跨进程 UI 操作仍需设备定向验收。
 

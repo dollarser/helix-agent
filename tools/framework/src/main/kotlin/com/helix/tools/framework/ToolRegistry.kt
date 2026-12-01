@@ -45,6 +45,9 @@ class ToolRegistry(
 
     fun snapshot(): List<RegisteredToolBinding> = store.snapshot()
 
+    /** Immutable owner snapshot, replaced atomically with the admission bindings. */
+    fun ownerBindings(owner: String): List<RegisteredToolBinding> = store.ownerBindings(owner)
+
     fun resolveBinding(
         name: ToolName,
         version: ToolVersion,
@@ -73,8 +76,10 @@ class ToolRegistry(
         version: ToolVersion,
     ): Boolean = store.resolve(name, version) != null
 
-    fun resolveLatest(name: ToolName): ToolDescriptor? =
-        all().filter { it.name == name }.maxByOrNull { it.version.value }
+    fun resolveLatestBinding(name: String): RegisteredToolBinding? =
+        snapshot().filter { it.ref.name.value == name }.maxByOrNull { it.ref.version.value }
+
+    fun resolveLatest(name: ToolName): ToolDescriptor? = resolveLatestBinding(name.value)?.descriptor
 
     fun all(): List<ToolDescriptor> =
         snapshot().map { it.descriptor }.sortedWith(compareBy({ it.name.value }, { it.version.value }))

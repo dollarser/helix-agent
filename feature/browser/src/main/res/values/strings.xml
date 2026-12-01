@@ -68,6 +68,15 @@
     <string name="browser_tab_switcher_title">标签页管理</string>
     <string name="browser_tab_incognito">不记录历史（共享站点数据）</string>
     <string name="browser_tab_close_all">关闭全部</string>
+    <string name="browser_tab_search">搜索标签页</string>
+    <string name="browser_tab_empty">没有打开的标签页</string>
+    <string name="browser_tab_no_matches">没有匹配的标签页</string>
+    <string name="browser_tab_close_named">关闭标签页「%1$s」</string>
+    <string name="browser_tab_close_all_message">要关闭全部 %1$d 个标签页吗？</string>
+    <string name="browser_tab_recent">最近关闭</string>
+    <string name="browser_tab_undo">撤销关闭</string>
+    <string name="browser_tab_limit">已打开 %1$d 个标签页，请先关闭一个标签页。</string>
+    <string name="browser_tab_reopen_failed">暂时无法重新打开，请重试。</string>
     <string name="browser_find_placeholder">在网页中查找…</string>
     <string name="browser_find_no_matches">无匹配</string>
     <string name="browser_scripts_title">用户脚本</string>

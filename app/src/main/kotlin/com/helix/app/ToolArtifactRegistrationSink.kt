@@ -25,11 +25,40 @@ internal class ToolArtifactRegistrationSink(
         sessionId: String,
         record: WorkspaceArtifactStore.ArtifactRecord,
     ) {
+        registerAndGetId(sessionId, record)
+    }
+
+    fun registerAndGetId(
+        sessionId: String,
+        record: WorkspaceArtifactStore.ArtifactRecord,
+    ): String {
+        lateinit var registeredId: String
         val scopePath = FileScopePath(record.scopeId, record.relativePath)
         openWorkspaceFile?.let { open ->
             storage.withTransaction {
-                storage.artifacts.registerOrRefreshStream(
-                    com.helix.core.storage.entity.ArtifactEntity(
+                registeredId =
+                    storage.artifacts
+                        .registerOrRefreshStream(
+                            com.helix.core.storage.entity.ArtifactEntity(
+                                record.id,
+                                sessionId,
+                                scopePath.toModelReference(),
+                                record.mediaType,
+                                record.sizeBytes,
+                                record.sha256,
+                                record.turnId,
+                                record.purpose,
+                            ),
+                        ) { open(scopePath) }
+                        .id
+            }
+            return registeredId
+        }
+        val file = resolveWorkspaceFile(scopePath)
+        storage.withTransaction {
+            registeredId =
+                storage.artifacts
+                    .registerOrRefresh(
                         record.id,
                         sessionId,
                         scopePath.toModelReference(),
@@ -37,25 +66,10 @@ internal class ToolArtifactRegistrationSink(
                         record.sizeBytes,
                         record.sha256,
                         record.turnId,
+                        file,
                         record.purpose,
-                    ),
-                ) { open(scopePath) }
-            }
-            return
+                    ).id
         }
-        val file = resolveWorkspaceFile(scopePath)
-        storage.withTransaction {
-            storage.artifacts.registerOrRefresh(
-                record.id,
-                sessionId,
-                scopePath.toModelReference(),
-                record.mediaType,
-                record.sizeBytes,
-                record.sha256,
-                record.turnId,
-                file,
-                record.purpose,
-            )
-        }
+        return registeredId
     }
 }

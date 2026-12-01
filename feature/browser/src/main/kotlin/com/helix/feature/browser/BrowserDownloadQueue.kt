@@ -2,10 +2,11 @@ package com.helix.feature.browser
 
 import android.content.Context
 import android.net.Uri
-import android.webkit.WebView
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -33,33 +34,31 @@ internal class BrowserDownloadQueue(
      * DENIED row — no bytes are ever fetched for a denied item.
      */
     fun requestDownload(request: DownloadRequest) {
-        when (val decision = BrowserDownloadPolicy.evaluate(request)) {
-            is DownloadDecision.Save -> {
-                _downloads.value =
-                    _downloads.value +
+        val id = newDownloadId()
+        val item =
+            when (val decision = BrowserDownloadPolicy.evaluate(request)) {
+                is DownloadDecision.Save -> {
                     DownloadItem(
-                        id = newDownloadId(),
-                        url = request.url,
-                        fileName = decision.targetName,
-                        declaredBytes = decision.declaredBytes,
-                        status = DownloadStatus.PENDING_CHOICE,
+                        id,
+                        request.url,
+                        decision.targetName,
+                        decision.declaredBytes,
+                        DownloadStatus.PENDING_CHOICE,
                     )
-            }
+                }
 
-            is DownloadDecision.Denied -> {
-                _downloads.value =
-                    _downloads.value +
+                is DownloadDecision.Denied -> {
                     DownloadItem(
-                        id = newDownloadId(),
+                        id = id,
                         url = request.url,
-                        fileName =
-                            BrowserDownloadPolicy.sanitizeName(request.suggestedName).ifBlank { "download" },
+                        fileName = BrowserDownloadPolicy.sanitizeName(request.suggestedName).ifBlank { "download" },
                         declaredBytes = if (request.contentLength > 0) request.contentLength else -1L,
                         status = DownloadStatus.DENIED,
                         denial = decision.reason,
                     )
+                }
             }
-        }
+        _downloads.update { it + item }
     }
 
     /**
@@ -75,27 +74,37 @@ internal class BrowserDownloadQueue(
         itemId: String,
         documentUri: Uri,
     ) {
-        val item = _downloads.value.firstOrNull { it.id == itemId } ?: return
-        if (item.status != DownloadStatus.PENDING_CHOICE) return
-        if (!BrowserDownloadPolicy.isHttpUrl(item.url)) {
-            markDownload(itemId, DownloadStatus.DENIED, denial = DownloadDenial.URL)
-            return
-        }
-        markDownload(itemId, DownloadStatus.SAVING)
+        val before =
+            _downloads.getAndUpdate { downloads ->
+                downloads.map { item ->
+                    if (item.id != itemId || !item.canSave()) {
+                        item
+                    } else if (BrowserDownloadPolicy.isHttpUrl(item.url)) {
+                        item.copy(status = DownloadStatus.SAVING, detail = null)
+                    } else {
+                        item.copy(status = DownloadStatus.DENIED, denial = DownloadDenial.URL, detail = null)
+                    }
+                }
+            }
+        val item = before.firstOrNull { it.id == itemId && it.canSave() } ?: return
+        if (!BrowserDownloadPolicy.isHttpUrl(item.url)) return
         downloadExecutor.execute {
             val (status, detail) = streamToDocument(item, documentUri)
-            // StateFlow is synchronized; this is the single sanctioned off-main-thread
-            // write in this class.
-            markDownload(itemId, status, detail = detail)
+            _downloads.update { downloads ->
+                downloads.map { if (it.id == itemId) it.copy(status = status, detail = detail) else it }
+            }
         }
     }
 
     /** Removes a finished / denied row; an in-flight SAVING row cannot be interrupted. */
     fun dismissDownload(itemId: String) {
-        val item = _downloads.value.firstOrNull { it.id == itemId } ?: return
-        if (item.status == DownloadStatus.SAVING) return
-        _downloads.value = _downloads.value.filterNot { it.id == itemId }
+        _downloads.update { downloads ->
+            downloads.filterNot { it.id == itemId && it.status != DownloadStatus.SAVING }
+        }
     }
+
+    private fun DownloadItem.canSave(): Boolean =
+        status == DownloadStatus.PENDING_CHOICE || status == DownloadStatus.FAILED
 
     /** One fail-closed return per guard (non-2xx response / unopenable document). */
     @Suppress("ReturnCount")
@@ -113,7 +122,7 @@ internal class BrowserDownloadQueue(
             val responseCode = connection.responseCode
             if (responseCode !in 200..299) return DownloadStatus.FAILED to "HTTP $responseCode"
             val out =
-                appContext.contentResolver.openOutputStream(documentUri)
+                appContext.contentResolver.openOutputStream(documentUri, "wt")
                     ?: return DownloadStatus.FAILED to appContext.getString(R.string.browser_download_cannot_open)
             out.use { output ->
                 connection.inputStream.use { input -> copyWithCap(input, output) ?: DownloadStatus.SAVED to null }
@@ -149,26 +158,6 @@ internal class BrowserDownloadQueue(
             }
             output.write(buffer, 0, read)
         }
-    }
-
-    private fun markDownload(
-        itemId: String,
-        status: DownloadStatus,
-        denial: DownloadDenial? = null,
-        detail: String? = null,
-    ) {
-        _downloads.value =
-            _downloads.value.map {
-                if (it.id == itemId) {
-                    it.copy(
-                        status = status,
-                        denial = denial ?: it.denial,
-                        detail = detail ?: it.detail,
-                    )
-                } else {
-                    it
-                }
-            }
     }
 
     private fun newDownloadId(): String = "dl-" + UUID.randomUUID()

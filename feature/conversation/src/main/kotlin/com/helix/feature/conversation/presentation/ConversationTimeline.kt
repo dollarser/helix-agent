@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,38 +34,48 @@ import androidx.compose.ui.unit.dp
 import com.helix.feature.conversation.R
 import com.helix.ui.shared.IndicatedLazyColumn
 
+private fun LazyListState.endAnchorVisible(): Boolean {
+    val layout = layoutInfo
+    val anchor = layout.visibleItemsInfo.lastOrNull() ?: return false
+    return anchor.key == "timeline-end" && anchor.offset >= layout.viewportStartOffset &&
+        anchor.offset + anchor.size <= layout.viewportEndOffset
+}
+
+private fun LazyListState.endScrollTarget(): Int? {
+    val layout = layoutInfo
+    val lastIndex = layout.totalItemsCount - 1
+    if (lastIndex < 0 || isScrollInProgress || !canScrollForward) return null
+    // In a very short viewport even the trailing padding can fill the list. Repeating the same
+    // scrollToItem cannot move its last item any further and would trigger another layout forever.
+    return lastIndex.takeUnless { firstVisibleItemIndex == it && firstVisibleItemScrollOffset == 0 }
+}
+
 /** Following is presentation state: user scrolling never changes the running task. */
 @Composable
 // Pausing following and replacing a history window have distinct behavior.
 @Suppress("FunctionName", "LongParameterList")
 fun ConversationTimeline(
     sessionId: String?,
-    contentVersion: Any?,
     modifier: Modifier = Modifier,
     followContent: Boolean = true,
     followingResetKey: Any? = Unit,
-    state: androidx.compose.foundation.lazy.LazyListState =
-        androidx.compose.foundation.lazy
-            .rememberLazyListState(),
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     // Searching pauses following; only changing the session/history window resets the user's reading choice.
-    key(sessionId, followingResetKey) { FollowingTimeline(state, contentVersion, modifier, followContent, content) }
+    key(sessionId, followingResetKey) { FollowingTimeline(state, modifier, followContent, content) }
 }
 
 @Composable
 @Suppress("FunctionName", "LongMethod")
 private fun FollowingTimeline(
-    state: androidx.compose.foundation.lazy.LazyListState,
-    contentVersion: Any?,
+    state: LazyListState,
     modifier: Modifier,
     followContent: Boolean,
     content: LazyListScope.() -> Unit,
 ) {
     var following by rememberSaveable { mutableStateOf(true) }
     var automaticScroll by remember { mutableStateOf(false) }
-    val count by remember { derivedStateOf { state.layoutInfo.totalItemsCount } }
-    val viewport by remember { derivedStateOf { state.layoutInfo.viewportEndOffset } }
     val connection =
         remember {
             object : NestedScrollConnection {
@@ -80,27 +90,25 @@ private fun FollowingTimeline(
         }
     LaunchedEffect(state) {
         snapshotFlow {
-            val layout = state.layoutInfo
-            val endVisible =
-                layout.visibleItemsInfo.any {
-                    it.key == "timeline-end" && it.offset >= layout.viewportStartOffset &&
-                        it.offset + it.size <= layout.viewportEndOffset
-                }
-            Triple(state.isScrollInProgress, state.canScrollForward, endVisible)
+            Triple(state.isScrollInProgress, state.canScrollForward, state.endAnchorVisible())
         }.collect { (scrolling, hasLater, endVisible) ->
             if (scrolling && !automaticScroll) following = false
             // Restoration can temporarily report no later items before layout. Require the real end anchor.
             if (endVisible && !scrolling && !hasLater) following = true
         }
     }
-    LaunchedEffect(contentVersion, followContent, following, count, viewport) {
-        if (followContent && following && count > 0) {
-            automaticScroll = true
-            try {
-                // A trailing anchor also exposes the end of a message taller than the viewport.
-                state.scrollToItem(count - 1)
-            } finally {
-                automaticScroll = false
+    LaunchedEffect(state, followContent, following) {
+        if (!followContent || !following) return@LaunchedEffect
+        // Each completed layout can expose more of a growing reply even when the item count stays fixed.
+        snapshotFlow { state.layoutInfo }.collect { layout ->
+            val lastIndex = layout.totalItemsCount - 1
+            if (following && state.endScrollTarget() != null) {
+                automaticScroll = true
+                try {
+                    state.scrollToItem(lastIndex)
+                } finally {
+                    automaticScroll = false
+                }
             }
         }
     }

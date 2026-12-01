@@ -101,7 +101,14 @@ private fun SessionInputPendingRow(
             )
             if (record.needsAttention) {
                 Text(
-                    stringResource(ConversationR.string.session_input_needs_attention),
+                    stringResource(
+                        if (record.blockedReason == "INPUT_CONFIGURATION_CHANGED") {
+                            R.string.session_input_parked_configuration
+                        } else {
+                            record.blockedReason?.let(ChatSubmissionErrorMapper::stringResFor)
+                                ?: ConversationR.string.session_input_needs_attention
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

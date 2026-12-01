@@ -20,25 +20,18 @@ internal class LinuxLiveWorkspace(
             LinuxRunTool.ParsedResult.ParseFailure(
                 "Workspace unavailable or unsupported for in-place execution; check the bound directory and paths. " +
                     "Native file tools still access document sources in place. " +
-                    "Only choose explicit snapshot mode when CLI needs it. Nothing was submitted or copied.",
+                    "Nothing was submitted or copied.",
             )
         }
 
     fun prepare(call: LinuxRunTool.ParsedLinuxCall): LinuxRunTool.ParsedLinuxCall {
-        if (call.snapshot) {
-            require(call.artifactPaths.isEmpty()) { "Snapshot deliverables use output/" }
-            return call
-        }
-        require(
-            call.outputReference == null,
-        ) { "In-place execution keeps files in place; use artifacts, not output import" }
         val reference =
             FileScopePath.fromModelReference(
                 requireNotNull(call.workspaceReference) { "Workspace required" },
             )
         val root = resolve(reference).canonicalFile
         require(allowedRoots().any { it.path == it.canonicalPath && root.toPath().startsWith(it.toPath()) }) {
-            "This workspace has no supported local POSIX mapping; explicitly select snapshot mode"
+            "This workspace has no supported local POSIX mapping"
         }
         java.nio.file.Files
             .newDirectoryStream(root.toPath())
@@ -48,7 +41,7 @@ internal class LinuxLiveWorkspace(
         call.inputReferences.forEach { input ->
             val path = FileScopePath.fromModelReference(input)
             require(path.scopeId == reference.scopeId && within(reference.relativePath, path.relativePath)) {
-                "Input is outside the mounted workspace; copy it explicitly or select snapshot mode"
+                "Input is outside the mounted workspace"
             }
         }
         require(call.artifactPaths.size <= 64 && call.artifactPaths.distinct().size == call.artifactPaths.size)

@@ -1,4 +1,4 @@
-# Bug Fix: 模拟器基线输入连接就绪、Compose lint 与测试证据汇总
+# Bug Fix: Compose 窗口尺寸读取与双渠道 lint
 
 Status: fixed
 Date: 2026-09-09
@@ -9,30 +9,23 @@ Affected modules: app UI, browser androidTest, host test scripts
 
 ## Problem
 
-- 两处布局使用Configuration.screenHeightDp，App两flavor lint实际报错；locale测试读取LocalContext的Configuration也报错。改为LocalWindowInfo的高度经LocalDensity换成dp，保留640dp/fontScale判定；测试使用LocalConfiguration。
-- Autofill夹具在DOM focus后立即要求native InputConnection非空，独立API36冷启动也复现失败。加入有界就绪等待后通过；真实commitText、dataset选择、表单成功页、实际onSaveRequest和撤销断言均保留。未改生产浏览器、未用JS赋值替代输入、未吞掉输入失败。
-- 夹具HTTP响应在Activity重建/取消时可能Broken pipe，使后台线程异常终止整个测试进程。合并响应写入并仅处理SocketException，记录客户端断开；业务成功仍须页面和真实填充/保存断言，响应未交付不会返回假成功。
-- 旧临时runner只匹配一层模块目录且忽略testsuites根节点，可能漏掉失败；隔离复验会覆盖原XML。新增严格解析工具及每attempt归档runner，拒绝空数据、重复case和计数不一致；失败/skip分别统计，未知skip不自动当PASS。设备排他锁防止本runner重复占用同一serial。
+两处 App 布局读取 `Configuration.screenHeightDp`，两个渠道的 App lint 均报错。
 
 ## Impact
 
-现有布局lint阻断App质量门禁；Autofill存在输入就绪竞态和夹具socket异常，阻断可靠的浏览器长稳预检。错误汇总会把遗漏/跳过当成通过，或把已通过的历史用例误判从未成功。
+窗口尺寸读取阻断 App 布局质量门禁。
 
 ## Root cause
 
-历史HXA-160的API36 Autofill已通过完整套件和三次独立重复，“新测试从未通过”不成立。当前与历史WebView均为133.0.6943.137，连续失败只能描述该环境复现，不能推导平台不支持。此次仅等待native连接即可成功，支持夹具同步问题。
-
-原EV-01浏览器38项应为35通过/1失败/2跳过，总336项为330通过/1失败/5跳过。8/9 Gradle任务包括构建，不是9组设备测试；00-install-app只assemble。原盘点只存在四个APK只读副本，不是七个，后续安装又直接使用Gradle输出。EV-00须重新冻结，EV-01仍未全矩阵验收。
-
-HXA-160记录的根级lintDebug命令确实成功，但日志没有App的flavor lint任务，因此不能称完整App lint通过。此次必须显式验证:app:lintConsumerDebug与:app:lintDeveloperDebug。历史命令不篡改，覆盖范围按本勘误修正。
+布局直接依赖 Configuration 屏幕高度。HXA-160 曾执行的根级 lintDebug 没有覆盖 App 的 flavor lint 任务。
 
 ## Fix and invariants
 
-修复仅更换窗口尺寸读取、等待真实输入连接并记录客户端响应取消。输入超时仍失败，真实系统填充/保存断言不降低；不改生产浏览器、数据库、权限或ADR。脚本归档每次XML并从case节点核对计数，不能以退出码或构建成功冒充设备通过。
+从 `LocalWindowInfo` 读取当前窗口高度，通过 `LocalDensity` 转换为 dp，保留原有 640dp 和 fontScale 判定。
 
 ## Alternatives considered
 
-额外真实点击加等待的试验可通过，但仅等待原连接已经充分，最终不保留点击。逐键注入增加输入路径变化；JS赋值可能绕过Autofill通知，均未采用。未禁用lint或添加baseline/suppression；未放宽生产资源门限。
+保留 lint 检查和原有布局阈值，分别运行两个渠道的 App lint。
 
 ## Regression verification
 
@@ -41,7 +34,7 @@ HXA-160记录的根级lintDebug命令确实成功，但日志没有App的flavor 
 - `JAVA_HOME=JDK17 ./gradlew :feature:browser:assembleDebugAndroidTest :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest --max-workers=1`：通过；两flavor各0 errors/0 warnings/5 hints。
 - `JAVA_HOME=JDK17 ./gradlew spotlessApply :feature:browser:assembleDebugAndroidTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt --max-workers=1`：通过；Consumer336项、Developer360项，各4项既有条件skip，零failure/error。
 
-最终设备结果见本文件后续验收补充。原始attempt位于隔离工作区忽略的`build/ev-repair/`；失败、仅等待对照、最终单例与完整套件分别保留。提前启动的UI构建在设备测试开始前取消，CANCELLED记录保留，随后独立串行重跑。API29首次AVD启动未建立console/ADB连接，停止自身进程改独立端口后复跑，记基础设施失败，不记产品失败。
+原始验收证据位于隔离工作区的 `build/ev-repair/`。
 
 这两个脚本仅修短测结果归档/判断，不是完整长稳runner，不宣称实现APK安装身份校验、72设备小时或EV-00～12验收。正式长稳仍需先按计划补齐夹具、冻结产物和pilot。
 

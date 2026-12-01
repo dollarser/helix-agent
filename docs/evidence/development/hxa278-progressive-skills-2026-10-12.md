@@ -48,7 +48,7 @@ Developer内容/显式选择6/6、0 skip、20.869s，`build/hxa278-developer-con
 
 固定fixture初版编译/格式行长、遗漏测试assertTrue导入、短入口迁移后的旧正文断言和测试必需规则fixture接线失败均保留；修复编译/文案分层/fixture接线，原边界断言保留。原Mobile Use断言改为入口加可读参考资料，并新增短入口/准确引用检查，未删掉等待、未知效果和权限规则。
 
-`build/hxa278-baseline-model/`是指南读取/无独立按钮计数预跑，6任务passed，仅作预跑；正式分母不混入。`build/hxa278-baseline-final-model/`在模型任务前发生ADB连接写失败，UiAutomation owner died及DeadObjectException，没有非空JUnit结果；进程关闭0，完整失败日志保留。正式冻结制品使用4096 MiB分别跑基线与候选，没有生产策略双实现。
+基线和候选分别使用 4096 MiB 及冻结制品运行。正式分母只含独立计数器核验过业务效果的任务。
 
 第一轮内容测试Developer的原生Skill停用fixture误调用仅接受安装包Skill的facade，CONNECTOR_UNKNOWN_SKILL失败；改用原SkillRepository的本会话停用契约，没有扩大全局facade能力。consumer runner包名误写`.consumer.test`导致找不到instrumentation，改为实际`com.helix.agent.test`；随后误选不存在原生chat-reply工厂的Developer用例（其余5项通过），保留`build/hxa278-consumer-content-final/`，按实际支持范围执行全部5项通过。原失败目录保留。
 

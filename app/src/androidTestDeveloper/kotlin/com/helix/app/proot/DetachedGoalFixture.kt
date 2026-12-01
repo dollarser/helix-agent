@@ -20,7 +20,6 @@ import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.io.File
 import java.util.UUID
 
 /** Scripted model output, real Provider stream, Goal admission, Dispatcher and Runtime. */
@@ -36,7 +35,12 @@ internal class DetachedGoalFixture(
     var turn = ""
 
     @Volatile var leaseId: String? = null
-    val output = File(app.filesDir, "workspaces/app/output/goal-${UUID.randomUUID()}.txt")
+    val output get() =
+        storage.workspaces
+            .managedDirectory(
+                requireNotNull(storage.workspaces.binding(session)).workspaceId,
+            ).resolve("result.txt")
+            .toFile()
 
     suspend fun prepare() {
         ensureInstalledRuntime(app)
@@ -81,7 +85,12 @@ internal class DetachedGoalFixture(
                 ScriptedTaskModelServer.Step(DetachedJobTools.START) {
                     buildJsonObject {
                         put("script", script)
-                        put("output", "scope:app:output/${output.name}")
+                        put(
+                            "artifacts",
+                            kotlinx.serialization.json.JsonArray(
+                                listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
+                            ),
+                        )
                         put("leaseSeconds", 20)
                     }.toString()
                 },
@@ -136,10 +145,13 @@ internal class DetachedGoalFixture(
                             } else {
                                 "sleep 2; "
                             }
-                        // This archive-import journey deliberately uses the supported snapshot mode.
-                        put("workspaceMode", "snapshot")
                         put("script", delay + "printf await-result > result.txt")
-                        put("output", "scope:app:output/${output.name}")
+                        put(
+                            "artifacts",
+                            kotlinx.serialization.json.JsonArray(
+                                listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
+                            ),
+                        )
                         put("leaseSeconds", if (expireLease) 2 else 20)
                         if (auto) {
                             put("waitMode", "AUTO")

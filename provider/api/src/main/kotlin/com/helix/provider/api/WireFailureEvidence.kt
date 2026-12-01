@@ -37,6 +37,17 @@ internal class WireFailureEvidence {
     private var errorParameter: String? = null
     private var secrets: List<String> = emptyList()
 
+    val allowsSizeRecovery: Boolean
+        get() =
+            !serverForbidsRetry && bodyState != ErrorBodyState.TRUNCATED && bodyState != ErrorBodyState.READ_FAILED &&
+                (retryAfter(response?.headers.orEmpty()) ?: 0L) == 0L && serverError in
+                setOf(
+                    null,
+                    ServerError.UNKNOWN,
+                    ServerError.INVALID_REQUEST_ERROR,
+                    ServerError.CONTEXT_LENGTH_EXCEEDED,
+                )
+
     fun requestHeaders(headers: Map<String, String>) {
         val sensitive = Regex("(?i)(authorization|key|token|cookie)")
         secrets =
@@ -120,7 +131,7 @@ internal class WireFailureEvidence {
                 chunks++
                 val count = minOf(chunk.size, ERROR_PREFIX_BYTES - prefix.size())
                 prefix.write(chunk, 0, count)
-                truncated = prefix.size() == ERROR_PREFIX_BYTES
+                truncated = count < chunk.size
                 !truncated
             }
             bodyState =
@@ -164,9 +175,12 @@ internal class WireFailureEvidence {
         val labels =
             listOf(parsed["error_code"], error["code"], error["type"])
                 .mapNotNull { (it as? JsonPrimitive)?.content }
-        serverError = labels.firstNotNullOfOrNull { label ->
-            ServerError.entries.firstOrNull { it != ServerError.UNKNOWN && it.name.equals(label, true) }
-        } ?: ServerError.UNKNOWN
+        val categories =
+            labels.mapNotNull { label ->
+                ServerError.entries.firstOrNull { it != ServerError.UNKNOWN && it.name.equals(label, true) }
+            }
+        serverError = categories.firstOrNull { it !in SIZE_ERROR_CATEGORIES }
+            ?: categories.firstOrNull() ?: ServerError.UNKNOWN
         return ErrorBodyState.JSON
     }
 
@@ -224,6 +238,8 @@ internal class WireFailureEvidence {
             .retryAfterMillis
 
     companion object {
+        private val SIZE_ERROR_CATEGORIES =
+            setOf(ServerError.INVALID_REQUEST_ERROR, ServerError.CONTEXT_LENGTH_EXCEEDED)
         private const val ERROR_PREFIX_BYTES = 8192
 
         fun reason(error: IOException): Reason =

@@ -5,6 +5,7 @@ import com.helix.extensions.plugin.PluginPackage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,11 +48,14 @@ class PluginImportReviewTest {
     }
 
     @Test fun sameNameRequiresExplicitTargetAndCapturesItsRevision() {
-        val first = record("one", "local:first", "old")
+        val first = record("one", "local:first", "old").copy(endpoints = emptyList())
         val second = record("two", "local:second", "old")
         val review = PluginImportReview.capture(bundle, listOf(first, second))
         assertTrue(review.needsChoice)
         assertNull(review.target)
+        assertEquals(listOf(second), review.candidates)
+        assertFalse(review.canInstallSeparately)
+        assertThrows(IllegalArgumentException::class.java) { review.chooseSeparate() }
         val selected = review.chooseTarget(second.id)
         assertEquals("local:second", selected.identity)
         assertEquals(3L, selected.target?.revision)
@@ -60,7 +64,7 @@ class PluginImportReviewTest {
     }
 
     @Test fun separateInstallDoesNotOverwriteCanonicalIdentityAfterEarlierUpdate() {
-        val updated = record(hash = "newer-content")
+        val updated = record(hash = "newer-content").copy(endpoints = emptyList())
         val review = PluginImportReview.capture(bundle, listOf(updated), uniqueId = { "unique" })
         assertTrue(review.needsChoice)
         assertEquals("$canonical:unique", review.chooseSeparate().identity)
@@ -72,15 +76,30 @@ class PluginImportReviewTest {
         val market = record(identity = "market:trusted/sample")
         val native = record("native").copy(native = NativePluginComponent("sample", "runtime"))
         val otherFormat = record("different", "local:other").copy(source = "OTHER")
-        val review = PluginImportReview.capture(bundle, listOf(market, native, otherFormat))
-        assertNull(review.target)
-        assertTrue(review.candidates.isEmpty())
-        assertEquals(canonical, review.identity)
+        listOf(market, native, otherFormat).forEach { owner ->
+            val error =
+                assertThrows(IllegalArgumentException::class.java) {
+                    PluginImportReview.capture(bundle, listOf(owner))
+                }
+            assertEquals(MCP_NAMESPACE_CONFLICT, error.message)
+        }
+    }
+
+    @Test fun fullPublishedSpellingNotInstallationOrShortEndpointNameDefinesCollision() {
+        val endpoint = bundle.endpoints.single()
+        val owner = record().copy(name = "ONE_two", enabled = false)
+        assertEquals(listOf(owner), namespaceOwners("one", listOf(endpoint.copy(name = "two_MAIN")), listOf(owner)))
+        assertTrue(namespaceOwners("another", listOf(endpoint), listOf(owner)).isEmpty())
+        assertTrue(namespaceOwners(owner.name, listOf(endpoint.copy(name = "other")), listOf(owner)).isEmpty())
+        assertTrue(namespaceOwners(owner.name, emptyList(), listOf(owner)).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            namespaceOwners("one", listOf(endpoint, endpoint.copy(name = endpoint.name.uppercase())), emptyList())
+        }
     }
 
     @Test fun explicitUpdateKeepsChosenIdentityIncludingMarketInstallation() {
         val market = record(identity = "market:trusted/sample", hash = "old")
-        val review = PluginImportReview.capture(bundle, listOf(record(), market), market)
+        val review = PluginImportReview.capture(bundle, listOf(market), market)
         assertEquals(market, review.target)
         assertEquals(market.identity, review.identity)
     }

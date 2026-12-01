@@ -6,6 +6,7 @@ import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolName
 import com.helix.core.model.TurnState
 import com.helix.provider.api.ProviderContextSettings
 import kotlinx.coroutines.cancel
@@ -261,16 +262,59 @@ class ContextSummaryValidationTest {
             fixture.assertHistoryUnchanged()
         }
 
-    @Test fun pendingSummaryFailureCannotDeferWhenItsNextPlanHasNoPossibleGain() =
+    @Test fun completedAutomaticNoGainOnLastAttemptReadmitsOriginalWithoutAnotherSummary() =
         runBlocking {
             val fixture = SummaryValidationFixture()
             assertNull(fixture.finish(ContextSummaryTextTest.CAPTURED))
+            assertNull(fixture.finish(ContextSummaryTextTest.CAPTURED))
             fixture.preserveAll = true
             assertNull(fixture.finish("Valid notes, but the retained history has no gain."))
-            assertEquals("CONTEXT_NO_GAIN", fixture.finish("Still no useful gain.")?.errorCode)
-            assertEquals(listOf("CONTEXT_SUMMARY_INVALID", "CONTEXT_NO_GAIN", "CONTEXT_NO_GAIN"), fixture.failures)
-            assertBlocked(fixture, "CONTEXT_NO_GAIN")
+            assertEquals(
+                listOf("CONTEXT_SUMMARY_INVALID", "CONTEXT_SUMMARY_INVALID", "CONTEXT_NO_GAIN"),
+                fixture.failures,
+            )
+            repeat(2) {
+                assertEquals(fixture.original.modelRequest(), fixture.round.prepare(fixture.current).request)
+            }
+            assertEquals(listOf("next-1", "next-2", "next-3"), fixture.nextCalls)
+            assertEquals(3, fixture.plans)
             fixture.assertHistoryUnchanged()
+        }
+
+    @Test fun automaticNoGainChecksRebuiltHistoryAndHardCapacity() =
+        runBlocking {
+            val oversized = SummaryValidationFixture(inputFloor = 3500)
+            val text =
+                oversized.original.messages
+                    .single()
+                    .text
+            assertNull(oversized.finish(text))
+            oversized.inputFloor = 8192
+            assertNull(oversized.finish(text))
+            assertEquals("CONTEXT_NO_GAIN", oversized.finish(text)?.errorCode)
+            assertBlocked(oversized, "CONTEXT_NO_GAIN")
+
+            val orphan = SummaryValidationFixture(inputFloor = 3500)
+            assertNull(orphan.finish(text))
+            orphan.current =
+                orphan.current.copy(
+                    messages =
+                        orphan.current.messages +
+                            ModelMessage(
+                                ModelRole.TOOL,
+                                "result",
+                                toolCallId = ToolCallId("missing"),
+                                toolName = ToolName("read"),
+                            ),
+                )
+            assertBlocked(orphan, "CONTEXT_NOT_COMPACTABLE")
+            assertEquals(1, orphan.plans)
+
+            val mismatch = SummaryValidationFixture(inputFloor = 3500)
+            assertNull(mismatch.finish(text))
+            mismatch.current =
+                mismatch.current.copy(historySnapshot = ContextSourceSnapshot(emptyList(), null, "turn", null, 0))
+            assertBlocked(mismatch, "CONTEXT_NOT_COMPACTABLE")
         }
 
     @Test fun softPressureNeverSwallowsPlanningFailures() =

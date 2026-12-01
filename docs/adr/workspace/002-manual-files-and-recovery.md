@@ -12,7 +12,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 ## Decision
 
 - 手动文件管理入口不经过 Agent Loop。两变体按实时 Android 授权访问 Workspace、共享目录和可写 SAF；拒绝/撤销提供恢复入口和 SAF 替代，不承诺访问其他 App 私有目录。
-- 手动 resolver 与 Agent resolver 分离；手动授予的共享范围不自动扩大工具权限。UI 不直接访问存储基础设施。
+- 手动操作和 Agent 工具使用相同的系统卷身份和实时 Android 权限；手动操作直接响应用户，Agent 调用按会话策略与审批执行。UI 不直接访问存储基础设施。
 - 移除 SAF 来源时先释放该精确 tree URI 当前持久化的读写权限，再持久移除来源记录；失败不声称完成，保留可重试身份。同一来源的会话/项目绑定不独立持有系统授权；其他 tree 或单文档授权不受影响。原文件不删除，也不承诺撤销 Android 临时授权或已经打开的文件句柄。
 - 支持浏览、预览、分享及实际后端允许的新建、重命名、复制、移动、删除。API29 写入和 API30+ 共享访问按对应平台能力检查；Provider 声明与执行结果共同决定可用性。
 - 复制流式写入临时兄弟节点，验证大小/哈希后发布；移动在目标确认后删除源。同名不默认覆盖，显式覆盖先保存可恢复旧目标。目录批量操作和取消返回逐项部分结果，不宣称跨文件事务。
@@ -26,7 +26,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 会话工作空间集中在单一辅助入口的可搜索列表中，保留真实目录身份、不可用状态和原清理保护。新建或切换会话不得改变当前浏览目录。默认会话目录的创建、绑定、工具授权与文件保留规则保持有效；本决定仅调整手动发现与导航，不删除或合并会话数据。
 
-常用文件夹入口指向共享存储实际目录（下载、文档、相机、图片、视频、音乐），不是全盘 MIME 分类索引。授权不足按既有平台流程请求，拒绝或撤销显示失败并提供添加指定文件夹的替代；不得静默切换到会话目录。手动导入明确标出稳定的 Helix 本地文件目标。
+常用文件夹入口指向共享存储实际目录（下载、文档、相机、图片、视频、音乐），不是全盘 MIME 分类索引。授权不足按既有平台流程请求，拒绝或撤销显示失败并提供添加指定文件夹的替代；不得静默切换到会话目录。文件或目录可从条目三点菜单确认后复制到稳定的 Helix 本地文件目标 `Helix 文件 / input`，同名时提示冲突并保留原件。
 
 ## Decision history — 2026-10-04：文件交接与位置引用
 
@@ -44,9 +44,9 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 所有者要求复核主流 Agent 实践并优化文件结果保留。采用“持久执行事实、真实文件、可选备份分别管理”：`write` / `edit` 的成功回执记录目标、写后 `sha256` 和字节数，带哈希前置条件的写入额外返回经发布检查的 `previousSha256`；未检查旧版本的写入不虚构旧哈希。回执不是文件内容副本，哈希也不保证文件之后未再变化。模型重试、任务失败或取消不回滚已经发生的修改。
 
-按任务需要保留可恢复版本时复用 `files_copy`：复制到明确的用户文件路径，确认返回哈希与接下来修改的 `expectedSha256` 一致，再执行修改；冲突则重新观察，不能把不一致的备份当作修改前版本。备份是普通持久文件，按实际目录授权、空间与清理规则管理，不随当前 Turn 结束自动删除。不新增默认全盘快照或另一套执行器。
+按任务需要保留可恢复版本时复用 `files_copy`：复制到明确的用户文件路径，重新读取目标并确认备份哈希与目标版本一致，再执行修改；冲突则重新观察，不能把不一致的备份当作修改前版本。备份是普通持久文件，按实际目录授权、空间与清理规则管理，不随当前 Turn 结束自动删除。不新增默认全盘快照或另一套执行器。
 
-恢复须由用户意图触发并重新走正常工具授权。文本可读取备份后用带当前 `expectedSha256` 的 `write` 恢复；若当前内容已不同于修改回执的写后哈希，先报告冲突，不擅自覆盖。现有 `files_copy(overwrite=true)` 没有调用方指定的目标版本条件，不能冒充冲突安全恢复。二进制版本回滚、跨文件事务及自动检查点 UI 本轮未实现。新建文件的删除同样是独立工具动作，不是取消的隐含后果。
+恢复须由用户意图触发并重新走正常工具授权。文本可读取备份后在重新读取当前目标后用 `write` 恢复；若当前内容已不同于修改回执的写后哈希，先报告冲突，不擅自覆盖。现有 `files_copy(overwrite=true)` 没有调用方指定的目标版本条件，不能冒充冲突安全恢复。二进制版本回滚、跨文件事务及自动检查点 UI 本轮未实现。新建文件的删除同样是独立工具动作，不是取消的隐含后果。
 
 直接修改源文件、执行副本和成果引用继续遵循 [Workspace 绑定](004-workspace-binding.md)：发布成果不代表源文件写回，临时执行材料也不代表持久备份。终端/脚本或外部工具的任意写入不在文件工具备份保证内。
 
@@ -82,6 +82,40 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 依据：[Android ContentResolver](https://developer.android.com/reference/android/content/ContentResolver#releasePersistableUriPermission(android.net.Uri,%20int)) 区分持久授权释放与仍可能有效的临时访问；应用来源注册表继续阻止被移除 scope 的后续访问。
 
+## Decision history — 2026-11-22：快捷目录返回与文件查看
+
+从首页的常用文件夹或收藏进入目录时，该目录是本次浏览的返回边界。子目录逐级返回，到达入口目录后返回首页。面包屑仅提供本次浏览范围内的祖先跳转，移除专门的根目录按钮。
+
+图片使用查看器的内容区按比例显示，支持双指缩放和放大后平移。文本阅读区保留分页及选择复制。文件详情和分享、导出、改名等操作由查看器工具栏的菜单打开，给文件内容留出空间。
+
+## Decision history — 2026-11-22：独立最近打开列表
+
+首页保留一个「最近打开」入口，完整历史在独立页面显示。关闭从该页打开的文件时回到历史列表。从历史打开目录时，子目录逐级返回，到达入口目录后返回历史列表。历史列表的返回目标为文件管理器首页。
+
+## Decision history — 2026-11-22：目录地址与复制
+
+目录地址显示在来源工具栏下方。长路径优先显示末端，保留可水平滚动的祖先面包屑及快捷入口的返回边界。复制路径使用完整的 scope 引用，以区分同名目录和 SAF 来源。可写来源中的非根目录可从文件选项打开现有复制对话框，选择同一来源内的目标父目录及冲突策略。
+
+## Decision history — 2026-11-22：直接复制到 Helix 文件
+
+所有者要求移除文件管理器首页和三点菜单里的系统导入。文件及目录使用已授权的浏览来源直接复制到 `Helix 文件 / input`，继续提供添加本地存储位置。
+
+## Decision history — 2026-11-22：复制目录路径与选择目标
+
+路径按钮优先复制真实绝对路径；只有文档提供程序引用的目录沿用作用域引用。长按目录打开就地菜单，复制时在当前存储位置逐级选择目标文件夹，沿用原有冲突策略。
+
+## Decision history — 2026-11-22：复制到 input 前确认
+
+所有者要求在复制文件或目录到 `Helix 文件 / input` 前展示来源与目的地，用户确认后才开始复制。
+
+## Decision history — 2026-11-22：回收站永久删除确认
+
+彻底删除单项前显示原名称，清空前显示所确认的条目数。确认仅适用于弹窗打开时选定的回收站条目。
+
+## Decision history — 2026-11-22：同名覆盖确认
+
+复制、移动或导出显式选择覆盖策略时，先检查目标。仅存在同名目标时显示将受影响的文件；取消不执行该次操作。实际写入前复核确认过的目标，运行期间新增的同名文件不会被自动覆盖。
+
 ## Alternatives considered
 
 让手动文件操作经过模型会增加不必要依赖；启动时自动重放移动可能重复删除；把 SAF 当 POSIX 会夸大原子性。均不采用。
@@ -103,3 +137,69 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 - [实施状态](../../development/status.md)
 - [开发路线](../../development/roadmap.md)
 - [主题入口](README.md)
+
+## Decision history — 2026-11-22：跨存储位置搬运
+
+- 手动复制和移动使用应用内目标选择器。目标定位到可写存储位置和具体目录，支持在该目录新建文件夹，完成后可打开目标目录。
+- 应用默认私有工作区可以和可写 Android 共享存储、已授权 SAF 目录互相搬运。Android 共享存储与 SAF 之间仅在可验证实际本地路径时执行，并校验源、目标没有重叠。其他独立工作区、Root 和两个独立 SAF 授权之间保留各自目录内操作。
+- 覆盖确认和执行均绑定源与目标的存储范围和路径。执行重新检查写权限与确认时的内容指纹。跨位置移动走现有暂存、发布、复读校验与恢复记录，校验后才删除源。
+
+## Decision history — 2026-11-22：当前目录递归搜索
+
+文件管理器按名称匹配当前文件夹及其子文件夹，复用当前来源的目录读取和授权检查。结果显示相对父目录，打开或操作时继续使用来源和完整相对路径。搜索按广度遍历，最多查看 128 个目录、返回 500 项。目录列表截断、子目录无法读取或搜索达到上限时显示结果可能不完整。
+
+## Decision history — 2026-11-26：模型文件编辑所依据的读取
+
+模型对完整小文本作普通 `read` 后，可直接 `edit`，不必抄摘要。宿主仅从**生成该编辑的实际模型请求**里，按原助手批次匹配 `read` 调用、工具回复和绑定目录下的同一目标；利用回复里的本地调用引用核对所属会话、成功状态及已验证的持久结果内容摘要。完整文本须为同一窗口从 0 到 EOF、可无损还原 UTF-8 字节且不超过 32 KiB。结果包摘要只验证出处，文件版本另从实际投递的文本字节得出。在工具历史、审批和执行前将版本写入参数；不查执行时的文件来填前置条件。权限、写前版本复核及冲突恢复不变。
+
+同一读取批次内同路径有多个不同版本、无全文件摘要的局部读取、预览、来源不明或不同会话均不自动绑定。并发同路径读取不靠完成顺序决定；未进入该请求的另一读取没有影响。没有请求证据的孤立调用和脚本不获得隐式版本。`write` 的覆盖条件不变，SAF 不承诺原子比较交换。
+
+交互参考 [Claude Code 工具](https://code.claude.com/docs/en/tools-reference) 的 Read/Edit 和 [Gemini CLI 文件工具](https://geminicli.com/docs/reference/tools/) 的读取与精确替换，参见[既有调研](../../research/topics/tool-and-plugin-competitive-review-2026-10-15.md)。这些接口区分读取与替换，不证明它们使用相同并发算法。Helix 以请求可见内容绑定是本地选择：`FileReadIdentityTest` 的逆序完成探针表明，相同路径、相同待替换文本可以对应两个版本，对错误版本补摘要会把应拒绝的修改变成成功。`FileEditObservationTest` 验证实际投递与持久结果的对应边界。
+
+## Decision history — 2026-11-26：串行重读与编辑冲突恢复
+
+按生成 `edit` 的请求消息顺序，只取最近一个包含同一目标 `read` 的助手批次。每个目标读取都须有唯一、可核验的工具回复，且这些回复必须给出同一文件版本。串行重读可以刷新版本；同批次版本冲突、缺少回复、读取失败或证据不足时，要求重新读取目标，不回退到旧批次。其他文件的读取不影响目标。调用方显式传入的 `expectedSha256` 仍按原值检查。
+
+普通完整小文本沿用上述字节校验。`read(includeSha256=true)` 即使只读目标片段，也由同一条流给出全文件 `sha256`，宿主在核实请求可见结果与持久成功结果一致后直接绑定该字段，模型无需抄摘要。执行读取内容时及发布写入前继续复核版本，冲突后先重读并对照当前内容，再决定如何编辑。`write` 的覆盖条件和 SAF 的并发保证沿用原契约。
+
+DSH 挂载观察策略后在宿主记录读取版本，`edit` 只需路径和新旧文本，外部变更可触发 `FS_STALE_VERSION` 并要求重读。Claude Code 在部分配置下允许文件变化后仍按唯一精确匹配编辑；Codex 的 `apply_patch` 在当前文件中寻找补丁上下文。Helix 保留全文件版本校验，以保护读取后发生在替换片段之外的修改。按请求批次选择版本让串行重读能解除冲突，同时保留并发读取的歧义。[DSH 观察策略](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/fs-observation-policy/README.md) · [DSH edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts) · [Claude Code Edit](https://code.claude.com/docs/en/tools-reference#edit-tool-behavior) · [Codex 文件补丁](https://github.com/openai/codex/blob/96eb400d1231f0199e96f640c740096087cf3e9b/codex-rs/apply-patch/src/file_update.rs)
+
+## Decision history — 2026-11-26：按修改范围选择前置条件
+
+普通单处 `edit` 以当前内容中唯一、精确的 `oldText` 为前置条件。其他位置变化可以与替换共存；依赖上下文时将上下文放入 `oldText`。执行器将匹配时读取的字节摘要传给发布层。显式 `expectedSha256` 始终严格校验。`replaceAll=true` 与 `write(overwrite=true)` 影响整文件，省略摘要时由宿主使用原请求中最近一批可核验的同文件读取；证据不足须重读。后端写前检查和写后读回各自只证明检查时的状态。
+
+单处替换参考 Claude Code 的唯一精确匹配和 Codex 在当前文件中寻找补丁上下文的做法。严格操作借鉴 DSH 的观察版本检查，审批前持久绑定原调用是 Helix 的实现选择。参见[竞品源码与文档对照](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)。
+
+新建文件在发布点要求目标仍不存在。本地优先用硬链接发布已同步的临时文件，不支持时以 `CREATE_NEW` 独占创建；后一种路径中断可能留下部分新文件。快照覆盖在临时文件同步后、重命名前复核摘要，外部写入仍可能发生在复核与重命名之间。SAF 新建核对提供方返回的文档身份和名称，通过新建 URI 写入；提供方改名或写入后验证失败时，保留可能已有外部副作用的事实。
+
+## Decision history — 2026-11-26：文件版本检查由宿主负责
+
+`edit` 和 `write` 的公开参数移除 `expectedSha256`。DSH 的文件工具公开路径与修改内容，其观察策略在宿主侧检查文件版本；Claude Code 的普通编辑支持在当前文件中精确匹配。Helix 的批量替换和覆盖写继续由宿主根据读取事实校验版本，冲突时重读。[DSH Write](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/write.ts#L75-L85) · [DSH Edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts#L87-L99) · [Claude Code Edit](https://code.claude.com/docs/en/tools-reference#edit-tool-behavior)
+
+## Decision history — 2026-11-27：统一读取后的文件版本依据
+
+模型读取当前目录 `.` 时，宿主使用本次请求绑定的工作区列出直属名称。只有已验证的 `type=file` 回执可提供对应文件的覆盖写入依据。若同一路径最近一次读取返回 `type=directory`，此前的文件读取证据失效。目录内各子文件的版本须通过读取相应文件确认。[统一读取契约](../tools/001-descriptor-contract.md#decision-history--2026-11-27用-read-读取文件和目录)
+
+## Decision history — 2026-11-27：系统共享卷
+
+Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动文件管理器复制的本地路径可在对话中按卷定位；复制 SAF 引用时保留 Provider 身份。[路径契约](001-session-paths.md)
+
+## Decision history — 2026-11-29：SAF 查询结果与后端选择
+
+目录枚举成功并返回零行时，文件服务可显示空目录；查询子项或根文档元数据收到 null cursor 时，浏览和状态查询报告 provider I/O 失败。Android 的 `ContentResolver.query` 允许 provider 返回 null，也可能在 provider 崩溃时返回 null。Gemini CLI v0.34.0 的 `ls` 在 `readdir` 成功返回零项时报告空目录，在枚举失败时返回工具错误；VS Code 1.105.1 的磁盘文件服务也向调用方抛出枚举错误。[Android ContentResolver](https://developer.android.com/reference/android/content/ContentResolver#query(android.net.Uri,java.lang.String%5B%5D,java.lang.String,java.lang.String%5B%5D,java.lang.String)) · [Gemini CLI ls](https://github.com/google-gemini/gemini-cli/blob/v0.34.0/packages/core/src/tools/ls.ts#L198-L204) · [VS Code 文件服务](https://github.com/microsoft/vscode/blob/1.105.1/src/vs/platform/files/node/diskFileSystemProvider.ts#L110-L138)
+
+生产容器与独立文件服务使用同一后端选择逻辑。原始 SAF scope 逐次核验树授权与访问模式；已绑定的 SAF 工作区还须逐次解析登记的来源、核对文档身份并限定相对路径，再访问对应树。Android 的持久授权和 provider 提供的文档能力共同约束写操作。[Android SAF](https://developer.android.com/training/data-storage/shared/documents-files#persist-permissions)
+
+## Decision history — 2026-11-30：向已存在文件追加文本
+
+`write(append=true)` 将 `content` 的 UTF-8 字节原样放在已有普通文件末尾，换行由调用方提供。目标不存在时先用普通 `write` 创建。`append` 与 `overwrite` 互斥。这样分段生成一个文件时无需用 `edit` 匹配末段文本。Amazon Q CLI 的 `fs_write` 同样公开追加操作并在目标缺失时失败，其追加测试包含自动补换行；Helix 保留原始分块边界，以便逐字节还原内容。[Amazon Q CLI 追加测试](https://github.com/aws/amazon-q-developer-cli/blob/15cc8f3cd18c4272925ce1c7053268eedff1ea0a/crates/chat-cli/src/cli/chat/tools/fs_write.rs#L1179-L1222)
+
+追加沿用覆盖写的权限、目标版本检查和发布路径。脚本须在同一父执行中收到该目标的有效读取结果。版本冲突时重读目标；追加后文件大小受现有整文件哈希上限 32 MiB 约束。追加是非幂等操作，结果未知时须先核对已写内容再决定是否重试。
+
+本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/ScriptPagedDeliveryDeviceTest.kt)
+
+同一冻结候选通过 `scripts/check-all.sh --debug`，门禁前后源码输入一致，双渠道应用与测试 APK 均与冻结件逐字节相同。日用 `Helix_API_36` 已覆盖安装 Developer APK，设备端摘要与验收候选一致。
+
+## Decision history — 2026-12-01：按验证目标读回文件
+
+Claude Code 建议提供可执行的结果判据；rclone 的文件校验在支持时比较内容摘要，需要直接比对时读取文件内容。Helix 复用已有读写工具：能在一个窗口容纳的数据可直接与预期内容比对，有独立预期摘要时可用 `read(maxBytes=1,includeSha256=true)` 取得全文件摘要，宿主仍须扫描整个文件（上限 32 MiB）。仅与写入回执比较能确认发布后的内容一致，业务属性仍需对照输入和用户要求。超出单个窗口且需检查内容时，在一次分页遍历中检查各项属性。该选择适用于任意数量和大小的产物。[Claude Code 验收实践](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [rclone 校验语义](https://rclone.org/commands/rclone_check/)

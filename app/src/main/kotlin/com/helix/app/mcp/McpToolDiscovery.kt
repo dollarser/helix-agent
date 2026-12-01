@@ -29,8 +29,14 @@ internal class McpToolDiscovery(
      * model schema and the execution entry use, so a disable is removed from search and the
      * loaded window at the same moment it is refused at the dispatcher.
      */
-    private val availability: (sessionId: String, descriptor: ToolDescriptor) -> Boolean = { _, _ -> true },
+    private val availability: (String) -> (ToolDescriptor) -> Boolean,
+    private val endpointAliases: () -> Map<String, Set<String>> = { emptyMap() },
 ) {
+    constructor(
+        registry: ToolRegistry,
+        available: (String, ToolDescriptor) -> Boolean = { _, _ -> true },
+    ) : this(registry, { session: String -> { descriptor -> available(session, descriptor) } })
+
     private val admittedWindows = LinkedHashMap<String, Set<ToolDescriptor>>(16, 0.75f, true)
     private val loaded = LinkedHashMap<String, List<ToolDescriptor>>(16, 0.75f, true)
 
@@ -64,7 +70,34 @@ internal class McpToolDiscovery(
         require(limit in 1..WINDOW)
         require(source == null || (source.isNotBlank() && source.length <= 200))
         require(category == null || (category.isNotBlank() && category.length <= 200))
-        val (normalizedQuery, catalog) = searchCatalog(query.trim().lowercase())
+        val normalizedQuery = query.trim().lowercase()
+        val catalog = latest()
+        val exact =
+            catalog.filter { it.name.value.equals(normalizedQuery, ignoreCase = true) }
+        val available = availability(sessionId)
+        val admitted = admittedWindows[sessionId]
+        val matches =
+            if (exact.isEmpty() && normalizedQuery.startsWith("mcp__")) {
+                qualifiedSearch(query.trim(), catalog, limit) {
+                    admitted?.contains(it) != false && ToolDiscoveryMetadata.of(it).matches(source, category) &&
+                        available(it)
+                }
+            } else {
+                val eligible = exact.ifEmpty { catalog }.filter { admitted?.contains(it) != false }
+                val ranked = rank(normalizedQuery, eligible, source, category)
+                selectAvailable(available, ranked, limit)
+            }
+        updateWorkset(sessionId, matches, available)
+        while (loaded.size > MAX_SESSIONS) loaded.remove(loaded.keys.first())
+        return matches
+    }
+
+    private fun rank(
+        normalizedQuery: String,
+        catalog: List<ToolDescriptor>,
+        source: String?,
+        category: String?,
+    ): List<SearchCandidate> {
         val terms =
             normalizedQuery
                 .split(Regex("[\\s,;]+"))
@@ -79,37 +112,27 @@ internal class McpToolDiscovery(
                         }
                     SearchTerm(term, pattern)
                 }
-        val ranked =
-            catalog
-                .mapNotNull { descriptor ->
-                    if (descriptor.name.value == "tools_search" ||
-                        admittedWindows[sessionId]?.contains(descriptor) == false
-                    ) {
-                        return@mapNotNull null
-                    }
-                    val metadata = ToolDiscoveryMetadata.of(descriptor)
-                    if (!metadata.matches(source, category)) return@mapNotNull null
-                    candidate(descriptor, metadata, normalizedQuery, terms)
-                }.sortedWith(
-                    compareByDescending<SearchCandidate> { it.exactName }
-                        .thenByDescending { it.allTerms }
-                        .thenByDescending { it.wholeNameHits }
-                        .thenByDescending { it.wholeTermHits }
-                        .thenByDescending { it.phraseInName }
-                        .thenByDescending { it.nameHits }
-                        .thenByDescending { it.matchedTerms }
-                        .thenByDescending { it.phraseInDescription }
-                        .thenByDescending { it.descriptionHits }
-                        .thenBy { it.descriptor.name.value },
-                )
-        val matches = selectAvailable(sessionId, ranked, limit)
-        updateWorkset(sessionId, matches)
-        while (loaded.size > MAX_SESSIONS) loaded.remove(loaded.keys.first())
-        return matches
+        return catalog
+            .filterNot { it.name.value == "tools_search" }
+            .mapNotNull { tool ->
+                val metadata = ToolDiscoveryMetadata.of(tool)
+                if (metadata.matches(source, category)) candidate(tool, metadata, normalizedQuery, terms) else null
+            }.sortedWith(
+                compareByDescending<SearchCandidate> { it.exactName }
+                    .thenByDescending { it.allTerms }
+                    .thenByDescending { it.wholeNameHits }
+                    .thenByDescending { it.wholeTermHits }
+                    .thenByDescending { it.phraseInName }
+                    .thenByDescending { it.nameHits }
+                    .thenByDescending { it.matchedTerms }
+                    .thenByDescending { it.phraseInDescription }
+                    .thenByDescending { it.descriptionHits }
+                    .thenBy { it.descriptor.name.value },
+            )
     }
 
     private fun selectAvailable(
-        sessionId: String,
+        available: (ToolDescriptor) -> Boolean,
         ranked: List<SearchCandidate>,
         limit: Int,
     ): List<ToolDescriptor> {
@@ -118,7 +141,7 @@ internal class McpToolDiscovery(
         return ranked
             .asSequence()
             .map { it.descriptor }
-            .filter { availability(sessionId, it) }
+            .filter(available)
             .take(limit)
             .toList()
     }
@@ -126,38 +149,42 @@ internal class McpToolDiscovery(
     private fun updateWorkset(
         sessionId: String,
         matches: List<ToolDescriptor>,
+        isAvailable: (ToolDescriptor) -> Boolean,
     ) {
         val current = latest()
         val previous =
             loaded[sessionId].orEmpty().filter {
                 it !in matches && it in current && admittedWindows[sessionId]?.contains(it) != false &&
-                    availability(sessionId, it)
+                    isAvailable(it)
             }
         val available =
             ToolDiscoveryWorkset.complete(matches + previous, current).filter {
                 admittedWindows[sessionId]?.contains(it) != false &&
-                    (it in matches || it in previous || availability(sessionId, it))
+                    (it in matches || it in previous || isAvailable(it))
             }
         loaded[sessionId] =
             if (matches.isEmpty()) previous else ToolDiscoveryWorkset.retain(matches, previous, available)
     }
 
-    private fun searchCatalog(query: String): Pair<String, List<ToolDescriptor>> {
-        val catalog = latest()
-        val exact = catalog.filter { it.name.value.lowercase() == query }
-        if (exact.isNotEmpty()) return query to exact
-        // Foreign MCP qualified names are search hints only, never Dispatcher aliases.
-        val hint = if (query.startsWith("mcp__")) query.substringAfterLast("__").ifBlank { query } else query
-        return hint to catalog
-    }
-
-    private fun ToolDiscoveryMetadata.matches(
-        source: String?,
-        category: String?,
-    ): Boolean {
-        val sourceMatches = source == null || this.source.equals(source.trim(), ignoreCase = true)
-        val categoryMatches = category == null || this.category.equals(category.trim(), ignoreCase = true)
-        return sourceMatches && categoryMatches
+    private fun qualifiedSearch(
+        query: String,
+        catalog: List<ToolDescriptor>,
+        limit: Int,
+        visible: (ToolDescriptor) -> Boolean,
+    ): List<ToolDescriptor> {
+        val aliases = endpointAliases()
+        // A foreign spelling is a search hint, not a unique binding or a Dispatcher alias.
+        return catalog
+            .filter { tool ->
+                val id = (tool.origin as? ToolOrigin.McpOrigin)?.serverId ?: return@filter false
+                (aliases[id].orEmpty() + id).any { owner ->
+                    tool.discovery.keywords.any { action -> query.equals("mcp__${owner}__$action", ignoreCase = true) }
+                }
+            }.sortedBy { it.name.value }
+            .asSequence()
+            .filter(visible)
+            .take(limit)
+            .toList()
     }
 
     private fun candidate(
@@ -202,7 +229,7 @@ internal class McpToolDiscovery(
     ): List<ToolDescriptor> {
         // One availability read per candidate, outside the shared discovery-window lock.
         // Execution still performs its independent live authorization check.
-        val available = admitted.filter { availability(sessionId, it) }
+        val available = admitted.filter(availability(sessionId))
         val selected =
             synchronized(this) {
                 admittedWindows[sessionId] = available.toSet()
@@ -237,7 +264,7 @@ internal class McpToolDiscovery(
         val admitted = synchronized(this) { admittedWindows[sessionId]?.toList().orEmpty() }
         val groups =
             admitted
-                .filter { availability(sessionId, it) }
+                .filter(availability(sessionId))
                 .groupBy { ToolDiscoveryMetadata.of(it).source }
                 .toSortedMap()
         if (groups.isEmpty()) return null
@@ -301,13 +328,9 @@ internal class McpToolDiscovery(
                 name = ToolName("tools_search"),
                 version = ToolVersion(1),
                 description =
-                    "Find a missing user-enabled tool by name, purpose or parameter descriptions. " +
-                        "Search globally by default; source/category are optional exact filters. " +
-                        "Prefer tools already exposed. Use concise keywords, or an exact name for one tool. " +
-                        "Results load their full schemas for the next model request, not this response. " +
-                        "Use those schemas rather than guessing arguments. Do not repeat successful searches. " +
-                        "No matches is not proof a capability does not exist; follow retryHint. " +
-                        "Discovery never enables tools or grants execution permission.",
+                    "Find a missing tool by purpose (e.g. {\"query\":\"create issue\"}) or exact registered name. " +
+                        "Keep any requested service in the query. Choose a matching source and use its returned name " +
+                        "with the schema exposed in the next model request.",
                 inputSchema = Json.parseToJsonElement(INPUT).jsonObject,
                 outputSchema = Json.parseToJsonElement(OUTPUT).jsonObject,
                 operationClass = ToolOperationClass.READ_ONLY,
@@ -388,18 +411,37 @@ internal class McpToolDiscovery(
         private const val CATALOG_BYTES = 4096
 
         @Suppress("ktlint:standard:max-line-length", "MaxLineLength")
-        private const val INPUT = """{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":16},"source":{"type":"string","minLength":1,"maxLength":200,"description":"Optional tool catalog owner filter: helix, plugin:<id>, mcp:<id> or a2a:<id>. Omit to search all owners. This is NOT execution-log storage: saved/live belong to read_log, not tools_search."},"category":{"type":"string","minLength":1,"maxLength":200,"description":"Optional exact category copied from the tool catalog. Omit unless known; guessing can hide relevant tools."}},"required":["query"],"additionalProperties":false}"""
+        private const val INPUT = """{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":16},"source":{"type":"string","minLength":1,"maxLength":200,"description":"Exact catalog owner filter (e.g. mcp:<id>). Omit unless known. For saved/live log storage use read_log."},"category":{"type":"string","minLength":1,"maxLength":200,"description":"Exact category copied from the tool catalog. Omit to search all categories."}},"required":["query"],"additionalProperties":false}"""
 
         @Suppress("ktlint:standard:max-line-length", "MaxLineLength")
         private const val OUTPUT = """{"type":"object","properties":{"schemaAvailability":{"type":"string","enum":["next_request"]},"status":{"type":"string","enum":["matched","no_matches"]},"retryHint":{"type":"string","maxLength":512},"tools":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"version":{"type":"integer"},"source":{"type":"string"},"category":{"type":"string"}},"required":["name","description","version","source","category"],"additionalProperties":false}}},"required":["schemaAvailability","status","tools"],"additionalProperties":false}"""
     }
 }
 
+private fun ToolDiscoveryMetadata.matches(
+    source: String?,
+    category: String?,
+): Boolean {
+    val sourceMatches = source == null || this.source == source.trim()
+    val categoryMatches = category == null || this.category.equals(category.trim(), ignoreCase = true)
+    return sourceMatches && categoryMatches
+}
+
 private fun noMatchHint(call: ExecutableToolCall): String =
-    if ("source" in call.args || "category" in call.args) {
-        "No enabled tools matched these filters. Retry the same query " +
-            "without source/category to search globally; filters were not relaxed."
+    if (call.args
+            .getValue("query")
+            .jsonPrimitive.content
+            .trim()
+            .startsWith("mcp__", ignoreCase = true)
+    ) {
+        "No visible tool matched this qualified name and its filters. Check the spelling. " +
+            "Keep the requested service when retrying; omit category if it was only a search aid."
+    } else if ("source" in call.args) {
+        "Check the source against the catalog. Keep the requested source and try another action keyword " +
+            "or omit an optional category."
+    } else if ("category" in call.args) {
+        "Check the category against the catalog. If it was only a search aid, retry without category " +
+            "and keep any requested service in the query."
     } else {
-        "No enabled tools matched. Try a shorter purpose, a parameter " +
-            "or an exact tool name. Unavailable tools are not returned."
+        "Try a shorter purpose, parameter or exact tool name. Keep any service the user specified."
     }

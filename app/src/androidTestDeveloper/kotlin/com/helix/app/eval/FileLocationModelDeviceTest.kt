@@ -97,7 +97,7 @@ class FileLocationModelDeviceTest {
                     directory,
                     captureSyntheticResponses = true,
                 ) { "" }
-            val allowed = setOf("tools_search", "tools_read_result", "glob", "grep", "read", "files_list", "files_stat")
+            val allowed = setOf("tools_search", "tools_read_result", "glob", "grep", "read", "files_stat")
             val availability =
                 NaturalFixtureAvailability(
                     c.storage.toolAvailability,
@@ -185,7 +185,7 @@ class FileLocationModelDeviceTest {
                 availability.configure(allowed)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
-                    SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
@@ -203,16 +203,10 @@ class FileLocationModelDeviceTest {
                     withTimeout(300_000) {
                         while (true) {
                             val turns = c.storage.turns.listBySession(session)
-                            turns
-                                .flatMap { c.storage.toolCalls.listByTurn(it.id) }
-                                .filter { it.state == "AWAITING_APPROVAL" }
-                                .forEach { call ->
-                                    check(call.name in allowed)
-                                    fixtureApprovals += 1
-                                    c.chatService.approveApproval(
-                                        requireNotNull(c.storage.approvals.byToolCall(call.id)).id,
-                                    )
-                                }
+                            val calls = turns.flatMap { c.storage.toolCalls.listByTurn(it.id) }
+                            check(calls.none { it.state == "AWAITING_APPROVAL" }) {
+                                "File search unexpectedly requires tool approval in Full Access"
+                            }
                             evidence()
                             check(turns.none { it.state in setOf("FAILED", "CANCELLED") })
                             if (turns.lastOrNull()?.state == "COMPLETED") break

@@ -4,7 +4,7 @@
 
 所有者报告终端 `ffmpeg` 启动时缺失 linker 配置与 `libicu.so`，并要求后续模拟器默认支持电脑键盘及中文输入。本轮明确授权模拟器验证，不涉及真机、真实账号或外部媒体。
 
-依据：[终端与 Job ADR](../../adr/runtime/002-terminal-and-jobs.md)、[HXA-240](../../development/tasks/HXA-240.md)。这是既有 PRoot 媒体桥的修复，不新增执行域或重建 FFmpeg 载荷。
+依据：[终端与 Job ADR](../../adr/runtime/002-terminal-and-jobs.md)、[HXA-240](../../completion-records/HXA-240.md)。这是既有 PRoot 媒体桥的修复，不新增执行域或重建 FFmpeg 载荷。
 
 ## 原因与修复
 

@@ -63,7 +63,7 @@ fun ToolTimelineItem(
             matchView.bringIntoView()
         }
     }
-    val displayIntent = ToolPurpose.text(row.toolName, row.requestSummary, row.modelIntent)
+    val displayIntent = ToolPurpose.text(row.toolName, row.requestSummary, row.modelIntent, row.originalJob)
     val borderModifier =
         if (isCurrentMatch) {
             Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)

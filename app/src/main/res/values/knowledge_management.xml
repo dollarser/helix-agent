@@ -13,8 +13,10 @@
     <string name="knowledge_refresh_references">更新引用快照</string>
     <string name="knowledge_refresh_references_warning">使用当前来源替换固定引用；正文保留，笔记改为待审阅，未审阅的生成建议清除。缺失或正在处理的来源会阻止更新。</string>
     <string name="knowledge_restore_library">恢复已有知识库</string>
-    <string name="knowledge_restore_description">选择旧库的 library 目录。内容将导入当前共享库，原目录不变，不自动同步。</string>
-    <string name="knowledge_restore_select">选择旧库目录</string>
+    <string name="knowledge_restore_description">将 %1$s 的内容导入当前知识库？已有相同内容会保留，冲突内容不会覆盖。</string>
+    <string name="knowledge_restore_select">从其他目录恢复</string>
+    <string name="knowledge_restore_selected_folder">所选目录</string>
+    <string name="knowledge_restore_confirm">导入知识库</string>
     <string name="knowledge_restore_busy">正在恢复…</string>
     <string name="knowledge_restore_complete">知识库已恢复。</string>
     <string name="knowledge_restore_access_failed">无法访问目录，请重新选择。</string>

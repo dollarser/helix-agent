@@ -44,7 +44,7 @@ loopback Provider 不是真实外部账号；模拟器 host 的 SIGKILL 权限�
 - 复用现有 Turn 的 clientRequestId 与输入 fingerprint，提交返回 Accepted / PendingConfirmation / Rejected。确认与取消确认绑定原始快照；拒绝、旧回执不清空新稿。
 - 原 ChatDraftStore 只存瞬态新会话配置/附件，没有持久 composer 正文，因此必要地新增 Room v24 的 composer_drafts；一会话一条，带 revision CAS，硬删除会话时级联清理。草稿不进入消息历史、模型上下文或 JSONL 导出。
 - 聊天、Tasks 与 AppAgentRuntime 的停止汇合到具体 Turn ID；CANCELLING 先提交，再通知活循环取消，结束竞争返回真实终态。保持现有 Goal 让位语义与 Job/PTY 所有权。
-- 起点主机与四象限基线见[分支收敛记录](branch-integration-2026-09-22.md)。本次初跑发现并修复旧页面附件拒绝后 shareDraftText 恢复回退；其后补齐重复确认的持久回执恢复。保留失败日志，不作为最终通过证据。
+- 起点主机与四象限基线见[分支收敛记录](branch-integration-2026-09-22.md)。修复旧页面附件拒绝后 shareDraftText 恢复回退；其后补齐重复确认的持久回执恢复。
 
 ### 验证命令
 

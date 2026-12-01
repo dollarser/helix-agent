@@ -133,8 +133,8 @@ Message 的 kind 与文件中的 JSON 已表达多种内容，但数据库对 ch
 | 建议 | 合适边界 | 验收重点 |
 | --- | --- | --- |
 | GC 引用索引与有界清理 | 可独立小改；保留现有 ContentStore 所有权 | 查询计划、共享引用/并发发布不误删、取消和失败事实 |
-| 最近活动、UI 分页、搜索覆盖 | 会话查询层；与 [HXA-295](../../development/tasks/HXA-295.md) 当前/引用会话授权对齐 | 旧会话新消息、同时间游标、长会话、中文、归档/隐私删除、引用隔离 |
-| ModelCall→ToolCall、类型化历史与统一持久入口 | [HXA-287](../../completion-records/HXA-287.md) Turn 宿主、[HXA-288](../../development/tasks/HXA-288.md) 执行结果协同设计 | 多次模型调用、并发工具顺序、迟到结果、取消/UNKNOWN、恢复不重放 |
+| 最近活动、UI 分页、搜索覆盖 | 会话查询层；与 [HXA-295](../../completion-records/HXA-295.md) 当前/引用会话授权对齐 | 旧会话新消息、同时间游标、长会话、中文、归档/隐私删除、引用隔离 |
+| ModelCall→ToolCall、类型化历史与统一持久入口 | [HXA-287](../../completion-records/HXA-287.md) Turn 宿主、[HXA-288](../../completion-records/HXA-288.md) 执行结果协同设计 | 多次模型调用、并发工具顺序、迟到结果、取消/UNKNOWN、恢复不重放 |
 | 分支/投递的直接关系与审计 | HXA-295 后续切片，接续现有 [Harness 第 23.10 节](../../architecture/harness-refactor-plan.md#2310-会话管理与受控任务投递) | 分支不复制授权，重试不重复投递，消息/执行会话分清 |
 | 综合恢复与规模验证 | [HXA-294](../../completion-records/HXA-294.md) | 主机契约与授权设备实测分别验收；数据库恢复不冒充外部效果恢复 |
 
@@ -144,6 +144,6 @@ Message 的 kind 与文件中的 JSON 已表达多种内容，但数据库对 ch
 
 - 已核对当前实体、DAO、ContentStore、历史构建/压缩、列表/搜索/UI 投影、分支、隐私删除及相关 ADR，并使用 CodeGraph 查找持久层结构；源码优先于历史索引。
 - 本轮临时脚本：`scripts/local/debug/2026-10-16/session_storage_queries.py`；结果：`build/session-storage-review-2026-10-16/sqlite-query-probe.json`。均位于忽略路径，只使用当前导出 schema 和虚构数据的内存 SQLite，没有打开真实用户数据库。
-- 主机 SQLite 3.53.4：53 张表及索引成功建库，8 条查询的计划已检查；搜索遗漏与创建时间排序断言通过，合成库外键检查通过。首次探针因无索引实体省略 `indices` 字段而失败，修正探针读取可选字段后完整重跑通过；生产源码未变。
+- 主机 SQLite 3.53.4：53 张表及索引成功建库，8 条查询的计划已检查；搜索遗漏与创建时间排序断言通过，合成库外键检查通过。探针按可选字段读取无索引实体的 `indices`；生产源码未变。
 - 查询计划来自主机 SQLite，不等于 Android Room/设备运行通过，也不是性能基准。未运行本轮 JVM/Gradle、模型服务、模拟器或真机；设备与真实模型均为 `not requested`。既有任务测试不计为本轮结果。
-- `./scripts/check-docs.sh` 通过：899 份 Markdown、279 个 HXA；`./scripts/verify-adr.sh` 通过：37 个当前 ADR；`git diff --check` 通过。53 个表名与当前导出 schema 的唯一集合一致；辅助清单校验最初的正则遗漏含数字的 A2A 表名，修正后重跑通过。尚无生产修复或性能提升可宣称。
+- `./scripts/check-docs.sh` 通过：899 份 Markdown、279 个 HXA；`./scripts/verify-adr.sh` 通过：37 个当前 ADR；`git diff --check` 通过。53 个表名与当前导出 schema 的唯一集合一致，包括含数字的 A2A 表名。尚无生产修复或性能提升可宣称。

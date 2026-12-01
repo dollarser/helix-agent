@@ -17,7 +17,6 @@ import com.helix.tools.framework.VisualPreparationException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -31,7 +30,7 @@ class ToolImagePreparer(
     private val temporaryRoot: File,
     private val clock: Clock,
     private val visionAvailable: (String, String) -> Boolean,
-    private val normalize: (Path, String, Path) -> NormalizationOutcome = ImageNormalizer::normalize,
+    private val screenshotByteTarget: (String, String) -> Int? = { _, _ -> null },
     private val inheritScreenImage: (ExecutableToolCall, String, String, VisualArtifact) -> Unit = { _, _, _, _ -> },
 ) : ToolVisualPreparation {
     private val decodeSlot = Semaphore(1, true)
@@ -91,8 +90,14 @@ class ToolImagePreparer(
         val type = ContentProbe.probe(raw.toPath()).mimeType
         ensure(type in VisionLimits.NORMALIZED_MEDIA_TYPES, "UNSUPPORTED_IMAGE")
         checkActive(call)
+        val budget =
+            if (call.toolName == "ui_screenshot") {
+                screenshotByteTarget(requireNotNull(call.sessionId), requireNotNull(call.turnId))
+            } else {
+                null
+            }
         val normalized =
-            when (val result = normalize(raw.toPath(), type, directory.toPath())) {
+            when (val result = ImageNormalizer.normalize(raw.toPath(), type, directory.toPath(), budget)) {
                 is NormalizationOutcome.Ok -> result.image
                 is NormalizationOutcome.Failed -> throw VisualPreparationException(result.code.name)
             }

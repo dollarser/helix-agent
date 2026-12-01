@@ -27,10 +27,7 @@ internal class AutomationScreenshotCapture(
         call: ExecutableToolCall,
         currentTarget: () -> AutomationDisplayTarget?,
     ): AutomationScreenshot {
-        if (Build.VERSION.SDK_INT < 30) return AutomationScreenshot("SCREENSHOT_REQUIRES_API_30")
-        if (!(session.scope.allApplications && session.scope.deniedPackages.isEmpty()) && Build.VERSION.SDK_INT < 34) {
-            return AutomationScreenshot("WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT")
-        }
+        session.accessibilityScreenshotError(Build.VERSION.SDK_INT)?.let { return AutomationScreenshot(it) }
         if (call.cancel.isCancelled() ||
             !Instant.now().isBefore(call.deadline)
         ) {

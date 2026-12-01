@@ -2,6 +2,7 @@ package com.helix.app.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,18 +67,26 @@ internal fun QuickJsSettingsSection() {
             }
         }
     }
-    Row {
-        Text(stringResource(R.string.quickjs_native_title), Modifier.weight(1f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.quickjs_native_title),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+        )
         SettingsSwitch(enabled, onCheckedChange = {
             if (it) {
                 confirming = true
             } else {
                 save(false)
             }
-        }, enabled = !saving)
+        }, modifier = Modifier.testTag("settings-quickjs-native"), enabled = !saving)
     }
     if (failed) QuickJsSettingsReadFailure(!saving) { readRevision++ }
-    Text(stringResource(R.string.quickjs_native_description))
+    Text(
+        stringResource(R.string.quickjs_native_description),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
@@ -117,8 +127,12 @@ private fun ScriptToolDelegationSettings() {
             saving = false
         }
     }
-    Row {
-        Text(stringResource(R.string.script_tools_title), Modifier.weight(1f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.script_tools_title),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+        )
         SettingsSwitch(
             enabled,
             modifier =
@@ -143,7 +157,11 @@ private fun ScriptToolDelegationSettings() {
             },
         )
     }
-    Text(stringResource(R.string.script_tools_description))
+    Text(
+        stringResource(R.string.script_tools_description),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     if (failed) QuickJsSettingsReadFailure(!saving) { readRevision++ }
 }
 

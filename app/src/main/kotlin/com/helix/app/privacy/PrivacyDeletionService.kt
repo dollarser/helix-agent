@@ -35,13 +35,17 @@ class PrivacyDeletionService(
     private val a2a: A2aAppService,
     private val skills: SkillRepository,
     private val chat: ChatService,
+    private val stopSessionJobs: (String) -> Unit,
     private val cancelGoalReminder: (String) -> Unit,
     private val cleanProviderEvidence: (String?) -> ProviderEvidenceCleanup = { ProviderEvidenceCleanup() },
 ) {
     fun deleteSession(sessionId: String): DeletionResult {
-        chat.preparePermanentDeletion(sessionId)
-        storage.goalControls.bySession(sessionId).forEach { cancelGoalReminder(it.goalId) }
-        val manifest = storage.deleteSessionPermanently(sessionId)
+        chat.requireIdleForDeletion(sessionId)
+        val turnCount = storage.turns.countForDeletion(sessionId)
+        stopSessionJobs(sessionId)
+        val manifest = storage.deleteSessionPermanently(sessionId, expectedIdleTurnCount = turnCount)
+        chat.onSessionPermanentlyDeleted(sessionId)
+        manifest.removedGoalIds.forEach(cancelGoalReminder)
         // Only app-owned import snapshots are recoverably retired. Projects/external files stay in place.
         manifest.unreferencedWorkspacePaths.forEach { reference ->
             val path =

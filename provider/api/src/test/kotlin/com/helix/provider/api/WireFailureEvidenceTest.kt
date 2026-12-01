@@ -29,6 +29,25 @@ class WireFailureEvidenceTest {
             assertEquals("req_123", failure.diagnostic?.requestId)
         }
 
+    @Test fun sizeRecoveryRequiresCompleteEvidenceAndNoPendingCooldown() =
+        runBlocking {
+            for ((headers, text, expected) in listOf(
+                Triple(emptyMap(), "x".repeat(8192), true),
+                Triple(emptyMap(), "x".repeat(8193), false),
+                Triple(
+                    emptyMap(),
+                    """{"error_code":"invalid_request_error","error":{"code":"invalid_api_key"}}""",
+                    false,
+                ),
+                Triple(mapOf("Retry-After" to listOf("5")), "too large", false),
+            )) {
+                val evidence = WireFailureEvidence()
+                evidence.response = WireResponse(413, headers, response(text).body)
+                evidence.httpError()
+                assertEquals(expected, evidence.allowsSizeRecovery)
+            }
+        }
+
     @Test fun selectedErrorFieldsAreSanitizedWithoutRetainingTheOtherBodyFields() =
         runBlocking {
             val evidence = WireFailureEvidence()

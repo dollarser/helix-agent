@@ -1,6 +1,6 @@
 # 本机备忘与提醒验收（2026-10-19）
 
-范围：[HXA-309](../../development/tasks/HXA-309.md)、[ADR-PLATFORM-005](../../adr/platform/005-local-reminders.md)。起点 `655bd2f2`，工作区初始干净。Owner 已授权知识库后继续备忘提醒及未来定时执行生命周期；本轮不实施 TTS、后台 Agent、286–288 大重构或 Dot 自动化。版本 0.0.6/code 1、工具声明 1 不变；只本地提交，不发布。
+范围：[HXA-309](../../completion-records/HXA-309.md)、[ADR-PLATFORM-005](../../adr/platform/005-local-reminders.md)。起点 `655bd2f2`，工作区初始干净。Owner 已授权知识库后继续备忘提醒及未来定时执行生命周期；本轮不实施 TTS、后台 Agent、286–288 大重构或 Dot 自动化。版本 0.0.6/code 1、工具声明 1 不变；只本地提交，不发布。
 
 ## 交付与取舍
 

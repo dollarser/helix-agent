@@ -74,6 +74,33 @@ class AttachmentSendGateTest {
     }
 
     @Test
+    fun presentationSendVerifiesSnapshotAndMaterializesOnlyMetadata() {
+        val containers =
+            mapOf(
+                TextAttachmentKind.PPT to byteArrayOf(-48, -49, 17, -32, -95, -79, 26, -31),
+                TextAttachmentKind.PPTX to byteArrayOf(80, 75, 3, 4),
+            )
+        for ((kind, magic) in containers) {
+            val bytes = magic + "PRIVATE_SLIDE_TEXT".toByteArray()
+            val staged = stagedBytes(bytes, "deck.${kind.name.lowercase()}")
+            val ready =
+                AttachmentSendGate.evaluate(listOf(staged)) { scanned ->
+                    assertEquals("", scanned)
+                    null
+                } as AttachmentSendDecision.Ready
+            assertEquals(
+                AttachmentMaterialization.Text(staged.fileName, kind, "", sha(bytes), false, bytes.size.toLong()),
+                ready.attachments.single(),
+            )
+            Files.write(staged.file, magic)
+            assertEquals(
+                AttachmentSendDecision.SnapshotBroken(staged.fileName, SnapshotKind.TAMPERED),
+                AttachmentSendGate.evaluate(listOf(staged), noCredentials),
+            )
+        }
+    }
+
+    @Test
     fun anUnsupportedAttachmentBlocksTheSendWithItsClosedCategory() {
         // A ZIP-magic binary (a .docx is detected as zip) is the closed OTHER category — a
         // magic-confirmed image is NOT unsupported anymore (it is the ImageAttachment branch).

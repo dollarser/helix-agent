@@ -44,6 +44,17 @@ class SessionTargetToolsTest {
             arrayOf(SessionAccessDao::class.java),
         ) { _, method, args ->
             when (method.name) {
+                "archive" -> {
+                    val id = args[1] as String
+                    val row = history.sources.getValue(id)
+                    if ((row.archivedAt != null) == args[6]) {
+                        history.sources[id] = row.copy(archivedAt = args[7] as Long?)
+                        1
+                    } else {
+                        0
+                    }
+                }
+
                 "execution" -> {
                     executions[args[0]]?.takeIf { it.state !in args[1] as List<*> }
                 }
@@ -84,6 +95,22 @@ class SessionTargetToolsTest {
                 }
             }
         } as SessionAccessDao
+
+    @Test fun archiveAndRestoreTakeOnlyTargetAndPreserveOriginalTimestampOnRepeat() {
+        target("target", manage = true)
+        val args = """{"targetSessionId":"target"}"""
+        for (tool in listOf("session_archive", "session_restore")) {
+            val schema = SessionToolDescriptors.descriptor(tool).inputSchema
+            assertEquals(setOf("targetSessionId"), schema.getValue("properties").jsonObject.keys)
+            val first = output(execute(tool, args))
+            assertEquals("true", first.getValue("applied").jsonPrimitive.content)
+            val timestamp = history.sources.getValue("target").archivedAt
+            val repeat = output(execute(tool, args))
+            assertEquals("false", repeat.getValue("applied").jsonPrimitive.content)
+            assertEquals((tool == "session_archive").toString(), repeat.getValue("archived").jsonPrimitive.content)
+            assertEquals(timestamp, history.sources.getValue("target").archivedAt)
+        }
+    }
 
     @Test fun unknownAndUnauthorizedAreIndistinguishableAndManageDoesNotRead() {
         target("private", read = false, manage = true)

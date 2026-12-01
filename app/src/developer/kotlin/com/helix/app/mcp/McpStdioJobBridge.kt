@@ -220,7 +220,7 @@ class McpStdioJobBridge(
     private companion object {
         const val STDIN_PATH = "mcp/stdin.jsonl"
 
-        // The snapshot archive exports explicit deliverables only, never arbitrary input files.
+        // The private job archive exports explicit deliverables only, never arbitrary input files.
         const val COMMAND_PROOF_PATH = "output/mcp/command.sha256"
     }
 }

@@ -12,6 +12,7 @@ import com.helix.core.model.input.ConversationReferenceSnapshotInput
 import com.helix.core.model.input.InputAttachment
 import com.helix.core.model.input.InputConfiguration
 import com.helix.core.model.input.InputRecoveryClaim
+import com.helix.core.model.input.InputRecoveryValidation
 import com.helix.core.model.input.InputSkillActivation
 import com.helix.core.model.input.KnowledgeReference
 import com.helix.core.model.input.SessionInputDelivery
@@ -247,7 +248,7 @@ class RoomSessionInputCommandsDeviceTest {
                                 3,
                             ),
                         )
-                        true
+                        InputRecoveryValidation.Ready
                     },
                     { "Recovery ended" },
                 )

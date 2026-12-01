@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>
-        <activity android:name="com.helix.tools.deviceaccess.ShizukuPermissionActivity" android:exported="false" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="moe.shizuku.privileged.api" />
+    </queries>
+    <application>
+        <activity android:name="com.helix.tools.deviceaccess.ShizukuPermissionActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
@@ -8,5 +12,5 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-</application></manifest>
+    </application>
+</manifest>

@@ -29,7 +29,7 @@
 
 - `WorkspaceScope`：会话私有目录，默认作用域。
 - `DocumentTreeScope`：用户通过 SAF 选择并持久授权的目录。
-- `SharedStorageScope`：用户开启 All files access 后，再在 Helix 内选择的根目录；不是默认整个 `/storage/emulated/0`。
+- 共享存储卷：两渠道按系统卷身份和规范化卷内路径定位本地文件，并检查挂载和当前操作所需权限。
 - `BrowserTabScope`：一个受 Helix 管理的标签页及其当前导航代次。
 - `AutomationSessionScope`：由会话插件选择、全局应用范围及显示/共享配置派生的执行范围；没有额外产品 TTL 或动作数配额。
 - `RootSessionScope`：单次用户开启、短时有效；默认只允许高层 Root 工具。
@@ -56,7 +56,8 @@
 | --- | --- | --- |
 | `browser_open` | NETWORK | 新建标签并导航；展示目标 origin |
 | `browser_navigate` | NETWORK | 当前标签导航；跨 origin 更新作用域 |
-| `browser_back` / `browser_forward` / `browser_reload` | LOCAL_MUTATION / NETWORK | 只作用于 Helix 标签 |
+| `browser_history` | LOCAL_MUTATION | 指定 Helix 标签与方向（back / forward），移动一步历史 |
+| `browser_reload` | NETWORK | 重新加载 Helix 标签当前页 |
 | `browser_snapshot` | READ_ONLY | 返回裁剪后的语义树、URL、标题；可能含敏感页面内容 |
 | `browser_find` | READ_ONLY | 当前 snapshot 内查找 |
 | `browser_click` | EXTERNAL_ACTION | 依据 snapshot node ID 点击；要求页面代次一致 |
@@ -87,15 +88,15 @@
 | --- | --- | --- | --- |
 | Workspace | App 私有目录 | 是 | 当前会话 Workspace |
 | 授权目录 | Storage Access Framework | 可选 | 用户选定 tree URI |
-| 完整文件访问 | `MANAGE_EXTERNAL_STORAGE` | 关闭 | 共享存储，但仍受 Android 限制 |
+| 共享存储卷 | API 29 运行时读、写权限；API 30+ 所有文件访问 | 按需授权 | 两渠道使用系统公开卷，受挂载状态与 Android 路径限制 |
 | Root 文件 | libsu RootService | 关闭 | 仅经 Root Policy 的系统路径 |
 
-All files access 的正确流程：
+两渠道的共享存储授权流程如下。
 
 1. App 解释用途、可访问范围和风险。
-2. 跳转 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`。
-3. 返回后调用 `Environment.isExternalStorageManager()` 验证。
-4. 用户在 Helix 内选择一个或多个可供 Agent 使用的根目录。
+2. API 29 按所需操作查询或申请 `READ_EXTERNAL_STORAGE` 或 `WRITE_EXTERNAL_STORAGE`。API 30+ 打开 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`，若设备缺少专属入口则打开系统所有文件访问应用列表。
+3. 返回后，API 29 分别复查读写授权，API 30+ 调用 `Environment.isExternalStorageManager()`。
+4. 依据系统返回的卷枚举目标。解析与执行复核当前卷身份、挂载状态和权限，卷卸载后保留原调用身份并报告不可用。
 5. 每次 ToolCall 仍做 scope、风险和审批检查。
 
 该权限并不允许访问其他 App 的所有私有目录，`Android/data` 等位置仍受平台限制。文档和 UI 不得宣称“获得手机全部文件”。
@@ -119,11 +120,10 @@ Material Files 和 Amaze File Manager 只作为路径、冲突、长任务和 Ro
 
 | Tool | 操作类型 | 说明 |
 | --- | --- | --- |
-| `read` | READ_ONLY | 读取文本或有界二进制元数据 |
+| `read` | READ_ONLY | 按字节分页读取文件，或按条目分页列出目录 |
 | `write` | LOCAL_MUTATION | 原子新建/覆盖，显示覆盖目标并按当前规则授权 |
 | `edit` | LOCAL_MUTATION | 唯一匹配 patch 或带前置 hash 的 patch |
 | `bash` | CODE_EXECUTION | 仅 PRoot Runtime；不是 Android 主进程 Shell |
-| `files_list` | READ_ONLY | 有界目录枚举 |
 | `glob` / `grep` | READ_ONLY | 文件名或正文搜索，有文件数/时间限制 |
 | `files_stat` | READ_ONLY | size、mtime、MIME、hash 可选 |
 | `files_mkdir` | LOCAL_MUTATION | 作用域内创建 |
@@ -218,7 +218,7 @@ Mobile Use 的 Root 连接由设置中的明确授权按钮创建，允许切换
 - 新语义观察、动作尝试与授权变化废止旧 token；窗口身份、路径与 fingerprint 仍核验。普通内容事件仅在完整交互上下文严格一致时允许一次有界重验，不重新定位。当前采集预算为 1000 节点/64 Ki 字符，模型投影另限 200 个有意义节点/128 KiB；截断及输出省略分别报告。详见权限 ADR 的 2026-11-09 决定。
 - frame 绑定原范围、后端实例、package/window/display、旋转、尺寸及任务身份，使用一次后失效；截图会发行新的坐标凭据。坐标使用物理像素，执行前检查窗口/几何/遮挡及授权，不再要求全树或局部像素静止，也不做点击前截图。同窗口内容可能改变，动作后需重新观察；语义节点另保留目标 fingerprint。指定应用模式核对路径和覆盖窗口，不能借坐标手势进入未授权 App。全手机模式允许跨应用/系统 UI，但不会授权 Android 不允许的行为。
 - API 30–33 截图仅在全显示范围已授权时使用屏幕 API；API 34+ 指定应用可抓取目标窗口。API 29 没有这条截图后端。`FLAG_SECURE`/系统禁止、未连接和超时返回真实错误，不尝试绕过；无语义节点的 Canvas 可用画面观察与手势，但没有可识别目标窗口时不假装成功。
-- PNG 的 width/height 与模型所见的 imageWidth/imageHeight 分开返回，通过 screenBounds 映射。先写入已绑定 session/turn 的产物，再准备规范化图片；无视觉能力仍保留文件，明确说明像素未回填。发送给模型继续使用原有视觉来源/披露机制。截图属于现有会话产物，保留/删除沿用产物机制，不能宣称从未存储。
+- PNG 的 width/height 与模型所见的 imageWidth/imageHeight 分开返回，`ui_gesture` 使用单帧截图凭据时默认按附图像素定位，宿主按已绑定单帧附图尺寸和捕获区域映射整条轨迹。先写入已绑定 session/turn 的产物，再准备规范化图片；无视觉能力仍保留文件，明确说明像素未回填。发送给模型继续使用原有视觉来源/披露机制。截图属于现有会话产物，保留/删除沿用产物机制，不能宣称从未存储。
 - 不新增全局任务锁。仅不能重入的物理手势/截图回调各自拥有执行槽；取消等待不冒充 Android 已退出，迟到回调不能释放新任务的槽。平台已进入但结果不明返回 UNKNOWN，不作为安全自动重试依据。停止立即撤销新动作权限，但不宣称已撤回平台可能执行的动作。
 - 指定范围越界时暂停；回到已授权目标并取得有效观察可恢复。同一授权外的新目标需用户修改范围。等待不暗中恢复过期/停止许可；截断观察不能证明元素不存在或页面稳定，返回结果数限制也不能掩盖其他匹配节点的变化。
 
@@ -226,11 +226,11 @@ Mobile Use 的 Root 连接由设置中的明确授权按钮创建，允许切换
 
 系统无障碍许可、Mobile Use 操作范围、`ui_screenshot` 工具授权与网络图片确认是不同对象。`WorkspaceToolImagePublisher` 先登记本会话/Turn 的截图，`ToolImagePreparer` 产生可选的规范化视觉来源；工具返回的视觉来源不等于图片已经发送成功。
 
-Mobile Use 的全局共享说明与会话选择共同覆盖本会话当前及以后用户选择的模型处理后续原生截图；当前接收 Provider/模型与服务 origin 可见，无需逐图或切换接收方确认。原生截图通过可信发布接口持久登记采集 Scope、会话/Turn、哈希和类型；`MobileUseScreenConsent` 使用该 Conversation 的有效派生范围校验，不从文件名、工具 JSON 或模型参数推导授权。每次模型请求的 proof 仍绑定实际内容和接收方，防止在途路由变化借用旧 proof，但重新绑定不制造新的用户审批。
+Mobile Use 采集时核验会话插件选择、有效操作范围与显式截图共享选择。无障碍后端须在请求 Android 窗口或整屏截图前检查 `shareScreens`；关闭时不调用平台截图 API，不产生截图。共享覆盖本会话当前及以后用户选择的模型，界面显示接收 Provider、模型及服务 origin。未选模型也可配置插件；锁屏或服务断开暂停物理执行，保留用户配置。
 
-未选模型也可配置并选择插件，后续用户选择模型后按该有效范围分享；并发截图不创建图片确认卡。锁屏、服务断开和进程结束不清除共享配置，重建服务或应用无需再确认。用户关闭或更改 Scope 后，旧 proof 及旧采集 Scope 不能复用；已外发的数据不声称能撤回。普通附件、浏览器图片和其他文件读图仍使用原本的图片/内容与接收方确认。
+成功的原生 `ui_screenshot` 直接结果通过原调用的 TOOL 消息及附件绑定回填。请求投影与 `BoundImageAccess` 读取字节时核对活动原会话、原 Turn、实际接收方、模型视觉能力和内容完整性，无需再查截图来源记录或原采集范围。采集后停用插件或更改范围约束后续采集；停止任务则阻止后续请求。
 
-真正 `ProviderTransport.OnDeviceLocal` 无需网络外发确认，仍检查来源、活动 Turn、哈希、视觉能力及真实配置绑定；Mobile Use 还检查采集许可与 live grant。经 HTTP/HTTPS 的自建、LAN 或 loopback Provider 仍为网络传输，但本会话原生截图已由持久配置覆盖，不逐图确认；普通图片不凭主机名称跳过确认。最终 `BoundImageAccess` 在读取字节前复核共享资格，用户关闭后不继续回填尚未外发的截图。会话工具权限始终独立：FULL_ACCESS 不加额外逐动作卡，APPROVAL_REQUIRED/READ_ONLY/CUSTOM 保留用户设置。
+`view_image` 重读截图仍需匹配可信内容来源及有效原范围，最终读取时复核继承资格。普通附件、浏览器图片和其他文件图像沿用既有披露规则。`ProviderTransport.OnDeviceLocal` 无需网络外发确认；HTTP/HTTPS 的自建、LAN 或 loopback Provider 均按网络传输处理。会话工具权限始终独立：FULL_ACCESS 不加额外逐动作卡，APPROVAL_REQUIRED/READ_ONLY/CUSTOM 保留用户设置。
 
 ### 5.4 验证与设备边界
 
@@ -278,12 +278,12 @@ RootService 是更高权限的执行域，不是更强沙箱。它不得持有 P
 下面保留初始能力分组示例，不是完整工具目录或当前排期。准确名称、schema 和可用集合来自当前 ToolRegistry/插件注册；后续浏览器、手机操作与系统工具增量见各主题 ADR：
 
 ```text
-P0 核心：time_now, read, write, edit, files_list, glob, grep, files_stat,
+P0 核心：time_now, read, write, edit, glob, grep, files_stat,
          files_mkdir, code_javascript_run
 
 P1 文件：files_copy/move/delete/archive/extract
 
-P1 浏览器：browser_open/navigate/back/forward/reload/snapshot/find,
+P1 浏览器：browser_open/navigate/history/reload/snapshot/find,
            browser_click/type/scroll/screenshot/download
 
 P1 系统：device_open_url/open_settings, device_clipboard_read/clipboard_write,

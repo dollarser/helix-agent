@@ -29,7 +29,7 @@ class ProotOutputArchiveTest {
         val archive = temporary.newFile("result.zip")
         val manifest = buildOutputArchive(archive, workspace, "stdout.txt" to stdout, "stderr.txt" to stderr)
         assertEquals(
-            listOf("output/nested/report.docx", "result.txt", "stderr.txt", "stdout.txt"),
+            listOf("output/nested/report.docx", "stderr.txt", "stdout.txt"),
             JobManifestCodec.parse(manifest).entries.map { it.path },
         )
         ZipFile(archive).use { zip ->
@@ -86,11 +86,10 @@ class ProotOutputArchiveTest {
         assertThrows(JobArchiveException::class.java) { buildOutputArchive(archive, workspace) }
     }
 
-    @Test fun rejectsLinkedResultFile() {
+    @Test fun ignoresRootResultSymlinkWithoutFollowingIt() {
         val workspace = temporary.newFolder("workspace")
         Files.createSymbolicLink(File(workspace, "result.txt").toPath(), temporary.newFile("outside").toPath())
-        assertThrows(JobArchiveException::class.java) {
-            buildOutputArchive(temporary.newFile("result.zip"), workspace)
-        }
+        val manifest = buildOutputArchive(temporary.newFile("result.zip"), workspace)
+        assertEquals(emptyList<String>(), JobManifestCodec.parse(manifest).entries.map { it.path })
     }
 }

@@ -480,6 +480,19 @@ class ConversationDraftBufferTest {
             assertEquals("", buffer.value.text)
         }
 
+    @Test fun aDepartedSessionCannotReplaceItsSavedAttachmentSelection() =
+        runBlocking {
+            val fixture = Fixture()
+            val buffer = fixture.open()
+            buffer.restoredAttachments(emptyList())
+            buffer.attachments(listOf("file"))
+            assertTrue(fixture.save(buffer))
+            buffer.synchronizeAttachments { null }
+            assertEquals(buffer.saved, buffer.value)
+            buffer.synchronizeAttachments { emptyList() }
+            assertTrue(buffer.value.attachmentIds.isEmpty())
+        }
+
     @Test fun attachmentRefreshReadsServiceStateAfterAcceptedReceiptReleasesTheGate() =
         runBlocking {
             val fixture = Fixture()

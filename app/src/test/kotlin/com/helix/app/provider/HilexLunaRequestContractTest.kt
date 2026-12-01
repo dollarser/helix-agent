@@ -1,5 +1,14 @@
 package com.helix.app.provider
 
+import com.helix.core.model.ArtifactRef
+import com.helix.core.model.AssistantToolCall
+import com.helix.core.model.ImageReference
+import com.helix.core.model.ModelMessage
+import com.helix.core.model.ModelRequest
+import com.helix.core.model.ModelRole
+import com.helix.core.model.ModelToolSchema
+import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolName
 import com.helix.provider.api.wire.WireRequest
 import com.helix.provider.api.wire.WireRequestRejectedException
 import kotlinx.serialization.json.Json
@@ -8,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HilexLunaRequestContractTest {
@@ -95,16 +105,69 @@ class HilexLunaRequestContractTest {
         }
     }
 
-    @Test fun imageBytesStillCountTowardConservativeRequestBudget() {
-        val data = "A".repeat(250000)
-        val error =
-            assertThrows(WireRequestRejectedException::class.java) {
-                normalize(
-                    """{"model":"gpt-6-luna","messages":[{"content":[
-                {"type":"image_url","image_url":{"url":"data:image/png;base64,$data"}}]}]}""",
-                )
+    private fun imageRequest(
+        responses: Boolean,
+        data: String,
+        history: Int = 1,
+        text: String = "",
+    ): WireRequest {
+        val key = if (responses) "input" else "messages"
+        val url = "data:image/png;base64,$data"
+        val part =
+            if (responses) {
+                """{"type":"input_image","image_url":"$url"}"""
+            } else {
+                """{"type":"image_url","image_url":{"url":"$url"}}"""
             }
-        assertEquals(WireRequestRejectedException.Reason.INPUT_TOO_LARGE, error.reason)
+        val messages = List(history) { """{"role":"user","content":[$part]}""" }.joinToString(",")
+        val body = """{"model":"gpt-6-luna","$key":[$messages,{"role":"user","content":"$text"}]}"""
+        return request(body, if (responses) BuiltInModel.RESPONSES_URL else BuiltInModel.GENERATION_URL)
+    }
+
+    @Test fun completeWireBodyHasInclusiveTwelveMiBLimitOnBothProtocols() {
+        for (responses in listOf(false, true)) {
+            val overhead = HilexLunaRequestContract.normalize(imageRequest(responses, "AAAA")).body!!.size - 4
+            val available = 12 * 1024 * 1024 - overhead
+            val pixels = "A".repeat(available / 4 * 4)
+            val text = "x".repeat(available % 4)
+            val exact = HilexLunaRequestContract.normalize(imageRequest(responses, pixels, text = text))
+            assertEquals(12 * 1024 * 1024, exact.body!!.size)
+            assertThrows(WireRequestRejectedException::class.java) {
+                HilexLunaRequestContract.normalize(imageRequest(responses, pixels, text = text + "x"))
+            }
+        }
+    }
+
+    @Test fun imageCountIncludesHistoryAndReservesTokensIndependentOfBase64Length() {
+        for (responses in listOf(false, true)) {
+            HilexLunaRequestContract.normalize(imageRequest(responses, "A".repeat(160_000), 8))
+            val ninth = imageRequest(responses, "AAAA", 9)
+            val textOverflow = imageRequest(responses, "AAAA", 8, "x".repeat(250_000))
+            for (input in listOf(ninth, textOverflow)) {
+                assertThrows(WireRequestRejectedException::class.java) { HilexLunaRequestContract.normalize(input) }
+            }
+        }
+    }
+
+    @Test fun searchAndRequestedOutputShareExactResponsesContextWindow() {
+        for (search in listOf(false, true)) {
+            val tool = if (search) ""","tools":[{"type":"web_search"}]""" else ""
+            val base = """{"model":"gpt-6-luna","input":"","max_output_tokens":16384$tool}"""
+            val searchDefaults = "\"web_search\",\"search_context_size\":\"low\"}"
+            val forwarded =
+                base.dropLast(1).replace("\"web_search\"}", searchDefaults) +
+                    (if (search) ",\"max_tool_calls\":1" else "") + ""","store":false,"service_tier":"default"}"""
+            val available = 1_050_000 - forwarded.toByteArray().size - 4096 - 64 - 16384 - (if (search) 128_000 else 0)
+
+            fun sized(n: Int): WireRequest {
+                val body = base.replace("\"input\":\"\"", "\"input\":\"${"x".repeat(n)}\"")
+                return request(body, BuiltInModel.RESPONSES_URL)
+            }
+            HilexLunaRequestContract.normalize(sized(available))
+            assertThrows(WireRequestRejectedException::class.java) {
+                HilexLunaRequestContract.normalize(sized(available + 1))
+            }
+        }
     }
 
     @Test fun responsesToolTextIsNotMistakenForMedia() {
@@ -119,14 +182,163 @@ class HilexLunaRequestContractTest {
     fun responsesToolSchemaAndHistoryCountTowardByteBound() {
         val body = """{
             "model":"gpt-6-luna",
-            "input":[{"type":"function_call_output","call_id":"call","output":"${"a".repeat(120000)}"}],
-            "tools":[{"type":"function","name":"read","description":"${"b".repeat(130000)}"}]}"""
+            "input":[{"type":"function_call_output","call_id":"call","output":"${"a".repeat(520_000)}"}],
+            "tools":[{"type":"function","name":"read","description":"${"b".repeat(530_000)}"}]}"""
         HilexLunaRequestContract.normalize(request(body, BuiltInModel.RESPONSES_URL))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun byteBoundCountsMultibyteTextNotCharacters() {
-        normalize("""{"model":"gpt-6-luna","messages":[{"content":"${"中".repeat(84000)}"}]}""")
+        normalize("""{"model":"gpt-6-luna","messages":[{"content":"${"中".repeat(350_000)}"}]}""")
+    }
+
+    @Test fun onlyConfiguredLunaScreenshotUsesTighterDerivativeBudget() {
+        val provider = BuiltInModel.PROVIDER_ID
+        val model = BuiltInModel.MODEL_ID
+        assertEquals(1024 * 1024, HilexLunaRequestContract.screenshotByteTarget(provider, model))
+        assertEquals(null, HilexLunaRequestContract.screenshotByteTarget("custom", model))
+        assertEquals(null, HilexLunaRequestContract.screenshotByteTarget(provider, BuiltInModel.QWEN_MODEL_ID))
+    }
+
+    @Test fun imageProjectionUsesWholeRequestPreservingToolIdentityAndUserImages() {
+        val image = ImageReference(ArtifactRef("pixels"), "image/png")
+        val id = ToolCallId("capture")
+        val tool = ToolName("ui_screenshot")
+        val messages =
+            listOf(
+                ModelMessage(ModelRole.USER, "inspect", listOf(image)),
+                ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(AssistantToolCall(id, tool, "{}"))),
+                ModelMessage(ModelRole.TOOL, "saved", listOf(image), id, tool),
+            )
+        val request = ModelRequest(BuiltInModel.MODEL_ID, messages)
+        val data = "A".repeat(120_000)
+        val chat =
+            com.helix.provider.openai.chat.ChatCompletionsRequestEncoder {
+                com.helix.provider.openai.chat.ImagePayload
+                    .Base64(data)
+            }
+        val responses =
+            com.helix.provider.openai.responses.ResponsesRequestEncoder {
+                com.helix.provider.openai.responses.ImagePayload
+                    .Base64(data)
+            }
+        for ((encoder, useResponses) in listOf(chat to false, responses to true)) {
+            val adapted = HilexLunaRequestContract.budgetToolHistory(encoder, useResponses)
+            assertEquals(encoder.encode(request), adapted.encode(request))
+            val longRequest =
+                request.copy(
+                    messages =
+                        messages.toMutableList().apply {
+                            this[0] = first().copy(text = "文".repeat(240_000))
+                            add(0, ModelMessage(ModelRole.SYSTEM, "观".repeat(50_000)))
+                        },
+                )
+            val body = adapted.encode(longRequest)
+            assertTrue(body.contains("IMAGE_BUDGET_EXCEEDED"))
+            assertTrue(body.contains("saved"))
+            assertTrue(body.contains("capture"))
+            assertEquals(1, "data:image/png;base64,".toRegex().findAll(body).count())
+            val url = if (useResponses) BuiltInModel.RESPONSES_URL else BuiltInModel.GENERATION_URL
+            HilexLunaRequestContract.normalize(request(body, url))
+            assertEquals(listOf(image), longRequest.messages.last().images)
+            val otherModel = longRequest.copy(model = BuiltInModel.QWEN_MODEL_ID)
+            assertEquals(encoder.encode(otherModel), adapted.encode(otherModel))
+        }
+    }
+
+    @Test fun longToolHistoryFitsBothProtocolsAfterAllToolImagesAreRemoved() {
+        val image = ImageReference(ArtifactRef("pixels"), "image/png")
+        for (images in listOf(emptyList(), listOf(image))) {
+            val original = longToolHistory(images)
+            val chat =
+                com.helix.provider.openai.chat.ChatCompletionsRequestEncoder {
+                    com.helix.provider.openai.chat.ImagePayload
+                        .Base64("aW1hZ2U=")
+                }
+            val responses =
+                com.helix.provider.openai.responses.ResponsesRequestEncoder {
+                    com.helix.provider.openai.responses.ImagePayload
+                        .Base64("aW1hZ2U=")
+                }
+            for ((encoder, useResponses) in listOf(chat to false, responses to true)) {
+                val url = if (useResponses) BuiltInModel.RESPONSES_URL else BuiltInModel.GENERATION_URL
+                val unadapted = encoder.encode(original)
+                val rejection =
+                    assertThrows(WireRequestRejectedException::class.java) {
+                        HilexLunaRequestContract.normalize(request(unadapted, url))
+                    }
+                assertEquals(WireRequestRejectedException.Reason.INPUT_TOO_LARGE, rejection.reason)
+                val encoded = HilexLunaRequestContract.budgetToolHistory(encoder, useResponses).encode(original)
+                HilexLunaRequestContract.normalize(request(encoded, url))
+                assertTrue(encoded.contains("Middle of historical tool output omitted"))
+                assertEquals(7, "inspect-log".toRegex().findAll(encoded).count())
+                assertTrue(encoded.contains("[DENIED] scope restriction"))
+                assertTrue(encoded.contains("observe only in authorized scope"))
+                assertTrue(encoded.contains("inspect the current task"))
+                assertTrue(encoded.contains("Inspect the authorized scope"))
+                for (n in 1..8) assertEquals(2, "\"inspect-$n\"".toRegex().findAll(encoded).count())
+                assertTrue(encoded.contains("current result current-one"))
+                assertTrue(encoded.contains("current result current-two"))
+                assertEquals(images.size, "data:image/png;base64,".toRegex().findAll(encoded).count())
+                assertEquals(unadapted, encoder.encode(original))
+            }
+        }
+    }
+
+    @Test fun irreducibleCurrentToolBatchStillFailsDeploymentAdmission() {
+        val id = ToolCallId("latest")
+        val name = ToolName("inspect")
+        val messages =
+            listOf(
+                ModelMessage(ModelRole.USER, "查".repeat(110_000)),
+                ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(AssistantToolCall(id, name, "{}"))),
+                ModelMessage(ModelRole.TOOL, "现".repeat(250_000), toolCallId = id, toolName = name),
+            )
+        val original = ModelRequest(BuiltInModel.MODEL_ID, messages)
+        val encoder =
+            com.helix.provider.openai.chat
+                .ChatCompletionsRequestEncoder { error("No images expected") }
+        val encoded = HilexLunaRequestContract.budgetToolHistory(encoder, false).encode(original)
+        assertEquals(encoder.encode(original), encoded)
+        val failure =
+            assertThrows(WireRequestRejectedException::class.java) {
+                HilexLunaRequestContract.normalize(request(encoded))
+            }
+        assertEquals(WireRequestRejectedException.Reason.INPUT_TOO_LARGE, failure.reason)
+        val followUp = original.copy(messages = messages + ModelMessage(ModelRole.USER, "Continue"))
+        val projected = HilexLunaRequestContract.budgetToolHistory(encoder, false).encode(followUp)
+        HilexLunaRequestContract.normalize(request(projected))
+        assertTrue(projected.contains("Middle of historical tool output omitted"))
+    }
+
+    private fun longToolHistory(images: List<ImageReference>): ModelRequest {
+        val tool = ToolName("inspect")
+        val payload = "历史\"\n".repeat(22_000)
+        val delivery = "\nDelivery facts: {\"requiresReview\":false,\"callRef\":\"inspect-log\"}"
+        val messages =
+            buildList {
+                add(ModelMessage(ModelRole.SYSTEM, "observe only in authorized scope"))
+                add(ModelMessage(ModelRole.USER, "inspect the current task", images))
+                for (n in 1..8) {
+                    val id = ToolCallId("inspect-$n")
+                    val call = AssistantToolCall(id, tool, "{}")
+                    add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(call)))
+                    val text = if (n == 7) "[DENIED] scope restriction" else "[SUCCEEDED] $payload$delivery"
+                    val observation = if (n == 1) images else emptyList()
+                    add(ModelMessage(ModelRole.TOOL, text, observation, id, tool, isToolError = n == 7))
+                }
+                val calls =
+                    listOf("current-one", "current-two").map { name ->
+                        AssistantToolCall(ToolCallId(name), tool, "{}")
+                    }
+                add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = calls))
+                calls.forEach {
+                    val text = "current result ${it.id.value}"
+                    add(ModelMessage(ModelRole.TOOL, text, toolCallId = it.id, toolName = tool))
+                }
+            }
+        val schema = ModelToolSchema(tool, "Inspect the authorized scope", """{"type":"object"}""")
+        return ModelRequest(BuiltInModel.MODEL_ID, messages, tools = listOf(schema))
     }
 
     private fun normalize(body: String) =

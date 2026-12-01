@@ -10,10 +10,15 @@ import com.helix.runtime.quickjs.JsExecutionResult
 import com.helix.runtime.quickjs.JsExecutionStatus
 import com.helix.runtime.quickjs.JsHash
 import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.HostToolBridge
 import com.helix.tools.framework.Idempotency
+import com.helix.tools.framework.ToolBridgeEndpoint
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
+import com.helix.tools.framework.ToolSchemaValidation
+import com.helix.tools.framework.ToolSchemaValidator
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -27,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.charset.StandardCharsets
@@ -115,7 +121,7 @@ class CodeJavascriptRunToolTest {
         val props = CodeJavascriptRunTool.descriptor().inputSchema["properties"]?.jsonObject
         assertNotNull("input schema must declare properties", props)
         // ONLY the model-visible business inputs — NO limit/timeout/memory/source/output param.
-        assertEquals(setOf("access", "code", "input", "toolBridge"), props!!.keys)
+        assertEquals(setOf("access", "code", "input"), props!!.keys)
         val codeSchema = props["code"]?.jsonObject
         assertEquals("string", codeSchema?.get("type")?.jsonPrimitive?.content)
         // The code is bounded; `input` is the optional JSON value (a type union, no size param).
@@ -160,6 +166,48 @@ class CodeJavascriptRunToolTest {
             val result = CodeJavascriptRunTool.executor(CapturingExecutor(jsResult(status))).execute(call(args))
             assertFalse((result as ToolExecutorResult.Failed).sideEffectFree)
         }
+    }
+
+    @Test
+    fun isolatedTimeoutNeedsReviewOnlyIfAChildWasAttempted() {
+        var count = 0
+        val host =
+            object : HostToolBridge {
+                override val endpoint: ToolBridgeEndpoint get() = error("QuickJS must not open a Linux endpoint")
+                override val executionDeadline: Instant = Instant.MAX
+
+                override fun bindPeer(
+                    pid: Int,
+                    uid: Int,
+                ) = Unit
+
+                override fun acceptsPeer(
+                    pid: Int,
+                    uid: Int,
+                ) = true
+
+                override fun request(json: String): String {
+                    count++
+                    return "{}"
+                }
+
+                override fun close() = Unit
+            }
+        for (attempt in listOf(false, true)) {
+            lateinit var callback: HostToolBridge
+            val executor =
+                CodeJavascriptRunTool.executor { params, _ ->
+                    callback = requireNotNull(params.toolBridge)
+                    if (attempt) callback.request("{}")
+                    jsResult(JsExecutionStatus.TIMEOUT)
+                }
+            val result = executor.execute(call(successArgs()).copy(hostToolBridge = host))
+            val timeout = result as ToolExecutorResult.TimedOutWithEffectTruth
+            assertEquals(!attempt, timeout.sideEffectFree)
+            assertEquals(attempt, timeout.requiresReview)
+            assertThrows(IllegalStateException::class.java) { callback.request("{}") }
+        }
+        assertEquals(1, count)
     }
 
     // ---------------------------------------------------------------- executor: limits are fixed
@@ -388,17 +436,18 @@ class CodeJavascriptRunToolTest {
             ),
             audit.keys,
         )
-        // `input` is a JSON array of allowed types in the schema (guards the union shape).
-        val inputType =
-            CodeJavascriptRunTool
-                .descriptor()
-                .inputSchema["properties"]
-                ?.jsonObject
-                ?.get(
-                    "input",
-                )?.jsonObject
-                ?.get("type")
-        assertTrue(inputType is JsonArray)
+    }
+
+    @Test
+    fun inputAcceptsEveryJsonTypeWhileOtherArgumentsRemainStrict() {
+        val schema = CodeJavascriptRunTool.descriptor().inputSchema
+
+        fun validate(args: String) = ToolSchemaValidator.validate(schema, Json.parseToJsonElement(args))
+        for (value in listOf("null", "false", "0", "1.5", "\"text\"", "[]", "{}")) {
+            assertEquals(value, ToolSchemaValidation.Valid, validate("""{"code":"return input","input":$value}"""))
+        }
+        assertTrue(validate("""{"code":"return input","access":null}""") is ToolSchemaValidation.Invalid)
+        assertTrue(validate("""{"code":"return input","extra":null}""") is ToolSchemaValidation.Invalid)
     }
 
     private fun allStringValues(element: kotlinx.serialization.json.JsonElement): List<String> =

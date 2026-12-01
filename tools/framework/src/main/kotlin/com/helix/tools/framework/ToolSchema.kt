@@ -75,12 +75,13 @@ object ToolSchema {
      */
     private val NESTED_UNBOUNDED_QUANTIFIER = Regex("\\((?:\\?<[=!])?[^()]*[+*][^()]*\\)[+*]")
 
-    private val OBJECT_KEYS = setOf("properties", "required", "additionalProperties")
+    private val OBJECT_KEYS = setOf("properties", "required", "additionalProperties", "minProperties", "maxProperties")
     private val ARRAY_KEYS = setOf("items", "minItems", "maxItems")
     private val STRING_KEYS = setOf("minLength", "maxLength", "pattern")
     private val NUMBER_KEYS = setOf("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum")
 
-    private val NON_NEGATIVE_INTEGER_KEYS = setOf("minItems", "maxItems", "minLength", "maxLength")
+    private val NON_NEGATIVE_INTEGER_KEYS =
+        setOf("minItems", "maxItems", "minLength", "maxLength", "minProperties", "maxProperties")
     private val NUMBER_BOUND_KEYS = setOf("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum")
 
     private val TYPE_TO_KEYS: Map<String, Set<String>> =
@@ -348,6 +349,7 @@ object ToolSchema {
         checkBoundPair(schema, path, out, "exclusiveMinimum", "maximum")
         checkBoundPair(schema, path, out, "minLength", "maxLength")
         checkBoundPair(schema, path, out, "minItems", "maxItems")
+        checkBoundPair(schema, path, out, "minProperties", "maxProperties")
     }
 
     private fun checkBoundPair(

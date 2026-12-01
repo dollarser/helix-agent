@@ -47,7 +47,7 @@ thinking 后端可能被错误标记连接失败；冷启动容器访问存在�
 
 保留同步 getter：首次读取仍可能等待初始化，此修复不是异步启动界面或启动耗时优化，也不宣称消除了所有 ANR 风险。
 
-原修复轮次未提供或运行真实 Qwen/SGLang；该历史边界保持。后续已在API29/36完成真实端点连接与能力检测的自动化验收，见[SGLang补验记录](2026-09-16-sglang-smoke-synchronization.md)。它补齐特定端点的外部证据，不扩大为所有Provider或长稳通过。外部profile保留opt-in。
+后续 Developer 在 API 29/36 分别使用同一套 APK 验证本地 SGLang（Qwen3.8-27B）。每个 API 的 Provider 模型发现 4/4、真实端点 1/1，另各有 1 项默认 profile 跳过。两端能力快照均为 PROBED，streaming、toolCalls、vision、reasoning 为 true，parallelToolCalls、jsonSchemaOutput 为 false，maxContextTokens 未知。限于该端点和短时探测。原始命令、APK 哈希、instrumentation 与 logcat 见 `build/sglang-closeout-20260916-153617-36/` 和 `build/sglang-closeout-20260916-153910-29/`。
 
 ## Related records
 

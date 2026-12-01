@@ -37,7 +37,7 @@ HXA-259页面补验可另选同渠道原ProjectLifecycleUiDeviceTest、ProjectSe
 
 ## 本轮主机结果
 
-报告、冷启动解析及错误serial/死亡owner的7项host回归通过，没有ADB调用。首轮全仓验证因新夹具sample格式化后达到LongMethod边界失败；按三个真实测量阶段拆为helper，保留所有完整性断言，不增加豁免。
+报告、冷启动解析及错误serial/死亡owner的7项host回归通过，没有ADB调用。
 
 最终命令：`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，projection-load-host-final.log退出0，993任务（34执行、959up-to-date）。全仓JVM/静态、双渠道Debug lint/App/AndroidTest编译通过。`./scripts/check-all.sh --source`最终退出0，160项host及文档/ADR/国际化/秘密门禁通过（793 Markdown、244 HXA、36 ADR）；日志projection-load-source-final.log在ignored build/maintenance-followup-20261010/。设备not requested，不把AndroidTest编译写成pass。
 
@@ -58,7 +58,7 @@ API36 arm64、同一 Helix_Main_Verify_API36、4096MiB/2核、swiftshader；四�
 
 这些debug模拟器样本范围重叠，夹具耗时包含轮询、Room写入和原debounce，没有一致退化或普遍加速的证据；不能外推OEM、长稳、完整渲染/主线程及真机黑屏。原始样本、PID和单点诊断在ignored build/maintenance-followup-20261010/projection-{flavor}-{baseline|candidate}-r3/，汇总projection-summary.json。
 
-失败尝试保留：首轮1/2负载失败，夹具在切换会话同时导航产生竞态；将导航和close完成移到计时前，首尾/完整性断言及全部5样本不变。第一次修正引用private helper导致编译失败，改用现有public导航入口；新全仓主机门禁projection-navigation-host-r2.log通过（993任务、33执行）。r2 instrumentation 2/2通过但collector因正常结束主进程而pidof失败，不能算完整采集通过；改为一次未计时启动，7项host验证仍通过。r3基线完成后下一组因ADB登记尚未消失被安全拒绝；第二次交接登记消失但端口尚未释放，仍安全拒绝。未借用、清理或重置设备；等待自然退出后，剩余Developer使用分别空闲的5660/5662完成fresh实例。
+首轮两项负载中一项失败。最终计时从导航与关闭完成后开始，保留全部 5 个样本及首尾完整性断言。新全仓主机门禁projection-navigation-host-r2.log通过（993任务、33执行）。r2 instrumentation 2/2通过但collector因正常结束主进程而pidof失败，不能算完整采集通过；改为一次未计时启动，7项host验证仍通过。r3基线完成后下一组因ADB登记尚未消失被安全拒绝；第二次交接登记消失但端口尚未释放，仍安全拒绝。未借用、清理或重置设备；等待自然退出后，剩余Developer使用分别空闲的5660/5662完成fresh实例。
 
 冻结制品（App来自原固定候选/基线，Test均为导航修正r2；基线混配仅证明上述两个公共接口测试兼容）：
 

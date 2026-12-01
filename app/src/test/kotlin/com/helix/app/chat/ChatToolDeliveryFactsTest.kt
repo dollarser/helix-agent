@@ -16,6 +16,27 @@ import org.junit.Test
 class ChatToolDeliveryFactsTest {
     private val encoder = ChatToolMessageEncoder { _, _ -> "cancelled" }
 
+    @Test fun directCaptureRequiresTypedRegistrationAndSuccessfulNativeScreenshot() {
+        val capture =
+            com.helix.core.model
+                .VisualArtifact("image", "a".repeat(64), "image/png", 3, 1, 1, true)
+        val result = BoundToolResult("""{"registeredScreenCapture":true}""", Sha256("b".repeat(64)), false, 1, capture)
+
+        fun draft(
+            name: String,
+            outcome: ToolDispatchOutcome,
+        ) = encoder.toolResultDraft(SettledCall("c", name, outcome))
+        assertEquals(capture, draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        val ordinary = capture.copy(registeredScreenCapture = false)
+        assertEquals(ordinary, draft("browser_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        val unmarked = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = ordinary))
+        assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifact)
+        val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result)
+        assertEquals(ordinary, draft("ui_screenshot", failure).visualArtifact)
+        val payloadOnly = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = null))
+        assertEquals(null, draft("ui_screenshot", payloadOnly).visualArtifact)
+    }
+
     @Test fun declaredFailureRetainsStructuredOutputInModelHistory() {
         val payload = """{"blocks":[{"text":"use another value"}],"structuredContent":{"retry":false}}"""
         val failure =
@@ -52,7 +73,7 @@ class ChatToolDeliveryFactsTest {
     }
 
     @Test fun savedResultAndSeparateLogIdentitySurviveTheModelHistoryPath() {
-        val page = ToolResultReadTool.page("original/call", "{\"exitCode\":7}", 0, "bash")
+        val page = ToolResultReadTool.page("original/call", "{\"exitCode\":7}", 0, "bash", logAvailable = true)
         val result = BoundToolResult(page.toString(), Sha256("b".repeat(64)), false, 1)
         val draft =
             encoder.toolResultDraft(
@@ -74,6 +95,25 @@ class ChatToolDeliveryFactsTest {
         assertTrue(history.contains("\"logRef\":\"original/call\""))
         assertTrue(history.contains("\"logReadTool\":\"code_linux_job_read_log\""))
         assertTrue(history.contains("\"exitCode\":7"))
+    }
+
+    @Test fun logHandlesAreIndependentOfResultReaderAndRequireAnExecutedCall() {
+        val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "no output")
+        val call = SettledCall("wire", "bash", failure, "turn/local-call")
+        for (available in listOf(false, true)) {
+            val draft = encoder.toolResultDraft(call, readerEnabled = !available, logAvailable = available)
+            val body = Json.parseToJsonElement(draft.content).jsonObject
+            assertEquals(available, "logReadTool" in body)
+            assertEquals(if (available) "turn/local-call" else null, body["logRef"]?.jsonPrimitive?.content)
+            assertEquals("turn/local-call", body.getValue("callRef").jsonPrimitive.content)
+        }
+        val denied = ToolDispatchOutcome.Denied(DispatchOutcomeCode.POLICY_DENIED, "denied")
+        for (outcome in listOf(denied, ToolDispatchOutcome.Cancelled)) {
+            val draft = encoder.toolResultDraft(call.copy(outcome = outcome), logAvailable = true)
+            val body = Json.parseToJsonElement(draft.content).jsonObject
+            assertFalse("logRef" in body)
+            assertFalse("logReadTool" in body)
+        }
     }
 
     @Test fun failedActionDeliversEffectTruthAndLocalIdentityWithoutAFalseResultReaderHandle() {

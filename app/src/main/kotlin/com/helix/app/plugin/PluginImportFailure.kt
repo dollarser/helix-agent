@@ -13,6 +13,7 @@ internal enum class PluginImportFailure(
     INVALID(R.string.plugin_import_invalid),
     MARKETPLACE(R.string.plugin_import_marketplace),
     CONFLICT(R.string.plugin_import_conflict),
+    NAMESPACE(R.string.plugin_import_namespace_conflict),
     LIMIT(R.string.plugin_import_limit),
     UNSUPPORTED(R.string.plugin_import_unsupported),
     UNSAFE_ARCHIVE(R.string.plugin_import_unsafe_archive),
@@ -42,6 +43,8 @@ internal enum class PluginImportFailure(
 
         private fun codedFailure(code: String): PluginImportFailure? =
             when (code) {
+                MCP_NAMESPACE_CONFLICT -> NAMESPACE
+
                 "IMPORT_SOURCE_UNAVAILABLE" -> ACCESS
 
                 "IMPORT_SOURCE_CHANGED" -> CONFLICT

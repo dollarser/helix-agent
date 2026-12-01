@@ -15,6 +15,24 @@ import java.nio.file.Files
 
 class BuiltInSkillsTest {
     @Test
+    fun `generated workflows use current evidence and conditional follow-up reads`() {
+        val skills = BuiltInSkills.documents().associate { it.catalogEntry.name to it.body }
+        val recovery = skills.getValue("mcp-installer").substringAfter("After an uncertain outcome")
+        for (fact in listOf("plugins_preview", "original path", "expectedHash", "nonempty installedId", "unresolved")) {
+            assertTrue(fact, fact in recovery)
+        }
+        val creator = skills.getValue("skill-creator")
+        for (fact in listOf("successful receipt", "ownerId", "snapshotHash", "skills_enable", "skills_read")) {
+            assertTrue(fact, fact in creator)
+        }
+        assertTrue("skills_list for an uncertain result" in creator)
+        val help = skills.getValue("helix-docs")
+        assertTrue("For ordinary help" in help && "When version or distribution affects the answer" in help)
+        val research = skills.getValue("web-research")
+        for (tool in listOf("web_search", "web_fetch", "http_fetch")) assertTrue(tool, tool in research)
+    }
+
+    @Test
     fun `help advertises exact resource arguments without caller prefix repair`() {
         val root = Files.createTempDirectory("help-paths")
         val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
@@ -166,6 +184,31 @@ class BuiltInSkillsTest {
         repository.setEnabled(key, false, SkillEnablementScope.SESSION, "session")
         assertThrows(IllegalArgumentException::class.java) {
             repository.readResource(key, "references/index.md", "session")
+        }
+    }
+
+    @Test
+    fun `selected bundled library has matching inventory and cannot be read under a stale key`() {
+        val root = Files.createTempDirectory("bundled-js")
+        try {
+            val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
+            val key = repository.list().single { it.key.name == "data-transform" }.key
+            val library = repository.scripts(key, "s", null).single()
+            assertEquals("scripts/count-values.js", library.relativePath)
+            val resource = repository.readResource(key, library.relativePath, "s")
+            assertEquals("utf-8", resource.encoding)
+            assertEquals(library.sha256, resource.sha256)
+            assertEquals(library.sizeBytes, resource.sizeBytes)
+            assertThrows(IllegalArgumentException::class.java) {
+                repository.readResource(key.copy(snapshotHash = "stale"), library.relativePath, "s")
+            }
+            repository.setEnabled(key, false, SkillEnablementScope.SESSION, "s")
+            assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "s", null) }
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { repository.readResource(key, library.relativePath, "s") }
+        } finally {
+            root.toFile().deleteRecursively()
         }
     }
 

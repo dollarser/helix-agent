@@ -67,7 +67,6 @@ internal fun DrawerRow(
 @DrawableRes
 internal fun drawerIcon(route: String): Int =
     when (route.substringBefore('/')) {
-        "projects", "project" -> R.drawable.ic_drawer_work
         "models" -> R.drawable.ic_drawer_models
         "extensions" -> R.drawable.ic_drawer_plugins
         "settings", "setup" -> R.drawable.ic_drawer_settings

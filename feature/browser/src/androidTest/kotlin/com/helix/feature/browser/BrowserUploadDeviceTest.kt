@@ -48,15 +48,17 @@ class BrowserUploadDeviceTest {
         fixture.scenario.onActivity {
             tab = fixture.controller.newTab()
             fixture.controller.navigate(tab, "data:text/html,<h1>Warmup</h1>")
+            it.setContentView(requireNotNull(fixture.controller.hostView(tab)))
         }
-        Thread.sleep(300)
+        awaitCommit(0)
         fixture.scenario.onActivity {
             fixture.controller.hostView(tab)!!.loadDataWithBaseURL(
                 url,
                 "<input id='file' type='file' accept='.txt'><input id='result' value='none'>" +
                     "<script>var changes=0;document.getElementById('file').onchange=function(){changes++;" +
-                    "var f=this.files[0];document.getElementById('result').value=" +
-                    "f.name+':'+f.size+':'+changes;};</script>",
+                    "var f=this.files[0],reader=new FileReader();reader.onload=function(){" +
+                    "document.getElementById('result').value=f.name+':'+f.size+':'+changes+':'+" +
+                    "reader.result.split(',')[1];};reader.readAsDataURL(f);};</script>",
                 "text/html",
                 "UTF-8",
                 null,
@@ -68,7 +70,22 @@ class BrowserUploadDeviceTest {
         ) {
             Thread.sleep(50)
         }
-        assertTrue(bridge.snapshot(tab).nodes.any { it.value == "none" })
+        val snapshot = bridge.snapshot(tab)
+        assertTrue(
+            "Upload fixture unavailable: ${snapshot.message}, nodes=${snapshot.nodeCount}",
+            snapshot.nodes.any { it.value == "none" },
+        )
+    }
+
+    private fun awaitCommit(after: Long) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            val page = requireNotNull(fixture.controller.tab(tab))
+            check(page.error == null) { "Upload fixture navigation failed" }
+            if (!page.isLoading && page.navigationGeneration > after) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Upload fixture navigation did not commit")
     }
 
     @After
@@ -94,7 +111,14 @@ class BrowserUploadDeviceTest {
         val result = bridge.upload(request()) { true }
         assertEquals(result.action.reason, ActionStatus.PERFORMED, result.action.status)
         assertEquals(content.size, result.sizeBytes)
-        assertTrue(bridge.snapshot(tab).nodes.any { it.value == "fixture.txt:${content.size}:1" })
+        val encoded = android.util.Base64.encodeToString(content, android.util.Base64.NO_WRAP)
+        val expected = "fixture.txt:${content.size}:1:$encoded"
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (bridge.snapshot(tab).nodes.any { it.value == expected }) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Selected file bytes or change count did not match the source")
     }
 
     @Test
@@ -135,6 +159,7 @@ class BrowserUploadDeviceTest {
         assertTrue(changed.await(5, TimeUnit.SECONDS))
         assertEquals("live-dom-changed", bridge.upload(original) { true }.action.reason)
         val beforeReload = request()
+        val generation = requireNotNull(fixture.controller.tab(tab)).navigationGeneration
         fixture.scenario.onActivity {
             fixture.controller.hostView(tab)!!.loadDataWithBaseURL(
                 url,
@@ -144,7 +169,7 @@ class BrowserUploadDeviceTest {
                 null,
             )
         }
-        Thread.sleep(300)
+        awaitCommit(generation)
         assertEquals(ActionStatus.REFUSED, bridge.upload(beforeReload) { true }.action.status)
     }
 }

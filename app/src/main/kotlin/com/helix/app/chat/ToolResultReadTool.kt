@@ -1,5 +1,6 @@
 package com.helix.app.chat
 
+import com.helix.app.tool.ToolPipeline
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
@@ -13,7 +14,6 @@ import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolJsonNumbers
 import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -86,7 +86,7 @@ internal object ToolResultReadTool {
                                 "description":"Exact resultRef from a previous result in this conversation, not a file path."
                             },
                             "offset":{
-                                "type":"integer","minimum":0,"default":0,
+                                "type":"integer","minimum":0,"maximum":2147483647,"default":0,
                                 "description":"Unicode code-point offset, not bytes. Omit initially; then copy nextOffset."
                             },
                             "maxCharacters":{
@@ -109,13 +109,16 @@ internal object ToolResultReadTool {
         )
 
     fun register(
-        registry: ToolRegistry,
+        pipeline: ToolPipeline,
         storage: HelixStorage,
     ) {
-        registry.register(
+        pipeline.registry.register(
             descriptor,
             object : ToolExecutor {
-                override fun execute(call: ExecutableToolCall): ToolExecutorResult = read(storage, call)
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult =
+                    read(storage, call) { session ->
+                        ToolResultContract.visible(pipeline, session, ToolResultContract.LOG_READ_TOOL)
+                    }
             },
         )
     }
@@ -133,6 +136,7 @@ internal object ToolResultReadTool {
     fun read(
         storage: HelixStorage,
         call: ExecutableToolCall,
+        logReaderVisible: (String) -> Boolean = { false },
     ): ToolExecutorResult {
         if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
         if (!Instant.now().isBefore(call.deadline)) return ToolExecutorResult.TimedOut
@@ -149,37 +153,24 @@ internal object ToolResultReadTool {
             val result = requireNotNull(storage.toolResults.byToolCall(source.id))
             require(readable(source.state, result.status, result.verified))
             val content = requireNotNull(storage.toolResults.readContent(result))
-            when {
-                call.cancel.isCancelled() -> {
-                    ToolExecutorResult.Cancelled
+            val logAvailable =
+                ToolResultContract.logAvailable(storage, parts[0], parts[1], source.name) {
+                    logReaderVisible(requireNotNull(call.sessionId))
                 }
-
-                !Instant.now().isBefore(call.deadline) -> {
-                    ToolExecutorResult.TimedOut
-                }
-
-                else -> {
-                    ToolExecutorResult.Completed(
-                        page(
-                            reference,
-                            content,
-                            requestedOffset(call.args),
-                            source.name,
-                            call.args["maxCharacters"]?.let {
-                                requireNotNull(ToolJsonNumbers.intOrNull(it)) {
-                                    "maxCharacters must be an exact 32-bit integer"
-                                }
-                            } ?: MAX_PAGE_CHARACTERS,
-                        ).let { page ->
-                            buildJsonObject {
-                                page.forEach { (key, value) -> put(key, value) }
-                                put("sourceStatus", result.status)
-                                put("sourceVerified", result.verified)
-                            }
-                        },
-                    )
-                }
-            }
+            if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
+            if (!Instant.now().isBefore(call.deadline)) return ToolExecutorResult.TimedOut
+            val limit =
+                call.args["maxCharacters"]?.let {
+                    requireNotNull(ToolJsonNumbers.intOrNull(it)) { "maxCharacters must be an exact 32-bit integer" }
+                } ?: MAX_PAGE_CHARACTERS
+            val page = page(reference, content, requestedOffset(call.args), source.name, limit, logAvailable)
+            ToolExecutorResult.Completed(
+                buildJsonObject {
+                    page.forEach { (key, value) -> put(key, value) }
+                    put("sourceStatus", result.status)
+                    put("sourceVerified", result.verified)
+                },
+            )
         } catch (_: IllegalArgumentException) {
             ToolExecutorResult.Failed(
                 "Result unavailable in this session or invalid offset. " +
@@ -209,18 +200,18 @@ internal object ToolResultReadTool {
         offset: Int,
         toolName: String? = null,
         maxCharacters: Int = PAGE_CHARACTERS,
+        logAvailable: Boolean = false,
     ): JsonObject {
-        require(maxCharacters in 1..MAX_PAGE_CHARACTERS)
-        val count = content.codePointCount(0, content.length)
-        require(offset in 0..count)
-        val end = minOf(count.toLong(), offset.toLong() + maxCharacters).toInt()
+        val page = textPage(content, offset, maxCharacters)
         return buildJsonObject {
             put("contentKind", "tool_result")
             put("paginationScope", "result_body")
             put("resultRef", reference)
             if (toolName in ToolResultContract.capturedLogTools) {
-                put("logRef", reference)
-                put("logReadTool", ToolResultContract.LOG_READ_TOOL)
+                if (logAvailable) {
+                    put("logRef", reference)
+                    put("logReadTool", ToolResultContract.LOG_READ_TOOL)
+                }
                 val execution = runCatching { Json.parseToJsonElement(content) as? JsonObject }.getOrNull()
                 put(
                     "logContent",
@@ -241,13 +232,28 @@ internal object ToolResultReadTool {
                 (execution?.get("exitCode") as? JsonPrimitive)?.intOrNull?.let { put("exitCode", it) }
                 (execution?.get("logTruncated") as? JsonPrimitive)?.booleanOrNull?.let { put("logTruncated", it) }
             }
+            page.forEach { (key, value) -> put(key, value) }
+            if ("nextOffset" in page) put("readHint", PAGINATION_HINT)
+        }
+    }
+
+    /** Identity, source status and continuation instructions belong to the requesting tool. */
+    fun textPage(
+        content: String,
+        offset: Int,
+        maxCharacters: Int = PAGE_CHARACTERS,
+    ): JsonObject {
+        require(maxCharacters in 1..MAX_PAGE_CHARACTERS)
+        val count = content.codePointCount(0, content.length)
+        require(offset in 0..count)
+        val end = minOf(count.toLong(), offset.toLong() + maxCharacters).toInt()
+        return buildJsonObject {
             put("offset", offset)
             put("totalCharacters", count)
             put("content", content.substring(content.offsetByCodePoints(0, offset), content.offsetByCodePoints(0, end)))
             put("truncated", end < count)
             if (end < count) {
                 put("nextOffset", end)
-                put("readHint", PAGINATION_HINT)
             }
         }
     }

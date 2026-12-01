@@ -12,6 +12,33 @@ spec.loader.exec_module(owned)
 
 
 class RunnerTest(unittest.TestCase):
+    def test_guest_resources_preserve_online_mask_and_kernel_memory(self):
+        facts = {"/sys/devices/system/cpu/online": "0-1,4\n", "/proc/meminfo":
+                 "MemTotal:        2532116 kB\nMemFree:           12345 kB\n"}
+        self.assertEqual(owned.guest_resources(lambda _, __, path, timeout: facts[path]),
+                         {"onlineCpus": "0-1,4", "memTotalKiB": 2532116})
+
+    def test_missing_guest_facts_are_not_launch_defaults(self):
+        failed = owned.subprocess.CalledProcessError(1, "cat")
+        timeout = owned.subprocess.TimeoutExpired("cat", 5)
+        for cpu, memory, expected in [("0-", "MemTotal: 100 kB", (None, 100)),
+                                      ("0-1", "MemFree: 100 kB", ("0-1", None)),
+                                      (failed, "MemTotal: 100 kB", (None, 100)),
+                                      ("0", timeout, ("0", None)), (timeout, failed, (None, None))]:
+            def device(_, __, path, timeout):
+                value = cpu if path.endswith("online") else memory
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            with self.subTest(cpu=cpu, memory=memory):
+                self.assertEqual(owned.guest_resources(device), dict(zip(("onlineCpus", "memTotalKiB"), expected)))
+
+    def test_optional_resource_probe_does_not_hide_lost_ownership(self):
+        def device(*args, **kwargs):
+            raise RuntimeError("Owned emulator exited")
+        with self.assertRaisesRegex(RuntimeError, "Owned emulator exited"):
+            owned.guest_resources(device)
+
     def test_clean_install_only_removes_exact_verified_packages(self):
         calls = []
         def device(*args):
@@ -61,12 +88,6 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(self.verify_target(package="com.helix.tools.browser.test",
                                            test_package="com.helix.tools.browser.test"),
                          "com.helix.tools.browser.test")
-
-    def test_nonempty_junit_only(self):
-        self.assertTrue(owned.passed("\nOK (2 tests)\n"))
-        for output in ("BUILD SUCCESSFUL", "OK (0 tests)", "FAILURES!!!\nTests run: 1, Failures: 1",
-                       "OK (2 tests)\nINSTRUMENTATION_FAILED", "OK (1 test)\nProcess crashed"):
-            self.assertFalse(owned.passed(output), output)
 
     @patch.dict(owned.os.environ, {"ANDROID_HOME": "/fixture/sdk"})
     @patch.object(owned.subprocess, "Popen")

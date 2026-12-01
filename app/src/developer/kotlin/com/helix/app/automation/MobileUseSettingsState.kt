@@ -19,11 +19,17 @@ internal class MobileUseSettingsState(
     var packages by mutableStateOf(emptyList<String>())
     var wholePhone by mutableStateOf(true)
     var background by mutableStateOf(false)
+        private set
+    var backgroundError by mutableStateOf<Int?>(null)
+        private set
     var allowMoveFromMain by mutableStateOf(false)
     private var baselineBackground by mutableStateOf(false)
     private var baselineAllowMove by mutableStateOf(false)
     var loaded by mutableStateOf(false)
-    var busy by mutableStateOf(false)
+    private var checkingBackground by mutableStateOf(false)
+    private var storageBusy by mutableStateOf(false)
+    val busy get() = storageBusy || checkingBackground
+    val saving get() = storageBusy && loaded
     var failed by mutableStateOf(false)
     var requiresReset by mutableStateOf(false)
     private var scopeAvailable by mutableStateOf(false)
@@ -37,7 +43,31 @@ internal class MobileUseSettingsState(
     val applied get() = scopeAvailable && !dirty && !failed
     val canSave get() = loaded && !busy && (wholePhone || packages.isNotEmpty())
 
+    suspend fun selectBackground(
+        enabled: Boolean,
+        unavailableReason: () -> Int?,
+    ) {
+        if (!loaded || busy) return
+        backgroundError = null
+        if (!enabled) {
+            background = false
+            return
+        }
+        checkingBackground = true
+        try {
+            backgroundError = withContext(Dispatchers.IO) { unavailableReason() }
+            background = backgroundError == null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: RuntimeException) {
+            backgroundError = com.helix.app.R.string.mobile_use_shell_unavailable
+        } finally {
+            checkingBackground = false
+        }
+    }
+
     fun discard() {
+        backgroundError = null
         packages = baselinePackages
         wholePhone = baselineWholePhone
         background = baselineBackground
@@ -47,7 +77,7 @@ internal class MobileUseSettingsState(
 
     suspend fun load() {
         if (loaded || busy) return
-        busy = true
+        storageBusy = true
         failed = false
         requiresReset = false
         try {
@@ -82,13 +112,13 @@ internal class MobileUseSettingsState(
             )
             failed = true
         } finally {
-            busy = false
+            storageBusy = false
         }
     }
 
     suspend fun save(): Boolean {
         if (!canSave) return false
-        busy = true
+        storageBusy = true
         failed = false
         val selected = packages.toSet()
         val all = wholePhone
@@ -121,7 +151,7 @@ internal class MobileUseSettingsState(
             failed = true
             false
         } finally {
-            busy = false
+            storageBusy = false
         }
     }
 
@@ -141,7 +171,7 @@ internal class MobileUseSettingsState(
                     listOf(
                         it.packages.joinToString("\n"),
                         it.wholePhone,
-                        it.loaded && !it.busy,
+                        it.loaded && !it.storageBusy,
                         it.scopeAvailable,
                         it.baselinePackages.joinToString("\n"),
                         it.baselineWholePhone,

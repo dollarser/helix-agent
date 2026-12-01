@@ -1,39 +1,38 @@
 package com.helix.tools.deviceaccess
 
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.os.Bundle
+import android.widget.Toast
 import rikka.shizuku.Shizuku
 
-/** Non-exported, reached only by the user's authorization button. No model tool launches this. */
+/** Dispatch the user's request without retaining a window behind the Shizuku manager. */
 class ShizukuPermissionActivity : Activity() {
-    private val listener =
-        Shizuku.OnRequestPermissionResultListener { code, _ ->
-            if (code == REQUEST) finish()
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Shizuku.addRequestPermissionResultListener(listener)
         try {
-            if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                finish()
-            } else if (savedInstanceState == null) {
-                if (Shizuku.shouldShowRequestPermissionRationale()) {
-                    packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let(::startActivity)
-                    finish()
-                } else {
-                    Shizuku.requestPermission(REQUEST)
-                }
+            if (savedInstanceState != null) return
+            when (readShizukuGrant()) {
+                ShizukuGrant.GRANTED -> return
+                ShizukuGrant.DENIED -> requestGrant()
+                else -> showUnavailable()
             }
         } catch (_: RuntimeException) {
+            showUnavailable()
+        } finally {
             finish()
         }
     }
 
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(listener)
-        super.onDestroy()
+    private fun requestGrant() {
+        if (Shizuku.shouldShowRequestPermissionRationale()) {
+            startActivity(requireNotNull(packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")))
+        } else {
+            Shizuku.requestPermission(REQUEST)
+        }
+    }
+
+    private fun showUnavailable() {
+        Toast.makeText(this, R.string.shizuku_request_unavailable, Toast.LENGTH_LONG).show()
     }
 
     private companion object {

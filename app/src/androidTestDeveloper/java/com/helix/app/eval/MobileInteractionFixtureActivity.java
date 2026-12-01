@@ -144,6 +144,28 @@ public final class MobileInteractionFixtureActivity extends Activity {
         });
     }
 
+    // A non-origin window with enough PNG entropy to exercise the real attachment downscaler.
+    private void showImageTarget() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        FrameLayout body = new FrameLayout(this);
+        int width = 900, height = 1600;
+        int[] pixels = new int[width * height];
+        java.util.Random noise = new java.util.Random(292);
+        for (int i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | noise.nextInt(0x1000000);
+        android.graphics.Bitmap texture = android.graphics.Bitmap.createBitmap(pixels, width, height,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        body.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), texture));
+        Button target = new Button(this);
+        target.setText("Image target");
+        target.setOnClickListener(v -> semanticClicks++);
+        body.addView(target, new FrameLayout.LayoutParams(220, 100, android.view.Gravity.CENTER));
+        dialog.setContentView(body);
+        dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.WHITE));
+        dialog.show();
+        dialog.getWindow().setLayout(width, height);
+    }
+
     @Override protected void onDestroy() { handler.removeCallbacksAndMessages(null); if (active == this) active = null; super.onDestroy(); }
 
     public static final class StateProvider extends ContentProvider {
@@ -155,10 +177,11 @@ public final class MobileInteractionFixtureActivity extends Activity {
             data.addRow(new Object[]{scale,angle,threeDy,taps,maxPointers,semanticClicks,ticks,launchId,cx,cy,bx,by,wx,wy,webY,ime,result,minSpan,getContext().getResources().getConfiguration().orientation,longPresses,touches}); return data;
         }
         @Override public Bundle call(String method, String arg, Bundle extras) {
-            if (!java.util.Arrays.asList("keyboard","rotate","dialog","label","cover","reset-touch").contains(method)) throw new IllegalArgumentException();
+            if (!java.util.Arrays.asList("keyboard","rotate","dialog","label","cover","reset-touch","image-target").contains(method)) throw new IllegalArgumentException();
             new Handler(Looper.getMainLooper()).post(() -> {
                 MobileInteractionFixtureActivity a = active; if (a == null) throw new IllegalStateException("No fixture");
                 switch (method) {
+                    case "image-target": a.showImageTarget(); break;
                     case "reset-touch": longPresses = 0; semanticClicks = 0; synchronized (touchEvents) { touchEvents.clear(); } break;
                     case "keyboard": a.input.requestFocus(); ((InputMethodManager)a.getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(a.input, InputMethodManager.SHOW_IMPLICIT); break;
                     case "rotate": a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); break;

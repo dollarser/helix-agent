@@ -84,7 +84,8 @@ class KnowledgeReferenceLoopTest {
     @Test fun originalPdfPageResultReachesTheNextModelRequestWithoutInitialBodyInjection() =
         runBlocking {
             val f = KnowledgeReferenceFixture(temporary.root, "Preview only", "SOURCE", "INCOMPLETE")
-            f.pdfPages[57] = "x".repeat(25_000) + "PDF_ORIGINAL_TAIL_EVIDENCE"
+            f.originalLocations[KnowledgeOriginalLocation(0, "page", 57)] =
+                "x".repeat(25_000) + "PDF_ORIGINAL_TAIL_EVIDENCE"
             lateinit var loop: HeadlessLoopFixture
             loop =
                 HeadlessLoopFixture("pdf-original") { step ->
@@ -121,7 +122,7 @@ class KnowledgeReferenceLoopTest {
                 TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)),
                 loop.loop().runToolLoop("s", loop.journal, "p", null, loop.control),
             )
-            assertEquals(listOf("selected"), f.pdfReads)
+            assertEquals(listOf("selected"), f.originalReads)
             assertEquals(2, loop.requests.size)
         }
 

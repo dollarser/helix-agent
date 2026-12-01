@@ -75,8 +75,7 @@ class SkillUserInvocationModelDeviceTest {
                 val activation = c.skillRepository.prepareUserActivation(key, id, "中文参数")
                 c.chatService.openTestSessionControl(id, AgentMode.ACT, TurnBudgets(maxOutputTokens = 32768))
                 val prompt =
-                    "Read-only check: call skills_read for source=${key.source.name}, name=${key.name}, " +
-                        "snapshotHash=${key.snapshotHash}, ownerId=${key.ownerId}. " +
+                    "Read-only check: call skills_read for ${key.name} using its current skill selector. " +
                         "Report the first heading and my parameter. " +
                         "No external actions."
                 val input =

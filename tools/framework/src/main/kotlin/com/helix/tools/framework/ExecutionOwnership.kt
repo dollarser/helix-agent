@@ -73,6 +73,16 @@ class ExecutionOwnership(
             acquireControl(owner)
         }
 
+    /** User-directed cleanup and tool controls share the same per-execution exclusion. */
+    fun withOriginalControl(
+        owner: Owner,
+        action: (ReconciliationPermit?) -> Unit,
+    ): Boolean {
+        val permit = acquireControl(owner) ?: return false
+        permit.use { action(it.takeIf { it.wasRetained }) }
+        return true
+    }
+
     private fun acquireControl(owner: Owner): ReconciliationPermit? =
         synchronized(lock) {
             if (owner in reconciling || owner in launching.values) return@synchronized null

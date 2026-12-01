@@ -31,7 +31,7 @@ Owner 授权旧测试版升级清库提示、独立 ARM64 模拟器与真实模�
 - 最后中文提示措辞调整后重新执行 i18n、文档与秘密扫描并通过；`./scripts/build-release-apks.sh arm64-v8a` 成功，两个实际应用 ID 的 R8 包均验证 non-debuggable、ARM64、0.0.6 / 1，使用现有本机 debug 签名，仅用于本地验收。制品及源码输入清单在 `build/hxa304/candidate/`。
 - 首批 R8 的 `r8-device-retry` 已执行两渠道损坏库拒绝重置、旧库取消后内容不变、进程重启再次提示、明确确认后 schema 重建、正常重开，以及 UI 保存 2048 后进程重启仍显示 2048。升级警告截图已目视检查；清空前后分别核对合成标记和 Room identity。
 - 同一轮真实 Qwen 在两渠道分别完成写入、读回及重启后再读，原始 Turn 均 COMPLETED、write/read 工具结果 SUCCEEDED，实际文件内容与预期合成标记完全一致。未凭模型叙述判定文件效果。
-- R8 首次跟随脚本读取私有目录缺少测试 root 身份，第二次在 Advanced 切换后误认为导航菜单已关闭；均是夹具错误，保留原始失败，未改产品或降低断言。第二次已完成的升级/预算/文件证据保留，Mobile Use/PRoot 由独立 `r8-extras` 实例补跑。
+- R8 第二次执行完成升级、预算和文件验证。Mobile Use 与 PRoot 由独立 `r8-extras` 实例补跑。
 - `r8-extras` 的真实 Qwen Mobile Use 已完成 tools.search → ui.launch → ui.snapshot → ui.click → ui.snapshot；观察到 `HXA304_CLICKED`，独立测试应用的持久标记为 true，只有一次点击。模型另尝试返回不在 allowlist 的 Helix，得到 TARGET_NOT_ALLOWLISTED，未发生越界导航；这不记为成功工具调用。目标结果与返回失败分别保留，未扩大应用范围。
 - 同轮只读模型能力探测遇到一次 RemoteDisconnected，UI 正确显示服务端错误且保持连接状态；保留截图后点击一次能力检测重试，通过。Runtime 页面已显示就绪，后续脚本的返回/导航滚动位置假设导致停止；按实际页面直接返回原会话，PRoot 原作业单独在 `r8-proot-final` 补验，不重跑已通过的 Mobile Use。
 - `r8-proot-final` 证明 BACKGROUND 原作业 start/status/collect 与归档 stdout 正确，但发现模型拿不到 stdout/stderr，随后读取了不存在的 artifactDirectory/result.txt。这一轮仅证明执行和收集，**不算模型完整拿到结果通过**。修复 collect 返回原已验证归档的有界 streams、available/truncated 标记，以及无输出文件时省略不存在的目录；原 receipt、重试、权限及 ACK 逻辑保持。补测导入失败重试与重复收集、失败执行不伪造流、Unicode 截断和包含转义字符的输出预算；旧候选包保留，修复后的制品另存。

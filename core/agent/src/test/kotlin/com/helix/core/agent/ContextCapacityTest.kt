@@ -24,19 +24,13 @@ class ContextCapacityTest {
                         com.helix.core.model
                             .ModelMessage(com.helix.core.model.ModelRole.USER, text),
             )
-        val input = next.inputTokens()
-        assertNull(ContextCapacity.forContinuation(request, text, input, input + 100))
-        assertEquals("INPUT_TOKEN_LIMIT", ContextCapacity.forContinuation(request, text, input - 1, input + 100))
+        val settings = ProviderContextSettings(manualWindow = 1024)
+        val projected = ContextCapacity.projectRequest(next.copy(maxOutputTokens = 512), settings)
+        assertEquals(256L, projected.maxOutputTokens)
+        assertEquals(listOf(system) + next.messages.last(), projected.messages)
         assertEquals(history, request.messages)
-        assertEquals(
-            "CONTEXT_WINDOW_LIMIT",
-            ContextCapacity.forContinuation(
-                request.copy(messages = listOf(system) + history),
-                text,
-                Long.MAX_VALUE,
-                input + 100,
-            ),
-        )
+        assertNull(ContextCapacity.requestFailure(projected, maxOf(projected.inputTokens(), 768), settings.window))
+        assertEquals("CONTEXT_WINDOW_LIMIT", ContextCapacity.requestFailure(projected, 769, settings.window))
     }
 
     @Test fun continuationIncludesNewInputInTheMessageLimit() {
@@ -46,7 +40,12 @@ class ContextCapacityTest {
                     .ModelMessage(com.helix.core.model.ModelRole.USER, "message")
             }
         val request = TurnContextRequest("fixture", history, emptyList(), 100, com.helix.core.model.ReasoningEffort.OFF)
-        assertEquals("CONTEXT_MESSAGE_LIMIT", ContextCapacity.forContinuation(request, "next", Long.MAX_VALUE, 100000))
+        val next = request.copy(messages = history + history.last().copy(text = "next"))
+        val projected = ContextCapacity.projectRequest(next, ProviderContextSettings())
+        assertEquals(
+            "CONTEXT_MESSAGE_LIMIT",
+            ContextCapacity.requestFailure(projected, projected.inputTokens(), 100000),
+        )
     }
 
     @Test fun inputOutputAndMessageLimitsAreDistinctAndDoNotOverflow() {

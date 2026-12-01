@@ -4,6 +4,7 @@ import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ToolCallId
 import com.helix.provider.api.StreamDecoder
+import com.helix.provider.api.wire.SseReader
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -21,7 +22,7 @@ import kotlinx.serialization.json.longOrNull
  * back to the Responses protocol after a failure — the protocol is fixed by
  * the provider configuration (`OPENAI_CHAT_COMPLETIONS`).
  *
- * Feeds raw HTTP body chunks into an incremental [ChatSseReader] and maps the
+ * Feeds raw HTTP body chunks into an incremental [SseReader] and maps the
  * `chat.completion.chunk` payloads to the internal [ModelEvent] contract. The
  * Agent Loop never sees vendor JSON.
  *
@@ -67,7 +68,7 @@ public class ChatCompletionsStreamDecoder(
 ) : StreamDecoder {
     public override var protocolEnded: Boolean = false
         private set
-    private val reader = ChatSseReader()
+    private val reader = SseReader()
 
     // Known, recorded trade-off (M3 closeout review): the vendor CHUNK parser is lenient
     // where kotlinx has no strict switch — duplicate object KEYS are last-wins accepted,
@@ -96,8 +97,8 @@ public class ChatCompletionsStreamDecoder(
     public override fun feed(chunk: ByteArray): List<ModelEvent> {
         if (protocolFailed || protocolEnded) return emptyList()
         val out = ArrayList<ModelEvent>()
-        for (payload in reader.feed(chunk)) {
-            handle(payload, out)
+        for (event in reader.feed(chunk)) {
+            handle(event.data, out)
             if (protocolFailed || protocolEnded) break
         }
         if (reader.isFailed && !protocolFailed) failProtocol(out, "sse: ${reader.failure}")
@@ -127,8 +128,8 @@ public class ChatCompletionsStreamDecoder(
     public override fun finish(): List<ModelEvent> {
         if (protocolFailed) return emptyList()
         val out = ArrayList<ModelEvent>()
-        for (payload in reader.finish()) {
-            handle(payload, out)
+        for (event in reader.finish()) {
+            handle(event.data, out)
             if (protocolFailed) break
         }
         val cloudIncomplete = requireUsageAndDone && (!protocolEnded || !usageSeen)

@@ -17,6 +17,7 @@ internal class CliRuntimeServiceBinder(
         (com.helix.runtime.cli.client.CliModelProvider) ->
         com.helix.runtime.cli.client.CliModelCatalog
     )? = null,
+    private val accountProvider: ((CliSubscriptionProvider) -> com.helix.runtime.cli.client.CliAccountState)? = null,
     private val replayMaintenance: CliReplayMaintenanceBinder? = null,
 ) : Binder() {
     @Suppress("ReturnCount") // Unknown transaction, rejected caller, and success are distinct outcomes.
@@ -42,6 +43,10 @@ internal class CliRuntimeServiceBinder(
             when (code) {
                 CliRuntimeProtocol.TRANSACTION_STATUS -> {
                     writeStatus(reply)
+                }
+
+                CliRuntimeProtocol.TRANSACTION_ACCOUNT_STATE -> {
+                    writeAccount(data, reply)
                 }
 
                 CliRuntimeProtocol.TRANSACTION_REPLAY_PAGE, CliRuntimeProtocol.TRANSACTION_REPLAY_PRUNE -> {
@@ -73,6 +78,20 @@ internal class CliRuntimeServiceBinder(
             reply.writeInt(CliRuntimeProtocol.REPLY_JOB_INVALID)
             true
         }
+    }
+
+    private fun writeAccount(
+        data: Parcel,
+        reply: Parcel,
+    ) {
+        val id = data.readString()
+        val provider = CliSubscriptionProvider.entries.single { it.wireId == id }
+        require(data.dataAvail() == 0)
+        val account = requireNotNull(accountProvider).invoke(provider)
+        reply.writeInt(CliRuntimeProtocol.REPLY_OK)
+        reply.writeString(provider.wireId)
+        reply.writeString(account.state)
+        reply.writeString(account.revision)
     }
 
     private fun writeStatus(reply: Parcel) {
@@ -270,6 +289,7 @@ internal class CliRuntimeServiceBinder(
         val TRANSACTIONS =
             setOf(
                 CliRuntimeProtocol.TRANSACTION_STATUS,
+                CliRuntimeProtocol.TRANSACTION_ACCOUNT_STATE,
                 CliRuntimeProtocol.TRANSACTION_MODEL_CATALOG,
                 CliRuntimeProtocol.TRANSACTION_JOB_PROGRESS,
                 CliRuntimeProtocol.TRANSACTION_JOB_SUBMIT,

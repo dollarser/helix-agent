@@ -1,6 +1,7 @@
 <resources>
     <string name="plugin_import_invalid">The package, configuration, skill or referenced file is invalid. Choose a complete ZIP or MCP configuration and try again.</string>
     <string name="plugin_import_marketplace">This is a marketplace catalog. Add it from the marketplace page, then choose a plugin to install.</string>
+    <string name="plugin_import_namespace_conflict">Another installed plugin owns this MCP namespace. Update or remove that installation before importing.</string>
     <string name="plugin_import_conflict">The installation or source changed. Select the file and review it again before updating.</string>
     <string name="plugin_import_limit">The package exceeds import or storage limits. Choose a smaller, complete package.</string>
     <string name="plugin_import_unsupported">No supported skills or connections were found, or the compression format is unsupported. Choose a supported package.</string>
@@ -18,7 +19,7 @@
     <string name="plugin_import_removed_connections">Removed connections: %1$s</string>
     <string name="plugin_import_changed_connections">Connection target or authentication changed: %1$s</string>
     <string name="plugin_import_reconnect">New or changed connections need reconnection and may require authorization. Other connections are retained.</string>
-    <string name="plugin_import_choose_target">An existing local installation was found. Choose an update target or install separately. Matching names do not prove the same origin.</string>
+    <string name="plugin_import_choose_target">An existing local installation was found. Choose the installation to update. Matching names do not prove the same origin.</string>
     <string name="plugin_import_separate">Install separately</string>
     <string name="plugin_import_already_installed">This package is already installed. The existing installation will be used.</string>
     <string name="plugin_import_done">Added: %1$s</string>

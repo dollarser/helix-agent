@@ -37,6 +37,7 @@ class ProotOwnerProcessKillDeviceTest {
         when (phase) {
             "prepare" -> prepare()
             "recover", "recover-final" -> recover(phase == "recover-final")
+            "dual-recover", "dual-final" -> recover(phase == "dual-final", bothDied = true)
             else -> error("Unexpected host phase")
         }
     }
@@ -61,19 +62,25 @@ class ProotOwnerProcessKillDeviceTest {
                     "SHA-256",
                 ).digest(document.toByteArray())
                 .joinToString("") { "%02x".format(it) }
+        val workspace = File(context.filesDir, "workspaces/app/owner-$id").canonicalFile
+        check(workspace.mkdirs())
         val spec =
             ProotJobSpec(
                 executionId = "exec-owner-$id",
                 jobId = id,
                 command =
                     ProotJobCommand.Argv(
-                        listOf("/bin/sh", "-c", "echo PROOT_OWNER_STARTED > /workspace/started.txt; /bin/sleep 20"),
+                        listOf("/bin/sh", "-c", "echo PROOT_OWNER_STARTED >> /workspace/started.txt; /bin/sleep 20"),
                     ),
                 relativeWorkingDirectory = "",
                 environment = emptyMap(),
                 deadlineMs = 30000L,
                 maxOutputBytes = 1048576L,
                 inputManifestSha256 = hash,
+                workspacePath = workspace.path,
+                workspaceWitness =
+                    com.helix.runtime.proot.core.LiveJobWorkspace
+                        .witness(workspace),
             )
         ParcelFileDescriptor.open(archive, ParcelFileDescriptor.MODE_READ_ONLY).use { input ->
             ParcelFileDescriptor
@@ -90,23 +97,36 @@ class ProotOwnerProcessKillDeviceTest {
             assertTrue("PRoot Job did not reach RUNNING", android.os.SystemClock.elapsedRealtime() < deadline)
             Thread.sleep(25)
         }
-        InstrumentationRegistry.getInstrumentation().sendStatus(
-            2,
-            Bundle().apply {
-                putString("stream", "PROOT_OWNER_KILL_READY pid=${android.os.Process.myPid()} job=$id\n")
-            },
-        )
+        announceOwnerReady(id)
         Thread.sleep(15000)
         error("Host did not kill the PRoot client")
     }
 
-    private fun recover(final: Boolean) {
+    private fun announceOwnerReady(id: String) {
+        InstrumentationRegistry.getInstrumentation().sendStatus(
+            2,
+            Bundle().apply {
+                putString(
+                    "stream",
+                    "PROOT_OWNER_KILL_READY pid=${android.os.Process.myPid()} job=$id " +
+                        "marker=files/workspaces/app/owner-$id/started.txt\n",
+                )
+            },
+        )
+    }
+
+    private fun recover(
+        final: Boolean,
+        bothDied: Boolean = false,
+    ) {
         val original = ProotJobRecordCodec.parse(marker.readText())
         val observed = (client.query(original.jobId) as ProotJobClient.JobStateOutcome.Ok).record
         assertEquals(original.executionId, observed.executionId)
         assertEquals(original.inputManifestSha256, observed.inputManifestSha256)
         assertEquals(original.createdAtEpochMs, observed.createdAtEpochMs)
-        if (!observed.state.isTerminal) client.cancel(original.jobId)
+        // The first read can precede the new Runtime's asynchronous orphan sweep.
+        // For dual death, observe only: a cancellation would contaminate the recovered fact.
+        if (!bothDied && !observed.state.isTerminal) client.cancel(original.jobId)
         val terminal =
             (
                 client.awaitTerminal(
@@ -115,6 +135,18 @@ class ProotOwnerProcessKillDeviceTest {
                     timeoutMs = 10000,
                 ) as ProotJobClient.AwaitOutcome.Terminal
             ).record
+        if (bothDied) {
+            assertEquals(original.jobId, terminal.jobId)
+            assertEquals(original.executionId, terminal.executionId)
+            assertEquals(original.inputManifestSha256, terminal.inputManifestSha256)
+            assertEquals(original.createdAtEpochMs, terminal.createdAtEpochMs)
+            assertEquals(ProotJobState.ORPHANED, terminal.state)
+            assertNull(terminal.exitCode)
+            assertNull(terminal.outputManifestSha256)
+            assertNull(terminal.elapsedDurationMs)
+            val started = File(context.filesDir, "workspaces/app/owner-${original.jobId}/started.txt")
+            assertEquals(listOf("PROOT_OWNER_STARTED"), started.readLines())
+        }
         assertTrue(terminal.state in setOf(ProotJobState.CANCELLED, ProotJobState.ORPHANED))
         assertNotNull(terminal.terminalCommit)
         if (terminal.state == ProotJobState.ORPHANED) {
@@ -156,6 +188,9 @@ class ProotOwnerProcessKillDeviceTest {
                 )
             },
         )
-        if (final) assertTrue(directory.deleteRecursively())
+        if (final) {
+            assertTrue(File(context.filesDir, "workspaces/app/owner-${record.jobId}").deleteRecursively())
+            assertTrue(directory.deleteRecursively())
+        }
     }
 }

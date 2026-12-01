@@ -1,0 +1,18 @@
+<resources>
+    <string name="draft_choose_project">选择项目</string>
+    <string name="project_choose_existing_folder">选择已有文件夹</string>
+    <string name="project_change_parent">更改新项目默认保存位置</string>
+    <string name="project_use_default_parent">使用新项目默认保存位置</string>
+    <string name="project_target_location">项目位置：%1$s</string>
+    <string name="project_created_at">项目已创建于 %1$s</string>
+    <string name="project_invalid_folder_name">这个名称不能用作文件夹名。请更改名称或选择已有文件夹。</string>
+    <string name="project_folder_exists">文件夹已存在</string>
+    <string name="project_confirm_existing_folder">使用此文件夹</string>
+    <string name="project_use_contents">此文件夹及其中已有的文件将用于新项目。</string>
+    <string name="project_already_exists">项目已存在</string>
+    <string name="project_existing_match">“%1$s”已使用此目录，不会创建重复项目。</string>
+    <string name="project_archived_match">已归档的项目“%1$s”使用此目录。可以打开项目查看详情。</string>
+    <string name="project_link_chat">关联当前聊天</string>
+    <string name="project_system_folder">从系统选择文件夹</string>
+    <string name="project_directory_failed">无法使用此目录。请重新授权或选择其他目录。</string>
+</resources>

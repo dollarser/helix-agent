@@ -17,7 +17,7 @@ internal class RoomConversationGoals(
     private val storage: HelixStorage,
     private val clock: Clock,
     private val idGenerator: () -> String,
-    private val contextFits: suspend (sessionId: String, objective: String) -> Boolean,
+    private val contextFits: suspend (sessionId: String, goal: com.helix.core.storage.mapping.StoredGoal) -> Boolean,
     private val turnGate: Any,
     private val goalReminderSync: (String) -> Unit,
 ) : ConversationGoals {
@@ -62,6 +62,7 @@ internal class RoomConversationGoals(
     ): Boolean =
         withContext(Dispatchers.IO) {
             val session = sessionId
+            if (storage.goalTurnBindings.sessionForGoal(goalId) != session) return@withContext false
             val goal = storage.goals.resolve(goalId)
             val outcome =
                 storage.goalRuns
@@ -70,7 +71,7 @@ internal class RoomConversationGoals(
                     ?.outcome
             val fits =
                 outcome != "BLOCKED(CONTEXT_WINDOW_LIMIT)" ||
-                    contextFits(session, goal.objective)
+                    contextFits(session, goal)
             RoomGoalBlockerResolution(storage, clock, idGenerator).resolve(goalId, session, fits)
         }
 

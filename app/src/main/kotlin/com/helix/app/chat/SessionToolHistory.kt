@@ -254,17 +254,16 @@ internal object SessionToolHistory {
         }
         require(content.sha256 == call.text("contentHash"))
         reference?.let { repository.validateReference(caller, it) }
-        val page =
-            ToolResultReadTool.page(
-                call.text("messageId"),
-                content.content,
-                requireNotNull(
-                    ToolJsonNumbers.intOrNull(call.args["offset"]),
-                ) { "offset must be an exact 32-bit integer" },
-            )
+        val page = ToolResultReadTool.textPage(content.content, ToolResultReadTool.requestedOffset(call.args))
         return JsonObject(
-            page - "resultRef" +
+            page +
                 buildJsonObject {
+                    if ("nextOffset" in page) {
+                        put(
+                            "readHint",
+                            "Continue session_read with the same IDs, hash and scope; use nextOffset as offset.",
+                        )
+                    }
                     put("messageId", call.text("messageId"))
                     put("contentHash", content.sha256)
                     content.delegation?.let { put("origin", origin(it)) }
@@ -362,10 +361,7 @@ private fun citation(
     hash: String,
     source: String,
 ): String {
-    val start =
-        requireNotNull(ToolJsonNumbers.intOrNull(call.args["offset"])) {
-            "offset must be an exact 32-bit integer"
-        }
+    val start = requireNotNull(ToolJsonNumbers.intOrNull(page.getValue("offset")))
     val text = page.getValue("content").jsonPrimitive.content
     val end = start + text.codePointCount(0, text.length)
     return "helix://session/$source/${call.args.getValue(

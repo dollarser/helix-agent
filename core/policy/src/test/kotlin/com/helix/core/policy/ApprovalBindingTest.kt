@@ -1,6 +1,7 @@
 package com.helix.core.policy
 
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -59,6 +60,7 @@ class ApprovalBindingTest {
         // HXA-042 (ADR-0011): the full security-descriptor contract is bound, so a contract
         // change (even one that keeps name/version/schema constant) is a different binding.
         assertDifferentHash(base.copy(contractHash = "e".repeat(64)), original)
+        assertDifferentHash(base.copy(observedFileVersion = Sha256("a".repeat(64))), original)
         assertDifferentHash(base.copy(implementationIdentity = "different implementation"), original)
         assertDifferentHash(base.copy(scopeRef = "workspace:ws-2"), original)
         assertDifferentHash(base.copy(sessionId = "session-2"), original)

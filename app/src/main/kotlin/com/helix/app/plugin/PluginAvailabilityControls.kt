@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -125,8 +126,12 @@ private fun PluginDefaultSelection(
     onChange: (Boolean) -> Unit,
 ) {
     if (!record.sessionScoped) return
-    Row(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.connector_session_default), Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.connector_session_default),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+        )
         SettingsSwitch(
             selected,
             onChange,

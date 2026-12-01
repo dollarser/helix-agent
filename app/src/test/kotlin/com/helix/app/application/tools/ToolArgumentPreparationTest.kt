@@ -19,8 +19,44 @@ import org.junit.Test
 class ToolArgumentPreparationTest {
     private val directory = FileScopePath("app", "project")
 
+    @Test fun javascriptModeIsPinnedOnlyWhenOmitted() {
+        val descriptor =
+            com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
+                .descriptor()
+
+        fun bind(
+            raw: String,
+            enabled: Boolean,
+        ): String {
+            val result =
+                ToolArgumentPreparation.prepare(
+                    raw,
+                    descriptor,
+                    { enabled },
+                ) { error("Unexpected directory lookup") }
+            return (result as ToolArgumentPreparation.Ready).args.getValue("access").toString()
+        }
+        assertEquals("\"native\"", bind("{}", true))
+        assertEquals("\"isolated\"", bind("{}", false))
+        assertEquals("\"isolated\"", bind("""{"access":"isolated"}""", true))
+        assertEquals("\"native\"", bind("""{"access":"native"}""", false))
+        assertEquals("null", bind("""{"access":null}""", true))
+    }
+
     @Test fun malformedJsonAndNonObjectsDoNotResolveTheDirectory() {
         for (raw in listOf("not json", "[]", "null", "42", "\"text\"", "{\"path\":}")) {
+            assertEquals(
+                ToolArgumentPreparation.Rejected.INVALID_JSON_OBJECT,
+                ToolArgumentPreparation.prepare(raw, WriteTool.descriptor()) { error("must not resolve directory") },
+            )
+        }
+    }
+
+    @Test fun duplicateKeysAndOverwideObjectsAreNotRepairedByIntentExtraction() {
+        val duplicate = """{"description":"inspect","path":"a","path":"b"}"""
+        val overwide = (0..512).joinToString(prefix = "{", postfix = "}") { "\"key$it\":0" }
+        for (raw in listOf(duplicate, overwide)) {
+            assertEquals(raw, ToolPresentationMetadata.extract(WriteTool.descriptor(), raw).businessArgumentsJson)
             assertEquals(
                 ToolArgumentPreparation.Rejected.INVALID_JSON_OBJECT,
                 ToolArgumentPreparation.prepare(raw, WriteTool.descriptor()) { error("must not resolve directory") },

@@ -26,7 +26,6 @@ class BuiltInToolDiscoveryMetadataDeviceTest {
         )
         val categories = local.associate { it.name.value to it.discovery.category }
         assertEquals("files", categories["read"])
-        assertEquals("files", categories["files_list"])
         assertEquals("knowledge", categories["knowledge_read"])
         assertEquals("device", categories["device_create_reminder"])
         assertEquals("goals", categories["goal_report"])

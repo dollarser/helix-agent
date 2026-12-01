@@ -381,6 +381,28 @@ class WireModelProviderTest {
         }
 
     @Test
+    fun deploymentRejectionsAreDistinguishableWithoutServerTextOrAnHttpStatus() {
+        runBlocking {
+            for (reason in com.helix.provider.api.wire.WireRequestRejectedException.Reason.entries) {
+                val wire =
+                    FakeWire {
+                        throw com.helix.provider.api.wire
+                            .WireRequestRejectedException(reason)
+                    }
+                val provider = TestProvider(config(), { "x" }, wire)
+                val failure = provider.stream(request()).toList().single() as ModelEvent.Error
+                val diagnostic = requireNotNull(failure.diagnostic)
+                assertEquals(ModelErrorCode.PROTOCOL, failure.code)
+                assertFalse(failure.retryable)
+                assertEquals(com.helix.core.model.ModelFailureDiagnostic.Stage.CONFIGURATION, diagnostic.stage)
+                val expected = if (reason.name == "INVALID_REQUEST") "INVALID_CONFIGURATION" else "DEPLOYMENT_$reason"
+                assertEquals(expected, diagnostic.reason.name)
+                assertEquals(null, diagnostic.httpStatus)
+            }
+        }
+    }
+
+    @Test
     fun headerCollisionIsAConfigurationError() {
         runBlocking {
             val wire = FakeWire { okJson("") }

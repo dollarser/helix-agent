@@ -25,8 +25,17 @@ class AutomationDeviceContractTest {
         assertNull(registry.resolve(first.token, "grant-1", target.copy(windowId = 9)))
         val second = registry.issue("grant-1", target)
         assertNull(registry.resolve(first.token, "grant-1", target))
-        registry.invalidate()
+        assertNull(registry.replaceCaptured(first))
+        val captured = requireNotNull(registry.replaceCaptured(second))
+        assertTrue(isScreenshotToken(captured.token))
         assertNull(registry.resolve(second.token, "grant-1", target))
+        assertEquals(captured, registry.resolve(captured.token, "grant-1", target))
+        assertEquals(false, registry.consume(second))
+        assertEquals(true, registry.consume(captured))
+        assertEquals(false, registry.consume(captured))
+        val latest = registry.issue("grant-1", target)
+        registry.invalidate()
+        assertNull(registry.resolve(latest.token, "grant-1", target))
     }
 
     @Test fun fullPhoneAllowsSystemAreaButAppGrantDoesNot() {

@@ -23,4 +23,4 @@ main九类为PinyinComposer、TurnCancellationRace、SessionInputQueue、GoalMod
 
 原始证据均在ignored build/maintenance-followup-20261010/：fault-closeout-*-r3的owner/artifacts/closed、setup/main/实时logcat、JUnit、goal/三协议/file-publication JSON与原始分阶段日志；queue-diagnostic-observation.log及queue-failure-snapshot、原失败尝试、cancelled r2和fault-closeout-fix-host-r2.log保留。日志/数据库只含本轮合成fixture，不提交原始数据库。
 
-此范围未覆盖所有订阅/PRoot/远程服务故障、其他OEM、长稳或真机卡顿黑屏；历史缺少逐调用证据的OUTPUT_TOKEN_LIMIT仍不能唯一归因。本次可复现的1token夹具缺陷已经修复，不能据此泛化全部历史截断。
+此范围未覆盖所有订阅/PRoot/远程服务故障、其他OEM、长稳或真机卡顿黑屏；历史缺少逐调用证据的OUTPUT_TOKEN_LIMIT仍不能唯一归因。

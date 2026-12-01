@@ -18,7 +18,18 @@ class ProjectRepository(
 
     fun forWorkspace(id: String): List<ProjectEntity> = dao.forWorkspace(id)
 
+    fun admissionCandidates(): List<ProjectEntity> = dao.admissionCandidates()
+
+    fun named(name: String): List<ProjectEntity> = dao.named(name)
+
     fun find(id: String): ProjectEntity? = dao.find(id)
+
+    fun lastStartedProject(): ProjectEntity? = dao.lastStartedProject()
+
+    fun hasNoConversationHistory(sessionId: String): Boolean = dao.hasNoConversationHistory(sessionId)
+
+    /** Called only inside the first user Turn's admission transaction. */
+    fun rememberStartedProject(sessionId: String) = dao.rememberStartedProject(sessionId)
 
     fun forSession(id: String): ProjectEntity? = dao.forSession(id)
 
@@ -30,31 +41,37 @@ class ProjectRepository(
 
     fun sessionIds(id: String): List<String> = dao.sessionIds(id)
 
-    fun create(project: ProjectEntity) =
-        transaction {
-            require(project.id.matches(Regex("project-[a-f0-9-]{36}")))
-            validate(project)
-            dao.insert(project)
-            audit(project.id, "project.created")
-        }
+    fun create(
+        project: ProjectEntity,
+        observed: List<ProjectEntity>? = null,
+    ) = transaction {
+        require(project.id.matches(Regex("project-[a-f0-9-]{36}")))
+        validateAdmission(project, observed, admissionCandidates())
+        validate(project)
+        dao.insert(project)
+        audit(project.id, "project.created")
+    }
 
-    fun update(project: ProjectEntity) =
-        transaction {
-            validate(project)
-            check(
-                dao.update(
-                    project.id,
-                    project.revision,
-                    project.name.trim(),
-                    project.description,
-                    project.instructions,
-                    project.workspaceId,
-                    project.relativePath,
-                    project.updatedAt,
-                ) == 1,
-            ) { "PROJECT_CHANGED" }
-            audit(project.id, "project.updated")
-        }
+    fun update(
+        project: ProjectEntity,
+        observed: List<ProjectEntity>? = null,
+    ) = transaction {
+        validateAdmission(project, observed, named(project.name.trim()))
+        validate(project)
+        check(
+            dao.update(
+                project.id,
+                project.revision,
+                project.name.trim(),
+                project.description,
+                project.instructions,
+                project.workspaceId,
+                project.relativePath,
+                project.updatedAt,
+            ) == 1,
+        ) { "PROJECT_CHANGED" }
+        audit(project.id, "project.updated")
+    }
 
     fun archive(
         id: String,
@@ -64,6 +81,7 @@ class ProjectRepository(
     ) = transaction {
         require(now >= 0)
         check(dao.archive(id, revision, now.takeIf { archived }, now) == 1) { "PROJECT_CHANGED" }
+        if (archived) dao.forgetStartedProject(id)
         audit(id, if (archived) "project.archived" else "project.restored")
     }
 
@@ -91,8 +109,25 @@ class ProjectRepository(
         audit(id, "project.deleted")
     }
 
+    // Compare inside the write transaction, after provider identity checks done outside Room.
+    private fun validateAdmission(
+        project: ProjectEntity,
+        observed: List<ProjectEntity>?,
+        current: List<ProjectEntity>,
+    ) {
+        check(observed == null || observed == current) { "PROJECT_CHANGED" }
+        check(
+            current.none {
+                it.id != project.id && it.workspaceId == project.workspaceId &&
+                    it.relativePath == project.relativePath
+            },
+        ) {
+            "PROJECT_ALREADY_EXISTS"
+        }
+    }
+
     private fun validate(project: ProjectEntity) {
-        require(project.name.isNotBlank() && project.name.length <= 120)
+        require(project.name.isNotBlank() && project.name == project.name.trim() && project.name.length <= 120)
         require(project.description.length <= 2_000 && project.instructions.length <= 16_000)
         require(listOf(project.name, project.description, project.instructions).none { '\u0000' in it })
         require(project.createdAt >= 0 && project.updatedAt >= project.createdAt && project.revision >= 1)

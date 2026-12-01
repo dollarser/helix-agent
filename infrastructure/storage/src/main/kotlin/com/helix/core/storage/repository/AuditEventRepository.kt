@@ -61,6 +61,12 @@ class AuditEventRepository(
 
     fun listByCorrelation(correlationId: String): List<AuditEventEntity> = dao.listByCorrelation(correlationId)
 
+    /** Execution teardown must include older calls beyond the recent history window. */
+    fun listByCorrelationAndType(
+        correlationId: String,
+        type: String,
+    ): List<AuditEventEntity> = dao.recentByCorrelation(correlationId, type, -1)
+
     fun recentByCorrelation(
         correlationId: String,
         type: String,

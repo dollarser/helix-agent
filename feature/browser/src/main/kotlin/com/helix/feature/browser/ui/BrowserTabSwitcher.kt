@@ -21,17 +21,28 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,15 +51,6 @@ import com.helix.feature.browser.BrowserTab
 import com.helix.feature.browser.BrowserTabController
 import com.helix.feature.browser.R
 
-/**
- * Visual card-grid Tab Switcher inspired by Via and X Browser:
- * - Card preview of each open tab with active indicator
- * - New tab (+) with testTag "browser-tab-new"
- * - Close tab (×) with testTag "browser-tab-close-${id}"
- * - Card selection with testTag "browser-tab-${id}"
- * - Incognito (private browsing) toggle
- * - Close all tabs action
- */
 @Composable
 fun BrowserTabSwitcher(
     state: BrowserTabController.State,
@@ -57,10 +59,29 @@ fun BrowserTabSwitcher(
     onNewTab: (isIncognito: Boolean) -> Unit,
     onCloseAllTabs: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
+    tabManagement: @Composable () -> Unit = {},
 ) {
+    var query by remember { mutableStateOf("") }
+    val search = query.trim()
+    val shown =
+        state.tabs.filter { tab ->
+            search.isEmpty() || tab.label.orEmpty().contains(search, ignoreCase = true) ||
+                tab.url.contains(search, ignoreCase = true)
+        }
+    val openIds = state.tabs.map { it.id }
+    var closingIds by remember(openIds) { mutableStateOf<List<String>?>(null) }
+    closingIds?.let { ids ->
+        CloseTabsConfirmation(ids.size, dismiss = { closingIds = null }) {
+            closingIds = null
+            if (openIds == ids) {
+                onCloseAllTabs()
+                onDismiss()
+            }
+        }
+    }
+
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -83,7 +104,10 @@ fun BrowserTabSwitcher(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Close All Button
                     if (state.tabs.isNotEmpty()) {
-                        TextButton(onClick = onCloseAllTabs) {
+                        TextButton(
+                            onClick = { closingIds = openIds },
+                            modifier = Modifier.testTag("browser-tab-close-all"),
+                        ) {
                             Text(
                                 text = stringResource(R.string.browser_tab_close_all),
                                 color = MaterialTheme.colorScheme.error,
@@ -103,7 +127,28 @@ fun BrowserTabSwitcher(
                 }
             }
 
-            // Tabs Grid
+            tabManagement()
+            if (state.tabs.isNotEmpty() || query.isNotEmpty()) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(stringResource(R.string.browser_tab_search)) },
+                    singleLine = true,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("browser-tab-search"),
+                )
+            }
+            if (shown.isEmpty()) {
+                val emptyMessage =
+                    if (state.tabs.isEmpty()) R.string.browser_tab_empty else R.string.browser_tab_no_matches
+                Text(
+                    stringResource(emptyMessage),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("browser-tab-empty"),
+                )
+            }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier =
@@ -114,7 +159,7 @@ fun BrowserTabSwitcher(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(state.tabs, key = { it.id }) { tab ->
+                items(shown, key = { it.id }) { tab ->
                     TabCard(
                         tab = tab,
                         isSelected = tab.id == state.selectedId,
@@ -207,6 +252,7 @@ private fun TabCard(
                 .border(width = 2.dp, color = borderColor, shape = RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick)
+                .semantics { selected = isSelected }
                 .testTag("browser-tab-${tab.id}"),
         shape = RoundedCornerShape(12.dp),
         color = cardBackground,
@@ -233,18 +279,24 @@ private fun TabCard(
                     modifier = Modifier.weight(1f),
                 )
 
-                // Close Button with testTag
+                val closeLabel =
+                    stringResource(
+                        R.string.browser_tab_close_named,
+                        tab.label ?: stringResource(R.string.browser_new_tab),
+                    )
                 Box(
                     modifier =
                         Modifier
-                            .size(24.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .clickable { onClose() }
+                            .semantics { contentDescription = closeLabel }
+                            .clickable(role = Role.Button, onClick = onClose)
                             .testTag("browser-tab-close-${tab.id}"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "×",
+                        modifier = Modifier.clearAndSetSemantics {},
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -276,4 +328,27 @@ private fun TabCard(
             }
         }
     }
+}
+
+@Composable
+private fun CloseTabsConfirmation(
+    count: Int,
+    dismiss: () -> Unit,
+    confirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.browser_tab_close_all)) },
+        text = { Text(stringResource(R.string.browser_tab_close_all_message, count)) },
+        confirmButton = {
+            TextButton(confirm, modifier = Modifier.testTag("browser-tab-confirm-close-all")) {
+                Text(stringResource(R.string.browser_tab_close_all))
+            }
+        },
+        dismissButton = {
+            TextButton(dismiss, modifier = Modifier.testTag("browser-tab-cancel-close-all")) {
+                Text(stringResource(R.string.browser_cancel))
+            }
+        },
+    )
 }

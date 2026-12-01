@@ -70,7 +70,7 @@ ASR 定位包位于 ignored `build/cleanup-2026-10-22/asr-same-sample-repro.zip`
 
 实验固定同一失败 PRoot 记录与同一用户任务，完整条件在实际 BuiltIn wire 前观察请求、原字节透传；最小条件仅在测试传输层保留当前用户/工具配对、相同 schema/模型参数和来源目录，移除历史与大段系统指导，用于诊断而非生产验收。两条件均走原 Agent/Dispatcher/权限，每条件最多六次模型调用或90秒；清除测试会话的发现曝光缓存以避免前一条件预加载 schema，原命令仅执行一次。仅测试包使用可恢复的 transport 观察和缓存复位，没有新增生产钩子、自动工具步骤或授权。
 
-续轮证据集中在 ignored `build/log-context-closeout/`。两变体 Debug/AndroidTest 编译与静态检查通过；准备阶段先后修复新增测试的非 Closeable 使用、格式和嵌套深度，保留原失败日志。GoalReducerBudget、EntityMapping、DatabaseContract 共 21 项 JVM 通过；API36 ARM64 独立 Advanced 包 11 项确定性回归通过，覆盖新列结构/确认前保留/仅自有库重建，以及结果与失败补读、跨会话拒绝、原位日志重开和取消不重放。没有打开或重建日常数据库。
+续轮证据集中在 ignored `build/log-context-closeout/`。两变体 Debug/AndroidTest 编译与静态检查通过。GoalReducerBudget、EntityMapping、DatabaseContract 共 21 项 JVM 通过；API36 ARM64 独立 Advanced 包 11 项确定性回归通过，覆盖新列结构/确认前保留/仅自有库重建，以及结果与失败补读、跨会话拒绝、原位日志重开和取消不重放。没有打开或重建日常数据库。
 
 固定模型对照仅各一次，现有配置仅 `builtin-helix-qwen/Qwen3.8-27B`，没有新启用另一模型或付费档位。完整条件 5 次模型请求、4 次工具调用（read_result、两次 search、read_log）；最小诊断条件 4 次请求、3 次调用（read_result、search、read_log）。两者均实际读取保存的 stderr、正确返回标记与退出码，原失败命令合计执行一次；未发生权限拒绝或重发。实际请求核对 full 原字节透传、两条件初始 schema 相同、最小条件只改变 messages，后续真实日志结果及引用均可见。完整条件额外一次重复发现属于模型选择，没有找到确定的注册、截断或 schema 缺失。原失败证据仍有效：各一次通过不能证明稳定修复，不能把一轮请求数差异归因为上下文长度；最小条件不作为生产验收。保留每次脱敏 original/sent 请求、工具参数/结果与最终回答，不为单题改生产提示或强制流程。测试目录与权限按同一只读合成任务设置，不外推全目录、多模型或所有自然表达。
 

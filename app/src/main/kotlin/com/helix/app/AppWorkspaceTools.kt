@@ -6,7 +6,6 @@ import com.helix.tools.files.FilesArchiveTool
 import com.helix.tools.files.FilesCopyTool
 import com.helix.tools.files.FilesDeleteTool
 import com.helix.tools.files.FilesExtractTool
-import com.helix.tools.files.FilesListTool
 import com.helix.tools.files.FilesMkdirTool
 import com.helix.tools.files.FilesMoveTool
 import com.helix.tools.files.FilesStatTool
@@ -30,7 +29,6 @@ internal object AppWorkspaceTools {
         ReadTool.register(toolRegistry, workspaceStore)
         WriteTool.register(toolRegistry, workspaceStore, artifactSink)
         EditTool.register(toolRegistry, workspaceStore, artifactSink)
-        FilesListTool.register(toolRegistry, workspaceStore)
         GlobTool.register(toolRegistry, workspaceStore)
         GrepTool.register(toolRegistry, workspaceStore)
         FilesStatTool.register(toolRegistry, workspaceStore)

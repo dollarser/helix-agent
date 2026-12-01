@@ -67,8 +67,10 @@ internal object SessionToolDescriptors {
             }
 
             "session_history" -> {
-                "List saved user/assistant text, newest first, including compacted history and shared references. " +
-                    "Default scope is this conversation. With targetSessionId, continue with the returned cursor; " +
+                "List saved user/assistant text, newest first. " +
+                    "For another conversation with unknown ID, first use session_list. " +
+                    "Default scope is this conversation, including compacted history and shared references. " +
+                    "With targetSessionId, continue with the returned cursor; " +
                     "without targetSessionId, pass nextBeforeSequence as beforeSequence for older pages. " +
                     "referenceMessageId and referenceHash select a fixed source " +
                     "explicitly shared with this conversation. Use session_read for bodies. " +
@@ -103,11 +105,15 @@ internal object SessionToolDescriptors {
             }
 
             "session_list" -> {
-                "List only user-authorized target metadata, without message bodies. Continue with cursor."
+                "Find another conversation shared with this one. " +
+                    "List only user-authorized targets, without message bodies. " +
+                    "Use an entry with readHistory for session_history/search/read; " +
+                    "pass its sessionId as targetSessionId. Continue with cursor."
             }
 
             "session_archive", "session_restore" -> {
-                "Organize an explicitly authorized target. Supply exact expectedArchived status. " +
+                "Organize this conversation or an explicitly authorized target. " +
+                    "Already in the requested state returns applied=false. " +
                     "Does not stop work, revoke access or delete history."
             }
 
@@ -130,11 +136,7 @@ internal object SessionToolDescriptors {
                 "session_read" -> {
                     """"messageId":$STRING_ID,"contentHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},
                 "referenceOrdinal":{"type":"integer","minimum":0,"maximum":0},
-                "offset":{"type":"integer","minimum":0}"""
-                }
-
-                "session_archive", "session_restore" -> {
-                    "\"expectedArchived\":{\"type\":\"boolean\"}"
+                "offset":{"type":"integer","minimum":0,"maximum":2147483647,"default":0}"""
                 }
 
                 "session_rename" -> {
@@ -188,9 +190,8 @@ internal object SessionToolDescriptors {
     private fun requiredFields(name: String): List<String> =
         when (name) {
             "session_search" -> listOf("query")
-            "session_read" -> listOf("messageId", "contentHash", "offset")
+            "session_read" -> listOf("messageId", "contentHash")
             "session_rename" -> listOf("expectedTitle", "title")
-            "session_archive", "session_restore" -> listOf("expectedArchived")
             else -> emptyList()
         }
 }

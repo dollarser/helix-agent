@@ -1,6 +1,8 @@
 package com.helix.app
 
 import androidx.test.core.app.ApplicationProvider
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ToolDispatchOutcome
 import org.junit.Assert.assertFalse
@@ -49,14 +51,14 @@ class SkillInstallationDeviceTest {
             assertFalse(container.skillRepository.list().any { it.key.name == name })
             chat.setMode(AgentMode.ACT)
             val pending = dispatch(oldHash)
-            val approval = awaitApproval(container, pending.first)
+            val approval = container.storage.approvalIdOf(pending.first)
             val draft = author.loadDraft(path)
             author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.contentHash)
             chat.approveApproval(approval)
             assertFalse(pending.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             assertFalse(container.skillRepository.list().any { it.key.name == name })
             val accepted = dispatch(author.preview(path).snapshotHash)
-            chat.approveApproval(awaitApproval(container, accepted.first))
+            chat.approveApproval(container.storage.approvalIdOf(accepted.first))
             assertTrue(accepted.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             val key =
                 container.skillRepository
@@ -65,15 +67,7 @@ class SkillInstallationDeviceTest {
                     .key
             assertFalse(requireNotNull(container.skillInstallationService).isEnabled(key))
         } finally {
-            container.storage.turns
-                .listBySession(session)
-                .flatMap { container.storage.toolCalls.listByTurn(it.id) }
-                .filter { it.state == "AWAITING_APPROVAL" }
-                .forEach {
-                    container.storage.approvals.byToolCall(it.callId)?.let { approval ->
-                        container.toolPipeline.broker.cancel(approval.id)
-                    }
-                }
+            container.storage.pendingApprovalIdsOn(session).forEach { container.toolPipeline.broker.cancel(it) }
             chat.closeSession()
             chat.setMode(previous.mode)
             container.skillRepository.list().filter { it.key.name == name }.forEach {
@@ -84,19 +78,5 @@ class SkillInstallationDeviceTest {
                 paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
         }
-    }
-
-    private fun awaitApproval(
-        container: AppContainer,
-        call: String,
-    ): String {
-        val deadline = System.currentTimeMillis() + 15000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(call)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("No exact approval for $call")
     }
 }

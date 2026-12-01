@@ -19,6 +19,7 @@ import com.helix.app.AppFileServices
 import com.helix.app.ui.WorkspaceTreePicker
 import com.helix.core.workspace.ScopeNotAvailable
 import com.helix.core.workspace.ScopeRootResolver
+import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.files.ContentResolverSafPermissionRelease
 import com.helix.feature.files.SafGrantStore
 import org.junit.Assert.assertEquals
@@ -53,7 +54,17 @@ class SafSourcePermissionRemovalDeviceTest {
 
                 override fun getCacheDir(): File = File(root, "cache").apply { check(isDirectory || mkdirs()) }
             }
-        val files = AppFileServices(context, ScopeRootResolver { root.toPath() }, "app", { _, _ -> "" })
+        val roots = ScopeRootResolver { root.toPath() }
+        val checkWrite: (String) -> Unit = { check(!SharedStorageAccess.isScope(it)) }
+        val files =
+            AppFileServices(
+                context,
+                WorkspaceArtifactStore(roots, checkWriteAccess = checkWrite),
+                roots,
+                "app",
+                { _, _ -> "" },
+                checkSharedWriteAccess = checkWrite,
+            )
         val initial = AtomicReference<Uri>()
         val chosen = AtomicReference<Intent?>()
         compose.setContent {

@@ -63,9 +63,9 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 登录/账号变化、进入绑定内置服务的会话、该会话回前台和打开选择器按有效期刷新。成功目录缓存 5 分钟，失败/部分结果 1 分钟；手动刷新防连点 3 秒，单飞查询与 10 秒超时保持。列表与窗口共享带输出模态过滤的有界分页目录，失败保留同账号最近成功数据，取消或分页失败不发布半份目录。完整目录确认模型缺席后，该不可用事实不因 TTL 到期或刷新失败消失；部分目录只提供正向成员证据，后续正向条目恢复可用性。自配 Provider 的手填模型不由目录缺席撤销，发现仍由用户显式触发。
 
-历史会话保留所选 Provider/model 及消息、工具结果，用户可在原会话显式换模，对后续请求生效。目录变化和模型错误不自动换模、重放请求或修改在途 Turn/队列冻结目标。明确的 model_not_found 或指向 model 参数的权限拒绝只触发受单飞/防连点约束的一次刷新；普通 404、超时、认证失败或 5xx 不构成下架证据。
+历史会话保留所选 Provider/model 及消息、工具结果，用户可在原会话空闲时显式换模，对后续请求生效。目录变化和模型错误不自动换模、重放请求或修改在途 Turn/队列冻结目标。明确的 model_not_found 或指向 model 参数的权限拒绝只触发受单飞/防连点约束的一次刷新；普通 404、超时、认证失败或 5xx 不构成下架证据。
 
-精确 gpt-6-luna 的默认 OFF 映射 none，其他思考强度使用 Responses；协议在发送前确定，不失败后降级。当前部署的图片输入只放行已实证 PNG/JPEG/WebP data URL；保守输入限制为含协议余量的 UTF-8 字节上界 250000，输出默认 4096、最大 16384，不把字节上界当 token 窗口。工具与图片实际消费仍须分别验收。
+精确 gpt-6-luna 的默认 OFF 映射 none，其他思考强度使用 Responses；协议在发送前确定，不失败后降级。当前部署的图片输入只放行已实证 PNG/JPEG/WebP data URL；Chat 与 Responses 的完整 JSON 均不超过 12 MiB，每请求最多 8 张图（含历史）。网关将图片字节计入请求体大小，但不当作文本计入 token 预留。输出默认 4096、最大 16384 tokens。工具与图片实际消费仍须分别验收。
 
 官方嵌入调用保留独立资料外发同意与索引生命周期；精确 text-embedding-3-small 每批 1–32 项、各项非空白且不超过 8192 UTF-8 字节、整批不超过 32768 字节。这是当前网关预留限制，不外推到普通 OpenAI 服务或其他模型。目录存在不自动启动索引或证明嵌入请求成功。
 
@@ -139,6 +139,11 @@ Owner 要求定位旧会话持续失败，并保留服务器 400 的具体说明
 Responses function 工具显式发送 `strict: false`，保持 canonical input schema 的 required/optional 与嵌套约束原样，不把可省略字段改成必填或 nullable。省略 strict 会触发服务端 strict 规范化，导致首次分页等调用被迫伪造 cursor；参见 [OpenAI function calling strict mode](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)。该设置仅属于 Responses function wire envelope，原生 web_search、其他协议与本地 schema → policy → authorization 校验链保持不变；服务端 best-effort 输出不授予执行权限。
 
 ## Decision history
+
+- 2026-11-29：OpenAI Chat、Responses 与 Anthropic 的 HTTP 流共用 `provider/api` 中的增量 UTF-8 和 SSE 分帧。各适配器分别解释事件、判断完成并映射错误；分块方式不改变模型事件语义。此前一次分块修复需要同步改三份读取器（`31c622c49`）。两家官方 SDK 同样由 SSE decoder 生成事件，再交给上层 stream 解释。[OpenAI Python v1.109.1](https://github.com/openai/openai-python/blob/v1.109.1/src/openai/_streaming.py) · [Anthropic Python v0.49.0](https://github.com/anthropics/anthropic-sdk-python/blob/v0.49.0/src/anthropic/_streaming.py)
+  - Antigravity 订阅复用同一分帧器。按 WHATWG SSE，增量解码只剥离流首一个 UTF-8 BOM，CR、LF 和 CRLF 都可结束一行，多个 `data:` 值用 LF 连接。两个官方 SDK 可作为分帧与协议解释分层的依据；BOM 规则来自标准。Helix 延续严格 UTF-8 校验以及各入口的 EOF 契约。三个 HTTP provider 保留已换行的待发数据，丢弃未换行的末行；Antigravity 还处理未换行的末行，按响应中的完成原因、拒绝或错误结算，缺终态报协议错误。[WHATWG SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#interpreting-an-event-stream)
+  - Google 的 Gemini JS SDK 以 `TextDecoderStream("utf8", { fatal: true })` 严格解码，再对 `data:` 的 JSON 做独立解析。Antigravity 的 2 MiB 限额、EOF 收尾和工具回放沿用本地订阅契约。[Google Generative AI JS v0.24.1](https://github.com/google-gemini/generative-ai-js/blob/v0.24.1/src/requests/stream-reader.ts)
+  - HTTP provider 延续每行 1,048,576、事件 data 缓冲区 8,388,608 个 UTF-16 单元的上限，分帧失败时丢弃本次 feed 的事件。Antigravity 延续每行 2 MiB 原始字节上限；每次追加 data 时，既有缓冲区长度加当前原始字段行长度最多 2,097,152 个 UTF-16 单元。它按线序交付已解出的事件，遇到协议终态即停止读取本块。
 
 - **2026-11-12（API Key 显示）**：所有者要求可主动查看自行配置服务的已保存 Key。默认隐藏，只有点击眼睛才经服务层按需读取；显示值与替换输入分离，查看不写配置。隐藏、关闭、切换服务或进入后台时丢弃展示引用并取消读取，过期响应不得恢复显示；窗口禁用截图/最近任务预览，不记录明文日志，不把展示值放入保存状态。内置服务与订阅凭据不开放此入口。
 
@@ -335,7 +340,7 @@ Owner 指出新会话应显示 0%，不能把未发起请求与缺失遥测混�
 
 添加菜单和会话管理复用的菜单行取消外层空隙，单行最小点击高度 48dp，使用 8dp 垂直内边距；说明内容按实际需要增高，保留大字体换行、滚动和至少 48dp 触控区域。添加菜单的“本会话能力”顺序为使用技能、选择插件、选择专家；移除该菜单重复的技能操作说明和未指定专家占位说明。分组位置不改变技能的一次调用或现有持久启用方式。插件选择按稳定宿主 ID 将 Browser、Mobile Use 置顶，其余维持原目录顺序，不改变选择、可用性、审批或权限。
 
-本次最终整合源码通过双渠道 Debug 全门禁与测试 APK 构建。Helix_API_36／API36 Developer 保留数据覆盖安装后 27 项通过：上下文状态/大字体 2、持久统计边界 2、菜单行密度/大字体 2、添加入口 4、真实菜单与原生插件前两项排序 1、既有输入区 10、输入交互 5、普通回复及真实 Dispatcher 产物场景 1。新草稿/空持久会话为 0%，导入历史及已有请求无统计仍未知；四张生产页面截图核对零值、分组、置顶和会话管理布局。插件排序依据实际安装记录 ID，列表项 UI 状态按同一 ID 绑定。原始输出、初轮失败及修复、源码/制品绑定均保留在 ignored `build/conversation-menu-*`；只读酷安诊断见现有 Mobile Use 研究主题。本轮没有真机、Release 或远端真实模型验收，未提交、推送或发布。
+本次最终整合源码通过双渠道 Debug 全门禁与测试 APK 构建。Helix_API_36／API36 Developer 保留数据覆盖安装后 27 项通过：上下文状态/大字体 2、持久统计边界 2、菜单行密度/大字体 2、添加入口 4、真实菜单与原生插件前两项排序 1、既有输入区 10、输入交互 5、普通回复及真实 Dispatcher 产物场景 1。新草稿/空持久会话为 0%，导入历史及已有请求无统计仍未知；四张生产页面截图核对零值、分组、置顶和会话管理布局。插件排序依据实际安装记录 ID，列表项 UI 状态按同一 ID 绑定。源码与验收制品记录见 `build/conversation-menu-*`；只读酷安诊断见现有 Mobile Use 研究主题。本轮没有真机、Release 或远端真实模型验收，未提交、推送或发布。
 
 ## Decision history — 2026-11-12：统一服务设置
 
@@ -463,6 +468,10 @@ Chat 明确返回 `length`、Responses 明确返回 `max_output_tokens` 且工�
 
 服务明确声明的部分模型目录不撤销用户已保存的模型选择；同账号目录缺席模型的既有 purpose 仅供历史绑定继续识别，不冒充当前目录可选项或新的授权。完整目录仍可淘汰已缺席条目，账号隔离保持；这不将分页传输失败当成合法 partial 成功。语义检索设置不会自动选首项、替换模型或启动索引。额度 scope 为 `cloud_text_tokens` 时显示“云文本”与实际数值，不以新文案推断额外收费规则；语义服务费用提示按当前选择区分官方额度与自定义服务。
 
+## Decision history — 2026-11-29：分页异常保留上次成功目录
+
+模型目录使用 `has_more` 时只接受 JSON 布尔值。值为 `true` 时必须取得有效的 `last_id` 才能读取下一页。任意页的分页标志类型错误使整次刷新失败，保留上次成功的目录、模型元数据与成功时间。这样单个畸形响应不会令已有会话误报模型下架。字段类型与游标用法见 [Models API](https://platform.claude.com/docs/en/api/models/list.md) 和 [Python SDK 分页实现](https://github.com/anthropics/anthropic-sdk-python/blob/v0.49.0/src/anthropic/pagination.py)。
+
 ## Decision history — 2026-11-18：目录刷新与历史模型下架
 
 Owner 根据主流 Agent 调研要求优化模型目录生命周期。内置目录先展示缓存，登录/账号变化、进入绑定内置服务的会话、该会话回到前台及打开模型选择器均触发按有效期刷新；成功 5 分钟、失败/部分结果 1 分钟，手动刷新防连点 3 秒，单飞与 10 秒超时保持。模型列表和上下文窗口共享同一份带输出模态过滤的分页结果，未知窗口一分钟后可重查。普通自配 Provider 仍按显式发现/保存刷新，不后台遍历用户端点；其目录不是手工模型 ID 的撤销依据。
@@ -496,3 +505,31 @@ Owner 要求跟随账号服务邮箱身份迁移，并明确用户名从本地�
 ## Decision history — 2026-11-19：账号资料合并与免密码改名
 
 Owner 人工确认邮箱身份登录/注册/改名闭环后，要求注册成功短提示并返回登录、用户名与云端账号管理合并，并取消改名密码。等待 Owner 确认新服务发布后，只读核对迁移文档及 `changeDisplayName(uid, value)` 接口；客户端删除改名密码字段，不保留旧字段或回退。登录态、稳定 ID、24小时改名限制与初始密码必改仍由服务器约束，普通改密仍要求当前密码。账号资料统一使用既有页面/窗口，成功反馈为一次性 Toast，真实错误与未知结果不改为短暂提示。历史需密码的改名实现/验收保留其当时范围，由本决定替代。
+
+## Decision history — 2026-11-23：请求体过大时的有限恢复
+
+Chat 与 Responses 在 Luna 本地字节拒绝或服务端实际 HTTP 413 后，最多发送一次严格更小的同协议请求。仅在解码开始前恢复；服务端显式禁止重试、鉴权失败及已开始的流保持原有失败处理。缩减针对本次发送，可以省略工具观察图像并注明省略，缩短历史成功工具结果，保留交付事实、错误、当前调用批次的结果文本、用户输入和调用配对。最近批次之后已有新用户消息时，该批次按历史处理。模型、工具声明、账号和鉴权路径保持原绑定，恢复不会再次执行工具。无缩减空间时交付原诊断；缩减后仍被拒绝时交付该次拒绝的证据。
+
+## Decision history — 2026-11-23：运行中会话固定模型选择
+
+会话有未结束的 Turn 时，首次绑定、会话模型选择器和 `settings_apply` 均不得改写该会话的 Provider/model。会话写入和 Turn 准入在 Room 中各自原子检查原绑定。用户可在 Turn 结束后重新选择。工具可显式传入原 Provider/model，并在原有授权与队列检查下调整后续输入的模式和推理强度。共享 Provider 的编辑、删除继续沿用配置管理流程。
+
+## Decision history — 2026-11-23：Turn 准入与绑定后的连接变更
+
+首次创建 Turn 的推理客户端时，将运行记录中的传输身份、模型和配置绑定摘要与当前配置核对。摘要只使用来源身份、配置类型、凭据引用及规范化请求头，不读取密钥。准入后、绑定前发生漂移时阻止推理。已绑定且通过准入的自定义 API 仅变更端点时，可以继续使用原客户端、原协议和原模型；新端点仍需按正常流程测试后供新请求使用。凭据引用、请求头、协议、来源类型变更或配置被删除使后续发送以 CONFIGURATION 阶段的 INVALID_CONFIGURATION 终止；账号撤销和实际认证失败保留 AUTH。每次发送继续核对授权与模型用途，多个 Turn 之间不增加共享锁。
+
+## Decision history — 2026-11-23：按当前来源核验托管账号
+
+参考 [Codex ModelClient 的逐请求认证解析](https://github.com/openai/codex/blob/main/codex-rs/core/src/client.rs)，已绑定模型在发送前核验本次来源的账号身份，保留原端点和模型。订阅运行时只查询所选账号，账号管理界面保留全量刷新。状态暂不可读时，本次发送返回可恢复的 `ACCOUNT_STATE_UNAVAILABLE`；已确认登出、凭据无效或账号身份变化继续阻止旧绑定。沿用现有模型重试预算和用户 Stop 语义。
+
+## Decision history — 2026-11-23：Agent 打开原生服务设置
+
+`provider_setup` 只请求原生页面，不直接保存、测试或登录。自定义 API 仅预填显示名、协议、端点和模型；用户检查实际地址，在原生表单内私密填写密钥后显式保存，沿用手工新增的保存与验证路径。已有渠道支持的托管订阅按服务 ID 定位其账号对话框，由用户选择进入专属登录流程。未提供订阅的渠道不公布订阅选项。工具不接受密钥、登录令牌、授权头或带认证参数的 URL，不要求用户将凭证放入聊天。路由仅带不透明请求 ID，不携带配置或凭据。导航请求成功不证明页面已展示、保存、授权或连接可用。
+
+### Decision history — 2026-11-25：Luna 原生搜索使用账号 Responses 路由
+
+网关交接 `ai-gateway/docs/luna-allowance.md` 将内置网页搜索限定于 Luna 的 `/v1/responses`。当本次请求获准使用该能力时，即使思考强度为 `none` 也在发送前选择 Responses，保持同一账号、模型及思考选择。普通请求继续按已选思考强度路由。目录声明与用户设置、会话限制的关系见[工具契约](../tools/001-descriptor-contract.md)。
+
+### Decision history — 2026-11-25：Luna 多图请求的大小与预留额度
+
+按网关交接 `client-handoff.md` 与 `luna-allowance.md`，完整 JSON 的传输上限和推理预留额度分开计算。网关按文本 UTF-8 字节与协议余量估计文本输入，每张图片另预留 100,000 tokens；预估输入、请求的最大输出和已启用的网页搜索预留（128,000 tokens）合计不超过 1,050,000 tokens。旧的 250,000 字节部署口径不再适用。该变化仅针对内置 Luna；不扩展会话图片披露范围、允许的图片来源或 Android 解码内存上限。

@@ -66,11 +66,23 @@ assert_application_id() {
 
 assert_application_id "$consumer_apk" "com.helix.agent"
 assert_application_id "$developer_apk" "com.helix.agent.developer"
+# Both installed channels must be able to request the same platform grant. Check the
+# packaged manifests, not permission-name strings (the latter also occur in tool code).
+python3 - "$apkanalyzer_bin" "$consumer_apk" "$developer_apk" <<'PYTHON'
+import subprocess, sys, xml.etree.ElementTree as ET
+android = "{http://schemas.android.com/apk/res/android}"
+for apk in sys.argv[2:]:
+    manifest = ET.fromstring(subprocess.check_output([sys.argv[1], "manifest", "print", apk], text=True))
+    permissions = manifest.findall("uses-permission")
+    for name, limit in (("MANAGE_EXTERNAL_STORAGE", None), ("READ_EXTERNAL_STORAGE", "29"), ("WRITE_EXTERNAL_STORAGE", "29")):
+        entries = [p for p in permissions if p.get(android + "name") == "android.permission." + name]
+        assert len(entries) == 1 and entries[0].get(android + "maxSdkVersion") == limit, (apk, name, limit)
+    assert manifest.find("application").get(android + "requestLegacyExternalStorage") == "true", apk
+PYTHON
 python3 "$project_root/scripts/prepare-asr-download-assets.py" --apk "$consumer_apk" --apk "$developer_apk"
 
 readonly developer_markers=(
     HELIX_DEVELOPER_ONLY_APP
-    HELIX_DEVELOPER_ONLY_FILES_ALLFILES
     HELIX_DEVELOPER_ONLY_AUTOMATION
     HELIX_DEVELOPER_ONLY_ROOT
     HELIX_DEVELOPER_ONLY_PROOT_CLIENT
@@ -121,7 +133,6 @@ consumer_dependencies="$("$project_root/gradlew" -q :app:dependencies --configur
 developer_dependencies="$("$project_root/gradlew" -q :app:dependencies --configuration developerDebugRuntimeClasspath)"
 
 readonly developer_projects=(
-    feature:files-allfiles
     tools:device-access
     extensions:mobile-use
     tools:root

@@ -3,8 +3,7 @@ package com.helix.app.plugin
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
-import com.helix.app.application.tools.FileToolArguments
-import com.helix.app.application.tools.ToolPresentationMetadata
+import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.extensions.plugin.PluginMeasurement
 import com.helix.extensions.plugin.preferredTools
 import kotlinx.coroutines.runBlocking
@@ -36,11 +35,7 @@ class PluginDiagnosticsDeviceTest {
                     SystemClock.elapsedRealtimeNanos() - start
                 }
             c.toolPipeline.registry.all().forEach { descriptor ->
-                val schema =
-                    com.helix.app.application.tools.FileToolArguments
-                        .modelSchema(descriptor)
-                com.helix.app.application.tools.ToolPresentationMetadata
-                    .augment(schema)
+                ToolModelSchemaProjection.project(descriptor)
             }
             plugins.forEach { c.pluginRegistry.ready(it.name) }
             assertTrue(

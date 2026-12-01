@@ -135,9 +135,7 @@ internal class AntigravityReplayStore(
                                     function +
                                         (
                                             "args" to
-                                                businessArgs(
-                                                    Json.parseToJsonElement(canonicalCalls.next().argumentsJson),
-                                                )
+                                                Json.parseToJsonElement(canonicalCalls.next().argumentsJson).jsonObject
                                         ),
                                 )
                         ),
@@ -146,9 +144,6 @@ internal class AntigravityReplayStore(
             },
         )
     }
-
-    private fun businessArgs(value: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonObject =
-        kotlinx.serialization.json.JsonObject(value.jsonObject - "__helix_intent")
 
     private fun path(message: ModelMessage): File =
         File(

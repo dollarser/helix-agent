@@ -6,17 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsNavigationTest {
-    @Test fun projectDetailKeepsProjectEntrySelectedWithoutMatchingUnrelatedRoutes() {
-        val entry = DrawerEntry("projects", com.helix.app.R.string.nav_projects)
-        assertTrue(entry.matches("projects"))
-        assertTrue(entry.matches("project/project-123"))
-        assertFalse(entry.matches("project-other"))
-        assertFalse(entry.matches("sessions"))
+    @Test fun projectManagementAndDetailsSelectAllConversations() {
+        (conversationListRoutes + listOf(PROJECT_MANAGEMENT_ROUTE, "project/project-123")).forEach {
+            assertTrue(isConversationHistoryRoute(it))
+        }
+        assertFalse(isConversationHistoryRoute("project-other"))
+        assertFalse(isConversationHistoryRoute("sessions"))
     }
 
     @Test fun storageAndDiagnosticsAreExplainedSettingsEntries() {
         listOf(SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE).forEach { route ->
-            val entry = settingsDrawerEntries.single { it.route == route }
+            val entry = moreToolEntries.single { it.route == route }
             assertTrue(entry.descriptionRes != null)
         }
     }
@@ -28,10 +28,9 @@ class SettingsNavigationTest {
             listOf(
                 "settings",
                 "settings/defaults",
+                SETTINGS_SYSTEM_PERMISSIONS_ROUTE,
                 "settings/permissions",
                 "setup/runtime",
-                SETTINGS_STORAGE_ROUTE,
-                SETTINGS_AUDIT_ROUTE,
             ),
             routes,
         )
@@ -40,9 +39,9 @@ class SettingsNavigationTest {
         }
     }
 
-    @Test fun nestedSystemPermissionsHighlightsOnlyPermissionsAndNotGeneral() {
+    @Test fun systemPermissionsHighlightsItsOwnEntry() {
         assertEquals(
-            listOf(SETTINGS_PERMISSIONS_ROUTE),
+            listOf(SETTINGS_SYSTEM_PERMISSIONS_ROUTE),
             settingsDrawerEntries.filter { it.matches(SETTINGS_SYSTEM_PERMISSIONS_ROUTE) }.map { it.route },
         )
         assertFalse(settingsDrawerEntries.first().matches("settings-other"))
@@ -52,7 +51,7 @@ class SettingsNavigationTest {
         listOf("setup", SETUP_READINESS_ROUTE, SETUP_CAPABILITIES_ROUTE).forEach { child ->
             assertEquals(
                 listOf(SETTINGS_AUDIT_ROUTE),
-                settingsDrawerEntries.filter { it.matches(child) }.map { it.route },
+                moreToolEntries.filter { it.matches(child) }.map { it.route },
             )
         }
         assertEquals(

@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -150,11 +151,19 @@ private fun SkillUseOptions(
         Text(stringResource(R.string.skill_support_preview_only), Modifier.testTag("skill-preview-only"))
         return
     }
-    Row {
-        Text(stringResource(R.string.skill_support_session_enable), Modifier.weight(1f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.skill_support_session_enable),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+        )
         Switch(row.enabled, state::enable, enabled = !state.busy, modifier = Modifier.testTag("skill-session-enable"))
     }
-    Text(stringResource(R.string.skill_support_session_persistence))
+    Text(
+        stringResource(R.string.skill_support_session_persistence),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Text(
         stringResource(
             if (row.invocation.modelInvocable) R.string.skill_support_discovery else R.string.skill_support_manual_only,

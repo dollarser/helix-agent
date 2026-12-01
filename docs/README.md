@@ -1,6 +1,6 @@
 # Helix 文档中心
 
-先按问题选择入口，不从旧报告中的“下一步”开始执行。
+查功能现状先看[当前实施状态](development/status.md)。已归档任务的最终结果、验收范围和证据见[完成记录索引](completion-records/index.md)；有日期的实验日志用于复查当次运行。
 
 | 要回答的问题 | 主入口 / 必要补充 |
 | --- | --- |
@@ -15,7 +15,8 @@
 | 现有结构与目标结构有什么不同？ | [架构入口](architecture/README.md)、[当前总体架构](architecture/overview.md)、[Harness 重构方案](architecture/harness-refactor-plan.md) |
 | 多轮重构和功能增加如何演进？ | [架构与能力演进索引](evidence/research-history/architecture-evolution-2026-10-14.md)；按阶段查原决定/任务，历史顺序不作为下次重构计划 |
 | 为什么作出这个长期决定？ | [按主题组织的 ADR](adr/README.md) |
-| 产品能做什么、怎么使用？ | [产品入口](product/README.md)、[需求](product/requirements.md)、[操作体验](product/task-experience.md) |
+| 从哪里下载当前开发预览？ | [v0.0.13 双渠道下载与安装提醒](product/releases/v0.0.13.md#下载) |
+| 产品能做什么、怎么使用？ | [首次使用](../README.md#开始第一个任务)、[文档处理与知识引用](product/workspace.md#处理文档)、[按主题查找产品说明](product/README.md) |
 | 如何验证、内测和准备发行？ | [开发环境](development/environment.md)、[公共验收](development/verification-matrix.md)、[Agent Eval](development/agent-eval.md)、[发行就绪条件](development/release-readiness.md) |
 | 调研依据和竞品结论在哪里？ | [研究入口](research/README.md)、[竞品总览](product/competitive-landscape.md)、[外部参考](references/README.md) |
 | 哪次测试通过、以前为什么这样设计？ | [完成记录索引](completion-records/index.md)、[证据入口](evidence/README.md)、[历史研究](evidence/research-history/README.md) |
@@ -31,7 +32,7 @@
 - `evidence/`：验收过程、外部材料和诊断快照，不记录当前 Agent 分工。
 - `research/`：`modules/` 保存综合判断，`topics/` 保存有日期/范围的专项输入；已被承接的旧设计归历史证据。见 [research/README.md](research/README.md)，研究结论不是任务授权。`references/` 只保存外部来源与机制参考，产品使用说明归 `product/`。
 - `bug-fixes/`、`postmortems/`：只保存值得跨任务长期复用的缺陷机制/事故；普通当轮修复归 HXA 记录，不默认一 bug 一文件。
-- 根目录 `reviews/`：只保存**时间点项目审查报告**；实施计划、模型交接、Wave playbook 完成后必须把有效内容迁入 ADR/HXA/evidence 并删除。
+- 根目录 [reviews/](../reviews/README.md)：只保存**时间点项目审查报告**；实施计划、模型交接、Wave playbook 完成后必须把有效内容迁入 ADR/HXA/evidence 并删除。
 
 同一信息只保留一个当前入口：**实施事实在 status，工作范围在当前请求/HXA，长期决定在功能 ADR，执行结果在 completion record，审查证据在 reviews/evidence。** 不再维护独立 next-work-plan 或按模型命名的 handoff/playbook。历史占用记录不等于当前事实；实际仍运行的任务和并行改动必须保留。编码须遵守根目录 [AGENTS.md](../AGENTS.md)。
 

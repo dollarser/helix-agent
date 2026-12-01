@@ -34,7 +34,7 @@ object FilesMkdirTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Create a directory (and missing parents) in a workspace region by model reference; " +
+                "Create a directory (and missing parents); " +
                     "fails if it exists.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
@@ -58,7 +58,7 @@ object FilesMkdirTool {
                         "path",
                         filesMetaToolsStr(
                             maxLength = 512,
-                            "Model reference of the directory to create (workspace files; .helix/ is reserved)",
+                            "Directory to create. .helix/ is reserved. $FILE_PATH_HELP",
                         ),
                     )
                 },

@@ -12,7 +12,6 @@ import com.helix.core.model.IdGenerator
 import com.helix.core.model.RandomIdGenerator
 import com.helix.core.model.SafetyProfile
 import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.conversation.application.recovery.AutomaticRuntimeCollection
 import com.helix.feature.conversation.presentation.ProotRecoveredOutput
 import com.helix.feature.conversation.presentation.ProotRecoveryReport
@@ -31,7 +30,7 @@ import java.io.File
  * [com.helix.app.profile.ChannelCapabilities]).
  *
  * Owns the cold-bind [ProotRuntimeSupervisor] + [ProotJobClient] and registers the
- * `code_linux_run` tool (L2 CODE_EXECUTION, per-call approval, shared host UID and network permissions under ADR-0049).
+ * `bash` tool (L2 CODE_EXECUTION, per-call approval, shared host UID and network permissions under ADR-0049).
  *
  * Registration and passive inspection never bind. A missing environment is prepared on the
  * first authorized execution; an existing damaged or outdated copy requires user maintenance.
@@ -51,6 +50,14 @@ internal object ProotToolModule {
         uid: Int,
     ): Boolean = ScriptJobPeer.accepts(context, job, pid, uid)
 
+    /** Blocking, off-main-thread preflight after the caller has excluded active session Turns. */
+    fun stopSessionJobsForDeletion(
+        context: Context,
+        storage: HelixStorage,
+        sessionId: String,
+        ownership: com.helix.tools.framework.ExecutionOwnership,
+    ) = DetachedJobDeletion.stopSession(context, storage, sessionId, ownership)
+
     const val AVAILABLE: Boolean = true
 
     // The supervisor normalizes its Context to applicationContext in its constructor;
@@ -62,7 +69,6 @@ internal object ProotToolModule {
     private lateinit var userJobActions: DetachedJobUserActions
     private var executionOwnership: com.helix.tools.framework.ExecutionOwnership? = null
     private var foregroundObserver: AutomaticRuntimeCollection? = null
-    private var store: WorkspaceArtifactStore? = null
     private var secretValues: () -> Set<String> = { emptySet() }
     private val jobSeq =
         java.util.concurrent.atomic
@@ -88,7 +94,6 @@ internal object ProotToolModule {
     fun registerTools(
         context: Context,
         registry: ToolRegistry,
-        workspaceStore: WorkspaceArtifactStore,
         storage: HelixStorage,
         ownership: com.helix.tools.framework.ExecutionOwnership,
         chat: () -> com.helix.feature.conversation.application.ChatService,
@@ -105,7 +110,6 @@ internal object ProotToolModule {
         wireForTest(context)
         idGenerator = RandomIdGenerator()
         prepareForegroundRecovery(ownership, scope)
-        store = workspaceStore
         // The screening snapshot: the CURRENT secret VALUES of this installation, read
         // on every execution (not cached — a value rotated mid-session is still
         // screened by equality at submit time). This screen is not UID isolation;
@@ -140,7 +144,6 @@ internal object ProotToolModule {
             LinuxJobExecution(
                 client = jobClient,
                 gate = { availabilityGate() },
-                store = workspaceStore,
                 scratchRoot = File(context.filesDir, "proot-jobs"),
                 jobIdProvider = { nextJobId() },
                 knownSecretValues = secretValues,
@@ -158,7 +161,6 @@ internal object ProotToolModule {
             DetachedJobRegistration.register(
                 context,
                 storage,
-                workspaceStore,
                 registry,
                 ownership,
                 chat,
@@ -168,6 +170,17 @@ internal object ProotToolModule {
                 bridgeDecorator,
             )
     }
+
+    fun hasSavedLogs(
+        storage: HelixStorage,
+        turnId: String,
+        callId: String,
+    ): Boolean =
+        ProotResultStore(
+            storage,
+            File(appContext.filesDir, "workspaces/app"),
+            File(appContext.cacheDir, "proot-results"),
+        ).hasSavedLogs(turnId, callId)
 
     private fun foregroundArtifacts(
         storage: HelixStorage,
@@ -252,21 +265,6 @@ internal object ProotToolModule {
             runCatching { storage.secrets.get(alias) }.onSuccess { values += it }
         }
         return values
-    }
-
-    fun originalDetachedOutput(
-        storage: HelixStorage,
-        sessionId: String,
-        callId: String,
-    ): String? {
-        val binding = ProotJobBindingStore(storage).resolveDetached(sessionId, callId)
-        val call = requireNotNull(storage.toolCalls.byTurnAndCallId(binding.turnId, callId))
-        check(call.name == DetachedJobTools.START)
-        return kotlinx.serialization.json.Json
-            .parseToJsonElement(call.argsJson)
-            .let { it as kotlinx.serialization.json.JsonObject }["output"]
-            ?.jsonPrimitive
-            ?.content
     }
 
     /**

@@ -8,17 +8,33 @@ import com.helix.core.storage.content.DocumentStorage
 import com.helix.core.workspace.AtomicFileWriter
 import java.util.Properties
 
-/** Deletes only a UUID-named synthetic collection in authorized development validation. */
-internal fun clearKnowledgeDocuments(
+private val fixtureUuid = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
+
+internal fun requireKnowledgeFixture(
     context: Context,
     name: String,
 ) {
     check(
         context.packageName.endsWith(".asrvalidation") ||
-            (context.packageName == "com.helix.agent.developer" && name.startsWith("knowledge-picker-")),
+            (
+                context.packageName == "com.helix.agent.developer" &&
+                    (
+                        name.startsWith("knowledge-picker-") ||
+                            Regex("knowledge-test-$fixtureUuid\\.db").matches(name) ||
+                            Regex("knowledge-restore-(old|target)-$fixtureUuid").matches(name)
+                    )
+            ),
     )
     require(name.matches(Regex("[A-Za-z0-9_.-]{1,160}")))
-    require(Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}").containsMatchIn(name))
+    require(fixtureUuid.containsMatchIn(name))
+}
+
+/** Deletes only a UUID-named synthetic collection in authorized development validation. */
+internal fun clearKnowledgeDocuments(
+    context: Context,
+    name: String,
+) {
+    requireKnowledgeFixture(context, name)
     val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     val root = "Documents/Helix/$name/"
     val ids =

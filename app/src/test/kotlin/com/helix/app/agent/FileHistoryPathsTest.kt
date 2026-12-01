@@ -1,6 +1,5 @@
 package com.helix.app.agent
 
-import com.helix.app.application.tools.FileToolArguments
 import com.helix.core.agent.ContextCompiler
 import com.helix.core.agent.ContextSegments
 import com.helix.core.agent.ContextSourceRow
@@ -11,14 +10,10 @@ import com.helix.core.model.ModelRole
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.workspace.FileScopePath
 import com.helix.provider.api.ProviderContextSettings
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,110 +23,37 @@ class FileHistoryPathsTest {
 
     @Test fun failedResultsAndOrdinaryQuotedTextStayVerbatim() {
         val failed = rows().last().copy(content = rows().last().content?.replace("SUCCEEDED", "POLICY_DENIED"))
-        val messages = ChatHistoryBuilder.toModelMessagesStrict(listOf(failed), directory)
+        val messages = ChatHistoryBuilder.toModelMessagesStrict(listOf(failed))
         assertTrue(messages.single().text.contains("scope:ws:project/报告.txt"))
         val text = ChatHistoryBuilder.PersistedRow("turn", "USER", "TEXT", arguments)
-        assertEquals(arguments, ChatHistoryBuilder.toModelMessagesStrict(listOf(text), directory).single().text)
+        assertEquals(arguments, ChatHistoryBuilder.toModelMessagesStrict(listOf(text)).single().text)
     }
 
-    @Test fun projectedArgumentsBindBackToTheSameExecutionIdentity() {
-        val projected = FileHistoryPaths.project("write", arguments, directory)
-        assertEquals(
-            "报告.txt",
-            Json
-                .parseToJsonElement(projected)
-                .jsonObject
-                .getValue("path")
-                .jsonPrimitive.content,
-        )
-        assertEquals(
-            Json.parseToJsonElement(arguments),
-            Json.parseToJsonElement(FileToolArguments.bindRequest(projected, directory)),
-        )
-        // A later request in another directory cannot point at its same-named file.
-        assertEquals(arguments, FileHistoryPaths.project("write", arguments, FileScopePath("ws", "other")))
-        assertEquals(arguments, FileHistoryPaths.project("write", arguments, FileScopePath("other", "project")))
-    }
-
-    @Test fun searchResultsKeepCrossDirectoryIdentityAndUserContentVerbatim() {
-        val payload =
-            """{"path":"scope:ws:project","matches":[{"path":"scope:ws:project/报告.txt"},""" +
-                """{"path":"scope:other:报告.txt"}],""" +
-                """"content":"scope:ws:project/报告.txt"}"""
-        val result =
-            Json
-                .parseToJsonElement(
-                    FileHistoryPaths.project("glob", payload, directory, result = true),
-                ).jsonObject
-        assertEquals(".", result.getValue("path").jsonPrimitive.content)
-        assertEquals(
-            Json.parseToJsonElement("""[{"path":"报告.txt"},{"path":"scope:other:报告.txt"}]"""),
-            result["matches"],
-        )
-        assertEquals("scope:ws:project/报告.txt", result.getValue("content").jsonPrimitive.content)
-    }
-
-    @Test fun unknownToolsAndUnstructuredOrTruncatedPayloadsAreNotRewritten() {
-        for (name in listOf("mcp.read", "plugin.read", "code_javascript_run", "tools.result.read")) {
-            assertEquals(arguments, FileHistoryPaths.project(name, arguments, directory))
-        }
-        val payloads =
+    @Test fun replayPreservesStoredArgumentsAndResultPayloads() {
+        val directoryListing =
+            """{"path":"scope:ws:project","type":"directory","entries":["folder","报告.txt"],"offset":0,"eof":true}"""
+        val matches = """{"matches":[{"path":"scope:ws:project/报告.txt"},{"path":"scope:other:报告.txt"}]}"""
+        val results =
             listOf(
-                "not json scope:ws:project/a",
-                "[]",
-                """{"preview":"scope:ws:project/a","resultRef":"t/c"}""",
+                "read" to directoryListing,
+                "glob" to matches,
+                "read" to "truncated scope:ws:project/a",
+                "plugin_read" to arguments,
             )
-        for (payload in payloads) {
-            assertEquals(payload, FileHistoryPaths.project("read", payload, directory, result = true))
-        }
-        assertEquals(arguments, FileHistoryPaths.project("read", arguments, null))
-    }
-
-    @Test fun replayAndCompactionUseTheSameProjectionButSummarySourceKeepsStablePaths() {
-        val rows = rows()
-        val replay = ChatHistoryBuilder.toModelMessagesStrict(rows, directory)
-        val source =
-            rows.mapIndexed { index, row ->
-                ContextSourceRow(
-                    "m$index",
-                    "turn",
-                    index.toLong(),
-                    row.role,
-                    requireNotNull(row.kind),
-                    row.content,
-                    0,
-                    row.kind == ChatHistoryBuilder.KIND_TOOL_CALLS,
-                    ChatHistoryBuilder.toModelMessagesStrict(listOf(row), directory),
-                )
+        for ((name, payload) in results) {
+            for (raw in listOf(arguments, """{ "path" : "报告.txt" }""")) {
+                val messages = ChatHistoryBuilder.toModelMessagesStrict(rows(name, raw, payload))
+                val call = messages.first().toolCalls.single()
+                val result = messages.last()
+                assertEquals(listOf(ModelRole.ASSISTANT, ModelRole.TOOL), messages.map { it.role })
+                assertEquals(raw, call.argumentsJson)
+                assertEquals(call.id, result.toolCallId)
+                assertEquals("[SUCCEEDED] $payload", result.text)
             }
-        assertEquals(replay, source.flatMap { it.messages })
-        assertTrue(
-            source
-                .last()
-                .content
-                .orEmpty()
-                .contains("scope:ws:project/报告.txt"),
-        )
-        assertTrue(replay.last().text.contains("\"path\":\"报告.txt\""))
-        val request = TurnContextRequest("test", replay, emptyList(), 512, ReasoningEffort.OFF, directory = directory)
-        val snapshot = ContextSourceSnapshot(source, null, "turn", null, 0)
-        assertNotNull(ContextSegments.remainingRequest(snapshot, emptySet(), request))
-        assertEquals(listOf(ModelRole.ASSISTANT, ModelRole.TOOL), replay.map { it.role })
-        assertEquals(
-            replay
-                .first()
-                .toolCalls
-                .single()
-                .id,
-            replay.last().toolCallId,
-        )
-        // Persisted source can be reopened and projected for a different binding without mutation.
-        val switched = ChatHistoryBuilder.toModelMessagesStrict(rows, FileScopePath("ws", "elsewhere"))
-        assertTrue(switched.last().text.contains("scope:ws:project/报告.txt"))
-        assertEquals(rows(), rows)
+        }
     }
 
-    @Test fun summaryGenerationReceivesAnchoredReferencesEvenWhenTheRequestUsesShortPaths() {
+    @Test fun summarySourceAndRetainedMessagesKeepPersistedPaths() {
         val history = rows() + rows().map { it.copy(content = it.content?.replace("call", "next-call")) }
         val source =
             history.mapIndexed { index, row ->
@@ -144,23 +66,24 @@ class FileHistoryPathsTest {
                     row.content,
                     0,
                     row.kind == ChatHistoryBuilder.KIND_TOOL_CALLS,
-                    ChatHistoryBuilder.toModelMessagesStrict(listOf(row), directory),
+                    ChatHistoryBuilder.toModelMessagesStrict(listOf(row)),
                 )
             }
         val request =
             TurnContextRequest(
                 "test",
-                ChatHistoryBuilder.toModelMessagesStrict(history, directory),
+                ChatHistoryBuilder.toModelMessagesStrict(history),
                 emptyList(),
                 512,
                 ReasoningEffort.OFF,
                 directory = directory,
             )
         val compiler = ContextCompiler(ContextSummaryFormat("Summarize evidence", "Preserve references"))
+        val snapshot = ContextSourceSnapshot(source, null, "turn", null, 0)
         val plan =
             requireNotNull(
                 compiler.plan(
-                    ContextSourceSnapshot(source, null, "turn", null, 0),
+                    snapshot,
                     request,
                     ProviderContextSettings(manualWindow = 128_000),
                     true,
@@ -171,16 +94,15 @@ class FileHistoryPathsTest {
                 .joinToString { it.text }
                 .contains("scope:ws:project/报告.txt"),
         )
-        assertEquals(2, plan.retainedRequest.messages.size)
-        assertTrue(
-            plan.retainedRequest.messages
-                .last()
-                .text
-                .contains("\"path\":\"报告.txt\""),
-        )
+        assertEquals(request.messages.takeLast(2), plan.retainedRequest.messages)
+        assertEquals(request.messages, ContextSegments.remainingRequest(snapshot, emptySet(), request)?.messages)
     }
 
-    private fun rows(): List<ChatHistoryBuilder.PersistedRow> =
+    private fun rows(
+        tool: String = "write",
+        raw: String = arguments,
+        payload: String = """{"path":"scope:ws:project/报告.txt","bytesWritten":10}""",
+    ): List<ChatHistoryBuilder.PersistedRow> =
         listOf(
             ChatHistoryBuilder.PersistedRow(
                 "turn",
@@ -190,8 +112,8 @@ class FileHistoryPathsTest {
                     add(
                         buildJsonObject {
                             put("id", "call")
-                            put("name", "write")
-                            put("arguments", arguments)
+                            put("name", tool)
+                            put("arguments", raw)
                         },
                     )
                 }.toString(),
@@ -202,9 +124,9 @@ class FileHistoryPathsTest {
                 ChatHistoryBuilder.KIND_TOOL_RESULT,
                 buildJsonObject {
                     put("id", "call")
-                    put("tool", "write")
+                    put("tool", tool)
                     put("status", "SUCCEEDED")
-                    put("summary", """{"path":"scope:ws:project/报告.txt","bytesWritten":10}""")
+                    put("summary", payload)
                 }.toString(),
             ),
         )

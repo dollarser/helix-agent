@@ -150,10 +150,12 @@ internal fun PluginImportTargetPicker(
                 }
             }
         }
-        OutlinedButton({
-            onSelected(review.chooseSeparate())
-        }, enabled = !busy, modifier = Modifier.testTag("plugin-import-separate")) {
-            Text(stringResource(R.string.plugin_import_separate))
+        if (review.canInstallSeparately) {
+            OutlinedButton({
+                onSelected(review.chooseSeparate())
+            }, enabled = !busy, modifier = Modifier.testTag("plugin-import-separate")) {
+                Text(stringResource(R.string.plugin_import_separate))
+            }
         }
     } else if (review.alreadyInstalled) {
         Text(stringResource(R.string.plugin_import_already_installed))

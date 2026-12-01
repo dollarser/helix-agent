@@ -46,6 +46,14 @@ enum class ProotJobState(
     }
 }
 
+enum class ProotJobFailureReason {
+    EXECUTOR_REJECTED,
+    LOADER_UNAVAILABLE,
+    PROCESS_START_FAILED,
+    CHILD_PID_UNAVAILABLE,
+    LIFECYCLE_FAILED,
+}
+
 data class ProotJobRecord(
     val jobId: String,
     val executionId: String,
@@ -64,8 +72,10 @@ data class ProotJobRecord(
     val elapsedDurationMs: Long? = null,
     /** Same-boot elapsedRealtime at publication, permitting union with the host allocation interval. */
     val terminalElapsedMs: Long? = null,
+    val failureReason: ProotJobFailureReason? = null,
 ) {
     init {
+        require(failureReason == null || state == ProotJobState.FAILED)
         ProotJobRecordCodec.checkJobId(jobId)
         ProotJobRecordCodec.checkExecutionId(executionId)
         require(inputManifestSha256.length == 64 && inputManifestSha256.all { it in '0'..'9' || it in 'a'..'f' }) {
@@ -138,6 +148,7 @@ data class ProotJobRecord(
                 put("executionId", executionId)
                 put("inputManifestSha256", inputManifestSha256)
                 put("state", state.wire)
+                failureReason?.let { put("failureReason", it.name) }
                 if (exitCode != null) put("exitCode", exitCode)
                 put("stdoutBytes", stdoutBytes)
                 put("stderrBytes", stderrBytes)
@@ -217,6 +228,7 @@ object ProotJobRecordCodec {
             "reconciledAtEpochMs",
             "elapsedDurationMs",
             "terminalElapsedMs",
+            "failureReason",
         )
 
     // One throw per distinct schema violation; the parse is a single strict
@@ -269,6 +281,11 @@ object ProotJobRecordCodec {
                     bool(obj, "evidenceExpired"),
                     obj["elapsedDurationMs"]?.let { long(obj, "elapsedDurationMs") },
                     obj["terminalElapsedMs"]?.let { long(obj, "terminalElapsedMs") },
+                    obj["failureReason"]?.let {
+                        val reason = string(obj, "failureReason")
+                        ProotJobFailureReason.entries.firstOrNull { it.name == reason }
+                            ?: throw ProotIpcException("unknown job failure reason")
+                    },
                 )
             } catch (e: IllegalArgumentException) {
                 throw ProotIpcException("job record is incoherent: ${e.message?.take(120)}")
@@ -321,6 +338,7 @@ object ProotJobRecordCodec {
                 if (record.state.isTerminal) {
                     put("terminalAtEpochMs", record.terminalAtEpochMs)
                 }
+                record.failureReason?.let { put("failureReason", it.name) }
                 if (record.exitCode != null) put("exitCode", record.exitCode)
                 put("stdoutBytes", record.stdoutBytes)
                 put("stderrBytes", record.stderrBytes)

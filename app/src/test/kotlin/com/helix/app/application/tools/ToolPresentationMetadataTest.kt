@@ -1,8 +1,13 @@
 package com.helix.app.application.tools
 
-import com.helix.app.application.tools.ToolPresentationMetadata
+import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.ModelToolSchema
 import com.helix.core.model.ToolName
+import com.helix.core.model.ToolOperationClass
+import com.helix.tools.files.ReadTool
+import com.helix.tools.framework.ToolOrigin
+import com.helix.tools.framework.ToolSchemaValidation
+import com.helix.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -15,6 +20,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolPresentationMetadataTest {
+    private val command =
+        ReadTool.descriptor().copy(
+            name = ToolName("bash"),
+            executionTarget = ExecutionTargetType.LOCAL_PROOT,
+        )
+
     @Test
     fun equivalentSchemaObjectOrdersProduceIdenticalWireBytesWithoutReorderingArrays() {
         val first =
@@ -25,7 +36,7 @@ class ToolPresentationMetadataTest {
                 """"z":{"enum":["z","a"],"type":"string"}},"type":"object"}"""
 
         fun augment(raw: String) =
-            ToolPresentationMetadata.augment(ModelToolSchema(ToolName("fixture"), "Fixture", raw))
+            ToolPresentationMetadata.project(command, ModelToolSchema(command.name, "Fixture", raw))
         val canonical = augment(first)
         assertEquals(canonical.inputSchemaJson, augment(reordered).inputSchemaJson)
         val root = Json.parseToJsonElement(canonical.inputSchemaJson).jsonObject
@@ -42,85 +53,89 @@ class ToolPresentationMetadataTest {
     }
 
     @Test
-    fun augmentAddsOptionalReservedIntentWithoutChangingRequiredBusinessFields() {
-        val original =
-            ModelToolSchema(
-                ToolName("write"),
-                "Write",
-                """{"type":"object","properties":{"path":{"type":"string"}},""" +
-                    """"required":["path"],"additionalProperties":false}""",
-            )
-
-        val augmented = ToolPresentationMetadata.augment(original)
-        val root = Json.parseToJsonElement(augmented.inputSchemaJson).jsonObject
-        val properties = root.getValue("properties").jsonObject
-
-        assertTrue(ToolPresentationMetadata.RESERVED_INTENT_KEY in properties)
-        assertEquals(Json.parseToJsonElement("""["path"]"""), root["required"])
-        assertEquals(
-            false,
-            root
-                .getValue("additionalProperties")
-                .jsonPrimitive.content
-                .toBoolean(),
-        )
-    }
-
-    @Test
-    fun augmentFailsClosedWhenBusinessSchemaOccupiesReservedKey() {
-        val schemas =
-            listOf(
-                """{"type":"object","properties":{"__helix_intent":{"type":"string"}}}""",
-                """{"type":"object","properties":{},"required":["__helix_intent"]}""",
-            )
-        schemas.forEach { schemaJson ->
-            val schema = ModelToolSchema(ToolName("custom"), "Custom", schemaJson)
-            assertThrows(IllegalArgumentException::class.java) {
-                ToolPresentationMetadata.augment(schema)
-            }
-        }
-    }
-
-    @Test
-    fun bashMcpAndSkillSchemasShareOneMetadataContract() {
-        for (name in listOf("bash", "mcp_documents_search", "skill_review_run")) {
-            val schema =
-                ModelToolSchema(
-                    ToolName(name),
-                    "Representative tool",
-                    """{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}""",
-                )
-            val augmented = ToolPresentationMetadata.augment(schema)
-            assertTrue(augmented.inputSchemaJson.contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+    fun onlyBuiltInLinuxCommandsOfferOptionalDescriptionAndKeepUnknownKeysForValidation() {
+        for (name in listOf("bash", "code_linux_job_start")) {
+            val descriptor = command.copy(name = ToolName(name))
+            val projected = ToolModelSchemaProjection.project(descriptor)
+            assertEquals(name, projected.name.value)
+            val root = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
+            assertEquals(descriptor.inputSchema["required"], root["required"])
+            assertTrue("description" in root.getValue("properties").jsonObject)
             val extracted =
                 ToolPresentationMetadata.extract(
-                    """{"query":"needle","__helix_intent":"Inspect representative tool"}""",
+                    descriptor,
+                    """{"path":"README.md","description":"Check file","unknown":1}""",
                 )
-            assertEquals(
-                "needle",
-                Json
-                    .parseToJsonElement(extracted.businessArgumentsJson)
-                    .jsonObject
-                    .getValue("query")
-                    .jsonPrimitive
-                    .content,
-            )
-            assertEquals("Inspect representative tool", extracted.presentation.modelIntent)
+            assertEquals("Check file", extracted.presentation.modelIntent)
+            val business = Json.parseToJsonElement(extracted.businessArgumentsJson).jsonObject
+            assertEquals(setOf("path", "unknown"), business.keys)
+            assertTrue(ToolSchemaValidator.validate(descriptor.inputSchema, business) is ToolSchemaValidation.Invalid)
         }
+    }
+
+    @Test
+    fun pluginCannotClaimTheBuiltInBashName() {
+        assertThrows(IllegalArgumentException::class.java) {
+            command.copy(origin = ToolOrigin.PluginOrigin("fixture", "1", "runtime"))
+        }
+    }
+
+    @Test
+    fun declaredBusinessFieldsAndIneligibleDescriptorsAreNotPresentation() {
+        val schema =
+            Json
+                .parseToJsonElement(
+                    """{"type":"object","properties":{"description":{"type":"integer"},""" +
+                        """"__helix_intent":{"type":"string"}},"required":["description"]}""",
+                ).jsonObject
+        val remote =
+            command.copy(
+                name = ToolName("mcp_fixture_exec"),
+                inputSchema = schema,
+                operationClass = ToolOperationClass.NETWORK,
+                origin = ToolOrigin.McpOrigin("fixture", "1", "a".repeat(64)),
+            )
+        val raw = """{"description":7,"__helix_intent":"business"}"""
+        for (descriptor in listOf(
+            command.copy(inputSchema = schema),
+            remote,
+            command.copy(
+                name = ToolName("fixture_command"),
+                origin = ToolOrigin.PluginOrigin("fixture", "1", "runtime"),
+            ),
+            command.copy(name = ToolName("skills_run")),
+            command.copy(executionTarget = ExecutionTargetType.LOCAL_ANDROID),
+            ReadTool.descriptor(),
+        )) {
+            val projected =
+                Json
+                    .parseToJsonElement(
+                        ToolModelSchemaProjection.project(descriptor).inputSchemaJson,
+                    ).jsonObject
+            assertEquals(
+                descriptor.inputSchema.getValue("properties").jsonObject["description"],
+                projected.getValue("properties").jsonObject["description"],
+            )
+            val extracted = ToolPresentationMetadata.extract(descriptor, raw)
+            assertNull(extracted.presentation.modelIntent)
+            assertEquals(raw, extracted.businessArgumentsJson)
+        }
+        assertEquals(raw, ToolPresentationMetadata.extract(null, raw).businessArgumentsJson)
     }
 
     @Test
     fun extractStripsPresentationBeforeBusinessValidationAndPreservesValidIntent() {
         val extracted =
             ToolPresentationMetadata.extract(
-                """{"path":"README.md","__helix_intent":"检查项目说明"}""",
+                command,
+                """{"path":"README.md","description":"检查项目说明"}""",
             )
 
         val business = Json.parseToJsonElement(extracted.businessArgumentsJson).jsonObject
         assertEquals(setOf("path"), business.keys)
         assertEquals("README.md", business.getValue("path").jsonPrimitive.content)
         assertEquals("检查项目说明", extracted.presentation.modelIntent)
-        assertFalse(extracted.businessArgumentsJson.contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+        assertFalse(extracted.businessArgumentsJson.contains("description"))
     }
 
     @Test
@@ -141,10 +156,10 @@ class ToolPresentationMetadataTest {
             )
         candidates.forEach { candidate ->
             val raw =
-                """{"path":"README.md","__helix_intent":""" +
+                """{"path":"README.md","description":""" +
                     JsonPrimitive(candidate).toString() +
                     "}"
-            val extracted = ToolPresentationMetadata.extract(raw)
+            val extracted = ToolPresentationMetadata.extract(command, raw)
             assertNull(extracted.presentation.modelIntent)
             assertEquals(
                 "README.md",
@@ -161,7 +176,7 @@ class ToolPresentationMetadataTest {
     @Test
     fun malformedBusinessJsonStaysMalformedAndDoesNotInventPresentation() {
         val raw = """{"path":"""
-        val extracted = ToolPresentationMetadata.extract(raw)
+        val extracted = ToolPresentationMetadata.extract(command, raw)
         assertEquals(raw, extracted.businessArgumentsJson)
         assertNull(extracted.presentation.modelIntent)
     }
@@ -172,12 +187,13 @@ class ToolPresentationMetadataTest {
         candidates.forEach { candidate ->
             val extracted =
                 ToolPresentationMetadata.extract(
-                    """{"path":"README.md","__helix_intent":$candidate}""",
+                    command,
+                    """{"path":"README.md","description":$candidate}""",
                 )
             assertNull(extracted.presentation.modelIntent)
             assertEquals("""{"path":"README.md"}""", extracted.businessArgumentsJson)
         }
-        val missing = ToolPresentationMetadata.extract("""{"path":"README.md"}""")
+        val missing = ToolPresentationMetadata.extract(command, """{"path":"README.md"}""")
         assertNull(missing.presentation.modelIntent)
         assertEquals("""{"path":"README.md"}""", missing.businessArgumentsJson)
     }

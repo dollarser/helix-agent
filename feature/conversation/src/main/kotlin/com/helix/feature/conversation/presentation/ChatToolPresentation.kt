@@ -48,7 +48,7 @@ class ChatToolPresentation(
             }
 
             is ToolDisplayEvent.CallFinished -> {
-                nativeCards.finishCall(fact.callId)
+                nativeCards.finishCall(fact.turnId, fact.callId)
                 changed()
             }
 
@@ -105,8 +105,8 @@ class ChatToolPresentation(
         nativeCards.register(fact.call.turnId, fact.callId, card)
         changed()
         if (screen.value.openSessionId != fact.call.sessionId) return
-        if (timeline.hasCall(fact.callId)) {
-            timeline.attachCardToRow(fact.callId, card)
+        if (timeline.hasCall(fact.call.turnId, fact.callId)) {
+            timeline.attachCardToRow(fact.call.turnId, fact.callId, card)
         } else {
             timeline.publishToolRow(
                 fact.call.sessionId,
@@ -139,7 +139,7 @@ class ChatToolPresentation(
         }
         when (fact.state) {
             ToolCallState.COMPLETED -> {
-                timeline.setCardStateForCall(fact.callId, ApprovalCardState.SUCCEEDED, null)
+                timeline.setCardStateForCall(fact.call.turnId, fact.callId, ApprovalCardState.SUCCEEDED, null)
                 row(
                     fact.call,
                     str(ConversationR.string.tool_state_completed),
@@ -152,12 +152,19 @@ class ChatToolPresentation(
 
             ToolCallState.DENIED -> {
                 val detail = str(requireNotNull(fact.denialLabel))
-                timeline.setCardStateForCall(fact.callId, ApprovalCardState.FAILED, detail, keepDenied = true)
+                timeline.setCardStateForCall(
+                    fact.call.turnId,
+                    fact.callId,
+                    ApprovalCardState.FAILED,
+                    detail,
+                    keepDenied = true,
+                )
                 row(fact.call, detail, detail, fact.durationMs, typedState = fact.state)
             }
 
             ToolCallState.CANCELLED -> {
                 timeline.setCardStateForCall(
+                    fact.call.turnId,
                     fact.callId,
                     ApprovalCardState.FAILED,
                     str(ConversationR.string.turn_stopped),
@@ -174,7 +181,7 @@ class ChatToolPresentation(
             ToolCallState.FAILED, ToolCallState.NEEDS_REVIEW -> {
                 val review = fact.state == ToolCallState.NEEDS_REVIEW
                 val detail = str(requireNotNull(fact.failureLabel))
-                timeline.setCardStateForCall(fact.callId, ApprovalCardState.FAILED, detail)
+                timeline.setCardStateForCall(fact.call.turnId, fact.callId, ApprovalCardState.FAILED, detail)
                 row(
                     fact.call,
                     str(if (review) requireNotNull(fact.reviewLabel) else ConversationR.string.tool_state_failed),
@@ -211,7 +218,7 @@ class ChatToolPresentation(
             duration,
             modelIntent = call.modelIntent,
             state = typedState,
-            position = if (position) positionForCall(call.sessionId, call.callId) else null,
+            position = if (position) positionForCall(call.turnId, call.callId) else null,
         )
     }
 

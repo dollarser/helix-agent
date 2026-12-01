@@ -20,7 +20,8 @@ internal object DevicePageTool {
         mapOf(
             "home" to "sessions",
             "settings" to "settings",
-            "permissions" to "settings/permissions",
+            "permissions" to com.helix.app.ui.SETTINGS_PERMISSIONS_ROUTE,
+            "systemPermissions" to com.helix.app.ui.SETTINGS_SYSTEM_PERMISSIONS_ROUTE,
             "session" to "conversation/settings",
             "account" to "settings",
             "models" to "models",
@@ -33,6 +34,7 @@ internal object DevicePageTool {
     data class Request(
         val id: String,
         val route: String,
+        val providerSetup: com.helix.app.provider.ProviderSetup? = null,
     )
 
     val pending = MutableStateFlow<Request?>(null)
@@ -43,6 +45,7 @@ internal object DevicePageTool {
             name = ToolName(NAME),
             description =
                 "Request navigation to a Helix native page: home, settings, permissions, session, " +
+                    "systemPermissions (Android grants, including accessibility and Shizuku where available), " +
                     "account, models, memoryLibrary, " +
                     "reminders, tasks or plugins. navigation-requested means queued for the visible app, not proof " +
                     "of rendering. account opens the account section in Settings. " +
@@ -59,6 +62,7 @@ internal object DevicePageTool {
                     "home",
                     "settings",
                     "permissions",
+                    "systemPermissions",
                     "session",
                     "account",
                     "models",

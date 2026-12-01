@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="session_fork_title">%1$s · 分支</string>
-    <string name="session_fork_failed">无法从此处建立完整分支。请选择更早的完整消息；原会话已保留。</string>
+    <string name="session_fork_incomplete">无法从此处建立完整分支。请选择更早的完整消息；原会话已保留。</string>
+    <string name="session_fork_failed">分支创建失败。可从这条消息重试。</string>
     <string name="chat_attachment_button">附件</string>
     <string name="chat_blocked_cannot_read_file">无法读取文件信息，请重新选择文件</string>
     <string name="chat_blocked_egress_target_changed">出网目标已变化，请重新发送</string>

@@ -1,7 +1,6 @@
 package com.helix.app.provider
 
 import java.io.IOException
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -60,7 +59,7 @@ internal class LoopbackModelServer(
         java.util.concurrent.atomic
             .AtomicReference<String?>(null)
     val holdChatStreams = AtomicBoolean(false)
-    val failNextSummary = AtomicBoolean(false)
+    val failNextChatRequest = AtomicBoolean(false)
     val heldStreams = AtomicInteger(0)
     val heldStreamDisconnected = AtomicBoolean(false)
     private val thread: Thread =
@@ -113,40 +112,15 @@ internal class LoopbackModelServer(
     }
 
     private fun handle(socket: Socket) {
-        val input = socket.getInputStream()
+        val (path, body) = readLoopbackRequest(socket.getInputStream())
         val output = socket.getOutputStream()
-        val head = readUntilHead(input)
-        val lines = head.split("\r\n")
-        val path =
-            lines
-                .firstOrNull()
-                .orEmpty()
-                .split(" ")
-                .getOrNull(1)
-                .orEmpty()
-        var contentLength = 0
-        for (line in lines.drop(1)) {
-            if (line.lowercase().startsWith("content-length:")) {
-                contentLength = line.substringAfter(":").trim().toInt()
-            }
-        }
-        val body =
-            if (contentLength > 0) {
-                ByteArray(contentLength).also { readFully(input, it) }
-            } else {
-                ByteArray(0)
-            }
-        if (path == "/v1/chat/completions") lastChatRequest.set(String(body, StandardCharsets.UTF_8))
-        val summaryFailure =
-            path == "/v1/chat/completions" &&
-                String(body, StandardCharsets.UTF_8).contains("compact continuity notes") &&
-                failNextSummary.compareAndSet(true, false)
-        if (summaryFailure) {
+        if (path == "/v1/chat/completions") lastChatRequest.set(body)
+        if (path == "/v1/chat/completions" && failNextChatRequest.compareAndSet(true, false)) {
             writeJson(output, 503, "{\"error\":\"temporary fixture failure\"}")
         } else if (holdChatStreams.get() && path == "/v1/chat/completions") {
             holdChatStream(socket)
         } else {
-            respond(output, path, String(body, StandardCharsets.UTF_8))
+            respond(output, path, body)
         }
     }
 
@@ -277,93 +251,8 @@ internal class LoopbackModelServer(
     private fun anthropicStream(requestBody: String): String =
         if (requestBody.contains("\"tools\"")) ANTHROPIC_TOOL_STREAM else ANTHROPIC_TEXT_STREAM
 
-    private fun writeJson(
-        output: OutputStream,
-        status: Int,
-        body: String,
-    ) {
-        writeResponse(output, status, "application/json", body)
-    }
-
-    private fun writeSse(
-        output: OutputStream,
-        stream: String,
-    ) {
-        writeResponse(output, 200, "text/event-stream", stream)
-    }
-
-    private fun writeResponse(
-        output: OutputStream,
-        status: Int,
-        contentType: String,
-        body: String,
-    ) {
-        val bytes = body.toByteArray(StandardCharsets.UTF_8)
-        output.write(
-            (
-                "HTTP/1.1 $status ${reason(status)}\r\n" +
-                    "Server: helix-fixture\r\n" +
-                    "Content-Type: $contentType\r\n" +
-                    "Content-Length: ${bytes.size}\r\n" +
-                    "Connection: close\r\n" +
-                    "\r\n"
-            ).toByteArray(StandardCharsets.UTF_8),
-        )
-        output.write(bytes)
-        output.flush()
-    }
-
-    /** Reads the request head up to and including the CRLFCRLF separator (requests are small). */
-    private fun readUntilHead(input: InputStream): String {
-        val sb = StringBuilder()
-        val tail = ArrayList<Byte>(HEAD_END.size)
-        var done = false
-        while (!done) {
-            val b = input.read()
-            if (b < 0) {
-                done = true // EOF before the separator: return what we have
-            } else {
-                sb.append(b.toChar())
-                tail.add(b.toByte())
-                while (tail.size > HEAD_END.size) {
-                    tail.removeAt(0)
-                }
-                done = tailMatchesHeadEnd(tail)
-            }
-        }
-        return sb.toString()
-    }
-
-    /** True when [tail] holds the exact CRLFCRLF head terminator. */
-    private fun tailMatchesHeadEnd(tail: List<Byte>): Boolean =
-        tail.size == HEAD_END.size && tail.indices.all { i -> tail[i] == HEAD_END[i] }
-
-    private fun readFully(
-        input: InputStream,
-        buf: ByteArray,
-    ) {
-        var offset = 0
-        while (offset < buf.size) {
-            val read = input.read(buf, offset, buf.size - offset)
-            if (read < 0) break
-            offset += read
-        }
-    }
-
-    private fun reason(status: Int): String =
-        when (status) {
-            200 -> "OK"
-            401 -> "Unauthorized"
-            404 -> "Not Found"
-            else -> "Status"
-        }
-
     companion object {
         const val LARGE_MODEL_COUNT = 300
-
-        /** The CRLFCRLF request-head terminator. */
-        private val HEAD_END: ByteArray =
-            "\r\n\r\n".encodeToByteArray()
 
         // --- fixture streams: the same shapes HXA-056's ScriptedSseWire replays ---
 

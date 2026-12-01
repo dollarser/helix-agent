@@ -7,6 +7,7 @@ import com.helix.core.agent.turn.TurnSteeringConfiguration
 import com.helix.core.agent.turn.TurnSteeringInput
 import com.helix.core.model.AgentMode
 import com.helix.core.model.Clock
+import com.helix.core.model.input.InputRecoveryValidation
 import com.helix.core.model.input.InputSkillActivation
 import com.helix.core.model.input.KnowledgeReference
 import com.helix.core.model.input.SessionInputDelivery
@@ -110,35 +111,79 @@ class SessionInputDeliveryCoordinator(
         parkFailure: Boolean = true,
     ): PreparedSessionInput? =
         try {
-            check(skillActivationsValid(input.key.sessionId, input.skillActivations)) { "SKILL_ACTIVATION_UNAVAILABLE" }
-            val session = requireNotNull(store.selection(input.key.sessionId))
-            val providerId = input.configuration.providerId
-            check(provider.selectable(providerId))
-            val facts = provider.snapshot(providerId, session.modelId)
-            val control = controlFor(input)
-            val selected = runtime.selectedControl(input.key.sessionId)
-            if (input.delivery == SessionInputDelivery.STEER) {
-                check(input.originalProviderSnapshot == facts) { "INPUT_CONFIGURATION_CHANGED" }
-            }
-            check(
-                session.providerId == providerId &&
-                    (session.modelId ?: provider.defaultModel(providerId)) == input.configuration.modelId &&
-                    SessionInputConfiguration.matches(
-                        input.configuration,
-                        facts,
-                        control,
-                        if (input.delivery == SessionInputDelivery.STEER) control.mode.name else selected.mode.name,
-                    ),
-            ) { "INPUT_CONFIGURATION_CHANGED" }
-            check(!input.hasImages || provider.supportsVision(providerId, session.modelId))
-            validateReferenceTools(input, control, session.modelId)
-            check(knowledgeReferencesValid(input.knowledgeReferences)) { "KNOWLEDGE_REFERENCE_CHANGED" }
-            materialize(input)
+            validate(input)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
             failed(input.key, error, parkFailure)
             null
+        }
+
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun validateRecovery(key: InputDeliveryKey): InputRecoveryValidation =
+        try {
+            val input = store.load(key)
+            if (input == null) {
+                InputRecoveryValidation.Wait("INPUT_REVISION_CHANGED")
+            } else {
+                validate(input)
+                InputRecoveryValidation.Ready
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            reportFailure(error)
+            val reason = reasonFor(error)
+            if (reason == "INPUT_ATTACHMENT_CHANGED") {
+                InputRecoveryValidation.AttachmentChanged
+            } else {
+                InputRecoveryValidation.Wait(reason)
+            }
+        }
+
+    private suspend fun validate(input: AcceptedInputSnapshot): PreparedSessionInput {
+        check(skillActivationsValid(input.key.sessionId, input.skillActivations)) { "SKILL_ACTIVATION_UNAVAILABLE" }
+        val session = requireNotNull(store.selection(input.key.sessionId))
+        val providerId = input.configuration.providerId
+        check(session.providerId == providerId && provider.selectable(providerId)) { "INPUT_CONFIGURATION_CHANGED" }
+        val facts = provider.snapshot(providerId, session.modelId)
+        val control = controlFor(input)
+        val selected = runtime.selectedControl(input.key.sessionId)
+        if (input.delivery == SessionInputDelivery.STEER) {
+            check(input.originalProviderSnapshot == facts) { "INPUT_CONFIGURATION_CHANGED" }
+        }
+        check(
+            (session.modelId ?: provider.defaultModel(providerId)) == input.configuration.modelId &&
+                SessionInputConfiguration.matches(
+                    input.configuration,
+                    facts,
+                    control,
+                    if (input.delivery == SessionInputDelivery.STEER) control.mode.name else selected.mode.name,
+                ),
+        ) { "INPUT_CONFIGURATION_CHANGED" }
+        check(
+            !input.hasImages || provider.supportsVision(providerId, session.modelId),
+        ) { "INPUT_CONFIGURATION_CHANGED" }
+        validateReferenceTools(input, control, session.modelId)
+        check(knowledgeReferencesValid(input.knowledgeReferences)) { "KNOWLEDGE_REFERENCE_CHANGED" }
+        return materialize(input)
+    }
+
+    private fun reasonFor(error: Exception): String =
+        when (val reason = error.message) {
+            "INPUT_CONFIGURATION_CHANGED", "SKILL_ACTIVATION_UNAVAILABLE", "SESSION_DELEGATION_REVOKED",
+            "REFERENCE_SOURCE_UNAVAILABLE",
+            "REFERENCE_SOURCE_CHANGED",
+            "REFERENCE_IDENTITY_CHANGED",
+            "KNOWLEDGE_REFERENCE_CHANGED",
+            "REFERENCE_TOOLS_REQUIRED",
+            "INPUT_ATTACHMENT_UNAVAILABLE",
+            "INPUT_ATTACHMENT_UNSUPPORTED",
+            "INPUT_ATTACHMENT_CHANGED",
+            "INPUT_CREDENTIAL_DETECTED",
+            -> reason
+
+            else -> "INPUT_REVALIDATION_FAILED"
         }
 
     private fun failed(
@@ -148,10 +193,7 @@ class SessionInputDeliveryCoordinator(
     ) {
         if (parkFailure) {
             synchronized(turnGate) {
-                val reason =
-                    error.message?.takeIf { it in setOf("KNOWLEDGE_REFERENCE_CHANGED", "REFERENCE_TOOLS_REQUIRED") }
-                        ?: "INPUT_REVALIDATION_FAILED"
-                store.park(key, reason, now())
+                store.park(key, reasonFor(error), now())
             }
         }
         reportFailure(error)

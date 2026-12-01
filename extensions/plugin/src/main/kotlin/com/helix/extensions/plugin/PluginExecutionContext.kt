@@ -33,6 +33,7 @@ sealed interface PluginContentContribution {
         val key: com.helix.extensions.skills.SkillKey,
         val description: String,
         val owner: NativePluginState? = null,
+        val selected: Boolean = owner != null,
     ) : PluginContentContribution
 
     /** Body and already accepted user arguments must be retained/omitted together. */
@@ -76,11 +77,7 @@ fun PluginRegistry.contentContributions(
         }
         repository.list(sessionId).filter { it.enabled && it.key in eligible }.forEach { item ->
             val document = repository.inspect(item.key)
-            if (document.catalogEntry.source == com.helix.extensions.skills.SkillSource.BUILT_IN &&
-                item.key.ownerId.isEmpty() && document.hostCatalogued
-            ) {
-                add(PluginContentContribution.SkillCatalog(item.key, item.description))
-            }
+            item.catalogContribution(document)?.let(::add)
         }
         owners.forEach { (owner, plugin) ->
             plugin.scopedSkills().filter { key(it) in eligible }.forEach { document ->
@@ -117,4 +114,34 @@ fun PluginRegistry.preferredTools(sessionId: String): Set<String> =
 fun PluginRegistry.imageScopes(sessionId: String): List<UserScope> =
     selectedRuntimes(sessionId).mapNotNull {
         it.imageScope(sessionId)
+    }
+
+/** Native contribution evaluated only at a normal final answer with its exact exposed binding. */
+interface PluginResponseReview {
+    val reviewTool: String
+
+    fun reviewInstructions(
+        sessionId: String,
+        calls: List<PluginReviewCall>,
+    ): PluginReviewOffer?
+}
+
+data class PluginReviewOffer(
+    val instructions: String,
+    val requiredArguments: kotlinx.serialization.json.JsonObject,
+)
+
+data class PluginReviewCall(
+    val name: String,
+    val succeeded: Boolean,
+    val arguments: String,
+    val result: () -> String?,
+)
+
+fun PluginRegistry.responseReviews(sessionId: String): List<Pair<String, PluginResponseReview>> =
+    selectedRuntimes(sessionId).mapNotNull { plugin ->
+        (plugin as? PluginResponseReview)?.takeIf { plugin.configurationError() == null }?.let {
+            com.helix.tools.framework
+                .bindingOwner("plugin", plugin.manifest.name) to it
+        }
     }

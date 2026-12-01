@@ -28,6 +28,8 @@ ORG_GRADLE_PROJECT_includeSpikes=true python3 scripts/with-host-slot.py -- \
 
 主机Mock、语法检查和APK编译不证明真机、模拟器或模型任务成功。注入的失败日志属于回归输入，需和实际设备失败分开报告。
 
+回环模型与 MCP 测试共用 HTTP 请求读取和响应写入；各用例仍核对实际请求、断连或业务状态。审批用例先取得持久审批 ID，只有验证界面的步骤才等待卡片可操作。Codex 的测试将 SSE 响应夹具与实际请求观察分开，Gemini CLI 的集成测试按用例隔离工作目录并支持模拟模型响应。[Codex 测试夹具](https://github.com/openai/codex/blob/main/codex-rs/core/tests/common/responses.rs) · [Gemini CLI 集成测试](https://github.com/google-gemini/gemini-cli/blob/main/docs/integration-tests.md)
+
 ## 有授权的设备测试模板
 
 设备、测试数据及服务权限统一以 [AGENTS.md 的验证与设备授权](../../AGENTS.md#verification-and-device-authorization) 为准：本地项目模拟器有长期授权，真机仍需当前任务显式授权；模拟器内测试夹具的可处置范围不扩大到真实外部账号或服务。遵守当前任务更具体的保留数据或暂停要求，不因压缩或交接重复询问已有许可。新建实例时使用自有 serial 和新输出目录，记录实际安装/清理边界，不用快照恢复冒充当前数据库。
@@ -112,7 +114,7 @@ Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞�
 
 一次性源码/文档改写器完成后，以当前源码、稳定回归和Git历史承接，不继续当迁移入口。重复launcher/解析器合并到现有稳定入口并更新调用方；只有Mock/Pure host测试进入自动发现，设备/真实服务测试不进入自动主机发现，按任务需要与上述授权范围显式执行。依赖锁、vendor输入、许可证、唯一协议或未关闭问题的诊断不能按日期删除。
 
-删除前逐路径核对实际用途、所有当前调用者及替代；tracked源码记录Git来源，未提交或本地唯一脚本先保存并校验恢复副本。本地历史脚本按日期归入 `scripts/local/debug/`，详细校验清单也保留在该忽略目录；本地历史文档放入 `docs/local/`。Git文档记录稳定来源及处置结果。原始失败日志、数据库及模型轨迹和脚本分开留存，本地tar不是长期备份。历史复现以删除清单中的Git提交和路径恢复，禁止直接在当前工作树重跑旧改写器。
+删除前逐路径核对实际用途、所有当前调用者及替代；tracked源码记录Git来源，未提交或本地唯一脚本先保存并校验恢复副本。本地历史脚本按日期归入 `scripts/local/debug/`，详细校验清单也保留在该忽略目录；本地历史文档放入 `docs/local/`。Git文档记录稳定来源及处置结果。排查期间，将原始失败日志、数据库及模型轨迹与脚本分开保存。问题修复、同场景复验并留下结论后，可按[原始输出保留边界](../evidence/README.md#本地原始输出的保留边界)删除该失败的专用附件。本地 tar 不作长期备份。需要查阅历史脚本时，可按删除清单中的 Git 提交和路径恢复，禁止直接在当前工作树重跑旧改写器。
 
 本次具体删除、迁移与验证见[HXA-267记录](../completion-records/HXA-267.md)及[清理证据](../evidence/development/test-script-maintenance-2026-10-10.md)。
 

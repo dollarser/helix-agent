@@ -303,8 +303,7 @@ private class BrowserSourceEvidence(
         val retargeting =
             setOf(
                 "browser_navigate",
-                "browser_back",
-                "browser_forward",
+                "browser_history",
                 "browser_reload",
                 "browser_click",
                 "browser_type",

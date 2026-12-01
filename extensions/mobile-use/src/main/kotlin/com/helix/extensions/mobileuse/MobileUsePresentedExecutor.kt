@@ -43,7 +43,10 @@ internal class MobileUsePresentedExecutor(
                             call.cancel.isCancelled() || !reference.accepting || !presentation.executionAllowed()
                     },
             )
-        if (retainOverlay || backgroundDisplay()) return executeBound(guarded, reference)
+        if (backgroundDisplay()) return executeBound(guarded, reference)
+        if (retainOverlay) {
+            presentation.retainCompactForObservation()?.use { return executeBound(guarded, reference) }
+        }
         val hidden =
             presentation.hideForOperation(guarded)
                 ?: return preExecutionOutcome(guarded) ?: refused(

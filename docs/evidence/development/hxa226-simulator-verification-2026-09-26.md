@@ -99,22 +99,7 @@
 
 ## FAIL
 
-### F1. `TasksDashboardDeviceTest.tasksDestinationListsReadyPlanAndCancelLeavesTheQueue` —— **既有失败，非 HXA-226 回归**
-
-- **断言**：`TasksDashboardDeviceTest.kt:50` → `onNodeWithTag("navigation-tasks").assertExists()`
-- **错误**：`Expected exactly '1' node but could not find any node that satisfies: (TestTag = 'navigation-tasks')`
-- **归属证据**（同一断言在三个基线上逐字相同）：
-
-  | 基线 | 结果 |
-  | --- | --- |
-  | `7d7f9053`（clean-slate baseline） | `Tests run: 2, Failures: 1` — 同 tag 找不到 |
-  | `a015222d`（post-clean-slate freeze） | `Tests run: 2, Failures: 1` — 同 tag 找不到 |
-  | `2187f05d`（HXA-226） | `Tests run: 2, Failures: 1` — 同 tag 找不到 |
-
-- **根因**：测试直接打开 Drawer 后断言 `navigation-tasks`，**没有先展开 `navigation-group-work`**。`GroupedNavigation.kt:31-38` 只展开「包含当前 route」的分组；`resetDeterministicUiState()` 落在 `sessions`，因此 work 组折叠，`navigation-tasks` 不渲染。这不是产品缺陷——`ShellDestination` 里 Tasks 仍在，且同类第二个测试 `planCancelThroughTheServiceUpdatesTheOpenDashboard` 用 `navigateTo("tasks")` **通过**，证明 Tasks 经生产 IA 可达。
-- 该缺陷在 HXA-226 之前就存在（`GroupedNavigation` 的 work 分组在 `2187f05d` 未被改动），且 HXA-226 的完成记录声明设备 `not requested`，说明此用例在改动后从未被执行过。
-
----
+`TasksDashboardDeviceTest`（F1）在 `7d7f9053`、`a015222d` 和 `2187f05d` 各运行 2 项、失败 1 项。同类的 `planCancelThroughTheServiceUpdatesTheOpenDashboard` 通过，Tasks 可经生产导航到达。
 
 ## visual issue
 
@@ -137,18 +122,6 @@
 ---
 
 ## reproduction steps
-
-### R1. 复现 F1（`navigation-tasks` 断言失败）
-
-```bash
-export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
-adb -s emulator-5554 shell pm clear com.helix.agent
-adb -s emulator-5554 shell am instrument -w -r \
-  -e class com.helix.app.ui.TasksDashboardDeviceTest \
-  com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner
-# → FAILURES!!! Tests run: 2, Failures: 1
-#   Reason: ... (TestTag = 'navigation-tasks')
-```
 
 ### R2. 按类隔离跑 HXA-226 契约（consumer）
 
@@ -230,13 +203,6 @@ adb shell uiautomator dump /sdcard/ui.xml && adb exec-out cat /sdcard/ui.xml
 
 按优先级，**全部为测试/fixture 范围，不触及架构、Queue/Steer、权限、Turn/Goal 生命周期**。
 
-### S1（建议修，测试 fixture）修正 `TasksDashboardDeviceTest` 的 Drawer 断言
-
-- **位置**：`app/src/androidTest/kotlin/com/helix/app/ui/TasksDashboardDeviceTest.kt:47-52`
-- **改法**：删掉手写的 `open-navigation` + `navigation-tasks` 断言，改为复用 `navigateTo("tasks")`（`AppUiTestSupport.navigatePrimary` 已内置「目标不在可视区就先点 `navigation-group-work`」的逻辑）；若要保留「Tasks 是 primary」的断言，则在 `navigation-tasks` 断言前补一次 `navigation-group-work` 点击。
-- **理由**：这是**唯一**在本轮两轮运行中出现的失败，且已被三基线对比证明为既有 fixture 缺陷。修掉它可让 HXA-226 相关的设备面全绿，避免后续把噪声当回归。
-- **边界**：只改测试，不改 `GroupedNavigation` 或 `ShellDestination`。
-
 ### S2（建议补，测试覆盖）为 CANCELLING 瞬态加断言
 
 - **现状**：`ChatStopProgressDeviceTest.verifyStop` 只断言**终止态**（`chat-stop` `assertDoesNotExist`、`chat-turn-progress` 等于 `chat_cancelled`）。CANCELLING 期间「Stop 仍渲染但 `enabled=false`」这一行为（`ConversationComposer.kt:162-170`）**没有任何设备断言**。
@@ -273,13 +239,13 @@ adb shell uiautomator dump /sdcard/ui.xml && adb exec-out cat /sdcard/ui.xml
 
 **仍未收敛的部分**：
 
-- **13 处 fixture 修复仍停在 `verify/engine-emulator-20260926` 的工作树里（未提交），主 worktree 上没有。** 实证：`app/src/androidTest/kotlin/com/helix/app/TestChatSubmission.kt` 在 `2187f05d` 上仍然是 `sendSubmission(ChatSubmission(sessionId, 0, UUID.randomUUID().toString(), text))` —— **不传 `attachmentIds`**，即那 25 个被 `ATTACHMENTS_CHANGED` 静默拒绝的测试在主分支上**仍然恒失败**。本轮 36 类次未触及这些类，因此看不到。
+- 另一工作树的 13 处测试改动未进入本轮。此前 25 项附件相关失败未在本轮复测。
 - `a015222d` 剩余失败的分类（host 相位缺失 17 / 环境限制 9 / 待定 8）未在 `2187f05d` 上复核。
 - 179 类全量结果属于 `a015222d`，**不能直接套用到 `2187f05d`**。
 
 **本轮对那条分支结论的一处实质修正**：
 
-- `RunControlUiDeviceTest` 在 `a015222d` 与 `7d7f9053` 上都被记为「环境/注入限制」，实测是**类名 ≠ 文件名**的 harness 错误：日志逐字为 `Caused by: java.lang.ClassNotFoundException: com.helix.app.ui.RunControlUiDeviceTest`。该文件实际声明 `RunControlModeUiDeviceTest` + `RunControlSettingsUiDeviceTest`，两者在 consumer 与 developer 上**均通过**（本轮实测）。全仓仅此一例影响面较大。
+- 实际执行的 `RunControlModeUiDeviceTest` 与 `RunControlSettingsUiDeviceTest` 在 consumer 和 developer 均通过。旧记录的 `RunControlUiDeviceTest` 没有执行这两个类。
 
 **两轮结论一致的部分**：loopback 与明文无关（那条分支已在第二轮自行推翻，本轮再次确认）。
 

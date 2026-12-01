@@ -1,11 +1,13 @@
 package com.helix.app.plugin
 
 import android.content.Context
-import com.helix.app.R
-import com.helix.app.approval.ApprovalUiMapper
 import com.helix.extensions.plugin.PluginTaskApproval
 import com.helix.feature.conversation.presentation.ApprovalCardUi
+import com.helix.feature.conversation.presentation.ToolPurpose
 import com.helix.feature.conversation.presentation.approvalProfileLabel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.helix.feature.conversation.R as ConversationR
 
 /** The same immutable request-time card facts as chat, localized for trusted native surfaces. */
@@ -20,24 +22,64 @@ internal object NativeApprovalDisplay {
             args: List<String> = emptyList(),
         ) = context.getString(res, *args.toTypedArray())
 
-        val details = details(context, card)
+        val target = concreteTarget(card)
+        val details = details(context, card, target)
         return PluginTaskApproval(
             card.approvalId,
-            label(
-                com.helix.feature.conversation.presentation.ToolPurpose
-                    .actionRes(card.toolName),
-            ),
-            com.helix.feature.conversation.presentation.ApprovalArgumentPreview
-                .text(card.arguments) +
-                card.networkOrigin?.let { "\n$it" }.orEmpty(),
+            label(ToolPurpose.actionRes(card.toolName, card.arguments)),
+            listOfNotNull(
+                label(card.operationRes, card.operationArgs.map { label(it) }),
+                card.expectedImpact.takeIf { it.isNotBlank() }?.let {
+                    context.getString(
+                        ConversationR.string.approval_field_line,
+                        label(ConversationR.string.approval_expected_impact),
+                        it,
+                    )
+                },
+            ).joinToString("\n"),
             details,
+            card.networkOrigin ?: target ?: label(card.targetRes),
         )
     }
+
+    /** Only known identity fields, never commands, entered text, URL queries or a generic JSON fallback. */
+    internal fun concreteTarget(card: ApprovalCardUi): String? {
+        val args = Json.parseToJsonElement(card.arguments) as? JsonObject
+        val field =
+            when (card.toolName) {
+                "ui_launch", "ui_apps" -> "packageName"
+                "read", "write", "edit" -> "path"
+                "documents_edit" -> ToolPurpose.officeEditTargetField(args)
+                "documents_html_to_pdf" -> "filename"
+                else -> null
+            } ?: return null
+        val target = (args?.get(field) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return target?.takeIf { safeTarget(it, field) }?.let {
+            if (card.toolName == "documents_edit" && field == "filename") "scope:app:output/$it" else it
+        }
+    }
+
+    private fun safeTarget(
+        target: String,
+        field: String,
+    ): Boolean =
+        target.isNotBlank() &&
+            target.none { ch -> Character.isISOControl(ch) || Character.getType(ch) == Character.FORMAT.toInt() } &&
+            if (field ==
+                "packageName"
+            ) {
+                PACKAGE_NAME.matches(target)
+            } else {
+                "://" !in target && '?' !in target && '#' !in target
+            }
+
+    private val PACKAGE_NAME = Regex("[a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z][a-zA-Z0-9_]*)+")
 
     @Suppress("SpreadOperator")
     private fun details(
         context: Context,
         card: ApprovalCardUi,
+        target: String?,
     ): String {
         fun label(
             res: Int,
@@ -50,7 +92,7 @@ internal object NativeApprovalDisplay {
         ) = context.getString(ConversationR.string.approval_field_line, label(res), value)
         return listOfNotNull(
             line(ConversationR.string.approval_source, label(card.sourceRes, card.sourceArgs)),
-            line(ConversationR.string.approval_target, label(card.targetRes)),
+            line(ConversationR.string.approval_target, listOfNotNull(label(card.targetRes), target).joinToString("\n")),
             line(
                 ConversationR.string.approval_scope,
                 if (card.scope ==
@@ -70,8 +112,8 @@ internal object NativeApprovalDisplay {
                 ConversationR.string.approval_provider_label,
                 card.providerMcpId ?: label(ConversationR.string.approval_builtin_no_provider_mcp),
             ),
-            line(ConversationR.string.approval_network_origin, card.networkOrigin ?: label(ApprovalCardUi.NO_EGRESS)),
-            line(ConversationR.string.approval_data_residence, card.residence ?: label(ApprovalCardUi.NO_EGRESS)),
+            line(ConversationR.string.approval_network_origin, card.networkOrigin ?: label(card.absentEgressRes)),
+            line(ConversationR.string.approval_data_residence, card.residence ?: label(card.absentEgressRes)),
             line(ConversationR.string.approval_data_category, label(card.dataCategoryRes)),
             card.boundedRule?.let {
                 label(
@@ -80,7 +122,6 @@ internal object NativeApprovalDisplay {
                 )
             },
             line(ConversationR.string.approval_arguments, card.arguments),
-            card.codeOrCommand?.let { line(ConversationR.string.approval_code_command, it) },
             card.codeExecution?.let {
                 listOf(
                     line(ConversationR.string.approval_code_sha256, it.codeSha256Short),
@@ -88,9 +129,9 @@ internal object NativeApprovalDisplay {
                     line(ConversationR.string.approval_execution_limits, label(it.limitsRes, it.limitsArgs)),
                     line(
                         ConversationR.string.approval_online,
-                        label(if (it.online) ConversationR.string.approval_yes else ConversationR.string.approval_no),
+                        label(it.networkRes),
                     ),
-                    it.code,
+                    line(ConversationR.string.approval_code_command, it.code),
                 ).joinToString("\n")
             },
             line(ConversationR.string.approval_verifier, label(card.verifierRes)),

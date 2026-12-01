@@ -46,7 +46,10 @@ internal class MobileUseOverlayState(
             (restoreAt?.let { now() >= it } != false || snapshot.awaitingApproval)
 
     @Synchronized
-    fun canNavigate(expected: PluginTaskIdentity): Boolean = !closed && owner == expected
+    fun canResume(): Boolean = !closed && hidden.isEmpty() && restoreAt?.let { now() < it } != true
+
+    @Synchronized
+    fun canNavigate(expected: PluginTaskIdentity): Boolean = !closed && hidden.isEmpty() && owner == expected
 
     @Synchronized
     fun canReview(
@@ -56,6 +59,9 @@ internal class MobileUseOverlayState(
     ): Boolean =
         visible(task, snapshot) && task !in stopped && snapshot?.state != com.helix.core.model.TurnState.CANCELLING &&
             snapshot?.approvals?.any { it.id == approvalId } == true
+
+    @Synchronized
+    fun suppressing(): Boolean = hidden.isNotEmpty()
 
     @Synchronized
     fun suppress(): Any = Any().also { hidden.add(it) }

@@ -23,9 +23,10 @@ internal class SubscriptionJobBindingStore(
         platform: CliModelProvider,
         images: List<com.helix.runtime.cli.client.CliImageSnapshot> = emptyList(),
         replayOwner: String? = null,
+        accountRevision: String? = null,
     ) {
         val turn = storage.turns.resolve(ownership.turnId)
-        val payload = CliModelRequestCodec.encode(request, platform, images, replayOwner)
+        val payload = CliModelRequestCodec.encode(request, platform, images, replayOwner, accountRevision)
         val hash = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
         storage.auditEvents.append(
             id = eventId(ownership.modelCallId),

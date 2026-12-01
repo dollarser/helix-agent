@@ -36,6 +36,29 @@ import java.util.UUID
 /** Real Room transactions cover the final-answer/input and complete-tool-batch boundaries. */
 @RunWith(AndroidJUnit4::class)
 class TurnSteeringBoundaryDeviceTest {
+    @Test fun pendingSteerWinsButNeedsAttentionIsRetainedAcrossReviewOpening() =
+        fixture { storage, coordinator ->
+            kotlinx.coroutines.runBlocking {
+                coordinator.beginModelStream().apply(
+                    com.helix.core.model.ModelEvent
+                        .TextDelta("original"),
+                )
+                val record = (storage.sessionInputs.accept(spec()) as SessionInputAcceptResult.Accepted).record
+                val notice =
+                    com.helix.core.agent.TurnMessageDraft(
+                        com.helix.core.model.ModelRole.SYSTEM,
+                        com.helix.app.agent.ChatHistoryBuilder.REVIEW_PREFIX + "fixture|{}",
+                        "review",
+                    )
+                assertFalse(coordinator.openResponseReview(notice, "review"))
+                assertTrue(storage.sessionInputs.markNeedsAttention(record.inputId, record.revision, "NOT_READY", 2000))
+                assertTrue(coordinator.openResponseReview(notice, "review"))
+                val pending = storage.sessionInputs.headSteer("session", "turn")
+                assertEquals("NEEDS_ATTENTION", pending?.state?.name)
+                assertEquals(record.inputId, pending?.inputId)
+            }
+        }
+
     @Test
     fun acceptedAfterFinalSnapshotRequiresRecheckAndContinuesTheSameTurn() =
         fixture { storage, coordinator ->

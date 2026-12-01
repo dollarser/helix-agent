@@ -4,6 +4,7 @@ import com.helix.core.model.ArtifactRef
 import com.helix.core.model.ToolCallId
 import com.helix.core.storage.internal.Value
 import com.helix.core.storage.internal.asString
+import com.helix.core.storage.internal.escapeJsonString
 import com.helix.core.storage.internal.parseStrictArray
 
 /**
@@ -75,12 +76,12 @@ object CriteriaCodec {
                         "\"evidence\":null"
                     } else {
                         "\"evidence\":{" +
-                            "\"verifier\":\"${escape(evidence.verifier)}\"," +
+                            "\"verifier\":\"${escapeJsonString(evidence.verifier)}\"," +
                             "\"artifactRef\":${encodeRef(evidence.artifactRef?.value)}," +
                             "\"toolCallId\":${encodeRef(evidence.toolCallId?.value)}}"
                     }
-                "{\"id\":\"${escape(c.id)}\"," +
-                    "\"description\":\"${escape(c.description)}\"," +
+                "{\"id\":\"${escapeJsonString(c.id)}\"," +
+                    "\"description\":\"${escapeJsonString(c.description)}\"," +
                     evidencePart +
                     "}"
             }
@@ -155,47 +156,5 @@ object CriteriaCodec {
             }
         }
 
-    private fun encodeRef(value: String?): String = if (value == null) "null" else "\"${escape(value)}\""
-
-    internal fun escape(value: String): String =
-        value
-            .map { char ->
-                when (char) {
-                    '"' -> {
-                        "\\\""
-                    }
-
-                    '\\' -> {
-                        "\\\\"
-                    }
-
-                    '\n' -> {
-                        "\\n"
-                    }
-
-                    '\r' -> {
-                        "\\r"
-                    }
-
-                    '\t' -> {
-                        "\\t"
-                    }
-
-                    '\b' -> {
-                        "\\b"
-                    }
-
-                    '\u000C' -> {
-                        "\\f"
-                    }
-
-                    else -> {
-                        if (char < ' ') {
-                            "\\u${char.code.toString(16).padStart(4, '0')}"
-                        } else {
-                            char.toString()
-                        }
-                    }
-                }
-            }.joinToString("")
+    private fun encodeRef(value: String?): String = if (value == null) "null" else "\"${escapeJsonString(value)}\""
 }

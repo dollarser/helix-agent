@@ -112,7 +112,7 @@ private const val WAIT_DESCRIPTION =
         "absent with the dismissed target. Use a selector for stable on dynamic pages; " +
         "changed compares against this wait call's first read, not the pre-action screen. " +
         "Set timeoutMillis (maximum 60000); normally omit " +
-        "pollMillis (default 100, range 50..1000). Inspect waitStatus. " +
+        "pollMillis (default 100, range 50..1000). Inspect waitStatus. Stability does not prove success. " +
         "Nodes default to maxResults=20 (maximum 50); conditions use all matching captured nodes. " +
         "matchCount counts captured matches; captureTruncated and queryTruncated distinguish incomplete " +
         "capture from limited returned nodes, and truncated covers either. Narrow with ui_find or inspect " +
@@ -123,7 +123,8 @@ private const val WAIT_DESCRIPTION =
 private const val CLICK_MATCH_DESCRIPTION =
     "Prefer this tool for finding and clicking a known label or viewId in one call; " +
         "no intermediate token is needed. " +
-        "Use observed selectors, preferably packageName and a unique viewId or exact text. " +
+        "Scope to the observed packageName; use viewId for a resource ID, text for visible text, " +
+        "or contentDescription for an icon label. Do not put a description in text. " +
         "If the latest observation already has suggestedClickToken, ui_click avoids another read. " +
         "Optional timeoutMillis waits up to 60000; normally omit pollMillis (default " +
         "100, range 50..1000). " +

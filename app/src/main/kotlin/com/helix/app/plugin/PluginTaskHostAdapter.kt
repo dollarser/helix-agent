@@ -1,10 +1,8 @@
 package com.helix.app.plugin
 
 import android.content.Context
-import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import com.helix.app.MainActivity
+import com.helix.app.FloatingChatActivity
+import com.helix.extensions.plugin.PluginConversationLaunchResult
 import com.helix.extensions.plugin.PluginTaskHost
 import com.helix.extensions.plugin.PluginTaskIdentity
 import com.helix.extensions.plugin.PluginTaskSnapshot
@@ -64,20 +62,24 @@ internal class PluginTaskHostAdapter(
         access.requestStop(task)
     }
 
-    override fun openConversation(task: PluginTaskIdentity) {
-        Handler(Looper.getMainLooper()).post {
-            if (task(task) != null && access.openConversation(task)) {
-                PluginTaskNavigation.request(task)
-                context.startActivity(
-                    Intent(context, MainActivity::class.java)
-                        .addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP,
-                        ),
-                )
-            }
+    override fun openConversation(
+        task: PluginTaskIdentity,
+        onResult: (PluginConversationLaunchResult) -> Unit,
+    ) {
+        if (task(task) !=
+            null
+        ) {
+            FloatingChatActivity.open(context, task, onResult)
+        } else {
+            onResult(PluginConversationLaunchResult.WITHDRAWN)
         }
     }
+
+    override val floatingConversationOpen: Boolean get() = FloatingChatActivity.expanded.value
+
+    override fun yieldFloatingConversation() = FloatingChatActivity.yieldToDevice(context)
+
+    override fun dismissFloatingConversation() = FloatingChatActivity.collapse()
 }
 
 /** Only the task projection and exact-identity actions needed by a native extension surface. */
@@ -86,7 +88,6 @@ internal class PluginTaskAccess(
     val conversationVisible: () -> Boolean,
     val reviewApproval: (PluginTaskIdentity, String, Boolean) -> Unit,
     val requestStop: (PluginTaskIdentity) -> Unit,
-    val openConversation: (PluginTaskIdentity) -> Boolean,
 )
 
 internal data class PluginTaskState(

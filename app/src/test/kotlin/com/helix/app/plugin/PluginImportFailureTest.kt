@@ -11,6 +11,7 @@ class PluginImportFailureTest {
     @Test fun knownFailuresMapWithoutReturningSourceText() {
         val cases =
             mapOf(
+                MCP_NAMESPACE_CONFLICT to PluginImportFailure.NAMESPACE,
                 "PLUGIN_MARKETPLACE_NOT_PLUGIN" to PluginImportFailure.MARKETPLACE,
                 "CONNECTOR_VERSION_CHANGED" to PluginImportFailure.CONFLICT,
                 "CONNECTOR_TOO_LARGE" to PluginImportFailure.LIMIT,

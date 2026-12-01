@@ -3,9 +3,13 @@ package com.helix.app.eval
 import android.graphics.Bitmap
 import android.util.Base64
 import com.helix.app.provider.BuiltInModel
+import com.helix.core.model.ToolImageOmission
 import com.helix.provider.api.wire.WireRequest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +19,141 @@ import java.io.ByteArrayOutputStream
 
 /** Offline instrumentation: no account, transport, helper, or model calls. */
 class OwnedVisualRequestProbeDeviceTest {
+    @Test fun budgetOmissionRequiresBoundToolResultNotPromptText() {
+        val notice = ToolImageOmission.IMAGE_BUDGET_EXCEEDED.notice
+        val text = "[SUCCEEDED] {}\nDelivery facts: {\"callRef\":\"turn/local\"}" + notice
+        val assistant =
+            Json.parseToJsonElement(
+                """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"ui_screenshot"}}]}""",
+            )
+
+        fun detect(
+            role: String,
+            id: String,
+            content: String,
+        ) = ownedToolImageOmissions(
+            JsonArray(
+                listOf(
+                    assistant,
+                    buildJsonObject {
+                        put("role", role)
+                        put("tool_call_id", id)
+                        put("content", JsonPrimitive(content))
+                    },
+                ),
+            ),
+            "turn",
+        )
+        assertEquals(1, detect("tool", "wire", text).size)
+        assertTrue(detect("user", "wire", text).isEmpty())
+        assertTrue(detect("tool", "different", text).isEmpty())
+        assertTrue(detect("tool", "wire", "$notice in ordinary text").isEmpty())
+    }
+
+    @Test fun lookupRequiresCompleteUniqueBoundPayload() {
+        val workflow =
+            Json.parseToJsonElement("""{"packageName":"com.example","goal":"打开列表","markdown":"# 步骤\na/b"}""").jsonObject
+        val reordered = """{"markdown":"# 步骤\na\/b","goal":"打开列表","packageName":"com.example"}"""
+        val payload = """{"status":"found","revision":"r","workflow":$reordered}"""
+        val trailer = """{"callRef":"turn/local","executorPayloadTruncated":false}"""
+
+        fun delivered(
+            body: String = payload,
+            facts: String = trailer,
+            id: String = "wire",
+            duplicate: Boolean = false,
+        ): Boolean {
+            val assistant =
+                Json.parseToJsonElement(
+                    """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"ui_workflow_lookup"}}]}""",
+                )
+            val result =
+                buildJsonObject {
+                    put("role", "tool")
+                    put("tool_call_id", id)
+                    put("content", "[SUCCEEDED] $body\nDelivery facts: $facts")
+                }
+            val messages = listOf(assistant, result) + listOfNotNull(result.takeIf { duplicate })
+            val request = buildJsonObject { put("messages", JsonArray(messages)) }
+            return lookupWireFacts(request, "wire", "turn/local", "r", workflow).getBoolean("completeBoundResult")
+        }
+        assertTrue(delivered())
+        assertFalse(delivered(payload.replace("# 步骤", "步骤")))
+        assertFalse(delivered(payload.replace("\"r\"", "\"other\"")))
+        assertFalse(delivered(payload.replace("\"revision\":\"r\",", "")))
+        assertFalse(delivered(payload.replace("found", "missing")))
+        assertFalse(delivered("{}", trailer.dropLast(1) + ",\"copy\":$payload}"))
+        assertFalse(delivered(id = "other"))
+        assertFalse(delivered(duplicate = true))
+        assertFalse(delivered(facts = trailer.replace("turn/local", "other/local")))
+        assertFalse(delivered(facts = trailer.replace("false", "true")))
+        assertFalse(delivered(payload.dropLast(5)))
+        assertFalse(delivered(payload.dropLast(1) + ",\"truncated\":true}"))
+    }
+
+    @Test fun reviewTextRequiresExpectedMessageAndRole() {
+        val refs = org.json.JSONArray("""[["u","u"],["other","a"],["answer","a"],["review","s"]]""")
+
+        fun message(
+            role: String,
+            text: String,
+        ) = buildJsonObject {
+            put("role", role)
+            put("content", text)
+        }
+        val messages =
+            listOf(
+                message("system", "review"),
+                message("user", "answer"),
+                message("assistant", "other"),
+                message("assistant", "answer"),
+                message("system", "review"),
+            )
+        assertTrue(exactReviewMessage(messages, refs, "answer", "assistant", "answer"))
+        assertTrue(exactReviewMessage(messages, refs, "review", "system", "review"))
+        assertFalse(exactReviewMessage(messages, refs, "other", "assistant", "answer"))
+        assertFalse(exactReviewMessage(messages.dropLast(1), refs, "review", "system", "review"))
+        assertFalse(exactReviewMessage(messages, refs, "absent", "assistant", "answer"))
+        assertFalse(exactReviewMessage(messages, refs, "answer", "assistant", "ans"))
+    }
+
+    @Test fun observationVersionRequiresVisibleNodeInBoundResult() {
+        val version = "1.2.3"
+        val ref = "turn/local"
+        val function = """{"name":"ui_snapshot","arguments":"1.2.3"}"""
+        val assistant =
+            Json
+                .parseToJsonElement(
+                    """{"role":"assistant","tool_calls":[{"id":"wire","function":$function}]}""",
+                ).jsonObject
+
+        fun inspect(
+            value: String = version,
+            id: String = "wire",
+            callRef: String = ref,
+            visible: Boolean = true,
+            duplicate: Boolean = false,
+        ): Boolean {
+            val payload = """{"hint":"1.2.3","nodes":[{"text":"Chrome $value","visibleToUser":$visible}]}"""
+            val delivery = """{"callRef":"$callRef","copy":"1.2.3"}"""
+            val result =
+                buildJsonObject {
+                    put("role", "tool")
+                    put("tool_call_id", id)
+                    put("content", "[SUCCEEDED] $payload\nDelivery facts: $delivery")
+                }
+            val messages = listOf(assistant, result) + listOfNotNull(result.takeIf { duplicate })
+            return boundObservationVersion(messages, JsonPrimitive("wire"), "ui_snapshot", ref, version)
+        }
+        assertTrue(inspect())
+        assertFalse(inspect("1.2.30"))
+        assertFalse(inspect("1.2.3.4"))
+        assertFalse(inspect(id = "other"))
+        assertFalse(inspect(callRef = "other/local"))
+        assertFalse(inspect(visible = false))
+        assertFalse(inspect(duplicate = true))
+    }
+
     @Test fun decodableImageCountsButSemanticTextDoesNot() {
         val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         val bytes = ByteArrayOutputStream()

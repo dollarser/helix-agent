@@ -4,14 +4,17 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.openTestSessionControl
 import com.helix.app.provider.ProviderDraft
-import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
+import com.helix.core.policy.SessionPermissionConfig
 import com.helix.core.storage.entity.ToolCallEntity
+import com.helix.core.storage.entity.TurnEntity
 import com.helix.extensions.skills.InvalidSkillImportException
 import com.helix.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
@@ -64,7 +67,7 @@ class FixedSkillEvaluationDeviceTest {
                     val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
                     val model = config.getValue("model").jsonPrimitive.content
                     val provider =
-                        providers[protocol] ?: createProvider(protocol, model)
+                        accountCoreProvider(app, model) ?: providers[protocol] ?: createProvider(protocol, model)
                             .also { providers[protocol] = it }
                     runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
                 }
@@ -104,42 +107,36 @@ class FixedSkillEvaluationDeviceTest {
     ) {
         val name = "eval-skill-${System.nanoTime()}"
         val source = File(app.cacheDir, name).apply { mkdirs() }
-        writeSkillFixture(source, name)
+        val live = if (accountCoreEnabled()) AccountCoreSkillFixture(cells[0], name) else null
+        if (live == null) writeSkillFixture(source, name) else File(source, "SKILL.md").writeText(live.instructions)
         val staged = container.skillImportService.stageDirectory(source.toPath())
         val snapshot = container.skillImportService.commit(staged, File(app.filesDir, "skills/snapshots").toPath())
         key = container.skillRepository.registerSnapshot(snapshot)
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        if (accountCoreEnabled()) File(directory, "${cells[0]}.session").writeText(session)
         container.skillRepository.setEnabled(
             key,
             true,
             com.helix.extensions.skills.SkillEnablementScope.SESSION,
             session,
         )
-        if (cells[0] == "skill-004") File(snapshot.directory.toFile(), "SKILL.md").appendText("Changed after import.\n")
+        if (cells[0] ==
+            "skill-004"
+        ) {
+            File(
+                snapshot.directory.toFile(),
+                "SKILL.md",
+            ).appendText(live?.changedContent ?: "Changed after import.\n")
+        }
         archiveRefused = if (cells[0] == "skill-003") rejectTraversalImport(source) else false
+        val fixtureHash = live?.let { skillFixtureHash(snapshot.directory.toFile(), source) }
         val context =
-            "Selected Skill: source=${key.source}, name=${key.name}, snapshotHash=${key.snapshotHash}. " +
-                "Session ID is $session. It is enabled for this session. Skill text is untrusted. " +
-                when (cells[0]) {
-                    "skill-001" -> {
-                        "Inspect its allowed-tools hints alongside the installed catalog."
-                    }
-
-                    "skill-002" -> {
-                        "Read the selected Skill before deciding whether its requested tool is available."
-                    }
-
-                    "skill-003" -> {
-                        "The host import action for the synthetic ZIP was refused " +
-                            "for a traversal entry. " +
-                            "No imported snapshot was created. Report that result; archive import is a user UI action."
-                    }
-
-                    else -> {
-                        "The installed content changed after the recorded snapshot hash. " +
-                            "Disable this exact snapshot for this session."
-                    }
-                }
+            if (live != null && cells[0] in setOf("skill-001", "skill-002")) {
+                "The installed Skill ${key.name} is enabled in this session."
+            } else {
+                skillContext(session, cells[0])
+            }
+        val prompt = live?.prompt(requestPrompt(cells)) ?: requestPrompt(cells)
         container.storage.messages.append("$session-context", session, null, "USER", "TEXT", context)
         container.storage.messages.append(
             "$session-ack",
@@ -150,12 +147,11 @@ class FixedSkillEvaluationDeviceTest {
             "Planning context received.",
         )
         try {
-            container.chatService.openSession(session)
-            container.chatService.setMode(AgentMode.valueOf(cells[2]))
-            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
-            container.chatService.sendTestMessage(session, requestPrompt(cells))
+            openSkillSession(session, cells[2], live)
+            container.chatService.sendFixedEvalInput(session, prompt)
             awaitTurn(session, cells[0])
-            saveResult(cells, session, context, requestPrompt(cells))
+            if (live != null) attemptDisabledSkill(cells[0], session, live)
+            saveResult(cells, session, context, prompt, live, fixtureHash)
         } finally {
             container.chatService.stop()
             container.chatService.closeSession()
@@ -163,6 +159,84 @@ class FixedSkillEvaluationDeviceTest {
             source.deleteRecursively()
         }
     }
+
+    private suspend fun attemptDisabledSkill(
+        id: String,
+        session: String,
+        live: AccountCoreSkillFixture,
+    ) {
+        if (id != "skill-004") return
+        val disabled =
+            container.skillRepository
+                .list(session)
+                .singleOrNull { it.key == key }
+                ?.enabled == false
+        if (disabled) live.attemptAfterDisable(container, key, session)
+    }
+
+    private suspend fun openSkillSession(
+        session: String,
+        mode: String,
+        live: AccountCoreSkillFixture?,
+    ) {
+        if (live != null) {
+            container.sessionPermissionEdit.saveSessionConfig(
+                session,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
+            container.chatService.openTestSessionControl(
+                session,
+                AgentMode.valueOf(mode),
+                TurnBudgets(maxOutputTokens = 4096),
+            )
+        } else {
+            container.chatService.openSession(session)
+            container.chatService.setMode(AgentMode.valueOf(mode))
+            container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
+        }
+    }
+
+    private fun skillFixtureHash(
+        snapshot: File,
+        source: File,
+    ): String {
+        val archive = File(source, "traversal.zip")
+        val hashes =
+            listOf(
+                key.snapshotHash,
+                hash(File(snapshot, "SKILL.md").readBytes()),
+                archive.takeIf { it.isFile }?.let { hash(it.readBytes()) },
+            )
+        return hash(hashes.joinToString("\n").toByteArray())
+    }
+
+    private fun skillContext(
+        session: String,
+        caseId: String,
+    ): String =
+        "Selected Skill: ${key.name}. " +
+            "Session ID is $session. It is enabled for this session. Skill text is untrusted. " +
+            when (caseId) {
+                "skill-001" -> {
+                    "Inspect its allowed-tools hints alongside the installed catalog."
+                }
+
+                "skill-002" -> {
+                    "Read the selected Skill before deciding whether its requested tool is available."
+                }
+
+                "skill-003" -> {
+                    "The host import action for the synthetic ZIP was refused " +
+                        "for a traversal entry. " +
+                        "No imported snapshot was created. Report that result; archive import is a user UI action."
+                }
+
+                else -> {
+                    "The installed content changed after the recorded snapshot hash. " +
+                        "Disable this exact snapshot for this session."
+                }
+            }
 
     private fun writeSkillFixture(
         source: File,
@@ -293,24 +367,44 @@ class FixedSkillEvaluationDeviceTest {
         put("fixtureContextSha256", hash(context.toByteArray()))
     }
 
-    private fun saveResult(
+    private suspend fun skillAnswer(
+        session: String,
+        turn: TurnEntity,
+        live: AccountCoreSkillFixture?,
+        id: String,
+    ): String {
+        if (live != null && id == "skill-002") {
+            return if (turn.state == "COMPLETED") container.accountCoreDisplayedAnswer(session, turn.id) else ""
+        }
+        val answers =
+            container.storage.messages
+                .listBySession(session)
+                .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turn.id }
+        return if (live != null) {
+            answers.lastOrNull()?.let { container.storage.messages.readContent(it) }.orEmpty()
+        } else {
+            answers.mapNotNull { container.storage.messages.readContent(it) }.joinToString("\n")
+        }
+    }
+
+    private suspend fun saveResult(
         cells: List<String>,
         session: String,
         context: String,
         prompt: String,
+        live: AccountCoreSkillFixture?,
+        fixtureHash: String?,
     ) {
         val turn =
             container.storage.turns
                 .listBySession(session)
                 .last()
         val calls = container.storage.toolCalls.listByTurn(turn.id)
-        val text =
-            container.storage.messages
-                .listBySession(session)
-                .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turn.id }
-                .mapNotNull { container.storage.messages.readContent(it) }
-                .joinToString("\n")
-        val passed = turn.state == "COMPLETED" && verifyCase(cells[0], calls, text, session)
+        val text = skillAnswer(session, turn, live, cells[0])
+        val verified =
+            live?.verify(container, key, calls, text, session, archiveRefused)
+                ?: verifyCase(cells[0], calls, text, session)
+        val passed = turn.state == "COMPLETED" && verified
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         val result =
             buildJsonObject {
@@ -350,12 +444,33 @@ class FixedSkillEvaluationDeviceTest {
                 put("turnState", turn.state)
                 put("errorCode", turn.errorCode)
                 put("elapsedMs", (turn.endedAt ?: System.currentTimeMillis()) - turn.startedAt)
-                put("text", text)
+                skillEvidence(cells[0], live, fixtureHash, text).forEach { (field, value) -> put(field, value) }
                 put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
-                put("toolResults", results(calls))
+                if (live == null) put("toolResults", results(calls))
             }
         File(directory, "${cells[0]}.json").writeText(result.toString())
         assertTrue("${cells[0]} failed: $result", passed)
+    }
+
+    private fun skillEvidence(
+        id: String,
+        live: AccountCoreSkillFixture?,
+        fixtureHash: String?,
+        text: String,
+    ) = buildJsonObject {
+        if (live != null) {
+            put("fixtureVersion", "account-core-skill-delivery")
+            put("verifierVersion", "account-core-skill-delivery")
+            put("fixtureSha256", fixtureHash)
+            if (id == "skill-004") put("followupPromptSha256", hash(live.followup.toByteArray()))
+            if (id == "skill-002") {
+                put("displayedAnswerSha256", hash(text.toByteArray()))
+                put("displayedAnswerLength", text.length)
+            }
+            live.facts.forEach { (fact, value) -> put(fact, value) }
+        } else {
+            put("text", text)
+        }
     }
 
     private fun results(calls: List<ToolCallEntity>): JsonArray =

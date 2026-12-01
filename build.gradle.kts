@@ -47,7 +47,7 @@ extensions.configure<SpotlessExtension> {
         target(
             fileTree(projectDir) {
                 include("**/src/**/*.kt")
-                exclude("**/build/**")
+                exclude("**/build/**", "scripts/local/**")
             },
         )
         ktlint(libs.versions.ktlint.get())
@@ -129,7 +129,6 @@ val androidLibraries =
         ":feature:conversation" to "com.helix.feature.conversation",
         ":ui:shared" to "com.helix.ui.shared",
         ":feature:files" to "com.helix.feature.files",
-        ":feature:files-allfiles" to "com.helix.feature.files.allfiles",
         ":runtime:quickjs" to "com.helix.runtime.quickjs",
         ":runtime:proot-ipc" to "com.helix.runtime.proot.ipc",
         ":runtime:proot-client" to "com.helix.runtime.proot.client",
@@ -261,7 +260,6 @@ val projectDependencies =
             listOf(":core:model", ":core:agent", ":core:policy", ":core:workspace", ":provider:api", ":ui:shared"),
         ":ui:shared" to listOf(":core:model"),
         ":feature:files" to listOf(":core:model", ":core:policy", ":core:workspace"),
-        ":feature:files-allfiles" to listOf(":feature:files", ":core:workspace"),
         // HXA-053: the QuickJS module hosts the `code_javascript_run` tool (descriptor +
         // executor), a tools:framework contract; the app wires it into the pipeline. A JVM
         // tool-framework dependency of an Android library mirrors :runtime:proot-client.
@@ -291,6 +289,9 @@ val projectDependencies =
     )
 
 subprojects {
+    plugins.withId("com.android.base") {
+        apply(from = rootProject.file("config/quickjs/upstream.gradle.kts"))
+    }
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> { lint { ignoreTestSources = true } }
     }
@@ -441,13 +442,6 @@ subprojects {
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())
             }
 
-            // HXA-045: the all-files roots store persists its registry with the same pinned
-            // kotlinx-serialization JsonElement API as :feature:files (implementation-scoped, so it
-            // is not visible transitively through the :feature:files project dependency).
-            if (path == ":feature:files-allfiles") {
-                dependencies.add("implementation", kotlinxSerializationJsonDependency.get())
-            }
-
             // HXA-060: the browser feature owns the System WebView (AGENTS: "WebView is owned
             // by the browser feature"; doc 09 §3.2). The first UI-bearing android library:
             // Compose is enabled module-locally (the app keeps its own wiring) and
@@ -520,6 +514,16 @@ subprojects {
                 // BuildConfig gates the DEBUG-only crash-injection seam in
                 // JsExecutionService (release builds compile the seam out).
                 extensions.configure<LibraryExtension> {
+                    ndkVersion = "28.2.13676358"
+                    defaultConfig.externalNativeBuild.cmake {
+                        abiFilters("arm64-v8a", "x86_64")
+                        arguments += "-DANDROID_STL=c++_static"
+                        arguments += "-DHELIX_ZIPLINE_BUILD=${layout.buildDirectory.dir("zipline").get().asFile}"
+                    }
+                    externalNativeBuild.cmake {
+                        path = rootProject.file("config/quickjs/CMakeLists.txt")
+                        version = "3.31.6"
+                    }
                     buildFeatures {
                         buildConfig = true
                     }

@@ -45,6 +45,7 @@ internal class SubscriptionBoundaryFixture(
                 ManagedProviderHooks(
                     providerIds = platforms,
                     isManaged = platforms::contains,
+                    account = { id -> account.takeIf { id in platforms } },
                     accounts = { platforms.associateWith { account } },
                 ),
             scope = scope,

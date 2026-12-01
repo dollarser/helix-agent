@@ -23,7 +23,6 @@ class SystemPermissionsLayoutDeviceTest {
             MaterialTheme {
                 SystemPermissionsScreen(
                     onFileLocations = { locationsOpened++ },
-                    filePermissions = { Text("File fixture", Modifier.testTag("file-fixture")) },
                     devicePermissions = { Text("Device fixture", Modifier.testTag("device-fixture")) },
                     advancedPermissions = { Text("Diagnostic fixture", Modifier.testTag("diagnostic-fixture")) },
                 )
@@ -33,9 +32,7 @@ class SystemPermissionsLayoutDeviceTest {
         compose.onNodeWithTag("diagnostic-fixture").assertDoesNotExist()
         compose.onNodeWithTag("permission-file-locations").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, locationsOpened) }
-        compose.onNodeWithTag("permission-files").performScrollTo().performClick()
-        compose.onNodeWithTag("file-fixture").assertIsDisplayed()
-        compose.onNodeWithTag("permission-files-back").performClick()
+        compose.onNodeWithTag("permission-files").assertDoesNotExist()
         compose.onNodeWithTag("device-fixture").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("permissions-root-details").performScrollTo().performClick()
         compose.onNodeWithTag("diagnostic-fixture").performScrollTo().assertIsDisplayed()
@@ -54,6 +51,11 @@ class SystemPermissionsLayoutDeviceTest {
             .onNodeWithTag("permission-declared-android.permission.INTERNET-status")
             .performScrollTo()
             .assertIsDisplayed()
+        listOf("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE").forEach { name ->
+            val tag = "permission-declared-android.permission.$name"
+            compose.onNodeWithTag(tag).assertDoesNotExist()
+            compose.onNodeWithTag("$tag-status").assertDoesNotExist()
+        }
         compose.onNodeWithTag("permission-app-settings").performScrollTo().assertIsDisplayed()
     }
 }

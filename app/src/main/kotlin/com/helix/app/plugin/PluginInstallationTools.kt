@@ -53,6 +53,7 @@ internal object PluginInstallationTools {
             registry.register(
                 descriptor,
                 object : ToolExecutor {
+                    @Suppress("TooGenericExceptionCaught") // Do not expose package text or credentials.
                     override fun execute(call: ExecutableToolCall): ToolExecutorResult =
                         try {
                             val path =
@@ -87,11 +88,15 @@ internal object PluginInstallationTools {
                                     previewOutput(bundle, path, service.installedId(bundle))
                                 }
                             ToolExecutorResult.Completed(output)
-                        } catch (_: Exception) {
-                            ToolExecutorResult.Failed(
-                                "PLUGIN_NOT_CONFIRMED: inspect the package with plugins_preview " +
-                                    "and retry with its exact hash",
-                            )
+                        } catch (failure: Exception) {
+                            val reason =
+                                if (failure.message == MCP_NAMESPACE_CONFLICT) {
+                                    "$MCP_NAMESPACE_CONFLICT: update or remove the plugin that owns this MCP namespace"
+                                } else {
+                                    "PLUGIN_NOT_CONFIRMED: inspect the package with plugins_preview " +
+                                        "and retry with its exact hash"
+                                }
+                            ToolExecutorResult.Failed(reason)
                         }
                 },
             )

@@ -239,6 +239,32 @@ class ModelPurposeTest {
             assertEquals(expected, wire.urls.last())
         }
 
+    @Test fun nonBooleanPaginationFlagsRejectTheWholeDirectory() =
+        runBlocking {
+            val url = "https://custom.test/v1/models"
+            for (flag in listOf("{}", "[]", "null", "0", "1", "\"false\"", "\"true\"", "\"yes\"")) {
+                val body = """{"data":[],"has_more":$flag,"last_id":"tail"}"""
+                val parsed = WireModelCatalogParser.parseModelIds(body) as ModelCatalogResult.Failed
+                assertEquals(flag, ModelErrorCode.PROTOCOL, parsed.code)
+                for (firstPage in listOf(true, false)) {
+                    val wire =
+                        FixtureWire { request ->
+                            if (firstPage || request != url) {
+                                body
+                            } else {
+                                """{"data":[{"id":"a"}],"has_more":true,"last_id":"a"}"""
+                            }
+                        }
+                    val result = ModelCatalogDiscovery.fetch(wire, url, emptyMap()) as ModelCatalogResult.Failed
+                    assertEquals(flag, ModelErrorCode.PROTOCOL, result.code)
+                    assertFalse(flag, result.retryable)
+                    val expectedUrls = if (firstPage) listOf(url) else listOf(url, "$url?after_id=a")
+                    assertEquals(flag, expectedUrls, wire.urls)
+                    assertEquals(flag, expectedUrls.size, wire.closed)
+                }
+            }
+        }
+
     @Test fun incompleteOrLoopingPaginationNeverReturnsPartialSuccess() =
         runBlocking {
             for (body in listOf(

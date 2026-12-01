@@ -32,26 +32,19 @@ class WorkspaceJobDeviceTest {
             val nextId = requireNotNull(f.storage.workspaces.binding(next.id)).workspaceId
             val nextRoot = f.storage.workspaces.managedDirectory(nextId)
             nextRoot.resolve("input.txt").toFile().writeText("wrong directory")
-            f.start("sleep 2; cat /workspace/input.txt > result.txt") { args ->
+            f.start("while [ ! -f ready ]; do sleep 0.1; done; cat /workspace/input.txt > result.txt") { args ->
                 val id = requireNotNull(f.storage.workspaces.binding(f.id)).workspaceId
-                check(
-                    f.storage.workspaces
-                        .managedDirectory(id)
-                        .resolve("output")
-                        .toFile()
-                        .mkdir(),
-                )
                 f.storage.workspaces
                     .managedDirectory(id)
                     .resolve("input.txt")
                     .toFile()
-                    .writeText("original snapshot")
+                    .writeText("original bytes")
                 FileToolArguments.normalize(
                     JsonObject(
                         args +
                             mapOf(
                                 "files" to JsonArray(listOf(JsonPrimitive("input.txt"))),
-                                "output" to JsonPrimitive("output/result.txt"),
+                                "artifacts" to JsonArray(listOf(JsonPrimitive("result.txt"))),
                             ),
                     ),
                     FileScopePath(id, ""),
@@ -59,24 +52,41 @@ class WorkspaceJobDeviceTest {
             }
             val originalId = requireNotNull(f.storage.workspaces.binding(f.id)).workspaceId
             val root = f.storage.workspaces.managedDirectory(originalId)
-            val result = root.resolve("output/result.txt").toFile()
+            val result = root.resolve("result.txt").toFile()
             root.resolve("input.txt").toFile().writeText("changed after launch")
             f.storage.sessions.updateDetails(f.id, f.job.title, next.directoryRef)
+            root.resolve("ready").toFile().writeText("go")
             assertThrows(IllegalArgumentException::class.java) { f.container.fileManager.cleanupWorkspace(originalId) }
             assertEquals(ProotJobState.SUCCEEDED, f.awaitTerminal().state)
             f.storage.sessions.updateDetails(f.id, f.job.title, "scope:$originalId:")
-            deny(f, OperationEffect.FILE_MUTATION_WORKSPACE, OperationEffect.FILE_MUTATION_EXTERNAL)
+            deny(f, OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_READ_EXTERNAL)
             assertEquals(BackgroundJobActionOutcome.FAILED, collect(f))
-            assertFalse(result.exists())
+            assertEquals("changed after launch", result.readText())
+            assertFalse(
+                f.storage.artifacts
+                    .listBySession(f.id)
+                    .any { it.purpose == "OUTPUT" },
+            )
             f.storage.sessions.updateDetails(f.id, f.job.title, next.directoryRef)
-            deny(f, OperationEffect.FILE_MUTATION_EXTERNAL, OperationEffect.FILE_MUTATION_WORKSPACE)
+            deny(f, OperationEffect.FILE_READ_EXTERNAL, OperationEffect.FILE_READ_WORKSPACE)
             assertEquals(BackgroundJobActionOutcome.FAILED, collect(f))
-            assertFalse(result.exists())
-            assertFalse(nextRoot.resolve("output/result.txt").toFile().exists())
+            assertEquals("changed after launch", result.readText())
+            assertFalse(
+                f.storage.artifacts
+                    .listBySession(f.id)
+                    .any { it.purpose == "OUTPUT" },
+            )
+            assertFalse(nextRoot.resolve("result.txt").toFile().exists())
             f.permission(SessionPermissionMode.FULL_ACCESS)
             assertEquals(BackgroundJobActionOutcome.SETTLED, collect(f))
-            assertEquals("original snapshot", result.readText())
-            assertFalse(nextRoot.resolve("output/result.txt").toFile().exists())
+            assertEquals("changed after launch", result.readText())
+            assertEquals(
+                1,
+                f.storage.artifacts
+                    .listBySession(f.id)
+                    .count { it.purpose == "OUTPUT" },
+            )
+            assertFalse(nextRoot.resolve("result.txt").toFile().exists())
             assertEquals(
                 1,
                 f.storage.toolCalls

@@ -141,6 +141,18 @@ class TurnRoundCoordinator(
         runtime.advanceModelCall(nextModelCallId)
     }
 
+    fun openResponseReview(
+        notice: TurnMessageDraft,
+        nextModelCallId: String,
+    ): Boolean {
+        val current = snapshot()
+        require(current.phase == TurnState.RECEIVING_MODEL && !summaryStream && !current.modelCallClosed)
+        require(current.batchCalls.isEmpty() && currentStream().finishedToolCalls.isEmpty())
+        if (!store.openResponseReview(terminalCheckpoint(), notice, nextModelCallId)) return false
+        runtime.closeSummary(nextModelCallId)
+        return true
+    }
+
     fun appendSteeringBeforeRequest(draft: TurnSteeringInput): Boolean {
         require(snapshot().phase == TurnState.WAITING_MODEL)
         return store.appendSteeringBeforeRequest(terminalCheckpoint(), draft)

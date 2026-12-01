@@ -1,6 +1,6 @@
 package com.helix.core.agent
 
-import com.helix.core.model.ModelToolSchema
+import com.helix.core.model.ModelRequest
 import com.helix.core.workspace.FileScopePath
 
 /** Request-scoped trusted identity; model arguments cannot choose a session or Turn owner. */
@@ -34,7 +34,8 @@ interface AgentToolGateway {
     fun prepareModelCalls(
         calls: List<BufferedModelToolCall>,
         directory: FileScopePath?,
-        exposedTools: List<ModelToolSchema>,
+        request: ModelRequest,
+        sessionId: String,
     ): List<BufferedModelToolCall>
 
     suspend fun executeBatch(

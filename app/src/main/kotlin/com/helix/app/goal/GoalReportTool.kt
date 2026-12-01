@@ -132,7 +132,8 @@ internal fun HelixStorage.goalModelReport(turnId: String): GoalModelReport? {
     val result = toolResults.byToolCall(call.id) ?: return null
     if (result.status != "SUCCEEDED" || !result.verified) return null
     val args = Json.parseToJsonElement(call.argsJson).jsonObject
-    val status = args["status"]?.jsonPrimitive?.content ?: return null
+    val statusKey = if (call.name == GoalReportTool.UPDATE_NAME) "action" else "status"
+    val status = args[statusKey]?.jsonPrimitive?.content ?: return null
     val summary = args["summary"]?.jsonPrimitive?.content ?: return null
     if (status !in setOf("complete", "in_progress", "blocked") ||
         summary.isBlank() || summary.length > 4096

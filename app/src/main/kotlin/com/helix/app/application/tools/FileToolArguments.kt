@@ -10,13 +10,12 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** Relative paths are bound before canonical hashing, approval and dispatch. */
 internal object FileToolArguments {
-    private val names =
+    private val fileTools =
         setOf(
             "read",
             "view_image",
             "write",
             "edit",
-            "files_list",
             "files_stat",
             "glob",
             "grep",
@@ -26,16 +25,17 @@ internal object FileToolArguments {
             "files_delete",
             "files_archive",
             "files_extract",
-            "code_linux_run",
-            "code_linux_job_start",
-            "skills_run",
-            "skills_preview",
-            "skills_install",
         )
-    private val pathKeys = setOf("path", "source", "destination", "output", "workspace")
-    private const val PATH_HELP =
-        "Relative to the current session working directory (e.g. notes.txt, src/main.kt, or .). " +
-            "Explicit scope:<id>:<relativePath> is also accepted. Never use Android absolute paths or ../ escapes."
+    private val names =
+        fileTools +
+            setOf(
+                "bash",
+                "code_linux_job_start",
+                "skills_run",
+                "skills_preview",
+                "skills_install",
+            )
+    private val pathKeys = setOf("path", "source", "destination", "workspace")
 
     fun handles(descriptor: ToolDescriptor?): Boolean =
         descriptor != null && (
@@ -43,7 +43,12 @@ internal object FileToolArguments {
                 (
                     com.helix.extensions.documents.DocumentTools
                         .owns(descriptor) &&
-                        descriptor.name.value == "documents_inspect"
+                        descriptor.name.value in
+                        setOf(
+                            "documents_inspect",
+                            com.helix.extensions.documents.HtmlPdfTool.NAME,
+                            com.helix.extensions.documents.OfficeTextTool.NAME,
+                        )
                 )
         )
 
@@ -53,10 +58,12 @@ internal object FileToolArguments {
     ): FileScopePath = reference?.let(FileScopePath::fromModelReference) ?: FileScopePath(scopeId, "")
 
     /** Resolve before assistant history, hashes and approval; a later directory switch cannot retarget it. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // Preserve invalid input for fail-closed dispatch.
     fun bindRequest(
         arguments: String,
         directory: FileScopePath,
         toolName: String? = null,
+        absolutePaths: AbsoluteFileToolPath? = null,
     ): String {
         val parsed =
             runCatching {
@@ -72,19 +79,24 @@ internal object FileToolArguments {
                 }
                 ?: return arguments
         // Invalid paths stay invalid and are rejected by the ordinary dispatch validation path.
-        return runCatching {
-            normalize(parsed, directory, toolName).toString()
-        }.getOrDefault(arguments)
+        return try {
+            normalize(parsed, directory, toolName, absolutePaths).toString()
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            arguments // Dispatch has no reverse mapper: rejected input cannot bind to a later directory.
+        }
     }
 
     fun normalize(
         args: JsonObject,
         directory: FileScopePath,
         toolName: String? = null,
+        absolutePaths: AbsoluteFileToolPath? = null,
     ): JsonObject {
         val keys = if (toolName == "skills_run") setOf("workspace") else pathKeys
         val bound =
-            if (toolName in setOf("code_linux_run", "code_linux_job_start", "skills_run")) {
+            if (toolName in setOf("bash", "code_linux_job_start", "skills_run")) {
                 JsonObject(mapOf("workspace" to JsonPrimitive(directory.toModelReference())) + args)
             } else {
                 args
@@ -95,7 +107,10 @@ internal object FileToolArguments {
             val resolved =
                 if (raw.startsWith("scope:")) {
                     FileScopePath.fromModelReference(raw)
+                } else if (toolName in fileTools && raw.startsWith('/')) {
+                    requireNotNull(absolutePaths).bind(raw, directory)
                 } else {
+                    require(toolName !in fileTools || !(raw.startsWith("content://") || raw.startsWith("file://")))
                     // Validate BEFORE joining, so ../ never climbs out of the selected directory.
                     val relative = FileScopePath(directory.scopeId, raw).relativePath
                     val joined = listOf(directory.relativePath, relative).filter { it.isNotEmpty() }.joinToString("/")
@@ -119,33 +134,27 @@ internal object FileToolArguments {
             return ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
         }
         val schema = descriptor.inputSchema
-        val updated = withPathDescriptions(schema, descriptor.name.value == "skills_run")
+        val pathHelp =
+            if (descriptor.name.value == "skills_run") {
+                "Use the current session working directory or an explicit scope reference for workspace."
+            } else if (descriptor.name.value in fileTools) {
+                com.helix.tools.files.FILE_PATH_HELP
+            } else {
+                "Use paths relative to the current session working directory or explicit scope references."
+            }
+        val versionHelp =
+            when (descriptor.name.value) {
+                "edit" -> "For replaceAll=true, read the target first. Helix checks the observed version."
+                "write" -> "For overwrite=true, read the target first. Helix checks the observed version."
+                else -> null
+            }
+        val description =
+            listOfNotNull((schema["description"] as? JsonPrimitive)?.content, pathHelp, versionHelp)
+                .joinToString(" ")
         return ModelToolSchema(
             descriptor.name,
             descriptor.description,
-            JsonObject(schema + ("properties" to updated)).toString(),
-        )
-    }
-
-    private fun withPathDescriptions(
-        schema: JsonObject,
-        skillScript: Boolean,
-    ): JsonObject {
-        val properties = schema["properties"] as? JsonObject ?: JsonObject(emptyMap())
-        val keys = if (skillScript) setOf("workspace") else pathKeys + setOf("sources", "files")
-        return JsonObject(
-            properties.mapValues { (key, value) ->
-                if (key in keys && value is JsonObject) {
-                    val original = (value["description"] as? JsonPrimitive)?.content.orEmpty()
-                    val help =
-                        listOf(original, PATH_HELP, ".helix internals are not writable.")
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ")
-                    JsonObject(value + ("description" to JsonPrimitive(help)))
-                } else {
-                    value
-                }
-            },
+            JsonObject(schema + ("description" to JsonPrimitive(description))).toString(),
         )
     }
 }

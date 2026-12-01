@@ -1,11 +1,13 @@
 package com.helix.app.knowledge
 
 import android.content.SharedPreferences
+import com.helix.core.storage.knowledge.KnowledgeSearchSnapshot
 import com.helix.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,11 +18,11 @@ internal class KnowledgeAgentAccess(
     private val prefs: SharedPreferences,
     private val store: KnowledgeStore,
     private val semantic: KnowledgeSemanticService? = null,
-    private val readPdf: suspend (
+    private val readOriginal: suspend (
         com.helix.tools.framework.ExecutableToolCall,
         String,
-        Int,
-        Int,
+        KnowledgeOriginalLocation,
+        String,
         Int,
         Int,
     ) -> JsonObject? =
@@ -67,14 +69,14 @@ internal class KnowledgeAgentAccess(
             }
         }
 
-    override suspend fun originalPdf(
+    override suspend fun original(
         call: com.helix.tools.framework.ExecutableToolCall,
         id: String,
-        file: Int,
-        page: Int,
+        location: KnowledgeOriginalLocation,
+        revision: String,
         offset: Int,
         limit: Int,
-    ) = readPdf(call, id, file, page, offset, limit)
+    ) = readOriginal(call, id, location, revision, offset, limit)
 
     override suspend fun search(query: String): JsonObject =
         withContext(Dispatchers.IO) {
@@ -93,8 +95,22 @@ internal class KnowledgeAgentAccess(
                             .reasonFor(it.extracted.ifBlank { it.rawText }) == null
                     }.take(8)
                     .map {
-                        val excerpt = it.extracted.ifBlank { it.rawText }.take(512)
-                        entry("source", it.id, it.title, excerpt, it.state)
+                        val body = it.extracted.ifBlank { it.rawText }
+                        val item = entry("source", it.id, it.title, body.take(512), it.state)
+                        val start = body.indexOf(query, ignoreCase = true)
+                        val hint =
+                            if (start >= 0 && it.extraction.isNotBlank()) {
+                                knowledgeOriginalReadHint(
+                                    it.id,
+                                    knowledgeSourceRevision(it),
+                                    body,
+                                    Json.parseToJsonElement(it.extraction) as? JsonArray,
+                                    start until start + query.length,
+                                )
+                            } else {
+                                null
+                            }
+                        if (hint == null) item else JsonObject(item + ("originalRead" to hint))
                     }
             val noteItems =
                 notes
@@ -111,55 +127,65 @@ internal class KnowledgeAgentAccess(
     override suspend fun read(
         kind: String,
         id: String,
-    ): JsonObject? =
+    ): JsonObject? = readDocuments(setOf(kind to id))[kind to id]
+
+    override suspend fun readDocuments(keys: Set<Pair<String, String>>) =
         withContext(Dispatchers.IO) {
-            if (kind == "source") {
-                store.get(id)?.takeIf { it.state != "DELETING" }?.let {
-                    val text = it.extracted.ifBlank { it.rawText }
+            val noteIds = keys.filter { it.first == "note" }.map { it.second }.toSet()
+            val snapshot = store.searchSnapshot(keys.any { it.first == "source" }, noteIds.isNotEmpty(), noteIds)
+            keys.associateWith { (kind, id) -> snapshot.content(kind, id) }
+        }
+
+    private fun KnowledgeSearchSnapshot.content(
+        kind: String,
+        id: String,
+    ): JsonObject? =
+        if (kind == "source") {
+            sources[id]?.takeIf { it.state != "DELETING" }?.let {
+                val text = it.extracted.ifBlank { it.rawText }
+                content(
+                    JsonObject(
+                        entry(kind, id, it.title, "", it.state) +
+                            ("category" to JsonPrimitive("SOURCE")) +
+                            ("sourceRevision" to JsonPrimitive(knowledgeSourceRevision(it))) +
+                            ("originals" to knowledgeOriginalMetadata(it)) +
+                            (
+                                "extraction" to (
+                                    it.extraction.takeIf(String::isNotBlank)?.let(
+                                        kotlinx.serialization.json.Json::parseToJsonElement,
+                                    ) ?: JsonArray(emptyList())
+                                )
+                            ) +
+                            ("completeness" to JsonPrimitive(if (it.extracted.isBlank()) "RAW_TEXT" else it.state)),
+                    ),
+                    text,
+                    it.sourceUrl,
+                )
+            }
+        } else {
+            notes[id]?.let { note ->
+                val result =
                     content(
                         JsonObject(
-                            entry(kind, id, it.title, "", it.state) +
-                                ("category" to JsonPrimitive("SOURCE")) +
-                                ("sourceRevision" to JsonPrimitive(knowledgeSourceRevision(it))) +
-                                ("originals" to knowledgeOriginalMetadata(it)) +
-                                (
-                                    "extraction" to (
-                                        it.extraction.takeIf(String::isNotBlank)?.let(
-                                            kotlinx.serialization.json.Json::parseToJsonElement,
-                                        ) ?: JsonArray(emptyList())
-                                    )
-                                ) +
-                                ("completeness" to JsonPrimitive(if (it.extracted.isBlank()) "RAW_TEXT" else it.state)),
+                            entry(kind, id, note.title, "", note.state) +
+                                ("category" to JsonPrimitive(note.kind)) +
+                                ("completeness" to JsonPrimitive("USER_CONTENT")),
                         ),
-                        text,
-                        it.sourceUrl,
+                        note.body,
+                        "",
                     )
-                }
-            } else {
-                store.note(id)?.let { note ->
-                    val result =
-                        content(
-                            JsonObject(
-                                entry(kind, id, note.title, "", note.state) +
-                                    ("category" to JsonPrimitive(note.kind)) +
-                                    ("completeness" to JsonPrimitive("USER_CONTENT")),
-                            ),
-                            note.body,
-                            "",
-                        )
-                    val references =
-                        store.noteSources(id).take(8).map { reference ->
-                            buildJsonObject {
-                                put("id", JsonPrimitive(reference.sourceId))
-                                put("title", JsonPrimitive(reference.title.take(160)))
-                                put("url", JsonPrimitive(reference.url.take(2000)))
-                                put("excerpt", JsonPrimitive(reference.excerpt.take(512)))
-                                put("contentHash", JsonPrimitive(reference.contentHash))
-                                put("completeness", JsonPrimitive(reference.completeness.take(256)))
-                            }
+                val references =
+                    noteSources[id].orEmpty().take(8).map { reference ->
+                        buildJsonObject {
+                            put("id", JsonPrimitive(reference.sourceId))
+                            put("title", JsonPrimitive(reference.title.take(160)))
+                            put("url", JsonPrimitive(reference.url.take(2000)))
+                            put("excerpt", JsonPrimitive(reference.excerpt.take(512)))
+                            put("contentHash", JsonPrimitive(reference.contentHash))
+                            put("completeness", JsonPrimitive(reference.completeness.take(256)))
                         }
-                    JsonObject(result + ("references" to JsonArray(references)))
-                }
+                    }
+                JsonObject(result + ("references" to JsonArray(references)))
             }
         }
 

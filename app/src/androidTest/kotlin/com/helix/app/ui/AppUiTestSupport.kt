@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
@@ -45,7 +46,7 @@ fun AndroidComposeTestRule<*, *>.resetDeterministicUiState() {
     // Keep the reset in one UI turn so Conversation's null-session effect cannot interleave.
     runOnUiThread {
         container.chatService.closeSession()
-        container.chatService.newSessionDraft()
+        container.chatService.newUnassignedDraft()
     }
     waitUntil(10_000) { container.chatService.screen.value.isDraft }
     runOnUiThread { activity.recreate() }
@@ -112,13 +113,20 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
         waitForIdle()
         return
     }
-    if (route == CONVERSATION_HISTORY_ROUTE || route == CONVERSATION_SEARCH_ROUTE) {
+    if (route in setOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE, PROJECT_MANAGEMENT_ROUTE)) {
         navigatePrimary("sessions")
         openTestNavigation()
         waitForIdle()
         onNodeWithTag("drawer-all-conversations").performScrollTo().performClick()
         waitForIdle()
-        if (route == CONVERSATION_SEARCH_ROUTE) {
+        if (route == PROJECT_MANAGEMENT_ROUTE) {
+            waitUntil(
+                ASYNC_UI_TIMEOUT_MILLIS,
+            ) { onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag("history-manage-projects"))
+            onNodeWithTag("history-manage-projects").performClick()
+            waitForIdle()
+        } else if (route == CONVERSATION_SEARCH_ROUTE) {
             onNodeWithTag("chat-session-search-field").performClick()
         }
         return
@@ -135,10 +143,6 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
 
             SETUP_RUNTIME_ROUTE -> {
                 SETUP_RUNTIME_ROUTE to emptyList()
-            }
-
-            SETTINGS_SYSTEM_PERMISSIONS_ROUTE -> {
-                SETTINGS_PERMISSIONS_ROUTE to listOf("settings-system-permissions")
             }
 
             else -> {
@@ -183,6 +187,9 @@ private fun AndroidComposeTestRule<*, *>.navigatePrimary(route: String) {
         }
         waitForIdle()
     }
+    if (moreToolEntries.any { it.route == route }) {
+        onNodeWithTag("navigation-more-tools").performScrollTo().performClick()
+    }
     onNodeWithTag(destinationTag).performScrollTo().performClick()
     if (permanentTestNavigation()) {
         waitForIdle()
@@ -203,7 +210,8 @@ private fun AndroidComposeTestRule<*, *>.openTestNavigation() {
 
 private fun drawerGroupForRoute(route: String): String? =
     when (route) {
-        "tasks", "artifacts", "git", "knowledge", "reminders" -> "navigation-group-work"
+        "git", "knowledge", "reminders" -> "navigation-group-work"
+        "tasks", "artifacts" -> "navigation-group-settings"
         SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE, SETUP_RUNTIME_ROUTE -> "navigation-group-settings"
         "files", "browser", "terminal" -> "navigation-group-tools"
         else -> if (route == "settings" || route.startsWith("settings/")) "navigation-group-settings" else null

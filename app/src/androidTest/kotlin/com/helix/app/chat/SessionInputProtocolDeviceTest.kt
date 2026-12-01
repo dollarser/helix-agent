@@ -2,7 +2,6 @@ package com.helix.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.helix.app.MainActivity
-import com.helix.app.application.tools.ToolPresentationMetadata
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.ui.container
 import com.helix.app.ui.resetDeterministicUiState
@@ -25,6 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +47,43 @@ class SessionInputProtocolDeviceTest {
 
     @Test fun anthropicPreservesToolPairingBeforeSteeringUser() =
         runBlocking { exercise(ProviderProtocol.ANTHROPIC_MESSAGES) }
+
+    @Test fun anthropicReturnsMalformedCallErrorWithOriginalId() =
+        runBlocking {
+            val protocol = ProviderProtocol.ANTHROPIC_MESSAGES
+            fixture(protocol) { session, wire ->
+                wire.exerciseReply = { _, requestNumber ->
+                    if (requestNumber == 1) {
+                        SessionInputProtocolStreams.anthropicTool("time_now", "[]")
+                    } else {
+                        SessionInputProtocolStreams.text(protocol)
+                    }
+                }
+                val chat = compose.container().chatService
+                val turn = compose.awaitAdmittedTurn(chat.sendSubmission(submission(session, "Check the time")).await())
+                compose.waitUntil(20_000) { wire.requestCount >= 2 && !chat.screen.value.isSending }
+                wire.assertHealthy()
+                val storage = compose.container().storage
+                assertEquals(TurnState.COMPLETED.name, storage.turns.resolve(turn).state)
+                assertEquals(
+                    "FAILED",
+                    storage.toolCalls
+                        .listByTurn(turn)
+                        .single()
+                        .state,
+                )
+                val messages =
+                    Json
+                        .parseToJsonElement(wire.request(1))
+                        .jsonObject
+                        .getValue("messages")
+                        .jsonArray
+                val result = messages.flatMap { blocks(it.jsonObject) }.single { it.string("type") == "tool_result" }
+                assertEquals(SessionInputProtocolStreams.CALL_ID, result.string("tool_use_id"))
+                assertEquals("true", result.string("is_error"))
+                assertTrue(result.string("content").contains("INVALID_ARGUMENTS"))
+            }
+        }
 
     private suspend fun exercise(protocol: ProviderProtocol) {
         fixture(protocol) { session, wire ->
@@ -76,11 +113,11 @@ class SessionInputProtocolDeviceTest {
             assertEquals("time_now", call.name)
             assertEquals("COMPLETED", call.state)
             assertEquals("{}", call.argsJson)
-            assertEquals(SessionInputProtocolStreams.INTENT, call.modelIntent)
+            assertNull(call.modelIntent)
             assertTrue(call.callId.isNotBlank())
             assertNotNull(storage.sessionInputs.get(steer.clientRequestId)?.requestModelCallId)
             assertFalse(wire.request(0).contains(SUPPLEMENT))
-            assertTrue(wire.request(0).contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+            assertFalse(wire.request(0).contains("__helix_intent"))
             val body = Json.parseToJsonElement(wire.request(1)).jsonObject
             when (protocol) {
                 ProviderProtocol.OPENAI_CHAT_COMPLETIONS -> assertChatCompletions(body)
@@ -110,7 +147,7 @@ class SessionInputProtocolDeviceTest {
                 .registeredFixtureToolName(body.toString(), "time_now"),
             function.string("name"),
         )
-        assertFalse(function.string("arguments").contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+        assertEquals("{}", function.string("arguments"))
         assertEquals(call.string("id"), result.string("tool_call_id"))
     }
 
@@ -125,7 +162,7 @@ class SessionInputProtocolDeviceTest {
                 .registeredFixtureToolName(body.toString(), "time_now"),
             call.string("name"),
         )
-        assertFalse(call.string("arguments").contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+        assertEquals("{}", call.string("arguments"))
         assertTrue(result.string("output").isNotBlank())
         val user = items.single { it.string("role") == "user" && it.toString().contains(SUPPLEMENT) }
         assertTrue(items.indexOf(call) < items.indexOf(result))
@@ -147,8 +184,9 @@ class SessionInputProtocolDeviceTest {
         assertEquals("user", user.string("role"))
         assertEquals(SessionInputProtocolStreams.CALL_ID, call.string("id"))
         assertEquals("time_now", call.string("name"))
-        assertFalse(call.getValue("input").toString().contains(ToolPresentationMetadata.RESERVED_INTENT_KEY))
+        assertEquals("{}", call.getValue("input").toString())
         assertEquals(call.string("id"), result.string("tool_use_id"))
+        assertFalse("is_error" in result)
         assertTrue(result.getValue("content").toString().length > 2)
         assertTrue(content.indexOf(result) < content.indexOf(supplement))
         assertEquals(1, messages.flatMap(::blocks).count { it.string("type") == "tool_result" })

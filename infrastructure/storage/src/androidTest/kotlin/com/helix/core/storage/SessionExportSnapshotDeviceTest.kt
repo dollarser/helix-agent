@@ -447,7 +447,7 @@ class SessionExportSnapshotDeviceTest {
                 "tool",
                 "turn",
                 "call",
-                "read",
+                "bash",
                 "1",
                 "x".repeat(200000),
                 "hash",

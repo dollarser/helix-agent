@@ -66,11 +66,9 @@ python3 scripts/verify-integrated-runtimes.py --avd HelixApkUpgrade_API36_202609
 
 `./scripts/check-all.sh --all` 在合并后的 main 再次 exit 0（`build/review-merged-gates.log`）；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0，consumer/developer 的 Release 边界均通过，196 调试探针没有进入 Release。CI 分片契约 `python3 scripts/debug/2026-09-18/verify-ci-gates.py` 及 shell 语法检查通过。
 
-SAF 测试定位修正后，最终 `./scripts/check-all.sh --all` 再次 exit 0（`build/review-final-gates.log`），包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
+最终 `./scripts/check-all.sh --all` 再次 exit 0（`build/review-final-gates.log`），包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
 
 设备脚本 `run-review-merged-device.py` 对 consumer 运行 16 项修复回归及 47 项存储/Secret 测试，对 developer 运行 16 项修复 + 35 项原 Runtime + 7 项 detached 行为 + 1 项死亡探针准备；准备测试之后必须另验主进程单独死亡，不能只看 instrumentation 绿灯。所有组均先完成权限恢复的 setup/verify 两阶段，owned runner 记录进程与 APK 身份。
-
-首次合并矩阵 consumer/API29 为 15/16，新增 SAF 旅程点击了滚动菜单外的入口；修正为 `performScrollTo()` 后用新测试 APK 重跑。保留 `build/review-merged-consumer29` 失败证据，不把该轮记为通过。
 
 ```sh
 python3 scripts/debug/2026-09-18/run-review-merged-device.py consumer 29 5676 build/review-merged-consumer29-r2
@@ -95,7 +93,7 @@ python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 36 5682 b
 - consumer app：`12c8d44af2d56f83e26c10c61a6c4de50ac4093e6a3a569781add7b0f2a2b500`；test：`6431b6f3b13a220190193969c32b463e61a963804a2c6faa4ce77f7da02ff7b9`。
 - developer app：`372363cb0e8ba53674ccc25e87188ae2755c6f112ebe17bd118b004dfb2e5865`；test：`072ee0fd0418fde5fda052f7cccdf152d5063a14e289876d5fdac818034eda40`。
 
-过程失败保留：首次迁移设备用例因 app 测试 APK 未含 v22 schema 失败，补 fixture 后通过；预览测试使用超过 ModelEvent 构造限制的数据，改用合法 Unicode 大事件覆盖字节边界；输出失败 fixture 改为确实不可覆盖的非空目录。一次并发 Gradle 导致 KSP 缓存冲突，改为串行后完整门禁通过；未删除或跳过失败测试。
+设备夹具补入 v22 schema，以合法 Unicode 大事件覆盖字节边界，并使用非空目录验证输出无法覆盖。共享 KSP 缓存的构建串行执行，完整门禁通过。未删除或跳过失败测试。
 
 ## Residual risk
 

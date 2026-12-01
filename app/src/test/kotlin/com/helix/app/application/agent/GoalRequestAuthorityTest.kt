@@ -15,87 +15,89 @@ class GoalRequestAuthorityTest {
     private val requests = mutableMapOf<String, List<GoalUserRequest>>()
     private val authority = GoalRequestAuthority(requests, turns::get)
 
-    @Test fun onlyTheExactQuotedHumanRequestSuppliesProviderAndBudgetAuthority() {
-        val original = request("original", "m1", "provider-original", rounds = 3)
-        val steering = request("keep working", "m2", "provider-steering", rounds = 7)
-        requests["turn"] = listOf(original, steering)
-        assertSame(steering, authority.authorizedRequest("session", "turn", "keep working"))
+    @Test fun directAdmissionSuppliesAuthorityUntilABoundSteerReplacesIt() {
+        val original = request(null, "provider-original", rounds = 3)
+        val steer = request("m2", "provider-steering", rounds = 7)
+        requests["turn"] = listOf(original)
+        assertSame(original, authority.authorizedRequest("session", "turn"))
+        authority.bindModelInputs("session", "turn", setOf("m2"), listOf(steer))
+        assertSame(steer, authority.authorizedRequest("session", "turn"))
         assertEquals(
             7,
             authority
-                .authorizedRequest("session", "turn", "keep working")
+                .authorizedRequest("session", "turn")
                 ?.control
                 ?.goalBudgets
                 ?.maxGoalRounds,
         )
-        assertEquals("provider-steering", authority.authorizedRequest("session", "turn", "keep working")?.providerId)
     }
 
-    @Test fun missingWrongSessionForeignMessageAndUnquotedTextCannotAuthorize() {
-        requests["turn"] = listOf(request("request", "foreign"))
-        assertNull(authority.authorizedRequest("session", "turn", "request"))
-        requests["turn"] = listOf(request("request", "m1"))
-        assertNull(authority.authorizedRequest("other", "turn", "request"))
-        assertNull(authority.authorizedRequest("session", "other", "request"))
-        assertNull(authority.authorizedRequest("session", "turn", "model invented"))
-        assertNull(authority.authorizedRequest("session", "turn", ""))
+    @Test fun missingWrongSessionAndInvalidLatestMessageCannotAuthorize() {
+        assertNull(authority.authorizedRequest("session", "turn"))
+        requests["turn"] = listOf(request(null))
+        assertNull(authority.authorizedRequest("other", "turn"))
+        assertNull(authority.authorizedRequest("session", "other"))
+        assertNull(authority.authorizedRequest(null, "turn"))
+        assertNull(authority.authorizedRequest("session", null))
+        authority.bindModelInputs("session", "turn", setOf("m1"), listOf(request("m1")))
+        turns["m1"] = "other"
+        assertNull(authority.authorizedRequest("session", "turn"))
         turns.remove("m1")
-        assertNull(authority.authorizedRequest("session", "turn", "request"))
+        assertNull(authority.authorizedRequest("session", "turn"))
     }
 
-    @Test fun modelRequestRetainsTheOriginalAdmissionButDropsExcludedMessageAuthority() {
-        val initial = request("initial direct request", null)
-        requests["turn"] = listOf(initial, request("dropped", "m1"), request("retained", "m2"))
+    @Test fun excludedLatestSteerCannotFallBackToAnEarlierHumanRequest() {
+        val initial = request(null)
+        val retained = request("m2")
+        requests["turn"] = listOf(initial)
+        authority.bindModelInputs("session", "turn", setOf("m1", "m2"), listOf(request("m1"), retained))
         authority.bindModelInputs("session", "turn", setOf("m2"), emptyList())
-        assertSame(initial, authority.authorizedRequest("session", "turn", "initial direct request"))
-        assertNull(authority.authorizedRequest("session", "turn", "dropped"))
-        assertEquals("m2", authority.authorizedRequest("session", "turn", "retained")?.sourceMessageId)
+        assertSame(retained, authority.authorizedRequest("session", "turn"))
+        authority.bindModelInputs("session", "turn", emptySet(), emptyList())
+        assertNull(authority.authorizedRequest("session", "turn"))
     }
 
     @Test fun modelBoundInputsReplaceOlderEvidenceForTheSameMessage() {
-        requests["turn"] = listOf(request("old", "m1"))
-        val current = request("current", "m1").copy(providerSnapshot = "current-snapshot")
+        requests["turn"] = listOf(request("m1"))
+        val current = request("m1").copy(providerSnapshot = "current-snapshot")
         authority.bindModelInputs("session", "turn", setOf("m1"), listOf(current))
         assertEquals(listOf(current), requests["turn"])
-        assertNull(authority.authorizedRequest("session", "turn", "old"))
-        assertSame(current, authority.authorizedRequest("session", "turn", "current"))
+        assertSame(current, authority.authorizedRequest("session", "turn"))
     }
 
     @Test fun unboundOrWrongSessionInputsFailBeforeReplacingAuthority() {
-        val initial = request("initial", null)
+        val initial = request(null)
         requests["turn"] = listOf(initial)
         assertThrows(IllegalArgumentException::class.java) {
-            authority.bindModelInputs("session", "turn", emptySet(), listOf(request("missing", "m1")))
+            authority.bindModelInputs("session", "turn", emptySet(), listOf(request("m1")))
         }
         assertThrows(IllegalArgumentException::class.java) {
             authority.bindModelInputs(
                 "session",
                 "turn",
                 setOf("m1"),
-                listOf(request("foreign", "m1").copy(sessionId = "other")),
+                listOf(request("m1").copy(sessionId = "other")),
             )
         }
         assertEquals(listOf(initial), requests["turn"])
     }
 
     @Test fun terminalReleaseAndGlobalStopSynchronouslyRevokeRequests() {
-        requests["turn"] = listOf(request("first", null))
-        requests["other-turn"] = listOf(request("second", null))
+        requests["turn"] = listOf(request(null))
+        requests["other-turn"] = listOf(request(null, "second"))
         authority.releaseTurn("turn")
-        assertNull(authority.authorizedRequest("session", "turn", "first"))
-        assertEquals("second", authority.authorizedRequest("session", "other-turn", "second")?.text)
+        assertNull(authority.authorizedRequest("session", "turn"))
+        assertEquals("second", authority.authorizedRequest("session", "other-turn")?.providerId)
         authority.clear()
-        assertNull(authority.authorizedRequest("session", "other-turn", "second"))
+        assertNull(authority.authorizedRequest("session", "other-turn"))
     }
 
     private fun request(
-        text: String,
         message: String?,
         provider: String = "provider",
         rounds: Int = 4,
     ) = GoalUserRequest(
         "session",
-        text,
         provider,
         RunControlConfig(AgentMode.ACT, true, TurnBudgets(128), goalBudgets = GoalBudgets(rounds)),
         "snapshot-$provider",

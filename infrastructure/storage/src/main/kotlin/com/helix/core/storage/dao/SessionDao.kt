@@ -53,7 +53,12 @@ interface SessionDao {
      * provider-free). Affected row count is 0 when the session is missing or ALREADY bound —
      * a session that ever carried a provider is never re-bound by this query.
      */
-    @Query("UPDATE sessions SET providerId = :providerId, modelId = :modelId WHERE id = :id AND providerId IS NULL")
+    @Query(
+        "UPDATE sessions SET providerId = :providerId, modelId = :modelId " +
+            "WHERE id = :id AND archivedAt IS NULL AND providerId IS NULL AND NOT EXISTS " +
+            "(SELECT 1 FROM turns WHERE sessionId = :id AND state NOT IN " +
+            "('COMPLETED', 'FAILED', 'CANCELLED', 'INTERRUPTED'))",
+    )
     fun bindProvider(
         id: String,
         providerId: String,
@@ -74,21 +79,22 @@ interface SessionDao {
 
     /** Only the currently executing, authorized settings call may change future defaults. */
     @Query(
-        "UPDATE sessions SET providerId = :providerId, modelId = :modelId WHERE id = :id AND archivedAt IS NULL " +
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = :id AND archivedAt IS NULL " +
+            "AND providerId = :providerId AND modelId = :modelId " +
             "AND EXISTS (SELECT 1 FROM turns t JOIN turn_runtime_records r ON r.turnId = t.id " +
             "JOIN tool_calls c ON c.turnId = t.id WHERE t.id = :turnId AND t.sessionId = :id " +
             "AND t.state = 'RUNNING_TOOL' AND c.id = :toolCallId AND c.state = 'RUNNING' " +
             "AND c.name = 'settings_apply') " +
             "AND NOT EXISTS (SELECT 1 FROM session_inputs WHERE sessionId = :id " +
-            "AND state IN ('PENDING','NEEDS_ATTENTION'))",
+            "AND state IN ('PENDING','NEEDS_ATTENTION')))",
     )
-    fun selectFutureModel(
+    fun canApplyFutureControls(
         id: String,
         providerId: String,
         modelId: String,
         turnId: String,
         toolCallId: String,
-    ): Int
+    ): Boolean
 
     @Query(
         "UPDATE sessions SET title = :title, searchTitle = :searchTitle, directoryRef = :directoryRef WHERE id = :id",

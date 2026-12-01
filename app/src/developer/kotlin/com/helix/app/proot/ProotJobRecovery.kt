@@ -22,7 +22,7 @@ internal class ProotJobRecovery(
         val turn = storage.turns.resolve(turnId)
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
         check(prootRecoveryEligible(turn.state, call.state))
-        check(call.name in setOf("bash", "code_linux_run", "skills_run"))
+        check(call.name in setOf("bash", "skills_run"))
         val binding = ProotJobBindingStore(storage).resolve(callId)
         check(binding.getValue("turnId").jsonPrimitive.content == turnId)
         val jobId = binding.getValue("jobId").jsonPrimitive.content
@@ -45,6 +45,10 @@ internal class ProotJobRecovery(
 
 internal fun prootRecoveryReport(record: com.helix.runtime.proot.ipc.ProotJobRecord): ProotRecoveryReport =
     when {
+        record.state == ProotJobState.ORPHANED -> {
+            ProotRecoveryReport.Unknown
+        }
+
         record.evidenceExpired -> {
             ProotRecoveryReport(
                 R.string.proot_recovery_expired,

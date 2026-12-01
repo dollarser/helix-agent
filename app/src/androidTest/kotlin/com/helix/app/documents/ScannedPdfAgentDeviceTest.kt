@@ -187,8 +187,7 @@ class ScannedPdfAgentDeviceTest {
                         .forEach { chat.stopTurn(it.id) }
                     withTimeout(30_000) { while (c.turnEngine?.liveExecution?.active(session) != null) delay(100) }
                     field.set(factory, original)
-                    chat.preparePermanentDeletion(session)
-                    c.storage.deleteSessionPermanently(session)
+                    c.privacyDeletionService.deleteSession(session)
                     scope?.let { c.fileManager.cleanupWorkspace(it) }
                     if (previous != null) chat.openSession(previous) else chat.closeSession()
                 }

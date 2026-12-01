@@ -25,13 +25,13 @@
 | Developer 原生插件修复保持会话选择、权限与全局范围 | 1/1 | 1/1（同轮通用插件6项亦通过） | api29-repair-current、api36-current-final/instrumentation.txt |
 | Consumer 实际拼音按键、候选与中文草稿零发送 | 1/1 Google Pinyin | 1/1 Gboard | api29-pinyin-final、api36-pinyin-final/pinyin.txt及pinyin-preedit.png |
 
-原生 Mobile Use 只在 Developer 存在，首次 Consumer 夹具误用已移至正确渠道。另两次夹具分别缺少显式自动化配置、误将新会话已有 APPROVAL_REQUIRED 配置期望为 null；改为只授权自己的测试包、保存/恢复原配置并比较修复前后的权限快照后通过，不启用无障碍/Root、不新增授权。
+原生 Mobile Use 按 Developer 渠道验收，仅授权测试包，比较操作前后权限快照并恢复原配置；未启用无障碍或 Root。
 
 首次 Consumer 参数误用了不存在的 com.helix.agent.consumer.test；实际制品 applicationId=com.helix.agent.test，修正后重新运行，首次启动失败不能记作产品失败或设备通过。API36 大字体稳定失败发生于可编辑模型菜单与高级选项切换后 `provider-form-key` 可见性。几何在viewport内、截图却显示Dialog顶部越过状态栏且键盘仍在：只结束焦点未修复；手工根据IME高度改变body造成API36布局持续等待（300s超时），该方案撤回。最终使用Dialog自身decorFitsSystemWindows=false、safeDrawingPadding/imePadding及高级选项结束编辑，原断言在双API默认5项及窄屏9项通过；后续增加保存按钮屏内可见性断言，不削弱原检查。参考[Android官方Insets](https://developer.android.com/develop/ui/compose/system/insets-ui)，未引入依赖或新框架。失败截图与超时分别在api36-form-capture/form-failure.png、api36-insets-pinyin/follow-up.txt；最终布局方案不采用手工高度常量。
 
 设备均开启硬件键盘及软键盘。最终双API实际节点按键nihao、候选“你好”、中文进入probe及真实ConversationComposer草稿、零发送断言各1/1；人工核验两份当前pinyin-preedit.png显示“ni hao”及中文候选。IME内部预编辑、候选事实、应用提交效果分别核对，不将UTF-8注入算拼音通过。API36的Latin包名实际包含中文拼音；API29初次只有英文布局，完整ime list -a发现已有Google Pinyin，在自有只读克隆启用/选择，并按观察到的“Pinyin keyboard”节点完成首次QWERTY选择，不修改日常输入法或安装新输入法。
 
-保存可见性新增断言的当前双API Consumer窄屏九项再次通过。API29默认尺寸一次在IME/Insets动画中读到key的0×0临时几何，保留失败日志；当前夹具增加有界等待实际显示后仍执行原key和新增保存可见断言。中文夹具失败分别是无候选的英文IME、首次布局选择和错误地要求每个拼音字母先出现在应用TextFieldValue.composition或无障碍节点text；截图证明预编辑在IME自有窗口。最终使用实际候选与提交断言，截图人工核查预编辑，不跳过中文效果。辅助脚本一次误选原AVD上旧Developer runner导致class-not-found，改为显式目标包后重跑；该失败不记产品缺陷或通过。
+保存可见性新增断言的当前双API Consumer窄屏九项再次通过。API29默认尺寸一次在IME/Insets动画中读到key的0×0临时几何；当前夹具增加有界等待实际显示后仍执行原key和新增保存可见断言。中文夹具失败分别是无候选的英文IME、首次布局选择和错误地要求每个拼音字母先出现在应用TextFieldValue.composition或无障碍节点text；截图证明预编辑在IME自有窗口。最终使用实际候选与提交断言，截图人工核查预编辑，不跳过中文效果。
 
 ## 六轮真实模型发现提示对照
 

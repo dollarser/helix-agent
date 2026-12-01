@@ -2,16 +2,20 @@ package com.helix.provider.api
 
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic.Reason
 import com.helix.core.model.ModelFailureDiagnostic.Stage
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
+import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SecretAlias
 import com.helix.provider.api.wire.WireClient
 import com.helix.provider.api.wire.WireRequest
+import com.helix.provider.api.wire.WireRequestRejectedException
 import com.helix.provider.api.wire.WireResponse
-import com.helix.provider.api.wire.mapHttpStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -89,64 +93,113 @@ public abstract class WireModelProvider(
     @Suppress("SwallowedException") // connection exception converted to the terminal Error event
     override fun stream(request: ModelRequest): Flow<ModelEvent> =
         flow {
-            val evidence = WireFailureEvidence()
-            val prepared =
-                try {
-                    WireRequest(
-                        "POST",
-                        wireUrl(streamPath()),
-                        headersFor(),
-                        encoder.encode(request).toByteArray(Charsets.UTF_8),
-                    )
-                } catch (_: com.helix.core.model.ImageReselectionRequiredException) {
-                    emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
-                    return@flow
-                } catch (_: IllegalArgumentException) {
-                    emit(
-                        ModelEvent.Error(
-                            ModelErrorCode.PROTOCOL,
-                            false,
-                            evidence.failure(
-                                Stage.CONFIGURATION,
-                                com.helix.core.model.ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION,
+            var projection = request
+            var rejected: ModelEvent.Error? = null
+            var rejectedBytes = 0
+            while (true) {
+                val evidence = WireFailureEvidence()
+                val prepared =
+                    try {
+                        WireRequest(
+                            "POST",
+                            wireUrl(streamPath()),
+                            headersFor(),
+                            encoder.encode(projection).toByteArray(Charsets.UTF_8),
+                        )
+                    } catch (_: com.helix.core.model.ImageReselectionRequiredException) {
+                        emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
+                        return@flow
+                    } catch (_: IllegalArgumentException) {
+                        emit(
+                            ModelEvent.Error(
+                                ModelErrorCode.PROTOCOL,
                                 false,
-                            ),
-                        ),
-                    )
-                    return@flow
-                }
-            evidence.requestHeaders(prepared.headers)
-            val response =
-                try {
-                    wire.open(prepared)
-                } catch (error: com.helix.provider.api.wire.WireRequestRejectedException) {
-                    emit(
-                        ModelEvent.Error(
-                            ModelErrorCode.PROTOCOL,
-                            false,
-                            evidence
-                                .failure(
+                                evidence.failure(
                                     Stage.CONFIGURATION,
-                                    com.helix.core.model.ModelFailureDiagnostic.Reason.INVALID_CONFIGURATION,
+                                    Reason.INVALID_CONFIGURATION,
                                     false,
-                                ).copy(serverMessage = error.reason.guidance),
-                        ),
-                    )
-                    return@flow
-                } catch (error: SocketTimeoutException) {
-                    emit(cloudStreamFailure(evidence.transport(error, Stage.CONNECT)))
-                    return@flow
-                } catch (error: IOException) {
-                    emit(cloudStreamFailure(evidence.transport(error, Stage.CONNECT)))
+                                ),
+                            ),
+                        )
+                        return@flow
+                    }
+                val bytes = requireNotNull(prepared.body).size
+                if (rejected != null && bytes >= rejectedBytes) {
+                    emit(rejected)
                     return@flow
                 }
-            evidence.response = response
-            try {
-                readResponse(response, evidence, request) { emit(it) }
-            } finally {
-                response.body.close()
+                if (rejected != null) {
+                    currentCoroutineContext()[SizeRetryAuthorization]?.rejection?.invoke()?.let {
+                        emit(it)
+                        return@flow
+                    }
+                }
+                val failure = exchange(prepared, projection, evidence) { emit(it) } ?: return@flow
+                val recoverable = rejected == null && mayReduce(failure, evidence)
+                val smaller = if (recoverable) request.reducedAfterSizeRejection() else null
+                if (smaller == null) {
+                    emit(failure)
+                    return@flow
+                }
+                currentCoroutineContext().ensureActive()
+                rejected = failure
+                rejectedBytes = bytes
+                projection = smaller
             }
         }.flowOn(Dispatchers.IO)
+
+    private fun mayReduce(
+        failure: ModelEvent.Error,
+        evidence: WireFailureEvidence,
+    ): Boolean =
+        descriptor.protocol in SIZE_RECOVERY_PROTOCOLS && failure.isSizeRejection() && evidence.allowsSizeRecovery
+
+    @Suppress("ReturnCount") // Only wire.open is inside the transport catches; collector exceptions propagate.
+    private suspend fun exchange(
+        prepared: WireRequest,
+        request: ModelRequest,
+        evidence: WireFailureEvidence,
+        emit: suspend (ModelEvent) -> Unit,
+    ): ModelEvent.Error? {
+        evidence.requestHeaders(prepared.headers)
+        val response =
+            try {
+                wire.open(prepared)
+            } catch (error: WireRequestRejectedException) {
+                return ModelEvent.Error(
+                    ModelErrorCode.PROTOCOL,
+                    false,
+                    evidence
+                        .failure(
+                            Stage.CONFIGURATION,
+                            error.reason.diagnosticReason,
+                            false,
+                        ).copy(serverMessage = error.reason.guidance),
+                )
+            } catch (error: IOException) {
+                return evidence.transport(error, Stage.CONNECT)
+            }
+        return readExchange(response, request, evidence, emit)
+    }
+
+    private suspend fun readExchange(
+        response: WireResponse,
+        request: ModelRequest,
+        evidence: WireFailureEvidence,
+        emit: suspend (ModelEvent) -> Unit,
+    ): ModelEvent.Error? {
+        evidence.response = response
+        return try {
+            if (response.status in 200..299) {
+                readResponse(response, evidence, request, emit)
+                null
+            } else {
+                evidence.httpError()
+            }
+        } finally {
+            response.body.close()
+        }
+    }
 
     /** Override only for request-scoped protocol decoding state; never share it across streams. */
     protected open fun decoderFor(request: ModelRequest): StreamDecoder = newDecoder()
@@ -157,10 +210,6 @@ public abstract class WireModelProvider(
         request: ModelRequest,
         emit: suspend (ModelEvent) -> Unit,
     ) {
-        if (response.status !in 200..299) {
-            emit(evidence.httpError())
-            return
-        }
         val decoder = decoderFor(request)
         var terminalEmitted = false
         var failed = false
@@ -417,3 +466,9 @@ public fun resolveCredential(
     require(value.isNotBlank()) { "credential for $alias is blank" }
     return value
 }
+
+private val SIZE_RECOVERY_PROTOCOLS = setOf(ProviderProtocol.OPENAI_CHAT_COMPLETIONS, ProviderProtocol.OPENAI_RESPONSES)
+
+private fun ModelEvent.Error.isSizeRejection(): Boolean =
+    diagnostic?.reason == Reason.DEPLOYMENT_INPUT_TOO_LARGE ||
+        (diagnostic?.stage == Stage.HTTP && diagnostic?.httpStatus == 413)

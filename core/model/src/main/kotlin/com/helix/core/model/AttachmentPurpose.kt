@@ -12,4 +12,10 @@ package com.helix.core.model
 object AttachmentPurpose {
     const val REFERENCE = "REFERENCE"
     const val TOOL_OBSERVATION = "TOOL_OBSERVATION"
+    const val SCREEN_CAPTURE = "SCREEN_CAPTURE"
+
+    /** Forked or imported history has no native acquisition registration of its own. */
+    fun forCopiedHistory(purpose: String): String = if (purpose == SCREEN_CAPTURE) TOOL_OBSERVATION else purpose
+
+    fun isToolObservation(purpose: String): Boolean = purpose == TOOL_OBSERVATION || purpose == SCREEN_CAPTURE
 }

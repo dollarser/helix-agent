@@ -2,8 +2,10 @@ package com.helix.app.chat
 
 import com.helix.app.agent.ContextCompaction
 import com.helix.app.infrastructure.conversation.RoomConversationWorkspace
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.MessageAttachmentRepository
+import com.helix.feature.conversation.application.ForkPrefixException
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -40,21 +42,7 @@ internal class SessionFork(
                 val history = inertHistory(row)
                 val copied = storage.messages.copyHistory(history, identities.getValue(row.id), newSessionId)
                 sequences[row.sequence] = copied.sequence
-                storage.messageAttachments.bind(
-                    copied.id,
-                    storage.messageAttachments.listByMessage(row.id).map {
-                        val artifact =
-                            artifacts.getOrPut(it.artifactId) {
-                                storage.artifacts
-                                    .copyReference(
-                                        it.artifactId,
-                                        UUID.randomUUID().toString(),
-                                        newSessionId,
-                                    ).id
-                            }
-                        MessageAttachmentRepository.Binding(artifact, it.purpose, it.boundSha256)
-                    },
-                )
+                copyAttachments(row.id, copied.id, newSessionId, artifacts)
             }
             MessageEditHistory.copyToBranch(storage, sourceSessionId, newSessionId, sequences)
             storage.messages.append(
@@ -78,6 +66,33 @@ internal class SessionFork(
             )
             checkActive()
         }
+    }
+
+    private fun copyAttachments(
+        sourceMessageId: String,
+        copiedMessageId: String,
+        newSessionId: String,
+        artifacts: MutableMap<String, String>,
+    ) {
+        storage.messageAttachments.bind(
+            copiedMessageId,
+            storage.messageAttachments.listByMessage(sourceMessageId).map {
+                val artifact =
+                    artifacts.getOrPut(it.artifactId) {
+                        storage.artifacts
+                            .copyReference(
+                                it.artifactId,
+                                UUID.randomUUID().toString(),
+                                newSessionId,
+                            ).id
+                    }
+                MessageAttachmentRepository.Binding(
+                    artifact,
+                    AttachmentPurpose.forCopiedHistory(it.purpose),
+                    it.boundSha256,
+                )
+            },
+        )
     }
 
     private fun inertHistory(row: com.helix.core.storage.entity.MessageEntity) =
@@ -159,8 +174,8 @@ internal class SessionFork(
         sequences: Map<Long, Long>,
     ) {
         val checkpoint = plan.checkpoint ?: return
-        val through = sequences.filterKeys { it <= checkpoint.coveredThrough }.values.maxOrNull()
-        require(through != null) { "FORK_CHECKPOINT" }
+        val through =
+            sequences.filterKeys { it <= checkpoint.coveredThrough }.values.maxOrNull() ?: throw ForkPrefixException()
         val content =
             buildJsonObject {
                 put("coveredThrough", through)
@@ -170,7 +185,9 @@ internal class SessionFork(
                     buildJsonArray {
                         checkpoint.preservedMessageIds.forEach {
                             add(
-                                kotlinx.serialization.json.JsonPrimitive(identities.getValue(it)),
+                                kotlinx.serialization.json.JsonPrimitive(
+                                    identities[it] ?: throw ForkPrefixException(),
+                                ),
                             )
                         }
                     },

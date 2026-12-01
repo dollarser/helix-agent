@@ -16,10 +16,11 @@ internal suspend fun configureOwnedModelSession(
     chat: ChatService,
     session: String,
     mode: AgentMode,
+    budgets: TurnBudgets = TurnBudgets(4096),
     timing: (String, Long) -> Unit = { _, _ -> },
 ) {
     val seedStarted = android.os.SystemClock.elapsedRealtime()
-    val record = SessionRunControlRecord(mode, true, TurnBudgets(4096), ReasoningEffort.OFF, GoalBudgetDefaults.VALUE)
+    val record = SessionRunControlRecord(mode, true, budgets, ReasoningEffort.OFF, GoalBudgetDefaults.VALUE)
     storage.sessionRunControls.setForSession(session, record, System.currentTimeMillis())
     timing("run_control_persist_ms", android.os.SystemClock.elapsedRealtime() - seedStarted)
     val switchStarted = android.os.SystemClock.elapsedRealtime()

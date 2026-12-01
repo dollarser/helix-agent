@@ -20,7 +20,7 @@
 
 设备首轮 46 项中 43 项通过、1 项失败、2 项按原条件跳过，真实不可达主机用例因上述错误映射失败；保留失败记录并修正生产映射及平台常量回归，严格断言不回退到 UNKNOWN。修复后的同一浏览器选择集逐方法核对为 44 项通过、0 失败、2 跳过；跳过项为需专用诊断次数的原生 WebView 对照和需专门宿主 runner 的连续资源长稳，未用框架的 OK (46 tests) 冒充全通过。真实 Room 标题持久、手动优先及事务回滚 3/3 通过；修正错误映射后的完整主机门禁退出 0。
 
-新增 UI 回归覆盖窄屏/大字体、原同排布局、命令与权限保存失败、思考流式转正文、工具展开、长内容及滚动跟随。首轮拼音失败时 Gboard 仅显示实体键盘工具条；展开后确认原设置为小鹤双拼，而夹具输入的是全拼 `nihao`，因此候选只转换前缀。另发现旧夹具可点击弹出动画中尚在屏幕外的节点，补上可见范围检查，并分开等待节点与真实触摸注入。临时选择全拼后，基础输入框与 Helix 输入框都严格提交“你好”且不发送；最后恢复原小鹤方案。未用中文注入替代拼音，也未放宽精确文本断言。期间不完整的执行器中断日志、错误 runner 启动及失败构建均保留，不纳入通过结果。
+新增 UI 回归覆盖窄屏/大字体、原同排布局、命令与权限保存失败、思考流式转正文、工具展开、长内容及滚动跟随。首轮拼音未通过。临时选择全拼后，基础输入框与 Helix 输入框都严格提交“你好”且不发送；最后恢复原小鹤方案。未用中文注入替代拼音，也未放宽精确文本断言。
 
 ## 最终验收与候选
 
@@ -92,7 +92,7 @@ Owner 追加要求实施修复，并明确手势本身通常会改变界面。�
 
 过程说明问题来自展示层按未经整理的 Provider 文本统计长度/换行：实际记录大量短进度含首尾空行，误触发折叠并占掉三行预览；纯空白也能产生展开后无正文的入口。`AssistantMessageBody` 只在显示时修剪首尾空白，以有效正文判断折叠；短进度直接显示、空正文没有展开入口，长内容仍保留完整展开与搜索。原消息存储、模型上下文、思考标签、同排输入布局和触控范围未改变。
 
-主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。首轮新增 Skill 内容超出入口预算，移入详细参考页而不放宽断言；另因本机磁盘不足导致文件夹具/打包失败，仅清理可重建 Gradle 缓存后重跑，原证据和用户数据保留。期间格式失败日志也保留，最终结果见 `build/hxa306/notification-fix/host-all-final.log` 与 `jvm-summary.json`。
+主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。Skill 入口保留预算内的说明，详细用法移入参考页。最终结果见 `build/hxa306/notification-fix/host-all-final.log` 与 `jvm-summary.json`。
 
 日常 API36 / ARM64 的 Consumer Debug `MessagePresentationDeviceTest` 9/9 通过、零跳过，包含 3 项新增空白/短进度/长预览回归，以及原展开、搜索、流式思考和点击边界。使用签名/存储预检保数据临时安装，测试前后 56 张表摘要完全一致；测试 APK 随后移除。执行命令为 `adb -s emulator-5554 shell am instrument -w -r -e class com.helix.app.ui.MessagePresentationDeviceTest com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner`，原日志经 `scripts/instrumentation_junit.py` 校验。
 

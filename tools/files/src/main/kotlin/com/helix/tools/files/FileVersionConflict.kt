@@ -9,8 +9,8 @@ internal fun fileVersionConflict(
 ): String {
     val observed =
         mismatch.actualSha256.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-            ?: if (mismatch.actualSha256 == "missing") "missing" else "unknown (changed)"
-    return "expectedSha256 precondition failed (hash mismatch): $reference; " +
-        "expectedSha256=${mismatch.expected}, observedSha256=$observed. " +
-        "Re-read the file and retry with a fresh expectedSha256."
+            ?: if (mismatch.actualSha256 == "missing") "missing" else "unknown"
+    return "File version precondition failed (hash mismatch): $reference; " +
+        "priorSha256=${mismatch.expected}, observedSha256=$observed. " +
+        "Re-read the file and verify the intended change before retrying."
 }

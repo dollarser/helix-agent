@@ -16,6 +16,12 @@ interface InputRecoveryStore {
         at: Long,
     ): Boolean
 
+    fun park(
+        input: RecoveryInputCandidate,
+        reason: String,
+        at: Long,
+    ): Boolean
+
     fun fail(
         input: RecoveryInputCandidate,
         reason: String,
@@ -34,6 +40,16 @@ sealed interface InputRecoveryClaim {
     data object Unavailable : InputRecoveryClaim
 }
 
+sealed interface InputRecoveryValidation {
+    data object Ready : InputRecoveryValidation
+
+    data class Wait(
+        val reason: String,
+    ) : InputRecoveryValidation
+
+    data object AttachmentChanged : InputRecoveryValidation
+}
+
 object InputRecoveryPolicy {
     const val NOTICE_KIND = "INPUT_RECOVERY_NOTICE"
 
@@ -43,12 +59,8 @@ object InputRecoveryPolicy {
                 "PROCESS_INTERRUPTED",
                 "STEER_TARGET_FINISHED",
                 "INPUT_DELIVERY_FAILED",
-                "INPUT_REVALIDATION_FAILED",
-                "INPUT_CONFIGURATION_CHANGED",
+                "INPUT_ATTACHMENT_CHANGED",
                 "INPUT_ADMISSION_FAILED",
-                "TURN_NOT_COMPLETED",
-                "TURN_NEEDS_REVIEW",
-                "SESSION_NEEDS_ATTENTION",
             )
 }
 

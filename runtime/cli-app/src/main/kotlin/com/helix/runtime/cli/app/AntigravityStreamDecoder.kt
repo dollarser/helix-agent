@@ -8,6 +8,7 @@ import com.helix.core.model.ModelRole
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolName
 import com.helix.provider.api.StreamDecoder
+import com.helix.provider.api.wire.SseFramer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 /** Frame-bounded SSE parser; cumulative text is spooled by the existing subscription reader. */
@@ -23,53 +23,33 @@ internal class AntigravityStreamDecoder(
     private val names: Map<String, String>,
     private val saveReplay: (ModelMessage, JsonArray) -> Unit,
 ) : StreamDecoder {
-    private val line = ByteArrayOutputStream()
-    private val frame = StringBuilder()
+    private val events = mutableListOf<ModelEvent>()
+    private val framer =
+        SseFramer(FRAME_LIMITS, acceptBareDataField = false) { event ->
+            events += decodeFrame(Json.parseToJsonElement(event.data).jsonObject)
+            !ended
+        }
     private val history = AntigravityReplyHistory()
     private val calls = mutableListOf<AssistantToolCall>()
     private var ended = false
     private var observedContent = false
-    private var firstLine = true
     override val protocolEnded: Boolean get() = ended
 
-    override fun feed(chunk: ByteArray): List<ModelEvent> {
+    override fun feed(chunk: ByteArray): List<ModelEvent> = readFrames { framer.feed(chunk) }
+
+    private inline fun readFrames(read: () -> Unit): List<ModelEvent> {
         if (ended) return emptyList()
-        val events = mutableListOf<ModelEvent>()
         try {
-            for (byte in chunk) {
-                if (ended) break
-                if (byte == 10.toByte()) {
-                    consumeLine(events)
-                } else {
-                    require(line.size() < MAX_FRAME_BYTES) { "SSE line too large" }
-                    line.write(byte.toInt())
-                }
-            }
+            read()
+            check(framer.failure == null)
         } catch (cancelled: java.util.concurrent.CancellationException) {
+            events.clear()
             throw cancelled
         } catch (_: Exception) {
             AntigravityWireDiagnostic.report(AntigravityWireDiagnostic.Event.INVALID_FRAME)
-            ended = true
-            events += ModelEvent.Error(ModelErrorCode.PROTOCOL, false)
+            events += terminate(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))
         }
-        return events
-    }
-
-    private fun consumeLine(events: MutableList<ModelEvent>) {
-        var text = line.toByteArray().decodeToString(throwOnInvalidSequence = true).removeSuffix("\r")
-        line.reset()
-        if (firstLine) text = text.removePrefix("\uFEFF")
-        firstLine = false
-        if (text.isEmpty()) {
-            if (frame.isNotEmpty()) {
-                val data = frame.toString().removeSuffix("\n")
-                frame.setLength(0)
-                events += decodeFrame(Json.parseToJsonElement(data).jsonObject)
-            }
-        } else if (text.startsWith("data:")) {
-            require(frame.length + text.length <= MAX_FRAME_BYTES) { "SSE frame too large" }
-            frame.append(text.removePrefix("data:").removePrefix(" ")).append('\n')
-        }
+        return events.toList().also { events.clear() }
     }
 
     private fun decodeFrame(root: JsonObject): List<ModelEvent> {
@@ -190,13 +170,20 @@ internal class AntigravityStreamDecoder(
 
     override fun finish(): List<ModelEvent> {
         if (ended) return emptyList()
-        val tail = feed("\n\n".toByteArray())
+        val tail = readFrames { framer.finish(consumeFinalLine = true) }
         if (!ended) AntigravityWireDiagnostic.report(AntigravityWireDiagnostic.Event.INCOMPLETE)
         return if (ended) tail else tail + terminate(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))
     }
 
     private companion object {
-        const val MAX_FRAME_BYTES = 2 * 1024 * 1024
+        const val FRAME_LIMIT = 2 * 1024 * 1024
+        val FRAME_LIMITS =
+            SseFramer.Limits(
+                maxLineLength = FRAME_LIMIT,
+                lineUnit = SseFramer.LineUnit.WIRE_BYTES,
+                maxDataLength = FRAME_LIMIT,
+                dataCharge = SseFramer.DataCharge.RAW_FIELD,
+            )
     }
 }
 

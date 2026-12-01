@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shizuku_request_unavailable">无法请求授权。请打开 Shizuku，确认服务正在运行，然后重试。</string>
+</resources>

@@ -20,6 +20,17 @@ internal fun DevicePageNavigation(
         request?.route.orEmpty(),
         navigation,
         departure,
-        onConsumed = { request?.let { DevicePageTool.pending.compareAndSet(it, null) } },
+        onConsumed = {
+            request?.let {
+                val entry = navigation.currentBackStackEntry
+                if (it.providerSetup != null && entry?.arguments?.getString("setupId") == it.id) {
+                    androidx.lifecycle.ViewModelProvider(requireNotNull(entry))[
+                        com.helix.app.provider.ui.ProviderEditorState::class.java,
+                    ].requestedSetup = it.providerSetup
+                }
+                DevicePageTool.pending.compareAndSet(it, null)
+            }
+        },
+        onCancelled = { request?.let { DevicePageTool.pending.compareAndSet(it, null) } },
     )
 }

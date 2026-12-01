@@ -83,6 +83,25 @@ class TurnRoundCoordinatorTest {
         assertEquals(TurnState.NEEDS_REVIEW, coordinator.snapshot().phase)
     }
 
+    @Test fun responseReviewKeepsOriginalAnswerAndAdvancesOnlyOnCommit() {
+        val store = FakeStore()
+        val coordinator = coordinator(store)
+        val notice = TurnMessageDraft(ModelRole.SYSTEM, "review", "Consider the observed route")
+        kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }.apply(ModelEvent.TextDelta("original answer"))
+        store.fail = "review"
+        assertThrows(IllegalStateException::class.java) { coordinator.openResponseReview(notice, "review-call") }
+        assertEquals("first-model", coordinator.snapshot().modelCallId)
+        store.fail = null
+        assertTrue(coordinator.openResponseReview(notice, "review-call"))
+        assertEquals("original answer", store.reviewAnswer)
+        kotlinx.coroutines.runBlocking { coordinator.beginModelStream() }.apply(
+            ModelEvent.TextDelta("nothing reusable"),
+        )
+        assertFalse(coordinator.openResponseReview(notice, "duplicate"))
+        assertEquals("review-call", coordinator.snapshot().modelCallId)
+        assertEquals("nothing reusable", coordinator.currentStream().text)
+    }
+
     @Test fun responseReceiptsAloneAdvanceTheSameCoordinator() {
         val store = FakeStore()
         val coordinator = coordinator(store)
@@ -108,6 +127,19 @@ class TurnRoundCoordinatorTest {
     private fun coordinator(store: TurnRoundStore) = TurnRoundCoordinator("session", "turn", "first-model", store)
 
     private class FakeStore : TurnRoundStore {
+        var reviewAnswer: String? = null
+
+        override fun openResponseReview(
+            checkpoint: TurnTerminalCheckpoint,
+            notice: TurnMessageDraft,
+            nextModelCallId: String,
+        ): Boolean {
+            if (reviewAnswer != null) return false
+            commit("review")
+            reviewAnswer = checkpoint.assistantText
+            return true
+        }
+
         var fail: String? = null
         var continueAfterResults = true
         var collected = emptyList<TurnMessageDraft>()

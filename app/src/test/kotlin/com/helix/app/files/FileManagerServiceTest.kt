@@ -4,6 +4,7 @@ import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.core.workspace.WorkspaceLayout
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,10 +28,7 @@ import java.security.MessageDigest
  * batch shapes the UI drives — so a regression in the facade's region guard, conflict handling, or
  * trash name round-trip is caught on the fast JVM gate.
  *
- * The consumer test classpath carries the no-op [com.helix.app.allfiles.AllFilesModule]
- * (`AVAILABLE == false`), so [FileManagerService.sources] is deterministic here: exactly the
- * workspace. The developer all-files read-only path is covered by the variant-boundary check and
- * the device suite, not this JVM unit.
+ * No Android shared-storage grant is injected in this JVM fixture.
  */
 class FileManagerServiceTest {
     @get:Rule
@@ -80,6 +78,28 @@ class FileManagerServiceTest {
         assertEquals(500, listing.entries.size)
         assertTrue(listing.truncated)
         assertFalse(service.listing(scopeId, "input").truncated)
+    }
+
+    @Test
+    fun recursiveSearchReturnsNamesAndPathsOnlyWithinTheStartingDirectory() {
+        Files.createDirectories(real("work/branch/deep"))
+        Files.writeString(real("work/branch/deep/Needle.txt"), "nested")
+        Files.writeString(real("work/needle.txt"), "direct")
+        Files.writeString(real("input/needle.txt"), "outside")
+        val result = service.searchDirectory(scopeId, "work", "NEEDLE", SortKey.NAME) {}
+        assertEquals(listOf("work/branch/deep/Needle.txt", "work/needle.txt"), result.entries.map { it.relativePath })
+        assertFalse(result.truncated)
+        assertThrows(CancellationException::class.java) {
+            service.searchDirectory(scopeId, "work", "needle", SortKey.NAME) { throw CancellationException() }
+        }
+    }
+
+    @Test
+    fun recursiveSearchReportsTheDirectoryBudgetEvenWhenNothingMatches() {
+        repeat(130) { index -> Files.createDirectories(real("work/folder-$index")) }
+        val result = service.searchDirectory(scopeId, "work", "needle", SortKey.NAME) {}
+        assertTrue(result.entries.isEmpty())
+        assertTrue(result.truncated)
     }
 
     @Test
@@ -270,7 +290,7 @@ class FileManagerServiceTest {
     // ── Sources (来源标识) ────────────────────────────────────────────────────────────
 
     @Test
-    fun sourcesListWorkspaceMutableAndNoAllFilesInConsumer() {
+    fun sourcesListOnlyMutableWorkspaceWithoutStorageGrant() {
         val sources = service.sources()
         assertEquals(1, sources.size)
         val ws = sources.first()
@@ -432,8 +452,7 @@ class FileManagerServiceTest {
 
     @Test
     fun mutationOutsideAUserRegionFailsClosed() {
-        // The region guard is what keeps all-files scopes (non-workspace layout) read-only: a
-        // destination that is not inside input/work/output is refused before touching any file.
+        // A workspace destination outside input/work/output is refused before touching any file.
         seedText("work/a.txt", "a")
         val result = service.copy(scopeId, "work/a.txt", ".helix/steal.txt", overwrite = false)
         assertTrue(result is FileManagerService.FileOpResult.Error)

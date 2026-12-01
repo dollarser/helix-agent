@@ -88,7 +88,12 @@ class DetachedJobTasksDeviceTest {
             openTasks(f)
             f.denyOutput()
             assertEquals(BackgroundJobActionOutcome.FAILED, click(f, BackgroundJobAction.COLLECT))
-            assertFalse(f.output.exists())
+            assertEquals("retained-result", f.output.readText())
+            assertTrue(
+                f.storage.artifacts
+                    .listBySession(f.id)
+                    .none { it.purpose == "OUTPUT" },
+            )
             assertNotNull(ExecutionOwnershipStore(File(app.filesDir, "execution-admission/owner")).read())
             f.permission(SessionPermissionMode.FULL_ACCESS)
             assertEquals(BackgroundJobActionOutcome.SETTLED, click(f, BackgroundJobAction.COLLECT))

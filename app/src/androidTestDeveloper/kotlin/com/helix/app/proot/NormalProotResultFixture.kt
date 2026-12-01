@@ -41,7 +41,7 @@ internal class NormalProotResultFixture(
         call: LinuxRunTool.ParsedLinuxCall,
         spec: ProotJobSpec,
     ) {
-        storage.toolCalls.append("stored", "turn", call.toolCallId, "code_linux_run", "1", "{}", "RUNNING")
+        storage.toolCalls.append("stored", "turn", call.toolCallId, "bash", "1", "{}", "RUNNING")
         ProotJobBindingStore(storage).record(call, spec)
     }
 
@@ -94,11 +94,14 @@ internal class NormalProotResultFixture(
         assertEquals(1, storage.artifacts.listBySession("session").size)
     }
 
+    fun produced(call: LinuxRunTool.ParsedLinuxCall) = store.produced(requireNotNull(call.turnId), call.toolCallId)
+
     fun verify() {
         val file = requireNotNull(store.readLocal("turn", requireNotNull(savedCall)))
         assertTrue(file.isFile)
         org.junit.Assert.assertNull(client.fetch(requireNotNull(savedRecord)))
-        assertEquals(1, storage.artifacts.listBySession("session").size)
+        assertEquals(1, storage.artifacts.listBySession("session").count { it.purpose == "RUNTIME_EVIDENCE" })
+        assertEquals(1, storage.artifacts.listBySession("session").count { it.purpose == "OUTPUT" })
         val preview = ProotResultPreview.read(file, File(root, "preview"))
         assertEquals("TOOL_OUT\n", preview.stdout)
     }

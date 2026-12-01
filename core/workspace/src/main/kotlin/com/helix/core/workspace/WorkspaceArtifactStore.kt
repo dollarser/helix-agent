@@ -38,6 +38,8 @@ class WorkspaceArtifactStore(
     private val metadataRoot: (String) -> Path? = { null },
     private val externalScope: (String) -> Boolean = { false },
     private val deleteMovedSource: (Path) -> Unit = { Files.delete(it) },
+    private val atomicCreate: (Path, Path) -> Unit = ::linkNew,
+    private val checkWriteAccess: (String) -> Unit = {},
 ) {
     /**
      * A registered artifact (doc 02 §8 `artifacts` row shape: id, relativePath, mediaType, size,
@@ -72,12 +74,13 @@ class WorkspaceArtifactStore(
     }
 
     /**
-     * Creates any missing layout directories under the scope root (input/, work/, output/,
+     * Creates any missing layout directories under a managed scope root (input/, work/, output/,
      * .helix/, .helix/trash/, .helix/executions/). Idempotent.
      * @throws ScopeNotAvailable when the scope cannot be resolved.
      * @throws PathResolutionError on a forbidden symlink or escaping segment.
      */
     fun ensureLayout(scope: String) {
+        if (!hasManagedLayout(scope)) return
         val root = resolve(scope)
         val targets =
             listOf(
@@ -104,12 +107,12 @@ class WorkspaceArtifactStore(
     }
 
     /**
-     * Writes [bytes] to [path] atomically under the scope quota and optional 前置 hash, then
+     * Writes [bytes] to [path] under the scope quota and optional 前置 hash, then
      * probes and registers the artifact.
      *
      * Order (fail-closed at every step): scope resolve → path containment → layout region check →
-     * quota pre-check (the admission point; no temp is created on rejection) → 前置 hash → temp
-     * write + fsync + atomic replace → hash of written bytes → content probe → [sink].register.
+     * quota pre-check (the admission point; no temp is created on rejection) → temp
+     * write + fsync → publish under the requested hash or create-only condition → content probe → [sink].register.
      *
      * The quota is a *pre-admission* check and, for a serialized writer, a hard guarantee (see
      * [WorkspaceQuota]): after `usageBefore + bytes ≤ max` the atomic replace yields
@@ -138,13 +141,18 @@ class WorkspaceArtifactStore(
         sink: ArtifactSink? = null,
         turnId: String? = null,
         purpose: String = "OUTPUT",
+        createOnly: Boolean = false,
+        beforeReplace: (() -> Unit)? = null,
     ): WriteOutcome {
+        checkWriteAccess(path.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
         require(WorkspaceLayout.regionOf(path.relativePath) == region) {
             "destination must stay inside the $region region"
         }
+        require(beforeReplace == null || expectedPreviousSha256 != null)
+        require(!createOnly || expectedPreviousSha256 == null)
         documents(path)?.let { backend ->
-            val outcome = backend.write(path, bytes, expectedPreviousSha256, turnId)
+            val outcome = backend.write(path, bytes, expectedPreviousSha256, turnId, createOnly, beforeReplace)
             if (sink != null && sessionId != null) sink.register(sessionId, outcome.record.copy(purpose = purpose))
             return outcome
         }
@@ -159,7 +167,14 @@ class WorkspaceArtifactStore(
             WorkspaceQuota.ensureRoom(root, bytes.size.toLong(), quotaPolicy.maxWorkspaceBytes)
         }
 
-        val writtenHash = AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256)
+        val writtenHash = AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly, beforeReplace)
+
+        // Guarded replacement callers require a readback receipt, as on the document backend.
+        if (beforeReplace !=
+            null
+        ) {
+            check(AtomicFileWriter.sha256Hex(target) == writtenHash) { "Replacement not verified" }
+        }
 
         // Post-publish usage: under a serialized writer this is provably ≤ the cap (see the
         // class KDoc); it is the figure the UI shows and the next pre-check re-reads. It is
@@ -203,6 +218,8 @@ class WorkspaceArtifactStore(
      *
      * @param path the model reference (scope:...) of the destination.
      * @param region one of [WorkspaceLayout.regions]; the destination must stay inside it.
+     * @param beforeAtomicCreate when supplied, check immediately before exclusive atomic publication;
+     * fail instead of overwriting or falling back to a non-atomic copy.
      * @param expectedBytes the caller's declared byte count, or -1 when undeclared (quota input).
      * @param maxBytes the hard streaming cap; a write past it is abandoned, never published.
      * @param sessionId owning session for the artifact row (may be null to register as orphan).
@@ -218,8 +235,10 @@ class WorkspaceArtifactStore(
         sessionId: String? = null,
         sink: ArtifactSink? = null,
         turnId: String? = null,
+        beforeAtomicCreate: (() -> Unit)? = null,
         sourceInto: (OutputStream) -> Unit,
     ): WriteOutcome {
+        checkWriteAccess(path.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
         require(WorkspaceLayout.regionOf(path.relativePath) == region) {
             "destination must stay inside the $region region"
@@ -235,6 +254,9 @@ class WorkspaceArtifactStore(
         val digest = MessageDigest.getInstance("SHA-256")
         AtomicFileWriter.writeAtomicStream(
             target,
+            createOnly = beforeAtomicCreate != null,
+            beforeAtomicCreate = beforeAtomicCreate,
+            atomicCreate = atomicCreate,
         ) { out -> sourceInto(CappedDigestOutputStream(out, digest, maxBytes)) }
         val writtenHash = digest.digest().joinToString("") { "%02x".format(it) }
 
@@ -281,6 +303,22 @@ class WorkspaceArtifactStore(
         }
     }
 
+    /** Validate an existing writable user file without opening it for mutation. */
+    fun requireWritableOriginal(path: FileScopePath): String {
+        val region = requireNotNull(WorkspaceLayout.regionOf(path.relativePath))
+        checkWriteAccess(path.scopeId)
+        val backend = documentBackend(path.scopeId)
+        if (backend != null) {
+            backend.validateMutation(path.relativePath)
+            val stat = requireNotNull(backend.stat(path.relativePath))
+            require(!stat.directory && stat.supportsWrite)
+        } else {
+            val target = resolveContained(path, resolve(path.scopeId))
+            require(Files.isRegularFile(target) && Files.isWritable(target))
+        }
+        return region
+    }
+
     /** Verified scope resolution for streaming artifact registration; the caller owns closing. */
     fun openRead(path: FileScopePath): java.io.InputStream {
         if (privateMetadata(path) == null) documentBackend(path.scopeId)?.let { return it.read(path.relativePath) }
@@ -324,23 +362,16 @@ class WorkspaceArtifactStore(
         return ContentProbe.probe(target)
     }
 
-    /** Current aggregate usage of the scope, in bytes. */
-    fun usageBytes(scope: String): Long =
-        if (documents(scope) !=
-            null
-        ) {
-            -1
-        } else {
-            WorkspaceQuota.usageBytes(resolve(scope))
-        }
+    /** Managed quota usage, or -1 when the external provider/volume has no workspace quota. */
+    fun usageBytes(scope: String): Long = if (hasManagedLayout(scope)) WorkspaceQuota.usageBytes(resolve(scope)) else -1
 
-    /**
-     * Reclaims every abandoned temp file anywhere under the scope (recursively, including nested
-     * directories an interrupted write may have used and the `.helix/` metadata temp). The walk is
-     * rooted at the scope and never follows a symlinked directory, so it cannot leave the scope.
-     * @return the number of temp files removed.
-     */
-    fun reclaimTempFiles(scope: String): Int = AtomicFileWriter.cleanupRecursively(resolve(scope))
+    private fun hasManagedLayout(scope: String): Boolean = !externalScope(scope) && documentBackend(scope) == null
+
+    /** Reclaims temps inside managed storage. External resources only have app-private metadata to reclaim. */
+    fun reclaimTempFiles(scope: String): Int {
+        val root = if (hasManagedLayout(scope)) resolve(scope) else metadataRoot(scope) ?: return 0
+        return AtomicFileWriter.cleanupRecursively(root)
+    }
 
     /**
      * Stat metadata for [path] (HXA-042 `files_stat`). Bounded and existence-agnostic: a missing
@@ -375,52 +406,20 @@ class WorkspaceArtifactStore(
         )
     }
 
-    /**
-     * Lists the immediate children of a directory referenced by [path] (HXA-042 `files_list`).
-     * The referenced path must be an existing directory. Returns at most [maxEntries] entries
-     * (the first [maxEntries] in filesystem order), reporting [truncated] when more remain — a
-     * bounded listing the model can page by name. Only containment is enforced here; the tool
-     * layer decides whether to hide `.helix/` internals.
-     * @throws FileNotFoundException when [path] does not exist or is not a directory.
-     * @throws ScopeNotAvailable when the scope cannot be resolved.
-     * @throws PathResolutionError on a forbidden symlink or escaping segment.
-     */
+    /** Sorted, zero-based pages of immediate names. Concurrent edits can change later pages. */
     fun listDir(
         path: FileScopePath,
         maxEntries: Int,
+        offset: Long = 0,
+        checkpoint: () -> Unit = {},
     ): ListResult {
-        documents(path)?.let { return it.list(path, maxEntries) }
+        require(maxEntries >= 0 && offset >= 0)
+        checkpoint()
+        documents(path)?.let { return it.list(path, maxEntries, offset, checkpoint) }
         val root = privateMetadata(path) ?: resolve(path.scopeId)
         val dir = resolveContained(path, root)
-        if (!Files.exists(dir) || !Files.isDirectory(dir)) {
-            throw FileNotFoundException("not a directory: ${path.toModelReference()}")
-        }
-        require(maxEntries >= 0)
-        val names = java.util.PriorityQueue<String>(compareByDescending { it })
-        var truncated = false
-        Files.list(dir).use { stream ->
-            stream.forEach { entry ->
-                val name = entry.fileName.toString()
-                if (names.size < maxEntries) {
-                    names.add(name)
-                } else {
-                    truncated = true
-                    retainEarlierName(names, name, maxEntries)
-                }
-            }
-        }
-        return ListResult(names.sorted(), truncated)
-    }
-
-    private fun retainEarlierName(
-        names: java.util.PriorityQueue<String>,
-        name: String,
-        limit: Int,
-    ) {
-        if (limit > 0 && name < names.peek()) {
-            names.poll()
-            names.add(name)
-        }
+        if (!Files.isDirectory(dir)) throw FileNotFoundException("not a directory: ${path.toModelReference()}")
+        return sortedDirectoryPage(dir, offset, maxEntries, checkpoint)
     }
 
     /**
@@ -475,6 +474,7 @@ class WorkspaceArtifactStore(
         path: FileScopePath,
         region: String?,
     ) {
+        checkWriteAccess(path.scopeId)
         if (region != null) {
             require(WorkspaceLayout.isRegion(region)) { "region must be one of ${WorkspaceLayout.regions}" }
             require(WorkspaceLayout.regionOf(path.relativePath) == region) {
@@ -516,6 +516,7 @@ class WorkspaceArtifactStore(
         region: String,
         overwrite: Boolean,
     ): CopyMoveOutcome {
+        checkWriteAccess(dst.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
         require(WorkspaceLayout.regionOf(dst.relativePath) == region) {
             "destination must stay inside the $region region"
@@ -533,8 +534,13 @@ class WorkspaceArtifactStore(
         ensureWritableTarget(target, overwrite)
         val overwritten = Files.exists(target)
         val size = Files.size(source)
-        if (!externalScope(dst.scopeId)) WorkspaceQuota.ensureRoom(dstRoot, size, quotaPolicy.maxWorkspaceBytes)
-        val sha = streamCopyAndHash(source, target)
+        val sha =
+            if (overwritten && Files.isSameFile(source, target)) {
+                AtomicFileWriter.sha256Hex(source)
+            } else {
+                if (!externalScope(dst.scopeId)) WorkspaceQuota.ensureRoom(dstRoot, size, quotaPolicy.maxWorkspaceBytes)
+                streamCopyAndHash(source, target)
+            }
         return CopyMoveOutcome(dst.relativePath, size, sha, usageBytes(dst.scopeId), overwritten)
     }
 
@@ -584,6 +590,8 @@ class WorkspaceArtifactStore(
         region: String,
         overwrite: Boolean,
     ): CopyMoveOutcome {
+        checkWriteAccess(dst.scopeId)
+        checkWriteAccess(src.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
         require(WorkspaceLayout.regionOf(dst.relativePath) == region) {
             "destination must stay inside the $region region"
@@ -601,6 +609,15 @@ class WorkspaceArtifactStore(
         ensureWritableTarget(target, overwrite)
         val overwritten = Files.exists(target)
         val size = Files.size(source)
+        if (overwritten && Files.isSameFile(source, target)) {
+            return CopyMoveOutcome(
+                dst.relativePath,
+                size,
+                AtomicFileWriter.sha256Hex(source),
+                usageBytes(dst.scopeId),
+                true,
+            )
+        }
         if (srcRoot == dstRoot) {
             val sha = AtomicFileWriter.sha256Hex(source)
             if (overwritten) {
@@ -660,18 +677,27 @@ class WorkspaceArtifactStore(
 
     fun supportsRecoverableTrash(scope: String): Boolean = metadataRoot(scope) != null
 
-    fun moveToTrash(path: FileScopePath): TrashEntry =
-        backupTrash(path.scopeId)?.move(path) ?: trashOperations.moveToTrash(path)
+    fun moveToTrash(path: FileScopePath): TrashEntry {
+        checkWriteAccess(path.scopeId)
+        return backupTrash(path.scopeId)?.move(path) ?: trashOperations.moveToTrash(path)
+    }
 
-    fun restoreFromTrash(trashRef: FileScopePath): TrashRestoreOutcome =
-        backupTrash(trashRef.scopeId)?.restore(trashRef) ?: trashOperations.restoreFromTrash(trashRef)
+    fun restoreFromTrash(trashRef: FileScopePath): TrashRestoreOutcome {
+        checkWriteAccess(trashRef.scopeId)
+        return backupTrash(trashRef.scopeId)?.restore(trashRef) ?: trashOperations.restoreFromTrash(trashRef)
+    }
 
-    fun purgeTrashEntry(trashRef: FileScopePath): PurgeOutcome =
-        backupTrash(trashRef.scopeId)?.purge(trashRef) ?: trashOperations.purgeTrashEntry(trashRef)
+    fun purgeTrashEntry(trashRef: FileScopePath): PurgeOutcome {
+        checkWriteAccess(trashRef.scopeId)
+        return backupTrash(trashRef.scopeId)?.purge(trashRef) ?: trashOperations.purgeTrashEntry(trashRef)
+    }
 
     fun deletePermanentlyForPrivacy(path: FileScopePath): Boolean = privacyOperations.deletePermanentlyForPrivacy(path)
 
-    fun clearForPrivacy(scope: String) = privacyOperations.clearForPrivacy(scope)
+    fun clearForPrivacy(scope: String) {
+        require(hasManagedLayout(scope)) { "Privacy cleanup requires a managed workspace" }
+        privacyOperations.clearForPrivacy(scope)
+    }
 
     /** Fail-closed conflict pre-check for [copyFile]/[moveFile]: a directory is never a target. */
     private fun ensureWritableTarget(
@@ -901,7 +927,7 @@ data class StatInfo(
     val mtimeEpochMillis: Long,
 )
 
-/** One bounded page of [WorkspaceArtifactStore.listDir] (HXA-042 `files_list`). */
+/** One bounded page of [WorkspaceArtifactStore.listDir]. */
 data class ListResult(
     val entries: List<String>,
     val truncated: Boolean,

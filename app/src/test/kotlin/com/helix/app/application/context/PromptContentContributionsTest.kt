@@ -52,7 +52,7 @@ class PromptContentContributionsTest {
         val admitted = resolve(listOf(contribution), setOf("skills_read")).single()
         assertEquals(PromptContentRetention.OPTIONAL, admitted.retention)
         assertEquals("skills_read", admitted.readReference!!.tool)
-        assertTrue(admitted.readReference!!.argumentsJson.contains(key.snapshotHash))
+        assertEquals("""{"skill":"fixture"}""", admitted.readReference!!.argumentsJson)
         assertEquals(absent.contentHash, admitted.contentHash)
     }
 
@@ -82,7 +82,7 @@ class PromptContentContributionsTest {
         assertEquals(listOf("plugin-a", "plugin-b"), section.identity!!.owners.map { it.id })
         assertEquals(listOf(7L, 8L), section.identity!!.owners.map { it.revision })
         assertEquals(key.snapshotHash, section.identity!!.revision)
-        assertTrue(section.readReference!!.argumentsJson.contains(key.snapshotHash))
+        assertEquals("""{"skill":"fixture"}""", section.readReference!!.argumentsJson)
         assertEquals(TrustLevel.UNTRUSTED, section.trust)
         assertEquals(PromptContentRetention.OPTIONAL, section.retention)
         assertEquals(2, resolve(items + items.first().copy(description = "different facts"), emptySet()).size)

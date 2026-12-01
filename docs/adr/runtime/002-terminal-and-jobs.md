@@ -11,8 +11,11 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ## Decision
 
+“脚本调用工具”开启时，宿主为有原任务身份的 Linux 脚本提供工具调用入口。每个子调用按原会话权限独立裁决。后台 Job 的入口受原 Turn 生命周期、Job 状态与审批期限约束。
+
 - 一次性 Job、异步 Job、手动 PTY Session 分开建模；观察页面不启动执行。后台启动返回 accepted 不是完成，结束事件不自动唤醒模型。
 - 日志批次绑定 Job/generation、游标、stream、字节和结束/截断标志；重复读取幂等，跨 Job 拒绝，缺口可见。慢读端不阻塞进程 drain，UTF-8 跨批解码。初始限额：IPC 每批 32 KiB、每 Job UI 缓存 256 KiB、spool 每 Job 4 MiB/总 16 MiB；参数变化需压力证据。日志预览不代替最终结果与产物哈希。
+- Developer 工具 `code_linux_job_read_log` 每页按当前会话解析原调用；模型按原 `logRef`、来源和流回传 `nextCursor` 续读同一脱敏快照。失配后可选择从首页重读。
 - Runtime 拥有进程组、PTY、租期、日志和退出事实；应用服务拥有任务来源、授权与 Workspace 关联。Session 身份/generation 不等同 PID，连接状态与执行状态分离。
 - 异步 Job 有持久身份、显式 Runtime owner、租期和累计预算，初始默认 5 分钟/最大 30 分钟并受其他剩余预算限制，不自动续期。主进程死亡后继续必须已有有效后台路径，否则取消/对账。
 - 手动终端为 developer/Advanced 用户主动开启的可信 USER 入口，人工按键不逐字符审批；模型/MCP/Skill/网页不能借会话 ID 获得写入 PTY 权限。当前设计不提供模型交互输入接口。
@@ -44,7 +47,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 媒体载荷映射到 guest `/data/helix-media`，匹配 Android linker 的系统 namespace 路由，使平台 sphal/gralloc 能被 MediaCodec 解析。该映射只绑定 APK 原生库和命令目录，不绑定宿主 `/data`、凭据或修改 Android linker 配置。
 
-PRoot 已有共享 UID、原 Job 进程组/取消/预算/日志/恢复语义保持。多输入和滤镜/字幕/编码策略交给模型与 FFmpeg；额外资源仍受原执行权限。显式 snapshot 的输入快照使用 Job 64 MiB/128 MiB 传输上限，stdout 和旧 result.txt 预览限额不因此扩大。仅 snapshot 沿 `output/` 文件导入发布约定；默认原位模式登记原文件引用，不复制文件正文。两路均按原 session/turn 幂等结算，不覆盖被用户改动的文件，不重跑命令补收取。
+PRoot 沿用共享 UID、原 Job 进程组、取消、预算、日志和恢复语义。模型选择 FFmpeg 的输入、滤镜与编码策略。原位作业通过 `artifacts` 登记实际文件；按原 session/turn 幂等结算，重试收取不会重新执行命令。
 
 Standard 不因本裁决加入 PRoot/FFmpeg，已有图片与视觉功能不变。编译组件、设备能力、输出文件完整性和媒体任务正确性分别反馈；未经过当前设备验证的 MediaCodec/Bionic-in-PRoot 路径不写成已验收。正式制品继续核对全部依赖、来源许可和 25 MB 增量门槛。
 
@@ -52,7 +55,7 @@ Standard 不因本裁决加入 PRoot/FFmpeg，已有图片与视觉功能不变�
 
 启动、status/await、collect/ACK、cancel 原 Job 和停止等待按共同结果契约收敛，保留各自身份、effect 和生命周期。模型可发现的操作与 UI 观察共享原持久事实，不能凭 toolName/任意 JSON 猜 Job 已完成或已收取。
 
-这些语义先在 HXA-286 冻结，HXA-288 执行核心实现后再与 287 的完整 Turn 最小纵切集成。原 jobId/executionId 与长期 ExecutionResource/resourceId、实例 generation、当前控制 callId 分开；调用返回、进程退出、输出收尽和结果落盘分别记录。进程退出不是输出 drain/EOF 或 collect/ACK 的完成证明，截断/缺口明确；cancel requested/confirmed 不冒充实际退出。按原身份重启 reconcile，迟到旧实例不改新实例，未知效果不得重发命令，原输出/资源 owner 完成其清理责任。
+[HXA-287](../../completion-records/HXA-287.md) 已交付完整 Turn 宿主。[HXA-288](../../completion-records/HXA-288.md) 的原位执行、Job 观察与产物登记已验收；执行角色、视觉披露和请求路径投影的局部评估已结束。原 jobId/executionId 与长期 ExecutionResource/resourceId、实例 generation、当前控制 callId 分开；调用返回、进程退出、输出收尽和结果落盘分别记录。进程退出不是输出 drain/EOF 或 collect/ACK 的完成证明，截断/缺口明确；cancel requested/confirmed 不冒充实际退出。按原身份重启 reconcile，迟到旧实例不改新实例，未知效果不得重发命令，原输出/资源 owner 完成其清理责任。
 
 本任务整理既有 Job 能力，不启用模型写入手动 PTY、不新增持久 Shell 平台。原日志、租期、进程组、物理槽与未知效果保护继续适用；产物 publication 复用现有 Workspace 归属与幂等收取。
 
@@ -66,11 +69,11 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 
 ### 工作目录、输入与产物（2026-10-17 目标契约）
 
-手动 PTY 挂载 App/managed 中的实际目录，抽屉默认目录独立于聊天。2026-10-21 Owner 明确要求 Job 默认在已授权的真实工作区执行：`code_linux_run`/`code_linux_job_start` 默认 `in_place`，在支持的 App/managed 及当前已授权、已启用 PATH 根挂载原目录；`snapshot` 为显式选择，不静默回退。调用前冻结 Workspace 引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。恢复原活实例、创建新实例和重发命令分别表达，进程死亡不保留 shell 内存。原位/Binder/Room 与日志恢复的后续有界验收见[结果日志收尾](../../development/result-log-closeout.md)，不外推完整迁移矩阵或其他 OEM。
+同步 `bash` 和后台 `code_linux_job_start` 在已授权、支持直接挂载的真实工作区执行。调用前冻结工作区引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。手动 PTY 的目录独立于聊天。进程死亡后的原 Job 恢复继续按持久事实处理。
 
-真实工作区支持时与原生文件/exec/终端共享资源。URI-native 消费者直接使用 Provider；只有不支持 URI、确需 POSIX 桥接的消费者才物化。worktree/snapshot 是明确模式，远程本身不要求复制；并发不增加全局文件/结果锁，不向任意 Shell 承诺原子 CAS。原位模式不收取文件内容，仅传日志和显式 `artifacts` 清单，核对原版本后登记原路径；无需 `output/` 约定。取消不回滚真实文件修改，结果恢复不重跑命令。287/288 的完整联合矩阵和类型化资源迁移仍独立验收。
+文件、命令和终端在支持的工作区共享真实目录。URI-native 消费者直接使用 Provider。PRoot 传输有界日志与显式 `artifacts` 的登记信息，核验后登记原路径。进程取消时已经发生的文件修改保留。
 
-原位模式输入沿真实目录层级使用，不复制或改名；引用必须在本次挂载工作区内。显式快照暂沿已有输入映射及 `output/` 发布约定，跨来源映射重构仍归 286/288，不据此声称完成整项迁移。输出核验、产物登记和回写源文件分别记录；登记失败按原 receipt 继续收取，不重新执行命令，不覆盖后来改动的文件。共用 [第 23.7.3 节](../../architecture/harness-refactor-plan.md#2373-目录优化与工作副本迁移检查点) 的 Room/执行联合门槛，不新增模型 PTY 能力。
+命令按挂载目录中的真实层级访问文件。需要保留原件时可指定不同的输出路径。登记失败沿用原 receipt 收取，保留执行身份和版本检查。
 
 ## Alternatives considered
 
@@ -213,7 +216,7 @@ DocumentsContract 不保证独占创建、原子替换 rename、锁等 Git 所�
 
 ## Decision history — 2026-11-01：Python/Node 任务工具桥与脚本资源
 
-Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。显式 `toolBridge=true` 且用户开启脚本委托时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import helix; helix.call(name,args)` 与 Node `import {call} from '/tmp/helix.mjs'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
+Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。当时要求用户开关与逐次选择同时满足（2026-11-30 移除逐次选择），此时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import helix; helix.call(name,args)` 与 Node `import {call} from '/tmp/helix.mjs'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
 
 前台桥随原调用结束关闭；后台 Job 只能在原 Turn 活跃、原持久 Job 未终结及批准 deadline 内保留，不能借短提交调用结束扩大权限或跨任务恢复。主进程/Runtime 重启不恢复临时能力，也不重放未确认请求。PRoot 与应用共享 UID，不声称强凭据隔离。Skill 仅将经固定 tree hash 校验的脚本资源暂存到 Job `/tmp/skill`，仍在用户选定的真实工作区执行，源资源无写回。stdin/日志/产物沿原运行器交付，不新增第二套任务循环。
 
@@ -224,3 +227,45 @@ HXA-240 API36 实测暴露 `/opt` guest 路径缺少 Android sphal namespace；�
 ## Decision history — 2026-11-12：同步 MediaCodec 生命周期修复
 
 固定 FFmpeg 9.0.2 载荷增加可复建、逐文件 SHA 绑定的窄补丁：不再为 global-header 先发 dummy EOS 后 flush encoder。Android 仅定义 decoder flush，真实编码包及原 extradata BSF 保留配置数据。同步模式仍执行同步 API，未通过改成 async 或弱化输出验证掩盖失败。原始源码树保持不变，补丁树独立校验，制品身份锁显式更新，LGPL/组件/ABI/25MB门槛不变。
+
+## Decision history — 2026-11-23：永久删除会话时终止独立后台 Job
+
+普通 Turn 结束后，独立 PRoot Job 继续使用原会话、Turn 和工具调用绑定。永久删除该会话时，宿主按原执行身份查找仍受管的 Job，通过原 Runtime 请求停止并核实退出，之后才擦除绑定。若仍在退出、无法确认身份或无法证明进程已退出，保留会话及原绑定供重试。删除期间新进入的 Turn 须重新检查。此过程不依赖 Goal、提醒或当前工作目录。归档不触发清理。
+
+[Hermes Agent 的会话关闭](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/run_agent.py#L4299-L4326)按会话筛选已登记进程；[Codex 的进程管理器](https://github.com/openai/codex/blob/ccf9be8cc458bd6b8336fe84d68d8893f2691a5e/codex-rs/core/src/unified_exec/process_manager.rs#L1797-L1813)终止所属命令。这两个关闭入口均无逐项确认物理退出的保证。Helix 的额外核验沿用自身 Runtime 契约，因为永久删除会擦除日后核对退出所需的绑定。
+
+## Decision history — 2026-11-26：Developer PRoot 日志续读
+
+`code_linux_job_read_log` 首页省略 `cursor`，仅在还有下一页时返回 `nextCursor`。每次续读重新验证同会话原调用与 Job 绑定，并按请求读取所选日志。游标校验覆盖原 `logRef`、saved/live 来源、stdout/stderr 流、当前脱敏文本的 SHA-256 和下一页 Unicode 码点位置。相同快照可重复读取同一页；日志增长、流或来源切换、位置不符时拒绝拼接，调用者可选择从首页重读。读取操作保持只读和原有授权边界。该选择参考 [MCP 分页](https://modelcontextprotocol.io/specification/2025-11-25/server/utilities/pagination) 的不透明续页契约，内容版本按本地实际可见的日志计算。
+
+## Decision history — 2026-11-27：移除 Linux Job 快照模式
+
+Owner 要求同步和后台 Linux Job 只在获准工作区原位执行。保留原件可另存结果，附件导入单独调研。[Claude Code 工作区写入](https://code.claude.com/docs/en/sandboxing) · [Codex CLI 工作目录](https://learn.chatgpt.com/docs/developer-commands?surface=cli)
+
+## Decision history — 2026-11-28：模型以一条 shell 字符串启动 Linux 命令
+
+同步入口（当时注册为 `code_linux_run`，对模型公开为 `bash`）和后台入口 `code_linux_job_start` 统一采用必填 `script`。普通程序与含展开、替换或管道的命令均以原字符串传给 `/bin/sh -c`。审批展示待执行的完整命令。运行时内部需要直接启动程序的调用方可继续传类型化参数数组。后台租期、取消与收取沿用原 Job 身份。
+
+Claude Agent SDK、OpenCode 和 Gemini CLI 的 shell 工具均接受单字符串，Codex Rust 按配置选择 shell 字符串或直接参数数组。内置模型对照中，统一字段和说明的候选在两道展开题中首次执行正确 6/6，双字段及增加并排示例的两组均为 0/6。逐题数据与版本化源码见 [HXA-288](../../completion-records/HXA-288.md#linux-命令输入的模型对照2026-11-28)。
+
+## Decision history — 2026-11-28
+
+### 命令启动、等待与恢复
+
+前台超时、后台租期和 AUTO 等待窗口按审批时相同的规则读取显式数值。启动前先打开所需文件描述符，占用被拒时退回租期。Binder 客户端可确认命令尚未提交时结算占用；提交结果未知时保留原执行身份与占用，等待可核实的终态。`ORPHANED` 向恢复层报告 `Unknown`。AUTO 在等待窗口内完成时，启动回执须同时容纳收取结果与等待状态字段。
+
+### 同步 Linux 工具的规范名
+
+同步 Linux 命令的唯一工具 ID 为 `bash`。工具目录、模型请求、权限规则、审批、执行与新调用记录共用此名，移除 `code_linux_run` 的注册和别名转发。这样模型从目录发现的名称与用户在审批和审计中看到的名称一致。后台工具 `code_linux_job_start` 继续按原调用身份观察与收取，两种入口都要求 `script`，由 `/bin/sh -c` 执行。
+
+OpenCode v1.2.0 用 `Tool.define("bash", …)` 定义内置工具，将 `BashTool` 注册到工具目录，再以 `tools[item.id]` 组装模型工具表。这为注册 ID 与模型工具名共用 `bash` 提供了同层先例。Helix 的执行 shell、审批与 Job 生命周期由本 ADR 规定。[工具定义](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts#L55) · [注册目录](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/registry.ts#L101) · [模型工具表](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/session/prompt.ts#L777-L782)
+
+## Decision history — 2026-11-30：任务内脚本按需请求工具
+
+`bash`、`code_linux_job_start` 与 `skills_run` 移除模型侧的工具桥参数。宿主按用户开关与原任务身份提供入口，子调用继续经过 Dispatcher 的权限、审批与审计流程。独立手动终端没有原会话调用身份。官方先例及授权边界见 [QuickJS ADR](003-quickjs.md)。
+
+## Decision history — 2026-11-30：后台 Linux Job 区分运行器失败与命令退出
+
+[Claude Code Bash](https://code.claude.com/docs/en/tools-reference#bash-tool) 按命令及其退出码解释结果，并可在后台继续运行；公开文档未规定启动失败的结构化字段。[Hermes terminal](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/terminal_tool.py#L3218-L3225) 单独返回后台启动错误，而[进程观察器](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/process_registry.py#L1426-L1435) 读取实际子进程的 returncode。Helix 采用这一区分，不沿用异常文字或 `-1` 哨兵。
+
+运行器在产生 `FAILED` 的分支将已知事实作为闭集 `failureReason` 与终态一起原子写入 journal 并纳入 `terminalCommit`：执行器拒绝、loader 不可用、启动进程失败、不能确认子进程 PID、其余生命周期异常。最后一类仅说明运行器异常，不说明命令是否已启动。AUTO start 完成时复用 collect 的同一结果；观察到已知终态的后台提交也引用原记录。没有实测退出码就保留 `exitCode: null`；无原因的记录不推断，不把取消、超时或 ORPHANED 改写成启动失败，不向模型返回异常正文、路径或堆栈。

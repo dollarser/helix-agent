@@ -51,24 +51,14 @@ internal class RoomGoalEditSettlement(
         control: GoalControlEntity,
     ): Boolean {
         val pending = Json.parseToJsonElement(requireNotNull(control.pendingJson)).jsonObject
-        if ("budgets" in pending) {
-            val values = pending["budgets"]?.jsonObject
-            val budgets =
-                goal.budgets.copy(
-                    maxGoalRounds =
-                        values?.get("max_goal_rounds")?.let {
-                            requireNotNull(
-                                ToolJsonNumbers.intOrNull(it),
-                            ) { "max_goal_rounds must be an exact 32-bit integer" }
-                        }
-                            ?: goal.budgets.maxGoalRounds,
-                )
+        pending["max_goal_rounds"]?.let { rounds ->
+            val budgets = goal.budgets.copy(maxGoalRounds = requireNotNull(ToolJsonNumbers.intOrNull(rounds)))
             val next = GoalReducer.reduce(goal.toRuntimeGoal(), GoalEvent.BudgetsUpdated(budgets))
             if (next.ignored) return false
             storage.goals.updateGoal(next.state.toStoredGoal())
         }
         pending["objective"]?.jsonPrimitive?.content?.let { storage.goals.updateObjective(goal.id, it) }
-        if (pending["status"]?.jsonPrimitive?.content == "active" && goal.state == "BLOCKED") {
+        if (pending["action"]?.jsonPrimitive?.content == "resume" && goal.state == "BLOCKED") {
             com.helix.app.infrastructure.agent
                 .RoomGoalBlockerResolution(
                     storage,

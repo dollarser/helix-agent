@@ -8,6 +8,7 @@ import com.helix.runtime.proot.core.JobExecutionWindow
 import com.helix.runtime.proot.core.JobZipWriter
 import com.helix.runtime.proot.core.ZipJobExtractor
 import com.helix.runtime.proot.ipc.ProotJobCommand
+import com.helix.runtime.proot.ipc.ProotJobFailureReason
 import com.helix.runtime.proot.ipc.ProotJobHandler
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobRefusal
@@ -331,7 +332,7 @@ class ProotJobRunner private constructor(
             executionWindows.remove(spec.jobId)
             cancellationFlags.remove(spec.jobId)
             capacity.finishJob(spec.jobId)
-            store.put(pending.copy(state = ProotJobState.FAILED, terminalAtEpochMs = System.currentTimeMillis()))
+            store.put(pending.failed(ProotJobFailureReason.EXECUTOR_REJECTED, null))
             ProotJobSubmitResult.Rejected(ProotJobRefusal.EXECUTION_BUSY)
         } catch (failure: Exception) {
             owners.release(spec.jobId)
@@ -378,8 +379,8 @@ class ProotJobRunner private constructor(
             // 1) Extract + re-verify the input archive (untrusted bytes: central
             //    directory scan, path validation, per-entry manifest re-hash).
             val jobDir = store.jobDir(spec.jobId)
-            val snapshot = File(jobDir, "workspace")
-            val workspace = ProotLiveWorkspace.resolve(context, spec) ?: snapshot
+            val privateWorkspace = File(jobDir, "workspace")
+            val workspace = ProotLiveWorkspace.resolve(context, spec) ?: privateWorkspace
             val inputArchive = File(jobDir, "input.zip")
             ParcelFileDescriptor.AutoCloseInputStream(inputPfd).use { input ->
                 FileOutputStream(inputArchive).use { out ->
@@ -391,7 +392,7 @@ class ProotJobRunner private constructor(
             }
             val extraction =
                 try {
-                    ZipJobExtractor.extract(inputArchive, snapshot)
+                    ZipJobExtractor.extract(inputArchive, privateWorkspace)
                 } catch (e: JobArchiveException) {
                     terminalInputInvalid(pending, outputPfd)
                     return
@@ -480,14 +481,12 @@ class ProotJobRunner private constructor(
             if (stdinFile != null) builder.redirectInput(stdinFile)
             builder.environment().clear()
             builder.environment().putAll(spec.environment)
-            spec.toolBridge?.let {
-                ProotScriptTools.prepare(
-                    jobTmp,
-                    it,
-                    builder.environment(),
-                    System.currentTimeMillis() + spec.deadlineMs,
-                )
-            }
+            ProotScriptTools.prepare(
+                jobTmp,
+                spec.toolBridge,
+                builder.environment(),
+                System.currentTimeMillis() + spec.deadlineMs,
+            )
             privateBuildEnvironment(jobTmp).forEach { (key, value) -> builder.environment().putIfAbsent(key, value) }
             // Device-verified mandatory environment (HXA-084 probe): this Termux
             // build of PRoot cannot find its own libraries (no RPATH), insists on
@@ -507,7 +506,7 @@ class ProotJobRunner private constructor(
             // stays the HXA-081 lock; the copy is APK-signature protected).
             val executableLoader = executableLoader(context, installDir)
             if (executableLoader == null) {
-                terminalFailed(pending, outputPfd, null, "executable loader is unavailable: $loaderError")
+                terminalFailed(pending, null, ProotJobFailureReason.LOADER_UNAVAILABLE)
                 return
             }
             builder.environment()["PROOT_LOADER"] = executableLoader.absolutePath
@@ -526,7 +525,7 @@ class ProotJobRunner private constructor(
                 try {
                     processOwner.start { builder.start() }
                 } catch (e: Exception) {
-                    terminalFailed(pending, outputPfd, null, "launch failed: ${e.message?.take(120)}")
+                    terminalFailed(pending, null, ProotJobFailureReason.PROCESS_START_FAILED)
                     return
                 }
             // Resolve the host pid before starting the stream pumps: an output cap
@@ -535,7 +534,7 @@ class ProotJobRunner private constructor(
             val childPid = childPid(process).also { processOwner.pid = it }
             if (childPid == null) {
                 process.destroyForcibly()
-                terminalFailed(pending, outputPfd, null, "cannot identify the child pid")
+                terminalFailed(pending, null, ProotJobFailureReason.CHILD_PID_UNAVAILABLE)
                 return
             }
             val stdout =
@@ -650,7 +649,7 @@ class ProotJobRunner private constructor(
             // An unexpected lifecycle failure is a terminal FAILED with the process
             // exit when there was one — never a crash of the companion.
             val exit = processOwner.exitCode()
-            terminalFailed(pending, outputPfd, exit, "lifecycle failure: ${e.message?.take(120)}")
+            terminalFailed(pending, exit, ProotJobFailureReason.LIFECYCLE_FAILED)
         } finally {
             // A terminal UNKNOWN/ORPHANED record is not permission to overlap a still-live process.
             processOwner.awaitExit()
@@ -717,24 +716,13 @@ class ProotJobRunner private constructor(
         return true
     }
 
-    @Suppress("SwallowedException") // the PFD must close in EVERY outcome
-
     private fun terminalFailed(
         pending: ProotJobRecord,
-        outputPfd: ParcelFileDescriptor,
         exitCode: Int?,
-        note: String,
+        reason: ProotJobFailureReason,
     ) {
-        outputPfd.close()
+        publishTerminal(pending.failed(reason, exitCode))
         ProotJobNotification.cancel(context, pending.jobId)
-        publishTerminal(
-            pending.copy(
-                state = ProotJobState.FAILED,
-                terminalAtEpochMs = System.currentTimeMillis(),
-                exitCode = exitCode,
-            ),
-        )
-        File(store.jobDir(pending.jobId), "failure.txt").writeText(note)
     }
 
     /**
@@ -876,8 +864,9 @@ class ProotJobRunner private constructor(
         val physical = ProotExecutionExit.terminalState(record.state, processOwners[record.jobId]?.isAlive() == true)
         store.put(
             record
-                .copy(state = physical)
                 .copy(
+                    state = physical,
+                    failureReason = record.failureReason.takeIf { physical == ProotJobState.FAILED },
                     elapsedDurationMs = elapsed,
                     terminalElapsedMs = now.takeIf { elapsed != null },
                 ).withStopReason(
@@ -982,6 +971,17 @@ private fun persistProcessMeta(
     }
 }
 
+private fun ProotJobRecord.failed(
+    reason: ProotJobFailureReason,
+    exitCode: Int?,
+): ProotJobRecord =
+    copy(
+        state = ProotJobState.FAILED,
+        terminalAtEpochMs = maxOf(createdAtEpochMs, System.currentTimeMillis()),
+        exitCode = exitCode,
+        failureReason = reason,
+    )
+
 private fun ProotJobRecord.withStopReason(
     cancelled: Boolean,
     leaseExpired: Boolean,
@@ -994,6 +994,7 @@ private fun ProotJobRecord.withStopReason(
                 leaseExpired -> ProotJobState.TIMED_OUT
                 else -> state
             },
+        failureReason = failureReason.takeUnless { cancelled || leaseExpired },
         terminalAtEpochMs = maxOf(createdAtEpochMs, requireNotNull(terminalAtEpochMs)),
     )
 
@@ -1044,9 +1045,6 @@ private fun childPid(process: Process): Int? {
 @Volatile
 private var loaderCache: Pair<File, Long>? = null
 
-@Volatile
-private var loaderError: String = "unknown"
-
 // A failed check is a clean job refusal, not a crash; one return per
 // distinct refusal.
 @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount")
@@ -1061,21 +1059,17 @@ private fun executableLoader(
     val locked = File(installDir, "bin/loader")
     return try {
         if (!candidate.isFile) {
-            loaderError = "loader not extracted: ${candidate.absolutePath}"
             return null
         }
         if (!locked.isFile) {
-            loaderError = "locked loader missing: ${locked.absolutePath}"
             return null
         }
         if (sha256OfFile(candidate) != sha256OfFile(locked)) {
-            loaderError = "loader hash mismatch (apk copy vs locked runtime)"
             return null
         }
         loaderCache = candidate to installDir.canonicalFile.hashCode().toLong()
         candidate
     } catch (e: Exception) {
-        loaderError = "check: ${e.javaClass.simpleName}: ${e.message}"
         null
     }
 }

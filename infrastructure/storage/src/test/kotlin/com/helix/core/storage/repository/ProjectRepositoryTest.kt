@@ -43,6 +43,38 @@ class ProjectRepositoryTest {
         assertEquals(listOf("s"), repository.sessionIds(b.id))
     }
 
+    @Test fun transactionRejectsStaleIdentityChecksAndDuplicateBoundDirectory() {
+        val original = repository.admissionCandidates()
+        repository.create(a, original)
+        assertThrows(IllegalStateException::class.java) { repository.create(b.copy(name = "Different"), original) }
+        assertThrows(IllegalStateException::class.java) {
+            repository.create(b.copy(name = "Different", workspaceId = a.workspaceId))
+        }
+        repository.create(b, repository.admissionCandidates())
+        val seen = repository.named(a.name)
+        repository.archive(b.id, 1, true, 2)
+        assertThrows(IllegalStateException::class.java) { repository.update(a.copy(description = "raced"), seen) }
+        assertThrows(IllegalStateException::class.java) { repository.update(a.copy(workspaceId = b.workspaceId)) }
+        assertEquals(a, repository.find(a.id))
+    }
+
+    @Test fun defaultRemembersFirstSendNotCurrentMembershipAndDoesNotResurrectAfterArchive() {
+        repository.create(a)
+        repository.create(b)
+        repository.assign("first", a.id)
+        assertNull(repository.lastStartedProject())
+        repository.rememberStartedProject("first")
+        repository.assign("first", b.id)
+        assertEquals(a, repository.lastStartedProject())
+        repository.rememberStartedProject("unassigned")
+        assertNull(repository.lastStartedProject())
+        repository.rememberStartedProject("first")
+        assertEquals(b, repository.lastStartedProject())
+        repository.archive(b.id, 1, true, 2)
+        repository.archive(b.id, 2, false, 3)
+        assertNull(repository.lastStartedProject())
+    }
+
     @Test fun emptyMembershipNeverMeansAllSessions() {
         repository.create(a)
         assertTrue(repository.sessionIds(a.id).isEmpty())
@@ -137,7 +169,7 @@ class ProjectRepositoryTest {
             "Same name",
             "",
             "",
-            "ws",
+            "ws-$suffix",
             "",
             1,
             1,
@@ -151,11 +183,29 @@ private class FakeProjects : ProjectDao {
     val members = linkedMapOf<String, String>()
     val active = mutableSetOf<String>()
 
+    private var remembered: String? = null
+
+    override fun lastStartedProject() = remembered?.let(rows::get)?.takeIf { it.archivedAt == null }
+
+    override fun hasNoConversationHistory(sessionId: String) = sessionId !in active
+
+    override fun rememberStartedProject(sessionId: String) {
+        remembered = forSession(sessionId)?.takeIf { it.archivedAt == null }?.id
+    }
+
+    override fun forgetStartedProject(projectId: String) {
+        if (remembered == projectId) remembered = null
+    }
+
     override fun observe() = flowOf(rows.values.toList())
 
     override fun observeMemberships() = flowOf(members.map { ProjectSessionEntity(it.key, it.value) })
 
     override fun forWorkspace(workspaceId: String) = rows.values.filter { it.workspaceId == workspaceId }
+
+    override fun admissionCandidates() = rows.values.sortedBy { it.id }
+
+    override fun named(name: String) = rows.values.filter { it.name == name }.sortedBy { it.id }
 
     override fun find(id: String) = rows[id]
 

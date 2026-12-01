@@ -93,6 +93,7 @@ data class ToolDescriptor(
                 "product tool names must use lowercase snake_case: ${name.value}"
             }
         }
+        require(name.value != "bash" || origin == ToolOrigin.BuiltInOrigin) { "bash is a built-in tool name" }
         val isMcpName = name.value.startsWith(MCP_NAME_PREFIX)
         val isA2aName = name.value.startsWith(A2A_NAME_PREFIX)
         require((origin is ToolOrigin.McpOrigin) == isMcpName && (origin is ToolOrigin.A2aOrigin) == isA2aName) {

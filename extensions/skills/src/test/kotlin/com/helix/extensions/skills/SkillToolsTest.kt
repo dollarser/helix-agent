@@ -74,13 +74,13 @@ class SkillToolsTest {
         val name = selected.getValue("name").jsonPrimitive.content
         val hash = selected.getValue("snapshotHash").jsonPrimitive.content
 
-        val disableArgs = keyArgs(source, name, hash, extra = "\"scope\":\"SESSION\",\"sessionId\":\"s1\"")
+        val disableArgs = keyArgs(source, name, hash, extra = "\"scope\":\"SESSION\"")
         execute(registry, SkillTools.DISABLE, disableArgs, "s1")
         val failedRead =
             executeRaw(
                 registry,
                 SkillTools.READ,
-                keyArgs(source, name, hash, "\"sessionId\":\"s2\""),
+                keyArgs(source, name, hash),
                 "s1",
             )
         assertTrue(failedRead is ToolExecutorResult.Failed)
@@ -121,12 +121,13 @@ class SkillToolsTest {
     }
 
     @Test
-    fun `read-only skill calls omit session hints and reject empty hints`() {
+    fun `skill schemas reject caller-supplied session identity`() {
         val key = keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64))
         val arguments =
             mapOf(
                 SkillTools.LIST to "{}",
                 SkillTools.READ to key,
+                SkillTools.SCRIPTS to key,
                 SkillTools.READ_RESOURCE to
                     keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64), "\"path\":\"references/context.md\""),
             )
@@ -134,7 +135,8 @@ class SkillToolsTest {
             val descriptor = SkillTools.descriptors().single { it.name.value == name }
             val valid = Json.parseToJsonElement(raw).jsonObject
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, valid))
-            val malformed = JsonObject(valid + ("sessionId" to kotlinx.serialization.json.JsonPrimitive("")))
+            val malformed =
+                JsonObject(valid + ("sessionId" to kotlinx.serialization.json.JsonPrimitive("other-session")))
             assertFalse(ToolSchemaValidator.validate(descriptor.inputSchema, malformed) == ToolSchemaValidation.Valid)
         }
     }

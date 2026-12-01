@@ -61,7 +61,7 @@ internal class MobileInteractionSession(
         c.pluginService.setEnabled(plugin.id, true)
         // Synthetic vision-recipient fixture only: no server, credentials, probe or model request.
         // This seeded capability state tests local PNG publication, not provider/model readiness.
-        val capability = BuiltInModel.capabilities.copy(source = CapabilitySource.MANUAL)
+        val capability = BuiltInModel.capabilities.copy(vision = true, source = CapabilitySource.MANUAL)
         c.storage.providerConfigs.save(
             ProviderConfigSpec(
                 provider,

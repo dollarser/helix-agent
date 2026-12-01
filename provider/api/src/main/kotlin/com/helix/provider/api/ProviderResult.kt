@@ -14,10 +14,12 @@ public sealed interface ModelCatalogResult {
         /** A successful but incomplete directory must not erase saved model choices. */
         val partial: Boolean = false,
         val contextWindows: Map<String, Long> = emptyMap(),
+        val nativeWebSearchModels: Set<String> = emptySet(),
     ) : ModelCatalogResult {
         init {
             require(purposes.keys.all { it in models })
             require(outputLimits.keys.all { it in models })
+            require(nativeWebSearchModels.all { it in models })
             require(contextWindows.keys.all { it in models })
             require(contextWindows.values.all { it in 1024..ProviderCapabilities.MAX_CONTEXT_BOUND })
             require(outputLimits.values.all { it in 1..ProviderCapabilities.MAX_CONTEXT_BOUND })

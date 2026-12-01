@@ -66,7 +66,7 @@ data class BoundedRuleUi(
 /**
  * The code-execution section of a code-execution tool's approval card (HXA-053; doc 03 §5).
  * Renders the FULL code as a copyable/searchable block, the input SOURCE + size (never the
- * sensitive body by default), the FIXED "联网：否" line, the applied limits, and the code's
+ * sensitive body by default), the requested network boundary, the applied limits, and the code's
  * SHA-256 short digest. Present only for CODE_EXECUTION tools; null otherwise.
  *
  * The limits come from the fixed §4.1 defaults the backend enforces (the QuickJS runtime
@@ -81,7 +81,7 @@ data class CodeExecutionUi(
     val inputSourceArgs: List<String> = emptyList(),
     val limitsRes: Int,
     val limitsArgs: List<String> = emptyList(),
-    val online: Boolean,
+    val networkRes: Int,
 )
 
 /**
@@ -140,13 +140,13 @@ data class ApprovalCardUi(
     val residence: String?,
     val dataCategoryRes: Int,
     val boundedRule: BoundedRuleUi?,
-    val codeOrCommand: String?,
     /** The code-execution section (full code block + input summary + limits + hash); HXA-053. */
     val codeExecution: CodeExecutionUi? = null,
     val expectedImpact: String,
     val verifierRes: Int,
     val confirmationDetail: String,
     val terminalDetail: String?,
+    val absentEgressRes: Int = NO_EGRESS,
 ) {
     companion object {
         /** The ONLY actions a generic operation approval card may offer (roadmap HXA-036) —

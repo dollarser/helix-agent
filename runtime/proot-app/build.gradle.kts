@@ -26,6 +26,9 @@ val prepareRootfs =
     tasks.register<Exec>("prepareRootfsPayload") {
         inputs.file(layout.projectDirectory.file("src/main/assets/runtime/runtime-lock.json"))
         inputs.dir(layout.projectDirectory.dir("src/main/assets/runtime/rootfs"))
+        inputs.dir(layout.projectDirectory.dir("src/main/assets/runtime/proot"))
+        val nativeLoader = layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libhelix_loader.so")
+        inputs.file(nativeLoader)
         inputs.file(rootProject.file("scripts/prepare-rootfs-payload.py"))
         outputs.dir(rootfsDirectory)
         commandLine(
@@ -35,6 +38,7 @@ val prepareRootfs =
                 .dir("src/main/assets/runtime")
                 .asFile.absolutePath,
             rootfsDirectory.get().asFile.absolutePath,
+            nativeLoader.asFile.absolutePath,
         )
     }
 tasks.named("preBuild") { dependsOn(prepareRootfs) }

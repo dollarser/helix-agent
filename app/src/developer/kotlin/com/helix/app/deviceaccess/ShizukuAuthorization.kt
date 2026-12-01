@@ -13,43 +13,55 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.helix.app.R
-import com.helix.tools.deviceaccess.DeviceAccess
+import com.helix.tools.deviceaccess.ShizukuGrant
 import com.helix.tools.deviceaccess.ShizukuPermissionActivity
+import com.helix.tools.deviceaccess.readShizukuGrant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private fun readShizukuGrantState(): ShizukuGrantState =
+    when (readShizukuGrant()) {
+        ShizukuGrant.GRANTED -> ShizukuGrantState.GRANTED
+        ShizukuGrant.DENIED -> ShizukuGrantState.REQUIRED
+        else -> ShizukuGrantState.UNAVAILABLE
+    }
 
 @Composable
 @Suppress("FunctionName")
 internal fun ShizukuAuthorization(context: Context) {
-    var ready by remember { mutableStateOf(false) }
-    var granted by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var state by remember { mutableStateOf(ShizukuGrantState.CHECKING) }
     com.helix.app.ui.ForegroundRefresh(context) {
-        val facts = withContext(Dispatchers.IO) { DeviceAccess.shizukuReady() to DeviceAccess.shizukuGranted() }
-        ready = facts.first
-        granted = facts.second
+        state = withContext(Dispatchers.IO) { readShizukuGrantState() }
     }
+    ShizukuPermissionCard(context, state)
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun ShizukuPermissionCard(
+    context: Context,
+    state: ShizukuGrantState,
+) {
+    var failed by remember(state) { mutableStateOf(false) }
     Column(Modifier.testTag("permission-shizuku")) {
         com.helix.app.ui.SystemPermissionCard(
             title = stringResource(R.string.device_access_shizuku_title),
-            description = stringResource(R.string.device_access_shizuku_help),
-            status =
+            description =
                 stringResource(
-                    when {
-                        !ready -> R.string.device_access_shizuku_unavailable
-                        granted -> R.string.device_access_backend_ready
-                        else -> R.string.permissions_not_granted
+                    if (state == ShizukuGrantState.UNAVAILABLE) {
+                        R.string.shizuku_check_manager
+                    } else {
+                        R.string.device_access_shizuku_help
                     },
                 ),
+            status = stringResource(state.status),
             tag = "permission-shizuku-manage",
-            actionLabel =
-                stringResource(
-                    if (ready && !granted) R.string.permissions_request else R.string.device_access_shizuku_open,
-                ),
+            actionLabel = stringResource(state.action),
+            enabled = state != ShizukuGrantState.CHECKING,
         ) {
             try {
                 val intent =
-                    if (ready && !granted) {
+                    if (state == ShizukuGrantState.REQUIRED) {
                         Intent(context, ShizukuPermissionActivity::class.java)
                     } else {
                         requireNotNull(context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api"))

@@ -181,6 +181,7 @@ class ChatCompletionsStreamDecoderTest {
                 finishChunk("\"stop\"") +
                 usageChunk(1, 2) +
                 DONE_SSE
+        assertEquals(decodeAll(stream), decodeChunked("\uFEFF$stream", 1))
         assertEquals(decodeAll(stream), decodeChunked(stream, 1))
         assertEquals(decodeAll(stream), decodeChunked(stream, 7))
         assertEquals(decodeAll(stream), decodeChunked(stream, 64))
@@ -229,6 +230,13 @@ class ChatCompletionsStreamDecoderTest {
             listOf<ModelEvent>(ModelEvent.TextDelta("real"), ModelEvent.Completed("stop")),
             decodeAll(stream),
         )
+    }
+
+    @Test
+    fun eventNameDoesNotOverrideChatPayloadOrDoneMarker() {
+        val stream = contentChunk("hello") + finishChunk("\"stop\"") + DONE_SSE
+        val named = stream.replace("data: ", "event: error\ndata: ")
+        assertEquals(decodeAll(stream), decodeChunked(named, 1))
     }
 
     @Test

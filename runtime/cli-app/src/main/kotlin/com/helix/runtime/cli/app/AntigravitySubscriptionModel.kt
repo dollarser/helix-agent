@@ -88,7 +88,7 @@ internal class AntigravitySubscriptionModel(
 
         private fun errorCode(error: Exception): ModelErrorCode =
             when (error) {
-                is AntigravityClientNotConfigured -> {
+                is SubscriptionAccountChanged, is AntigravityClientNotConfigured -> {
                     ModelErrorCode.AUTH
                 }
 

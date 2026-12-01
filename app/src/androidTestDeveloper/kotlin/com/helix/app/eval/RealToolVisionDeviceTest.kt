@@ -10,6 +10,7 @@ import com.helix.app.MainActivity
 import com.helix.app.provider.ProviderDraft
 import com.helix.app.sendTestMessage
 import com.helix.core.model.AgentMode
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.TurnState
@@ -110,7 +111,7 @@ class RealToolVisionDeviceTest {
                 "Use browser_screenshot on tab $tabId, inspect the returned pixels, and reply only " +
                     "LEFT=<English color>;RIGHT=<English color>. Do not use DOM or infer colors from text."
             } else {
-                "First call files_list with path \".\" to list this session Workspace. " +
+                "First call read with path \".\" to list this session Workspace. " +
                     "Then use view_image to inspect $reference. Identify the dominant color of each half. " +
                     "Reply only LEFT=<English color>;RIGHT=<English color>. Do not infer colors from the filename."
             },
@@ -227,7 +228,7 @@ class RealToolVisionDeviceTest {
             messages.flatMap { message ->
                 c.storage.messageAttachments
                     .listByMessage(message.id)
-                    .filter { it.purpose == "TOOL_OBSERVATION" }
+                    .filter { AttachmentPurpose.isToolObservation(it.purpose) }
             }
         val images = observations.size
         val actual = CompletableFuture<String>()
@@ -307,14 +308,15 @@ class RealToolVisionDeviceTest {
         val imageCount =
             messages.sumOf { message ->
                 container.storage.messageAttachments.listByMessage(message.id).count {
-                    it.purpose ==
-                        "TOOL_OBSERVATION"
+                    AttachmentPurpose.isToolObservation(it.purpose)
                 }
             }
         val visualTool = if (browserCase) "browser_screenshot" else "view_image"
+        val binding = requireNotNull(container.storage.workspaces.binding(session))
+        val root = FileScopePath(binding.workspaceId, binding.relativePath).toModelReference()
         val passed =
             turn.state == "COMPLETED" && imageCount > 0 &&
-                (browserCase || calls.any { it.name == "files_list" && it.state == "COMPLETED" }) &&
+                (browserCase || calls.any { container.directoryReadContains(it, root, "input") }) &&
                 calls.any { it.name == visualTool && it.state == "COMPLETED" } &&
                 answer.contains("LEFT=red", true) && answer.contains("RIGHT=green", true)
         val result =

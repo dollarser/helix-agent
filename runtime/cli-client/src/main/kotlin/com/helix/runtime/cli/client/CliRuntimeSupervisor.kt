@@ -76,6 +76,15 @@ class CliRuntimeSupervisor(
         }
     }
 
+    fun accountState(provider: CliModelProvider): CliAccountState? {
+        val opened = openConnection() as? CliRuntimeConnection.Opened ?: return null
+        return try {
+            CliStatusHandshakeClient.accountState(opened.binder, provider)
+        } finally {
+            closeConnection(opened)
+        }
+    }
+
     /** Checks whether a user-triggered visible Runtime UI may be opened without binding it. */
     fun visibleUiCause(): CliRuntimeVerification.Cause? = localCause(checkStopped = false)
 

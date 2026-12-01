@@ -15,6 +15,8 @@ import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProviderCheckResult
 import com.helix.provider.api.ProviderDescriptor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -32,7 +34,7 @@ class BoundModelProviderTest {
                     override fun stream(request: ModelRequest) = flowOf(failure).also { requests++ }
                 }
             val observed = mutableListOf<ModelEvent.Error>()
-            val bound = BoundModelProvider(delegate, "b", onFailure = { observed += it }) { true }
+            val bound = BoundModelProvider(delegate, "b", onFailure = { observed += it }) { null }
             val actual = bound.stream(ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "task")))).toList()
             assertEquals(listOf(failure), actual)
             assertEquals(listOf(failure), observed)
@@ -40,7 +42,7 @@ class BoundModelProviderTest {
         }
 
     @Test fun boundApplicationProviderPreservesInferenceRecoveryCapabilityWithoutEnablingManagedAdapters() {
-        val bound = BoundModelProvider(Fixture(recovery = true), "b") { true }
+        val bound = BoundModelProvider(Fixture(recovery = true), "b") { null }
         assertTrue(bound.allowsEmptyInferenceRetry)
         val failed =
             com.helix.core.agent.ModelStreamState().apply {
@@ -55,7 +57,7 @@ class BoundModelProviderTest {
                 jitter = 0.5,
             ),
         )
-        assertTrue(!BoundModelProvider(Fixture(), "b") { true }.allowsEmptyInferenceRetry)
+        assertTrue(!BoundModelProvider(Fixture(), "b") { null }.allowsEmptyInferenceRetry)
         assertTrue(
             BuiltInModelProvider(bound, catalog = { bound.listModels() }, window = { null }).allowsEmptyInferenceRetry,
         )
@@ -64,7 +66,7 @@ class BoundModelProviderTest {
     @Test fun ordinaryBackfillCompactionAndContinuationKeepTheExactTarget() =
         runBlocking {
             val delegate = Fixture()
-            val bound = BoundModelProvider(delegate, "b") { true }
+            val bound = BoundModelProvider(delegate, "b") { null }
             val initial =
                 ModelRequest(
                     model = "b",
@@ -93,11 +95,32 @@ class BoundModelProviderTest {
             assertTrue(delegate.requests.all { it.model == "b" })
         }
 
+    @Test fun hostAccountBindingReachesTheTransport() =
+        runBlocking {
+            val account = BoundSubscriptionAccount("fixture")
+            val delegate =
+                object : ModelProvider by Fixture() {
+                    override fun stream(request: ModelRequest) =
+                        flow {
+                            val transportAccount = currentCoroutineContext()[BoundSubscriptionAccount]
+                            assertEquals(account, transportAccount)
+                            emit(ModelEvent.Completed("stop"))
+                        }
+                }
+            val bound = BoundModelProvider(delegate, "b", subscriptionAccount = account) { null }
+            val request = ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "task")))
+            assertEquals(listOf(ModelEvent.Completed("stop")), bound.stream(request).toList())
+        }
+
     @Test fun changedAccountStopsLaterCallsWithoutReplayingTheFirst() =
         runBlocking {
             val delegate = Fixture()
             var current = true
-            val bound = BoundModelProvider(delegate, "b") { current }
+            val bound =
+                BoundModelProvider(
+                    delegate,
+                    "b",
+                ) { if (current) null else ModelEvent.Error(ModelErrorCode.AUTH, false) }
             val request = ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "task")))
             bound.stream(request).toList()
             current = false
@@ -109,7 +132,7 @@ class BoundModelProviderTest {
         runBlocking {
             val delegate = Fixture()
             var chatAllowed = true
-            val bound = BoundModelProvider(delegate, "b", conversationAllowed = { chatAllowed }) { true }
+            val bound = BoundModelProvider(delegate, "b", conversationAllowed = { chatAllowed }) { null }
             val request = ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "task")))
             bound.stream(request).toList()
             chatAllowed = false
@@ -120,7 +143,7 @@ class BoundModelProviderTest {
     @Test fun mismatchedModelCannotReachTransport() =
         runBlocking {
             val delegate = Fixture()
-            val bound = BoundModelProvider(delegate, "b") { true }
+            val bound = BoundModelProvider(delegate, "b") { null }
             val result = bound.stream(ModelRequest("a", listOf(ModelMessage(ModelRole.USER, "task")))).toList()
             assertEquals(ModelErrorCode.PROTOCOL, (result.single() as ModelEvent.Error).code)
             assertTrue(delegate.requests.isEmpty())

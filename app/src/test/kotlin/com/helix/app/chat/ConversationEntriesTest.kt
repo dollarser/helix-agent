@@ -26,7 +26,7 @@ class ConversationEntriesTest {
         val sibling = first.copy(callId = "sibling", position = ToolTimelinePosition(3, 1))
         val second = first.copy(callId = "second", position = ToolTimelinePosition(5, 0))
         val entry = ConversationEntry("t", messages, listOf(second, sibling, first), emptyList())
-        val expected = listOf("u", "before", "tool-first", "tool-sibling", "between", "tool-second", "answer")
+        val expected = listOf("u", "before", "tool-1:tfirst", "tool-1:tsibling", "between", "tool-1:tsecond", "answer")
         assertEquals(expected, entry.timeline.map { it.key })
         assertEquals(
             expected,
@@ -44,7 +44,7 @@ class ConversationEntriesTest {
                 "before",
                 "between",
                 "answer",
-                "tool-unlocated",
+                "tool-1:tunlocated",
             ),
             entry.copy(tools = listOf(first.copy(callId = "unlocated", position = null))).timeline.map {
                 it.key
@@ -82,8 +82,8 @@ class ConversationEntriesTest {
         val rows = conversationEntries(state)
         assertEquals(listOf("t1", "t2", "t3"), rows.map { it.key })
         assertEquals("call", rows[1].tools.single().callId)
-        assertEquals(null, rows[0].forkMessageId(state))
-        assertEquals("b", rows[2].forkMessageId(state))
+        assertEquals(null, rows[0].forkMessageId)
+        assertEquals("b", rows[2].forkMessageId)
         val running =
             state.copy(
                 turns =
@@ -91,16 +91,16 @@ class ConversationEntriesTest {
                         if (it.id == "t3") it.copy(state = TurnState.RECEIVING_MODEL) else it
                     },
             )
-        assertEquals(null, rows[2].forkMessageId(running))
+        assertEquals(null, conversationEntries(running)[2].forkMessageId)
         val multiStep =
-            rows[2].copy(
+            state.copy(
                 messages =
                     listOf(
                         MessageUi("step", "assistant", "Working", "t3"),
                         MessageUi("final", "assistant", "Done", "t3"),
                     ),
             )
-        assertEquals("final", multiStep.forkMessageId(state))
+        assertEquals("final", conversationEntries(multiStep)[2].forkMessageId)
         assertEquals(
             "latest",
             rows

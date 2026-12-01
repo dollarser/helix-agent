@@ -12,13 +12,13 @@ import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolDiscoveryHints
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
+import com.helix.tools.framework.ToolJsonNumbers
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
 import kotlin.time.Duration.Companion.seconds
@@ -32,7 +32,7 @@ enum class LinuxRuntimeGate {
 }
 
 /**
- * The `code_linux_run` built-in tool (roadmap HXA-085): runs an Agent-proposed Linux
+ * The `bash` built-in tool (roadmap HXA-085): runs an Agent-proposed Linux
  * command in the bundled private PRoot process.
  *
  * Contract:
@@ -45,7 +45,7 @@ enum class LinuxRuntimeGate {
  * - ADR-0049: trusted developer execution shares app data and network permissions.
  */
 object LinuxRunTool {
-    const val NAME: String = "code_linux_run"
+    const val NAME: String = "bash"
 
     /**
      * The minimum future distance of a job's kill deadline (the wire invariant: the
@@ -68,15 +68,20 @@ object LinuxRunTool {
 
     private const val MAX_FILES_PER_JOB: Int = 64
 
-    /** Bounded model-visible capture import + the per-output-file import cap. */
-    internal const val MAX_IMPORT_BYTES: Long = 1L * 1024L * 1024L
+    internal const val SCRIPT_TOOL_HELP =
+        "With user-enabled delegation: Python `import helix; helix.call(name, args)`; " +
+            "Node `import {call} from '/tmp/helix.mjs'; await call(name, args)`. Normal tool authorization applies."
+
+    private val commandSchema = inputSchema()
+    private val commandFields = (commandSchema.getValue("properties") as JsonObject).keys
+
+    /** Bounded model-visible stdout/stderr capture. */
+    internal const val MAX_CAPTURE_BYTES: Long = 1L * 1024L * 1024L
 
     /**
-     * The registered contract. Input: EXACTLY ONE of `argv` / `script`, optional
+     * The registered contract. Input: a required `/bin/sh` script, optional
      * `workspace` (frozen resource reference), nested `cwd`, optional screened environment,
-     * `files` (in-place references or explicit snapshot inputs), and `artifacts` (in-place files).
-     * Explicit snapshot mode also supports `output` for verified `result.txt` import,
-     * optional `timeoutSeconds` (≤ [DEFAULT_DEADLINE_SECONDS]).
+     * `files` (references within the workspace), `artifacts` (deliverables), and optional `timeoutSeconds`.
      */
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
@@ -85,13 +90,15 @@ object LinuxRunTool {
             description =
                 "Run one trusted Linux command in a private developer process sharing Helix UID and network. " +
                     "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
-                    "Default in_place edits the approved real workspace; cancellation does not undo writes. " +
-                    "Explicit snapshot copies inputs without source writeback. files never limits OS access. " +
-                    "Use argv for a program or script for /bin/sh syntax. Returns stdout/stderr and exit code. " +
+                    "Commands run in the approved real workspace; cancellation does not undo writes. " +
+                    "Listing files does not limit OS access. " +
+                    "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
+                    "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
-                    "Snapshot deliverables use output/. Requires ADVANCED and current session authorization. " +
-                    "For FFmpeg read /data/helix-media/bin/README.md. Longer tasks use code_linux_job_start.",
-            inputSchema = inputSchema(),
+                    "Requires ADVANCED and current session authorization. " +
+                    "For FFmpeg read /data/helix-media/bin/README.md. Longer tasks use code_linux_job_start. " +
+                    SCRIPT_TOOL_HELP,
+            inputSchema = commandSchema,
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.CODE_EXECUTION,
             timeout = TOOL_TIMEOUT_SECONDS.seconds,
@@ -118,14 +125,6 @@ object LinuxRunTool {
                         },
                     )
                     put(
-                        "workspaceMode",
-                        buildJsonObject {
-                            put("type", "string")
-                            put("enum", JsonArray(listOf(JsonPrimitive("in_place"), JsonPrimitive("snapshot"))))
-                            put("description", "Default in_place edits real files; snapshot copies listed inputs.")
-                        },
-                    )
-                    put(
                         "artifacts",
                         buildJsonObject {
                             put("type", "array")
@@ -139,40 +138,16 @@ object LinuxRunTool {
                         },
                     )
                     put(
-                        "toolBridge",
-                        buildJsonObject {
-                            put("type", "boolean")
-                            put("default", false)
-                            put("description", "Python/Node tools require user delegation. No retries.")
-                        },
-                    )
-                    put(
-                        "argv",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
-                            put("maxItems", JsonPrimitive(32))
-                            put(
-                                "description",
-                                JsonPrimitive(
-                                    "The program and its arguments (NOT a shell line: " +
-                                        "no quoting, no pipes). Mutually exclusive with `script`.",
-                                ),
-                            )
-                        },
-                    )
-                    put(
                         "script",
                         buildJsonObject {
                             put("type", JsonPrimitive("string"))
+                            put("minLength", 1)
                             put("maxLength", JsonPrimitive(MAX_SCRIPT_CHARS))
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "An explicit shell script (run by /bin/sh), only when " +
-                                        "shell syntax was genuinely needed. Mutually " +
-                                        "exclusive with `argv`. The FULL script is shown " +
-                                        "on the approval card.",
+                                    "The entire command as one string passed to /bin/sh -c, including plain " +
+                                        "program invocations. The FULL script is shown on the approval card.",
                                 ),
                             )
                         },
@@ -217,23 +192,7 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "In-place: references must belong to the mounted workspace; no copying. " +
-                                        "Snapshot copies inputs, bounded to 64 MiB/file and 128 MiB total. " +
-                                        "First snapshot input retains its basename; later inputs append -2, -3, etc.",
-                                ),
-                            )
-                        },
-                    )
-                    put(
-                        "output",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("string"))
-                            put(
-                                "description",
-                                JsonPrimitive(
-                                    "Snapshot-only workspace reference (output/ region) where " +
-                                        "the verified result file `result.txt` is " +
-                                        "imported after the job succeeds.",
+                                    "References must belong to the mounted workspace; no copying.",
                                 ),
                             )
                         },
@@ -256,6 +215,7 @@ object LinuxRunTool {
                     )
                 },
             )
+            put("required", JsonArray(listOf(JsonPrimitive("script"))))
             put("additionalProperties", JsonPrimitive(false))
         }
 
@@ -313,23 +273,6 @@ object LinuxRunTool {
                             put("items", buildJsonObject { put("type", "object") })
                         },
                     )
-                    put(
-                        "outputImported",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("boolean"))
-                            put("description", JsonPrimitive("True when `output` was set and the result was imported."))
-                        },
-                    )
-                    put(
-                        "outputSha256",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("string"))
-                            put(
-                                "description",
-                                JsonPrimitive("SHA-256 of the imported result file (empty when none)."),
-                            )
-                        },
-                    )
                 },
             )
             put(
@@ -340,8 +283,6 @@ object LinuxRunTool {
                         JsonPrimitive("exitCode"),
                         JsonPrimitive("stdout"),
                         JsonPrimitive("stderr"),
-                        JsonPrimitive("outputImported"),
-                        JsonPrimitive("outputSha256"),
                     ),
                 ),
             )
@@ -362,11 +303,9 @@ object LinuxRunTool {
         val cwd: String,
         val environment: Map<String, String>,
         val inputReferences: List<String>,
-        val outputReference: String?,
         /** The APPROVAL-BOUND absolute deadline (epoch ms) — the job's kill deadline. */
         val deadlineEpochMs: Long,
         val workspaceReference: String? = null,
-        val snapshot: Boolean = false,
         val artifactPaths: List<String> = emptyList(),
         val resolvedWorkspacePath: String? = null,
         val workspaceWitness: String? = null,
@@ -419,7 +358,6 @@ object LinuxRunTool {
         ) : ParsedResult
     }
 
-    @Suppress("LongMethod", "CyclomaticComplexMethod", "ComplexCondition", "ReturnCount")
     fun parsed(
         call: ExecutableToolCall,
         defaultDeadlineSeconds: Long = DEFAULT_DEADLINE_SECONDS,
@@ -427,34 +365,36 @@ object LinuxRunTool {
         clampToCallDeadline: Boolean = true,
     ): ParsedResult {
         val args = call.args
-        val argv = (args["argv"] as? JsonArray)?.map { (it as JsonPrimitive).content }
-        val script = (args["script"] as? JsonPrimitive)?.content
-        val command =
-            when {
-                argv != null && script != null -> {
-                    return ParsedResult.ParseFailure("invalid arguments: `argv` and `script` are mutually exclusive")
-                }
+        if (!commandFields.containsAll(args.keys)) {
+            return ParsedResult.ParseFailure("Unknown Linux command argument")
+        }
+        val script = (args["script"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return if (script.isNullOrBlank() || '\u0000' in script ||
+            script.codePointCount(0, script.length) > MAX_SCRIPT_CHARS
+        ) {
+            ParsedResult.ParseFailure(
+                "invalid `script`: expected nonblank shell text within $MAX_SCRIPT_CHARS characters and no NUL",
+            )
+        } else {
+            parseExecutionOptions(
+                call,
+                ProotJobCommand.Script(script),
+                defaultDeadlineSeconds,
+                maximumDeadlineSeconds,
+                clampToCallDeadline,
+            )
+        }
+    }
 
-                argv != null -> {
-                    if (argv.isEmpty() || argv.first().isBlank() || argv.any { '\u0000' in it }) {
-                        return ParsedResult.ParseFailure(
-                            "invalid arguments: `argv` executable must be non-blank; no NUL",
-                        )
-                    }
-                    ProotJobCommand.Argv(argv)
-                }
-
-                script != null -> {
-                    if (script.isBlank()) {
-                        return ParsedResult.ParseFailure("invalid arguments: `script` must not be blank")
-                    }
-                    ProotJobCommand.Script(script)
-                }
-
-                else -> {
-                    return ParsedResult.ParseFailure("invalid arguments: exactly one of `argv` or `script` is required")
-                }
-            }
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "ReturnCount")
+    internal fun parseExecutionOptions(
+        call: ExecutableToolCall,
+        command: ProotJobCommand,
+        defaultDeadlineSeconds: Long = DEFAULT_DEADLINE_SECONDS,
+        maximumDeadlineSeconds: Long = DEFAULT_DEADLINE_SECONDS,
+        clampToCallDeadline: Boolean = true,
+    ): ParsedResult {
+        val args = call.args
         val cwd = (args["cwd"] as? JsonPrimitive)?.content.orEmpty()
         if (cwd.isNotEmpty()) {
             try {
@@ -476,9 +416,10 @@ object LinuxRunTool {
         // The deadline is bound to the CALL (approval) deadline, clamped down by the
         // model's optional `timeoutSeconds` — never extended past the approved window.
         val perCallMs =
-            (args["timeoutSeconds"] as? JsonPrimitive)?.longOrNull?.let {
-                if (it in 1..maximumDeadlineSeconds) {
-                    it * 1000L
+            args["timeoutSeconds"]?.let { value ->
+                val seconds = ToolJsonNumbers.longOrNull(value)
+                if (seconds != null && seconds in 1..maximumDeadlineSeconds) {
+                    seconds * 1000L
                 } else {
                     return ParsedResult.ParseFailure("invalid `timeoutSeconds`: must be 1..$maximumDeadlineSeconds")
                 }
@@ -507,10 +448,8 @@ object LinuxRunTool {
                 cwd = cwd,
                 environment = environment,
                 inputReferences = inputReferences,
-                outputReference = (args["output"] as? JsonPrimitive)?.content,
                 deadlineEpochMs = deadlineEpochMs,
                 workspaceReference = (args["workspace"] as? JsonPrimitive)?.content,
-                snapshot = (args["workspaceMode"] as? JsonPrimitive)?.content == "snapshot",
                 artifactPaths = (args["artifacts"] as? JsonArray)?.map { (it as JsonPrimitive).content }.orEmpty(),
                 toolBridge = call.hostToolBridge,
                 originalToolName = call.toolName,

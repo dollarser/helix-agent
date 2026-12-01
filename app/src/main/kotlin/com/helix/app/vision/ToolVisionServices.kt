@@ -91,6 +91,14 @@ internal class ToolVisionServices(
                     provider != null && model != null && visionCapabilities.available(provider, model)
                 }
             },
+            screenshotByteTarget = { sessionId, turnId ->
+                val runtime = storage.turnRuntimeRecords.find(turnId)
+                val session = storage.sessions.resolve(sessionId)
+                com.helix.app.provider.HilexLunaRequestContract.screenshotByteTarget(
+                    runtime?.providerId ?: session.providerId,
+                    runtime?.modelId ?: session.modelId,
+                )
+            },
             inheritScreenImage = {
                 call,
                 hash,

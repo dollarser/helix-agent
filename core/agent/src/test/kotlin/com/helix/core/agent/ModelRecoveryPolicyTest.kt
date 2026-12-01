@@ -4,6 +4,7 @@ import com.helix.core.agent.ModelRecoveryPolicy
 import com.helix.core.agent.ModelStreamState
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
+import com.helix.core.model.ModelFailureDiagnostic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -45,6 +46,21 @@ class ModelRecoveryPolicyTest {
         assertEquals(16_000L, ModelRecoveryPolicy.retryDelayMillis(true, 4, stream, jitter = 0.5))
         assertNull(ModelRecoveryPolicy.retryDelayMillis(true, 5, stream))
         assertNull(ModelRecoveryPolicy.retryDelayMillis(false, 0, stream))
+    }
+
+    @Test fun onlyLocalAccountUnavailabilityCanRecoverBeforeManagedDispatch() {
+        val stream = ModelStreamState()
+
+        fun unavailable(stage: ModelFailureDiagnostic.Stage) =
+            ModelEvent.Error(
+                ModelErrorCode.TRANSPORT,
+                true,
+                ModelFailureDiagnostic(stage, ModelFailureDiagnostic.Reason.ACCOUNT_STATE_UNAVAILABLE),
+            )
+        stream.apply(unavailable(ModelFailureDiagnostic.Stage.HTTP))
+        assertEquals(false, ModelRecoveryPolicy.beforeAccountDispatch(stream))
+        stream.apply(unavailable(ModelFailureDiagnostic.Stage.CONFIGURATION))
+        assertEquals(true, ModelRecoveryPolicy.beforeAccountDispatch(stream))
     }
 
     @Test fun permanentFailureDoesNotRetry() {

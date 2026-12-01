@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.provider.InAppMcpServer
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
@@ -185,32 +187,9 @@ class ExtensionJourneyDeviceTest {
         return DispatchHandle(latch, outcome, error)
     }
 
-    /** Polls the storage-backed approval record (the source of truth) until the broker creates it. */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
-    }
-
     /** Backstop: cancel any approval still pending on [sessionId] and release the open session. */
     private fun settle(sessionId: String) {
-        container.storage.turns
-            .listBySession(sessionId)
-            .flatMap { turn ->
-                container.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-                    .mapNotNull {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.id
-                    }
-            }.forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         runCatching { container.chatService.closeSession() }
     }
 
@@ -761,7 +740,7 @@ class ExtensionJourneyDeviceTest {
                         """{"case":"x"}""",
                     )
                 // A real approval card is created; the user must resolve it (we deny it).
-                val approvalId = approvalIdOf("ext-mcp-ro-call-$run")
+                val approvalId = container.storage.approvalIdOf("ext-mcp-ro-call-$run")
                 container.chatService.denyApproval(approvalId)
                 val outcome = handle.join()
                 assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, (outcome as ToolDispatchOutcome.Denied).code)

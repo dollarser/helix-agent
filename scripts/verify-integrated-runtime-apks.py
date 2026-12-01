@@ -221,6 +221,28 @@ def verify_rootfs_payload(archive):
         raise RuntimeError('RootFS decoded bytes differ from lock')
 
 
+def verify_quickjs_library(archive, abi):
+    readelf, = (SDK / 'ndk/28.2.13676358/toolchains/llvm/prebuilt').glob('*/bin/llvm-readelf')
+    entry = f'lib/{abi}/libquickjs.so'
+    if archive.namelist().count(entry) != 1:
+        raise RuntimeError(f'Expected exactly one {entry}')
+    result = subprocess.check_output([str(readelf), '-h', '-l', '-d', '--dyn-syms', '-W', '-'],
+                                     input=archive.read(entry)).decode()
+    machine = 'Advanced Micro Devices X86-64' if abi == 'x86_64' else 'AArch64'
+    if not re.search(r'Machine:\s*' + machine, result):
+        raise RuntimeError(f'Wrong QuickJS machine for {abi}')
+    for symbol in ('Java_app_cash_zipline_QuickJs_createContext',
+                   'Java_com_helix_runtime_quickjs_JsPendingJobs_executeOneJob'):
+        if not re.search(r'FUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+' + symbol + r'$', result, re.M):
+            raise RuntimeError(f'{entry} missing JNI export {symbol}')
+    dependencies = set(re.findall(r'Shared library: \[(.*?)\]', result))
+    if 'libc.so' not in dependencies or dependencies - {'libc.so', 'libdl.so', 'libm.so'}:
+        raise RuntimeError(f'{entry} has unexpected dependencies: {sorted(dependencies)}')
+    loads = [int(row.split()[-1], 16) for row in result.splitlines() if row.strip().startswith('LOAD ')]
+    if not loads or min(loads) < 16384:
+        raise RuntimeError(f'{entry} does not support 16 KiB pages')
+
+
 def verify(flavor, build_type, artifact_root=None, expected_abi=None):
     artifact_root = artifact_root or ROOT / "app/build/outputs"
     apks = list((artifact_root / f"apk/{flavor}/{build_type}").glob(f"app-{flavor}-{build_type}*.apk"))
@@ -294,7 +316,8 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
         if abis != expected_abis:
             raise RuntimeError(f'Unexpected native ABIs: {abis}, expected {expected_abis}')
         for abi in abis:
-            for library in ('libhelix_model.so', 'libquickjs.so', 'libworkspace_identity.so'):
+            verify_quickjs_library(archive, abi)
+            for library in ('libhelix_model.so', 'libworkspace_identity.so'):
                 if f'lib/{abi}/{library}' not in names:
                     raise RuntimeError(f'Missing required native library: {abi}/{library}')
         if ("assets/plugins/mobile-use/plugin.json" in names) != developer:

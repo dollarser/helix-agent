@@ -280,6 +280,26 @@ class BrowserToolsMappingTest {
     }
 
     @Test
+    fun boundSearchDoesNotRetargetAfterPreferencesChange() {
+        bridge.echoOpenUrl = true
+        bridge.savedEngine = SearchEngines.BAIDU
+        val executor = BrowserSearchTool.executor(bridge)
+        val raw = buildJsonObject { put("query", "example.com") }
+        val bound = requireNotNull(executor.bindEngine(raw))
+        assertTrue(executor.execute(call(BrowserSearchTool.NAME, raw)) is ToolExecutorResult.Failed)
+        bridge.savedEngine = SearchEngines.BING
+        val output = json(executor.execute(call(BrowserSearchTool.NAME, bound)))
+        assertEquals("https://www.baidu.com/s?wd=example.com", bridge.openUrl)
+        assertEquals("baidu", output.getValue("engine").jsonPrimitive.content)
+        bridge.savedEngine = null
+        assertEquals(null, executor.bindEngine(raw))
+        for (override in listOf(JsonPrimitive("google"), JsonPrimitive("invalid"), JsonNull)) {
+            val explicit = JsonObject(raw + ("engine" to override))
+            assertEquals(explicit, executor.bindEngine(explicit))
+        }
+    }
+
+    @Test
     fun searchValidatesEngineQueryAndCancellationBeforeOpening() {
         val executor = BrowserSearchTool.executor(bridge)
         val valid =
@@ -337,6 +357,7 @@ class BrowserToolsMappingTest {
         bridge.echoOpenUrl = true
         val executor = BrowserSearchTool.executor(bridge)
         for ((engine, prefix) in mapOf(
+            "baidu" to "https://www.baidu.com/s?wd=",
             "google" to "https://www.google.com/search?q=",
             "bing" to "https://www.bing.com/search?q=",
             "duckduckgo" to "https://duckduckgo.com/?q=",
@@ -509,8 +530,8 @@ class BrowserToolsMappingTest {
             com.helix.tools.framework.ToolOrigin
                 .PluginOrigin("browser", "0.1.0", "browser")
         val bindings = BrowserTools.bindings(bridge, origin)
-        assertEquals(19, bindings.size)
-        assertEquals(19, bindings.map { it.descriptor.name }.distinct().size)
+        assertEquals(18, bindings.size)
+        assertEquals(18, bindings.map { it.descriptor.name }.distinct().size)
         assertTrue(bindings.all { it.descriptor.origin == origin })
         assertTrue(
             bindings.all {
@@ -589,6 +610,68 @@ class BrowserToolsMappingTest {
     }
 
     // ── open ───────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun navigationReceiptsPreserveTheFullTargetAndMarkTheLongOriginPrefix() {
+        val host = List(4) { "a".repeat(62) }.joinToString(".")
+        val origin = "https://$host"
+        val url = "$origin/" + "界".repeat(1750)
+        val plugin =
+            com.helix.tools.framework.ToolOrigin
+                .PluginOrigin("browser", "1", "browser")
+        bridge.openResult = OpenOutcome("t1", url, origin)
+        bridge.navResult = NavigateOutcome(NavStatus.STARTED, url, origin, "")
+        bridge.snapshotResult = bridge.snapshotResult.copy(url = url, origin = origin)
+        val inputs =
+            mapOf(
+                BrowserOpenTool.NAME to buildJsonObject { put("url", url) },
+                BrowserNavigateTool.NAME to
+                    buildJsonObject {
+                        put("tabId", "t1")
+                        put("url", url)
+                    },
+                BrowserSnapshotTool.NAME to buildJsonObject { put("tabId", "t1") },
+            )
+        for (binding in BrowserTools.bindings(bridge, plugin)) {
+            val descriptor = binding.descriptor
+            val args = inputs[descriptor.name.value] ?: continue
+            val receipt = json(run(descriptor.name.value, binding.executor, args))
+            assertEquals(url, receipt.getValue("url").jsonPrimitive.content)
+            assertEquals("false", receipt.getValue("urlTruncated").jsonPrimitive.content)
+            assertEquals(origin.take(MAX_ORIGIN), receipt.getValue("origin").jsonPrimitive.content)
+            assertEquals("true", receipt.getValue("originTruncated").jsonPrimitive.content)
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, receipt))
+            assertTrue(receipt.toString().toByteArray().size <= descriptor.maxOutputBytes)
+        }
+    }
+
+    @Test
+    fun navigationAcceptsTheFullCodePointLimitAndRejectsOverflowBeforeDispatch() {
+        val prefix = "https://example.org/"
+        val target = prefix + "a".repeat(MAX_NAVIGATION_URL_POINTS - prefix.length - 1) + "😀"
+        val plugin =
+            com.helix.tools.framework.ToolOrigin
+                .PluginOrigin("browser", "1", "browser")
+        for (binding in BrowserTools.bindings(bridge, plugin)) {
+            val name = binding.descriptor.name.value
+            if (name !in setOf(BrowserNavigateTool.NAME, BrowserOpenTool.NAME)) continue
+            for (url in listOf(target, target + "x")) {
+                bridge.openUrl = null
+                bridge.navigateUrl = null
+                val args =
+                    buildJsonObject {
+                        put("url", url)
+                        if (name == BrowserNavigateTool.NAME) put("tabId", "t1")
+                    }
+                val valid =
+                    ToolSchemaValidator.validate(binding.descriptor.inputSchema, args) == ToolSchemaValidation.Valid
+                val result = run(name, binding.executor, args)
+                assertEquals(url == target, valid)
+                assertEquals(valid, result is ToolExecutorResult.Completed)
+                assertEquals(if (valid) target else null, bridge.openUrl ?: bridge.navigateUrl)
+            }
+        }
+    }
 
     @Test
     fun openReportsTheNewTab() {
@@ -699,11 +782,15 @@ class BrowserToolsMappingTest {
         val out =
             json(
                 run(
-                    BrowserBackTool.NAME,
-                    BrowserBackTool.executor(bridge),
-                    buildJsonObject { put("tabId", JsonPrimitive("t1")) },
+                    BrowserHistoryTool.NAME,
+                    BrowserHistoryTool.executor(bridge),
+                    buildJsonObject {
+                        put("tabId", "t1")
+                        put("direction", "back")
+                    },
                 ),
             )
+        assertEquals(listOf("back:t1"), bridge.historyCalls)
         assertEquals("moved", out.getValue("status").jsonPrimitive.content)
         assertEquals(
             true,
@@ -722,19 +809,87 @@ class BrowserToolsMappingTest {
     }
 
     @Test
-    fun backNoChangeKeepsTheReason() {
-        bridge.backResult =
+    fun forwardNoChangeKeepsTheReason() {
+        bridge.forwardResult =
             HistoryOutcome(HistStatus.NO_CHANGE, "https://a.example/", "a.example", false, false, "no history")
         val out =
             json(
                 run(
-                    BrowserBackTool.NAME,
-                    BrowserBackTool.executor(bridge),
-                    buildJsonObject { put("tabId", JsonPrimitive("t1")) },
+                    BrowserHistoryTool.NAME,
+                    BrowserHistoryTool.executor(bridge),
+                    buildJsonObject {
+                        put("tabId", "t1")
+                        put("direction", "forward")
+                    },
                 ),
             )
         assertEquals("no-change", out.getValue("status").jsonPrimitive.content)
         assertEquals("no history", out.getValue("reason").jsonPrimitive.content)
+    }
+
+    @Test
+    fun historyBoundsMovedAndUnchangedLocationReceipts() {
+        val plugin =
+            com.helix.tools.framework.ToolOrigin
+                .PluginOrigin("browser", "1", "browser")
+        val descriptor = BrowserHistoryTool.descriptor(plugin)
+        val url = "\u0001".repeat(MAX_URL - 1) + "😀"
+        val origin = "\u0002".repeat(MAX_ORIGIN + 1)
+        val reason = "\u0003".repeat(MAX_DETAIL_CHARS + 1)
+        val outcome = HistoryOutcome(HistStatus.MOVED, url, origin, true, false, reason)
+        bridge.backResult = outcome
+        bridge.forwardResult = outcome.copy(status = HistStatus.NO_CHANGE)
+        for (direction in listOf("back", "forward")) {
+            val args =
+                buildJsonObject {
+                    put("tabId", "t1")
+                    put("direction", direction)
+                }
+            val receipt = json(run(BrowserHistoryTool.NAME, BrowserHistoryTool.executor(bridge), args))
+            assertEquals(url.dropLast(2), receipt.getValue("url").jsonPrimitive.content)
+            assertEquals("true", receipt.getValue("urlTruncated").jsonPrimitive.content)
+            assertEquals("true", receipt.getValue("originTruncated").jsonPrimitive.content)
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, receipt))
+            assertTrue(receipt.toString().toByteArray().size <= descriptor.maxOutputBytes)
+        }
+    }
+
+    @Test
+    fun historyValidatesDirectionAndPreservesFailureBoundaries() {
+        val executor = BrowserHistoryTool.executor(bridge)
+        val origin =
+            com.helix.tools.framework.ToolOrigin
+                .PluginOrigin("browser", "1", "browser")
+        val descriptor = BrowserHistoryTool.descriptor(origin)
+        assertEquals(com.helix.core.model.ToolOperationClass.LOCAL_MUTATION, descriptor.operationClass)
+        for (direction in listOf(null, "reload")) {
+            val args =
+                buildJsonObject {
+                    put("tabId", "t1")
+                    if (direction != null) put("direction", direction)
+                }
+            assertTrue(ToolSchemaValidator.validate(descriptor.inputSchema, args) != ToolSchemaValidation.Valid)
+            assertTrue(failed(executor.execute(call(BrowserHistoryTool.NAME, args))).sideEffectFree)
+        }
+        val args =
+            buildJsonObject {
+                put("tabId", "t1")
+                put("direction", "forward")
+            }
+        val move = call(BrowserHistoryTool.NAME, args)
+        val cancelled =
+            move.copy(
+                cancel =
+                    object : CancelSignal {
+                        override fun isCancelled() = true
+                    },
+            )
+        assertEquals(ToolExecutorResult.Cancelled, executor.execute(cancelled))
+        assertTrue(bridge.historyCalls.isEmpty())
+        assertTrue(failed(executor.execute(move)).sideEffectFree)
+        bridge.forwardResult = bridge.forwardResult.copy(status = HistStatus.TIMED_OUT)
+        assertEquals(ToolExecutorResult.TimedOut, executor.execute(move))
+        assertEquals(listOf("forward:t1", "forward:t1"), bridge.historyCalls)
     }
 
     @Test
@@ -793,7 +948,7 @@ class BrowserToolsMappingTest {
 
     @Test
     fun clickStaleTokenIsACompletedStaleTokenNotAFailure() {
-        bridge.clickResult = ActionOutcome(ActionStatus.STALE_TOKEN, 7, "", "", "stale-fingerprint")
+        bridge.clickResult = ActionOutcome(ActionStatus.STALE_TOKEN, -1, "", "", "unknown-token")
         val out =
             json(
                 run(
@@ -806,7 +961,7 @@ class BrowserToolsMappingTest {
                 ),
             )
         assertEquals("stale-token", out.getValue("status").jsonPrimitive.content)
-        assertEquals("stale-fingerprint", out.getValue("reason").jsonPrimitive.content)
+        assertEquals("unknown-token", out.getValue("reason").jsonPrimitive.content)
     }
 
     @Test
@@ -850,7 +1005,7 @@ class BrowserToolsMappingTest {
             com.helix.tools.framework.ToolOrigin
                 .PluginOrigin("browser", "1", "browser")
         val bindings = BrowserTools.bindings(bridge, origin)
-        assertEquals(19, bindings.size)
+        assertEquals(18, bindings.size)
         assertEquals(1, bindings.count { it.descriptor.name.value == BrowserTypeTool.NAME })
         val descriptor = bindings.single { it.descriptor.name.value == BrowserTypeTool.NAME }.descriptor
         assertEquals(com.helix.tools.framework.Idempotency.NON_IDEMPOTENT, descriptor.idempotency)
@@ -1208,6 +1363,10 @@ class BrowserToolsMappingTest {
 
     /** Returns one canned outcome per port method; each test sets the field it exercises. */
     private class FakeBridge : BrowserToolBridge {
+        var savedEngine: SearchEngine? = SearchEngines.GOOGLE
+
+        override fun persistedSearchEngine() = savedEngine
+
         var uploadResult = BrowserUploadOutcome(ActionOutcome(ActionStatus.REFUSED, -1, "", "", "fixture"))
 
         override fun upload(
@@ -1261,6 +1420,7 @@ class BrowserToolsMappingTest {
             )
 
         var echoOpenUrl = false
+        var navigateUrl: String? = null
         var openUrl: String? = null
         var openSession: String? = null
 
@@ -1287,11 +1447,24 @@ class BrowserToolsMappingTest {
         override fun navigate(
             tabId: String,
             url: String,
-        ): NavigateOutcome = navResult
+        ): NavigateOutcome {
+            navigateUrl = url
+            return navResult
+        }
 
-        override fun back(tabId: String): HistoryOutcome = backResult
+        val historyCalls = mutableListOf<String>()
 
-        override fun forward(tabId: String): HistoryOutcome = backResult
+        override fun back(tabId: String): HistoryOutcome {
+            historyCalls += "back:$tabId"
+            return backResult
+        }
+
+        var forwardResult = HistoryOutcome(HistStatus.NO_TAB, "", "", false, false, "")
+
+        override fun forward(tabId: String): HistoryOutcome {
+            historyCalls += "forward:$tabId"
+            return forwardResult
+        }
 
         override fun reload(tabId: String): ReloadOutcome = reloadResult
 

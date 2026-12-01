@@ -39,8 +39,8 @@ interface ModelCallDao {
     ): Boolean
 
     @Query(
-        "UPDATE model_calls SET state = 'INTERRUPTED', settledAt = :timestamp WHERE state = 'RUNNING' " +
-            "AND turnId IN (SELECT id FROM turns WHERE state = 'INTERRUPTED')",
+        "UPDATE model_calls SET state = 'INTERRUPTED', settledAt = MAX(createdAt, :timestamp) " +
+            "WHERE state = 'RUNNING' AND turnId IN (SELECT id FROM turns WHERE state = 'INTERRUPTED')",
     )
     fun interruptForInterruptedTurns(timestamp: Long): Int
 

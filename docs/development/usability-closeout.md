@@ -60,7 +60,7 @@ TTS 服务端需确认队列上限、等待超时、取消后的物理容量释�
 
 TTS 取消故障注入在读取以 EOF 结束时复现 expected IDLE / actual FAILED。下载任务已取消后的校验异常现在保留取消语义、回到空闲并重新抛出取消，不把仍活动任务的真实错误转成成功；原失败与定向复验分别留存。等待 ASR 使用锁期间关闭页面也会取消删除等待，保留尚未删除的模型；已经完成的文件删除不承诺回滚。
 
-独立 Release 初次三项 UI 冒烟通过，但升级用例准备阶段点击 English 标签无效，尚未执行覆盖安装。确认原语言选择只有圆点响应，已改为最小 48dp 的整行单选触摸目标，保留原语言保存、系统同步和 Activity 重建逻辑；新测试通过标签触发，而不是改查找方式绕过问题。修复后的 TTS EOF 取消与真实语言标签选择两项定向模拟器复验通过。最终同候选覆盖验证在修复后的 Release 包上重新开始，不复用原准备失败为通过。
+语言选择支持点击整行，触摸目标最小为 48dp。TTS 下载结束时的取消和点击语言标签两项定向模拟器回归通过。独立 Consumer Release 在同一候选覆盖安装后保留了语言和首次使用设置，见下方 Release 验收。
 
 ## 最终 Debug 候选
 
@@ -76,7 +76,7 @@ TTS 取消故障注入在读取以 EOF 结束时复现 expected IDLE / actual FA
 
 ## 最终 Release 模拟器与清理
 
-最终独立测试签名 Consumer Release 构建成功；`apksigner verify` 通过，非 Debug，ASR 引擎/锁描述存在且权重不随包。`run-release-smoke.py --verify-reinstall` 在指定 API36 ARM64 模拟器运行：三个基础 UI 用例通过，语言标签选择准备一项通过，同候选覆盖安装后语言/首次使用配置保留一项通过。原先标签点击失败证据保留，不覆盖为历史成功。该结果只证明本候选同包覆盖配置保留，不证明生产签名、跨版本数据库迁移或 Advanced Release 的设备完整矩阵；两渠道 Release/R8 主机产物均通过。
+最终独立测试签名 Consumer Release 构建成功；`apksigner verify` 通过，非 Debug，ASR 引擎/锁描述存在且权重不随包。`run-release-smoke.py --verify-reinstall` 在指定 API36 ARM64 模拟器运行：三个基础 UI 用例通过，语言标签选择准备一项通过，同候选覆盖安装后语言/首次使用配置保留一项通过。该结果只证明本候选同包覆盖配置保留，不证明生产签名、跨版本数据库迁移或 Advanced Release 的设备完整矩阵；两渠道 Release/R8 主机产物均通过。
 
 Release runner 自动移除两个临时 Release 包；随后移除本轮独立 Advanced Debug 包与测试包。原有三个日常 Helix 包保留，既有测试账号已退出，临时凭据桥及 reverse 均关闭。没有操作真机、清除日常数据、修改签名凭据、推送或发布。
 

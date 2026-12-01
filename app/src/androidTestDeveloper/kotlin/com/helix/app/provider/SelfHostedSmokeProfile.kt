@@ -6,7 +6,7 @@ import org.junit.Assume.assumeTrue
 /** Never probe a host service merely because it happens to be reachable. */
 fun requireSelfHostedSmoke() {
     assumeTrue(
-        "realSelfHosted=true is required for real Ollama/sglang network smoke",
+        "realSelfHosted=true is required for real Ollama network smoke",
         InstrumentationRegistry.getArguments().getString("realSelfHosted") == "true",
     )
 }

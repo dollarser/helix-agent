@@ -9,7 +9,7 @@ internal object ContextPressure {
     fun inputFloor(
         storage: HelixStorage,
         sessionId: String,
-        currentTurnId: String,
+        currentTurnId: String?,
         model: String,
     ): Long {
         val turns = storage.turns.listBySession(sessionId)

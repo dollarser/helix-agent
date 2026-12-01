@@ -1,20 +1,29 @@
 package com.helix.app.proot
 
+import com.helix.app.application.tools.FileToolArguments
+import com.helix.app.application.tools.SkillReadArguments
+import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolVersion
+import com.helix.core.workspace.FileScopePath
 import com.helix.extensions.skills.SkillEnablementScope
 import com.helix.extensions.skills.SkillImportService
+import com.helix.extensions.skills.SkillKey
 import com.helix.extensions.skills.SkillRepository
+import com.helix.extensions.skills.SkillSource
 import com.helix.runtime.proot.core.ScriptBundleTree
 import com.helix.runtime.proot.ipc.ProotJobCommand
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolRegistry
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +34,27 @@ import java.nio.file.Files
 import java.time.Instant
 
 class SkillScriptRunToolTest {
+    @Test fun modelChoosesScriptAndArgumentsWhileHostPinsSnapshotAndDirectory() {
+        val registry = ToolRegistry()
+        val root = Files.createTempDirectory("skill-run-contract")
+        val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state/config"), root.resolve("trash"))
+        SkillScriptRunTool.register(registry, repository, { _, _ -> error("unexpected execution") }, { it })
+        val key = SkillKey(SkillSource.USER_IMPORTED, "demo", "a".repeat(64), "owner")
+        val descriptor = registry.resolve(ToolName("skills_run"), ToolVersion(1))
+        val request = ToolModelSchemaProjection.project(descriptor, mapOf("demo" to key))
+        val schema = Json.parseToJsonElement(request.inputSchemaJson).jsonObject
+        assertEquals(listOf("skill", "path").map(::JsonPrimitive), schema["required"])
+        val model = """{"skill":"demo","path":"scripts/run.py","args":["two words"]}"""
+        val directory = FileScopePath("fixture", "project")
+        val bound = FileToolArguments.bindRequest(SkillReadArguments.bind(request, model), directory, "skills_run")
+        val args = Json.parseToJsonElement(bound).jsonObject
+        assertEquals(key.snapshotHash, args.getValue("snapshotHash").jsonPrimitive.content)
+        assertEquals(key.ownerId, args.getValue("ownerId").jsonPrimitive.content)
+        assertEquals(directory.toModelReference(), args.getValue("workspace").jsonPrimitive.content)
+        assertEquals("scripts/run.py", args.getValue("path").jsonPrimitive.content)
+        assertEquals(listOf(JsonPrimitive("two words")), args["args"])
+    }
+
     @Suppress("LongMethod") // One pinned import/enable/run/tamper lifecycle shares the same immutable identity.
     @Test
     fun pinnedResourcesAndArgumentArraysUseTheExistingRunnerWithoutSourceWriteback() {

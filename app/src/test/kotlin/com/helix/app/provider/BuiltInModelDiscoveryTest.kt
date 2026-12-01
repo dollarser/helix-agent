@@ -4,14 +4,18 @@ import com.helix.app.internal.InMemoryLineStore
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelRequest
+import com.helix.provider.api.ModelCatalogDiscovery
 import com.helix.provider.api.ModelCatalogResult
 import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProviderCheckResult
 import com.helix.provider.api.ProviderDescriptor
+import com.helix.provider.api.wire.OkHttpWireClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -239,6 +243,26 @@ class BuiltInModelDiscoveryTest {
             assertEquals(ModelErrorCode.SERVER_ERROR, store.read().failure)
             discovery.refresh(false)
             assertEquals(3, calls)
+        }
+
+    @Test fun malformedPaginationRetainsLastSuccessfulDirectoryAcrossRestart() =
+        runBlocking {
+            MockWebServer().use { server ->
+                server.start()
+                val wire = OkHttpWireClient(followRedirects = false)
+                result = { ModelCatalogDiscovery.fetch(wire, server.url("/v1/models").toString(), emptyMap()) }
+                val discovery = discovery()
+                val initialBody = """{"data":[{"id":"A"},{"id":"B","context_length":8192}]}"""
+                server.enqueue(MockResponse.Builder().body(initialBody).build())
+                discovery.refresh(false)
+                val previous = store.read()
+                assertEquals(listOf("A", "B"), previous.models)
+                millis += BuiltInModelCatalog.SUCCESS_TTL
+                server.enqueue(MockResponse.Builder().body("""{"data":[{"id":"A"}],"has_more":{}}""").build())
+                discovery.refresh(false)
+                val retained = previous.copy(checkedAt = millis, failure = ModelErrorCode.PROTOCOL)
+                assertEquals(retained, discovery().current())
+            }
         }
 
     @Test fun successfulEmptyDirectoryRemovesStaleModelsAndSurvivesRestart() =

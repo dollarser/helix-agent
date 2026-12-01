@@ -12,7 +12,7 @@
 - [开发原则与后续推进策略](feature-refactor-strategy.md)：有限基础收敛、功能取舍、停止条件与评审参考，不规定当前任务步骤。
 - [verification-matrix.md](verification-matrix.md)：公共主机、构建、设备验证规则。
 - [environment.md](environment.md)、[设备配置](device-setup.md)、[ci.md](verification-matrix.md#history-ci)：主机环境、本地设备操作参考与 GitHub CI 边界。
-- [Agent Eval](agent-eval.md)、[Harness 系统基线](agent-eval.md#history-harness-system-baseline)：证据字段、比较方法与固定系统测量口径。
+- [Agent Eval](agent-eval.md)、[产品基线的比较口径](agent-eval.md#公共-benchmark-与产品基线的分工)：证据字段、比较方法与固定系统测量口径。
 - [内测清单](internal-pilot.md)：用户任务、独立结果核验与反馈记录。
 - [插件作者指南](plugin-authoring.md)：当前组件支持范围、统一诊断和三种生产路径样例；不承诺外部宿主完整执行语义。
 - [发行就绪条件](release-readiness.md)：非重构收口、外部输入与发行依赖，不维护第二份当前状态。

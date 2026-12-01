@@ -33,9 +33,16 @@ class ToolModelResultTest {
         for (offset in listOf(
             kotlinx.serialization.json.JsonPrimitive(-1),
             kotlinx.serialization.json.JsonPrimitive(0.5),
+            kotlinx.serialization.json.JsonPrimitive(2147483648L),
         )) {
+            val args = kotlinx.serialization.json.JsonObject(input + ("offset" to offset))
+            assertTrue(
+                com.helix.tools.framework.ToolSchemaValidator
+                    .validate(ToolResultReadTool.descriptor.inputSchema, args)
+                    is com.helix.tools.framework.ToolSchemaValidation.Invalid,
+            )
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-                ToolResultReadTool.requestedOffset(kotlinx.serialization.json.JsonObject(input + ("offset" to offset)))
+                ToolResultReadTool.requestedOffset(args)
             }
         }
     }
@@ -153,7 +160,6 @@ class ToolModelResultTest {
             "glob",
             "ui_snapshot",
             "bash",
-            "code_linux_run",
             "skills_run",
             "code_linux_job_start",
             "mcp_server_write_fixture",
@@ -204,9 +210,9 @@ class ToolModelResultTest {
     }
 
     @Test fun savedExecutionPagesKeepOriginalLogHandleWithoutRepeatingTheAction() {
-        for (name in listOf("bash", "code_linux_run", "skills_run", "code_linux_job_start")) {
+        for (name in listOf("bash", "skills_run", "code_linux_job_start")) {
             val content = "{\"error\":\"${"x".repeat(3000)}\",\"exitCode\":7,\"logTruncated\":true}"
-            val page = ToolResultReadTool.page("original/call", content, 0, name)
+            val page = ToolResultReadTool.page("original/call", content, 0, name, logAvailable = true)
             assertEquals("original/call", page.getValue("logRef").jsonPrimitive.content)
             assertEquals("code_linux_job_read_log", page.getValue("logReadTool").jsonPrimitive.content)
             assertEquals(7, page.getValue("exitCode").jsonPrimitive.int)
@@ -233,6 +239,8 @@ class ToolModelResultTest {
             val page = ToolResultReadTool.page("t/c", body, offset, "bash")
             assertEquals("result_body", page.getValue("paginationScope").jsonPrimitive.content)
             assertFalse(page.getValue("truncated").jsonPrimitive.boolean)
+            assertFalse("logRef" in page)
+            assertFalse("logReadTool" in page)
             assertFalse(page.getValue("logTruncated").jsonPrimitive.boolean)
             val logs = page.getValue("logContent").jsonObject
             assertEquals("absent_from_result_body", logs.getValue("stderr").jsonPrimitive.content)

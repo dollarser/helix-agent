@@ -25,25 +25,31 @@ class ChatScreenProjectionDeviceTest {
         val storage = HelixStorage.open(app, name, files)
         try {
             storage.sessions.create("s", "Window", null, null, 1)
-            for (i in 0..2) {
-                storage.turns.start("t$i", "s", i.toLong())
-                storage.messages.append("m$i", "s", "t$i", "USER", "TEXT", "Message $i")
-                storage.toolCalls.append("c$i", "t$i", "c$i", "read", "1", "{}", "COMPLETED")
-                storage.turns.updateState(
-                    storage.turns.resolve("t$i"),
-                    com.helix.core.model.TurnState.INTERRUPTED,
-                    0,
-                    3,
-                    null,
-                )
+            storage.withTransaction {
+                repeat(201) { i ->
+                    storage.turns.start("t$i", "s", i.toLong())
+                    storage.messages.append("m$i", "s", "t$i", "USER", "TEXT", "Message $i")
+                    storage.toolCalls.append("local$i", "t$i", "same-wire", "read", "1", "{}", "COMPLETED")
+                    storage.toolResults.append("r$i", "local$i", "COMPLETED", "result $i", null)
+                    storage.turns.updateState(
+                        storage.turns.resolve("t$i"),
+                        com.helix.core.model.TurnState.INTERRUPTED,
+                        0,
+                        i.toLong() + 1,
+                        null,
+                    )
+                }
             }
             val reader =
                 RoomConversationHistoryReader(storage, app.appContainer.providerService, { _, _ -> "unused" }, { 0 })
             val projection = conversationScreenProjection { _, _ -> "unused" }
             val latest = projection.toolTimelineFor(history(reader, "s"), emptyList())
-            assertEquals(3, latest.size)
-            val older = projection.toolTimelineFor(history(reader, "s", latest, limit = 1, through = 0), latest)
-            assertEquals(listOf("c0"), older.map { it.callId })
+            assertEquals((101..200).map { "t$it" }, latest.map { it.turnId })
+            val full = projection.toolTimelineFor(history(reader, "s", latest, limit = 300), latest)
+            assertEquals((0..200).map { "result $it" }, full.map { it.resultSummary })
+            val older = projection.toolTimelineFor(history(reader, "s", full, limit = 1, through = 0), full)
+            assertEquals(listOf("t0" to "same-wire"), older.map { it.turnId to it.callId })
+            assertEquals(latest, projection.toolTimelineFor(history(reader, "s", older), older))
         } finally {
             storage.close()
             app.deleteDatabase(name)
@@ -61,7 +67,7 @@ class ChatScreenProjectionDeviceTest {
         try {
             storage.sessions.create("session", "Projection", null, null, 1)
             storage.turns.start("turn", "session", 2)
-            storage.toolCalls.append("call", "turn", "call", "read", "1", "{}", "FAILED", "Inspect file")
+            storage.toolCalls.append("call", "turn", "call", "bash", "1", "{}", "FAILED", "Inspect file")
             storage.toolResults.append("result", "call", "FAILED", "fixture failure", null)
             val json = "{\"status\":\"SUCCEEDED\",\"result\":[1,2,3]}"
             val rows =

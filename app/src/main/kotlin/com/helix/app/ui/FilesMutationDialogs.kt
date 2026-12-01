@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.app.files.ConflictPolicy
+import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
 @Composable
@@ -33,6 +34,19 @@ internal fun FilesMutationDialogs(
 ) {
     with(actions) {
         with(state) {
+            copyToHelixTarget?.let { source ->
+                ConfirmCopyToHelix(
+                    actions,
+                    currentSource.displayName + " / " + source.relativePath,
+                    onDismiss = { copyToHelixTarget = null },
+                )
+            }
+            overwriteConfirmation?.let { request ->
+                FilesOverwriteConfirmation(request) { overwriteConfirmation = null }
+            }
+            trashDeletion?.let { request ->
+                ConfirmTrashDeletion(state, actions, request)
+            }
             permanentDelete?.let { paths ->
                 AlertDialog(
                     onDismissRequest = { permanentDelete = null },
@@ -106,60 +120,8 @@ internal fun FilesMutationDialogs(
                 )
             }
 
-            copyMove?.let { cm ->
-                var destDir by remember { mutableStateOf(currentPath) }
-                var policy by remember { mutableStateOf(ConflictPolicy.ASK) }
-                AlertDialog(
-                    onDismissRequest = { copyMove = null },
-                    title = {
-                        Text(
-                            if (cm.move) str(R.string.files_move_selected) else str(R.string.files_copy_selected),
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = destDir,
-                                onValueChange = { destDir = it },
-                                label = { Text(str(R.string.files_dest_field)) },
-                                singleLine = true,
-                                modifier = Modifier.testTag("files-dest-field"),
-                            )
-                            Text(
-                                str(R.string.files_conflict_policy),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                ConflictPolicy.entries.forEach { p ->
-                                    TextButton(
-                                        onClick = { policy = p },
-                                        modifier = Modifier.testTag("files-policy-${p.name}"),
-                                    ) {
-                                        Text(str(policyLabel(p)))
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                val srcs = cm.sourceRels
-                                copyMove = null
-                                startCopyMove(srcs, destDir.trim(), policy, cm.move)
-                            },
-                            modifier = Modifier.testTag("files-dest-confirm"),
-                        ) {
-                            Text(str(R.string.files_confirm))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { copyMove = null }, modifier = Modifier.testTag("files-dest-cancel")) {
-                            Text(str(SharedR.string.common_cancel))
-                        }
-                    },
-                    modifier = Modifier.testTag("files-dest-dialog"),
-                )
+            copyMove?.let { target ->
+                FilesDestinationDialog(state, actions, target)
             }
 
             if (newFolderOpen) {
@@ -302,4 +264,30 @@ internal fun FilesMutationDialogs(
             }
         }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun ConfirmCopyToHelix(
+    actions: FilesScreenActions,
+    sourceLabel: String,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(actions.str(R.string.files_copy_to_helix)) },
+        text = { Text(actions.str(R.string.files_copy_to_helix_confirm_message, sourceLabel)) },
+        confirmButton = {
+            TextButton(
+                actions::confirmCopyToHelix,
+                modifier = Modifier.testTag("files-copy-to-helix-confirm"),
+            ) { Text(actions.str(ConversationR.string.files_copy)) }
+        },
+        dismissButton = {
+            TextButton(onDismiss, modifier = Modifier.testTag("files-copy-to-helix-cancel")) {
+                Text(actions.str(SharedR.string.common_cancel))
+            }
+        },
+        modifier = Modifier.testTag("files-copy-to-helix-dialog"),
+    )
 }

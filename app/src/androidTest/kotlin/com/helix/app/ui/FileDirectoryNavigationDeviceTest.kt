@@ -54,7 +54,7 @@ class FileDirectoryNavigationDeviceTest {
             val chat = container.chatService
             compose.runOnIdle {
                 val oldProjection = chat.screen.value
-                val created = requireNotNull(chat.newSessionDraft())
+                val created = requireNotNull(chat.newUnassignedDraft())
                 // Keep the pre-creation projection deliberately stale. Navigation must not consult it.
                 assertNotEquals(created, oldProjection.openSessionId)
                 val staleProjectionGuard = NavigationCompletion({ oldProjection.openSessionId == created })
@@ -67,7 +67,7 @@ class FileDirectoryNavigationDeviceTest {
                 assertTrue(valid.complete { opened++ })
                 assertFalse(valid.complete { opened++ })
                 val late = NavigationCompletion({ chat.isCurrentConversation(created) })
-                val replacement = requireNotNull(chat.newSessionDraft())
+                val replacement = requireNotNull(chat.newUnassignedDraft())
                 assertFalse(late.complete { opened++ })
                 assertTrue(chat.isCurrentConversation(replacement))
                 val departed = NavigationCompletion({ chat.isCurrentConversation(replacement) })
@@ -83,8 +83,8 @@ class FileDirectoryNavigationDeviceTest {
             var original = ""
             var replacement = ""
             compose.runOnIdle {
-                original = requireNotNull(chat.newSessionDraft())
-                replacement = requireNotNull(chat.newSessionDraft())
+                original = requireNotNull(chat.newUnassignedDraft())
+                replacement = requireNotNull(chat.newUnassignedDraft())
             }
             assertNull(runBlocking { chat.newDirectoryDraft(path.toModelReference(), original) })
             assertTrue(chat.isCurrentConversation(replacement))
@@ -102,7 +102,7 @@ class FileDirectoryNavigationDeviceTest {
             val path = FileScopePath.fromModelReference(container.storage.workspaces.defaultDirectory(owner, 1))
             try {
                 var initial: String? = null
-                compose.runOnIdle { initial = chat.newSessionDraft() }
+                compose.runOnIdle { initial = chat.newUnassignedDraft() }
                 compose.waitUntil(10_000) { chat.screen.value.openSessionId == initial }
                 checkCase(container, path)
                 assertTrue(
@@ -113,7 +113,7 @@ class FileDirectoryNavigationDeviceTest {
             } finally {
                 compose.runOnIdle {
                     if (previous.isDraft) {
-                        chat.newSessionDraft()
+                        chat.newUnassignedDraft()
                     } else {
                         previous.openSessionId?.let(chat::openSession) ?: chat.closeSession()
                     }

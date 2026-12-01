@@ -21,9 +21,8 @@ internal class ScriptBridgeProvider(
 ) : HostToolBridgeProvider {
     private val settings = HostToolBridgeSettings(context.applicationContext)
 
-    override fun open(call: ExecutableToolCall): HostToolBridge {
-        check(settings.enabled && originalActive(call, false)) { "HOST_TOOL_BRIDGE_DISABLED_OR_INACTIVE" }
-        val revision = settings.revision
+    override fun open(call: ExecutableToolCall): HostToolBridge? {
+        val revision = settings.enabledRevision()?.takeIf { originalActive(call, false) } ?: return null
         return ScriptBridgeSession(
             call,
             active = { continuing -> settings.allows(revision) && originalActive(call, continuing) },

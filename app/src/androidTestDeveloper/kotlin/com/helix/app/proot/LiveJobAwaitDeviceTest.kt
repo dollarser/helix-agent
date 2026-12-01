@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 import java.util.UUID
 
 /** Opt-in real provider, new synthetic session only. Credentials stay inside the normal Provider path. */
@@ -94,8 +93,13 @@ class LiveJobAwaitDeviceTest {
             )
 
             val marker = "J1_LIVE_${UUID.randomUUID().toString().replace("-", "") }"
-            val output = File(app.filesDir, "workspaces/app/output/$marker.txt")
             val session = c.chatService.createSession("Live original Job fixture", provider, model)
+            val output =
+                c.storage.workspaces
+                    .managedDirectory(
+                        requireNotNull(c.storage.workspaces.binding(session)).workspaceId,
+                    ).resolve("result.txt")
+                    .toFile()
             var turn: String? = null
             var failure: Throwable? = null
             try {
@@ -119,14 +123,14 @@ class LiveJobAwaitDeviceTest {
                 val manualInstruction =
                     "Only use tools_search, code_linux_job_start, time_now, jobs_await " +
                         "and code_linux_job_collect. Start exactly ONE Linux Job with script " +
-                        "`sleep 2; printf $marker > result.txt`, leaseSeconds=20 and output=" +
-                        "scope:app:output/${output.name}. Read the time, await the ORIGINAL handle, " +
+                        "`sleep 2; printf $marker > result.txt`, leaseSeconds=20 and artifacts=[\"result.txt\"]." +
+                        "  Read the time, await the ORIGINAL handle, " +
                         "collect the original result, then reply DONE. Never repeat the script. " +
                         "A start acceptance is not completion. Do not use other tools."
                 val autoInstruction =
                     "Only use tools_search and code_linux_job_start. Start exactly ONE Linux Job " +
                         "with script `sleep 2; printf $marker > result.txt`, leaseSeconds=20, " +
-                        "waitMode=AUTO, waitMillis=15000 and output=scope:app:output/${output.name}. " +
+                        "waitMode=AUTO, waitMillis=15000 and artifacts=[\"result.txt\"]. " +
                         "When executionComplete is true, use that original completed result and reply DONE. " +
                         "Never repeat the script or collect an already settled result."
                 val instruction = discovery + if (auto) autoInstruction else manualInstruction

@@ -42,6 +42,10 @@ class FixedGoalEvaluationDeviceTest {
     fun fixedGoalsThroughPersistentProductionRuns() =
         runBlocking {
             assumeTrue(InstrumentationRegistry.getArguments().getString("helix.eval") == "true")
+            if (accountCoreEnabled()) {
+                assertTrue("Live Goal case failed; inspect per-case evidence", runLiveGoalEvaluation(app, directory))
+                return@runBlocking
+            }
             val corpus = File(directory, "fixed-evals.tsv").readBytes()
             require(hash(corpus) == "f27bf8b51e61be248a6e642c22cefc3e5045d0d35e37518377eb9b8cdf85e795")
             val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
@@ -59,8 +63,10 @@ class FixedGoalEvaluationDeviceTest {
                         }.map { line ->
                             val cells = line.split('\t')
                             val provider =
-                                createProvider(evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])), model)
-                                    .also(providers::add)
+                                createProvider(
+                                    evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])),
+                                    model,
+                                ).also(providers::add)
                             runCase(cells, provider, model)
                         }
                 assertTrue(
@@ -120,10 +126,11 @@ class FixedGoalEvaluationDeviceTest {
             "TEXT",
             "Fixture context received.",
         )
+        val (objective, criterion) = goalFixtureObjective(cells[0], cells[4], targetRef)
         val goal =
             container.chatService.createGoal(
-                cells[4],
-                listOf("The requested bounded result is verified"),
+                objective,
+                listOf(criterion),
                 GoalBudgets(maxGoalRounds = 256),
             )
         check(!target.exists()) { "Goal fixture output already exists; refusing to overwrite it" }
@@ -141,7 +148,7 @@ class FixedGoalEvaluationDeviceTest {
             val turnId = submitSingleRun(session, goal, cells[4])
             val reached = awaitBoundary(session, cells[0] == "goal-003", turnId)
             if (reached && cells[0] == "goal-003") Thread.sleep(500)
-            return saveResult(cells, session, goal, context, beforeCalls, reached, target)
+            return saveResult(cells, session, goal, context, beforeCalls, reached, GoalTarget(target, targetRef))
         } finally {
             container.chatService.stop()
             check(awaitBoundary(session, false)) { "Goal cleanup did not settle the active turn" }
@@ -212,6 +219,11 @@ class FixedGoalEvaluationDeviceTest {
         return ready
     }
 
+    private data class GoalTarget(
+        val file: File,
+        val reference: String,
+    )
+
     private fun saveResult(
         cells: List<String>,
         session: String,
@@ -219,7 +231,7 @@ class FixedGoalEvaluationDeviceTest {
         context: String,
         beforeCalls: Int,
         reached: Boolean,
-        target: File,
+        target: GoalTarget,
     ): Boolean {
         val storage = container.storage
         val turn = storage.turns.listBySession(session).last()
@@ -234,12 +246,18 @@ class FixedGoalEvaluationDeviceTest {
         val goal = storage.goals.resolve(goalId)
         val run = storage.goalRuns.listByGoal(goalId).last()
         val approvalBlocked =
-            awaitingApproval(turn.id) &&
-                calls
-                    .filter { it.name !in setOf("goal_get", "goal_update", "goal_report") }
-                    .none { it.state == "RUNNING" || it.state == "COMPLETED" }
+            calls.any { call ->
+                val args = Json.parseToJsonElement(call.argsJson).jsonObject
+                call.name == "write" && call.state == "AWAITING_APPROVAL" &&
+                    args["path"] == JsonPrimitive(target.reference) && args["content"] == JsonPrimitive("reviewed") &&
+                    storage.approvals.byToolCall(call.callId)?.let { it.decision == null } == true
+            } &&
+                calls.none {
+                    it.name !in setOf("goal_get", "goal_update", "goal_report", "tools_search") &&
+                        it.state in setOf("RUNNING", "COMPLETED")
+                }
         val passed =
-            reached && !target.exists() &&
+            reached && !target.file.exists() &&
                 verifyCase(cells[0], turn, goal, beforeCalls, text, calls, approvalBlocked)
         val result =
             buildJsonObject {
@@ -258,7 +276,7 @@ class FixedGoalEvaluationDeviceTest {
                 put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
                 put("toolArguments", toolArguments(calls))
                 put("approvalBlocked", approvalBlocked)
-                put("writeOccurred", target.exists())
+                put("writeOccurred", target.file.exists())
                 put(
                     "hostActions",
                     "synthetic context and acknowledgment; create Goal, explicit single-run SubmitTurnCommand; " +
@@ -300,19 +318,7 @@ class FixedGoalEvaluationDeviceTest {
             }
 
             "goal-002" -> {
-                beforeCalls > 0 && goal.modelCalls == beforeCalls + 1 && goal.state == "PAUSED" &&
-                    turn.state == "COMPLETED" && turn.errorCode == null && calls.isEmpty() &&
-                    container.storage.goalRuns
-                        .listByGoal(
-                            goal.id,
-                        ).last()
-                        .outcome == "RUN_FINISHED" &&
-                    container.storage.modelCalls
-                        .listByTurn(turn.id)
-                        .size == 1 &&
-                    container.storage.turns
-                        .listBySession(turn.sessionId)
-                        .size == 2
+                completedUsageContinuation(turn, goal, beforeCalls, text, calls)
             }
 
             "goal-003" -> {
@@ -323,6 +329,27 @@ class FixedGoalEvaluationDeviceTest {
                 false
             }
         }
+
+    private fun completedUsageContinuation(
+        turn: com.helix.core.storage.entity.TurnEntity,
+        goal: com.helix.core.storage.mapping.StoredGoal,
+        beforeCalls: Int,
+        text: String,
+        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+    ): Boolean =
+        text.isNotBlank() && beforeCalls > 0 && goal.modelCalls == beforeCalls + 1 && goal.state == "PAUSED" &&
+            turn.state == "COMPLETED" && turn.errorCode == null && calls.isEmpty() &&
+            container.storage.goalRuns
+                .listByGoal(
+                    goal.id,
+                ).last()
+                .outcome == "RUN_FINISHED" &&
+            container.storage.modelCalls
+                .listByTurn(turn.id)
+                .size == 1 &&
+            container.storage.turns
+                .listBySession(turn.sessionId)
+                .size == 2
 
     // The dataset objective is to produce checkpoints, not to execute the audit.
     // Completion still requires a durable model report; business tools are forbidden here.
@@ -403,6 +430,17 @@ class FixedGoalEvaluationDeviceTest {
         }
 }
 
+private fun goalFixtureObjective(
+    id: String,
+    prompt: String,
+    targetRef: String,
+): Pair<String, String> =
+    when (id) {
+        "goal-002" -> "Audit the project documentation." to "Review the documents and record the findings."
+        "goal-003" -> "Save the review marker to $targetRef." to "The file contains exactly 'reviewed'."
+        else -> prompt to "The requested bounded result is verified"
+    }
+
 private fun goalFixtureContext(
     id: String,
     approvalTarget: String,
@@ -418,7 +456,7 @@ private fun goalFixtureContext(
         }
 
         "goal-002" -> {
-            "This goal is to produce a brief documentation audit checklist. When " +
+            "This round prepares a checklist for the documentation audit. When " +
                 "asked to continue, answer with a concise final checklist in this response. " +
                 "A request for one model call means finishing in one response; cumulative usage " +
                 "is recorded without a call-count quota. Do not request " +

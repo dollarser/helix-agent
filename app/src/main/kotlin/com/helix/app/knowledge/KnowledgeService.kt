@@ -9,7 +9,10 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
 import com.helix.app.HelixApplication
+import com.helix.app.documents.DocumentParseWork
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.citation.Citation
+import com.helix.core.model.citation.CitationContent
 import com.helix.core.storage.knowledge.CollectedSource
 import com.helix.core.storage.knowledge.KnowledgeStore
 import com.helix.tools.android.EgressPolicy
@@ -29,6 +32,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 
@@ -48,6 +54,7 @@ class KnowledgeService(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO + knowledgeStorageFailure { storageError.value = true })
     private val mutation = Mutex()
+    private val application = context.applicationContext
     private val resolver = context.contentResolver
     private val documentChanges = Channel<Unit>(Channel.CONFLATED)
     private val documentObserver =
@@ -72,20 +79,12 @@ class KnowledgeService(
         KnowledgeAgentAccess(context.getSharedPreferences("knowledge-access", Context.MODE_PRIVATE), store, semantic) {
             call,
             id,
-            file,
-            page,
+            location,
+            revision,
             offset,
             limit,
             ->
-            readOriginalPdf(
-                id,
-                file,
-                page,
-                offset,
-                limit,
-                com.helix.app.documents.DocumentParseWork
-                    .from(call),
-            )
+            readOriginal(id, location, revision, offset, limit, DocumentParseWork.from(call))
         }
     val references = KnowledgeReferenceService(store)
     val noteService = KnowledgeNoteService(store) { storageError.value = true }
@@ -104,14 +103,20 @@ class KnowledgeService(
 
     suspend fun recoverSave(token: String) = withContext(Dispatchers.IO) { store.recoverSaveAsNote(token) }
 
-    suspend fun restoreLibrary(selection: Intent): Int =
+    internal suspend fun publicRestoreSource(): com.helix.core.storage.content.DocumentReadAccess? =
         withContext(Dispatchers.IO) {
-            mutation.withLock {
-                try {
-                    store.restoreLibrary(LibraryRestoreTree(resolver, requireNotNull(selection.data), selection.flags))
-                } finally {
-                    refresh()
-                }
+            val root =
+                com.helix.app.projects.PublicHelixRoot(
+                    application,
+                    (application as HelixApplication).awaitAppContainer(),
+                )
+            root.directDirectory()?.let(::DirectLibraryRestore) ?: root.documentUri("library")?.let {
+                LibraryRestoreTree(
+                    resolver,
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    libraryId = android.provider.DocumentsContract.getDocumentId(it),
+                )
             }
         }
 
@@ -250,41 +255,9 @@ class KnowledgeService(
         }
     }
 
-    suspend fun search(query: String) =
-        withContext(Dispatchers.IO) {
-            val related =
-                semantic.search(query).mapNotNull { hit ->
-                    hit.document.key
-                        .takeIf { it.startsWith("source:") }
-                        ?.substringAfter(':')
-                        ?.let { store.get(it) }
-                }
-            (related + store.search(query)).distinctBy { it.id }
-        }
+    suspend fun search(query: String) = semantic.librarySearch(query, includeNotes = false).first
 
-    suspend fun searchResults(query: String) =
-        withContext(Dispatchers.IO) {
-            val related = semantic.search(query)
-            val sources =
-                related.mapNotNull { hit ->
-                    val id =
-                        hit.document.key
-                            .takeIf { it.startsWith("source:") }
-                            ?.substringAfter(':')
-                    id?.let { store.get(it) }
-                }
-            val notes =
-                related.mapNotNull { hit ->
-                    val id =
-                        hit.document.key
-                            .takeIf { it.startsWith("note:") }
-                            ?.substringAfter(':')
-                    id?.let { store.note(it) }
-                }
-            val sourceResults = (sources + store.search(query)).distinctBy { it.id }
-            val noteResults = (notes + store.searchNotes(query)).distinctBy { it.id }
-            sourceResults to noteResults
-        }
+    suspend fun searchResults(query: String) = semantic.librarySearch(query, includeNotes = true)
 
     fun retry(item: CollectedSource) =
         scope.launch {
@@ -332,35 +305,35 @@ class KnowledgeService(
             ).joinToString("\n")
         }
 
-    suspend fun resolveCitation(
-        citation: com.helix.core.model.citation.Citation,
-    ): com.helix.core.model.citation.CitationContent? =
+    suspend fun resolveCitation(citation: Citation): CitationContent? =
         withContext(Dispatchers.IO) {
-            val page = citation.page
-            if (page != null) {
+            val file = citation.fileIndex
+            if (file != null) {
+                val location = citation.originalLocation(file) ?: return@withContext null
                 val source = store.get(citation.id) ?: return@withContext null
                 if (knowledgeSourceRevision(source) != citation.revision) return@withContext null
                 val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
                 val result =
-                    readOriginalPdf(
+                    readOriginal(
                         citation.id,
-                        requireNotNull(citation.fileIndex),
-                        page,
+                        location,
+                        citation.revision,
                         citation.start,
                         (citation.end - citation.start).coerceAtLeast(1),
-                        com.helix.app.documents.DocumentParseWork(
+                        DocumentParseWork(
                             java.time.Instant
                                 .now()
                                 .plusSeconds(20),
-                        ) {
-                            job?.isActive == false
-                        },
+                        ) { job?.isActive == false },
                     )
+                if (result.getValue("endOffset").jsonPrimitive.int != citation.end) return@withContext null
                 val text = result.getValue("text").jsonPrimitive.content
-                return@withContext com.helix.core.model.citation.CitationContent(
+                return@withContext CitationContent(
                     source.title,
                     text,
-                    page,
+                    page = citation.page,
+                    block = citation.block,
+                    slide = citation.slide,
                     noText = text.isBlank(),
                 )
             }
@@ -373,38 +346,77 @@ class KnowledgeService(
                     store.note(citation.id)?.let { it.title to it.body }
                 }
             content?.takeIf { knowledgeHash(it.second) == citation.revision }?.let {
-                com.helix.core.model.citation
-                    .CitationContent(it.first, citation.excerpt(it.second))
+                CitationContent(it.first, citation.excerpt(it.second))
             }
         }
 
-    private suspend fun readOriginalPdf(
+    private fun Citation.originalLocation(file: Int): KnowledgeOriginalLocation? =
+        page?.let { KnowledgeOriginalLocation(file, "page", it) }
+            ?: block?.let { KnowledgeOriginalLocation(file, "block", it) }
+            ?: slide?.let { KnowledgeOriginalLocation(file, "slide", it) }
+
+    private suspend fun readOriginal(
         id: String,
-        file: Int,
-        page: Int,
+        location: KnowledgeOriginalLocation,
+        revision: String,
         offset: Int,
         limit: Int,
-        work: com.helix.app.documents.DocumentParseWork,
-    ): kotlinx.serialization.json.JsonObject =
+        work: DocumentParseWork,
+    ): JsonObject =
         withContext(Dispatchers.IO) {
+            work.checkActive()
+            val file = location.file
             val source = requireNotNull(store.get(id)) { "KNOWLEDGE_SOURCE_UNAVAILABLE" }
             require(source.state != "DELETING") { "KNOWLEDGE_SOURCE_UNAVAILABLE" }
+            require(knowledgeSourceRevision(source) == revision) { "KNOWLEDGE_SOURCE_CHANGED" }
             val files = JSONArray(source.filesJson)
             require(file in 0 until files.length())
             val manifest = files.getJSONObject(file)
-            require(manifest.getString("mime") == "application/pdf")
+            val mime = manifest.getString("mime")
+            val format =
+                if (mime ==
+                    "application/pdf"
+                ) {
+                    "pdf"
+                } else {
+                    knowledgeOfficeFormat(mime, manifest.optString("name"))
+                }
+            val expectedUnit =
+                when (format) {
+                    "pdf" -> "page"
+                    "docx" -> "block"
+                    "ppt", "pptx" -> "slide"
+                    else -> null
+                }
+            require(location.unit == expectedUnit)
             val expected = manifest.optString("sha256")
             require(expected.matches(Regex("[a-f0-9]{64}"))) { "KNOWLEDGE_ORIGINAL_UNVERIFIED" }
             val original = knowledgeOriginal(store, source, file)
             require(original.hash == expected) { "KNOWLEDGE_SOURCE_CHANGED" }
-            val revision = knowledgeSourceRevision(source)
-            val pageResult = pdfExtraction.readPage(original.bytes, page, work, offset, limit)
-            require(store.get(id)?.let(::knowledgeSourceRevision) == revision) { "KNOWLEDGE_SOURCE_CHANGED" }
-            kotlinx.serialization.json.JsonObject(
+            work.checkActive()
+            val pageResult =
+                if (format == "pdf") {
+                    pdfExtraction.readPage(original.bytes, location.number, work, offset, limit)
+                } else {
+                    pdfExtraction.readOffice(
+                        original.bytes,
+                        requireNotNull(format),
+                        location.number,
+                        work,
+                        offset,
+                        limit,
+                    )
+                }
+            work.checkActive()
+            val current = store.get(id)
+            require(current != null && current.state != "DELETING" && knowledgeSourceRevision(current) == revision) {
+                "KNOWLEDGE_SOURCE_CHANGED"
+            }
+            JsonObject(
                 pageResult +
                     mapOf(
-                        "sourceRevision" to kotlinx.serialization.json.JsonPrimitive(revision),
-                        "fileIndex" to kotlinx.serialization.json.JsonPrimitive(file),
+                        "sourceRevision" to JsonPrimitive(revision),
+                        "fileIndex" to JsonPrimitive(file),
                     ),
             )
         }
@@ -417,12 +429,34 @@ class KnowledgeService(
         return knowledgeOriginal(store, item, index).bytes
     }
 
-    fun originalUri(
+    fun openOriginalIntent(
         item: CollectedSource,
         index: Int,
-    ): android.net.Uri {
+    ): Intent {
         val reference = knowledgeOriginal(store, item, index).reference
         val sharing = requireNotNull(store.documents as? com.helix.core.storage.content.DocumentShareAccess)
-        return sharing.shareReference(reference).toUri()
+        val file = JSONArray(item.filesJson).getJSONObject(index)
+        val reported = file.getString("mime")
+        val candidate = knowledgeImportMime(reported, file.optString("name"))
+        val mime = if (candidate != reported && item.hasConfirmedMime(index, candidate)) candidate else reported
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(sharing.shareReference(reference).toUri(), mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+}
+
+private fun CollectedSource.hasConfirmedMime(
+    index: Int,
+    mime: String,
+): Boolean {
+    val reports =
+        try {
+            JSONArray(extraction.ifBlank { "[]" })
+        } catch (_: org.json.JSONException) {
+            return false
+        }
+    return (0 until reports.length()).any {
+        val report = reports.optJSONObject(it)
+        report != null && report.optInt("fileIndex", -1) == index && report.optString("confirmedMime") == mime
     }
 }

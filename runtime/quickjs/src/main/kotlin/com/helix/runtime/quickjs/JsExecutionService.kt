@@ -383,6 +383,7 @@ open class JsExecutionService : Service() {
                 )
             }
             val js = QuickJs.create()
+            val session = JsToolBridge.Session(toolBridge)
             try {
                 js.memoryLimit = request.limits.memoryBytes
                 js.interruptHandler =
@@ -390,15 +391,29 @@ open class JsExecutionService : Service() {
                         interruptRequested.get() || System.nanoTime() >= request.deadlineNanos
                     }
                 nativeContext?.let { context ->
-                    JsNativeHost.install(js, context, request.deadlineNanos, interruptRequested, toolBridge)
+                    JsNativeHost.install(js, context, request.deadlineNanos, interruptRequested, session)
                 }
-                toolBridge?.let { JsToolBridge.install(js, it, ownsChannel = nativeContext == null) }
-                val value = js.evaluate(program, JS_FILE_NAME)
+                session.install(js, ownsChannel = nativeContext == null)
+                js.evaluate(program, JS_FILE_NAME)
+                val value = JsPromiseResult.await(js, session, request.deadlineNanos, interruptRequested)
                 return deliverResult(request, inputBytes, outputPfd, value)
+            } catch (e: JsPromiseResult.Stopped) {
+                return JsExecutionResult.serviceFailure(
+                    request.executionId,
+                    e.status,
+                    e.status.name,
+                    JsHash.sha256Hex(inputBytes),
+                    Process.myPid(),
+                    Process.myUid(),
+                )
             } catch (e: QuickJsException) {
                 return classifyEngineError(request, inputBytes, interruptRequested, e)
             } finally {
-                js.close()
+                try {
+                    session.close()
+                } finally {
+                    js.close()
+                }
             }
         }
 

@@ -5,7 +5,9 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.Channels
 import java.nio.channels.FileChannel
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
@@ -14,15 +16,9 @@ import java.security.MessageDigest
 /**
  * Atomic file writer (HXA-041): temporary write + fsync + replace.
  *
- * A file is only ever published by an atomic [java.nio.file.StandardCopyOption.ATOMIC_MOVE]
- * of a temp sibling into its final name, so a reader never observes a partial file and a crash
- * mid-write leaves the previous version (or nothing) intact. The durability order is: file data
- * fsync, the atomic rename, THEN the directory fsync — the directory entry made durable is the
- * TARGET's (a directory fsync before the rename would only pin the temp's entry, which the
- * rename removes). The post-rename directory fsync is best-effort: by then the publish already
- * happened, so its failure (some filesystems answer directory fsync with ENOSYS) degrades
- * power-loss durability only — reporting it as a failure would claim "not performed" for a
- * write that WAS performed.
+ * Replacement publishes a synced sibling with an atomic rename. Exclusive creation links that
+ * sibling at the requested name. Filesystems without hard links use an exclusive file descriptor
+ * instead, so readers there can see partial content. Directory fsync after publication is best effort.
  *
  * The temp file is created with a random, unique suffix in the *same* directory as the target
  * (a cross-directory move is not atomic). [cleanup] removes any temp a previous run abandoned.
@@ -32,12 +28,12 @@ object AtomicFileWriter {
     private const val TEMP_PREFIX = ".helix-tmp-"
 
     /**
-     * Writes [bytes] to [target] atomically.
+     * Publishes [bytes] to [target] after staging and syncing them.
      *
      * @param expectedPreviousSha256 when non-null, the target must already exist with exactly
      *   this SHA-256 (前置 hash / optimistic concurrency). A mismatch — including the target
-     *   missing — fails closed with [PreconditionHashMismatch] so a stale write can never clobber
-     *   a file that changed underneath the caller.
+     *   missing — fails closed with [PreconditionHashMismatch] before replacement. External changes during the
+     *   final hash read or between that read and rename can still race with publication.
      * @return the SHA-256 of the bytes as written (hex).
      * @throws IOException on I/O failure.
      * @throws PreconditionHashMismatch when [expectedPreviousSha256] does not match.
@@ -46,47 +42,16 @@ object AtomicFileWriter {
         target: Path,
         bytes: ByteArray,
         expectedPreviousSha256: String? = null,
+        createOnly: Boolean = false,
+        beforeReplace: (() -> Unit)? = null,
     ): String {
-        val directory = target.parent
-        require(directory != null) { "target must have a parent directory" }
-        require(Files.isDirectory(directory)) { "target parent must be a directory" }
-
-        if (expectedPreviousSha256 != null) {
-            val actual = if (Files.exists(target)) sha256Hex(target) else null
-            if (actual != expectedPreviousSha256) {
-                throw PreconditionHashMismatch(
-                    expectedPreviousSha256,
-                    actual ?: "missing",
-                )
-            }
-        }
-
         val hash = sha256HexOf(bytes)
-        val temp = Files.createTempFile(directory, TEMP_PREFIX, null)
-        try {
-            writeAndFsync(temp, bytes)
-            val dirToSync = temp.toRealPath().parent ?: directory
-            Files.move(
-                temp,
-                target,
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-            bestEffortDirectoryFsync(dirToSync)
-        } catch (e: IOException) {
-            // Best-effort cleanup of the temp on any I/O failure; the real failure is rethrown.
-            try {
-                Files.deleteIfExists(temp)
-            } catch (_: IOException) {
-                // leave it; cleanup() reclaims orphaned temps later
-            }
-            throw e
-        }
+        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforeReplace = beforeReplace) { it.write(bytes) }
         return hash
     }
 
     /**
-     * Atomically publishes the stream that [sourceInto] writes into [target]: a temp sibling in
+     * Stages the stream that [sourceInto] writes into [target]: a temp sibling in
      * the same directory, then file fsync, the atomic rename, then the directory fsync — the
      * same durability story as [writeAtomic], but for content that must not sit in memory (SAF
      * imports, HXA-044).
@@ -95,16 +60,23 @@ object AtomicFileWriter {
      * caller enforces per-chunk cancel checks and a hard byte cap by throwing [AbandonedWrite].
      * The stream is owned by this writer: [sourceInto] must write into it but NOT close it —
      * the writer performs the fsync, close, and the atomic rename.
-     * On ANY failure — including an [AbandonedWrite] from [sourceInto] — the temp file is deleted
-     * and nothing is published; the failure is rethrown to the caller.
+     * Abandonment during staging leaves the destination untouched. On filesystems without hard links,
+     * an I/O failure after exclusive creation can leave a partial destination.
      *
      * @throws IOException on I/O failure.
      * @throws AbandonedWrite when [sourceInto] abandoned the write.
      */
     fun writeAtomicStream(
         target: Path,
+        expectedPreviousSha256: String? = null,
+        createOnly: Boolean = false,
+        beforeAtomicCreate: (() -> Unit)? = null,
+        atomicCreate: (Path, Path) -> Unit = ::linkNew,
+        beforeReplace: (() -> Unit)? = null,
         sourceInto: (OutputStream) -> Unit,
     ) {
+        require(beforeAtomicCreate == null || createOnly)
+        require(!createOnly || expectedPreviousSha256 == null)
         val directory = target.parent
         require(directory != null) { "target must have a parent directory" }
         require(Files.isDirectory(directory)) { "target parent must be a directory" }
@@ -118,30 +90,64 @@ object AtomicFileWriter {
                     channel.force(true)
                 }
             val dirToSync = temp.toRealPath().parent ?: directory
-            Files.move(
-                temp,
-                target,
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
+            if (createOnly) {
+                if (beforeAtomicCreate != null) {
+                    beforeAtomicCreate()
+                    atomicCreate(temp, target)
+                } else {
+                    publishNew(temp, target)
+                }
+            } else {
+                if (expectedPreviousSha256 != null) verifyPreviousHash(target, expectedPreviousSha256)
+                beforeReplace?.invoke()
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            }
             bestEffortDirectoryFsync(dirToSync)
-        } catch (e: AbandonedWrite) {
-            // Best-effort cleanup of the temp; the caller's abandonment is rethrown as-is so
-            // the pipeline can distinguish cancel from limit from I/O failure.
+        } finally {
             try {
                 Files.deleteIfExists(temp)
             } catch (_: IOException) {
-                // leave it; cleanup() reclaims orphaned temps later
+                // Orphan cleanup can retry without masking the publish outcome.
             }
-            throw e
-        } catch (e: IOException) {
-            // Best-effort cleanup of the temp on any I/O failure; the real failure is rethrown.
+        }
+    }
+
+    private fun verifyPreviousHash(
+        target: Path,
+        expected: String,
+    ) {
+        val actual =
             try {
-                Files.deleteIfExists(temp)
-            } catch (_: IOException) {
-                // leave it; cleanup() reclaims orphaned temps later
+                sha256Hex(target)
+            } catch (_: NoSuchFileException) {
+                "missing"
             }
-            throw e
+        if (actual != expected) throw PreconditionHashMismatch(expected, actual)
+    }
+
+    private fun publishNew(
+        temp: Path,
+        target: Path,
+    ) {
+        try {
+            Files.createLink(target, temp)
+            return
+        } catch (_: FileAlreadyExistsException) {
+            throw WriteDestinationExists()
+        } catch (_: UnsupportedOperationException) {
+            // Some providers do not implement links.
+        } catch (_: IOException) {
+            // Android shared storage can reject link(2) even when the provider implements it.
+        }
+        val channel =
+            try {
+                FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+            } catch (_: FileAlreadyExistsException) {
+                throw WriteDestinationExists()
+            }
+        channel.use {
+            Files.copy(temp, Channels.newOutputStream(it))
+            it.force(true)
         }
     }
 
@@ -206,23 +212,6 @@ object AtomicFileWriter {
         return digest.joinToString("") { "%02x".format(it) }
     }
 
-    /** Writes all of [bytes] to [temp] and fsyncs the file channel before closing. */
-    private fun writeAndFsync(
-        temp: Path,
-        bytes: ByteArray,
-    ) {
-        FileChannel
-            .open(
-                temp,
-                StandardOpenOption.WRITE,
-                StandardOpenOption.TRUNCATE_EXISTING,
-            ).use { channel ->
-                val buffer = ByteBuffer.wrap(bytes)
-                while (buffer.hasRemaining()) channel.write(buffer)
-                channel.force(true)
-            }
-    }
-
     /**
      * fsyncs the directory AFTER the rename, best-effort: the publish already happened, so a
      * failure degrades power-loss durability only and is swallowed (some filesystems answer
@@ -283,3 +272,14 @@ open class AbandonedWrite(
 
 /** Marker for the fail-closed workspace file errors this layer produces (doc 13: bounded output). */
 interface WorkspaceFileError
+
+internal fun linkNew(
+    temp: Path,
+    target: Path,
+) {
+    try {
+        Files.createLink(target, temp)
+    } catch (_: FileAlreadyExistsException) {
+        throw WriteDestinationExists()
+    }
+}

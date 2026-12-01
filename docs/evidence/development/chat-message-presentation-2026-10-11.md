@@ -1,6 +1,6 @@
 # 过程说明与最终答复展示分层
 
-日期：2026-10-11。Owner要求实施已讨论的文字层级，参考DSH与Codex桌面；范围和主流参考取舍见[HXA-271阶段4](../../development/tasks/HXA-271.md)。本次仅展示投影/原生Compose，不改数据库、Provider协议、执行/授权/预算。
+日期：2026-10-11。Owner要求实施已讨论的文字层级，参考DSH与Codex桌面；范围和主流参考取舍见[HXA-271阶段4](../../completion-records/HXA-271.md)。本次仅展示投影/原生Compose，不改数据库、Provider协议、执行/授权/预算。
 
 ## 实现与边界
 

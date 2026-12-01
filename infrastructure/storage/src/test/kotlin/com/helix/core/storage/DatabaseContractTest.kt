@@ -19,6 +19,7 @@ class DatabaseContractTest {
             "session_creation_receipts",
             "projects",
             "project_sessions",
+            "conversation_start_project",
             "workspaces",
             "session_workspaces",
             "model_call_workspaces",

@@ -71,10 +71,5 @@ private fun collectDeliverables(workspace: File): LinkedHashMap<String, File> {
                 if (file.isFile) files[file.relativeTo(workspace).path] = file
             }
     }
-    val result = File(workspace, "result.txt")
-    if (Files.isSymbolicLink(result.toPath())) throw JobArchiveException("result must not be a symbolic link")
-    if (result.isFile) {
-        files["result.txt"] = result
-    }
     return files
 }

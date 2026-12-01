@@ -1,14 +1,24 @@
 package com.helix.app.proot
 
+import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NoCancellation
+import com.helix.core.model.SystemClock
 import com.helix.runtime.proot.ipc.DetachedJobBinding
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobState
+import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.ExecutionOwnership
+import com.helix.tools.framework.JobObservationService
+import com.helix.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 /** Exercises the production adapter without starting Android or a Runtime process. */
 class LinuxJobObservationPortTest {
@@ -92,6 +102,51 @@ class LinuxJobObservationPortTest {
         assertFalse(port.isCurrent(binding))
         assertThrows(IllegalArgumentException::class.java) { port.query(binding) }
         assertEquals(0, queries)
+    }
+
+    @Test fun bindingRemovedDuringQueryWithholdsLateSuccessAndRejectsReadAfterReopen() {
+        var removed = false
+        val terminal =
+            requireNotNull(reply).copy(state = ProotJobState.SUCCEEDED, terminalAtEpochMs = 2_000, exitCode = 0)
+        val disappearingPort =
+            LinuxJobObservationPort(
+                resolveOriginal = { _, _ ->
+                    if (removed) throw ExecutionOwnership.ControlBindingRejected()
+                    original
+                },
+                queryOriginal = {
+                    queries++
+                    removed = true
+                    terminal
+                },
+                observe = { _, _ -> },
+                isSettled = { false },
+            )
+        val clock = SystemClock()
+        val call =
+            ExecutableToolCall(
+                "observer",
+                DetachedJobTools.STATUS,
+                "1",
+                buildJsonObject { put("originalCallId", original.toolCallId) },
+                ExecutionTargetType.LOCAL_ANDROID,
+                clock.now().plusSeconds(10),
+                NoCancellation,
+                original.sessionId,
+                "turn",
+            )
+        JobObservationService(disappearingPort, clock).use { service ->
+            val result =
+                service.statusForUser(call).get(5, TimeUnit.SECONDS) as ToolExecutorResult.CancelledWithEffectTruth
+            assertTrue(result.detail.startsWith("JOB_OBSERVATION_REVOKED"))
+            assertTrue(result.sideEffectFree)
+            assertFalse(result.requiresReview)
+        }
+        JobObservationService(disappearingPort, clock).use { reopened ->
+            val refused = reopened.statusForUser(call.copy(toolCallId = "new-read")).get(5, TimeUnit.SECONDS)
+            assertTrue((refused as ToolExecutorResult.Failed).sideEffectFree)
+        }
+        assertEquals(1, queries)
     }
 
     @Test fun everyForeignReplyIdentityIsRejectedBeforeRecording() {

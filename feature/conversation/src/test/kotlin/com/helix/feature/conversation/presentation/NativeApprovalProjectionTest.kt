@@ -28,7 +28,6 @@ class NativeApprovalProjectionTest {
             residence = null,
             dataCategoryRes = 4,
             boundedRule = null,
-            codeOrCommand = null,
             expectedImpact = "click",
             verifierRes = 5,
             confirmationDetail = "confirm",
@@ -50,8 +49,8 @@ class NativeApprovalProjectionTest {
         val projection = NativeApprovalProjection()
         projection.register("a", "a1", card("a1"))
         projection.register("a", "a2", card("a2"))
-        projection.register("b", "b1", card("b1"))
-        projection.finishCall("a1")
+        projection.register("b", "a1", card("b1"))
+        projection.finishCall("a", "a1")
         assertTrue(projection.forTurn("a").none { it.approvalId == "a1" })
         assertEquals(listOf(card("a2")), projection.forTurn("a"))
         projection.finishTurn("a")

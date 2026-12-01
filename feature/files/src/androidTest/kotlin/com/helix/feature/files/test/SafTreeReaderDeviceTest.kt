@@ -11,6 +11,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -24,14 +25,17 @@ import java.nio.file.Path
 class SafTreeReaderDeviceTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val resolver = context.contentResolver
-    private val treeUri = "content://${TreeDocumentsProvider.AUTHORITY}/tree/root"
 
     private data class Fixture(
         val scopeId: String,
         val reader: ContentResolverSafTreeReader,
     )
 
-    private fun fixture(tag: String): Fixture {
+    private fun fixture(
+        tag: String,
+        root: String = "root",
+    ): Fixture {
+        val treeUri = "content://${TreeDocumentsProvider.AUTHORITY}/tree/$root"
         val path =
             Files
                 .createDirectories(context.cacheDir.toPath().resolve("saf-reader-it-$tag"))
@@ -39,6 +43,19 @@ class SafTreeReaderDeviceTest {
         val store = SafGrantStore(path) { 0L }
         val scopeId = store.grant(treeUri, "Tree").scopeId
         return Fixture(scopeId, ContentResolverSafTreeReader(resolver, store))
+    }
+
+    @Test
+    fun nullCursorFailsListingAndStatWhileZeroRowsRemainEmptyOrAbsent() {
+        val (unavailable, reader) = fixture("null-query", "no-cursor")
+        assertThrows(IOException::class.java) { reader.list(unavailable, "") }
+        assertThrows(IOException::class.java) { reader.stat(unavailable, "child") }
+        assertThrows(IOException::class.java) { reader.stat(unavailable, "") }
+
+        val (empty, emptyReader) = fixture("zero-rows", "empty-result")
+        assertTrue(emptyReader.list(empty, "").isEmpty())
+        assertFalse(emptyReader.stat(empty, "child").exists)
+        assertFalse(emptyReader.stat(empty, "").exists)
     }
 
     @Test

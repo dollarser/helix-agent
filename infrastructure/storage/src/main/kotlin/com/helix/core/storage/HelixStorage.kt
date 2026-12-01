@@ -309,7 +309,10 @@ class HelixStorage internal constructor(
      * are returned to the app layer, which owns the scoped filesystem and deletes only paths no
      * surviving artifact row references.
      */
-    fun deleteSessionPermanently(sessionId: String): SessionDeletionManifest =
+    fun deleteSessionPermanently(
+        sessionId: String,
+        expectedIdleTurnCount: Int? = null,
+    ): SessionDeletionManifest =
         contentStore.withPublication {
             require(sessionId.isNotBlank()) { "sessionId must not be blank" }
             val messageRefs = database.messageDao().contentRefsBySession(sessionId)
@@ -318,13 +321,20 @@ class HelixStorage internal constructor(
             val inputRefs = database.sessionInputDao().contentRefsBySession(sessionId)
             val documentRefs = documentSnapshots.contentRefsBySession(sessionId)
             val artifactPaths = database.artifactDao().listBySession(sessionId).map { it.relativePath }
+            val removedGoalIds = mutableListOf<String>()
             database.runInTransaction {
                 require(database.sessionDao().byId(sessionId) != null) { "session not found: $sessionId" }
+                if (expectedIdleTurnCount != null) {
+                    check(
+                        turns.countForDeletion(sessionId) == expectedIdleTurnCount,
+                    ) { "SESSION_CHANGED_DURING_DELETION" }
+                }
                 goalControls.bySession(sessionId).forEach { control ->
                     val goal = goals.resolve(control.goalId)
                     check(goal.state != "RUNNING" && goalRuns.listOpenByGoal(goal.id).isEmpty())
                     auditEvents.deleteByCorrelations(listOf(goal.correlationId, goal.id))
                     goals.delete(goal.id)
+                    removedGoalIds += goal.id
                     goal.planId?.takeIf { goals.countByPlan(it) == 0 }?.let(plans::delete)
                 }
                 database.interactionReceiptDao().deleteBySession(sessionId)
@@ -346,7 +356,7 @@ class HelixStorage internal constructor(
                     database.artifactDao().countByRelativePath(path) == 0
                 }
             composerDrafts.removeSession(sessionId)
-            SessionDeletionManifest(sessionId, deletedBodies.size, unreferencedPaths)
+            SessionDeletionManifest(sessionId, deletedBodies.size, unreferencedPaths, removedGoalIds)
         }
 
     /**
@@ -425,4 +435,5 @@ data class SessionDeletionManifest(
     val sessionId: String,
     val deletedContentBodies: Int,
     val unreferencedWorkspacePaths: List<String>,
+    val removedGoalIds: List<String>,
 )

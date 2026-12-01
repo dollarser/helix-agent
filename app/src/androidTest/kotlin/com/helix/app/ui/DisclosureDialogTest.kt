@@ -68,7 +68,7 @@ class DisclosureDialogTest {
         composeRule.onNodeWithTag("egress-disclosure-dialog").assertIsDisplayed()
         // displayOrigin hides the default :443 port (exact node text).
         composeRule.onNodeWithText("目的地：https://api.example.com").assertIsDisplayed()
-        composeRule.onNodeWithText("数据驻留：公共云").assertIsDisplayed()
+        composeRule.onNodeWithText("数据驻留：公网地址").assertIsDisplayed()
         composeRule.onNodeWithText("数据类别：文件正文、普通内容").assertIsDisplayed()
         composeRule.onNodeWithText("范围：当前会话").assertIsDisplayed()
         composeRule.onNodeWithText("Provider：示例 Provider", substring = true).assertIsDisplayed()

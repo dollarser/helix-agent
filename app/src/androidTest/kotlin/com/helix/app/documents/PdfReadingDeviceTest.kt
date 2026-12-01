@@ -15,6 +15,7 @@ import com.helix.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.boolean
@@ -101,11 +102,12 @@ class PdfReadingDeviceTest {
                 )
             ) {
                 assertTrue(textOrImage.metadata["textExtractionSupported"]!!.jsonPrimitive.boolean)
-                assertTrue(
-                    textOrImage.metadata["text"]!!
+                val fullText =
+                    textOrImage.metadata
+                        .getValue("text")
                         .jsonPrimitive.content
-                        .contains("PDF_PAGE_2_EXPECTED"),
-                )
+                assertTrue(fullText.contains("PDF_PAGE_2_EXPECTED"))
+                assertFinalPageContinuation(reader, fullText)
             } else {
                 assertFalse(textOrImage.metadata["textExtractionSupported"]!!.jsonPrimitive.boolean)
                 assertTrue(
@@ -154,7 +156,7 @@ class PdfReadingDeviceTest {
 
     @Test fun realIsolatedDocxWorkerReadsChineseTableAndEmbeddedPixels() {
         withReader { root, reader ->
-            writeDocxFixture(root)
+            writeDocxFixture(File(root, "fixture.docx"))
             val snapshot = DocumentSnapshot("fixture", "scope:pdf:fixture.docx", "a".repeat(64), "docx")
             val text = reader.parse(call(), snapshot, "read").metadata
             assertEquals(3, text.getValue("blocks").jsonArray.size)
@@ -171,61 +173,25 @@ class PdfReadingDeviceTest {
         }
     }
 
-    private fun writeDocxFixture(root: File) {
-        val w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-        val r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-        val pack = "http://schemas.openxmlformats.org/package/2006"
-        val png = java.io.ByteArrayOutputStream()
-        val fixture = androidx.core.graphics.createBitmap(24, 24)
-        try {
-            fixture.eraseColor(android.graphics.Color.GREEN)
-            assertTrue(fixture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png))
-        } finally {
-            fixture.recycle()
-        }
-        val parts =
-            mapOf(
-                "[Content_Types].xml" to (
-                    """
-                    <Types xmlns="$pack/content-types">
-                    <Override PartName="/word/document.xml"
-                    ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-                    </Types>
-                    """.trimIndent().toByteArray()
-                ),
-                "_rels/.rels" to (
-                    """
-                    <Relationships xmlns="$pack/relationships">
-                    <Relationship Id="main" Type="$r/officeDocument" Target="word/document.xml"/>
-                    </Relationships>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/document.xml" to (
-                    """
-                    <w:document xmlns:w="$w" xmlns:r="$r"
-                    xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body>
-                    <w:p><w:r><w:t>中文文档测试</w:t></w:r></w:p>
-                    <w:tbl><w:tr><w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
-                    <w:p><w:r><w:drawing><a:blip r:embed="pic"/></w:drawing></w:r></w:p>
-                    </w:body></w:document>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/_rels/document.xml.rels" to (
-                    """
-                    <Relationships xmlns="$pack/relationships">
-                    <Relationship Id="pic" Type="$r/image" Target="media/pic.png"/>
-                    </Relationships>
-                    """.trimIndent().toByteArray()
-                ),
-                "word/media/pic.png" to png.toByteArray(),
-            )
-        java.util.zip.ZipOutputStream(File(root, "fixture.docx").outputStream()).use { zip ->
-            parts.forEach { (name, bytes) ->
-                zip.putNextEntry(java.util.zip.ZipEntry(name))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
-        }
+    private fun assertFinalPageContinuation(
+        reader: AndroidDocumentParser,
+        fullText: String,
+    ) {
+        val limit = 8
+        val first = parse(reader, "fixture.pdf", 2, "read") { put("limit", limit) }.metadata
+        val prefix = first.getValue("text").jsonPrimitive.content
+        assertEquals(fullText.take(limit), prefix)
+        assertTrue(first.getValue("truncated").jsonPrimitive.boolean)
+        assertFalse(first.getValue("eof").jsonPrimitive.boolean)
+        val nextOffset = first.getValue("nextOffset").jsonPrimitive.int
+        assertEquals(prefix.length, nextOffset)
+
+        val last = parse(reader, "fixture.pdf", 2, "read") { put("offset", nextOffset) }.metadata
+        assertEquals(nextOffset, last.getValue("offset").jsonPrimitive.int)
+        assertFalse(last.getValue("truncated").jsonPrimitive.boolean)
+        assertTrue(last.getValue("eof").jsonPrimitive.boolean)
+        assertFalse("nextOffset" in last)
+        assertEquals(fullText, prefix + last.getValue("text").jsonPrimitive.content)
     }
 
     private fun parse(
@@ -235,12 +201,14 @@ class PdfReadingDeviceTest {
         operation: String,
         expired: Boolean = false,
         region: FloatArray? = null,
+        range: JsonObjectBuilder.() -> Unit = {},
     ): com.helix.extensions.documents.DocumentResult {
         val call =
             call().copy(
                 args =
                     buildJsonObject {
                         put("page", page)
+                        range()
                         region?.let { area -> putJsonArray("region") { area.forEach { add(it) } } }
                     },
                 deadline = if (expired) Instant.EPOCH else Instant.now().plusSeconds(20),
@@ -259,6 +227,63 @@ class PdfReadingDeviceTest {
             )
         } finally {
             root.deleteRecursively()
+        }
+    }
+}
+
+internal fun writeDocxFixture(file: File) {
+    val w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    val r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    val pack = "http://schemas.openxmlformats.org/package/2006"
+    val png = java.io.ByteArrayOutputStream()
+    val fixture = androidx.core.graphics.createBitmap(24, 24)
+    try {
+        fixture.eraseColor(android.graphics.Color.GREEN)
+        assertTrue(fixture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png))
+    } finally {
+        fixture.recycle()
+    }
+    val parts =
+        mapOf(
+            "[Content_Types].xml" to (
+                """
+                <Types xmlns="$pack/content-types">
+                <Override PartName="/word/document.xml"
+                ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                </Types>
+                """.trimIndent().toByteArray()
+            ),
+            "_rels/.rels" to (
+                """
+                <Relationships xmlns="$pack/relationships">
+                <Relationship Id="main" Type="$r/officeDocument" Target="word/document.xml"/>
+                </Relationships>
+                """.trimIndent().toByteArray()
+            ),
+            "word/document.xml" to (
+                """
+                <w:document xmlns:w="$w" xmlns:r="$r"
+                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body>
+                <w:p><w:r><w:t>中文文档测试</w:t></w:r></w:p>
+                <w:tbl><w:tr><w:tc><w:p><w:r><w:t>42</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+                <w:p><w:r><w:drawing><a:blip r:embed="pic"/></w:drawing></w:r></w:p>
+                </w:body></w:document>
+                """.trimIndent().toByteArray()
+            ),
+            "word/_rels/document.xml.rels" to (
+                """
+                <Relationships xmlns="$pack/relationships">
+                <Relationship Id="pic" Type="$r/image" Target="media/pic.png"/>
+                </Relationships>
+                """.trimIndent().toByteArray()
+            ),
+            "word/media/pic.png" to png.toByteArray(),
+        )
+    java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->
+        parts.forEach { (name, bytes) ->
+            zip.putNextEntry(java.util.zip.ZipEntry(name))
+            zip.write(bytes)
+            zip.closeEntry()
         }
     }
 }

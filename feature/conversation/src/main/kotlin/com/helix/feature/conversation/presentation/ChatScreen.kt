@@ -33,7 +33,6 @@ import com.helix.core.agent.RunControlConfig
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
 import com.helix.core.model.input.InputSkillActivation
 import com.helix.feature.conversation.R
 import com.helix.feature.conversation.input.VoiceDraftSession
@@ -65,7 +64,6 @@ import com.helix.feature.conversation.presentation.VoiceInputActions
 import com.helix.feature.conversation.presentation.VoiceInputModeSheet
 import com.helix.feature.conversation.presentation.appendTaskPrompt
 import com.helix.feature.conversation.presentation.composer.ComposerSuggestionItem
-import com.helix.feature.conversation.presentation.findMatches
 import com.helix.ui.shared.launchExternalUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -202,15 +200,39 @@ fun ChatScreen(
     val searchController = remember { ConversationSearchController() }
     var focusedRevision by remember(screen.openSessionId) { mutableStateOf(-1L) }
     var searchActive by remember { mutableStateOf(false) }
-    LaunchedEffect(screen.historyFocusRevision, screen.messages) {
+    val historyRows =
+        remember(
+            screen.messages,
+            screen.turns,
+            screen.toolTimeline,
+            screen.subscriptionRecoveries,
+            screen.activeTurn?.id,
+            screen.isSending,
+            screen.recoveryPanels,
+        ) { conversationHistoryRows(screen) }
+    val projection =
+        remember(
+            historyRows,
+            screen.activeTurn,
+            screen.recoveryPanels,
+            screen.messages,
+            screen.hasOlderMessages,
+            screen.hasNewerMessages,
+            screen.taskLedger.isEmpty(),
+        ) { conversationTimelineProjection(screen, historyRows) }
+    LaunchedEffect(
+        projection,
+        searchActive,
+        screen.focusedHistoryMessage,
+        screen.historyFocusRevision,
+        screen.openSessionId,
+    ) {
+        if (searchActive) searchController.updateMatches(projection)
         val id = screen.focusedHistoryMessage
-        if (id != null && focusedRevision != screen.historyFocusRevision && screen.messages.any { it.id == id }) {
-            // Empty substring enumerates the displayed items using the same timeline-index mapping.
-            val target = findMatches("", screen).firstOrNull { it.targetId == id }
-            if (target != null) {
-                searchController.updateMatches(screen)
+        if (id != null && focusedRevision != screen.historyFocusRevision) {
+            projection.messageIndices[id]?.let { index ->
                 searchController.selectTarget(id)
-                timelineListState.scrollToItem(target.listIndex)
+                timelineListState.scrollToItem(index)
                 focusedRevision = screen.historyFocusRevision
             }
         }
@@ -223,12 +245,6 @@ fun ChatScreen(
             voicePreview = null
             voiceOpen = false
             inputNotice = voiceDraftChangedNotice
-        }
-    }
-
-    LaunchedEffect(screen, searchActive) {
-        if (searchActive) {
-            searchController.updateMatches(screen)
         }
     }
 
@@ -311,7 +327,7 @@ fun ChatScreen(
                     },
                 currentMatchIndex = searchController.currentMatchIndex,
                 onQueryChange = { q ->
-                    searchController.onQueryChange(q, screen)
+                    searchController.onQueryChange(q, projection)
                     intents.onFindHistoryMessage(if (searchController.matches.isEmpty()) q else "", null, null)
                     searchController.currentMatch?.let { match ->
                         coroutineScope.launch { timelineListState.animateScrollToItem(match.listIndex) }
@@ -320,7 +336,7 @@ fun ChatScreen(
                 onPrevMatch = {
                     if (searchController.currentMatchIndex == 0) {
                         val sequence =
-                            screen.messages.find { it.id == searchController.currentMatch?.targetId }?.sequence
+                            searchController.currentMatch?.messageSequence
                                 ?: screen.messages.firstOrNull()?.sequence
                         intents.onFindHistoryMessage(searchController.query, sequence, null)
                     }
@@ -331,7 +347,7 @@ fun ChatScreen(
                 onNextMatch = {
                     if (searchController.currentMatchIndex >= searchController.matches.lastIndex) {
                         val sequence =
-                            screen.messages.find { it.id == searchController.currentMatch?.targetId }?.sequence
+                            searchController.currentMatch?.messageSequence
                                 ?: screen.messages.lastOrNull()?.sequence
                         intents.onFindHistoryMessage(searchController.query, null, sequence)
                     }
@@ -394,168 +410,132 @@ fun ChatScreen(
                 ) { Text(stringResource(ConversationR.string.session_settings_title)) }
             }
         }
-        val emptyConversation =
-            screen.activeTurn == null &&
-                listOf(screen.messages, screen.toolTimeline, screen.subscriptionRecoveries, screen.taskLedger)
-                    .all { it.isEmpty() }
-        val timelineEntries =
-            remember(screen.messages, screen.turns, screen.toolTimeline, screen.subscriptionRecoveries) {
-                com.helix.feature.conversation.presentation
-                    .conversationEntries(screen)
-            }
-        val timelineContents =
-            remember(timelineEntries) {
-                timelineEntries.associate {
-                    it.key to
-                        com.helix.feature.conversation.presentation
-                            .groupCompletedTools(it.timeline)
-                }
-            }
+        val latestAssistantId = remember(screen.messages) { screen.messages.lastOrNull { it.role == "assistant" }?.id }
         ConversationTimeline(
             sessionId = screen.openSessionId,
             followingResetKey = screen.hasNewerMessages,
             followContent =
-                !emptyConversation && !searchActive && screen.focusedHistoryMessage == null && !screen.hasNewerMessages,
-            contentVersion =
-                listOf(
-                    screen.messages,
-                    screen.subscriptionRecoveries,
-                    screen.toolTimeline,
-                    screen.activeTurn,
-                    screen.turns,
-                ),
+                !projection.emptyConversation && !searchActive && screen.focusedHistoryMessage == null &&
+                    !screen.hasNewerMessages,
             state = timelineListState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            if (screen.hasOlderMessages) {
-                item(key = "older-messages") {
-                    TextButton(
-                        onClick = intents.onLoadOlderMessages,
-                        modifier = Modifier.testTag("chat-load-older"),
-                    ) {
-                        Text(stringResource(R.string.chat_load_older_messages))
-                    }
-                }
-            }
-            if (screen.hasNewerMessages) {
-                item(key = "latest-messages") {
-                    TextButton(
-                        onClick = intents.onShowLatestMessages,
-                        modifier = Modifier.testTag("chat-show-latest"),
-                    ) {
-                        Text(stringResource(R.string.chat_show_latest_messages))
-                    }
-                }
-            }
-            if (emptyConversation) {
-                item(key = "empty-conversation") {
-                    EmptyConversationHint(
-                        goalMode = runControl.mode == AgentMode.GOAL,
-                        hasProvider = composerAvailability.modelSelected,
-                        onSelectPrompt = { onInput(appendTaskPrompt(input, it)) },
-                        onChooseModel = { modelPickerRequest++ },
-                        preparation = taskPreparation,
-                    )
-                }
-            }
             val currentTargetId =
                 searchController.currentMatch?.targetId.takeIf { searchActive } ?: screen.focusedHistoryMessage
             val activeSearchQuery = searchController.query.takeIf { searchActive && it.isNotBlank() }
 
-            timelineEntries.forEach { entry ->
-                val forkMessageId = entry.forkMessageId(screen)
-                val firstTool =
-                    entry.timeline
-                        .filterIsInstance<ConversationContent.Tool>()
-                        .firstOrNull()
-                        ?.value
-                        ?.callId
-                items(
-                    timelineContents.getValue(entry.key),
-                    key = { it.key },
-                ) { content ->
-                    when (content) {
-                        is ConversationContent.Message -> {
-                            val message = content.value
-                            MessageRow(
-                                referenceContent = messageReferenceContent,
-                                onViewMetrics = onViewMetrics,
-                                message = message,
-                                readAloudAction = { readAloudAction(message) },
-                                onOpenTaskResult = intents.onOpenTaskResult,
-                                onSaveReply =
-                                    intents.onSaveReply?.takeIf {
-                                        message.role == "assistant" &&
-                                            !screen.isSending
-                                    },
-                                imageContent = { ChatMessageImages(message.images, intents.onPreviewImage) },
-                                onFork =
-                                    intents.onFork?.takeIf { message.id == forkMessageId }?.let {
-                                        { _: String -> pendingFork = message }
-                                    },
-                                onEdit =
-                                    intents.onEditMessage?.takeIf {
-                                        message.role == "user" && !screen.isSending && screen.pendingDisclosure == null
-                                    },
-                                onRegenerate =
-                                    intents.onRegenerateLatest?.takeIf {
-                                        !screen.isSending && message.role == "assistant" &&
-                                            message.id == screen.messages.lastOrNull { it.role == "assistant" }?.id
-                                    },
-                                searchQuery = activeSearchQuery,
-                                isCurrentMatch = message.id == currentTargetId,
-                            )
-                        }
-
-                        is ConversationContent.ToolGroup -> {
-                            if (content.values.first().callId == firstTool) displayExecution(entry.key)
-                            ToolTimelineGroup(content.values, intents, currentTargetId)
-                        }
-
-                        is ConversationContent.Tool -> {
-                            if (content.value.callId == firstTool) displayExecution(entry.key)
-                            ToolTimelineItem(
-                                content.value,
-                                intents,
-                                content.value.callId == currentTargetId,
-                            )
+            items(projection.rows, key = { it.key }) { row ->
+                when (row) {
+                    ConversationRow.Older -> {
+                        TextButton(
+                            onClick = intents.onLoadOlderMessages,
+                            modifier = Modifier.testTag("chat-load-older"),
+                        ) {
+                            Text(stringResource(R.string.chat_load_older_messages))
                         }
                     }
-                }
-                if (entry.recoveries.isNotEmpty()) {
-                    item(key = "operations-${entry.key}") {
-                        TurnOperations(entry.copy(tools = emptyList()), intents, currentTargetId)
+
+                    ConversationRow.Latest -> {
+                        TextButton(
+                            onClick = intents.onShowLatestMessages,
+                            modifier = Modifier.testTag("chat-show-latest"),
+                        ) {
+                            Text(stringResource(R.string.chat_show_latest_messages))
+                        }
                     }
-                }
-                val past = screen.turns.firstOrNull { it.id == entry.key && it.id != screen.activeTurn?.id }
-                if (past?.state == TurnState.FAILED && past.errorLabel != null) {
-                    item(key = "error-${entry.key}") {
+
+                    ConversationRow.Empty -> {
+                        EmptyConversationHint(
+                            goalMode = runControl.mode == AgentMode.GOAL,
+                            hasProvider = composerAvailability.modelSelected,
+                            onSelectPrompt = { onInput(appendTaskPrompt(input, it)) },
+                            onChooseModel = { modelPickerRequest++ },
+                            preparation = taskPreparation,
+                        )
+                    }
+
+                    is ConversationRow.Content -> {
+                        val entry = row.entry
+                        when (val content = row.content) {
+                            is ConversationContent.Message -> {
+                                val message = content.value
+                                MessageRow(
+                                    referenceContent = messageReferenceContent,
+                                    onViewMetrics = onViewMetrics,
+                                    message = message,
+                                    readAloudAction = { readAloudAction(message) },
+                                    onOpenTaskResult = intents.onOpenTaskResult,
+                                    onSaveReply =
+                                        intents.onSaveReply?.takeIf {
+                                            message.role == "assistant" &&
+                                                !screen.isSending
+                                        },
+                                    imageContent = {
+                                        ChatMessageImages(message.images, intents.onPreviewImage)
+                                    },
+                                    onFork =
+                                        intents.onFork?.takeIf { message.id == entry.forkMessageId }?.let {
+                                            { _: String -> pendingFork = message }
+                                        },
+                                    onEdit =
+                                        intents.onEditMessage?.takeIf {
+                                            message.role == "user" &&
+                                                !screen.isSending && screen.pendingDisclosure == null
+                                        },
+                                    onRegenerate =
+                                        intents.onRegenerateLatest?.takeIf {
+                                            !screen.isSending && message.role == "assistant" &&
+                                                message.id == latestAssistantId
+                                        },
+                                    searchQuery = activeSearchQuery,
+                                    isCurrentMatch = message.id == currentTargetId,
+                                )
+                            }
+
+                            is ConversationContent.ToolGroup -> {
+                                if (row.firstTool) displayExecution(entry.key)
+                                ToolTimelineGroup(content.values, intents, currentTargetId)
+                            }
+
+                            is ConversationContent.Tool -> {
+                                if (row.firstTool) displayExecution(entry.key)
+                                ToolTimelineItem(
+                                    content.value,
+                                    intents,
+                                    content.value.timelineKey == currentTargetId,
+                                )
+                            }
+                        }
+                    }
+
+                    is ConversationRow.Operations -> {
+                        TurnOperations(row.entry, intents, currentTargetId)
+                    }
+
+                    is ConversationRow.Error -> {
+                        val tagSuffix = if (row.active) "" else "-${row.turn.id}"
                         Column {
                             Text(
-                                past.errorLabel,
+                                row.label,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.testTag("chat-turn-error-${entry.key}"),
+                                modifier = Modifier.testTag("chat-turn-error$tagSuffix"),
                             )
-                            CopyTextButton(past.errorLabel, "chat-copy-error-${entry.key}")
+                            CopyTextButton(row.label, "chat-copy-error$tagSuffix")
+                            if (row.active) {
+                                row.turn.budgetDetail?.let {
+                                    Text(
+                                        it,
+                                        modifier = Modifier.testTag("chat-budget-detail"),
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                // HXA-204 slice 2: the settled turn's recovery panel (the active turn's panel is
-                // emitted separately below — never both, or the list keys collide).
-                val pastPanel =
-                    if (entry.key != screen.activeTurn?.id) screen.recoveryPanels[entry.key] else null
-                if (pastPanel != null) {
-                    item(key = "recovery-${entry.key}") {
+
+                    is ConversationRow.Recovery -> {
                         TurnRecoveryPanel(
-                            panel =
-                                pastPanel.copy(
-                                    inlineNoticeShown =
-                                        entry.messages.any {
-                                            it.interruptionNotice !=
-                                                null
-                                        },
-                                ),
+                            panel = row.panel,
                             busy = screen.recoveryBusy,
                             onReconnect = intents.onRecoveryReconnect,
                             onQueryResult = intents.onRecoveryQueryResult,
@@ -563,72 +543,32 @@ fun ChatScreen(
                             onContinueGoal = intents.onRecoveryContinueGoal,
                             onRetry = intents.onRecoveryRetry,
                         )
-                        humanControl(pastPanel.turnId)
+                        humanControl(row.panel.turnId)
                     }
-                }
-            }
-            val turn = screen.activeTurn
-            if (turn != null && (!turn.state.isTerminal || turn.state == TurnState.CANCELLED)) {
-                item(key = "streaming") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (!turn.state.isTerminal && !turn.streamingText.isNullOrBlank()) {
-                            MessageRow(
-                                referenceContent = messageReferenceContent,
-                                onViewMetrics = onViewMetrics,
-                                message = MessageUi("streaming", "assistant", turn.streamingText.orEmpty()),
-                                readAloud = false,
-                                searchQuery = activeSearchQuery,
-                                isCurrentMatch = "streaming" == currentTargetId,
+
+                    is ConversationRow.Progress -> {
+                        val turn = row.turn
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (!turn.state.isTerminal && !turn.streamingText.isNullOrBlank()) {
+                                MessageRow(
+                                    referenceContent = messageReferenceContent,
+                                    onViewMetrics = onViewMetrics,
+                                    message = MessageUi("streaming", "assistant", turn.streamingText.orEmpty()),
+                                    readAloud = false,
+                                    searchQuery = activeSearchQuery,
+                                    isCurrentMatch = "streaming" == currentTargetId,
+                                )
+                            }
+                            if (!turn.state.isTerminal) humanControl(turn.id)
+                            TurnProgressLabel(
+                                turn.state,
+                                awaitingApproval =
+                                    screen.toolTimeline.any {
+                                        it.turnId == turn.id &&
+                                            it.card?.state == ApprovalCardState.PENDING
+                                    },
                             )
                         }
-                        if (!turn.state.isTerminal) humanControl(turn.id)
-                        TurnProgressLabel(
-                            turn.state,
-                            awaitingApproval =
-                                screen.toolTimeline.any {
-                                    it.turnId == turn.id && it.card?.state == ApprovalCardState.PENDING
-                                },
-                        )
-                    }
-                }
-            }
-            if (turn != null && turn.state == TurnState.FAILED && turn.errorLabel != null) {
-                item(key = "turn-error") {
-                    Column {
-                        Text(
-                            turn.errorLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag("chat-turn-error"),
-                        )
-                        CopyTextButton(turn.errorLabel, "chat-copy-error")
-                        turn.budgetDetail?.let { Text(it, modifier = Modifier.testTag("chat-budget-detail")) }
-                    }
-                }
-            }
-            // HXA-204 slice 2: the active turn's recovery panel (FAILED shows the retry inside
-            // it under the same `chat-retry` identity; INTERRUPTED / CANCELLED explain their
-            // outcome and offer their own operations).
-            if (turn != null) {
-                val activePanel = screen.recoveryPanels[turn.id]
-                if (activePanel != null) {
-                    item(key = "recovery-${turn.id}") {
-                        TurnRecoveryPanel(
-                            panel =
-                                activePanel.copy(
-                                    inlineNoticeShown =
-                                        screen.messages.any {
-                                            it.turnId == turn.id && it.interruptionNotice != null
-                                        },
-                                ),
-                            busy = screen.recoveryBusy,
-                            onReconnect = intents.onRecoveryReconnect,
-                            onQueryResult = intents.onRecoveryQueryResult,
-                            onGrantPermission = intents.onRecoveryGrantPermission,
-                            onContinueGoal = intents.onRecoveryContinueGoal,
-                            onRetry = intents.onRecoveryRetry,
-                        )
-                        humanControl(turn.id)
                     }
                 }
             }

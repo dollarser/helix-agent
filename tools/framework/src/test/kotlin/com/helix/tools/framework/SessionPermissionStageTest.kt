@@ -5,8 +5,10 @@ import com.helix.core.model.Capability
 import com.helix.core.model.Clock
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
+import com.helix.core.model.ProviderId
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolAvailabilityState
@@ -20,6 +22,9 @@ import com.helix.core.policy.CapabilityCenter
 import com.helix.core.policy.CapabilityGrant
 import com.helix.core.policy.CapabilityResolver
 import com.helix.core.policy.DataOrigin
+import com.helix.core.policy.DataSensitivity
+import com.helix.core.policy.EgressRequest
+import com.helix.core.policy.EgressTarget
 import com.helix.core.policy.GrantState
 import com.helix.core.policy.OperationFootprint
 import com.helix.core.policy.PolicyEngine
@@ -287,6 +292,33 @@ class SessionPermissionStageTest {
         val audit = checkNotNull(sink.events.single().sessionPermissionEvaluated)
         assertEquals(SessionPermissionDecisionAudit.OUTCOME_AUTO_PROCEED, audit.outcome)
         assertEquals(emptyList<String>(), audit.reasons)
+    }
+
+    @Test
+    fun fullAccessAllowsSensitiveEgressButRejectsForbiddenDataInBothProfiles() {
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
+        val footprint = OperationFootprint(effects = setOf(OperationEffect.REMOTE_BUSINESS_MUTATION))
+        val dispatcher = dispatcherWith(source, source, ScriptedClassifier(CallEffectClassification(footprint)))
+        val executor = registerL0Tool()
+        val egress =
+            EgressRequest(
+                EgressTarget.Provider(ProviderId("provider-1")),
+                NormalizedEndpoint.parse("https://api.example.com/v1"),
+                DataSensitivity.SENSITIVE,
+            )
+        for (profile in listOf(SafetyProfile.STANDARD, SafetyProfile.ADVANCED)) {
+            val allowed = request().copy(toolCallId = "sensitive-$profile", profile = profile, egress = egress)
+            val denied =
+                allowed.copy(
+                    toolCallId = "forbidden-$profile",
+                    egress = egress.copy(dataSensitivity = DataSensitivity.FORBIDDEN),
+                )
+            assertTrue(dispatcher.dispatch(allowed) is ToolDispatchOutcome.Succeeded)
+            assertTrue(dispatcher.dispatch(denied) is ToolDispatchOutcome.Denied)
+        }
+        assertTrue(broker.acquireCalls.isEmpty())
+        assertEquals(2, executor.invocations)
+        assertEquals(4, sink.events.size)
     }
 
     @Test

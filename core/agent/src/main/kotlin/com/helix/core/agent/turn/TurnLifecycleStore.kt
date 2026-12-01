@@ -90,6 +90,7 @@ data class TurnAdmissionCommand(
     val history: TurnHistoryMutation = TurnHistoryMutation.None,
     val recovery: TurnRecoveryAdmission? = null,
     val goal: TurnGoalIntent = TurnGoalIntent.None,
+    val userConversationStart: Boolean = false,
 )
 
 sealed interface SubmitReceiptDecision {

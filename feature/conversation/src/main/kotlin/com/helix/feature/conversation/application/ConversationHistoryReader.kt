@@ -116,7 +116,7 @@ data class ConversationHistorySnapshot(
 /** Concrete reads only. Implementations own transactions, content decoding and durable eligibility. */
 interface ConversationHistoryReader {
     fun positionForCall(
-        sessionId: String,
+        turnId: String,
         callId: String,
     ): ToolTimelinePosition?
 

@@ -123,24 +123,24 @@ adb shell dumpsys package com.helix.agent.developer | \
 
 ### 6. 真机访问本机或远程自建模型
 
-先分清两个“本机”：手机中的 `127.0.0.1` 是手机自己，开发机中的 `127.0.0.1` 是开发机自己。`ssh -L 30008:127.0.0.1:30008 <ssh-host>` 默认只在开发机的 loopback 上监听，手机不能通过开发机的局域网 IP 访问它。
+以下用 `8080` 举例，按实际服务端口替换。先分清两个“本机”：手机中的 `127.0.0.1` 是手机自己，开发机中的 `127.0.0.1` 是开发机自己。`ssh -L 8080:127.0.0.1:8080 <ssh-host>` 默认只在开发机的 loopback 上监听，手机不能通过开发机的局域网 IP 访问它。
 
 USB 连接调试时优先使用 `adb reverse`，无需向局域网开放模型端口：
 
 ```bash
 # 终端 A：只向开发机 loopback 建立到远程模型服务的隧道
 ssh -N -o ExitOnForwardFailure=yes \
-  -L 127.0.0.1:30008:127.0.0.1:30008 <ssh-host>
+  -L 127.0.0.1:8080:127.0.0.1:8080 <ssh-host>
 
-# 终端 B：将手机 127.0.0.1:30008 反向到开发机 127.0.0.1:30008
-adb reverse tcp:30008 tcp:30008
+# 终端 B：将手机 127.0.0.1:8080 反向到开发机 127.0.0.1:8080
+adb reverse tcp:8080 tcp:8080
 adb reverse --list
 ```
 
-此时 App 或 instrumentation 使用 `http://127.0.0.1:30008/v1`。远程 SGLang 可以继续只监听远程主机的 `127.0.0.1:30008`；SSH 进程是远程目标的访问者。调试结束后移除 reverse，并在终端 A 按 `Ctrl-C` 停止 SSH：
+此时 App 或 instrumentation 使用 `http://127.0.0.1:8080/v1`。远程模型服务可以继续只监听远程主机的 `127.0.0.1:8080`；SSH 进程是远程目标的访问者。调试结束后移除 reverse，并在终端 A 按 `Ctrl-C` 停止 SSH：
 
 ```bash
-adb reverse --remove tcp:30008
+adb reverse --remove tcp:8080
 ```
 
 只有在验证 Wi-Fi/实际 LAN 路径时，才把 SSH 本地转发绑定到开发机的具体局域网地址：
@@ -149,49 +149,18 @@ adb reverse --remove tcp:30008
 helix_host_ip="<development-host-lan-ip>"
 
 ssh -N -o ExitOnForwardFailure=yes \
-  -L "${helix_host_ip}:30008:127.0.0.1:30008" <ssh-host>
+  -L "${helix_host_ip}:8080:127.0.0.1:8080" <ssh-host>
 ```
 
 不建议绑定 `0.0.0.0`；它会向开发机所有可达网卡暴露端口。手机和开发机必须位于互通网段，并允许 macOS/Linux 防火墙接收该端口。分层验证：
 
 ```bash
 # 开发机：必须显示具体 LAN IP，而不是只有 127.0.0.1
-lsof -nP -iTCP:30008 -sTCP:LISTEN
-curl --fail --max-time 5 "http://${helix_host_ip}:30008/v1/models"
+lsof -nP -iTCP:8080 -sTCP:LISTEN
+curl --fail --max-time 5 "http://${helix_host_ip}:8080/v1/models"
 
-# 手机：先只验证 TCP 可达，再跑 Helix Provider smoke
-adb shell nc -zvw 3 "${helix_host_ip}" 30008
+# 手机：验证 TCP 可达，随后可在 Helix 自定义服务中检查连接
+adb shell nc -zvw 3 "${helix_host_ip}" 8080
 ```
 
-developer 真机的 SGLang 产品类型冒烟测试可按方法级逐项执行，避免 OEM 后台策略中止整类 instrumentation 后丢失已完成项的证据：
-
-```bash
-./gradlew :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest
-adb install -r app/build/outputs/apk/developer/debug/app-developer-debug.apk
-adb install -r app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk
-
-helix_smoke_class="com.helix.app.provider.SelfHostedSmokeTest"
-helix_runner="com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
-
-adb shell am instrument -w -r \
-  -e helix.smoke.host "${helix_host_ip}" \
-  -e class "${helix_smoke_class}#sglangConfigurationCheckAndModelListPass" \
-  "${helix_runner}"
-adb shell am instrument -w -r \
-  -e helix.smoke.host "${helix_host_ip}" \
-  -e class "${helix_smoke_class}#sglangTextStreamCompletesWithTextDelta" \
-  "${helix_runner}"
-adb shell am instrument -w -r \
-  -e helix.smoke.host "${helix_host_ip}" \
-  -e class "${helix_smoke_class}#sglangToolCallCompletesWithClosedToolIndex" \
-  "${helix_runner}"
-```
-
-使用 USB reverse 时将 `helix_host_ip` 设为 `127.0.0.1`。上述 SGLang smoke 固定使用 `30008`；同类中 Ollama smoke 使用 `11434`，服务不存在时必须显式 skip，不能记录为通过。明文 HTTP 可达性不是工具授权：自配 Provider 按当前 HTTP 提示契约保存，不再要求旧版逐 host:port 确认；Android 系统权限、MCP annotation 或进入 Advanced 均不能代替实际模型外发、工具或账号操作的权限边界。无认证模型端口只能在可信网络中临时开放。
-
-本节真机示例只清理本轮 instrumentation 测试包，保留主 App 及其用户数据；项目模拟器的数据处置另按 AGENTS 与当前任务限制执行：
-
-```bash
-adb uninstall com.helix.agent.developer.test
-adb shell pm list packages | rg 'com\.helix\.agent'
-```
+Ollama 专项使用 `11434`，未提供服务时显式记为跳过。自配 Provider 按当前 HTTP 提示契约保存。无认证模型端口只在可信网络中临时开放；实际模型外发、工具和账号操作仍遵循各自的授权。

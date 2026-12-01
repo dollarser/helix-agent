@@ -1,5 +1,6 @@
 package com.helix.app.application.context
 
+import com.helix.app.application.tools.SkillReadArguments
 import com.helix.app.mcp.ToolSourceCatalogSnapshot
 import com.helix.app.plugin.PluginReadinessContext
 import com.helix.app.plugin.requestSummary
@@ -24,21 +25,42 @@ internal object PromptContentContributions {
         catalog: ToolSourceCatalogSnapshot?,
         readiness: PluginReadinessContext?,
         availableTools: Set<String>,
+        selectors: Map<String, SkillKey> =
+            SkillReadArguments.selectors(
+                contributions.mapNotNull {
+                    when (it) {
+                        is PluginContentContribution.SkillCatalog -> it.key
+                        is PluginContentContribution.ActivatedSkill -> it.key
+                        is PluginContentContribution.RequiredInstructions -> null
+                    }
+                },
+            ),
     ): List<PromptSection> =
         buildList {
+            val labels = selectors.entries.associate { (label, key) -> key to label }
             val catalogs =
                 contributions
                     .filterIsInstance<PluginContentContribution.SkillCatalog>()
                     .groupBy { it.key to it.description }
             contributions.forEach { item ->
                 when (item) {
-                    is PluginContentContribution.RequiredInstructions -> add(requiredInstructions(item))
-                    is PluginContentContribution.ActivatedSkill -> add(activatedSkill(item, availableTools))
-                    is PluginContentContribution.SkillCatalog -> Unit
+                    is PluginContentContribution.RequiredInstructions -> {
+                        add(requiredInstructions(item))
+                    }
+
+                    is PluginContentContribution.ActivatedSkill -> {
+                        add(activatedSkill(item, availableTools, labels[item.key]))
+                    }
+
+                    is PluginContentContribution.SkillCatalog -> {
+                        Unit
+                    }
                 }
             }
             catalogs.values.forEach { equivalent ->
-                add(skillCatalog(equivalent.first(), availableTools, equivalent.mapNotNull { it.owner }.distinct()))
+                val item = equivalent.first()
+                val owners = equivalent.mapNotNull { it.owner }.distinct()
+                add(skillCatalog(item, availableTools, owners, labels[item.key]))
             }
             catalog?.let { addAll(catalogSections(it, availableTools)) }
             readiness?.let { addAll(readinessSections(it)) }
@@ -64,6 +86,7 @@ internal object PromptContentContributions {
         item: PluginContentContribution.SkillCatalog,
         availableTools: Set<String>,
         owners: List<NativePluginState>,
+        selector: String?,
     ): PromptSection {
         val key = item.key
         val payload =
@@ -72,6 +95,7 @@ internal object PromptContentContributions {
                 put("name", key.name)
                 put("snapshotHash", key.snapshotHash)
                 put("ownerId", key.ownerId)
+                if (selector != null) put("skill", selector)
                 put("description", item.description)
             }
         return section(
@@ -86,13 +110,14 @@ internal object PromptContentContributions {
                 owners.map { it.identity() },
             ),
             priority = 100,
-            readReference = key.readReference(availableTools),
+            readReference = readReference(availableTools, selector),
         )
     }
 
     private fun activatedSkill(
         item: PluginContentContribution.ActivatedSkill,
         availableTools: Set<String>,
+        selector: String?,
     ): PromptSection {
         val key = item.key
         val content =
@@ -109,7 +134,7 @@ internal object PromptContentContributions {
                 key.identity(),
                 item.owners.map { it.identity() },
             ),
-            readReference = key.readReference(availableTools),
+            readReference = readReference(availableTools, selector),
         )
     }
 
@@ -224,17 +249,12 @@ private fun NativePluginState.identity() = PromptContentOwner(pluginId, runtimeI
 
 private fun SkillKey.identity() = "${source.name}:$ownerId:$name@$snapshotHash"
 
-private fun SkillKey.readReference(tools: Set<String>): PromptContentReadReference? =
-    if ("skills_read" !in tools) {
-        null
+private fun readReference(
+    tools: Set<String>,
+    selector: String?,
+): PromptContentReadReference? =
+    if ("skills_read" in tools && selector != null) {
+        PromptContentReadReference("skills_read", buildJsonObject { put("skill", selector) }.toString())
     } else {
-        PromptContentReadReference(
-            "skills_read",
-            buildJsonObject {
-                put("source", source.name)
-                put("name", name)
-                put("snapshotHash", snapshotHash)
-                put("ownerId", ownerId)
-            }.toString(),
-        )
+        null
     }

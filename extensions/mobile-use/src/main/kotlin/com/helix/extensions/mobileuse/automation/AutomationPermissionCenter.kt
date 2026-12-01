@@ -30,6 +30,10 @@ class AutomationPermissionCenter(
             .ConcurrentHashMap<String, com.helix.extensions.mobileuse.automation.backend.HostDisplayLease>()
     private val backends = AutomationBackendSelection(root, shizuku, adb)
     private val backgroundBindings = BackgroundBackendBindings(root, shizuku, adb)
+
+    /** Passive preflight for a new selection, never a binding or an execution grant. */
+    fun backgroundBackendReady(): Boolean = backgroundBindings.available() != null
+
     internal val privilegedDevice = AutomationPrivilegedDeviceHost(this)
     private val privilegedSemantic =
         AutomationPrivilegedSemanticHost(::liveDeviceGrant) {

@@ -4,6 +4,8 @@ import com.helix.core.model.ModelErrorCode
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ToolCallId
 import com.helix.provider.api.StreamDecoder
+import com.helix.provider.api.wire.SseEvent
+import com.helix.provider.api.wire.SseReader
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -18,7 +20,7 @@ import kotlinx.serialization.json.longOrNull
  * back to any OpenAI protocol after a failure — the protocol is fixed by the
  * provider configuration (`ANTHROPIC_MESSAGES`).
  *
- * Feeds raw HTTP body chunks into an incremental [AnthropicSseReader] and
+ * Feeds raw HTTP body chunks into an incremental [SseReader] and
  * maps the typed Messages events to the internal [ModelEvent] contract. The
  * Agent Loop never sees vendor JSON.
  *
@@ -67,7 +69,7 @@ import kotlinx.serialization.json.longOrNull
 public class AnthropicStreamDecoder(
     private val decodeToolName: (String) -> String? = { it },
 ) : StreamDecoder {
-    private val reader = AnthropicSseReader()
+    private val reader = SseReader()
 
     // Known, recorded trade-off (M3 closeout review): the vendor CHUNK parser is lenient
     // where kotlinx has no strict switch — duplicate object KEYS are last-wins accepted,
@@ -125,7 +127,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun handle(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         if (terminalEmitted) {
@@ -146,7 +148,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun mapEvent(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         if (streamEnded && event.type in HANDLED_TYPES) {
@@ -172,7 +174,7 @@ public class AnthropicStreamDecoder(
         }
     }
 
-    private fun parsePayload(event: AnthropicSseEvent): JsonObject {
+    private fun parsePayload(event: SseEvent): JsonObject {
         val element =
             try {
                 json.parseToJsonElement(event.data)
@@ -184,7 +186,7 @@ public class AnthropicStreamDecoder(
         return obj
     }
 
-    private fun handleMessageStart(event: AnthropicSseEvent) {
+    private fun handleMessageStart(event: SseEvent) {
         val obj = parsePayload(event)
         val message =
             obj["message"] as? JsonObject
@@ -195,7 +197,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun handleBlockStart(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         val obj = parsePayload(event)
@@ -271,7 +273,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun handleBlockDelta(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         val obj = parsePayload(event)
@@ -335,7 +337,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun handleBlockStop(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         val obj = parsePayload(event)
@@ -356,7 +358,7 @@ public class AnthropicStreamDecoder(
      */
     @Suppress("ThrowsCount")
     private fun handleMessageDelta(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         if (openBlocks.isNotEmpty()) {
@@ -389,7 +391,7 @@ public class AnthropicStreamDecoder(
     }
 
     private fun handleStreamError(
-        event: AnthropicSseEvent,
+        event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
         val obj = parsePayload(event)

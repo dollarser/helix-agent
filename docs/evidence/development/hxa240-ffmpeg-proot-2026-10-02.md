@@ -91,7 +91,7 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 
 精确 XML 汇总、命令统计、APK/对照哈希与对照来源保存在 `build/hxa240/host-summary.json`，原 APK 分析位于 `apk-media-verification.json`。最终 `scripts/check-all.sh --source` 已通过（exit 0）：695 个 Markdown、223 个 HXA、35 个当前 ADR、多语言 1941 个资源键一致，秘密扫描通过；`git diff --check` 通过。该结果只覆盖实际执行的源码/文档与制品门禁，不包含设备或真实账号验收。
 
-中间失败均保留其语义：Gradle applied script 的 AGP DSL/classpath不匹配改为原模块新 DSL 配置；新测试错误使用不合法 Job ID，修正测试数据并另保留非法 ID 拒绝用例；静态检查通过抽取流式复制/校验助手和调整测试方法命名收敛，未放宽公共阈值。发布前权限复查在首次联合通过后新增，当前表对应再次执行的最终源代码，而非第一次通过的旧代码。
+AGP 配置采用原模块的 DSL，Job 测试分别验证合法身份和非法 ID 拒绝。表中结果对应加入发布前权限复查后的最终源码。
 
 ## 本地提交范围（2026-10-02）
 
@@ -105,7 +105,7 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 
 ## 依据
 
-- [HXA-240 任务](../../development/tasks/HXA-240.md)、[现有终端/Job ADR](../../adr/runtime/002-terminal-and-jobs.md)、[独立候选历史](ffmpeg-ready-preintegration-2026-10-01.md)。
+- [HXA-240 任务](../../completion-records/HXA-240.md)、[现有终端/Job ADR](../../adr/runtime/002-terminal-and-jobs.md)、[独立候选历史](ffmpeg-ready-preintegration-2026-10-01.md)。
 - [Termux PRoot-Distro](https://github.com/termux/proot-distro) 的 Android 系统目录/Bionic 执行设计仅作参考，没有复制其 GPL 实现。新增包装器/映射为本项目实现；实际平台兼容以本候选设备证据为准。
 - [FFmpeg CLI](https://ffmpeg.org/ffmpeg.html) 用于参数/流映射和编入能力的操作参考，不把 FFmpeg 全部上游能力等同于本裁剪包。
 
@@ -142,7 +142,6 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 
 重建的 arm64 与 macOS companion 均来自同一固定来源/补丁。原40项host媒体回归、11项补丁与制品检查通过。新的固定ZIP SHA-256：`e438d5fdfcb427586d1040d0f70c948dc982923ac0e61f32b19a9355c8be0640`。原始对照、重建、完整门禁与设备结果在 ignored `build/hxa240-sync-2026-11-12/`；前一节的同步限制属于修复前观察，不代表新候选结论。
 
-
 后续最终结算：完整 `scripts/check-all.sh --debug` exit0，398项主机脚本检查通过，Debug单测/静态检查/双渠道lint/APK/AndroidTest编译与独立制品边界通过。第一轮独立APK verifier因旧artifact identity拒绝新载荷，显式更新为新精确身份后整门重跑通过，未移除该校验。
 
 - API36 / `Helix_API_36` / `emulator-5554` / arm64-v8a：严格版3项设备用例全通过，无跳过。四种 H.264/HEVC sync/async 都必须有正确codec、8帧及成功完整解码；旧的“条件失败也算测试通过”分支已移除。保留字体像素、软件媒体、1.2MB snapshot、多产物及原结果重复收取断言。
@@ -151,7 +150,6 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 - 主机检查时可用空间8.6GiB，现有API33模板数据分区10G、RAM2G；为不额外占用存储及第三个模拟器的运行资源，本轮保留API33完整旅程边界而不新建实例。不访问已断线真机。
 
 最终Developer Debug APK SHA-256 `b83bb96bf7671202edc505a4dbd37a0d0be5a14c6becd7dc8ea218811f991dd6`，AndroidTest SHA-256 `ec2a996ddafadf60ddb53ba054176e1af5daa5c21ac047a664bf3eb21c672fb0`；两个目标均由ADB核对安装字节。日常API36已更新，未清应用数据。实验性覆盖库与两台设备上的媒体层临时文件已清理，正式用例只消费APK内载荷。没有提交或推送；API33旧状态的完整旅程、API29、真机/OEM和真实模型媒体任务仍需单独结算。
-
 
 ## 2026-11-12 后续：API33 完整 App/PRoot 旅程闭环
 

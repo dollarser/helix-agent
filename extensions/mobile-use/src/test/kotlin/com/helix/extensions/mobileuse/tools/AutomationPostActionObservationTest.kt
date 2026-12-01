@@ -82,6 +82,9 @@ class AutomationPostActionObservationTest {
                 args = JsonObject(plain.args + ("observeAfter" to kotlinx.serialization.json.JsonPrimitive(true))),
             )
         val output = completed(optedIn)
+        val hint = output.getValue("actionHint").jsonPrimitive.content
+        assertTrue(hint.contains("ui_workflow_save"))
+        assertFalse(hint.contains("memory_write"))
         assertSame(optedIn, port.originalCall)
         assertEquals(3, port.actions)
         assertEquals("ATTACHED", output.getValue("observationStatus").jsonPrimitive.content)
@@ -91,7 +94,7 @@ class AutomationPostActionObservationTest {
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
     }
 
-    @Test fun optedInClickFailureDoesNotReadOrReplay() {
+    @Test fun unknownClickReadsThroughOriginalCallWithoutReplay() {
         port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
         val args =
             Json
@@ -101,7 +104,40 @@ class AutomationPostActionObservationTest {
         val output = execute(call(AutomationTools.CLICK).copy(args = args)) as ToolExecutorResult.Failed
         assertTrue(output.requiresReview)
         assertEquals(1, port.actions)
+        assertTrue(port.observations > 0)
+        assertTrue(output.detail.endsWith("Effect unknown."))
+    }
+
+    @Test fun lostImeReceiptObservesFieldWithoutDisclosingTextOrInferringSubmission() {
+        val call = call(AutomationTools.SET_TEXT)
+        val snapshot = requireNotNull(port.result.snapshot)
+        val node = snapshot.nodes.single().copy(text = "Hello", editable = true, isShowingHintText = false)
+        port.result = port.result.copy(snapshot = snapshot.copy(nodes = listOf(node)))
+        port.action = AutomationActionStatus.TEXT_SET_IME_UNKNOWN
+        val result = execute(call) as ToolExecutorResult.Failed
+        assertSame(call, port.originalCall)
+        assertEquals(1, port.actions)
+        assertTrue(port.observations > 0)
+        assertTrue(result.detail.contains("An observed editable field contains the requested value."))
+        assertTrue(result.detail.contains("IME submission acknowledgement was lost"))
+        assertFalse(result.detail.contains("Hello"))
+        assertTrue(result.requiresReview)
+        assertFalse(result.sideEffectFree)
+    }
+
+    @Test fun lostReceiptAfterCancellationDoesNotReadOrLoseOriginalEffectTruth() {
+        var stopped = false
+        port.action = AutomationActionStatus.TEXT_SET_IME_UNKNOWN
+        port.afterAction = { stopped = true }
+        val signal =
+            object : CancelSignal {
+                override fun isCancelled() = stopped
+            }
+        val result = execute(call(AutomationTools.SET_TEXT, signal)) as ToolExecutorResult.Failed
+        assertTrue(result.requiresReview)
+        assertTrue(result.detail.contains("SKIPPED_CANCELLED"))
         assertEquals(0, port.observations)
+        assertEquals(1, port.actions)
     }
 
     @Test fun optedInClickRetainsCancellationScopeAndIncompleteEvidenceBoundaries() {
@@ -208,7 +244,7 @@ class AutomationPostActionObservationTest {
         assertTrue("Each attached state must have repeated stable observations", port.observations >= 4)
     }
 
-    @Test fun failedAndUncertainActionsAreNeverReadOrReplayed() {
+    @Test fun onlyUncertainActionsReadAndNoActionIsReplayed() {
         for (status in listOf(
             AutomationActionStatus.TOKEN_UNKNOWN,
             AutomationActionStatus.STALE_TOKEN,
@@ -217,6 +253,7 @@ class AutomationPostActionObservationTest {
             AutomationActionStatus.ACTION_FAILED,
             AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
         )) {
+            val before = port.observations
             port.action = status
             val result = execute(call()) as ToolExecutorResult.Failed
             assertTrue(result.detail.startsWith(status.name))
@@ -224,9 +261,9 @@ class AutomationPostActionObservationTest {
                 status in setOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
             assertEquals(uncertain, result.requiresReview)
             assertEquals(!uncertain, result.sideEffectFree)
+            assertEquals(uncertain, port.observations > before)
         }
         assertEquals(6, port.actions)
-        assertEquals(0, port.observations)
     }
 
     @Test fun cancellationBeforeExecutionDoesNotDispatchOrRead() {

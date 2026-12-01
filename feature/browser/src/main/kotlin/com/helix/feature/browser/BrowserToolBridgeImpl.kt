@@ -18,6 +18,7 @@ import com.helix.tools.browser.BrowserObservationContext
 import com.helix.tools.browser.BrowserTabView
 import com.helix.tools.browser.BrowserTabsOutcome
 import com.helix.tools.browser.BrowserToolBridge
+import com.helix.tools.browser.BrowserUploadOutcome
 import com.helix.tools.browser.BrowserWaitCondition
 import com.helix.tools.browser.BrowserWaitOutcome
 import com.helix.tools.browser.BrowserWaitRequest
@@ -65,13 +66,21 @@ class BrowserToolBridgeImpl(
     private val workspaceStore: WorkspaceArtifactStore,
     private val scopeId: String,
 ) : BrowserToolBridge {
+    override fun persistedSearchEngine() = controller.storage.loadSearchEngine()
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val uploader = BrowserUploadSupport(controller, workspaceStore)
 
     override fun upload(
         request: com.helix.tools.browser.BrowserUploadRequest,
         isActive: () -> Boolean,
-    ): com.helix.tools.browser.BrowserUploadOutcome = uploader.upload(request, isActive)
+    ): BrowserUploadOutcome {
+        val target = onMain(SYNC_TIMEOUT_MS) { controller.verifyNodeToken(request.tabId, request.token) }
+        if (target !is TokenVerdict.Valid) {
+            return BrowserUploadOutcome(ActionOutcome(ActionStatus.REFUSED, -1, "", "", verdictReason(target)))
+        }
+        return uploader.upload(request, target, isActive)
+    }
 
     private val downloader = BrowserDownloader(workspaceStore, scopeId)
 
@@ -392,27 +401,21 @@ class BrowserToolBridgeImpl(
         isActive: () -> Boolean = { true },
         scriptFor: (Int) -> String,
     ): ActionOutcome {
-        val nodeIndex = SnapshotToken.parse(token)?.nodeIndex ?: -1
-        if (nodeIndex < 0) return ActionOutcome(ActionStatus.STALE_TOKEN, -1, "", "", "malformed-token")
         val verdict = onMain(SYNC_TIMEOUT_MS) { controller.verifyNodeToken(tabId, token) }
         if (verdict !is TokenVerdict.Valid) {
             val status = if (controller.tab(tabId) == null) ActionStatus.NO_TAB else ActionStatus.STALE_TOKEN
-            return ActionOutcome(status, nodeIndex, "", "", verdictReason(verdict))
+            return ActionOutcome(status, -1, "", "", verdictReason(verdict))
         }
+        val nodeIndex = verdict.node.index
         var inactive = false
         val outcome =
             onMainAsync(EVAL_TIMEOUT_MS) { completer ->
                 inactive = !isActive()
-                if (inactive || controller.verifyNodeToken(tabId, token) !is TokenVerdict.Valid) {
+                if (inactive || controller.verifyNodeToken(tabId, token) != verdict) {
                     completer(EvalFixedOutcome.NoPage)
                 } else {
-                    val node = controller.latestSnapshot(tabId)?.nodes?.getOrNull(nodeIndex)
-                    if (node == null) {
-                        completer(EvalFixedOutcome.NoPage)
-                    } else {
-                        val script = BrowserActionTargetGuard.bind(scriptFor(nodeIndex), node)
-                        controller.evaluateFixed(tabId, script) { completer(it) }
-                    }
+                    val script = BrowserActionTargetGuard.bind(scriptFor(nodeIndex), verdict.node)
+                    controller.evaluateFixed(tabId, script) { completer(it) }
                 }
             }
         return when (outcome) {
@@ -513,12 +516,11 @@ class BrowserToolBridgeImpl(
     /** A model-readable reason for a non-Valid token verdict (the sealed verdict has no [Enum.name]). */
     private fun verdictReason(verdict: TokenVerdict): String =
         when (verdict) {
-            TokenVerdict.Valid -> "valid"
-            TokenVerdict.MalformedToken -> "malformed-token"
+            is TokenVerdict.Valid -> "valid"
+            TokenVerdict.UnknownToken -> "unknown-token"
             TokenVerdict.WrongTab -> "wrong-tab"
             TokenVerdict.StaleOrigin -> "stale-origin"
             TokenVerdict.StaleGeneration -> "stale-generation"
-            TokenVerdict.StaleFingerprint -> "stale-fingerprint"
             TokenVerdict.Expired -> "expired"
         }
 

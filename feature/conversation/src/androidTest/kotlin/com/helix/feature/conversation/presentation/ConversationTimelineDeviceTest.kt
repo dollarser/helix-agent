@@ -62,6 +62,23 @@ class ConversationTimelineDeviceTest : ConversationDeviceTestFixture() {
         assertEndVisible()
     }
 
+    @Test fun followingTracksRepeatedGrowthInTheSameRowWithoutMovingHistoryReaders() {
+        render()
+        repeat(3) {
+            compose.runOnIdle { stream.value += "\n" + "more text\n".repeat(12) }
+            assertEndVisible()
+        }
+        compose.onNodeWithTag("chat-timeline").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -10000f) }
+        compose.waitForIdle()
+        val anchor = visibleRows()
+        assertTrue(anchor.isNotEmpty())
+        compose.runOnIdle { stream.value += "\nanother line" }
+        compose.waitForIdle()
+        assertEquals(anchor, visibleRows())
+        compose.onNodeWithTag("chat-scroll-latest").performClick()
+        assertEndVisible()
+    }
+
     @Test fun readingHistoryKeepsItsAnchorUntilExplicitJump() = verifyReadingHistory(accessibility = false)
 
     @Test fun semanticScrollKeepsReadingPositionOnNewContent() = verifyReadingHistory(accessibility = true)
@@ -71,7 +88,6 @@ class ConversationTimelineDeviceTest : ConversationDeviceTestFixture() {
         compose.setContent {
             ConversationTimeline(
                 "empty-transition",
-                hasConversation.value,
                 Modifier.height(180.dp),
                 followContent = hasConversation.value,
             ) {
@@ -113,7 +129,6 @@ class ConversationTimelineDeviceTest : ConversationDeviceTestFixture() {
         compose.setContent {
             ConversationTimeline(
                 session.value,
-                listOf(count.value, stream.value, completed.value),
                 Modifier.height(height.value.dp),
                 followContent = follow.value,
                 followingResetKey = historyWindow.value,

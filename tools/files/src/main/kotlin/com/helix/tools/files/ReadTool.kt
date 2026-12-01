@@ -28,22 +28,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * The `read` built-in file tool (roadmap HXA-042 — the FIRST non-`time_now` business tool in the
- * production tool table). Returns a bounded window of a workspace file by offset + byte cap, with
- * encoding-boundary and stable-EOF semantics (the windowing is [com.helix.core.workspace.ReadWindow]).
- *
- * The model references a file ONLY by its model-safe [FileScopePath] reference (`scope:<id>:<rel>`);
- * the real path never appears in arguments or output (doc 10). The output carries the decoded
- * [ReadWindow.text] for UTF-8 content or a [ReadWindow.base64] payload for binary/UTF-16, plus the
- * pagination fields the model uses to read the next chunk (`offset`/`windowLength`/`sizeBytes`/
- * `nextOffset`/`eof`).
- *
- * Contract: READ_ONLY operation class, idempotent, LOCAL_ANDROID, built-in origin,
- * no required capabilities (workspace reads need no OS permission). The 10 MiB file case is the
- * chunking contract: each call returns at most one 1 MiB window; the model pages with `offset` =
- * the previous `nextOffset` until `eof`.
- */
+/** Scoped byte windows for files and sorted entry pages for directories, sharing one read policy. */
 @Suppress("TooManyFunctions") // one helper per schema primitive; splitting fragments the tool
 object ReadTool {
     const val NAME: String = "read"
@@ -52,17 +37,21 @@ object ReadTool {
 
     const val DEFAULT_MAX_BYTES: Long = 1024L * 1024L // one 1 MiB chunk: a 10 MiB file is 10 reads
 
-    /** The registered contract. Input: `path` (model ref), optional `offset`/`maxBytes`. */
+    private const val DEFAULT_ENTRIES = 200
+    private const val MAX_ENTRIES = 1000
+
     fun descriptor(): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Read a bounded window of a workspace file by model reference, with offset/maxBytes paging. " +
+                "Read a file (byte offset/maxBytes) or directory (sorted immediate names, entry offset/maxEntries). " +
+                    "Offsets start at 0; continue with nextOffset until eof. Directory pages are capped at 16 KiB. " +
                     "Read a known file path directly. For unknown paths, use glob (names) or grep (contents) " +
                     "to narrow candidates before reading many files. " +
-                    "Before editing, set includeSha256=true for a full-file hash from the same read stream " +
-                    "(up to 32 MiB, including bytes outside this window). Ordinary previews do not hash the file.",
+                    "A single edit can match unique text in the current file. For " +
+                    "replaceAll or whole-file overwrite, reuse a complete UTF-8 read up to 32 KiB. " +
+                    "For a partial or larger read, set includeSha256=true to hash the full file (up to 32 MiB).",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.READ_ONLY,
@@ -83,7 +72,7 @@ object ReadTool {
                 buildJsonObject {
                     put(
                         "path",
-                        stringSchema(maxLength = 512, "Model reference: scope:<scopeId>:<relativePath>"),
+                        stringSchema(maxLength = 512, FILE_PATH_HELP),
                     )
                     put(
                         "offset",
@@ -92,9 +81,13 @@ object ReadTool {
                             put("minimum", JsonPrimitive(0))
                             put("maximum", JsonPrimitive(Long.MAX_VALUE))
                             put("default", JsonPrimitive(0))
-                            put("description", JsonPrimitive("Byte offset to start the window at"))
+                            put(
+                                "description",
+                                JsonPrimitive("Zero-based byte offset for files, entry offset for directories"),
+                            )
                         },
                     )
+                    put("maxEntries", filesMetaToolsIntObject(1, MAX_ENTRIES, DEFAULT_ENTRIES, "Directory page size"))
                     put(
                         "includeSha256",
                         buildJsonObject {
@@ -103,7 +96,8 @@ object ReadTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Return the full-file SHA-256 for a guarded edit/write; scans up to 32 MiB",
+                                    "Return the whole-file SHA-256 (up to 32 MiB), independent of window size. " +
+                                        "Use maxBytes=1 for a digest check.",
                                 ),
                             )
                         },
@@ -138,6 +132,16 @@ object ReadTool {
                 buildJsonObject {
                     put("path", stringSchema(maxLength = 512, null))
                     put("offset", integerSchema())
+                    put(
+                        "type",
+                        buildJsonObject {
+                            put("type", JsonPrimitive("string"))
+                            put("enum", JsonArray(listOf(JsonPrimitive("file"), JsonPrimitive("directory"))))
+                        },
+                    )
+                    put("entries", filesMetaToolsStringArray(MAX_ENTRIES))
+                    put("text", buildJsonObject { put("type", JsonPrimitive("string")) })
+                    put("base64", buildJsonObject { put("type", JsonPrimitive("string")) })
                     put("windowLength", integerSchema())
                     put("sizeBytes", integerSchema())
                     put("encoding", stringSchema(maxLength = 16, null))
@@ -159,16 +163,13 @@ object ReadTool {
                     listOf(
                         JsonPrimitive("path"),
                         JsonPrimitive("offset"),
-                        JsonPrimitive("windowLength"),
-                        JsonPrimitive("sizeBytes"),
-                        JsonPrimitive("encoding"),
-                        JsonPrimitive("consumedBytes"),
+                        JsonPrimitive("type"),
                         JsonPrimitive("nextOffset"),
                         JsonPrimitive("eof"),
                     ),
                 ),
             )
-            put("additionalProperties", JsonPrimitive(true))
+            put("additionalProperties", JsonPrimitive(false))
         }
 
     /** The implementation bound to [descriptor]. */
@@ -191,38 +192,46 @@ object ReadTool {
             ): ToolExecutorResult {
                 val parsed =
                     parseArgs(call.args) ?: return ToolExecutorResult.Failed(
-                        "invalid read arguments: provide a workspace path, " +
-                            "nonnegative byte offset and positive maxBytes. " +
+                        "invalid read arguments: provide a file or directory path, " +
+                            "nonnegative offset and a valid page size. " +
                             "For a saved tool result use tools_read_result with resultRef instead.",
                         sideEffectFree = true,
                     )
                 return try {
-                    val window =
-                        store.readWindow(parsed.path, parsed.offset, parsed.maxBytes, parsed.includeSha256) {
-                            if (call.cancel.isCancelled() ||
-                                !java.time.Instant
-                                    .now()
-                                    .isBefore(call.deadline)
-                            ) {
-                                throw ReadStopped()
-                            }
+                    val checkpoint = {
+                        if (call.cancel.isCancelled() ||
+                            !java.time.Instant
+                                .now()
+                                .isBefore(call.deadline)
+                        ) {
+                            throw ReadStopped()
                         }
-                    ToolExecutorResult.Completed(output(window, parsed.path))
+                    }
+                    checkpoint()
+                    executeRead(store, call, parsed, checkpoint)
                 } catch (_: ReadStopped) {
                     if (call.cancel.isCancelled()) ToolExecutorResult.Cancelled else ToolExecutorResult.TimedOut
                 } catch (_: IllegalArgumentException) {
                     ToolExecutorResult.Failed(
-                        "read refused: invalid range or full-file hash exceeds 32 MiB",
+                        "read refused: invalid range, hash exceeds 32 MiB, or provider cannot supply this page",
                         sideEffectFree = true,
                     )
                 } catch (e: FileNotFoundException) {
-                    ToolExecutorResult.Failed("file not found or not a regular file: ${parsed.path.toModelReference()}")
+                    ToolExecutorResult.Failed("path not found or unavailable: ${parsed.path.toModelReference()}")
                 } catch (e: SymlinkInPath) {
                     ToolExecutorResult.Failed("path rejected: ${e.message}")
                 } catch (e: SymlinkEscapesRoot) {
                     ToolExecutorResult.Failed("path rejected: ${e.message}")
                 } catch (e: ScopeNotAvailable) {
                     ToolExecutorResult.Failed("scope not available: ${e.message}")
+                } catch (cancelled: java.util.concurrent.CancellationException) {
+                    throw cancelled
+                } catch (_: IllegalStateException) {
+                    ToolExecutorResult.Failed("document provider could not complete the read", sideEffectFree = true)
+                } catch (_: SecurityException) {
+                    ToolExecutorResult.Failed("read permission denied", sideEffectFree = true)
+                } catch (_: java.nio.file.DirectoryIteratorException) {
+                    ToolExecutorResult.Failed("directory enumeration failed", sideEffectFree = true)
                 } catch (e: IOException) {
                     // Fallback: a raw NIO IOException (permissions, volume I/O error) would carry
                     // the absolute real path in its message — report a sanitized failure instead
@@ -231,6 +240,56 @@ object ReadTool {
                 }
             }
         }
+
+    private fun executeRead(
+        store: WorkspaceArtifactStore,
+        call: ExecutableToolCall,
+        parsed: Parsed,
+        checkpoint: () -> Unit,
+    ): ToolExecutorResult {
+        val stat = store.stat(parsed.path)
+        if (!stat.exists) throw FileNotFoundException()
+        val directory = stat.isDirectory
+        val argumentError =
+            when {
+                !directory && !stat.isRegularFile -> {
+                    "read supports only regular files and directories"
+                }
+
+                directory && ("maxBytes" in call.args || parsed.includeSha256) -> {
+                    "maxBytes and includeSha256 apply to files only"
+                }
+
+                !directory && "maxEntries" in call.args -> {
+                    "maxEntries applies to directories only"
+                }
+
+                else -> {
+                    null
+                }
+            }
+        return if (argumentError != null) {
+            ToolExecutorResult.Failed(argumentError, sideEffectFree = true)
+        } else {
+            val result =
+                if (directory) {
+                    val page = store.listDir(parsed.path, parsed.maxEntries, parsed.offset, checkpoint)
+                    directoryOutput(parsed.path, parsed.offset, page)
+                } else {
+                    val window =
+                        store.readWindow(
+                            parsed.path,
+                            parsed.offset,
+                            parsed.maxBytes,
+                            parsed.includeSha256,
+                            checkpoint,
+                        )
+                    output(window, parsed.path)
+                }
+            checkpoint()
+            ToolExecutorResult.Completed(result)
+        }
+    }
 
     /** Registers both the contract and the implementation in the given registries. */
     fun register(
@@ -248,6 +307,7 @@ object ReadTool {
         val offset: Long,
         val maxBytes: Long,
         val includeSha256: Boolean,
+        val maxEntries: Int,
     )
 
     private class ReadStopped : java.util.concurrent.CancellationException()
@@ -257,20 +317,28 @@ object ReadTool {
      * is reported as absent (null) — the sanitized "invalid arguments" message keeps the internal
      * reference grammar and scope ids away from the model.
      */
-    @Suppress("SwallowedException") // a bad model reference is deliberately null, not propagated (sanitized)
+    @Suppress("ReturnCount") // Fail closed when a required reference or numeric argument is invalid.
     private fun parseArgs(args: JsonObject): Parsed? {
         val ref = (args["path"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        val path = ref?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() }
-        return if (ref == null || path == null) {
-            null
+        val path = ref?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() } ?: return null
+        val hash = args["includeSha256"]
+        val includeHash = if (hash == null) false else (hash as? JsonPrimitive)?.booleanOrNull
+        val offset = pageNumber(args, "offset", 0, 0..Long.MAX_VALUE)
+        val bytes = pageNumber(args, "maxBytes", DEFAULT_MAX_BYTES, 1..DEFAULT_MAX_BYTES)
+        val entries = pageNumber(args, "maxEntries", DEFAULT_ENTRIES.toLong(), 1..MAX_ENTRIES.toLong()) ?: return null
+        return if (includeHash != null && offset != null && bytes != null) {
+            Parsed(path, offset, bytes, includeHash, entries.toInt())
         } else {
-            val hash = args["includeSha256"]
-            val includeHash = if (hash == null) false else (hash as? JsonPrimitive)?.booleanOrNull ?: return null
-            val offset = if ("offset" !in args) 0L else ToolJsonNumbers.longOrNull(args["offset"])
-            val maxBytes = if ("maxBytes" !in args) DEFAULT_MAX_BYTES else ToolJsonNumbers.longOrNull(args["maxBytes"])
-            if (offset == null || maxBytes == null) null else Parsed(path, offset, maxBytes, includeHash)
+            null
         }
     }
+
+    private fun pageNumber(
+        args: JsonObject,
+        name: String,
+        default: Long,
+        range: LongRange,
+    ): Long? = if (name !in args) default else ToolJsonNumbers.longOrNull(args[name])?.takeIf { it in range }
 
     private fun output(
         window: ReadWindow,
@@ -278,6 +346,7 @@ object ReadTool {
     ): JsonObject =
         buildJsonObject {
             put("path", JsonPrimitive(path.toModelReference()))
+            put("type", JsonPrimitive("file"))
             put("offset", JsonPrimitive(window.offset))
             put("windowLength", JsonPrimitive(window.windowLength.toLong()))
             put("sizeBytes", JsonPrimitive(window.sizeBytes))

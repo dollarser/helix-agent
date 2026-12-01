@@ -148,7 +148,7 @@ class ProcessRecoveryTest {
         try {
             dying.sessions.create("session-1", "Rewind", null, null, 1_000L)
             dying.advanceTurnTo("turn-1", "session-1", 1_100L, Phase.RUNNING_TOOL, 1)
-            dying.seedCall("tc-1", "turn-1", "call-1", "bash", """{"cmd":"ls"}""", ToolCallState.RUNNING)
+            dying.seedCall("tc-1", "turn-1", "call-1", "bash", """{"script":"ls"}""", ToolCallState.RUNNING)
             dying.goals.save(goal("goal-1", GoalState.RUNNING.name, currentWakeMillis = 200L))
             dying.goalRuns.open("run-1", "goal-1", GoalWakeReason.USER_OPEN.name, 1_300L)
         } finally {
@@ -171,6 +171,34 @@ class ProcessRecoveryTest {
         // The goal parked with the wake dropped (same as any process death).
         assertEquals(GoalState.PAUSED.name, storage.goals.resolve("goal-1").state)
         assertEquals(0L, storage.goals.resolve("goal-1").currentWakeMillis)
+    }
+
+    @Test
+    fun modelCallSettlementSurvivesClockRewindAndRepeatedStartup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dying = isolatedStorage(context, "model-rewind")
+        val original =
+            try {
+                dying.sessions.create("session-1", "Rewind", null, null, 1_000L)
+                val turn = dying.turns.start("turn-1", "session-1", 1_100L)
+                val building = dying.turns.updateState(turn, Phase.BUILDING_CONTEXT, 0, null, null)
+                dying.turns.updateState(building, Phase.WAITING_MODEL, 0, null, null)
+                dying.modelCalls.append("model-1", turn.id, "{}", "RUNNING")
+            } finally {
+                dying.close()
+            }
+
+        val expected = original.copy(state = "INTERRUPTED", settledAt = original.createdAt)
+        for (now in listOf(original.createdAt - 500, original.createdAt + 500)) {
+            val storage = isolatedStorage(context, "model-rewind")
+            try {
+                engine(storage, FixedClock(now)).recoverOnStartup()
+                assertEquals(Phase.INTERRUPTED.name, storage.turns.resolve(original.turnId).state)
+                assertEquals(listOf(expected), storage.modelCalls.listByTurn(original.turnId))
+            } finally {
+                storage.close()
+            }
+        }
     }
 
     @Test
@@ -299,7 +327,7 @@ class ProcessRecoveryTest {
         storage.sessions.create("session-3", "Done", null, null, 990L)
 
         storage.advanceTurnTo("turn-1", "session-1", 1_000L, Phase.RUNNING_TOOL, 2)
-        storage.seedCall("tc-1", "turn-1", "call-1", "bash", """{"cmd":"sleep 5"}""", ToolCallState.RUNNING)
+        storage.seedCall("tc-1", "turn-1", "call-1", "bash", """{"script":"sleep 5"}""", ToolCallState.RUNNING)
         storage.seedCall("tc-2", "turn-1", "call-2", "write", """{"path":"/tmp/a"}""", ToolCallState.PENDING)
 
         storage.advanceTurnTo("turn-2", "session-2", 1_100L, Phase.RUNNING_TOOL, 1)

@@ -52,6 +52,26 @@ class FormulaPreviewPolicyTest {
         }
     }
 
+    @Test fun previewScriptsEnforceTheSameEncodingNonceAndSizeBoundaries() {
+        val source = "<x>\"\\\n\u2028\u2029"
+        val encoded = "\"\\u003cx\\u003e\\\"\\\\\\n\\u2028\\u2029\""
+        for (kind in BlockPreviewKind.entries) {
+            fun html(
+                size: Float,
+                nonce: String,
+            ) = kind.html(source, 0, 0, size, nonce)
+            val nonce = "aA0_".repeat(4)
+            assertTrue(html(10f, nonce).contains(encoded))
+            assertTrue(html(64f, "-".repeat(64)).contains(encoded))
+            for (invalid in listOf(nonce.drop(1), "a".repeat(65), nonce.drop(1) + "'")) {
+                assertThrows(IllegalArgumentException::class.java) { html(16f, invalid) }
+            }
+            for (invalid in listOf(9.99f, 64.01f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+                assertThrows(IllegalArgumentException::class.java) { html(invalid, nonce) }
+            }
+        }
+    }
+
     @Test fun resourceRequestsCannotReachOtherAssetsFilesOrTheNetwork() {
         val base = FormulaPreviewPolicy.BASE
         assertEquals("math/katex.min.js", FormulaPreviewPolicy.asset(base + "katex.min.js"))

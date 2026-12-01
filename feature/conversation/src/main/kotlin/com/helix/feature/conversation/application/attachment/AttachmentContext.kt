@@ -89,7 +89,7 @@ object AttachmentContext {
                 appendBlock(index + 1, blocks.size, block)
             }
             append("\n附件路径是 Helix 文件引用，不能直接作为终端或 Python 路径；")
-            append("编辑时先用 files_copy 显式复制到工作目录，或用 workspaceMode=snapshot、files 作为执行输入。")
+            append("需要在 Linux 中处理时，先用 files_copy 显式复制到工作目录。")
             append("原附件保留为会话快照。")
         }
     }
@@ -116,7 +116,9 @@ object AttachmentContext {
         append("SHA-256：${block.sha256}\n")
         append("附件路径（已绑定来源）：${block.source.toModelReference()}\n")
         append("正文未载入。")
-        if (block.kind == TextAttachmentKind.PDF || block.kind == TextAttachmentKind.DOCX) {
+        if (block.kind.isPresentation) {
+            append("按需用文档插件 documents_inspect 检查演示文稿，documents_read 读取选定幻灯片；未启用时请用户选择文档插件。")
+        } else if (block.kind == TextAttachmentKind.PDF || block.kind == TextAttachmentKind.DOCX) {
             append("按需用文档插件 documents_inspect/read 读取页或内容块，documents_view 查看图表/扫描页；未启用时请用户选择文档插件。")
         } else {
             append("按需用 read 读取；工具报告的截断范围之外仍未读取。")
@@ -124,10 +126,8 @@ object AttachmentContext {
     }
 
     /**
-     * The model-visible description of an attached image (HXA-055). The pixels travel as the
-     * message's image part; this block is the STABLE, deterministic label the model pairs with
-     * that image (name, type, normalized size, the bound hash) — identical on the first send and
-     * on every history reconstruction, so `model-visible ⇔ persisted` holds for images too.
+     * Stable attachment metadata for the first send and subsequent history reconstruction.
+     * The request assembler selects the pixels available in each request.
      */
     private fun StringBuilder.appendImageBlock(
         index: Int,
@@ -143,7 +143,7 @@ object AttachmentContext {
             append("归一化文件：${block.sizeBytes} 字节\n")
         }
         append("SHA-256（归一化内容）：${block.sha256}\n")
-        append("图片像素作为本条消息的图片输入随文发送（端上已归一化并剥离 EXIF 元数据）。")
+        append("图片已在端上归一化并剥离 EXIF 元数据。")
         block.source?.let { append("\n归一化图片路径（已绑定来源）：${it.toModelReference()}") }
     }
 }

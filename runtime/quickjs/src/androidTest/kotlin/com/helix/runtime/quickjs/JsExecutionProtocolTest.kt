@@ -92,16 +92,21 @@ class JsExecutionProtocolTest : QuickJsDeviceTestHost() {
     }
 
     @Test
+    fun rejectedAsyncScriptIdentifiesUserLineAndErrorType() {
+        val source = "await Promise.resolve();\r\n[].at(-1);"
+        val result = support.client.execute(support.params(support.newExecutionId("position"), source))
+        assertEquals(JsExecutionStatus.JS_ERROR, result.status)
+        assertEquals("helixMain threw: script line 2: TypeError: not a function", result.detail)
+    }
+
+    @Test
     fun thrownErrorIsJsError() {
         val result =
             support.client.execute(
                 support.params(support.newExecutionId("boom"), """throw new Error("boom")"""),
             )
         assertEquals(JsExecutionStatus.JS_ERROR, result.status)
-        assertTrue(
-            "detail must carry the wrapper prefix + the message, got: ${result.detail}",
-            result.detail.contains(JsAbiAssembly.ERROR_PREFIX) && result.detail.contains("boom"),
-        )
+        assertEquals("helixMain threw: script line 1: Error: boom", result.detail)
     }
 
     @Test

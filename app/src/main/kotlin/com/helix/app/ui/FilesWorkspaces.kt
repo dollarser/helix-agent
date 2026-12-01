@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
+import com.helix.app.files.FileSource
+import com.helix.app.files.FileSourceKind
 import com.helix.ui.shared.IndicatedLazyColumn
 
 /** Session directories are an auxiliary collection, never additional home storage devices. */
@@ -37,34 +39,14 @@ internal fun FilesWorkspaces(state: FilesScreenState) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("files-workspace-search"),
         )
-        val matches =
-            state.workspaces.filter {
-                it.displayName.contains(state.workspaceQuery, ignoreCase = true) ||
-                    it.scopeId.contains(state.workspaceQuery, ignoreCase = true)
-            }
+        val matches = state.workspaces.filter { it.matchesWorkspaceQuery(state.workspaceQuery) }
+        val duplicateNames = duplicateWorkspaceNames(state.workspaces)
         if (matches.isEmpty()) Text(stringResource(R.string.files_workspaces_empty))
         IndicatedLazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(matches, key = { it.scopeId }) { source ->
                 FileLocationCard(
                     source.displayName,
-                    (
-                        if (source.displayName == source.scopeId ||
-                            state.workspaces.count { it.displayName == source.displayName } > 1
-                        ) {
-                            source.scopeId + " · "
-                        } else {
-                            ""
-                        }
-                    ) +
-                        stringResource(
-                            if (source.workspaceBackend ==
-                                "SAF"
-                            ) {
-                                R.string.workspace_document_backend
-                            } else {
-                                R.string.workspace_path_backend
-                            },
-                        ) + " · " +
+                    workspaceSourceDetail(source, duplicateNames) + " · " +
                         stringResource(
                             if (source.available) R.string.files_workspace_files else R.string.workspace_unavailable,
                         ),
@@ -73,4 +55,47 @@ internal fun FilesWorkspaces(state: FilesScreenState) {
             }
         }
     }
+}
+
+internal fun FileSource.matchesWorkspaceQuery(query: String): Boolean =
+    displayName.contains(query, ignoreCase = true) || scopeId.contains(query, ignoreCase = true)
+
+internal fun duplicateWorkspaceNames(sources: List<FileSource>): Set<String> =
+    sources
+        .groupingBy { it.displayName }
+        .eachCount()
+        .filterValues { it > 1 }
+        .keys
+
+@Composable
+internal fun workspaceSourceDetail(
+    source: FileSource,
+    duplicateNames: Set<String>,
+): String {
+    val backend =
+        when (source.kind) {
+            FileSourceKind.SAF -> {
+                R.string.workspace_document_backend
+            }
+
+            FileSourceKind.ALL_FILES -> {
+                R.string.files_shared
+            }
+
+            FileSourceKind.ROOT -> {
+                R.string.files_root_fs
+            }
+
+            FileSourceKind.WORKSPACE -> {
+                if (source.workspaceBackend ==
+                    "SAF"
+                ) {
+                    R.string.workspace_document_backend
+                } else {
+                    R.string.workspace_path_backend
+                }
+            }
+        }
+    val label = stringResource(backend)
+    return if (source.displayName in duplicateNames) "${source.scopeId} · $label" else label
 }

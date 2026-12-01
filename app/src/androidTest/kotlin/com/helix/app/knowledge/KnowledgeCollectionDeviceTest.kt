@@ -59,14 +59,59 @@ class KnowledgeCollectionDeviceTest {
         }
 
     @Test
+    fun zipAndGenericOfficeOriginalsOpenWithPerFileInspectedMime() =
+        fixture { service, _, _ ->
+            val paths = listOf("zipped.pptx", "invalid.pptx", "generic.ppt", "wildcard.pptx")
+            val intent = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(paths.map(::grantFixture)))
+            service.capture(intent, "fixture").join()
+            val item = service.items.first().single()
+            val pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            val expected = listOf(pptx, "application/zip", "application/vnd.ms-powerpoint", pptx)
+            expected.forEachIndexed { index, mime ->
+                val open = service.openOriginalIntent(item, index)
+                assertEquals(Intent.ACTION_VIEW, open.action)
+                assertEquals(mime, open.type)
+                assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, open.flags)
+                val uri = requireNotNull(open.data)
+                assertEquals("content", uri.scheme)
+                val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { it.readBytes() }
+                org.junit.Assert.assertArrayEquals(service.originalBytes(item, index), bytes)
+            }
+        }
+
+    @Test
+    fun retryWithFailingOfficeInspectionDropsPriorConfirmedMime() =
+        fixture { service, store, _ ->
+            val share = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, grantFixture("zipped.pptx"))
+            service.capture(share, "fixture").join()
+            val item = service.items.first().single()
+            val pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            assertEquals(pptx, service.openOriginalIntent(item, 0).type)
+            val files = org.json.JSONArray(item.filesJson)
+            files.getJSONObject(0).put("name", "wrong.docx")
+            service.retry(store.save(item.copy(filesJson = files.toString()))).join()
+            val failed = requireNotNull(store.get(item.id))
+            assertEquals("INCOMPLETE", failed.state)
+            assertFalse(
+                org.json
+                    .JSONArray(failed.extraction)
+                    .getJSONObject(0)
+                    .has("confirmedMime"),
+            )
+            assertEquals("application/zip", service.openOriginalIntent(failed, 0).type)
+            service.retry(store.save(failed.copy(filesJson = item.filesJson))).join()
+            assertEquals(pptx, service.openOriginalIntent(requireNotNull(store.get(item.id)), 0).type)
+        }
+
+    @Test
     fun materializeTextAndImageOriginals() =
         fixture { service, _, _ ->
             val uri = grantFixture("text")
             service.capture(text("caption").putExtra(Intent.EXTRA_STREAM, uri), "fixture").join()
             val textItem = service.items.first().single()
             assertEquals("Synthetic material 知识引用", service.originalBytes(textItem, 0).toString(Charsets.UTF_8))
-            val originalUri =
-                service.originalUri(textItem, 0)
+            val originalUri = requireNotNull(service.openOriginalIntent(textItem, 0).data)
             assertEquals("text/plain", context.contentResolver.getType(originalUri))
             assertTrue(textItem.extracted.contains("知识引用"))
             val image = grantFixture("image")

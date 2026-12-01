@@ -3,10 +3,10 @@ package com.helix.app.proot
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutor
 import com.helix.tools.framework.ToolExecutorResult
+import com.helix.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Waiting changes the reply timing only. The Job already has its approved detached owner and lease. */
@@ -17,7 +17,7 @@ internal object DetachedJobWait {
     ): Long? {
         val accepted = ((launched.output as? JsonObject)?.get("accepted") as? JsonPrimitive)?.content == "true"
         if (!accepted || (call.args["waitMode"] as? JsonPrimitive)?.content != "AUTO") return null
-        return (call.args["waitMillis"] as? JsonPrimitive)?.longOrNull ?: 10_000
+        return ToolJsonNumbers.longOrNull(call.args["waitMillis"]) ?: 10_000
     }
 
     @Suppress("ReturnCount") // Keep terminal collection, cancellation and still-running acceptance distinct.

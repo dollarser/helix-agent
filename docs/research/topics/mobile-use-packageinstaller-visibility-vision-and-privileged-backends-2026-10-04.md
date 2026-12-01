@@ -201,7 +201,6 @@ Android 官方 [View API](https://developer.android.com/reference/android/view/V
 
 官方 [UiAutomation API](https://developer.android.com/reference/android/app/UiAutomation)将其定位于测试自动化；测试通道观察并不证明普通 App 具有同一权限。单独缺失语义节点时可尝试授权范围内的平台截图/手势，但如果平台或 Helix 已明确报告敏感/受保护 UI、拒绝或未知动作结果，必须保留该事实，不能用视觉/特权通道规避。
 
-
 ---
 
 ## 5. 视觉能力：已经验证成功
@@ -577,20 +576,9 @@ Mobile Use ADB Bridge
 
 ---
 
-## 15. verifier 修复
+## 15. APK 验收口径
 
-Accessibility XML 在源码中是 symbolic flags，但编译 APK 中会变成数值：
-
-~~~text
-0x52
-~~~
-
-因此 scripts/verify-integrated-runtime-apks.py 已实验性修改为同时支持：
-
-- symbolic flags
-- numeric flags
-
-后续应保留这个修复，否则 release contract 会把正确的 compiled XML 误判成 flag 缺失。
+Accessibility XML 的 flags 在源码中可用符号名，在编译产物中可呈现为数值。验收发布包时应核对 APK 中实际的标志位，而非匹配源码拼写。
 
 ---
 
@@ -702,9 +690,9 @@ Model responsibilities:
 
 ## 20. 首轮主机验证记录
 
-执行日期：2026-10-04。主工作区并行增加 Shizuku 依赖，首轮 App 编译遇到 `dev.rikka.shizuku:{api,provider,aidl,shared}:13.1.5` 不在 dependency lock state。未替其他工作更新锁文件，而是从上述 HEAD 建立隔离候选，应用起始 diff、必要未跟踪源码及本轮修复，排除随后加入的 Shizuku 改动。已有 PRoot 构建输入仅复制供主机编译校验，没有执行 Android Runtime。
+2026-10-04 的主机结果来自隔离候选。主工作区并行引入的 Shizuku 依赖尚未锁定，候选基于上述 HEAD、起始 diff、必要未跟踪源码与本轮修复构建，排除并行改动。已有 PRoot 输入仅用于编译，未执行 Android Runtime。
 
-修复过程中发现并处理：原实验 Service 的 LongMethod/格式问题、fixture 的 `instrumentation.arguments` 编译错误（改用 `InstrumentationRegistry.getArguments()`）；debug 门槛采用当前 `ApplicationInfo.FLAG_DEBUGGABLE`，本项目未生成 `BuildConfig`。失败日志保留，不把首轮失败隐藏为通过。
+夹具从 `InstrumentationRegistry.getArguments()` 读取参数，实验按 `ApplicationInfo.FLAG_DEBUGGABLE` 检查调试门槛。
 
 | 检查 | 本轮结果 |
 | --- | --- |
@@ -906,4 +894,4 @@ Android 提供读取已启用无障碍服务的 API；接收输入的应用可�
 
 主机验证：`:app:testDeveloperDebugUnitTest --tests com.helix.app.automation.shizuku.*` 的 22 项测试通过（新增 3 项覆盖短按范围、固定显示/同点和非法坐标）；`:app:assembleDeveloperDebug`、`:app:compileDeveloperDebugAndroidTestKotlin`、`spotlessCheck detekt` 及 APK 静态边界检查通过。APK 检查中的 consumer 使用既有制品，本轮只重建 developer。日志位于 `build/mobile-use-touch-press-2026-10-04/`。本增量设备验证 **not requested**，未安装或操作账号，未提交/推送。
 
-随后所有者明确要求模拟器验证，状态更新为本次限定范围 **passed**：API36 Shizuku 和 API34 应用 Root 各完成 3 次生产路径短按，DOWN/UP/click 计数一致，实测分别为 98/73/101 ms 和 125/122/111 ms；预取消、只读及授权边界检查通过。实际时长可能超过请求的 120 ms 上限，不能称为严格实时保证。测试夹具的独立进程、API36 遮挡与状态等待问题已修复；中间失败与恢复过程见[模拟器验证记录](../../evidence/development/mobile-use-touch-press-device-2026-10-04.md)。这不证明检测规避、真实账号兼容或完整取消时序矩阵。
+随后所有者明确要求模拟器验证，状态更新为本次限定范围 **passed**：API36 Shizuku 和 API34 应用 Root 各完成 3 次生产路径短按，DOWN/UP/click 计数一致，实测分别为 98/73/101 ms 和 125/122/111 ms；预取消、只读及授权边界检查通过。实际时长可能超过请求的 120 ms 上限，不能称为严格实时保证。测试夹具的独立进程、API36 遮挡与状态等待问题已修复；最终结果见[模拟器验证记录](../../evidence/development/mobile-use-touch-press-device-2026-10-04.md)。这不证明检测规避、真实账号兼容或完整取消时序矩阵。

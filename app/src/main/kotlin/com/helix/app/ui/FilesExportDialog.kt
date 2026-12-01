@@ -223,6 +223,7 @@ internal fun FilesExportDialog(
                                             }
                                         }
                                     },
+                                    enabled = !overwriteInspectionBusy,
                                     modifier = Modifier.testTag("files-export-confirm"),
                                 ) {
                                     Text(str(R.string.files_export_choose_and_export))

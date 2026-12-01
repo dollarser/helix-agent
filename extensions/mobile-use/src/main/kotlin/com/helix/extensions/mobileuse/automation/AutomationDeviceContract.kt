@@ -84,6 +84,8 @@ data class AutomationScreenshot(
 interface AutomationDevicePort {
     fun forCall(call: ExecutableToolCall): AutomationDevicePort = this
 
+    fun ownsFrame(token: String): Boolean
+
     fun observe(): AutomationDeviceObservation
 
     fun apps(packageName: String? = null): AutomationAppListing
@@ -105,6 +107,13 @@ interface AutomationDevicePort {
     ): AutomationScreenshot
 }
 
+// The discriminator selects units, never authority: dispatch verifies the complete opaque token.
+private const val SCREENSHOT_PREFIX = "s-"
+
+internal fun newScreenshotToken(): String = SCREENSHOT_PREFIX + UUID.randomUUID()
+
+internal fun isScreenshotToken(token: String): Boolean = token.startsWith(SCREENSHOT_PREFIX)
+
 /** A new observation replaces the old coordinate token. The token cannot survive a replaced user grant. */
 internal class AutomationFrameRegistry(
     private val newToken: () -> String = { UUID.randomUUID().toString() },
@@ -118,11 +127,25 @@ internal class AutomationFrameRegistry(
     ): AutomationFrame = AutomationFrame(newToken(), grantId, target).also { latest = it }
 
     @Synchronized
+    fun owns(token: String): Boolean = latest?.token == token
+
+    @Synchronized
     fun resolve(
         token: String,
         grantId: String,
         current: AutomationDisplayTarget,
     ): AutomationFrame? = latest?.takeIf { it.token == token && it.grantId == grantId && it.target == current }
+
+    @Synchronized
+    fun replaceCaptured(frame: AutomationFrame): AutomationFrame? =
+        if (latest == frame) frame.copy(token = newScreenshotToken()).also { latest = it } else null
+
+    @Synchronized
+    fun consume(frame: AutomationFrame): Boolean {
+        if (latest != frame) return false
+        latest = null
+        return true
+    }
 
     @Synchronized
     fun invalidate() {

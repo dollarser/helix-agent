@@ -1,6 +1,6 @@
 # HXA-283：有界 PDF 读取与总结主机交付
 
-日期：2026-10-14。范围：[HXA-283](../../development/tasks/HXA-283.md)、[ADR-WORKSPACE-006](../../adr/workspace/006-pdf-reading.md)。Owner要求PDF和插件/MCP都推进；本切片只做本地主机开发/编译，不启动设备、真实模型、长稳或服务器调查。测试来源为`be78e77f`上的工作树增量；制品不是clean正式发行锚点，未安装到日常模拟器或手机。
+日期：2026-10-14。范围：[HXA-283](../../completion-records/HXA-283.md)、[ADR-WORKSPACE-006](../../adr/workspace/006-pdf-reading.md)。Owner要求PDF和插件/MCP都推进；本切片只做本地主机开发/编译，不启动设备、真实模型、长稳或服务器调查。测试来源为`be78e77f`上的工作树增量；制品不是clean正式发行锚点，未安装到日常模拟器或手机。
 
 ## 实现与依据
 

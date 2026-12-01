@@ -8,7 +8,7 @@
 
 长正文继续按需补读。模型投影在独立有界字段中优先保留状态、退出码、错误、原 Job/执行身份、日志引用及截断事实。模型消息构建保留 `callRef`、`logRef`、副作用不确定性等平台交付字段，而不只把它们存在 UI 信封里。模型自行选择后续业务动作；日志与工具输出是数据，不能授予权限。
 
-Developer 的 `code_linux_job_read_log` 接收同会话 `logRef`（turn/call）、`source`（saved/live）、`stream`（stdout/stderr）及 Unicode 码点 `offset`。继续分页可携带 `contentHash`，文本变化时拒绝拼接不同快照。它只根据原调用解析 Job 身份，不接受替换 jobId、任意路径或调用者提供的会话。
+Developer 的 `code_linux_job_read_log` 接收同会话 `logRef`（turn/call）、`source`（saved/live）、`stream`（stdout/stderr）。首页省略 `cursor`；续页保持相同 `logRef`、`source`、`stream` 并将 `nextCursor` 原样传为 `cursor`。脱敏文本变化后续读失败，可选择从首页重读。它只根据原调用解析 Job 身份，不接受替换 jobId、任意路径或调用者提供的会话。
 
 - `saved` 校验本机已持久化归档与原绑定后读取，不启动 Runtime、收取新作业、ACK 或重新执行。成功、失败和取消的终态均可保存日志证据；失败归档不发布为成功产物。保存原终态元数据以保留退出码和捕获截断事实。旧归档缺少元数据时保守标记截断未知，不声称完整。
 - `live` 复用已有批准连接与日志游标协议，按有界页取得当前预览并进行 UTF-8 增量解码。连接/日志代次丢失时返回不可用，不重连提交、不启动进程。日志 EOF 不表示进程成功；响应明确是 observationOnly，callState 是数据库调用状态。预览本身仍受现有容量限制，不声称无限保存所有输出。

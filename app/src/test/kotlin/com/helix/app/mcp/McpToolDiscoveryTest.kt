@@ -1,21 +1,32 @@
 package com.helix.app.mcp
 
 import com.helix.app.application.tools.FileToolArguments
+import com.helix.app.application.tools.ToolModelSchemaProjection
+import com.helix.app.plugin.InstalledPlugin
+import com.helix.app.plugin.PluginEndpointBindings
+import com.helix.app.plugin.mcpEndpointAliases
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.ModelToolBindings
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.ToolVersion
+import com.helix.extensions.plugin.PluginEndpoint
 import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.RemoteToolNames
 import com.helix.tools.framework.ToolDescriptor
+import com.helix.tools.framework.ToolDiscoveryHints
 import com.helix.tools.framework.ToolExecutorResult
 import com.helix.tools.framework.ToolOrigin
 import com.helix.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -32,6 +43,49 @@ class McpToolDiscoveryTest {
         )
         assertTrue(discovery.search("s", "设置 配置", 8).any { it.name.value == "settings_inspect" })
         assertTrue(discovery.search("s", "剪贴板", 8).any { it.name.value == "device_clipboard_read" })
+    }
+
+    @Test fun providerSetupAndPermissionRequestsCanBeFoundByIntent() {
+        val provider =
+            com.helix.app.provider.ProviderSetupTool
+                .descriptor()
+        val permission =
+            com.helix.app.tool.DevicePermissionTool
+                .descriptor()
+        val status =
+            com.helix.app.tool.DevicePermissionStatusTool
+                .descriptor()
+        listOf(
+            provider,
+            permission,
+            status,
+            com.helix.app.tool.DevicePageTool
+                .descriptor(),
+        ).forEach(::registerFixture)
+        assertEquals(listOf(status), discovery.search("s", "权限状态", 1))
+        for (query in listOf("供应商", "API Key", "订阅登录")) {
+            assertEquals(listOf(provider), discovery.search("s", query, 1))
+        }
+        for (query in listOf("麦克风权限", "录音权限", "Shizuku权限")) {
+            assertEquals(setOf(permission, status), discovery.search("s", query, 8).toSet())
+            assertEquals(listOf(status), discovery.search("s", "查询$query", 1))
+            assertEquals(listOf(permission), discovery.search("s", "申请$query", 1))
+        }
+        for (query in listOf("申请无障碍", "申请发送通知权限", "申请读取通知权限")) {
+            assertEquals(listOf(permission), discovery.search("s", query, 1))
+        }
+        for (query in listOf("查询发送通知权限", "查询读取通知权限")) {
+            assertEquals(listOf(status), discovery.search("s", query, 1))
+        }
+    }
+
+    @Test fun providerDiscoveryIndexesSubscriptionsOfferedByTheBuild() {
+        val provider =
+            com.helix.app.provider.ProviderSetupTool
+                .descriptor(listOf("subscription-codex"))
+        registerFixture(provider)
+        assertEquals(listOf(provider), discovery.search("s", "Codex", 1))
+        assertTrue(discovery.search("s", "Copilot", 1).isEmpty())
     }
 
     @Test fun standaloneQuestionToolKeepsItsShortNameAndDiscoveryCategory() {
@@ -65,6 +119,49 @@ class McpToolDiscoveryTest {
         assertTrue(matches.any { it.name.value == "session_history" })
         assertTrue(discovery.visible("s", registry.all(), defaults).any { it.name.value == "session_history" })
         assertFalse(discovery.visible("other", registry.all(), defaults).any { it.name.value.startsWith("session_") })
+    }
+
+    @Test fun skillReadersAndManagementCanBeDiscoveredWithoutEagerSchemas() {
+        com.helix.extensions.skills.SkillTools
+            .descriptors()
+            .forEach(::registerFixture)
+        val all = registry.all()
+        assertEquals(listOf(search), discovery.visible("s", all))
+        for (name in listOf("skills_list", "skills_enable", "skills_read", "skills_read_resource")) {
+            assertEquals(listOf(name), discovery.search("s", name, 1).map { it.name.value })
+            assertTrue(discovery.visible("s", all).any { it.name.value == name })
+        }
+        assertEquals(listOf(search), discovery.visible("other", all))
+    }
+
+    @Test fun discoveringGoalMutationLoadsOnlyItsAdmittedReadPrerequisiteInThatSession() {
+        com.helix.app.goal.GoalLifecycleTools
+            .register(registry) { error("Discovery must not execute a tool") }
+        val all = registry.all()
+        for (name in listOf("goal_create", "goal_update")) {
+            val session = "test-$name"
+            assertEquals(listOf(search), discovery.visible(session, all))
+            assertEquals(listOf(name), discovery.search(session, name, 4).map { it.name.value })
+            val exposed = discovery.visible(session, all).map { it.name.value }.toSet()
+            assertEquals(setOf("tools_search", name, "goal_get"), exposed)
+        }
+        val admitted = all.filterNot { it.name.value == "goal_get" }
+        discovery.visible("restricted", admitted)
+        discovery.search("restricted", "goal_update", 4)
+        assertFalse(discovery.visible("restricted", admitted).any { it.name.value == "goal_get" })
+        assertEquals(listOf(search), discovery.visible("other", all))
+    }
+
+    @Test fun sharedConversationLookupDiscoversTargetDirectoryWithoutDefaultExposure() {
+        com.helix.app.chat.SessionToolDescriptors.names.forEach {
+            registerFixture(
+                com.helix.app.chat.SessionToolDescriptors
+                    .descriptor(it),
+            )
+        }
+        val matches = discovery.search("s", "another shared conversation", 4)
+        assertTrue(matches.any { it.name.value == "session_list" })
+        assertFalse(discovery.visible("other", registry.all(), emptySet()).any { it.name.value == "session_list" })
     }
 
     @Test fun fileSearchToolsKeepFileCategoryAndRespectAvailability() {
@@ -122,13 +219,13 @@ class McpToolDiscoveryTest {
     private fun catalog(count: Int = 500) = replaceCatalog("catalog", (0 until count).map(::remote))
 
     @Test fun discoveredMaximumLengthDescriptionRemainsValidAcrossRequests() {
-        val tool = search.copy(name = ToolName("code_linux_run"), description = "x".repeat(1024))
+        val tool = search.copy(name = ToolName("bash"), description = "x".repeat(1024))
         registerFixture(tool)
         val defaults =
             com.helix.app.chat.ModelToolExposureOrder
                 .defaultNames(emptySet())
         assertFalse(tool in discovery.visible("session", registry.all(), defaults))
-        assertEquals(listOf(tool), discovery.search("session", "code_linux_run", 1))
+        assertEquals(listOf(tool), discovery.search("session", "bash", 1))
         repeat(3) {
             val loaded = discovery.visible("session", registry.all(), defaults)
             assertTrue(tool in loaded)
@@ -144,6 +241,50 @@ class McpToolDiscoveryTest {
             )
         }
         assertFalse(tool in discovery.visible("other-session", registry.all(), defaults))
+    }
+
+    @Test fun bashDiscoveryAndRequestResolveTheSameBuiltInBinding() {
+        val shell =
+            search.copy(
+                name = ToolName("bash"),
+                operationClass = ToolOperationClass.CODE_EXECUTION,
+                executionTarget = ExecutionTargetType.LOCAL_PROOT,
+            )
+        registerFixture(shell)
+        val ref = requireNotNull(registry.resolveLatestBinding("bash")).ref
+        val model = ToolModelSchemaProjection.project(shell).copy(bindingRef = ref)
+        val request = ModelToolBindings(listOf(model))
+        assertEquals(ref, request.resolve("bash"))
+        assertNull(request.resolve("code_linux_run"))
+        assertNull(registry.resolveLatestBinding("code_linux_run"))
+        val result = executeSearch(registry, """{"query":"bash","limit":1}""")
+        val match =
+            result
+                .getValue("tools")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("bash", match.getValue("name").jsonPrimitive.content)
+        assertTrue(shell in discovery.visible("session", registry.all()))
+        assertFalse(shell in discovery.visible("other", registry.all()))
+    }
+
+    @Test fun conflictingBashRegistrationPreservesTheBindingAndReplacementCannotRetargetAFrozenRequest() {
+        val tools = ToolRegistry()
+        val shell = search.copy(name = ToolName("bash"), executionTarget = ExecutionTargetType.LOCAL_PROOT)
+        tools.register(shell, fixtureExecutor)
+        val original = requireNotNull(tools.resolveLatestBinding("bash"))
+        val schema = ToolModelSchemaProjection.project(shell).copy(bindingRef = original.ref)
+        val request = ModelToolBindings(listOf(schema))
+        val changed = shell.copy(description = "Replacement command")
+        assertThrows(IllegalArgumentException::class.java) { tools.register(changed, fixtureExecutor) }
+        assertEquals(original, tools.resolveLatestBinding("bash"))
+
+        val replacement =
+            tools.replaceOwner(original.ref.owner, listOf(original.binding.copy(descriptor = changed))).single()
+        assertEquals(replacement, tools.resolveLatestBinding("bash"))
+        assertEquals(original.ref, request.resolve("bash"))
+        assertNull(tools.resolveBinding(original.ref))
     }
 
     @Test fun optionalBuiltInNeedsDiscoveryAndNeverLeaksAcrossSessions() {
@@ -181,6 +322,20 @@ class McpToolDiscoveryTest {
         assertEquals(listOf(exact), discovery.search("session", "files_archive", 1))
         assertEquals(listOf(exact), discovery.search("session", "files_archive", 16))
         assertEquals(exact, discovery.search("session", "archive", 2).first())
+    }
+
+    @Test fun copiedSourceSelectsOnlyThatCatalogOwner() {
+        val upper = registerIssueTool("Notes")
+        val lower = registerIssueTool("notes")
+        discovery.visible("session", listOf(upper, lower))
+        val sources = requireNotNull(discovery.catalog("session")).entries.map { it.source }.toSet()
+        assertEquals(setOf("mcp:Notes", "mcp:notes"), sources)
+        for (query in listOf("create_issue", "mcp__notes__create_issue")) {
+            assertEquals(listOf(lower), discovery.search("session", query, 1, source = "mcp:notes"))
+            assertEquals(listOf(upper), discovery.search("session", query, 16, source = "mcp:Notes"))
+        }
+        val filtered = McpToolDiscovery(registry) { _, descriptor -> descriptor != lower }
+        assertTrue(filtered.search("session", "create_issue", 1, source = "mcp:notes").isEmpty())
     }
 
     @Test fun exactDisabledToolDoesNotDiscoverAnUnrelatedSubstitute() {
@@ -437,31 +592,14 @@ class McpToolDiscoveryTest {
         assertTrue(discovery.search("session", tools.last().name.value, 1).isNotEmpty())
     }
 
-    @Test fun eagerSourceBudgetIncludesModelPresentationMetadataAndDefersTheWholeGroup() {
+    @Test fun remoteToolsWithinWireBudgetRemainEagerWithoutCommandPresentationOverhead() {
         val tools =
             (1..20).map {
                 remote(it).copy(description = "x".repeat(600), inputSchema = Json.parseToJsonElement("{}").jsonObject)
             }
-        val rawBytes =
-            tools.sumOf {
-                it.name.value
-                    .toByteArray()
-                    .size +
-                    it.description
-                        .toByteArray()
-                        .size
-                        .toLong() +
-                    it.inputSchema
-                        .toString()
-                        .toByteArray()
-                        .size + 128L
-            }
-        assertTrue(rawBytes < 16 * 1024L)
-        assertTrue(tools.sumOf(ToolDiscoveryWorkset::bytes) > 16 * 1024L)
+        assertTrue(tools.sumOf(ToolDiscoveryWorkset::bytes) < 16 * 1024L)
         replaceCatalog("catalog", tools)
-        assertEquals(listOf(search), discovery.visible("session", registry.all()))
-        assertEquals(listOf(tools.last()), discovery.search("session", tools.last().name.value, 1))
-        assertEquals(listOf(search, tools.last()), discovery.visible("session", registry.all()))
+        assertTrue(discovery.visible("session", registry.all()).containsAll(tools))
     }
 
     @Test fun oversizedUnselectedSourceDoesNotRequireItsSchemasToBeProjectable() {
@@ -480,7 +618,7 @@ class McpToolDiscoveryTest {
         assertEquals(listOf(search), discovery.visible("session", registry.all()))
     }
 
-    @Test fun rawPreflightAccountsForMaximumPortableNamesBeforeProjection() {
+    @Test fun maximumPortableNamesDoNotDoubleChargeModelInputFraming() {
         val tools =
             (1..16).map {
                 remote(it).copy(
@@ -493,15 +631,15 @@ class McpToolDiscoveryTest {
                             ).jsonObject,
                 )
             }
-        val withoutNames =
+        val estimate =
             tools.sumOf {
                 com.helix.core.agent.ModelInputEstimate
                     .toolBytes(it.description, it.inputSchema.toString())
             }
-        assertEquals(15920L, withoutNames)
-        assertEquals(16944L, withoutNames + tools.sumOf { it.name.value.length })
+        assertEquals(15920L, estimate)
+        assertEquals(estimate, tools.sumOf(ToolDiscoveryWorkset::bytes))
         replaceCatalog("catalog", tools)
-        assertEquals(listOf(search), discovery.visible("session", registry.all()))
+        assertTrue(discovery.visible("session", registry.all()).containsAll(tools))
     }
 
     @Test
@@ -605,20 +743,176 @@ class McpToolDiscoveryTest {
         )
     }
 
-    @Test
-    fun foreignMcpNamesAreOnlySearchHintsAndCannotBypassSourceAvailability() {
-        val action =
-            search.copy(
-                name = ToolName("mcp_catalog_create_issue"),
+    private fun registerIssueTool(server: String): ToolDescriptor =
+        search
+            .copy(
+                name = RemoteToolNames.mcp(server, "create_issue"),
                 description = "Create an issue",
                 operationClass = ToolOperationClass.NETWORK,
-                origin = ToolOrigin.McpOrigin("catalog", "2025-03-26", "a".repeat(64)),
+                origin = ToolOrigin.McpOrigin(server, "2025-03-26", "a".repeat(64)),
+                discovery = ToolDiscoveryHints(category = "mcp", keywords = setOf("create_issue")),
+            ).also(::registerFixture)
+
+    @Test
+    fun qualifiedMcpSearchResolvesBothSourcesBeforeLimitAndIntersectsExplicitFilters() {
+        val github = registerIssueTool("github")
+        val gitlab = registerIssueTool("gitlab")
+        val query = "mcp__gitlab__create_issue"
+        assertEquals(listOf(github), discovery.search("s", "mcp__github__create_issue", 1))
+        assertEquals(listOf(gitlab), discovery.search("s", query, 1))
+        assertEquals(listOf(gitlab), discovery.search("s", query, 1, source = "mcp:gitlab"))
+        assertTrue(discovery.search("s", query, 1, source = "mcp:github").isEmpty())
+        assertTrue(discovery.search("s", "mcp__unknown__create_issue", 1).isEmpty())
+        assertEquals(listOf(github, gitlab), discovery.search("s", "create_issue", 8))
+        assertEquals(listOf(gitlab), discovery.search("s", "create_issue", 1, source = "mcp:gitlab"))
+        assertNull(registry.resolveLatest(ToolName(query)))
+    }
+
+    @Test
+    fun installedEndpointNameResolvesVisibleToolsByGeneratedId() {
+        val endpoint = PluginEndpoint("github", "https://example.com/mcp", false)
+        val installed =
+            InstalledPlugin(
+                "conn-first",
+                "first",
+                "CLAUDE",
+                "a".repeat(64),
+                PluginEndpointBindings.reconcile(emptyList(), listOf(endpoint)) { "conn-123" },
+                emptyList(),
+                emptyList(),
+                "local:first",
+                1,
+                true,
             )
-        registerFixture(action)
-        assertEquals(listOf(action), discovery.search("session", "mcp__plugin_github_github__create_issue", 8))
-        val denied = McpToolDiscovery(registry) { _, tool -> tool != action }
-        assertTrue(denied.search("session", "mcp__github__create_issue", 8).isEmpty())
-        assertTrue(registry.all().none { it.name.value == "mcp__github__create_issue" })
+        val plugins = mutableListOf(installed)
+        val filtered = McpToolDiscovery(registry, { _ -> { true } }, plugins::mcpEndpointAliases)
+        val action = registerIssueTool("conn-123")
+        val query = "mcp__github__create_issue"
+        assertEquals(listOf(action), filtered.search("s", query, 1))
+        plugins +=
+            installed.copy(
+                id = "conn-second",
+                name = "second",
+                endpoints = PluginEndpointBindings.reconcile(emptyList(), listOf(endpoint)) { "conn-456" },
+            )
+        assertEquals(listOf(action), filtered.search("s", query, 1))
+        val second = registerIssueTool("conn-456")
+        assertEquals(setOf(action, second), filtered.search("s", query, 8).toSet())
+        assertEquals(listOf(second), filtered.search("s", query, 1, source = "mcp:conn-456"))
+        assertEquals(listOf(action), filtered.search("s", "mcp__plugin_first_github__create_issue", 1))
+    }
+
+    @Test
+    fun sharedAliasLoadsVisibleMatchesAndHonorsAdmissionAndRevocation() {
+        val first = registerIssueTool("conn-a")
+        val second = registerIssueTool("conn-b")
+        val hidden = registerIssueTool("conn-hidden")
+        val aliases = listOf("a", "b", "hidden").associate { "conn-$it" to setOf("gitlab", "plugin_${it}_gitlab") }
+        // Make the two visible catalogs too large for eager exposure so discovery is observable.
+        for (owner in listOf(first, second)) {
+            val id = (owner.origin as ToolOrigin.McpOrigin).serverId
+            for (index in 1..32) {
+                registerFixture(
+                    owner.copy(name = RemoteToolNames.mcp(id, "extra_$index"), discovery = ToolDiscoveryHints()),
+                )
+            }
+        }
+        var disabled = setOf(hidden)
+        val filtered = McpToolDiscovery(registry, { _ -> { it !in disabled } }, { aliases })
+        val executors = ToolRegistry().also { filtered.register(it) }
+        val admitted = registry.all()
+        val before = filtered.visible("session", admitted)
+        assertFalse(first in before || second in before)
+        val query = "mcp__gitlab__create_issue"
+        val args = """{"query":"$query"}"""
+        val result = executeSearch(executors, args)
+        assertEquals("matched", result.getValue("status").jsonPrimitive.content)
+        val tools = result.getValue("tools").jsonArray.map { it.jsonObject }
+        val sources = tools.map { it.getValue("source").jsonPrimitive.content }.toSet()
+        assertEquals(setOf("mcp:conn-a", "mcp:conn-b"), sources)
+        assertFalse(result.toString().contains("hidden"))
+        assertTrue(filtered.visible("session", admitted).containsAll(listOf(first, second)))
+        val one = executeSearch(executors, """{"query":"$query","limit":1}""")
+        assertEquals(tools.first(), one.getValue("tools").jsonArray.single())
+        filtered.visible("session", listOf(search, first, hidden))
+        assertEquals(listOf(first), filtered.search("session", query, 1))
+        disabled = setOf(first, hidden)
+        val none = executeSearch(executors, args)
+        assertEquals("no_matches", none.getValue("status").jsonPrimitive.content)
+        assertTrue(none.getValue("tools").jsonArray.isEmpty())
+        val hint = none.getValue("retryHint").jsonPrimitive.content
+        assertTrue(hint.contains("Keep the requested service"))
+    }
+
+    @Test
+    fun toolsSharingAnEndpointShortNameRemainIndependentlyAddressable() {
+        val aliases = listOf("conn-a", "conn-b").associateWith { setOf("gitlab", "plugin_${it}_gitlab") }
+        aliases.keys.forEach(::registerIssueTool)
+        val filtered = McpToolDiscovery(registry, { _ -> { true } }, { aliases })
+        val executors = ToolRegistry().also { filtered.register(it) }
+        val query = "mcp__gitlab__create_issue"
+        val result = executeSearch(executors, """{"query":"$query"}""")
+        val tools = result.getValue("tools").jsonArray.map { it.jsonObject }
+        assertEquals(2, tools.size)
+        for (tool in tools) {
+            val name = tool.getValue("name").jsonPrimitive.content
+            val source = tool.getValue("source").jsonPrimitive.content
+            for (args in listOf("""{"query":"$name"}""", """{"query":"$query","source":"$source"}""")) {
+                assertEquals(tool, executeSearch(executors, args).getValue("tools").jsonArray.single())
+            }
+        }
+        val excluded = executeSearch(executors, """{"query":"$query","category":"files"}""")
+        assertEquals("no_matches", excluded.getValue("status").jsonPrimitive.content)
+    }
+
+    private fun executeSearch(
+        executors: ToolRegistry,
+        args: String,
+    ): kotlinx.serialization.json.JsonObject {
+        val call =
+            ExecutableToolCall(
+                "search",
+                search.name.value,
+                search.version.value.toString(),
+                Json.parseToJsonElement(args).jsonObject,
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.now().plusSeconds(5),
+                object : CancelSignal {
+                    override fun isCancelled() = false
+                },
+                "session",
+            )
+        val output =
+            (
+                executors
+                    .executor(
+                        search.name,
+                        search.version,
+                    ).execute(call) as ToolExecutorResult.Completed
+            ).output
+        assertEquals(
+            com.helix.tools.framework.ToolSchemaValidation.Valid,
+            com.helix.tools.framework.ToolSchemaValidator
+                .validate(search.outputSchema, output),
+        )
+        return output.jsonObject
+    }
+
+    @Test
+    fun qualifiedMcpSearchHonorsSessionAdmissionAndLiveDisableWithoutSubstitutingAnotherServer() {
+        val github = registerIssueTool("github")
+        val gitlab = registerIssueTool("gitlab")
+        val query = "mcp__gitlab__create_issue"
+        var enabled = true
+        val filtered = McpToolDiscovery(registry) { _, tool -> enabled || tool != gitlab }
+        filtered.visible("s", listOf(search, github))
+        assertTrue(filtered.search("s", query, 1).isEmpty())
+        filtered.visible("s", registry.all())
+        assertEquals(listOf(gitlab), filtered.search("s", query, 1))
+        enabled = false
+        assertTrue(filtered.search("s", query, 1).isEmpty())
+        assertFalse(gitlab in filtered.visible("s", registry.all()))
+        assertEquals(listOf(github), filtered.search("s", "create_issue", 1))
     }
 
     @Test fun optionalBuiltInIsSearchableAndOnlyLoadedForItsSession() {

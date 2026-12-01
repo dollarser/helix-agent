@@ -102,11 +102,13 @@ internal class AutomationNodeActionExecutor(
         if (sensitiveSemanticPolicy.isDenied(observed, request.action)) {
             return result(AutomationActionStatus.SENSITIVE_UI)
         }
-        if (request.action == AutomationNodeAction.SET_TEXT && request.submit && !observed.canImeEnter) {
-            return result(AutomationActionStatus.ACTION_NOT_SUPPORTED)
-        }
-        if (request.action == AutomationNodeAction.IME_ENTER && !supportsImeEnter(observed)) {
-            return result(AutomationActionStatus.ACTION_NOT_SUPPORTED)
+        val needsIme = request.requiresIme()
+        if (needsIme) {
+            if (!observed.enabled || !observed.editable) return result(AutomationActionStatus.ACTION_NOT_SUPPORTED)
+            if (!observed.canImeEnter) {
+                if (!stillCurrent()) return result(AutomationActionStatus.STALE_TOKEN)
+                return result(AutomationActionStatus.IME_ENTER_UNAVAILABLE)
+            }
         }
         val actionAndArguments =
             if (request.action == AutomationNodeAction.IME_ENTER) {
@@ -117,15 +119,49 @@ internal class AutomationNodeActionExecutor(
             }
         if (!stillCurrent()) return result(AutomationActionStatus.STALE_TOKEN)
         return try {
-            performPlatformAutomationAction { dispatchNodeAction(node, request, actionAndArguments) }
+            if (needsIme) {
+                dispatchIme(node, request)
+            } else {
+                performPlatformAutomationAction { dispatchNodeAction(node, request, actionAndArguments) }
+            }
         } finally {
             // Every attempted action requires a new observation, including lost acknowledgements.
             tokenRegistry.invalidate()
         }
     }
 
-    private fun supportsImeEnter(observed: ObservedSnapshotNode): Boolean =
-        observed.enabled && observed.editable && observed.canImeEnter
+    private fun dispatchIme(
+        node: SnapshotNode,
+        request: AutomationNodeActionRequest,
+    ): AutomationActionResult {
+        val setText = request.action == AutomationNodeAction.SET_TEXT
+        if (setText) {
+            val text = performPlatformAutomationAction { node.setText(requireNotNull(request.text)) }
+            if (text.status != AutomationActionStatus.SUCCEEDED) return text
+        }
+        val ime = performPlatformAutomationAction(node::imeEnter)
+        return when {
+            ime.status == AutomationActionStatus.ACTION_FAILED && setText -> {
+                result(
+                    AutomationActionStatus.TEXT_SET_IME_REJECTED,
+                )
+            }
+
+            ime.status == AutomationActionStatus.ACTION_FAILED -> {
+                result(AutomationActionStatus.IME_ENTER_REJECTED)
+            }
+
+            ime.status == AutomationActionStatus.ACTION_OUTCOME_UNKNOWN && setText -> {
+                result(
+                    AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
+                )
+            }
+
+            else -> {
+                ime
+            }
+        }
+    }
 
     private fun argumentFailure(
         observed: ObservedSnapshotNode,
@@ -158,11 +194,7 @@ internal class AutomationNodeActionExecutor(
             }
 
             AutomationNodeAction.SET_TEXT -> {
-                node.setText(requireNotNull(request.text)) && (!request.submit || node.imeEnter())
-            }
-
-            AutomationNodeAction.IME_ENTER -> {
-                node.imeEnter()
+                node.setText(requireNotNull(request.text))
             }
 
             else -> {
@@ -258,3 +290,6 @@ internal class AutomationNodeActionExecutor(
         const val MAX_SET_TEXT = AUTOMATION_MAX_SET_TEXT
     }
 }
+
+private fun AutomationNodeActionRequest.requiresIme() =
+    action == AutomationNodeAction.IME_ENTER || (action == AutomationNodeAction.SET_TEXT && submit)

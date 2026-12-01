@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,8 +19,23 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.helix.app.ShellDestination
+import com.helix.app.navigationArguments
+import com.helix.app.navigationRoute
 import com.helix.app.provider.ProviderModelsIntegrationDeviceTest
+import com.helix.app.provider.ProviderSetupTool
+import com.helix.app.ui.DevicePageNavigation
+import com.helix.app.ui.NavigationDeparture
+import com.helix.core.model.CancelSignal
+import com.helix.core.model.ExecutionTargetType
+import com.helix.tools.framework.ExecutableToolCall
+import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -28,6 +44,90 @@ import org.junit.Test
 /** Exercise the production manager, shared create/edit editor and actual service persistence. */
 class ProviderUnifiedSettingsDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun agentSetupPrefillsNativeEditorAndOnlyExplicitSavePersistsPrivateKey() =
+        runBlocking {
+            ProviderModelsIntegrationDeviceTest.Fixture().use { fixture ->
+                showRequestedSetup(
+                    fixture,
+                    """{"kind":"custom","name":"Agent fixture",""" +
+                        """"endpoint":"https://fixture.test/v1","model":"agent-model"}""",
+                )
+                scrolled("provider-form-name").assertTextContains("Agent fixture")
+                scrolled("provider-form-endpoint").assertTextContains("https://fixture.test/v1")
+                scrolled("provider-model-manual").assertTextContains("agent-model")
+                replace("provider-form-key", "private-fixture-value")
+                assertEquals(1, fixture.service.rows.value.size)
+                click("provider-form-save")
+                awaitClosed()
+                val created =
+                    fixture.service.rows.value
+                        .single { it.id != "p" }
+                assertTrue(created.hasKey)
+                assertEquals("Agent fixture", created.displayName)
+                assertEquals(listOf("agent-model"), created.modelSelection.models)
+                assertEquals("private-fixture-value", fixture.service.revealUserConfiguredApiKey(created.id))
+                assertEquals(0, fixture.generations)
+            }
+        }
+
+    @Test fun agentSubscriptionSetupOpensExactNativeAccountDialogWithoutLogin() =
+        runBlocking {
+            ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { fixture ->
+                showRequestedSetup(fixture, """{"kind":"subscription","subscription":"p"}""")
+                compose.onNodeWithTag("provider-account-dialog").assertExists()
+                compose.onNodeWithTag("provider-account-login").assertIsEnabled()
+                assertEquals(0, fixture.generations)
+            }
+        }
+
+    private fun showRequestedSetup(
+        fixture: ProviderModelsIntegrationDeviceTest.Fixture,
+        args: String,
+    ) {
+        fixture.service.refresh()
+        compose.waitUntil(5000) {
+            fixture.service.rows.value
+                .any { it.id == "p" }
+        }
+        compose.setContent {
+            MaterialTheme {
+                val nav = rememberNavController()
+                DevicePageNavigation(nav, remember { NavigationDeparture() })
+                NavHost(nav, startDestination = "start") {
+                    composable("start") { }
+                    composable(
+                        ShellDestination.Models.navigationRoute(),
+                        ShellDestination.Models.navigationArguments(),
+                    ) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) { ProviderManager(fixture.service) }
+                    }
+                }
+            }
+        }
+        val result =
+            ProviderSetupTool.executor(listOf("p")).execute(
+                ExecutableToolCall(
+                    "fixture",
+                    ProviderSetupTool.NAME,
+                    "1",
+                    Json.parseToJsonElement(args).jsonObject,
+                    ExecutionTargetType.LOCAL_ANDROID,
+                    java.time.Instant
+                        .now()
+                        .plusSeconds(30),
+                    object : CancelSignal {
+                        override fun isCancelled() = false
+                    },
+                ),
+            )
+        assertTrue(result is ToolExecutorResult.Completed)
+        compose.waitUntil(5000) {
+            listOf("provider-form-dialog", "provider-account-dialog").any {
+                compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
 
     @Test fun editSavesConnectionAndMultipleModelsTogetherThenCloses() =
         runBlocking {

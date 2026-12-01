@@ -20,19 +20,20 @@ internal object ToolArgumentPreparation {
     ) : Result {
         INVALID_JSON_OBJECT("Tool arguments must be a valid JSON object."),
         JSON_LIMIT("Tool arguments exceed the nesting or node limits. Reduce their structure or split the request."),
+        UNAVAILABLE_SEARCH_ENGINE(
+            "The saved browser search engine is unavailable. Select an engine in browser settings.",
+        ),
         INVALID_FILE_PATH(
             "Tool path arguments are invalid. Use paths relative to the current working directory or " +
-                "scope:<id>:<relativePath>; do not use absolute paths or ../ escapes. " +
-                "Check scoped reference syntax and path lengths.",
+                "scope:<id>:<relativePath>. Native file tools also accept pasted Android absolute paths. " +
+                "For a shared-storage path, check Android storage permission and " +
+                "volume availability. For SAF, use the selected document reference.",
         ),
     }
 
-    @Suppress("ReturnCount") // Distinct pre-execution failures must keep their actionable diagnosis.
-    fun prepare(
-        raw: String,
-        descriptor: ToolDescriptor?,
-        directory: () -> FileScopePath,
-    ): Result {
+    /** Same object-shape decision for the pre-dispatch gate and the persisted replay marker. */
+    @Suppress("ReturnCount")
+    fun parseObject(raw: String): Result {
         // Some providers omit fragments for no-argument calls. Required fields are checked later.
         val normalized = raw.ifBlank { "{}" }
         try {
@@ -48,12 +49,52 @@ internal object ToolArgumentPreparation {
             }
         if (ToolJsonBudget.violation(parsed, checkNumbers = false) != null) return Rejected.JSON_LIMIT
         if (parsed !is JsonObject) return Rejected.INVALID_JSON_OBJECT
-        if (!FileToolArguments.handles(descriptor)) return Ready(parsed)
+        try {
+            com.helix.core.model.AssistantToolCall
+                .requireReplayableArguments(normalized)
+        } catch (_: IllegalArgumentException) {
+            return Rejected.INVALID_JSON_OBJECT
+        }
+        return Ready(parsed)
+    }
 
+    fun prepare(
+        raw: String,
+        descriptor: ToolDescriptor?,
+        defaultNativeJavascript: () -> Boolean = { false },
+        directory: () -> FileScopePath,
+    ): Result {
+        val shape = parseObject(raw)
+        if (shape !is Ready) return shape
+        val javascript =
+            descriptor?.name?.value == "code_javascript_run" &&
+                descriptor.origin == com.helix.tools.framework.ToolOrigin.BuiltInOrigin
+        return when {
+            // Freeze the process identity before persistence, effect classification and approval.
+            javascript && "access" !in shape.args -> {
+                val access = if (defaultNativeJavascript()) "native" else "isolated"
+                Ready(JsonObject(shape.args + ("access" to kotlinx.serialization.json.JsonPrimitive(access))))
+            }
+
+            FileToolArguments.handles(descriptor) -> {
+                normalizePaths(shape.args, descriptor?.name?.value, directory)
+            }
+
+            else -> {
+                shape
+            }
+        }
+    }
+
+    private fun normalizePaths(
+        parsed: JsonObject,
+        tool: String?,
+        directory: () -> FileScopePath,
+    ): Result {
         // A broken trusted directory lookup is an infrastructure failure, not malformed model input.
         val boundDirectory = directory()
         return try {
-            Ready(FileToolArguments.normalize(parsed, boundDirectory, descriptor?.name?.value))
+            Ready(FileToolArguments.normalize(parsed, boundDirectory, tool))
         } catch (_: IllegalArgumentException) {
             // Never expose raw values/exception text or repair a path to make a rejected call execute.
             Rejected.INVALID_FILE_PATH

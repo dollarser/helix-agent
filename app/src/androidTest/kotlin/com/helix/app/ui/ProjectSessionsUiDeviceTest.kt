@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
 import com.helix.app.R
+import com.helix.app.projects.createProjectFixture
 import com.helix.app.projects.ui.ProjectSessions
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -28,7 +29,7 @@ class ProjectSessionsUiDeviceTest {
             val c = app.appContainer
             val service = requireNotNull(c.projects)
             val name = "Rows-${UUID.randomUUID()}"
-            val project = service.save(null, name, "", "", null)
+            val project = c.storage.createProjectFixture(name)
             val member =
                 com.helix.app.projects
                     .createProjectSessionFixture(c.storage, project, null, null)
@@ -73,8 +74,8 @@ class ProjectSessionsUiDeviceTest {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
             val service = requireNotNull(c.projects)
-            val first = service.save(null, "First-${UUID.randomUUID()}", "", "", null)
-            val second = service.save(null, "Second-${UUID.randomUUID()}", "", "", null)
+            val first = c.storage.createProjectFixture("First-${UUID.randomUUID()}")
+            val second = c.storage.createProjectFixture("Second-${UUID.randomUUID()}")
             val route = mutableStateOf(first)
             val archived = mutableStateOf(false)
             val candidate = UUID.randomUUID().toString()

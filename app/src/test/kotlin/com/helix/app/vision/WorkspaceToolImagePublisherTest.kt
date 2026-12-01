@@ -47,6 +47,7 @@ class WorkspaceToolImagePublisherTest {
             { session, record -> records += session to record },
             "workspace",
             preparation,
+            registerScreenImage = { _, _, _, _ -> error("Unexpected screen registration") },
             ownsTurn = { session, turn -> session == "session" && turn == "turn" },
         )
 
@@ -111,9 +112,22 @@ class WorkspaceToolImagePublisherTest {
                 },
                 ownsTurn = { _, _ -> true },
             )
-        publisher.publish(call, input, "original-acquisition-scope")
+        val published = publisher.publish(call, input, "original-acquisition-scope")
+        assertEquals(visual.copy(registeredScreenCapture = true), published.visual)
         assertEquals("original-acquisition-scope", registeredScope)
         assertSame(visual, registeredVisual)
+    }
+
+    @Test fun otherToolsAndMissingGrantsNeverRegisterOrMarkTheImage() {
+        val publisher = publisher { _, _, _ -> visual }
+        for (scope in listOf(null, " ")) assertSame(visual, publisher.publish(call, input, scope).visual)
+        assertSame(visual, publisher.publish(call.copy(toolName = "documents_view"), input, "scope").visual)
+        assertThrows(IllegalStateException::class.java) { publisher.publish(call, input, "revoked") }
+    }
+
+    @Test fun preparationCannotSupplyAnAlreadyMarkedImage() {
+        val marked = publisher { _, _, _ -> visual.copy(registeredScreenCapture = true) }
+        assertThrows(IllegalStateException::class.java) { marked.publish(call, input, null) }
     }
 
     @Test fun wrongOwnershipAndExpiredCallsNeverPublishFiles() {

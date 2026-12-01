@@ -17,7 +17,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -142,8 +141,8 @@ class DetachedJobControlDeviceTest {
                 "stored-call",
                 binding.turnId,
                 binding.toolCallId,
-                "code_linux_run",
-                "2",
+                "bash",
+                "1",
                 "{}",
                 "RUNNING",
             )
@@ -156,7 +155,6 @@ class DetachedJobControlDeviceTest {
                     "",
                     emptyMap(),
                     emptyList(),
-                    null,
                     System.currentTimeMillis() + 60_000,
                 ),
                 job.spec,

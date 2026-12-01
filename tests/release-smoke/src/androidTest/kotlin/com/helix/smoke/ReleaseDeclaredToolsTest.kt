@@ -9,7 +9,11 @@ import org.junit.Test
 
 class ReleaseDeclaredToolsTest {
     @Test fun discoverySelectsCurrentNamesAndDoesNotRetainEarlierAliases() {
-        assertEquals("search_a", ReleaseDeclaredTools.searchName(request("search_a", "target_a")))
+        assertEquals("tools_search", ReleaseDeclaredTools.searchName(request("tools_search", "target_a")))
+        assertThrows(NoSuchElementException::class.java) { ReleaseDeclaredTools.searchName(request("other", "target")) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ReleaseDeclaredTools.searchName(request("tools_search", "tools_search"))
+        }
         assertNull(ReleaseDeclaredTools.targetName(request("search_a", "target_a"), "ui_launch"))
         assertEquals("target_a", ReleaseDeclaredTools.targetName(discovered("target_a"), "ui_launch"))
         assertEquals("target_b", ReleaseDeclaredTools.targetName(discovered("target_b"), "ui_launch"))
@@ -33,7 +37,7 @@ class ReleaseDeclaredToolsTest {
     ) = JSONObject()
         .put(
             "tools",
-            JSONArray().put(tool(search, "Find a missing user-enabled tool by name")).put(tool(target, DESCRIPTION)),
+            JSONArray().put(tool(search, "Arbitrary discovery description")).put(tool(target, DESCRIPTION)),
         )
 
     private fun discovered(target: String): JSONObject {

@@ -798,7 +798,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = true)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            val draftId = requireNotNull(fixture.service.newSessionDraft())
+            val draftId = requireNotNull(fixture.service.newUnassignedDraft())
             stageImageAttachment(fixture)
             val pending =
                 fixture.service.screen.value.pendingAttachments
@@ -1091,6 +1091,8 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 ),
             )
 
+            assertTextFollowUpOmitsHistoricalPixels(fixture)
+
             // The same image re-enters through a fresh import (the staging was consumed by
             // the first send) — the vision gate then blocks the attachment egress.
             stageImageAttachment(fixture)
@@ -1104,16 +1106,29 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 blocked != null && blocked.contains("视觉能力"),
             )
             assertEquals(
-                "the second send must not start a turn",
-                1,
+                "the fresh image must not start a turn on the target without vision",
+                2,
                 fixture.storage.turns
                     .listBySession(SESSION_ID)
                     .size,
             )
-            assertEquals("the second send must not reach the wire", 1, fixture.wire.callCount)
+            assertEquals("the fresh image must not reach the wire", 2, fixture.wire.callCount)
         } finally {
             settleAndClose(fixture)
         }
+    }
+
+    private fun assertTextFollowUpOmitsHistoricalPixels(fixture: Fixture) {
+        fixture.wire.script(sseResponse(textAnswerStream("可以继续。")))
+        fixture.service.sendTestMessage("继续文字对话")
+        await(fixture, "the text turn completes on the target without vision") {
+            fixture.wire.callCount == 2 && turnIsTerminal(fixture)
+        }
+        val body = fixture.wire.lastRequestBody
+        assertTrue(body.contains("Trailing user image attachments omitted from this request: 1"))
+        assertFalse(body.contains("图片输入随文发送"))
+        assertFalse(body.contains("data:image/"))
+        assertEquals("可以继续。", fixture.assistantMessage())
     }
 
     @Test

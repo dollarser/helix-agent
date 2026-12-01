@@ -30,6 +30,12 @@ sealed class ExportTarget {
     ) : ExportTarget()
 }
 
+/** Private provider identity paired with its user-visible destination. */
+class ExportOverwrite internal constructor(
+    internal val uri: String,
+    val label: String,
+)
+
 /** The per-item outcome of a file-manager transfer (import/export). Stable, model-safe codes. */
 enum class TransferItemStatus {
     COMPLETED,
@@ -125,11 +131,18 @@ class FileManagerTransfers(
         onFileProgress: (Int, Int) -> Unit,
     ): TransferResult = imports.importTree(treeUri, policy, cancel, onFileProgress)
 
+    fun inspectOverwrite(
+        file: String,
+        target: ExportTarget.TreeDestination,
+    ): ExportOverwrite? = exports.inspectOverwrite(file, target)
+
     fun exportDocument(
         sourceRelativePath: String,
         target: ExportTarget,
         policy: ConflictPolicy,
         cancel: SafCancelToken,
+        approvedOverwrite: ExportOverwrite?,
         onProgress: (Long, Long) -> Unit,
-    ): TransferResult = exports.exportDocument(sourceRelativePath, target, policy, cancel, onProgress)
+    ): TransferResult =
+        exports.exportDocument(sourceRelativePath, target, policy, cancel, approvedOverwrite, onProgress)
 }

@@ -47,7 +47,6 @@ class GoalQueryThreadingDeviceTest {
     private fun withPersistedSession(checkQuery: suspend (ChatService) -> Unit): Unit =
         runBlocking {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            check(app.packageName.endsWith(".asrvalidation"))
             val container = app.awaitAppContainer()
             val service = container.chatService
             val previous = service.screen.value
@@ -73,7 +72,7 @@ class GoalQueryThreadingDeviceTest {
             } finally {
                 withContext(Dispatchers.Main) {
                     if (previous.isDraft) {
-                        service.newSessionDraft()
+                        service.newUnassignedDraft()
                     } else {
                         previous.openSessionId?.let(service::openSession) ?: service.closeSession()
                     }

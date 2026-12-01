@@ -133,7 +133,7 @@ class SessionRepository(
     }
 
     /** Caller owns the transaction with the future RunControl update; the active snapshot is immutable. */
-    fun selectFutureModel(
+    fun canApplyFutureControls(
         id: String,
         providerId: String,
         modelId: String,
@@ -141,7 +141,7 @@ class SessionRepository(
         toolCallId: String,
     ): Boolean {
         require(providerId.isNotBlank() && modelId.isNotBlank())
-        return dao.selectFutureModel(id, providerId, modelId, turnId, toolCallId) == 1
+        return dao.canApplyFutureControls(id, providerId, modelId, turnId, toolCallId)
     }
 
     // Explicit privacy erasure is coordinated by HelixStorage with shared-content reference checks.

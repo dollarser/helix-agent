@@ -187,13 +187,13 @@ class FilesMetaToolsTest {
         assertTrue(failed(r).contains("invalid"))
     }
 
-    // ── files_list ──────────────────────────────────────────────────────────────────────
+    // ── read ──────────────────────────────────────────────────────────────────────
 
     @Test
     fun listDescriptorIsAValidReadOnlyBuiltIn() {
         assertDescriptor(
-            FilesListTool.descriptor(),
-            "files_list",
+            ReadTool.descriptor(),
+            "read",
             ToolOperationClass.READ_ONLY,
         )
     }
@@ -204,10 +204,11 @@ class FilesMetaToolsTest {
         write(root, "work/z.txt", "z".toByteArray())
         write(root, "work/a.txt", "a".toByteArray())
         write(root, "work/m.txt", "m".toByteArray())
-        val out = json(run(root, "files_list", FilesListTool::executor, pathArgs(FileScopePath("ws", "work"))))
+        val out = json(run(root, "read", ReadTool::executor, pathArgs(FileScopePath("ws", "work"))))
         val names = out.getValue("entries").jsonArray.map { it.jsonPrimitive.content }
         assertEquals(listOf("a.txt", "m.txt", "z.txt"), names)
-        assertEquals(false, flag(out, "truncated"))
+        assertEquals("directory", str(out, "type"))
+        assertEquals(true, flag(out, "eof"))
     }
 
     @Test
@@ -219,19 +220,77 @@ class FilesMetaToolsTest {
                 put("path", JsonPrimitive(FileScopePath("ws", "work").toModelReference()))
                 put("maxEntries", JsonPrimitive(3))
             }
-        val out = json(run(root, "files_list", FilesListTool::executor, args))
+        val out = json(run(root, "read", ReadTool::executor, args))
         assertEquals(3, out.getValue("entries").jsonArray.size)
-        assertEquals(true, flag(out, "truncated"))
+        assertEquals(false, flag(out, "eof"))
+        val next = JsonObject(args + ("offset" to out.getValue("nextOffset")))
+        val last = json(run(root, "read", ReadTool::executor, next))
+        assertEquals(listOf("f3.txt", "f4.txt"), last.getValue("entries").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(true, flag(last, "eof"))
     }
 
     @Test
-    fun listOfAMissingPathOrAFileFailsClosed() {
+    fun readRejectsMissingPathAndDistinguishesFiles() {
         val root = root()
-        val missing = run(root, "files_list", FilesListTool::executor, pathArgs(FileScopePath("ws", "work/nope")))
-        assertTrue(failed(missing).contains("not a directory"))
+        val missing = run(root, "read", ReadTool::executor, pathArgs(FileScopePath("ws", "work/nope")))
+        assertTrue(failed(missing).contains("not found"))
         val file = write(root, "work/afile.txt", "x".toByteArray())
-        val onFile = run(root, "files_list", FilesListTool::executor, pathArgs(file))
-        assertTrue(failed(onFile).contains("not a directory"))
+        val onFile = run(root, "read", ReadTool::executor, pathArgs(file))
+        assertEquals("file", str(json(onFile), "type"))
+    }
+
+    @Test
+    fun rejectWrongKindAfterCheckingExistenceAndAllowExplicitNoHash() {
+        val root = root()
+        val absent = pathArgs(FileScopePath("ws", "work/absent"))
+        val size = "maxEntries" to JsonPrimitive(1)
+
+        fun read(args: JsonObject) = run(root, "read", ReadTool::executor, args)
+        assertTrue(failed(read(JsonObject(absent + size))).contains("not found"))
+        val file = pathArgs(write(root, "work/file", byteArrayOf()))
+        assertTrue(failed(read(JsonObject(file + size))).contains("directories only"))
+        val dir = pathArgs(FileScopePath("ws", "work"))
+        assertTrue(failed(read(JsonObject(dir + ("includeSha256" to JsonPrimitive(true))))).contains("files only"))
+        assertEquals("directory", str(json(read(JsonObject(dir + ("includeSha256" to JsonPrimitive(false))))), "type"))
+    }
+
+    @Test
+    fun directoryByteBoundaryPagesWithoutSkippingEscapedNames() {
+        val root = root()
+        val names = (100..199).map { "$it-${"中".repeat(60)}\"" }
+        names.forEach { Files.createFile(root.resolve("work").resolve(it)) }
+        val args = pathArgs(FileScopePath("ws", "work"))
+        val first = json(run(root, "read", ReadTool::executor, args))
+        val last =
+            json(
+                run(
+                    root,
+                    "read",
+                    ReadTool::executor,
+                    JsonObject(args + ("offset" to first.getValue("nextOffset"))),
+                ),
+            )
+        assertTrue(first.toString().toByteArray().size <= 16 * 1024)
+        assertFalse(flag(first, "eof"))
+        assertTrue(flag(last, "eof"))
+        assertEquals(
+            names,
+            (first.getValue("entries").jsonArray + last.getValue("entries").jsonArray).map {
+                it.jsonPrimitive.content
+            },
+        )
+        val past =
+            json(
+                run(
+                    root,
+                    "read",
+                    ReadTool::executor,
+                    JsonObject(args + ("offset" to JsonPrimitive(Long.MAX_VALUE))),
+                ),
+            )
+        assertEquals(Long.MAX_VALUE, num(past, "nextOffset"))
+        assertTrue(flag(past, "eof"))
+        assertTrue(past.getValue("entries").jsonArray.isEmpty())
     }
 
     // ── files_mkdir ─────────────────────────────────────────────────────────────────────
@@ -293,7 +352,7 @@ class FilesMetaToolsTest {
         )
         assertEquals(
             ToolExecutorResult.Cancelled,
-            run(root, "files_list", FilesListTool::executor, args, alreadyCancelled),
+            run(root, "read", ReadTool::executor, args, alreadyCancelled),
         )
         val searchArgs =
             buildJsonObject {
@@ -319,10 +378,10 @@ class FilesMetaToolsTest {
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(FilesStatTool.descriptor().outputSchema, statOut),
         )
-        val listOut = json(run(root, "files_list", FilesListTool::executor, pathArgs(FileScopePath("ws", "work"))))
+        val listOut = json(run(root, "read", ReadTool::executor, pathArgs(FileScopePath("ws", "work"))))
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(FilesListTool.descriptor().outputSchema, listOut),
+            ToolSchemaValidator.validate(ReadTool.descriptor().outputSchema, listOut),
         )
         val searchArgs =
             buildJsonObject {

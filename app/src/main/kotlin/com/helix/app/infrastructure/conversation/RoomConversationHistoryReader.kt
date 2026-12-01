@@ -17,7 +17,6 @@ import com.helix.app.provider.BuiltInModel
 import com.helix.app.provider.ProviderService
 import com.helix.core.agent.BudgetStopReasons
 import com.helix.core.agent.TurnInterruptionNotice
-import com.helix.core.model.ToolCallState
 import com.helix.core.model.TurnState
 import com.helix.core.model.input.InputRecoveryPolicy
 import com.helix.core.model.input.KnowledgeReference
@@ -36,7 +35,6 @@ import com.helix.feature.conversation.application.ConversationTimelineTurn
 import com.helix.feature.conversation.application.ConversationToolSnapshot
 import com.helix.feature.conversation.application.ConversationTurnSnapshot
 import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.presentation.ChatScreenProjection
 import com.helix.feature.conversation.presentation.SelectedModelUi
 import com.helix.feature.conversation.presentation.ToolTimelinePosition
 import com.helix.feature.conversation.presentation.hasSelectedConversationModel
@@ -54,13 +52,12 @@ internal class RoomConversationHistoryReader(
     private val modelTerminalCodeRes: (String) -> Int,
 ) : ConversationHistoryReader {
     override fun positionForCall(
-        sessionId: String,
+        turnId: String,
         callId: String,
-    ): ToolTimelinePosition? {
-        var result: ToolTimelinePosition? = null
-        storage.withTransaction { result = ChatTimelineOrder.positions(storage, sessionId)[callId] }
-        return result
-    }
+    ): ToolTimelinePosition? =
+        storage.toolCalls.timeline.messagePosition(turnId, callId)?.let {
+            ToolTimelinePosition(it.sequence, it.callIndex)
+        }
 
     override fun read(request: ConversationHistoryRequest): ConversationHistorySnapshot {
         require(request.limit > 0 && request.limit < Int.MAX_VALUE)
@@ -253,32 +250,25 @@ internal class RoomConversationHistoryReader(
         sessionId: String,
         from: Long,
         through: Long,
-        positions: Map<String, ToolTimelinePosition>,
+        positions: Map<Pair<String, String>, ToolTimelinePosition>,
     ): List<ConversationToolSnapshot> =
-        storage.toolCalls.recentBySession(sessionId, from, through, TOOL_TIMELINE_CAP).map { call ->
-            val turn = storage.turns.resolve(call.turnId)
-            val result = storage.toolResults.byToolCall(call.callId)
+        storage.toolCalls.timeline.inMessageWindow(sessionId, from, through).map { row ->
+            val call = row.call
             val interruptedProot =
-                prootRecoveryEligible(turn.state, call.state) &&
-                    call.name in setOf("bash", "code_linux_run", "skills_run")
+                prootRecoveryEligible(row.turnState, call.state) &&
+                    call.name in setOf("bash", "skills_run")
             ConversationToolSnapshot(
-                turnId = turn.id,
+                turnId = call.turnId,
                 callId = call.callId,
                 toolName = call.name,
                 modelIntent = call.modelIntent,
                 requestSummary = DiagnosticRedaction.redact(call.argsJson),
                 state = call.state,
-                turnState = turn.state,
-                resultSummary = result?.summary?.let(DiagnosticRedaction::redact),
+                turnState = row.turnState,
+                resultSummary = row.resultSummary?.let(DiagnosticRedaction::redact),
                 position =
-                    call.modelCallId?.let { modelId ->
-                        storage.modelCalls.find(modelId)?.toolMessageId?.let { messageId ->
-                            ToolTimelinePosition(
-                                storage.messages.resolve(messageId).sequence,
-                                requireNotNull(call.callIndex),
-                            )
-                        }
-                    } ?: positions[call.callId],
+                    row.messageSequence?.let { ToolTimelinePosition(it, requireNotNull(call.callIndex)) }
+                        ?: positions[call.turnId to call.callId],
                 prootRecoveryAvailable = ProotToolModule.AVAILABLE && interruptedProot,
             )
         }
@@ -374,9 +364,5 @@ internal class RoomConversationHistoryReader(
                 modelId ?: it.model,
             )
         }
-    }
-
-    private companion object {
-        const val TOOL_TIMELINE_CAP = 200
     }
 }

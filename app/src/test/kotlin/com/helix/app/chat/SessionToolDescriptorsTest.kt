@@ -4,6 +4,7 @@ import com.helix.tools.framework.ToolSchemaValidation
 import com.helix.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -32,10 +33,10 @@ class SessionToolDescriptorsTest {
     }
 
     @Test fun readOutputMatchesActualUnicodePageAndRejectsMissingEvidence() {
-        val page = ToolResultReadTool.page("ignored", "a😀b", 1, maxCharacters = 1)
+        val page = ToolResultReadTool.textPage("a😀b", 1, maxCharacters = 1)
         val result =
             kotlinx.serialization.json.JsonObject(
-                page - "resultRef" +
+                page +
                     mapOf("messageId" to JsonPrimitive("message"), "contentHash" to JsonPrimitive("hash")),
             )
         val schema = SessionToolDescriptors.descriptor("session_read").outputSchema
@@ -43,6 +44,23 @@ class SessionToolDescriptorsTest {
         assertTrue(
             ToolSchemaValidator.validate(schema, kotlinx.serialization.json.JsonObject(result - "content"))
                 is ToolSchemaValidation.Invalid,
+        )
+    }
+
+    @Test fun readDefaultsOnlyAbsentOffsetAndKeepsContentIdentityRequired() {
+        val schema = SessionToolDescriptors.descriptor("session_read").inputSchema
+        val args = Json.parseToJsonElement("""{"messageId":"m","contentHash":"${"a".repeat(64)}"}""").jsonObject
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, args))
+        for (offset in listOf(JsonNull, JsonPrimitive(-1), JsonPrimitive(2147483648L))) {
+            assertTrue(
+                ToolSchemaValidator.validate(
+                    schema,
+                    JsonObject(args + ("offset" to offset)),
+                ) is ToolSchemaValidation.Invalid,
+            )
+        }
+        assertTrue(
+            ToolSchemaValidator.validate(schema, JsonObject(args - "contentHash")) is ToolSchemaValidation.Invalid,
         )
     }
 

@@ -87,10 +87,13 @@ class BrowserSnapshotDeviceTest {
         assertEquals("input", snapshot.nodes[3].tag)
         assertEquals("field", snapshot.nodes[3].role)
 
-        // Every node the host minted a token for; each token must parse and validate Valid.
+        // Each issued reference must resolve to the observed node.
         for (node in snapshot.nodes) {
             assertNotNull(node.token)
-            assertSame(TokenVerdict.Valid, onMain { controller.verifyNodeToken(tabId, node.token) })
+            assertEquals(
+                TokenVerdict.Valid(node, snapshot.fingerprint),
+                onMain { controller.verifyNodeToken(tabId, node.token) },
+            )
         }
     }
 
@@ -149,11 +152,11 @@ class BrowserSnapshotDeviceTest {
         val tabId = onMain { controller.newTab() }
         navigateToLoadedPage(tabId, "data:text/html,<a href=\"/a\">A</a>")
         val token = (snapshotResult(tabId) as SnapshotResult.Success).snapshot.nodes[0].token
-        assertSame(TokenVerdict.Valid, onMain { controller.verifyNodeToken(tabId, token) })
+        assertTrue(onMain { controller.verifyNodeToken(tabId, token) } is TokenVerdict.Valid)
 
         // A newer committed navigation bumps the generation: the old token is stale.
         navigateToLoadedPage(tabId, "data:text/html,<a href=\"/b\">B</a>")
-        assertSame(TokenVerdict.StaleGeneration, onMain { controller.verifyNodeToken(tabId, token) })
+        assertSame(TokenVerdict.UnknownToken, onMain { controller.verifyNodeToken(tabId, token) })
     }
 
     @Test
@@ -162,14 +165,14 @@ class BrowserSnapshotDeviceTest {
         navigateToLoadedPage(tabId, "data:text/html,<a id=\"a1\" href=\"/x\">One</a>")
         val first = (snapshotResult(tabId) as SnapshotResult.Success).snapshot
         val token = first.nodes[0].token
-        assertSame(TokenVerdict.Valid, onMain { controller.verifyNodeToken(tabId, token) })
+        assertTrue(onMain { controller.verifyNodeToken(tabId, token) } is TokenVerdict.Valid)
 
         // Mutate the DOM in place (no navigation): the generation holds, the fingerprint does not.
         val view = onMain { requireNotNull(controller.hostView(tabId)) }
         evaluateSync(view, "var b=document.createElement('button'); b.textContent='X'; document.body.appendChild(b)")
         val second = (snapshotResult(tabId) as SnapshotResult.Success).snapshot
         assertTrue("a DOM change must alter the fingerprint", second.fingerprint != first.fingerprint)
-        assertSame(TokenVerdict.StaleFingerprint, onMain { controller.verifyNodeToken(tabId, token) })
+        assertSame(TokenVerdict.UnknownToken, onMain { controller.verifyNodeToken(tabId, token) })
     }
 
     @Test
@@ -180,7 +183,7 @@ class BrowserSnapshotDeviceTest {
 
         val otherId = onMain { controller.newTab() }
         navigateToLoadedPage(otherId, "data:text/html,<a href=\"/b\">B</a>")
-        assertSame(TokenVerdict.WrongTab, onMain { controller.verifyNodeToken(otherId, token) })
+        assertSame(TokenVerdict.UnknownToken, onMain { controller.verifyNodeToken(otherId, token) })
     }
 
     // ---------------------------------------------------------------- helpers

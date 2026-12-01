@@ -3,6 +3,7 @@ package com.helix.core.storage.repository
 import com.helix.core.model.ToolCallState
 import com.helix.core.storage.content.FileContentStore
 import com.helix.core.storage.dao.ToolCallDao
+import com.helix.core.storage.dao.WindowToolCall
 import com.helix.core.storage.entity.ToolCallEntity
 
 data class ToolCallOrigin(
@@ -19,6 +20,8 @@ class ToolCallRepository(
     private val transaction: (() -> Unit) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    val timeline = ToolCallTimeline(dao)
+
     fun commandHistoryPage(
         beforeTime: Long = Long.MAX_VALUE,
         beforeId: String = "\uffff",
@@ -79,16 +82,6 @@ class ToolCallRepository(
 
     fun listByTurn(turnId: String): List<ToolCallEntity> = dao.listByTurn(turnId)
 
-    fun recentBySession(
-        sessionId: String,
-        fromSequence: Long,
-        throughSequence: Long,
-        limit: Int,
-    ): List<ToolCallEntity> {
-        require(limit in 1..1000)
-        return dao.recentBySession(sessionId, fromSequence, throughSequence, limit).reversed()
-    }
-
     fun recentByTurn(
         turnId: String,
         limit: Int,
@@ -120,4 +113,19 @@ class ToolCallRepository(
     ) {
         dao.updateState(call.id, state.name)
     }
+}
+
+class ToolCallTimeline internal constructor(
+    private val dao: ToolCallDao,
+) {
+    fun inMessageWindow(
+        sessionId: String,
+        fromSequence: Long,
+        throughSequence: Long,
+    ): List<WindowToolCall> = dao.inMessageWindow(sessionId, fromSequence, throughSequence)
+
+    fun messagePosition(
+        turnId: String,
+        callId: String,
+    ) = dao.messagePosition(turnId, callId)
 }

@@ -20,13 +20,14 @@ import com.helix.app.R
 /** Permissions with dedicated, capability-specific controls on the same page. */
 private val dedicatedPermissions =
     buildSet {
+        add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        // API 29 can list this manifest name even though the system grant starts at API 30.
+        add("android.permission.MANAGE_EXTERNAL_STORAGE")
         add(Manifest.permission.WRITE_CALENDAR)
         add(Manifest.permission.SYSTEM_ALERT_WINDOW)
         add("moe.shizuku.manager.permission.API_V23")
-        if (Build.VERSION.SDK_INT >= 30) {
-            add(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
-            add(Manifest.permission.QUERY_ALL_PACKAGES)
-        }
+        if (Build.VERSION.SDK_INT >= 30) add(Manifest.permission.QUERY_ALL_PACKAGES)
         if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -77,13 +78,7 @@ internal fun OtherDeclaredPermissions(
                 .requestedPermissions
                 .orEmpty()
                 .filterNot { it in dedicatedPermissions || it.startsWith("${context.packageName}.") }
-                .filterNot {
-                    Build.VERSION.SDK_INT > 29 && it in
-                        setOf(
-                            Manifest.permission.READ_EXTERNAL_STORAGE,
-                            Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                        )
-                }.map { name ->
+                .map { name ->
                     val info =
                         try {
                             packageManager.getPermissionInfo(name, 0)

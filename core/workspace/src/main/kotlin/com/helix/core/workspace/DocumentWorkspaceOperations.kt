@@ -63,11 +63,15 @@ internal class DocumentWorkspaceOperations(
     fun list(
         path: FileScopePath,
         maxEntries: Int,
+        offset: Long,
+        checkpoint: () -> Unit,
     ): ListResult {
-        require(maxEntries >= 0)
         require(backend.stat(path.relativePath)?.directory == true)
         val entries = backend.children(path.relativePath).sorted()
-        return ListResult(entries.take(maxEntries), entries.size > maxEntries)
+        checkpoint()
+        val first = offset.coerceAtMost(entries.size.toLong()).toInt()
+        val end = first + minOf(maxEntries, entries.size - first)
+        return ListResult(entries.subList(first, end), end < entries.size)
     }
 
     @Suppress("TooGenericExceptionCaught") // Creation may have happened even when the provider reports failure.
@@ -119,18 +123,28 @@ internal class DocumentWorkspaceOperations(
         bytes: ByteArray,
         expectedHash: String?,
         turnId: String?,
+        createOnly: Boolean,
+        beforeReplace: (() -> Unit)?,
     ): WriteOutcome {
         require(bytes.size <= MAX_BYTES) { "Document exceeds bounded write size" }
         backend.validateMutation(path.relativePath)
         val exists = backend.stat(path.relativePath) != null
+        if (createOnly && exists) throw WriteDestinationExists()
         if (expectedHash != null && (!exists || sha256(readAll(path)) != expectedHash)) {
             throw PreconditionHashMismatch(expectedHash, "missing-or-changed")
         }
+        beforeReplace?.invoke()
         // After create/open, any error can leave a partial effect. Convert it to I/O uncertainty;
         // the existing write/edit executor reports requiresReview and never claims a rollback.
         try {
-            if (!exists) backend.create(path.relativePath, false)
-            backend.write(path.relativePath).use { it.write(bytes) }
+            val output =
+                if (createOnly) {
+                    backend.createNewOutput(path.relativePath)
+                } else {
+                    if (!exists) backend.create(path.relativePath, false)
+                    backend.write(path.relativePath)
+                }
+            output.use { it.write(bytes) }
             val hash = sha256(bytes)
             if (sha256(readAll(path)) != hash) throw IOException("Document write not verified")
             val probe =
@@ -151,6 +165,8 @@ internal class DocumentWorkspaceOperations(
                 probe,
                 -1, // An external tree is not the app's private quota; aggregate usage is unknown.
             )
+        } catch (collision: WriteDestinationExists) {
+            throw collision
         } catch (failure: Exception) {
             throw WorkspaceMutationUncertain(failure)
         }

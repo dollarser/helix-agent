@@ -11,22 +11,34 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
+import org.junit.AssumptionViolatedException
 import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
+internal fun connectorAcceptanceInput(
+    name: String,
+    value: String? = System.getenv(name),
+): String {
+    if (value == null) throw AssumptionViolatedException("$name was not supplied")
+    require(value.isNotBlank()) { "$name must not be blank when supplied" }
+    return value
+}
+
 /** Opt-in external evidence: regular offline unit runs never contact public services. */
 class ConnectorExternalAcceptanceTest {
-    private fun sampleRoot(): Path {
-        val directory = System.getenv("HELIX_CONNECTOR_ACCEPTANCE_DIR")
-        assumeTrue("Pinned offline config input is opt-in", !directory.isNullOrBlank())
-        return Path.of(requireNotNull(directory))
+    @Test
+    fun missingInputSkipsAndSuppliedBlankFails() {
+        assertThrows(AssumptionViolatedException::class.java) { connectorAcceptanceInput("fixture", null) }
+        for (blank in listOf("", "  ")) {
+            assertThrows(IllegalArgumentException::class.java) { connectorAcceptanceInput("fixture", blank) }
+        }
+        assertEquals("sample path", connectorAcceptanceInput("fixture", "sample path"))
     }
 
     @Test
     fun pinnedPublicSourceConfigsUseProductionReader() {
-        val root = sampleRoot()
+        val root = Path.of(connectorAcceptanceInput("HELIX_CONNECTOR_ACCEPTANCE_DIR"))
         val reader = PluginPackageReader()
 
         fun sample(name: String) = Files.readAllBytes(root.resolve(name))
@@ -62,8 +74,7 @@ class ConnectorExternalAcceptanceTest {
 
     @Test
     fun publicDocumentationServiceNegotiatesAndAnswersReadOnlyQuery() {
-        val enabled = System.getenv("HELIX_PUBLIC_MCP_ACCEPTANCE")
-        assumeTrue("Public MCP network acceptance is independently opt-in", !enabled.isNullOrBlank())
+        val enabled = connectorAcceptanceInput("HELIX_PUBLIC_MCP_ACCEPTANCE")
         require(enabled == "true") { "HELIX_PUBLIC_MCP_ACCEPTANCE must be true when supplied" }
         runBlocking {
             withTimeout(90_000) {

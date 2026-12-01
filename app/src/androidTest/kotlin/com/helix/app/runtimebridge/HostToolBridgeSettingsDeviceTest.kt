@@ -41,7 +41,7 @@ class HostToolBridgeSettingsDeviceTest {
             assertTrue(settings.enabled)
             assertEquals(0L, settings.revision)
             assertTrue(settings.allows(0))
-            assertFalse(JsNativeAccessSettings(context).enabled)
+            assertTrue(JsNativeAccessSettings(context).enabled)
             settings.setEnabled(false)
             val closedRevision = settings.revision
             assertFalse(HostToolBridgeSettings(context).enabled)
@@ -51,7 +51,29 @@ class HostToolBridgeSettingsDeviceTest {
             assertFalse(settings.allows(0))
             assertFalse(settings.allows(closedRevision))
             assertTrue(settings.allows(settings.revision))
+            assertTrue(JsNativeAccessSettings(context).enabled)
+        }
+
+    @Test fun nativeDefaultIsRevocableAndDoesNotChangeTheBridgeSetting() =
+        withSettings { context ->
+            val native = JsNativeAccessSettings(context)
+            assertTrue(native.allows(0))
+            native.setEnabled(false)
             assertFalse(JsNativeAccessSettings(context).enabled)
+            assertTrue(HostToolBridgeSettings(context).enabled)
+            native.setEnabled(true)
+            assertFalse(native.allows(0))
+            assertTrue(native.allows(native.revision))
+            check(
+                context
+                    .getSharedPreferences(
+                        "quickjs-native-access",
+                        Context.MODE_PRIVATE,
+                    ).edit()
+                    .putString("enabled", "invalid")
+                    .commit(),
+            )
+            assertThrows(ClassCastException::class.java) { native.enabled }
         }
 
     @Test fun malformedSavedSettingDoesNotBecomeDefaultAuthorization() =
@@ -68,7 +90,7 @@ class HostToolBridgeSettingsDeviceTest {
             assertThrows(ClassCastException::class.java) { HostToolBridgeSettings(context).enabled }
         }
 
-    @Test fun runtimeSettingLoadsOnWithoutEnablingNativeAccess() =
+    @Test fun runtimeSettingsLoadBothIndependentDefaults() =
         withSettings { context ->
             compose.setContent {
                 CompositionLocalProvider(LocalContext provides context) {
@@ -85,13 +107,27 @@ class HostToolBridgeSettingsDeviceTest {
                     compose.onAllNodesWithTag("settings-script-tool-bridge").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("settings-script-tool-bridge").assertIsOn().assertIsEnabled()
+            compose.onNodeWithTag("settings-quickjs-native").assertIsOn().assertIsEnabled()
+            verifyRowLayout(
+                context,
+                R.string.quickjs_native_title,
+                R.string.quickjs_native_description,
+                "settings-quickjs-native",
+            )
+            verifyRowLayout(
+                context,
+                R.string.script_tools_title,
+                R.string.script_tools_description,
+                "settings-script-tool-bridge",
+            )
             assertTrue(HostToolBridgeSettings(context).enabled)
-            assertFalse(JsNativeAccessSettings(context).enabled)
+            assertTrue(JsNativeAccessSettings(context).enabled)
         }
 
     @Test fun runtimeSettingKeepsTheSavedOffValueOnOpening() =
         withSettings { context ->
             val settings = HostToolBridgeSettings(context)
+            JsNativeAccessSettings(context).setEnabled(false)
             settings.setEnabled(false)
             val revision = settings.revision
             compose.setContent {
@@ -107,6 +143,7 @@ class HostToolBridgeSettingsDeviceTest {
                     ?.config
                     ?.getOrNull(SemanticsProperties.ToggleableState) != null
             }
+            compose.onNodeWithTag("settings-quickjs-native").assertIsOff().assertIsEnabled()
             compose.onNodeWithTag("settings-script-tool-bridge").assertIsOff().assertIsEnabled()
             assertFalse(settings.enabled)
             assertEquals(revision, settings.revision)
@@ -159,6 +196,23 @@ class HostToolBridgeSettingsDeviceTest {
             }
             compose.onNodeWithTag("settings-script-tool-bridge").assertIsOn().assertIsEnabled()
         }
+
+    private fun verifyRowLayout(
+        context: Context,
+        title: Int,
+        description: Int,
+        tag: String,
+    ) {
+        val label = compose.onNodeWithText(context.getString(title)).fetchSemanticsNode().boundsInRoot
+        val toggle = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val detail = compose.onNodeWithText(context.getString(description)).fetchSemanticsNode().boundsInRoot
+        assertTrue("Title and switch overlap: $label $toggle", label.right <= toggle.left)
+        assertTrue(
+            "Title and switch not centered: $label $toggle",
+            kotlin.math.abs(label.center.y - toggle.center.y) <= 1f,
+        )
+        assertTrue("Description overlaps heading: $detail", detail.top >= maxOf(label.bottom, toggle.bottom))
+    }
 
     private fun withSettings(block: (Context) -> Unit) {
         val base = InstrumentationRegistry.getInstrumentation().targetContext

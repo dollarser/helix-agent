@@ -1,6 +1,8 @@
 package com.helix.app.agent
 
+import com.helix.app.infrastructure.agent.assistantResponseKind
 import com.helix.core.model.ModelRole
+import com.helix.core.storage.entity.MessageEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -9,6 +11,105 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatHistoryBuilderTest {
+    @Test fun finalTextSurvivesDeclineAndReceiptUntilUserSteers() {
+        for (decision in listOf("nothing reusable", "saved revision")) {
+            val rows = mutableListOf<MessageEntity>()
+
+            fun append(
+                role: String,
+                kind: String,
+                text: String,
+            ) {
+                val sequence = rows.size.toLong()
+                rows += MessageEntity("id-$sequence", "session", "turn", role, kind, text, sequence)
+            }
+
+            fun finalText() =
+                rows.last { it.turnId == "turn" && it.role == "ASSISTANT" && it.kind == "TEXT" }.contentRef
+            append("ASSISTANT", assistantResponseKind(rows), "original answer")
+            append("SYSTEM", ChatHistoryBuilder.REVIEW_PREFIX + "save", "review")
+            if (decision == "saved revision") append("TOOL", ChatHistoryBuilder.KIND_TOOL_RESULT, "saved")
+            append("ASSISTANT", assistantResponseKind(rows), decision)
+            val markerId = rows.single { it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX) }.id
+            assertEquals(
+                rows,
+                com.helix.app.chat
+                    .reviewHistoryRows(rows, markerId),
+            )
+            assertEquals(
+                rows.filterNot { it.id == markerId },
+                com.helix.app.chat
+                    .reviewHistoryRows(rows, null),
+            )
+            assertEquals(ChatHistoryBuilder.REVIEW_NOTE, rows.last().kind)
+            assertEquals("original answer", finalText())
+            assertEquals(1, rows.count { it.role == "ASSISTANT" && it.kind == "TEXT" })
+            append("USER", "TEXT", "one more question")
+            append("ASSISTANT", assistantResponseKind(rows), "new answer")
+            assertEquals("new answer", finalText())
+        }
+    }
+
+    @Test fun reviewControlStaysInItsOwnTurnAndItsDecisionDoesNotReplaceTheAnswer() {
+        val rows =
+            listOf(
+                ChatHistoryBuilder.PersistedRow("turn", "ASSISTANT", ChatHistoryBuilder.KIND_TEXT, "original answer"),
+                ChatHistoryBuilder.PersistedRow(
+                    "turn",
+                    "SYSTEM",
+                    ChatHistoryBuilder.REVIEW_PREFIX + "scope",
+                    "review route",
+                ),
+                ChatHistoryBuilder.PersistedRow(
+                    "turn",
+                    "ASSISTANT",
+                    ChatHistoryBuilder.REVIEW_NOTE,
+                    "nothing reusable",
+                ),
+            )
+        assertEquals(
+            listOf("original answer", "review route"),
+            ChatHistoryBuilder.toModelMessagesStrict(rows).map { it.text },
+        )
+        assertEquals(
+            listOf(
+                "original answer",
+            ),
+            ChatHistoryBuilder.toModelMessagesStrict(rows, controlTurnId = "next").map {
+                it.text
+            },
+        )
+    }
+
+    @Test fun reviewProjectsOriginalAssistantThenControlBeforeOptionalReceipt() {
+        val answer = ChatHistoryBuilder.PersistedRow("turn", "ASSISTANT", "TEXT", "Do not learn: quoted answer")
+        val marker = ChatHistoryBuilder.PersistedRow("turn", "SYSTEM", ChatHistoryBuilder.REVIEW_PREFIX + "s", "verify")
+        val rows = listOf(answer, marker)
+        val messages = ChatHistoryBuilder.toModelMessagesStrict(rows)
+        val projected =
+            com.helix.app.chat
+                .orderedChatHistory(messages)
+        assertEquals(listOf(ModelRole.ASSISTANT, ModelRole.SYSTEM), projected.map { it.role })
+        assertEquals(listOf(answer.content, marker.content), projected.map { it.text })
+        assertTrue(projected.last().responseReviewControl)
+        val receipt =
+            com.helix.core.model.ModelMessage(
+                ModelRole.TOOL,
+                "saved",
+                toolCallId =
+                    com.helix.core.model
+                        .ToolCallId("c"),
+                toolName =
+                    com.helix.core.model
+                        .ToolName("save"),
+            )
+        assertEquals(
+            projected + receipt,
+            com.helix.app.chat
+                .orderedChatHistory(messages + receipt),
+        )
+    }
+
     @Test fun originalOperationAndUncertaintyReachTheModelNotJustTheUiEnvelope() {
         val row =
             ChatHistoryBuilder.PersistedRow(
@@ -19,7 +120,9 @@ class ChatHistoryBuilderTest {
                 "callRef":"t/c","logRef":"t/c","logReadTool":"code_linux_job_read_log",
                 "sideEffectFree":false,"requiresReview":true}""",
             )
-        val text = ChatHistoryBuilder.toModelMessagesStrict(listOf(row)).single().text
+        val message = ChatHistoryBuilder.toModelMessagesStrict(listOf(row)).single()
+        assertTrue(message.isToolError)
+        val text = message.text
         assertTrue(text.contains("code_linux_job_read_log"))
         assertTrue(text.contains("t/c"))
         assertTrue(text.contains("\"requiresReview\":true"))

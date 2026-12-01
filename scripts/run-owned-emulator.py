@@ -17,7 +17,22 @@ import xml.etree.ElementTree as ET
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from instrumentation_junit import require_passed, summary_passed
 from emulator_input import enable_hardware_keyboard, enable_onscreen_keyboard
+
+
+def guest_resources(device):
+    """Kernel-visible resources, independent of the requested emulator launch configuration."""
+    def sample(path):
+        try:
+            return device("shell", "cat", path, timeout=5).strip()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return ""  # Optional observation only. Never suppress runner ownership failures.
+
+    online = sample("/sys/devices/system/cpu/online")
+    total = re.search(r"^MemTotal:[ \t]+([1-9][0-9]*)[ \t]+kB[ \t]*$", sample("/proc/meminfo"), re.MULTILINE)
+    return {"onlineCpus": online if re.fullmatch(r"[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*", online) else None,
+            "memTotalKiB": int(total[1]) if total else None}
 
 
 def verify_apk_target(sdk, app_apk, test_apk, runner):
@@ -46,12 +61,6 @@ def verify_apk_target(sdk, app_apk, test_apk, runner):
     if len(entries) != 1 or entries[0].get(android + "targetPackage") != package:
         raise ValueError("Instrumentation does not target the frozen application APK")
     return package
-
-
-def passed(output):
-    return bool(re.search(r"^OK \([1-9][0-9]* tests?\)", output, re.M)) and not any(
-        marker in output for marker in ("FAILURES!!!", "INSTRUMENTATION_FAILED", "Process crashed")
-    )
 
 
 def clean_install_packages(device, app_package, runner_package, output):
@@ -165,6 +174,7 @@ def run(args):
                 "api": "ro.build.version.sdk", "abi": "ro.product.cpu.abi",
                 "fingerprint": "ro.build.fingerprint",
             }.items()}
+            properties.update(guest_resources(device))
             properties.update(serial=serial, avd=args.avd, densityDpi=args.density_dpi,
                               fontScale=device("shell", "settings", "get", "system", "font_scale").strip())
             (output / "device-properties.json").write_text(json.dumps(properties, indent=2))
@@ -232,11 +242,16 @@ def run(args):
                                 args.runner, timeout=args.timeout)
             (output / "instrumentation.txt").write_text(result)
             print(result, flush=True)
-            if not passed(result):
+            try:
+                if not summary_passed(result):
+                    raise ValueError("Instrumentation did not report a nonempty passing JUnit suite")
+                if raw:
+                    require_passed(result)
+            except ValueError as failure:
                 (output / "failure-logcat.txt").write_text(device("logcat", "-d"))
                 device("shell", "uiautomator", "dump", "/sdcard/helix-test-window.xml", timeout=30)
                 (output / "failure-window.xml").write_text(device("shell", "cat", "/sdcard/helix-test-window.xml"))
-                raise RuntimeError("Instrumentation did not report a nonempty passing JUnit suite")
+                raise RuntimeError(str(failure)) from failure
             if getattr(args, "after_script", None):
                 if process.poll() is not None:
                     raise RuntimeError("Owned emulator exited before follow-up")

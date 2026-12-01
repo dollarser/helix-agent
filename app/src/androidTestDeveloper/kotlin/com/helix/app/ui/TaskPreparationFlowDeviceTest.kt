@@ -39,6 +39,8 @@ class TaskPreparationFlowDeviceTest {
             .onNodeWithTag("chat-input")
             .assertTextContains(compose.activity.getString(ConversationR.string.chat_task_document), substring = true)
         compose.onNodeWithTag("phone-task-prepare").performScrollTo().performClick()
+        // First plugin readiness read on a cold device includes catalog and runtime discovery.
+        awaitPhoneDialog(timeoutMillis = 60_000)
         compose.onNodeWithTag("mobile-use-dialog").assertIsDisplayed()
         compose.onNodeWithTag("connector-session-panel").assertDoesNotExist()
         Espresso.pressBack()
@@ -128,9 +130,6 @@ class TaskPreparationFlowDeviceTest {
                 .fetchSemanticsNodes()
                 .isEmpty()
         }
-        if (compose.onAllNodesWithTag("mobile-use-save-settings").fetchSemanticsNodes().isEmpty()) {
-            compose.onNodeWithTag("mobile-use-advanced").performClick()
-        }
         compose.onNodeWithTag("mobile-use-save-settings").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("mobile-use-global-settings").fetchSemanticsNodes().isEmpty()
@@ -138,8 +137,8 @@ class TaskPreparationFlowDeviceTest {
         compose.onNodeWithTag("screen-extensions").assertIsDisplayed()
     }
 
-    private fun awaitPhoneDialog() {
-        compose.waitUntil(10_000) {
+    private fun awaitPhoneDialog(timeoutMillis: Long = 10_000) {
+        compose.waitUntil(timeoutMillis) {
             compose
                 .onAllNodesWithTag("mobile-use-dialog-confirm")
                 .fetchSemanticsNodes()

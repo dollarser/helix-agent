@@ -11,12 +11,10 @@ internal class GoalRequestAuthority(
     fun authorizedRequest(
         sessionId: String?,
         turnId: String?,
-        quote: String,
     ): GoalUserRequest? {
-        if (sessionId == null || turnId == null || quote.isBlank()) return null
-        return requests[turnId]?.firstOrNull {
-            it.sessionId == sessionId && it.text.contains(quote) &&
-                (it.sourceMessageId == null || messageTurn(it.sourceMessageId) == turnId)
+        if (sessionId == null || turnId == null) return null
+        return requests[turnId]?.lastOrNull()?.takeIf {
+            it.sessionId == sessionId && (it.sourceMessageId == null || messageTurn(it.sourceMessageId) == turnId)
         }
     }
 
@@ -27,11 +25,13 @@ internal class GoalRequestAuthority(
         current: List<GoalUserRequest>,
     ) {
         require(current.all { it.sessionId == sessionId && it.sourceMessageId in messageIds })
-        val retained =
-            requests[turnId].orEmpty().filter {
-                it.sessionId == sessionId && (it.sourceMessageId == null || it.sourceMessageId in messageIds)
-            }
-        requests[turnId] = (current + retained).distinctBy { it.sourceMessageId }
+        val latest = current.lastOrNull() ?: requests[turnId]?.lastOrNull()
+        requests[turnId] =
+            listOfNotNull(
+                latest?.takeIf {
+                    it.sessionId == sessionId && (it.sourceMessageId == null || it.sourceMessageId in messageIds)
+                },
+            )
     }
 
     fun releaseTurn(turnId: String) {

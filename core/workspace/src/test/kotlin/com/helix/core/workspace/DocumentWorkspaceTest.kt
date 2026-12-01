@@ -26,13 +26,62 @@ class DocumentWorkspaceTest {
 
     @Test fun readWriteAndVersionConflictUseTheDocumentInPlace() {
         val store = store()
-        val output = store.writeArtifact(path, "héllo".toByteArray(), WorkspaceLayout.ROOT_FILES)
+        val output = store.writeArtifact(path, "héllo".toByteArray(), WorkspaceLayout.ROOT_FILES, createOnly = true)
         assertEquals(-1L, output.usageBytesAfter)
         assertEquals("héllo", store.readWindow(path, 0, 100).text)
         assertThrows(PreconditionHashMismatch::class.java) {
             store.writeArtifact(path, "stale".toByteArray(), WorkspaceLayout.ROOT_FILES, "0".repeat(64))
         }
         assertEquals("héllo", String(backend.files.getValue("file.txt")))
+    }
+
+    @Test fun documentDirectoryPagesAreSortedAndPropagateProviderAndCancellationFailures() {
+        val root = FileScopePath(path.scopeId, "")
+        listOf("c", "a", "b").forEach { backend.files[it] = byteArrayOf() }
+        assertEquals(ListResult(listOf("b"), true), store().listDir(root, 1, 1))
+        assertEquals(ListResult(listOf("c"), false), store().listDir(root, 1, 2))
+        assertEquals(ListResult(emptyList(), false), store().listDir(root, 1, Long.MAX_VALUE))
+        backend.beforeListing = { throw SecurityException("permission revoked") }
+        assertThrows(SecurityException::class.java) { store().listDir(root, 1) }
+        backend.beforeListing = { throw IllegalStateException("incomplete cursor") }
+        assertThrows(IllegalStateException::class.java) { store().listDir(root, 1) }
+    }
+
+    @Test fun documentEnumerationNoticesCancellationAfterProviderReturns() {
+        val root = FileScopePath(path.scopeId, "")
+        var cancelled = false
+        backend.beforeListing = { cancelled = true }
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            store().listDir(root, 1) { if (cancelled) throw java.util.concurrent.CancellationException() }
+        }
+    }
+
+    @Test fun createOnlyRefusesAnExistingDocument() {
+        backend.files["file.txt"] = "concurrent".toByteArray()
+        assertThrows(WriteDestinationExists::class.java) {
+            store().writeArtifact(path, "new".toByteArray(), WorkspaceLayout.ROOT_FILES, createOnly = true)
+        }
+        assertEquals("concurrent", String(backend.files.getValue("file.txt")))
+    }
+
+    @Test fun createOnlyPropagatesCollisionAtProviderCreation() {
+        backend.beforeCreate = { backend.files["file.txt"] = "concurrent".toByteArray() }
+        assertThrows(WriteDestinationExists::class.java) {
+            store().writeArtifact(path, "new".toByteArray(), WorkspaceLayout.ROOT_FILES, createOnly = true)
+        }
+        assertEquals("concurrent", String(backend.files.getValue("file.txt")))
+    }
+
+    @Test fun providerCreatedADifferentNameRequiresReview() {
+        backend.beforeCreate = {
+            backend.files["file (1).txt"] = byteArrayOf()
+            throw IOException("Created name differs")
+        }
+        assertThrows(WorkspaceMutationUncertain::class.java) {
+            store().writeArtifact(path, "new".toByteArray(), WorkspaceLayout.ROOT_FILES, createOnly = true)
+        }
+        assertEquals(setOf("file (1).txt"), backend.files.keys)
+        assertTrue(backend.files.getValue("file (1).txt").isEmpty())
     }
 
     @Test fun partialWriteNeverClaimsRollbackOrSuccess() {
@@ -113,6 +162,7 @@ class DocumentWorkspaceTest {
     private class Documents : WorkspaceFileBackend {
         val files = mutableMapOf<String, ByteArray>()
         var unknownSize = false
+        var beforeCreate: () -> Unit = {}
         var failWrite = false
         var failDelete = false
         var deletes = 0
@@ -130,7 +180,9 @@ class DocumentWorkspaceTest {
                 }
             }
 
-        override fun children(path: String) = files.keys.toList()
+        var beforeListing: () -> Unit = {}
+
+        override fun children(path: String) = files.keys.toList().also { beforeListing() }
 
         override fun read(path: String) = ByteArrayInputStream(files.getValue(path))
 
@@ -141,6 +193,13 @@ class DocumentWorkspaceTest {
             if (files.containsKey(path)) throw java.nio.file.FileAlreadyExistsException(path)
             require(!directory)
             files[path] = byteArrayOf()
+        }
+
+        override fun createNewOutput(path: String): ByteArrayOutputStream {
+            beforeCreate()
+            if (files.containsKey(path)) throw WriteDestinationExists()
+            create(path, false)
+            return write(path)
         }
 
         override fun write(path: String) =

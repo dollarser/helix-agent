@@ -1,13 +1,16 @@
 package com.helix.app.infrastructure.prompt
 
+import com.helix.app.application.context.ExpertPromptFacts
 import com.helix.app.application.context.GoalPromptFacts
 import com.helix.app.application.context.ProjectPromptFacts
 import com.helix.app.application.context.SystemPromptFacts
 import com.helix.app.application.context.SystemPromptRequest
+import com.helix.app.infrastructure.agent.TurnRuntimeRecordCodec
 import com.helix.app.memory.MemoryService
 import com.helix.core.model.OperationEffect
 import com.helix.core.model.OperationRule
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.mapping.StoredGoal
 import com.helix.core.workspace.FileScopePath
 
 /** Reads authorized facts once per model request, outside the pure prompt registry mapping. */
@@ -16,7 +19,11 @@ internal class StoredSystemPromptFactsProvider(
     private val projectInstructionsReader: (FileScopePath) -> String,
     private val memory: MemoryService? = null,
 ) {
-    fun collect(request: SystemPromptRequest): SystemPromptFacts {
+    fun collect(
+        request: SystemPromptRequest,
+        previewGoal: StoredGoal? = null,
+    ): SystemPromptFacts {
+        require(previewGoal == null || request.turnId == null)
         val project = storage.projects.forSession(request.sessionId)
         val permissions =
             storage.sessionPermissionConfigs.forSession(request.sessionId)
@@ -27,7 +34,7 @@ internal class StoredSystemPromptFactsProvider(
             } else {
                 null
             }
-        val goal = activeGoal(request)
+        val goal = previewGoal?.promptFacts(null, null) ?: activeGoal(request)
         val workspacePermissions =
             storage.sessionPermissionConfigs.forSession(request.sessionId)
                 ?: storage.sessionPermissionConfigs.appDefault()
@@ -43,6 +50,27 @@ internal class StoredSystemPromptFactsProvider(
             memory = memorySnapshot,
             projectInstructions = projectInstructions,
             goal = goal,
+            expert = expertFacts(request),
+        )
+    }
+
+    private fun expertFacts(request: SystemPromptRequest): ExpertPromptFacts? {
+        val turnId = request.turnId
+        val expert =
+            if (turnId == null) {
+                storage.sessionExperts.forSession(request.sessionId)
+            } else {
+                storage.turnRuntimeRecords
+                    .find(turnId)
+                    ?.let(TurnRuntimeRecordCodec::decode)
+                    ?.expert
+            } ?: return null
+        return ExpertPromptFacts(
+            displayName = expert.displayName,
+            instruction = expert.instruction,
+            recommendedMode = expert.recommendedMode,
+            skillCount = expert.recommendedSkillIds.size,
+            connectorCount = expert.recommendedConnectorIds.size,
         )
     }
 
@@ -58,13 +86,18 @@ internal class StoredSystemPromptFactsProvider(
         if (run.endedAt != null) return null
         val goal = storage.goals.resolve(run.goalId)
         if (goal.state != "RUNNING") return null
-        return GoalPromptFacts(
-            turnId = turn.id,
-            runId = run.id,
-            goalId = goal.id,
-            objective = goal.objective,
-            criteria = goal.criteria.map { it.description },
-            plan = goal.planId?.let(storage.plans::resolveOrNull),
-        )
+        return goal.promptFacts(turn.id, run.id)
     }
+
+    private fun StoredGoal.promptFacts(
+        turnId: String?,
+        runId: String?,
+    ) = GoalPromptFacts(
+        turnId = turnId,
+        runId = runId,
+        goalId = id,
+        objective = objective,
+        criteria = criteria.map { it.description },
+        plan = planId?.let(storage.plans::resolveOrNull),
+    )
 }

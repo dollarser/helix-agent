@@ -4,7 +4,12 @@ import org.json.JSONObject
 
 /** Correlate canonical discovery results with this request's declarations, without reproducing aliases. */
 internal object ReleaseDeclaredTools {
-    fun searchName(request: JSONObject): String = select(request, "tools_search", "Find a missing user-enabled tool")
+    fun searchName(request: JSONObject): String {
+        val tools = request.getJSONArray("tools")
+        return (0 until tools.length())
+            .map { tools.getJSONObject(it).getJSONObject("function").getString("name") }
+            .single { it == "tools_search" }
+    }
 
     fun targetName(
         request: JSONObject,

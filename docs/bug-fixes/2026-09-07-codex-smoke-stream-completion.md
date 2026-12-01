@@ -100,13 +100,13 @@ Runtime 全部 JVM 88/88、零跳过；模块 Lint、Debug APK、Release Kotlin 
 
 修复前八项中两项失败：非对象项没有返回协议分类，数字 slug 被接受。修复后八项均通过，包括顺序、隐藏/空名称过滤、空目录、畸形 JSON、字段类型、超限及精确字节上限。
 
-Runtime JVM 96/96、零跳过，模块 Lint、Debug 构建、Release Kotlin 编译和 Spotless 通过。根 Detekt 14→13，整体门禁仍未通过。命令、首轮失败与复验日志、产物 hash：`build/main-verification/codex-smoke-catalog-result.json`。
+Runtime JVM 96/96、零跳过，模块 Lint、Debug 构建、Release Kotlin 编译和 Spotless 通过。根 Detekt 14→13，整体门禁仍未通过。复验结果与产物 hash：`build/main-verification/codex-smoke-catalog-result.json`。
 
 ### Codex 探测刷新异常被统一改写
 
 本地 OkHttp 应用拦截夹具提供目录与模型响应，凭据为内存虚构值，无真实网络。修复前六项中两项失败：取消及参数异常被改写。修复后六项全部通过，同时覆盖永久拒绝删除凭据、临时失败保留凭据、轮换令牌用于后续 GET/POST，以及重复 401 不再刷新或 POST。
 
-Runtime JVM 102/102、零跳过；模块 Lint、Debug 构建、Release Kotlin 编译、Spotless 和根 Detekt 全部通过，Detekt 3→0。夹具初次编译/格式错误、有效失败基线与最终结果分别保留，见 `build/main-verification/codex-smoke-refresh-result.json`。
+Runtime JVM 102/102、零跳过；模块 Lint、Debug 构建、Release Kotlin 编译、Spotless 和根 Detekt 全部通过，Detekt 3→0。见 `build/main-verification/codex-smoke-refresh-result.json`。
 
 ## Residual risk
 

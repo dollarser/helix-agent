@@ -10,5 +10,5 @@
 | mobile-use | 手机操作、悬浮窗、后台、无障碍、Shizuku、Root | references/zh-CN/mobile-use.md |
 | skills-connectors | 扩展、插件、Skill、MCP、连接账号 | references/zh-CN/skills-connectors.md |
 | files-memory | 文件、成果、工作区、项目、记忆 | references/zh-CN/files-memory.md |
-| documents | PDF、Word、DOCX、文档摘要、图片 | references/zh-CN/documents.md |
+| documents | 生成 PDF、HTML 转 PDF、修改 Word 或 PowerPoint 原件、另存副本、DOCX、PPT、PPTX、幻灯片、文档摘要、图片 | references/zh-CN/documents.md |
 | troubleshooting | 连接失败、工具不可用、运行环境修复 | references/zh-CN/troubleshooting.md |

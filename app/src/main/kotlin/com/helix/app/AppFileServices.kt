@@ -2,9 +2,13 @@ package com.helix.app
 
 import android.content.Context
 import androidx.core.net.toUri
+import com.helix.app.files.BoundDocumentBackend
 import com.helix.app.files.FileManagerService
+import com.helix.app.files.SafManualFileBackend
+import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
+import com.helix.core.workspace.WorkspaceFileBackend
 import com.helix.feature.files.ContentResolverSafDestinationOpener
 import com.helix.feature.files.ContentResolverSafDestinationReReader
 import com.helix.feature.files.ContentResolverSafDestinationVerifier
@@ -47,37 +51,47 @@ class FeatureFiles(
     val persistTreePermission: (String, Int) -> Unit,
 )
 
-/** Builds the existing file/SAF adapters against one workspace and one grant store. */
-@Suppress("LongParameterList")
-internal class AppFileServices(
-    context: Context,
-    scopeRoots: ScopeRootResolver,
-    appScopeId: String,
-    strings: (Int, Array<out Any>) -> String,
-    rootOperations: com.helix.app.files.RootFileOperations? = null,
-    documentBackend: (String) -> com.helix.core.workspace.WorkspaceFileBackend? = { null },
-    metadataRoot: (String) -> java.nio.file.Path? = { null },
-    workspaceWritable: (String) -> Boolean = { false },
-    sourceReference: (com.helix.core.workspace.FileScopePath) -> com.helix.core.workspace.FileScopePath = { it },
-    externalScope: (String) -> Boolean = { false },
-    workspaceSources: () -> List<com.helix.app.files.FileSource> = { emptyList() },
-    workspaceCleanup: ((String) -> Unit)? = null,
+/** Both the artifact store and manual operations resolve document scopes through this selector. */
+internal class AppDocumentBackends(
+    private val context: Context,
+    private val isBoundDocument: (String) -> Boolean = { false },
+    val source: (FileScopePath) -> FileScopePath = { it },
 ) {
-    private val safGrantStore: SafGrantStore =
-        SafGrantStore(java.io.File(context.filesDir, "workspaces/saf-grants.json").toPath())
-
-    /**
-     * The SAF tree scope service (HXA-057: persisted SAF tree scope 接线). Re-verifies every grant
-     * in real time (grant / provider identity / root document / read-write mode) and fails closed on
-     * revocation, provider-gone, restart, read-only grant or URI change. The file manager reuses
-     * the same live grant service for reads and manual writes. Tools see only opaque scope IDs.
-     */
-    val safTree: SafTreeScopeService =
+    val grantStore = SafGrantStore(java.io.File(context.filesDir, "workspaces/saf-grants.json").toPath())
+    val safTree =
         SafTreeScopeService(
-            safGrantStore,
+            grantStore,
             ContentResolverSafTreeCheck(context.contentResolver),
             ContentResolverSafPermissionRelease(context.contentResolver)::release,
         )
+
+    fun raw(scope: String) = SafManualFileBackend(context.contentResolver, grantStore, safTree, scope)
+
+    fun select(scope: String): WorkspaceFileBackend? =
+        when {
+            scope.startsWith(SafGrantStore.SCOPE_ID_PREFIX) -> raw(scope)
+            isBoundDocument(scope) -> BoundDocumentBackend(scope, source, ::raw)
+            else -> null
+        }
+}
+
+/** Builds the existing file/SAF adapters against one workspace and one grant store. */
+@Suppress("LongParameterList")
+internal class AppFileServices(
+    private val context: Context,
+    workspaceStore: WorkspaceArtifactStore,
+    scopeRoots: ScopeRootResolver,
+    appScopeId: String,
+    strings: (Int, Array<out Any>) -> String,
+    checkSharedWriteAccess: (String) -> Unit,
+    rootOperations: com.helix.app.files.RootFileOperations? = null,
+    private val documents: AppDocumentBackends = AppDocumentBackends(context),
+    workspaceWritable: (String) -> Boolean = { false },
+    workspaceSources: () -> List<com.helix.app.files.FileSource> = { emptyList() },
+    workspaceCleanup: ((String) -> Unit)? = null,
+) {
+    private val safGrantStore = documents.grantStore
+    val safTree = documents.safTree
 
     /**
      * The SAF tree scope access the file manager consumes (HXA-057): the scope service + the
@@ -128,41 +142,29 @@ internal class AppFileServices(
             )
         }
 
-    /**
-     * The file-manager facade (HXA-046 + HXA-057 + HXA-058): delegates ordinary scopes to the tool pipeline's
-     * containment-enforced [scopeRoots]. A separately resolved shared-storage root belongs only to
-     * explicit user browsing and never becomes an Agent scope. [appScopeId]
-     * is the always-present workspace. Explicit manual shared-storage and writable SAF operations
-     * are separate from developer Agent all-files roots and recheck their own permissions.
-     * HXA-058 adds the 导入/导出 entries: the HXA-044 pipelines driven by the file manager's
-     * explicit user actions (pickers / authorized trees) — no chat message, no Provider call, no
-     * Agent scope expansion.
-     */
+    /** Verify a local SAF directory against the platform volume before offering direct access. */
+    internal fun verifiedLocalDirectory(source: FileScopePath): String? =
+        if (!source.scopeId.startsWith(SafGrantStore.SCOPE_ID_PREFIX)) {
+            null
+        } else {
+            documents.raw(source.scopeId).verifiedLocalDirectory(source.relativePath, sharedStorage) { authority ->
+                val info = context.packageManager.resolveContentProvider(authority, 0)
+                val flags = info?.applicationInfo?.flags ?: 0
+                flags and (
+                    android.content.pm.ApplicationInfo.FLAG_SYSTEM or
+                        android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+                ) != 0
+            }
+        }
+
     private val sharedStorage =
         com.helix.app.files
             .SharedStorageAccess(context.applicationContext)
 
-    // The manual root is deliberately absent from scopeRoots used by tools and exports.
-    private val manualRoots =
-        ScopeRootResolver { id ->
-            if (com.helix.app.files.SharedStorageAccess
-                    .isScope(id)
-            ) {
-                sharedStorage.resolveRoot(id)
-            } else {
-                scopeRoots.resolveRoot(id)
-            }
-        }
-
     val fileManager: FileManagerService =
         FileManagerService(
-            WorkspaceArtifactStore(
-                manualRoots,
-                documentBackend = documentBackend,
-                metadataRoot = metadataRoot,
-                externalScope = externalScope,
-            ),
-            manualRoots,
+            workspaceStore,
+            scopeRoots,
             appScopeId,
             safAccess,
             SafImportExportAccess(
@@ -177,7 +179,6 @@ internal class AppFileServices(
             // ids, localized against the CHOSEN app language at emit time (via the injected locale resolver).
             strings = { id, args -> strings(id, args) },
             shareCacheRoot = java.io.File(context.cacheDir, "device-share"),
-            sharedStorageGranted = sharedStorage::isGranted,
             sharedStorageDirectories = sharedStorage::directories,
             library =
                 com.helix.app.files.FileLibrary(
@@ -193,29 +194,8 @@ internal class AppFileServices(
                     },
                 ),
             localPathAlternative = { reference ->
-                val source =
-                    sourceReference(
-                        com.helix.core.workspace.FileScopePath
-                            .fromModelReference(reference),
-                    )
-                if (!source.scopeId.startsWith("saf-")) {
-                    null
-                } else {
-                    com.helix.app.files
-                        .SafManualFileBackend(
-                            context.contentResolver,
-                            safGrantStore,
-                            safTree,
-                            source.scopeId,
-                        ).verifiedLocalDirectory(source.relativePath, sharedStorage) { authority ->
-                            val info = context.packageManager.resolveContentProvider(authority, 0)
-                            val flags = info?.applicationInfo?.flags ?: 0
-                            flags and (
-                                android.content.pm.ApplicationInfo.FLAG_SYSTEM or
-                                    android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
-                            ) != 0
-                        }
-                }
+                val source = documents.source(FileScopePath.fromModelReference(reference))
+                verifiedLocalDirectory(source)
             },
             manual =
                 com.helix.app.files.ManualFileOperations(
@@ -224,25 +204,14 @@ internal class AppFileServices(
                             context.noBackupFilesDir.toPath().resolve("manual-transfers"),
                         ),
                     backend = { id ->
-                        documentBackend(id) ?: when {
-                            id.startsWith(SafGrantStore.SCOPE_ID_PREFIX) -> {
-                                com.helix.app.files
-                                    .SafManualFileBackend(context.contentResolver, safGrantStore, safTree, id)
-                            }
-
+                        documents.select(id) ?: when {
                             id == FileManagerService.ROOT_SCOPE_ID -> {
                                 rootOperations?.manualBackend() ?: error("Root manual backend not available")
                             }
 
                             else -> {
-                                com.helix.app.files.NioManualFileBackend(id, manualRoots, id == appScopeId) {
-                                    if (com.helix.app.files.SharedStorageAccess
-                                            .isScope(id)
-                                    ) {
-                                        check(sharedStorage.isWritable()) {
-                                            "Shared storage write permission is required"
-                                        }
-                                    }
+                                com.helix.app.files.NioManualFileBackend(id, scopeRoots, id == appScopeId) {
+                                    checkSharedWriteAccess(id)
                                 }
                             }
                         }
@@ -259,7 +228,7 @@ internal class AppFileServices(
 
                             com.helix.app.files.SharedStorageAccess
                                 .isScope(id) -> {
-                                sharedStorage.isWritable()
+                                sharedStorage.isWritable(id)
                             }
 
                             id.startsWith(SafGrantStore.SCOPE_ID_PREFIX) -> {

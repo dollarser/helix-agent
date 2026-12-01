@@ -109,6 +109,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-118 | [HXA-118 完成记录：Codex 第三方侧载 OAuth 登录生命周期](HXA-118.md) |
 | HXA-119 | [HXA-119 完成记录：GitHub Copilot Free 第三方侧载 Device Flow 登录生命周期](HXA-119.md) |
 | HXA-124 | [HXA-124 完成记录：Connector 可迁移能力包](HXA-124.md) |
+| HXA-125 | [HXA-125：Connector 受保护服务与来源验收](HXA-125.md) |
 | HXA-127 | [HXA-127：大 catalog 渐进工具发现](HXA-127.md) |
 | HXA-128 | [HXA-128：CLI/stdio 可移植性 Spike](HXA-128.md) |
 | HXA-129 | [HXA-129：Connector 安全替换、安装归属与会话启停](HXA-129.md) |
@@ -172,6 +173,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-187 | [HXA-187：QuickJS 真机冻结诊断与测试宿主修复](HXA-187.md) |
 | HXA-188 | [HXA-188：真机浏览器冻结、后台恢复与 Root 崩溃修复](HXA-188.md) |
 | HXA-189 | [HXA-189：第三轮审查复核、PFD 释放与权限入口修复](HXA-189.md) |
+| HXA-190 | [HXA-190：订阅 Provider 能力与真实账号验收](HXA-190.md) |
 | HXA-191 | [HXA-191：深色主题与会话搜索](HXA-191.md) |
 | HXA-192 | [HXA-192：Plan 审阅到执行的用户闭环验收](HXA-192.md) |
 | HXA-193 | [HXA-193：包内 Runtime 资产准备与覆盖升级验收](HXA-193.md) |
@@ -212,7 +214,15 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-229 | [HXA-229：Model-authored Agent Activity Presentation](HXA-229.md) |
 | HXA-230 | [HXA-230：Markdown-native Hierarchical Agent Memory](HXA-230.md) |
 | HXA-231 | [HXA-231：问题收口与原子工具绑定](HXA-231.md) |
+| HXA-232 | [HXA-232：自主恢复与最小人工介入](HXA-232.md) |
 | HXA-233 | [HXA-233：订阅回放依赖生命周期](HXA-233.md) |
+| HXA-234 | [HXA-234：R2-A 中立 Core 与上下文等价迁移](HXA-234.md) |
+| HXA-235 | [HXA-235：R3 插件安装、组件归属与会话生命周期](HXA-235.md) |
+| HXA-236 | [HXA-236：J1 原执行身份的异步观察与有界等待](HXA-236.md) |
+| HXA-237 | [HXA-237：订阅引导、Codex 客户端版本与移动终端体验](HXA-237.md) |
+| HXA-238 | [HXA-238：执行锁收窄与 Provider 表单反馈](HXA-238.md) |
+| HXA-239 | [HXA-239：输入框选模前置提示、命令光标与会话权限快捷切换](HXA-239.md) |
+| HXA-240 | [HXA-240：Advanced Bash / Linux Job 复用 FFmpeg Ready-AV1](HXA-240.md) |
 | HXA-241 | [HXA-241：历史模拟器报告与当前主线缺陷复核](HXA-241.md) |
 | HXA-242 | [HXA-242：滚动可发现性、输入反馈与自动化启动体验](HXA-242.md) |
 | HXA-243 | [HXA-243：Mobile Use 全机授权与原生操作覆盖](HXA-243.md) |
@@ -220,6 +230,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-245 | [HXA-245：Mobile Use 插件悬浮交互首版](HXA-245.md) |
 | HXA-246 | [HXA-246：本机项目与工作组织](HXA-246.md) |
 | HXA-247 | [HXA-247：文件与会话双向交接](HXA-247.md) |
+| HXA-248 | [HXA-248：J2 同执行 AUTO 等待与用户后台释放](HXA-248.md) |
 | HXA-249 | [HXA-249：实际模型多 system 消息协议兼容](HXA-249.md) |
 | HXA-250 | [HXA-250：Mobile Use 完成任务后返回对话](HXA-250.md) |
 | HXA-251 | [HXA-251：重构余项本地补验与状态核对](HXA-251.md) |
@@ -242,6 +253,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-268 | [HXA-268：历史版本脚本与日志退役](HXA-268.md) |
 | HXA-269 | [HXA-269：真机后台返回黑屏诊断、主线程阻塞修复与回归](HXA-269.md) |
 | HXA-270 | [HXA-270：Mobile Use 悬浮审批与等待状态](HXA-270.md) |
+| HXA-271 | [HXA-271：会话执行交互与信息层级](HXA-271.md) |
 | HXA-272 | [HXA-272：统一 Skill 内容贡献与原生插件独立激活](HXA-272.md) |
 | HXA-273 | [HXA-273：Skill 用户与模型调用资格及显式激活](HXA-273.md) |
 | HXA-274 | [HXA-274：插件就绪原因与配置生效状态统一投影](HXA-274.md) |
@@ -253,12 +265,19 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-280 | [HXA-280：工具发现与请求工作集优化](HXA-280.md) |
 | HXA-281 | [HXA-281：工具发现指导与外部插件市场复用](HXA-281.md) |
 | HXA-282 | [HXA-282：外部服务、市场恢复与连续 Agent 验收](HXA-282.md) |
+| HXA-283 | [HXA-283： 有界 PDF 读取与总结](HXA-283.md) |
 | HXA-284 | [HXA-284：统一文档阅读插件](HXA-284.md) |
 | HXA-285 | [HXA-285：引用历史与压缩快照一致性收尾](HXA-285.md) |
 | HXA-286 | [HXA-286：统一工具贡献与上下文接缝](HXA-286.md) |
 | HXA-287 | [HXA-287：应用命令与 Turn 接缝收敛](HXA-287.md) |
+| HXA-288 | [HXA-288：执行观察与产物接缝局部收敛](HXA-288.md) |
+| HXA-289 | [HXA-289：Workspace 路径匹配与文件内容搜索](HXA-289.md) |
+| HXA-290 | [HXA-290：网页搜索与正文读取工作流](HXA-290.md) |
+| HXA-291 | [HXA-291：MCP Resources 发现、读取与引用](HXA-291.md) |
+| HXA-292 | [HXA-292：Browser 表单与 Mobile Use 动作契约](HXA-292.md) |
 | HXA-293 | [HXA-293：内容预算接缝与 Memory 选择实验](HXA-293.md) |
 | HXA-294 | [HXA-294：已交付切片的集成与恢复验收](HXA-294.md) |
+| HXA-295 | [HXA-295：会话查询、管理与受控任务投递](HXA-295.md) |
 | HXA-296 | [HXA-296：系统提示一致性与文件读写契约收尾](HXA-296.md) |
 | HXA-297 | [HXA-297：会话存储、查询与执行来源优化](HXA-297.md) |
 | HXA-298 | [HXA-298：插件提示与统一管理体验](HXA-298.md) |
@@ -271,6 +290,7 @@ HXA 编号可以不连续；历史预留或退出的任务不补造完成记录�
 | HXA-305 | [HXA-305：内置 Linux 环境的默认可用与维护体验](HXA-305.md) |
 | HXA-306 | [HXA-306：手测反馈与日常交互收尾](HXA-306.md) |
 | HXA-308 | [HXA-308：分享到 Helix 与本机知识库第一阶段](HXA-308.md) |
+| HXA-309 | [HXA-309：本机备忘与任务提醒](HXA-309.md) |
 | HXA-311 | [HXA-311：三阶段收尾验收与回复朗读等待优化](HXA-311.md) |
 | HXA-312 | [HXA-312：本地知识库检索问答](HXA-312.md) |
 | HXA-313 | [HXA-313：确认式自然语言提醒](HXA-313.md) |

@@ -71,7 +71,7 @@ class LogDiscoveryLiveModelDeviceTest {
                             ModelMessage(
                                 ModelRole.USER,
                                 prompt + "\nOriginal execution: logRef=turn/call, state=FAILED, exitCode=7. " +
-                                    "The log reader, if found, accepts source=saved, stream=stderr, offset=0.",
+                                    "The log reader, if found, accepts source=saved, stream=stderr.",
                             ),
                         )
                     messages.add(

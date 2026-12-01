@@ -9,6 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.profile.ChannelCapabilities
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.test.approvalIdOf
+import com.helix.app.test.pendingApprovalIdsOn
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ApprovalDecision
 import com.helix.core.model.ApprovalWaitCancelledException
@@ -147,9 +149,11 @@ class ApprovalFlowDeviceTest {
         // developer suite). Cancel any approval still pending on this class's seeded
         // session and wait for its dispatch to settle (CANCELLED) so the slot is free
         // before the next test starts.
-        pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline && pendingApprovalIdsOn(sessionId).isNotEmpty()) {
+        while (System.currentTimeMillis() < deadline &&
+            container.storage.pendingApprovalIdsOn(sessionId).isNotEmpty()
+        ) {
             Thread.sleep(50)
         }
         if (previousSessionId == null) {
@@ -159,21 +163,6 @@ class ApprovalFlowDeviceTest {
         }
         container.storage.deleteSessionPermanently(sessionId)
     }
-
-    /** The approval ids still pending (AWAITING_APPROVAL calls) on this class's seeded session. */
-    private fun pendingApprovalIdsOn(sessionId: String): List<String> =
-        container.storage.turns
-            .listBySession(sessionId)
-            .flatMap { turn ->
-                container.storage.toolCalls
-                    .listByTurn(turn.id)
-                    .filter { it.state == ToolCallState.AWAITING_APPROVAL.name }
-                    .mapNotNull {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.id
-                    }
-            }
 
     private fun args() = buildJsonObject { put("path", marker) }
 
@@ -251,26 +240,6 @@ class ApprovalFlowDeviceTest {
     }
 
     /**
-     * Polls the storage-backed approval record — the source of truth for the pending
-     * decision — until the broker has created it. The old UI-timeline probe read the
-     * card off `screen.value.toolTimeline`, which is scoped to the open session (HXA-048)
-     * and refreshed asynchronously: when another test class left a different session open,
-     * the card row was filtered out and this timed out (the order-dependent "no pending
-     * card" flake). The record exists the moment the broker starts waiting (before the
-     * card is even published) and is independent of UI state.
-     */
-    private fun approvalIdOf(toolCallId: String): String {
-        val deadline = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.approvals
-                .byToolCall(toolCallId)
-                ?.let { return it.id }
-            Thread.sleep(50)
-        }
-        error("no pending approval record for $toolCallId")
-    }
-
-    /**
      * The LIVE approval-card row for [toolCallId]. A durable call row can become visible
      * before the broker attaches its card, so wait for both facts instead of returning the
      * first matching timeline row and racing the card publication under full-suite load.
@@ -291,7 +260,7 @@ class ApprovalFlowDeviceTest {
         // Dispatch under the build's start profile; the real broker publishes the card +
         // the PENDING record.
         val handle = dispatchOnThread("flow-call-1-$run", "flow-turn-1-$run")
-        val approvalId = approvalIdOf("flow-call-1-$run")
+        val approvalId = container.storage.approvalIdOf("flow-call-1-$run")
         val pendingRecord = container.storage.approvals.resolve(approvalId)
         assertNull("the record must still be pending", pendingRecord.decision)
         val hashBefore = pendingRecord.bindingHash
@@ -382,7 +351,7 @@ class ApprovalFlowDeviceTest {
         val executions = AtomicInteger()
         val callId = "flow-replaced-$run"
         val handle = dispatchOnThread(callId, "flow-replaced-turn-$run")
-        val approvalId = approvalIdOf(callId)
+        val approvalId = container.storage.approvalIdOf(callId)
         val replacement =
             original.binding.copy(
                 executor =
@@ -436,7 +405,7 @@ class ApprovalFlowDeviceTest {
     fun deniedActionIsNotRepromptedOnDevice() {
         // Call 1: the card appears, the user denies.
         val h1 = dispatchOnThread("flow-call-a-$run", "flow-turn-2-$run")
-        val approvalId = approvalIdOf("flow-call-a-$run")
+        val approvalId = container.storage.approvalIdOf("flow-call-a-$run")
         container.chatService.denyApproval(approvalId)
         val denied1 = h1.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denied1.code)
@@ -665,6 +634,6 @@ class ApprovalFlowDeviceTest {
     }
 
     companion object {
-        const val FLOW_TOOL_NAME = "hxatest.flowrow"
+        const val FLOW_TOOL_NAME = "hxatest_flowrow"
     }
 }

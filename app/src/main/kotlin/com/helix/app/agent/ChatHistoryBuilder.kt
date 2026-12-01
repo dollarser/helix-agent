@@ -6,7 +6,6 @@ import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ToolCallId
 import com.helix.core.model.ToolName
-import com.helix.core.workspace.FileScopePath
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -47,6 +46,8 @@ import kotlinx.serialization.json.JsonPrimitive
 object ChatHistoryBuilder {
     /** Plain text message (user or assistant). */
     const val KIND_TEXT = "TEXT"
+    const val REVIEW_NOTE = "plugin_review_note"
+    const val REVIEW_PREFIX = "plugin_response_review."
 
     /** Display copy of text already carried by the same response's canonical tool step. */
     const val KIND_TOOL_PROGRESS = "TOOL_PROGRESS"
@@ -79,15 +80,12 @@ object ChatHistoryBuilder {
      */
     fun toModelMessagesStrict(
         rows: List<PersistedRow>,
-        directory: FileScopePath? = null,
         controlTurnId: String? = rows.lastOrNull { it.turnId != null }?.turnId,
-    ): List<ModelMessage> =
-        toModelMessagesInternal(rows, strict = true, directory = directory, controlTurnId = controlTurnId)
+    ): List<ModelMessage> = toModelMessagesInternal(rows, strict = true, controlTurnId = controlTurnId)
 
     private fun toModelMessagesInternal(
         rows: List<PersistedRow>,
         strict: Boolean,
-        directory: FileScopePath? = null,
         controlTurnId: String? = rows.lastOrNull { it.turnId != null }?.turnId,
     ): List<ModelMessage> =
         rows.mapNotNull { row ->
@@ -96,17 +94,17 @@ object ChatHistoryBuilder {
                     null
                 }
 
-                KIND_TOOL_PROGRESS -> {
+                KIND_TOOL_PROGRESS, REVIEW_NOTE -> {
                     require(!strict || row.role == ModelRole.ASSISTANT.name) { "tool progress must be assistant text" }
                     null
                 }
 
                 KIND_TOOL_CALLS -> {
-                    assistantToolCallMessage(row, strict, directory)
+                    assistantToolCallMessage(row, strict)
                 }
 
                 KIND_TOOL_RESULT -> {
-                    toolResultMessage(row, strict, directory)
+                    toolResultMessage(row, strict)
                 }
 
                 "user_question", "user_question_dismissed", "user_question_history" -> {
@@ -138,9 +136,19 @@ object ChatHistoryBuilder {
                 }
 
                 else -> {
-                    textMessage(row)
+                    reviewOrText(row, controlTurnId)
                 }
             }
+        }
+
+    private fun reviewOrText(
+        row: PersistedRow,
+        controlTurnId: String?,
+    ): ModelMessage? =
+        if (row.kind?.startsWith(REVIEW_PREFIX) == true && currentControlNotice(row, controlTurnId)) {
+            row.content?.let { ModelMessage(ModelRole.SYSTEM, it, responseReviewControl = true) }
+        } else {
+            textMessage(row)
         }
 
     private fun currentControlNotice(
@@ -165,10 +173,9 @@ object ChatHistoryBuilder {
     private fun assistantToolCallMessage(
         row: PersistedRow,
         strict: Boolean,
-        directory: FileScopePath?,
     ): ModelMessage? {
         if (row.role != ModelRole.ASSISTANT.name) return null
-        return row.content?.let { content -> parseToolCallsStep(content, strict, directory) }
+        return row.content?.let { content -> parseToolCallsStep(content, strict) }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -177,16 +184,11 @@ object ChatHistoryBuilder {
     private fun parseToolCallsStep(
         content: String,
         strict: Boolean,
-        directory: FileScopePath?,
     ): ModelMessage? =
         try {
             val parsed = Json.parseToJsonElement(content)
             val array = parsed as? JsonArray ?: failStrict("a tool-call step row must be an array")
-            val calls =
-                array.map {
-                    val call = parseToolCallElement(it)
-                    call.copy(argumentsJson = FileHistoryPaths.project(call.name.value, call.argumentsJson, directory))
-                }
+            val calls = array.map(::parseToolCallElement)
             require(calls.isNotEmpty()) { "a tool-call step must carry at least one call" }
             ModelMessage(
                 role = ModelRole.ASSISTANT,
@@ -237,10 +239,9 @@ object ChatHistoryBuilder {
     private fun toolResultMessage(
         row: PersistedRow,
         strict: Boolean,
-        directory: FileScopePath?,
     ): ModelMessage? {
         if (row.role != ModelRole.TOOL.name) return null
-        return row.content?.let { content -> parseToolResult(content, strict, directory) }
+        return row.content?.let { content -> parseToolResult(content, strict) }
     }
 }
 
@@ -250,8 +251,7 @@ private fun parseToolCallElement(element: JsonElement): AssistantToolCall {
     return AssistantToolCall(
         ToolCallId(obj.requiredField("id")),
         ToolName(obj.requiredField("name")),
-        // Match dispatch normalization for no-argument calls from current provider adapters.
-        obj.requiredField("arguments").ifBlank { "{}" },
+        ToolHistoryArguments.project(obj, obj.requiredField("arguments")),
     )
 }
 
@@ -272,7 +272,6 @@ private fun failStrict(
 private fun parseToolResult(
     content: String,
     strict: Boolean,
-    directory: FileScopePath?,
 ): ModelMessage? =
     try {
         val parsed = Json.parseToJsonElement(content)
@@ -280,9 +279,7 @@ private fun parseToolResult(
         val id = obj.requiredField("id")
         val tool = obj.requiredField("tool")
         val status = obj.requiredField("status")
-        val original = obj.requiredField("summary")
-        val summary =
-            if (status == "SUCCEEDED") FileHistoryPaths.project(tool, original, directory, result = true) else original
+        val summary = obj.requiredField("summary")
         // The persisted envelope carries the settled outcome and the Dispatcher-bounded summary.
         val delivery = JsonObject(obj.filterKeys { it in TOOL_DELIVERY_FIELDS })
         val text = ("[$status] $summary" + if (delivery.isEmpty()) "" else "\nDelivery facts: $delivery").trim()
@@ -292,6 +289,7 @@ private fun parseToolResult(
             text = text,
             toolCallId = ToolCallId(id),
             toolName = ToolName(tool),
+            isToolError = status != "SUCCEEDED",
         )
     } catch (e: IllegalArgumentException) {
         if (strict) failStrict("malformed tool-result row", e)

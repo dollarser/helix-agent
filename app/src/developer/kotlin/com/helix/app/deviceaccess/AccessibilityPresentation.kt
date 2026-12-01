@@ -40,7 +40,7 @@ internal fun accessibilityPresentation(
 
         else -> {
             AccessibilityPresentation(
-                R.string.device_access_backend_ready,
+                R.string.device_access_authorized,
                 R.string.permissions_system_settings,
                 R.string.device_access_accessibility_help,
             )

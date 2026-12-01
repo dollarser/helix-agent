@@ -1,6 +1,7 @@
 package com.helix.app.files
 
 import com.helix.core.storage.HelixStorage
+import com.helix.core.workspace.FileScopePath
 
 /** IO-only projection. Eligibility is advisory; cleanup rechecks references under admission. */
 internal fun workspaceFileSources(
@@ -26,6 +27,12 @@ internal fun workspaceFileSources(
             workspaceBackend = resource.backend,
             available = resource.availability == "READY",
             ownerSessionId = resource.ownerSessionId.takeIf { resource.ownership == "MANAGED" },
+            registeredRoot =
+                resource.takeIf { it.ownership == "EXTERNAL" }?.let {
+                    FileScopePath.fromModelReference(
+                        it.locator,
+                    )
+                },
             cleanupEligible =
                 resource.ownership == "MANAGED" &&
                     resource.availability in

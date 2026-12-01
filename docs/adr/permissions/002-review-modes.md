@@ -55,3 +55,7 @@ Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩�
 ## Decision history — 2026-10-21：设置职责拆分
 
 Owner 授权整理工具命名、参数和描述，并明确离散工具可以保留短名。移除旧设置提案与重复弹窗，查看、修改、页面导航分别使用 `settings_inspect`、`settings_apply`、`device_open_page`；修改继续正常授权，不增加 Plan/Chat 的写入能力。详见 [工具契约整理](../../development/tool-contracts.md)。
+
+## Decision history — 2026-11-22：区分系统授权与 Agent 规则导航
+
+`device_open_page` 用 `systemPermissions` 打开「授权管理」，用 `permissions` 打开「权限与安全」。前者引导用户完成 Android 或管理器的前台授权，后者显示 Agent 操作规则。导航回执只记录请求入队；授予状态以权限来源的实际回读为准。

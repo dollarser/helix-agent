@@ -163,6 +163,7 @@ class ResponsesStreamDecoderTest {
     @Test
     fun arbitraryByteChunkingKeepsEvents() {
         val stream = textStream("a", "b", "c")
+        assertEquals(decodeAll(stream), decodeChunked("\uFEFF$stream", 1))
         assertEquals(decodeAll(stream), decodeChunked(stream, 1))
         assertEquals(decodeAll(stream), decodeChunked(stream, 7))
         assertEquals(decodeAll(stream), decodeChunked(stream, 64))

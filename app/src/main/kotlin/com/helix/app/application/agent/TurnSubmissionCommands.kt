@@ -16,7 +16,6 @@ internal fun SubmitTurnCommand.runControl(): RunControlConfig =
 /** Approved human-request facts retained only for their original Turn; not a new approval source. */
 internal data class GoalUserRequest(
     val sessionId: String,
-    val text: String,
     val providerId: String,
     val control: RunControlConfig,
     val providerSnapshot: String,

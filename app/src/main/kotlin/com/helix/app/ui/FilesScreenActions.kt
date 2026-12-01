@@ -5,12 +5,15 @@ import androidx.core.content.FileProvider
 import com.helix.app.FeatureFiles
 import com.helix.app.R
 import com.helix.app.files.ConflictPolicy
+import com.helix.app.files.ExportOverwrite
 import com.helix.app.files.ExportTarget
 import com.helix.app.files.FileManagerService
 import com.helix.app.files.FileManagerService.BatchResult
 import com.helix.app.files.FileManagerService.FileEntry
 import com.helix.app.files.FileManagerService.FileOpResult
 import com.helix.app.files.FileManagerService.TrashEntryView
+import com.helix.app.files.TransferExpectation
+import com.helix.core.workspace.FileScopePath
 import com.helix.feature.files.SafTreeScopeService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,73 +55,55 @@ internal class FilesScreenActions(
         }
     }
 
-    fun runImportSingle(
-        uri: String,
-        policy: ConflictPolicy,
-    ) {
-        with(state) {
-            scope.launch {
-                importBusy = true
-                importResult = null
-                importCancel.set(false)
-                importLabel = str(R.string.files_importing_metadata)
-                val (name, size) =
-                    withContext(Dispatchers.IO) {
-                        runCatching { featureFiles.metadataReader.metadata(uri) }
-                            .fold(
-                                onSuccess = { it.displayName to it.sizeBytes },
-                                onFailure = { null to -1L },
-                            )
-                    }
-                importLabel =
-                    if (name != null) {
-                        str(R.string.files_importing_named, name, formatSize(size))
-                    } else {
-                        str(R.string.files_importing_plain)
-                    }
-                val result =
-                    withContext(Dispatchers.IO) {
-                        fileManager.importSingleDocument(uri, policy, importCancel::get) { done, total ->
-                            if (total > 0) {
-                                importLabel =
-                                    str(R.string.files_importing_progress, formatSize(done), formatSize(total))
-                            } else {
-                                importLabel = str(R.string.files_importing_done, formatSize(done))
-                            }
-                        }
-                    }
-                importBusy = false
-                importLabel = null
-                importResult = result
-                val (summaryRes, summaryArgs) = transferSummary(str(R.string.files_verb_import), result)
-                status = str(summaryRes, summaryArgs)
-                reloadTick++
-            }
+    fun canCopyToHelix(relativePath: String): Boolean =
+        !state.batchBusy && fileManager.canCopyToHelix(FileScopePath(state.selectedScopeId, relativePath))
+
+    fun requestCopyToHelix(relativePath: String) {
+        if (canCopyToHelix(relativePath)) {
+            state.copyToHelixTarget = FileScopePath(state.selectedScopeId, relativePath)
         }
     }
 
-    fun runImportTree(
-        uri: String,
-        policy: ConflictPolicy,
-    ) {
-        with(state) {
-            scope.launch {
-                importBusy = true
-                importResult = null
-                importCancel.set(false)
-                importLabel = str(R.string.files_enumerating_folder)
+    fun confirmCopyToHelix() {
+        val source = state.copyToHelixTarget ?: return
+        state.copyToHelixTarget = null
+        if (state.batchBusy || source.scopeId != state.selectedScopeId || !fileManager.canCopyToHelix(source)) return
+        state.openFile = null
+        val cancelled = state.cancelFlag
+        cancelled.set(false)
+        state.batchBusy = true
+        state.batchLabel = str(R.string.files_copy_to_helix_progress)
+        state.status = null
+        state.batchFailures = emptyList()
+        scope.launch {
+            try {
+                val job = coroutineContext[kotlinx.coroutines.Job]
                 val result =
                     withContext(Dispatchers.IO) {
-                        fileManager.importTree(uri, policy, importCancel::get) { done, total ->
-                            importLabel = str(R.string.files_importing_file_number, done + 1, total)
+                        fileManager.copyToHelix(source) { cancelled.get() || job?.isActive == false }
+                    }
+                state.status =
+                    when (result) {
+                        is FileOpResult.Ok -> {
+                            str(R.string.files_copy_to_helix_done, source.name)
+                        }
+
+                        FileOpResult.Conflict -> {
+                            str(R.string.files_copy_to_helix_conflict, source.name)
+                        }
+
+                        is FileOpResult.NotFound -> {
+                            result.message
+                        }
+
+                        is FileOpResult.Error -> {
+                            if (cancelled.get()) str(R.string.files_copy_to_helix_cancelled) else result.message
                         }
                     }
-                importBusy = false
-                importLabel = null
-                importResult = result
-                val (summaryRes, summaryArgs) = transferSummary(str(R.string.files_verb_import), result)
-                status = str(summaryRes, summaryArgs)
-                reloadTick++
+                state.reloadTick++
+            } finally {
+                state.batchBusy = false
+                state.batchLabel = null
             }
         }
     }
@@ -128,6 +113,37 @@ internal class FilesScreenActions(
         target: ExportTarget,
         policy: ConflictPolicy,
     ) {
+        if (state.exportBusy || state.overwriteInspectionBusy) return
+        if (policy != ConflictPolicy.OVERWRITE || target !is ExportTarget.TreeDestination) {
+            executeExport(fileRel, target, policy)
+            return
+        }
+        inspectOverwrite(
+            inspect = { fileManager.inspectExportOverwrite(fileRel, target) },
+            onFailure = {
+                if (state.exportOpen && state.exportFile?.relativePath == fileRel) {
+                    executeExport(fileRel, target, ConflictPolicy.ASK)
+                }
+            },
+        ) { found ->
+            if (!state.exportOpen || state.exportFile?.relativePath != fileRel) return@inspectOverwrite
+            if (found == null) {
+                executeExport(fileRel, target, ConflictPolicy.ASK)
+            } else {
+                state.overwriteConfirmation =
+                    OverwriteConfirmation(listOf(found.label)) {
+                        executeExport(fileRel, target, ConflictPolicy.ASK, found)
+                    }
+            }
+        }
+    }
+
+    private fun executeExport(
+        fileRel: String,
+        target: ExportTarget,
+        policy: ConflictPolicy,
+        approved: ExportOverwrite? = null,
+    ) {
         with(state) {
             scope.launch {
                 exportBusy = true
@@ -136,7 +152,13 @@ internal class FilesScreenActions(
                 exportLabel = str(R.string.files_exporting_plain)
                 val result =
                     withContext(Dispatchers.IO) {
-                        fileManager.exportDocument(fileRel, target, policy, exportCancel::get) { done, total ->
+                        fileManager.exportDocument(
+                            fileRel,
+                            target,
+                            policy,
+                            exportCancel::get,
+                            approved,
+                        ) { done, total ->
                             if (total > 0) {
                                 exportLabel =
                                     str(R.string.files_exporting_progress, formatSize(done), formatSize(total))
@@ -157,8 +179,7 @@ internal class FilesScreenActions(
     fun onEntry(entry: FileEntry) {
         with(state) {
             if (entry.isDirectory) {
-                currentPath = entry.relativePath
-                searchQuery = ""
+                navigateDirectory(entry.relativePath)
             } else {
                 openFile = entry
             }
@@ -210,17 +231,20 @@ internal class FilesScreenActions(
 
     fun startBatch(
         total: Int,
+        destination: FileScopePath? = null,
         work: (
             progress: (Int, Int) -> Unit,
             cancel: () -> Boolean,
         ) -> BatchResult,
     ) {
         with(state) {
+            if (batchBusy) return
+            batchBusy = true
+            cancelFlag.set(false)
             scope.launch {
-                batchBusy = true
-                cancelFlag.set(false)
                 batchLabel = str(R.string.files_batch_progress_zero, total)
                 batchFailures = emptyList()
+                batchDestination = null
                 val result =
                     withContext(Dispatchers.IO) {
                         work(
@@ -237,6 +261,7 @@ internal class FilesScreenActions(
                         result.failures.size,
                     )
                 batchFailures = result.failures
+                batchDestination = destination?.takeIf { result.succeeded.isNotEmpty() }
                 selected = emptySet()
                 reloadTick++
             }
@@ -244,18 +269,73 @@ internal class FilesScreenActions(
     }
 
     fun startCopyMove(
-        sourceRels: List<String>,
+        request: CopyMoveTarget,
+        sourceScope: String,
+        destination: com.helix.app.files.FileSource,
         destDir: String,
         policy: ConflictPolicy,
-        move: Boolean,
     ) {
-        with(state) {
-            if (destDir.isBlank() && currentSource.kind == com.helix.app.files.FileSourceKind.WORKSPACE) {
-                status = str(R.string.files_dest_dir_required)
-                return
+        if (state.batchBusy || state.overwriteInspectionBusy || state.selectedScopeId != sourceScope) return
+        val sourceRels = request.sourceRels
+        val path = FileScopePath(destination.scopeId, destDir)
+        if (destDir.isBlank() && destination.kind == com.helix.app.files.FileSourceKind.WORKSPACE) {
+            state.status = str(R.string.files_dest_dir_required)
+            return
+        }
+
+        fun execute(confirmed: Map<String, TransferExpectation>) {
+            if (state.selectedScopeId != sourceScope) return
+            startBatch(sourceRels.size, path) { progress, cancel ->
+                fileManager.batchMoveOrCopy(
+                    sourceScope,
+                    sourceRels,
+                    destDir,
+                    policy,
+                    request.move,
+                    progress,
+                    cancel,
+                    confirmed,
+                    destination.scopeId,
+                )
             }
-            startBatch(sourceRels.size) { progress, cancel ->
-                fileManager.batchMoveOrCopy(selectedScopeId, sourceRels, destDir, policy, move, progress, cancel)
+        }
+        if (policy == ConflictPolicy.OVERWRITE) {
+            val location = destination.displayName
+            inspectOverwrite({
+                fileManager.inspectBatchOverwrites(sourceScope, sourceRels, destDir, destination.scopeId)
+            }) { found ->
+                if (state.selectedScopeId != sourceScope) return@inspectOverwrite
+                val approved = found.mapValues { it.value.expected }
+                if (approved.isEmpty()) {
+                    execute(approved)
+                } else {
+                    val paths = found.values.flatMap { item -> item.paths.map { "$location / $it" } }.distinct()
+                    state.overwriteConfirmation = OverwriteConfirmation(paths) { execute(approved) }
+                }
+            }
+        } else {
+            execute(emptyMap())
+        }
+    }
+
+    private fun <T> inspectOverwrite(
+        inspect: () -> T,
+        onFailure: () -> Unit = { state.status = str(R.string.files_access_failed) },
+        ready: (T) -> Unit,
+    ) {
+        state.overwriteInspectionBusy = true
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { runCatching(inspect) }
+                result.fold(
+                    onSuccess = ready,
+                    onFailure = {
+                        if (it is kotlinx.coroutines.CancellationException) throw it
+                        onFailure()
+                    },
+                )
+            } finally {
+                state.overwriteInspectionBusy = false
             }
         }
     }
@@ -295,28 +375,35 @@ internal class FilesScreenActions(
         }
     }
 
-    fun purgeTrashEntry(entry: TrashEntryView) {
-        with(state) {
-            scope.launch {
-                val result = withContext(Dispatchers.IO) { fileManager.purge(selectedScopeId, entry.entryName) }
-                when (result) {
-                    is FileOpResult.Ok -> status = str(R.string.files_purged_status)
-                    is FileOpResult.NotFound -> status = result.message
-                    is FileOpResult.Error -> status = result.message
-                    FileOpResult.Conflict -> status = str(R.string.files_purge_unavailable)
-                }
-                reloadTick++
-            }
+    fun requestTrashDeletion(entry: TrashEntryView? = null) {
+        val entries = if (entry == null) state.trashEntries else listOf(entry)
+        if (state.canMutate && !state.batchBusy && entries.isNotEmpty()) {
+            state.trashDeletion = TrashDeletion(state.selectedScopeId, entries, emptyAll = entry == null)
         }
     }
 
-    fun emptyTrashPanel() {
-        with(state) {
-            scope.launch {
-                val count = withContext(Dispatchers.IO) { fileManager.emptyTrash(selectedScopeId) }
-                status = str(R.string.files_trash_emptied, count)
-                reloadTick++
-            }
+    fun confirmTrashDeletion() {
+        val request = state.trashDeletion ?: return
+        state.trashDeletion = null
+        if (request.scopeId != state.selectedScopeId || state.batchBusy || !state.canMutate) return
+        scope.launch {
+            val results =
+                withContext(Dispatchers.IO) {
+                    request.entries.map { fileManager.purge(request.scopeId, it.entryName) }
+                }
+            state.status =
+                if (request.emptyAll) {
+                    val deleted = results.count { it is FileOpResult.Ok }
+                    str(R.string.files_trash_delete_count, deleted, results.size)
+                } else {
+                    when (val result = results.single()) {
+                        is FileOpResult.Ok -> str(R.string.files_purged_status)
+                        is FileOpResult.NotFound -> result.message
+                        is FileOpResult.Error -> result.message
+                        FileOpResult.Conflict -> str(R.string.files_purge_unavailable)
+                    }
+                }
+            state.reloadTick++
         }
     }
 

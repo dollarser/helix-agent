@@ -318,7 +318,7 @@ class GoalModelReportDeviceTest {
     @Test fun lifecycleMetadataReadsAndReportsWithoutClosingPendingJob() =
         fixture { s, goal, start ->
             val owner = metadataOwner()
-            val service = GoalLifecycleService(s, clock, ::id, { _, _ -> null }, { _, _, _, _ -> })
+            val service = GoalLifecycleService(s, clock, ::id, { _ -> null }, { _, _, _, _ -> })
             service.bind(goal, "s")
 
             val registry = ToolRegistry()
@@ -344,13 +344,14 @@ class GoalModelReportDeviceTest {
                     toolName = "goal_update",
                     args =
                         buildJsonObject {
-                            put("id", goal)
-                            put("expected_revision", requireNotNull(s.goalControls.find(goal)).revision)
-                            put("status", "complete")
+                            put("action", "complete")
                             put("summary", "Cannot complete while Job is pending")
                         },
                 )
-            assertTrue(update.execute(call) is ToolExecutorResult.Failed)
+            assertEquals(
+                "Collect the pending Job before reporting completion",
+                (update.execute(updateFromGoalRead(service, call)) as ToolExecutorResult.Failed).detail,
+            )
             assertNull(s.goalRuns.resolve(start.runId).endedAt)
             assertTrue(owner.retainedOwners().singleOrNull() != null)
         }

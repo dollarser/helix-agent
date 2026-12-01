@@ -75,11 +75,12 @@ fun BrowserTopBar(
     val reloadLabel = stringResource(R.string.browser_reload)
     val stopLabel = stringResource(R.string.browser_stop)
     val goLabel = stringResource(R.string.browser_go)
-    val submit = {
-        onSubmitUrl()
-        focus.clearFocus()
-        keyboard?.hide()
-        Unit
+    val submit: () -> Unit = {
+        if (urlText.isNotBlank()) {
+            onSubmitUrl()
+            focus.clearFocus()
+            keyboard?.hide()
+        }
     }
     val isLoading = selectedTab?.isLoading == true
     val progress = selectedTab?.progress ?: 0

@@ -63,11 +63,6 @@ internal class AndroidDocumentParser(
             DocumentLimits.checkActive(call)
             folder = Files.createTempDirectory(context.cacheDir.toPath(), "document-").toFile()
             val output = File(folder, "image.png")
-            if (snapshot.format == "pdf") {
-                require("startBlock" !in call.args && "imageId" !in call.args)
-            } else {
-                require(listOf("page", "region", "offset", "limit").none { it in call.args })
-            }
             val request =
                 android.os.Bundle().apply {
                     putString("format", snapshot.format)
@@ -76,6 +71,7 @@ internal class AndroidDocumentParser(
                     putInt("textOffset", DocumentIntegerArguments.read(call.args, "offset", 0))
                     putInt("textLimit", DocumentIntegerArguments.read(call.args, "limit", DocumentLimits.TEXT))
                     putInt("startBlock", DocumentIntegerArguments.read(call.args, "startBlock", 1))
+                    putInt("startSlide", DocumentIntegerArguments.read(call.args, "startSlide", 1))
                     putString("imageId", call.args["imageId"]?.jsonPrimitive?.content)
                     call.args["region"]?.jsonArray?.let { values ->
                         putFloatArray("region", values.map { it.jsonPrimitive.float }.toFloatArray())
@@ -108,6 +104,42 @@ internal class AndroidDocumentParser(
         }
     }
 
+    internal fun editOffice(
+        call: ExecutableToolCall,
+        source: File,
+        output: File,
+        format: String,
+    ) {
+        val work = DocumentParseWork.from(call)
+        val lease = capacity.acquire(work)
+        try {
+            val request =
+                android.os.Bundle().apply {
+                    putString("operation", "edit_text")
+                    putString("format", format)
+                    putInt("location", DocumentIntegerArguments.read(call.args, "location", 0))
+                    putString(
+                        "oldText",
+                        call.args
+                            .getValue("oldText")
+                            .jsonPrimitive.content,
+                    )
+                    putString(
+                        "newText",
+                        call.args
+                            .getValue("newText")
+                            .jsonPrimitive.content,
+                    )
+                }
+            val result = isolatedRead(work, source, output, request, lease)
+            work.checkActive()
+            result.getString("error")?.let { throw DocumentException(it) }
+            check(result.getBoolean("edited"))
+        } finally {
+            lease.finishHost()
+        }
+    }
+
     /** The user-import boundary supplies its own verified private source, never a model path. */
     internal fun importedPdfPage(
         source: File,
@@ -116,21 +148,49 @@ internal class AndroidDocumentParser(
         work: DocumentParseWork,
         offset: Int = 0,
         limit: Int = DocumentLimits.TEXT,
+    ): JsonObject =
+        importedRead(
+            source,
+            work,
+            android.os.Bundle().apply {
+                putString("format", "pdf")
+                putString("operation", if (inspect) "inspect" else "read")
+                putInt("page", page)
+                putInt("textOffset", offset)
+                putInt("textLimit", limit)
+            },
+        )
+
+    internal fun importedOffice(
+        source: File,
+        format: String,
+        start: Int,
+        work: DocumentParseWork,
+        inspect: Boolean = false,
+    ): JsonObject {
+        require(format in setOf("docx", "ppt", "pptx") && start > 0)
+        return importedRead(
+            source,
+            work,
+            android.os.Bundle().apply {
+                putString("format", format)
+                putString("operation", if (inspect) "inspect" else "read")
+                putInt(if (format == "docx") "startBlock" else "startSlide", start)
+            },
+        )
+    }
+
+    private fun importedRead(
+        source: File,
+        work: DocumentParseWork,
+        request: android.os.Bundle,
     ): JsonObject {
         val lease = capacity.acquire(work)
         var folder: File? = null
         try {
             work.checkActive()
             require(source.length() in 1..DocumentLimits.SOURCE_BYTES)
-            folder = Files.createTempDirectory(context.cacheDir.toPath(), "import-pdf-").toFile()
-            val request =
-                android.os.Bundle().apply {
-                    putString("format", "pdf")
-                    putString("operation", if (inspect) "inspect" else "read")
-                    putInt("page", page)
-                    putInt("textOffset", offset)
-                    putInt("textLimit", limit)
-                }
+            folder = Files.createTempDirectory(context.cacheDir.toPath(), "import-document-").toFile()
             val result = isolatedRead(work, source, File(folder, "unused.png"), request, lease)
             work.checkActive()
             result.getString("error")?.let { throw DocumentException(it) }

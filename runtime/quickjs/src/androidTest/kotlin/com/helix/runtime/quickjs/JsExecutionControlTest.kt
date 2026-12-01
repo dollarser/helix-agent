@@ -57,6 +57,19 @@ class JsExecutionControlTest : QuickJsDeviceTestHost() {
     }
 
     @Test
+    fun unresolvedPromiseObservesTheOriginalDeadline() {
+        val result =
+            support.client.execute(
+                support.params(
+                    executionId = support.newExecutionId("pending-timeout"),
+                    source = "await new Promise(() => {}); return 42;",
+                    limits = JsExecutionLimits(timeoutMs = 3_000L),
+                ),
+            )
+        assertEquals(JsExecutionStatus.TIMEOUT, result.status)
+    }
+
+    @Test
     fun cancelInFlightIsStableAndNeverRetried() {
         val executingAt = AtomicLong(0)
         val client = support.clientObservingExecute { executingAt.set(System.nanoTime()) }

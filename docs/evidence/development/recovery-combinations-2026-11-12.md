@@ -12,11 +12,11 @@
 
 ## 首跑发现与修正原则
 
-1. `ConnectorSendBoundaryDeviceTest` 的三个测试首跑失败：旧 oracle 仍要求裸 `Cancelled`，生产已按现行 MCP 契约返回 `CancelledWithEffectTruth`。改为同时断言 NOT_SENT、audit.requestSent=false、requiresReview=false，并保留实际连接/发送次数、凭据及物理返回断言。没有回退生产结果类型，也不声称 bootstrap 一定无效果。
-2. `JobAwaitLoopDeviceTest` 六项首跑失败：归档导入 fixture 未显式选择 snapshot，现行默认原位执行在没有绑定目录时正确拒绝。为该归档导入旅程显式传入 `workspaceMode=snapshot`，没有改变生产默认，也不把该套件当原位执行验收。
-3. 第二项暴露真实错误分类：START 尚未落原绑定时，随后 COLLECT 在只读 binding 解析阶段抛异常，被上层保守标为 NEEDS_REVIEW。这个阶段尚未取得控制许可、查询 Runtime、导入输出或结算预算。修复限定在可信原句柄准入，后续执行/导入异常仍保守处理，未知实际效果不被抹去。
+1. `ConnectorSendBoundaryDeviceTest` 首跑三项失败。最终核验 `CancelledWithEffectTruth` 的 NOT_SENT、audit.requestSent=false、requiresReview=false，以及实际连接/发送次数、凭据与物理返回。
+2. `JobAwaitLoopDeviceTest` 首跑六项失败。归档导入验收使用 `workspaceMode=snapshot`，原位执行不在该套件范围。
+3. 归档导入旅程暴露真实错误分类：START 尚未落原绑定时，随后 COLLECT 在只读 binding 解析阶段抛异常，被上层保守标为 NEEDS_REVIEW。这个阶段尚未取得控制许可、查询 Runtime、导入输出或结算预算。修复限定在可信原句柄准入，后续执行/导入异常仍保守处理，未知实际效果不被抹去。
 
-4. 最终收取回归首轮8项中1项失败：旧测试假定FAILED没有归档，与现行失败日志保留契约冲突。修正为核验原FAILED/exit7、实际stdout/stderr字节、归档无用户文件、无artifactDirectory及resultAvailable=false；没有关闭或放宽原业务失败断言。
+4. 失败命令也可有日志归档。回归核验原 FAILED/exit7、实际 stdout/stderr 字节、归档中无用户文件、无 artifactDirectory 且 resultAvailable=false。
 
 ## 验证
 

@@ -45,7 +45,7 @@ class SnapshotBinderTest {
         val first = (withText("\"Read this prose\"") as SnapshotResult.Success).snapshot
         val second = (withText("\"Changed prose\"") as SnapshotResult.Success).snapshot
         assertEquals("Read this prose", first.text.text)
-        assertEquals(first.nodes, second.nodes)
+        assertEquals(first.nodes.single().copy(token = second.nodes.single().token), second.nodes.single())
         assertEquals(first.fingerprint, second.fingerprint)
         val long = "x".repeat(BrowserSnapshotScript.MAX_BODY_TEXT_LENGTH + 1)
         assertEquals(SnapshotResult.Failed(SnapshotFailure.OVER_BUDGET), withText("\"$long\""))
@@ -79,20 +79,6 @@ class SnapshotBinderTest {
         assertEquals("Title", snapshot.nodes[0].text.text)
         assertEquals("/", snapshot.nodes[1].href?.text)
         assertNotNull(snapshot.fingerprint)
-    }
-
-    @Test
-    fun aNodeTokenParsesBackToItsBindings() {
-        val raw = payload(node(0, "a", "link", "Home", href = "/"))
-        val snapshot = (bind(raw) as SnapshotResult.Success).snapshot
-        val token = SnapshotToken.parse(snapshot.nodes[0].token)
-        assertNotNull(token)
-        assertEquals("tab-1", token!!.tabId)
-        assertEquals("https://helix.example", token.origin)
-        assertEquals(3L, token.navigationGeneration)
-        assertEquals(snapshot.fingerprint, token.fingerprint)
-        assertEquals(0, token.nodeIndex)
-        assertEquals(now, token.mintedAtMillis)
     }
 
     @Test

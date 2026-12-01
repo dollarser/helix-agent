@@ -285,7 +285,7 @@ fun TurnOperations(
                 ToolTimelineItem(
                     row = it,
                     intents = intents,
-                    isCurrentMatch = it.callId == activeCallId,
+                    isCurrentMatch = it.timelineKey == activeCallId,
                 )
             }
         }

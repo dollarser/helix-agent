@@ -61,7 +61,7 @@ class ModelCallRepository(
     }
 
     /** Reconcile running calls whose Turns were interrupted; keep known metadata. */
-    fun interruptForInterruptedTurns(): Int = dao.interruptForInterruptedTurns(clock())
+    fun interruptForInterruptedTurns(timestamp: Long): Int = dao.interruptForInterruptedTurns(timestamp)
 
     fun update(
         call: ModelCallEntity,

@@ -7,6 +7,7 @@ import com.helix.core.agent.HeadlessLoopFixture
 import com.helix.core.model.AgentMode
 import com.helix.core.model.ModelEvent
 import com.helix.core.workspace.FileScopePath
+import com.helix.extensions.mobileuse.MobileUsePlugin
 import com.helix.extensions.mobileuse.automation.AutomationGlobalAction
 import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.helix.extensions.mobileuse.automation.AutomationToolPort
@@ -53,7 +54,7 @@ class PluginPromptWireTest {
             val catalog = Catalog()
             val tools = ToolRegistry()
             val plugins = PluginRegistry(tools, catalog)
-            val mobile = MobileFixture()
+            val mobile = MobileFixture(temporary.root)
             plugins.register(mobile)
             val root = temporary.root.toPath()
             val skills =
@@ -66,7 +67,7 @@ class PluginPromptWireTest {
                     contributedDocuments = plugins::skillDocuments,
                     metadataLock = catalog.mutationLock,
                 )
-            val discovery = McpToolDiscovery(tools) { session, tool -> plugins.modelAvailable(tool, session) }
+            val discovery = McpToolDiscovery(tools, plugins::modelAvailability)
             val skillKey = skills.list("s").single().key
             for (state in listOf("selected", "unselected", "disabled", "not-ready", "restored")) {
                 catalog.selected = state != "unselected"
@@ -102,11 +103,26 @@ class PluginPromptWireTest {
                 assertFalse(system.contains("# Android UI task"))
                 assertEquals(state, enabled, wire["tools"]?.jsonArray?.isNotEmpty() == true)
                 assertFalse(encoded.contains("Observation chooses ready Root"))
+                assertWorkflowExposure(state, enabled, system, names)
                 assertSkillEligibility(skills, skillKey, enabled)
                 if (enabled) assertMobileCallContract(wire, system)
                 assertTrue(loop.dispatched.isEmpty())
             }
         }
+
+    private fun assertWorkflowExposure(
+        state: String,
+        enabled: Boolean,
+        system: String,
+        names: Set<String>,
+    ) {
+        for (name in listOf("ui_workflow_lookup", "ui_workflow_save")) {
+            assertEquals(state, enabled, name in system)
+            assertEquals(state, enabled, name in names)
+        }
+        assertFalse(system.contains("expectedRevision"))
+        assertFalse(system.contains("memory_write"))
+    }
 
     private fun systemContent(wire: JsonObject): String {
         val message =
@@ -127,8 +143,14 @@ class PluginPromptWireTest {
         if (enabled) {
             val document = skills.read(key, "s", "t")
             assertTrue(document.body.contains("Leave backend selection automatic"))
+            assertTrue(document.body.contains("ui_workflow_lookup"))
+            assertTrue(document.body.contains("ui_workflow_save"))
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
             assertTrue(details.contains("Use ui_device and current tool results"))
+            val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
+            assertTrue(workflow.contains("candidate"))
+            assertTrue(workflow.contains("expectedRevision"))
+            assertTrue(workflow.contains("markdown", ignoreCase = true))
             assertFalse(details.contains("host prefers ready Root"))
             assertTrue(skills.listForModel("s", "t").single().enabled)
         } else {
@@ -143,15 +165,32 @@ class PluginPromptWireTest {
         system: String,
     ) {
         assertEquals(1, Regex("\\[MOBILE_USE]").findAll(system).count())
-        val descriptions =
-            wire.getValue("tools").jsonArray.associate {
-                val function = it.jsonObject.getValue("function").jsonObject
-                function.getValue("name").jsonPrimitive.content to
-                    function.getValue("description").jsonPrimitive.content
-            }
-        assertTrue(descriptions.getValue("ui_snapshot").contains("replaces earlier tokens"))
-        assertTrue(descriptions.getValue("ui_set_text").contains("canImeEnter=true"))
-        assertTrue(descriptions.getValue("ui_click").contains("verify the effect"))
+        val functions =
+            wire
+                .getValue("tools")
+                .jsonArray
+                .map { it.jsonObject.getValue("function").jsonObject }
+                .associateBy { it.getValue("name").jsonPrimitive.content }
+
+        fun description(name: String) =
+            functions
+                .getValue(name)
+                .getValue("description")
+                .jsonPrimitive.content
+        val save = functions.getValue("ui_workflow_save").getValue("parameters").jsonObject
+        val fields = setOf("packageName", "goal", "markdown", "expectedRevision")
+        assertEquals(fields, save.getValue("properties").jsonObject.keys)
+        assertEquals(
+            fields,
+            save
+                .getValue("required")
+                .jsonArray
+                .map { it.jsonPrimitive.content }
+                .toSet(),
+        )
+        assertTrue(description("ui_snapshot").contains("replaces earlier tokens"))
+        assertTrue(description("ui_set_text").contains("canImeEnter=true"))
+        assertTrue(description("ui_click").contains("verify the effect"))
         assertTrue(system.contains("that screenshot's returned frame"))
         assertTrue(system.contains("never automatic replay"))
     }
@@ -168,6 +207,9 @@ class PluginPromptWireTest {
             loop.loop().runToolLoop("s", loop.journal, "p", null, loop.control)
             val outgoing = loop.requests.single()
             val system = outgoing.messages.first().text
+            assertTrue(system.contains("latest read batch for the target"))
+            assertTrue(system.contains("For a single edit, send path, oldText and newText"))
+            assertTrue(system.contains("replaceAll=true or write with overwrite=true"))
             assertTrue(system.contains("On a hash conflict, reread and reconcile"))
             assertTrue(system.contains("Do not reconstruct a whole file from a partial read"))
             assertFalse(system.contains("32 MiB"))
@@ -177,14 +219,19 @@ class PluginPromptWireTest {
                     .description
                     .contains("32 MiB"),
             )
-            assertTrue(
-                outgoing.tools
-                    .single { it.name.value == "edit" }
-                    .description
-                    .contains("includeSha256=true"),
-            )
+            assertTrue(system.contains("includeSha256=true"))
+            val edit = outgoing.tools.single { it.name.value == "edit" }
+            for (name in listOf("read", "edit")) {
+                val description = outgoing.tools.single { it.name.value == name }.description
+                assertTrue(description.contains("reuse a complete UTF-8 read up to 32 KiB"))
+                assertTrue(description.contains("partial or larger read"))
+                assertTrue(description.contains("includeSha256=true"))
+            }
+            assertTrue(edit.inputSchemaJson.contains("For replaceAll=true, read the target first"))
+            val write = outgoing.tools.single { it.name.value == "write" }
+            assertTrue(write.inputSchemaJson.contains("For overwrite=true, read the target first"))
             val wire = ChatCompletionsRequestEncoder { error("No images") }.encode(outgoing)
-            assertTrue(wire.contains("expectedSha256"))
+            assertFalse(wire.contains("expectedSha256"))
         }
 
     private class Catalog : NativePluginCatalog {
@@ -208,7 +255,9 @@ class PluginPromptWireTest {
         }
     }
 
-    private class MobileFixture : HelixPlugin {
+    private class MobileFixture(
+        private val directory: java.io.File,
+    ) : HelixPlugin {
         private val assets =
             generateSequence(Path.of("").toAbsolutePath()) { it.parent }
                 .map { it.resolve("extensions/mobile-use/src/main/assets/plugins/mobile-use") }
@@ -220,11 +269,15 @@ class PluginPromptWireTest {
                 SkillLoader().loadBuiltIn(
                     Files.readString(assets.resolve("skills/android-ui-task/SKILL.md")),
                     "android-ui-task",
-                    listOf("android-ui-reference.md", "vision-and-gestures.md", "completion-and-display.md")
-                        .associate { name ->
-                            "references/$name" to
-                                Files.readString(assets.resolve("skills/android-ui-task/references/$name"))
-                        },
+                    listOf(
+                        "android-ui-reference.md",
+                        "vision-and-gestures.md",
+                        "completion-and-display.md",
+                        "workflow-memory.md",
+                    ).associate { name ->
+                        "references/$name" to
+                            Files.readString(assets.resolve("skills/android-ui-task/references/$name"))
+                    },
                 ),
             )
         var failure: String? = null
@@ -239,9 +292,11 @@ class PluginPromptWireTest {
 
                 override fun globalAction(action: AutomationGlobalAction) = error("No device execution")
             }
-        private val automation =
-            AutomationTools(port, ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!))
+        private val origin = ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!)
+        private val automation = AutomationTools(port, origin)
 
-        override fun tools() = automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) }
+        override fun tools() =
+            automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) } +
+                MobileUsePlugin.workflowBindings(origin, directory, { null }, { "No device execution" })
     }
 }

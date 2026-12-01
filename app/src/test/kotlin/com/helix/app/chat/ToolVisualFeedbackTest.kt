@@ -17,7 +17,9 @@ import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.model.ProviderTransport
 import com.helix.core.model.SecretAlias
 import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolImageOmission
 import com.helix.core.model.ToolName
+import com.helix.core.model.VisionLimits
 import com.helix.core.storage.dao.InteractionReceiptDao
 import com.helix.core.storage.entity.ArtifactEntity
 import com.helix.core.storage.entity.InteractionReceiptEntity
@@ -69,6 +71,27 @@ class ToolVisualFeedbackTest {
                 fixture.consent.pending.value
                     .isEmpty(),
             )
+        }
+
+    @Test fun responseReviewKeepsUserImagesAndToolEvidenceWithoutReloadingToolPixels() =
+        runBlocking {
+            val fixture = Fixture()
+            val userImage = ImageReference(ArtifactRef("user"), "image/png")
+            val user = ModelMessage(ModelRole.USER, "inspect", images = listOf(userImage))
+            val receipt = fixture.messages.single().copy(text = "verified action; source=image")
+            fixture.messages = listOf(user, receipt)
+            val projected = fixture.restore(responseReview = true)
+            assertEquals(user, projected.first())
+            assertEquals(receipt, projected.last().withoutVisualProjection())
+            assertEquals(com.helix.core.model.ToolImageOmission.RESPONSE_REVIEW, projected.last().imageOmission)
+            assertTrue(projected.last().images.isEmpty())
+            assertEquals(0, fixture.imageReads)
+            assertTrue(
+                fixture.consent.pending.value
+                    .isEmpty(),
+            )
+            fixture.relationPresent = false
+            assertEquals(fixture.messages, fixture.restore(responseReview = true))
         }
 
     @Test fun rejectedDisclosurePreservesReceiptButExplicitlyOmitsPixels() =
@@ -252,71 +275,87 @@ class ToolVisualFeedbackTest {
             }
         }
 
-    @Test fun mobileStartConsentFeedsPixelsAndStopsOnGrantLoss() =
+    @Test fun nativeScreenCaptureProjectsWithoutSourceRegistrationOrGrantForBothTransports() =
         runBlocking {
-            val fixture = Fixture()
-            fixture.messages = fixture.messages.map { it.copy(toolName = ToolName("ui_screenshot")) }
-            fixture.registerNativeScreen()
-            val first = fixture.restore().single()
-            assertEquals(1, first.images.size)
-            assertTrue(
-                fixture.consent.pending.value
-                    .isEmpty(),
-            )
-            assertEquals(first, fixture.restore().single())
-            fixture.phoneScope = null
-            assertTrue(
-                fixture
-                    .restore()
-                    .single()
-                    .images
-                    .isEmpty(),
-            )
-            assertFalse(
-                fixture.consent.granted(
-                    first.images.single(),
-                    fixture.config(),
-                    first.images
-                        .single()
-                        .binding!!
-                        .consentId!!,
-                ),
-            )
+            for (local in listOf(false, true)) {
+                val fixture = Fixture(toolName = "ui_screenshot", purpose = AttachmentPurpose.SCREEN_CAPTURE)
+                if (local) fixture.destination = fixture.localConfig()
+                fixture.phoneScope = null
+                val message = fixture.restoreCurrentDestination()
+                val image = message.images.single()
+                assertEquals(ArtifactRef("image"), image.ref)
+                assertEquals(
+                    ImageBinding(
+                        "s",
+                        "message",
+                        "a".repeat(64),
+                        "turn",
+                        "vision",
+                        destinationIdentity = ToolVisionConsent.identity(image, fixture.destination),
+                    ),
+                    image.binding,
+                )
+                assertTrue(
+                    fixture.consent.pending.value
+                        .isEmpty(),
+                )
+            }
         }
 
-    @Test fun localMobilePixelsKeepGrantProvenanceWithoutNetworkPrompt() =
+    @Test fun screenshotWithoutScreenCaptureBindingWithholdsPixelsEvenWithLiveGrant() =
         runBlocking {
-            val fixture = Fixture()
-            fixture.messages = fixture.messages.map { it.copy(toolName = ToolName("ui_screenshot")) }
-            fixture.destination = fixture.localConfig()
-            fixture.registerNativeScreen()
-            val local = fixture.restore(config = fixture.destination).single()
-            assertEquals(1, local.images.size)
-            assertTrue(
-                fixture.consent.pending.value
-                    .isEmpty(),
-            )
-            assertTrue(
-                fixture.consent.granted(
-                    local.images.single(),
-                    fixture.destination,
-                    local.images
-                        .single()
-                        .binding!!
-                        .consentId!!,
-                ),
-            )
-            fixture.phoneScope = null
-            assertTrue(
-                fixture
-                    .restore(config = fixture.destination)
-                    .single()
-                    .images
-                    .isEmpty(),
-            )
+            for (local in listOf(false, true)) {
+                val fixture = Fixture(toolName = "ui_screenshot")
+                if (local) fixture.destination = fixture.localConfig()
+                fixture.registerNativeScreen()
+                for (relationPresent in listOf(true, false)) {
+                    fixture.relationPresent = relationPresent
+                    val message = fixture.restoreCurrentDestination()
+                    assertEquals(fixture.messages.single(), message.withoutVisualProjection())
+                    assertTrue(message.images.isEmpty())
+                    assertTrue(
+                        fixture.consent.pending.value
+                            .isEmpty(),
+                    )
+                }
+            }
         }
 
-    private class Fixture {
+    @Test fun newestCurrentTurnToolImageGetsTheLastAvailableImageBudget() =
+        runBlocking {
+            val fixture = Fixture()
+            fixture.prepareCompetingImages(referenceCount = 3)
+            val (user, older, newer) = fixture.restore(config = fixture.destination)
+
+            assertEquals(fixture.messages[0], user)
+            assertEquals(fixture.messages[1], older.withoutVisualProjection())
+            assertTrue(older.images.isEmpty())
+            assertEquals(ToolImageOmission.IMAGE_BUDGET_EXCEEDED, older.imageOmission)
+            assertEquals(fixture.messages[2], newer.withoutVisualProjection())
+            assertEquals(ArtifactRef("newer"), newer.images.single().ref)
+            assertEquals(null, newer.imageOmission)
+        }
+
+    @Test fun bothCurrentTurnToolImagesStayInTranscriptOrderWhenTheyFit() =
+        runBlocking {
+            val fixture = Fixture()
+            fixture.prepareCompetingImages(referenceCount = 2)
+            val projected = fixture.restore(config = fixture.destination)
+
+            assertEquals(fixture.messages.first(), projected.first())
+            val observations = projected.drop(1)
+            assertEquals(fixture.messages.drop(1), observations.map { it.withoutVisualProjection() })
+            assertEquals(
+                listOf(ArtifactRef("older"), ArtifactRef("newer")),
+                observations.map { it.images.single().ref },
+            )
+            assertTrue(observations.all { it.imageOmission == null })
+        }
+
+    private class Fixture(
+        private val toolName: String = "view_image",
+        private val purpose: String = AttachmentPurpose.TOOL_OBSERVATION,
+    ) {
         private val hash = "a".repeat(64)
         var artifact = ArtifactEntity("image", "s", "scope:app:output/image.png", "image/png", 70, hash, "turn")
         var relationPresent = true
@@ -364,17 +403,28 @@ class ToolVisualFeedbackTest {
             )
 
         var destination = config()
-        private val json = """{"id":"call","tool":"view_image","status":"SUCCEEDED","summary":"prepared",
-          "visualArtifact":{"artifactId":"image","sha256":"$hash","mediaType":"image/png",
-          "sizeBytes":70,"width":1,"height":1}}"""
-        private val rows = listOf(ChatHistoryBuilder.PersistedRow("turn", "TOOL", "TOOL_RESULT", json, "message"))
+
+        private fun toolRow(
+            call: String,
+            message: String,
+            image: ArtifactEntity,
+        ): ChatHistoryBuilder.PersistedRow {
+            val json = """{"id":"$call","tool":"$toolName","status":"SUCCEEDED","summary":"prepared",
+              "visualArtifact":{"artifactId":"${image.id}","sha256":"${image.sha256}","mediaType":"image/png",
+              "sizeBytes":${image.size},"width":1,"height":1}}"""
+            return ChatHistoryBuilder.PersistedRow("turn", "TOOL", "TOOL_RESULT", json, message)
+        }
+
+        private var rows = listOf(toolRow("call", "message", artifact))
+        private var imageByMessage = mapOf("message" to artifact.id)
+        private var additionalArtifacts = emptyMap<String, ArtifactEntity>()
         var messages =
             listOf(
                 ModelMessage(
                     ModelRole.TOOL,
                     "prepared",
                     toolCallId = ToolCallId("call"),
-                    toolName = ToolName("view_image"),
+                    toolName = ToolName(toolName),
                 ),
             )
         private val projector =
@@ -385,9 +435,9 @@ class ToolVisualFeedbackTest {
                             MessageAttachmentEntity(
                                 1,
                                 id,
-                                "image",
+                                imageByMessage.getValue(id),
                                 0,
-                                AttachmentPurpose.TOOL_OBSERVATION,
+                                purpose,
                                 hash,
                             ),
                         )
@@ -395,7 +445,7 @@ class ToolVisualFeedbackTest {
                         emptyList()
                     }
                 },
-                artifactFor = { artifact },
+                artifactFor = { id -> if (id == artifact.id) artifact else additionalArtifacts.getValue(id) },
                 visionAvailable = {
                     _,
                     _,
@@ -409,16 +459,44 @@ class ToolVisualFeedbackTest {
         suspend fun restore(
             turn: String = "turn",
             config: ProviderConfig = config(),
+            responseReview: Boolean = false,
         ) = projector.restore(
-            "s",
-            turn,
-            config,
-            "vision",
+            ToolVisualFeedback.Target("s", turn, config, "vision"),
             messages,
             rows,
+            responseReview,
         ) { id ->
             imageReads++
-            listOf(ImageReference(ArtifactRef("image"), "image/png", ImageBinding("s", id, hash)))
+            listOf(ImageReference(ArtifactRef(imageByMessage.getValue(id)), "image/png", ImageBinding("s", id, hash)))
+        }
+
+        suspend fun restoreCurrentDestination() =
+            kotlinx.coroutines.withTimeout(2000) {
+                restore(config = destination).single()
+            }
+
+        fun prepareCompetingImages(referenceCount: Int) {
+            destination = localConfig()
+            val references = List(referenceCount) { "reference-$it" }
+            val observations = listOf("older", "newer")
+            additionalArtifacts =
+                (references + observations).associateWith { id ->
+                    artifact.copy(
+                        id = id,
+                        relativePath = "scope:app:output/$id.png",
+                        size = VisionLimits.MAX_NORMALIZED_RAW_BYTES.toLong(),
+                    )
+                }
+            imageByMessage = observations.associateBy { "message-$it" }
+            rows = observations.map { toolRow("call-$it", "message-$it", additionalArtifacts.getValue(it)) }
+            val user =
+                ModelMessage(
+                    ModelRole.USER,
+                    "inspect",
+                    images = references.map { ImageReference(ArtifactRef(it), "image/png") },
+                )
+            val receipt = messages.single()
+            messages = listOf(user) + observations.map { receipt.copy(toolCallId = ToolCallId("call-$it")) }
         }
 
         fun registerNativeScreen() {

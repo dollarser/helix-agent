@@ -22,7 +22,7 @@ class AttachmentClassificationTest {
     @Test
     fun textKindIsClosedToTheFirstBatchPlusDocumentBatch() {
         assertEquals(
-            setOf("TXT", "MARKDOWN", "CSV", "JSON", "PDF", "DOCX", "HTML"),
+            setOf("TXT", "MARKDOWN", "CSV", "JSON", "PDF", "DOCX", "PPT", "PPTX", "HTML"),
             TextAttachmentKind.entries.map(TextAttachmentKind::name).toSet(),
         )
     }

@@ -89,6 +89,8 @@ class TurnRepositoryTest {
         override fun byClientRequestId(clientRequestId: String): TurnEntity? =
             rows.values.firstOrNull { it.clientRequestId == clientRequestId }
 
+        override fun countBySession(sessionId: String): Int = listBySession(sessionId).size
+
         override fun listBySession(sessionId: String): List<TurnEntity> =
             rows.values.filter { it.sessionId == sessionId }
 

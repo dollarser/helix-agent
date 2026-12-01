@@ -199,22 +199,20 @@ class ContentResolverSafTreeReader(
         treeUri: Uri,
         parentDocId: String,
     ): List<SafTreeChild> {
-        val cursor = queryChildDocuments(treeUri, parentDocId)
-        return cursor?.use { collectChildren(it) } ?: emptyList()
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        return queryDocuments(uri, ::collectChildren)
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException") // a failing provider read fails closed per call
-    private fun queryChildDocuments(
-        treeUri: Uri,
-        parentDocId: String,
-    ): Cursor? {
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
-        return try {
-            resolver.query(uri, DOC_COLUMNS, null, null, null)
+    @Suppress("TooGenericExceptionCaught") // Normalize provider errors for both row queries.
+    private fun <T> queryDocuments(uri: Uri, read: (Cursor) -> T): T =
+        try {
+            val cursor =
+                resolver.query(uri, DOC_COLUMNS, null, null, null)
+                    ?: throw java.io.IOException("Document provider returned no cursor")
+            cursor.use(read)
         } catch (failure: Exception) {
             throw providerFailure(failure)
         }
-    }
 
     private fun collectChildren(cursor: Cursor): List<SafTreeChild> {
         val out = mutableListOf<SafTreeChild>()
@@ -247,15 +245,14 @@ class ContentResolverSafTreeReader(
         }
 
     /** Null means absent metadata, not an authorization or provider failure. */
-    @Suppress("TooGenericExceptionCaught") // Provider errors retain cancellation and access truth.
     private fun documentMetadata(
         treeUri: Uri,
         docId: String,
     ): SafTreeChild? {
         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
         return try {
-            resolver.query(uri, DOC_COLUMNS, null, null, null)?.use { cursor ->
-                if (!cursor.moveToFirst()) return@use null
+            queryDocuments(uri) { cursor ->
+                if (!cursor.moveToFirst()) return@queryDocuments null
                 SafTreeChild(
                     documentId = docId,
                     displayName = cursor.getString(1) ?: docId,
@@ -264,10 +261,8 @@ class ContentResolverSafTreeReader(
                     lastModifiedEpochMillis = cursor.longOrNull(4) ?: -1L,
                 )
             }
-        } catch (_: java.io.FileNotFoundException) {
+        } catch (_: FileNotFoundException) {
             null
-        } catch (failure: Exception) {
-            throw providerFailure(failure)
         }
     }
 

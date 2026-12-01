@@ -23,10 +23,22 @@ class CliSubscriptionCredentialVaultTest {
                 "grok" to "LOGGED_OUT",
                 "copilot" to "LOGGED_OUT",
             ),
-            vault.publicStates(),
+            vault.publicAccounts().mapValues { it.value.state },
         )
-        assertFalse(vault.publicStates().toString().contains("access-two"))
-        assertFalse(vault.publicStates().toString().contains("refresh-two"))
+        assertFalse(
+            vault
+                .publicAccounts()
+                .mapValues { it.value.state }
+                .toString()
+                .contains("access-two"),
+        )
+        assertFalse(
+            vault
+                .publicAccounts()
+                .mapValues { it.value.state }
+                .toString()
+                .contains("refresh-two"),
+        )
     }
 
     @Test fun logoutIsIdempotentAndProviderScoped() {
@@ -86,6 +98,52 @@ class CliSubscriptionCredentialVaultTest {
         assertTrue(public.contains(before.revision))
     }
 
+    @Test fun targetedCheckReadsOnlyTheBoundAliasAndDoesNotReportIoFailureAsLogout() {
+        val provider = CliSubscriptionProvider.CODEX
+        vault.save(provider, session("fixture-a", "fixture-r", 100))
+        val revision = vault.snapshot(provider).revision
+        var available = true
+        val targeted =
+            CliSubscriptionCredentialVault(
+                object : CliSecretStore by store {
+                    override fun contains(name: String): Boolean {
+                        assertEquals("subscription-codex", name)
+                        return store.contains(name)
+                    }
+
+                    override fun get(name: String): String {
+                        assertEquals("subscription-codex", name)
+                        if (!available) throw java.io.IOException("fixture")
+                        return store.get(name)
+                    }
+                },
+            )
+        assertEquals(revision, targeted.publicAccount(provider).revision)
+        available = false
+        assertEquals("UNAVAILABLE", targeted.publicAccount(provider).state)
+        available = true
+        assertEquals(revision, targeted.publicAccount(provider).revision)
+        vault.logout(provider)
+        assertEquals("LOGGED_OUT", targeted.publicAccount(provider).state)
+    }
+
+    @Test fun boundJobCanReadARotationButCannotUseAReplacementLogin() {
+        val store = MemorySecretStore()
+        val vault = CliSubscriptionCredentialVault(store)
+        val provider = CliSubscriptionProvider.CODEX
+        val original = session("first", "refresh", 1)
+        vault.save(provider, original)
+        val previous = vault.snapshot(provider)
+        val bound = CliSubscriptionCredentialVault(store, previous.revision)
+        val rotated = session("rotated", "refresh", 2)
+        bound.renew(provider, previous, rotated)
+        assertEquals(rotated, bound.load(provider))
+        vault.save(provider, original)
+        assertThrows(SubscriptionAccountChanged::class.java) { bound.load(provider) }
+        assertThrows(SubscriptionAccountChanged::class.java) { bound.renew(provider, previous, rotated) }
+        assertEquals(original, vault.load(provider))
+    }
+
     @Test fun delayedRefreshCannotResurrectLogoutOrOverwriteNewLogin() {
         val provider = CliSubscriptionProvider.CODEX
         vault.save(provider, session("first", "first-refresh", 100))
@@ -120,6 +178,31 @@ class CliSubscriptionCredentialVaultTest {
         assertEquals("CREDENTIAL_ERROR", vault.publicAccounts().getValue("codex").state)
         assertFalse(store.get("subscription-codex").contains("version"))
         assertFalse(store.get("subscription-codex").contains("revision"))
+    }
+
+    @Test fun providerFailureDoesNotHideOtherAccounts() {
+        val vault =
+            CliSubscriptionCredentialVault(
+                object : CliSecretStore by store {
+                    override fun contains(name: String): Boolean {
+                        if (name == "subscription-codex") throw java.security.ProviderException("fixture")
+                        return false
+                    }
+                },
+            )
+        val accounts = vault.publicAccounts()
+        assertEquals("UNAVAILABLE", accounts.getValue("codex").state)
+        assertEquals("LOGGED_OUT", accounts.getValue("claude").state)
+    }
+
+    @Test fun nullOrNumericTokensAreNotLoggedInAccounts() {
+        val provider = CliSubscriptionProvider.CODEX
+        vault.save(provider, session("fixture-a", "fixture-r", 100))
+        val encoded = store.get("subscription-codex")
+        for (invalid in listOf("null", "123")) {
+            store.put("subscription-codex", encoded.replace("\"fixture-a\"", invalid))
+            assertEquals("CREDENTIAL_ERROR", vault.publicAccount(provider).state)
+        }
     }
 
     @Test fun replacedFormatsFailClosedWithoutDeletingOrRewritingCredentials() {

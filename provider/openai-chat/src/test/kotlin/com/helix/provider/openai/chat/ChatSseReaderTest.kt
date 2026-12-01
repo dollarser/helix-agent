@@ -1,5 +1,7 @@
 package com.helix.provider.openai.chat
 
+import com.helix.provider.api.wire.SseEvent
+import com.helix.provider.api.wire.SseReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,46 +12,20 @@ class ChatSseReaderTest {
     fun crlfFramingIsIndependentOfEveryChunkBoundary() {
         val stream = "data: a\r\ndata: b\r\n\r\ndata: c\r\n\r\n".toByteArray()
         for (split in 0..stream.size) {
-            val reader = ChatSseReader()
+            val reader = SseReader()
             val actual =
                 reader.feed(stream.copyOfRange(0, split)) +
                     reader.feed(stream.copyOfRange(split, stream.size)) + reader.finish()
-            assertEquals("split at $split", listOf("a\nb", "c"), actual)
+            assertEquals("split at $split", listOf("a\nb", "c"), actual.map { it.data })
         }
     }
 
-    @Test
-    fun utf8SurrogateIsRejected() {
-        val reader = ChatSseReader()
-        reader.feed(
-            "data: ".toByteArray() + byteArrayOf(0xED.toByte(), 0xA0.toByte(), 0x80.toByte()) + "\n\n".toByteArray(),
-        )
-        assertEquals(true, reader.isFailed)
-        assertEquals(true, reader.finish().isEmpty())
-    }
-
-    @Test
-    fun incompleteUtf8AtEofCannotDispatchPendingEvent() {
-        val reader = ChatSseReader()
-        reader.feed("data: valid\n".toByteArray() + byteArrayOf(0xE2.toByte(), 0x82.toByte()))
-        assertEquals(true, reader.finish().isEmpty())
-        assertEquals(true, reader.isFailed)
-    }
-
-    @Test
-    fun lineLimitIsNotAChunkLimit() {
-        val reader = ChatSseReader()
-        val actual = reader.feed((": ping\n".repeat(160_000) + "data: ok\n\n").toByteArray())
-        assertEquals(false, reader.isFailed)
-        assertEquals(1, actual.size)
-    }
-
     private fun payloads(vararg chunks: String): List<String> {
-        val reader = ChatSseReader()
-        val out = ArrayList<String>()
+        val reader = SseReader()
+        val out = ArrayList<SseEvent>()
         chunks.forEach { out += reader.feed(it.toByteArray()) }
         out += reader.finish()
-        return out
+        return out.map { it.data }
     }
 
     @Test
@@ -93,11 +69,11 @@ class ChatSseReaderTest {
     fun oneByteChunkingMatchesWholeStream() {
         val stream = "data: one\n\ndata: two\n\n"
         val whole = payloads(stream)
-        val reader = ChatSseReader()
-        val out = ArrayList<String>()
+        val reader = SseReader()
+        val out = ArrayList<SseEvent>()
         stream.toByteArray().forEach { byte -> out += reader.feed(byteArrayOf(byte)) }
         out += reader.finish()
-        assertEquals(whole, out)
+        assertEquals(whole, out.map { it.data })
     }
 
     @Test
@@ -106,12 +82,12 @@ class ChatSseReaderTest {
         val emoji = byteArrayOf(0xF0.toByte(), 0x9F.toByte(), 0x98.toByte(), 0x80.toByte())
         val prefix = "data: a".toByteArray()
         val suffix = "\n\n".toByteArray()
-        val reader = ChatSseReader()
-        val out = ArrayList<String>()
+        val reader = SseReader()
+        val out = ArrayList<SseEvent>()
         out += reader.feed(prefix + emoji.copyOfRange(0, 2))
         out += reader.feed(emoji.copyOfRange(2, 4) + suffix)
         out += reader.finish()
-        assertEquals(listOf("a😀"), out)
+        assertEquals(listOf("a😀"), out.map { it.data })
         assertFalse(reader.isFailed)
     }
 
@@ -119,17 +95,17 @@ class ChatSseReaderTest {
     fun incompleteTailWaitsForMoreBytes() {
         // é is 2 bytes: C3 A9 — split 1+1 at the chunk boundary (raw bytes,
         // not an encoded character: the first chunk ends mid-sequence).
-        val reader = ChatSseReader()
+        val reader = SseReader()
         val first = reader.feed("data: e".toByteArray() + byteArrayOf(0xC3.toByte()))
         assertEquals(emptyList<String>(), first)
         assertFalse(reader.isFailed)
         val second = reader.feed(byteArrayOf(0xA9.toByte(), 0x0A, 0x0A))
-        assertEquals(listOf("eé"), second)
+        assertEquals(listOf("eé"), second.map { it.data })
     }
 
     @Test
     fun malformedUtf8ByteFails() {
-        val reader = ChatSseReader()
+        val reader = SseReader()
         reader.feed("data: bad".toByteArray() + byteArrayOf(0xFF.toByte()))
         assertTrue(reader.isFailed)
         assertTrue(reader.feed("more".toByteArray()).isEmpty())
@@ -138,7 +114,7 @@ class ChatSseReaderTest {
 
     @Test
     fun oversizeLineFails() {
-        val reader = ChatSseReader()
+        val reader = SseReader()
         reader.feed(("data: " + "x".repeat(1_048_576) + "\n\n").toByteArray())
         assertTrue(reader.isFailed)
         assertTrue(reader.finish().isEmpty())
@@ -147,15 +123,15 @@ class ChatSseReaderTest {
     @Test
     fun terminatedDataWithoutBlankLineIsDispatchedOnFinish() {
         // A well-formed event that omits the final blank line: lenient tail.
-        val reader = ChatSseReader()
+        val reader = SseReader()
         assertEquals(emptyList<String>(), reader.feed("data: x\n".toByteArray()))
-        assertEquals(listOf("x"), reader.finish())
+        assertEquals(listOf("x"), reader.finish().map { it.data })
     }
 
     @Test
     fun truncatedPartialLineIsDiscarded() {
         // A line never terminated by a line break is discarded per the SSE spec.
-        val reader = ChatSseReader()
+        val reader = SseReader()
         assertEquals(emptyList<String>(), reader.feed("data: x".toByteArray()))
         assertEquals(emptyList<String>(), reader.finish())
         assertFalse(reader.isFailed)

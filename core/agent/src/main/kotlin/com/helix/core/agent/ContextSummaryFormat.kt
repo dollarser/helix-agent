@@ -23,9 +23,9 @@ class ContextSummaryFormat(
     ): TurnContextRequest =
         plan.retainedRequest.copy(
             messages =
-                plan.retainedRequest.messages.filter { it.role == ModelRole.SYSTEM } +
+                plan.retainedRequest.messages.filter { it.leadingSystem } +
                     summaryMessage(ContextCheckpoint(plan.coveredThrough, summary)) +
-                    plan.retainedRequest.messages.filter { it.role != ModelRole.SYSTEM },
+                    plan.retainedRequest.messages.filterNot { it.leadingSystem },
         )
 
     fun hasUsefulGain(

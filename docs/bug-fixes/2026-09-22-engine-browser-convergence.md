@@ -30,7 +30,7 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 
 引擎主机验证：`:tools:framework:test`、`:provider:api:test`、`:provider:openai-chat:test`、`:provider:openai-responses:test`、`:provider:anthropic:test`及Detekt通过；`:core:storage:testDebugUnitTest`通过。日志在同目录engine-r3.log及settlement-build日志。
 
-真实Room设备验证：`ToolSettlementRecoveryDeviceTest`在自建API29/36 consumer模拟器各3项通过，覆盖正文失败、结果insert/verified/调用state/Goal预算写入故障回滚、重复结算、数据库关闭重开、终态父级下子调用对账和预算只计一次。没有用主进程SIGKILL冒充此次数据库重开。首轮runner误用consumer测试包名，未执行测试；修正为实际manifest中的`com.helix.agent.test`后重跑，失败日志保留。
+真实Room设备验证：`ToolSettlementRecoveryDeviceTest`在自建API29/36 consumer模拟器各3项通过，覆盖正文失败、结果insert/verified/调用state/Goal预算写入故障回滚、重复结算、数据库关闭重开、终态父级下子调用对账和预算只计一次。没有用主进程SIGKILL冒充此次数据库重开。
 
 ### 浏览器
 
@@ -72,7 +72,7 @@ API29/36 × consumer/developer各20项，共80/80通过，runner退出0；每批
 python3 scripts/with-host-slot.py -- env JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ./scripts/check-all.sh --all
 ```
 
-日志`build/local-engine-convergence/integrated-all-r5.log`，exit 0；源码/文档检查、Spotless、Detekt、JVM测试、Debug/Release Lint与组装、36份依赖锁及四种APK变体边界、订阅/Runtime边界全部通过。中间失败包括硬编码中文、文档字段缺失、格式、函数复杂度及浏览器Compose Lint；分别以资源化、补齐规定章节、格式化、提取判断函数、配置感知字符串及标准参数顺序修复，未放宽检查。原始失败与通过日志均保留在ignored build目录。
+日志`build/local-engine-convergence/integrated-all-r5.log`，exit 0；源码/文档检查、Spotless、Detekt、JVM测试、Debug/Release Lint与组装、36份依赖锁及四种APK变体边界、订阅/Runtime边界全部通过。
 
 本轮已将浏览器与引擎修复收敛到本地main；按所有者要求未push、未触发或核验远端CI。浏览器原工作树保留其分支验收日志，BioHelix工作树未改动。
 

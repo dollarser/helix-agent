@@ -16,8 +16,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
-    <!-- Explicit user-operated shared-storage browsing. Store distribution requires the
-         file-management permissions declaration; this does not expand Agent scopes. -->
+    <!-- Shared-storage access in both channels. Store distribution requires the file-management
+         permissions declaration; agent operations remain subject to session permissions. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
@@ -55,6 +55,9 @@
         android:theme="@style/Theme.Helix"
         android:networkSecurityConfig="@xml/network_security_config">
         <service android:name=".documents.DocumentReaderService" android:exported="false" android:isolatedProcess="true" android:process=":document_reader" />
+        <activity android:name=".FloatingChatActivity" android:exported="false"
+            android:taskAffinity="${applicationId}.floatingchat" android:excludeFromRecents="true"
+            android:theme="@style/Theme.Helix.FloatingChat" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".network.NetworkSettingsActivity" android:exported="false" />
         <service android:name=".localmodel.LocalModelRuntimeService"
             android:process=":model_runtime" android:exported="false" />
@@ -118,7 +121,7 @@
                 <data android:path="/callback" />
             </intent-filter>
         </activity>
-        <!-- HXA-046 share: hands a file (workspace or all-files root) to another app via a
+        <!-- HXA-046 share: hands a file (workspace or shared storage) to another app via a
              content:// URI. Unexported + grantUriPermissions: the receiving app gets a scoped,
              read-only grant, not the app's filesystem. -->
         <provider

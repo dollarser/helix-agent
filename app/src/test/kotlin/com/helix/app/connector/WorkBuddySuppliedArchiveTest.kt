@@ -4,7 +4,6 @@ import com.helix.extensions.plugin.PluginPackageReader
 import com.helix.extensions.skills.SkillImportService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,8 +12,7 @@ import java.nio.file.Path
 class WorkBuddySuppliedArchiveTest {
     @Test
     fun marketplaceArchivesPreserveAllSkillsAndReferences() {
-        val source = System.getenv("HELIX_WORKBUDDY_SAMPLE_DIR")
-        assumeTrue("requires local WorkBuddy samples", !source.isNullOrBlank())
+        val source = connectorAcceptanceInput("HELIX_WORKBUDDY_SAMPLE_DIR")
         val expected =
             mapOf(
                 "github" to setOf("github"),
@@ -24,7 +22,7 @@ class WorkBuddySuppliedArchiveTest {
         val root = Files.createTempDirectory("workbuddy-sample-")
         try {
             expected.forEach { (name, names) ->
-                val bundle = PluginPackageReader().readZip(Path.of(requireNotNull(source), "$name.zip"))
+                val bundle = PluginPackageReader().readZip(Path.of(source, "$name.zip"))
                 assertEquals(listOf(name), bundle.endpoints.map { it.name })
                 assertEquals(names.size, bundle.skills.size)
                 val importer = SkillImportService(root.resolve("staging"))

@@ -113,6 +113,17 @@ class AnthropicRequestEncoderTest {
         text: String,
     ) = ModelMessage(ModelRole.TOOL, text, emptyList(), ToolCallId(id), ToolName(name))
 
+    @Test fun reviewKeepsOriginalAnswerAndDoesNotPrefillAnAssistantContinuation() {
+        val marker = ModelMessage(ModelRole.SYSTEM, "verify actual results", responseReviewControl = true)
+        val messages = listOf(user("task"), assistant("delivered answer"), marker)
+        val body = parsed(encoder.encode(ModelRequest("m", messages)))
+        val wire = arr(body, "messages").map { it.jsonObject }
+        assertEquals(listOf("user", "assistant", "user"), wire.map { str(it, "role") })
+        assertTrue(wire[1].toString().contains("delivered answer"))
+        assertTrue(wire.last().toString().contains("Host continuation"))
+        assertTrue(body.getValue("system").toString().contains(marker.text))
+    }
+
     private fun schema(
         name: String,
         schemaJson: String,
@@ -497,7 +508,7 @@ class AnthropicRequestEncoderTest {
                         user("do it"),
                         step,
                         tool("toolu_a", "read", "content-a"),
-                        tool("toolu_b", "write", "written-b"),
+                        tool("toolu_b", "write", "Permission denied").copy(isToolError = true),
                     ),
             )
         val messages = arr(parsed(encoder.encode(request)), "messages")
@@ -520,6 +531,9 @@ class AnthropicRequestEncoderTest {
         assertEquals("tool_result", str(results[0].jsonObject, "type"))
         assertEquals("toolu_a", str(results[0].jsonObject, "tool_use_id"))
         assertEquals("toolu_b", str(results[1].jsonObject, "tool_use_id"))
+        assertFalse("is_error" in results[0].jsonObject)
+        assertEquals("true", results[1].jsonObject.getValue("is_error").toString())
+        assertEquals("Permission denied", str(results[1].jsonObject, "content"))
     }
 
     @Test

@@ -51,12 +51,7 @@ object DeviceAccess {
                 rikka.shizuku.Shizuku.getVersion() >= 13
         }.getOrDefault(false)
 
-    fun shizukuGranted(): Boolean =
-        shizukuReady() &&
-            runCatching {
-                rikka.shizuku.Shizuku.checkSelfPermission() ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
+    fun shizukuGranted(): Boolean = readShizukuGrant() == ShizukuGrant.GRANTED
 
     /** Public settings entry. The optional AOSP row hint is advisory; OEMs may ignore it. */
     fun accessibilitySettingsIntent(component: ComponentName? = null): Intent =

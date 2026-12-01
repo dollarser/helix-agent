@@ -57,7 +57,7 @@ Owner进一步明确：内置模型目录与生成请求必须同时携带账号
 
 已移除无生产调用的旧 PublicClientWireClient 及其单标识协议测试，相关固定端点、禁止覆盖认证、重定向与无兜底边界由 AccountSessionTest、BuiltInAccountWireTest 和内置模型HTTP测试覆盖。内置服务连接固定为无自配Key alias，测试中的凭据查找器一旦被调用即失败。
 
-本次增补主机验证：`./gradlew :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt spotlessCheck :app:assembleConsumerDebug :app:assembleDeveloperDebug --offline --max-workers=1` 成功。Provider API 117项零失败；Consumer 1370、Developer 1505项零失败，各5项既有skip。新增2项账号双头测试，并将模型生成/目录本地HTTP测试接到生产 BuiltInAccountWire；覆盖双头、401刷新后保留标识、二次401不降级、未登录零网络及调用方覆盖认证拒绝。既有重定向、取消、工具与图像流测试仍通过。首次误用JVM模块不存在的testDebugUnitTest任务仅在任务选择阶段失败，改为test后完整重跑。ADR检查40项、文档检查957份/297任务通过，diff检查通过。日志位于本地忽略路径 `build/account-client-id-final.log`。本轮未重新登录、未执行设备测试、未提交或推送；新双头真实服务端验收尚未执行。
+本次增补主机验证：`./gradlew :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt spotlessCheck :app:assembleConsumerDebug :app:assembleDeveloperDebug --offline --max-workers=1` 成功。Provider API 117项零失败；Consumer 1370、Developer 1505项零失败，各5项既有skip。新增2项账号双头测试，并将模型生成/目录本地HTTP测试接到生产 BuiltInAccountWire；覆盖双头、401刷新后保留标识、二次401不降级、未登录零网络及调用方覆盖认证拒绝。既有重定向、取消、工具与图像流测试仍通过。ADR检查40项、文档检查957份/297任务通过，diff检查通过。日志位于本地忽略路径 `build/account-client-id-final.log`。本轮未重新登录、未执行设备测试、未提交或推送；新双头真实服务端验收尚未执行。
 
 ## 仅账号访问内置模型
 
@@ -126,7 +126,7 @@ Owner 采纳 HTML 原型确定交互、Android 继续使用 Compose 的方案。
 
 `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false' scripts/check-all.sh --all` 退出0，日志 `build/ui-redesign-final-all.log`。283项主机脚本、文档/ADR/国际化/秘密检查、静态分析与四变体lint、全模块测试、两渠道Debug及Release/R8构建、release-smoke测试APK编译、依赖锁及Debug/Release组件/进程/载荷/HTTP-TLS/Runtime制品边界均通过。Consumer/Developer Debug JVM分别1396/1531项，零失败/错误，各5项既有条件skip；新增4项账号状态测试通过。
 
-最终 `./gradlew spotlessCheck :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1 -Dorg.gradle.parallel=false` 退出0，日志 `build/ui-redesign-final-test-apks.log`。新增4个Compose场景只证明测试APK可编译，未执行设备断言。初轮并行回归中的既有SocketWireTest握手超时在单worker及完整门禁中未复现；未延长超时、删除或放宽断言，不将一次复跑推断为已确定根因。初轮格式与复杂度问题已修正，最终检查通过。
+最终 `./gradlew spotlessCheck :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1 -Dorg.gradle.parallel=false` 退出0，日志 `build/ui-redesign-final-test-apks.log`。新增4个Compose场景只证明测试APK可编译，未执行设备断言。初轮并行回归中的既有SocketWireTest握手超时在单worker及完整门禁中未复现；未延长超时、删除或放宽断言，不将一次复跑推断为已确定根因。
 
 主机产物保留在 `app/build/outputs/apk/`，源码与产物的本地完整性记录位于忽略的 `build/ui-redesign-acceptance/`。本轮源码改动未提交、未推送，原 `implementation-guide.md` 的无关修改保留。新UI尚未安装；浏览器视觉核验和设备交互验收没有通过结论，之前账号/语音阶段的设备成功不能替代本轮新界面验收。
 
@@ -174,7 +174,7 @@ API36 日常模拟器 `Helix_API_36` 的 Developer 包已保数据覆盖更新�
 
 日常 `Helix_API_36` 上保数据覆盖 Developer Debug，安装后 APK 字节与成功构建候选一致；7 项 App 与 12 项浏览器 instrumentation 全部通过。只读语音配置检查确认该实例仍是 automatic 选择，登录状态下派生 ASR `wss://api.hilex.me/ws/asr`、TTS `wss://api.hilex.me/ws/tts`，没有 `/v1/ws` 或旧域名回退。该检查不读取真实账号或证明其当前登录状态。安装及测试前后的第三方 Provider、会话、历史调用、工具可用性和语音设置摘要一致，数据库完整性为 ok；官方 Provider 已是 `https://api.hilex.me:443/v1`，本次无需再改数据库。其余 App 用例覆盖合成语音失败、插件名称 UI 和真实 Room 夹具中的当前插件来源/修订契约。中英文截图仅是合成 UI 展示复核，不冒充真实模型自然发现验收。
 
-证据在忽略的 `build/compatibility-audit-20261115/`，最终主机日志为 `accepted-debug-gate-r2.log`，设备结果和安装身份为 `app-device.xml`、`browser-device.xml`、`daily-receipt.json`。初轮编译与静态问题已修正并重跑，失败日志保留。本轮未卸载、清空用户数据、操作真机、提交、推送或发布；新域真实登录/生成/语音服务仍未进行带凭据端到端验收。
+证据在忽略的 `build/compatibility-audit-20261115/`，最终主机日志为 `accepted-debug-gate-r2.log`，设备结果和安装身份为 `app-device.xml`、`browser-device.xml`、`daily-receipt.json`。本轮未卸载、清空用户数据、操作真机、提交、推送或发布；新域真实登录/生成/语音服务仍未进行带凭据端到端验收。
 
 当前内置服务默认模型为 `gpt-6-luna`，不再用目录已不返回的 Qwen 作为新会话默认。服务稳定 ID 不变，已有会话/草稿的显式模型选择不自动替换。Luna 普通文本调用已有主机实测；当前客户端将关闭推理显式编码为 `none` 并使用 Chat Completions，有推理请求预先选用 Responses，不因失败跨协议重试。早期 tools 400 是历史观察，后续两轮真实探针的 Chat `none` 非流/流与 Responses `medium` 流均返回 502 / `unsupported_country_region_territory`，尚未到工具调用或回填，不应再将其描述为未实现路由或已确定的参数缺陷。脱敏状态与请求编号在忽略的 `build/luna-routing-20261115/real-probe.json`、`real-probe-retry.json`；未改变网络出口或绕过地区限制。
 

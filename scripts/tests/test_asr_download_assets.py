@@ -2,12 +2,14 @@
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 import zipfile
 from urllib.parse import urlparse, parse_qs
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('asr_download', ROOT / 'scripts/prepare-asr-download-assets.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

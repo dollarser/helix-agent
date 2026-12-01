@@ -22,7 +22,10 @@ internal class ChatToolTimeline(
         vararg args: Any,
     ): String = strings(resId, args)
 
-    fun hasCall(callId: String): Boolean = screenState.value.toolTimeline.any { it.callId == callId }
+    fun hasCall(
+        turnId: String,
+        callId: String,
+    ): Boolean = screenState.value.toolTimeline.any { it.turnId == turnId && it.callId == callId }
 
     /**
      * The open session's Progress card (HX2-07): the model's latest ledger right after a
@@ -101,6 +104,7 @@ internal class ChatToolTimeline(
     }
 
     fun attachCardToRow(
+        turnId: String,
         callId: String,
         card: ApprovalCardUi,
     ) {
@@ -108,7 +112,7 @@ internal class ChatToolTimeline(
             screen.copy(
                 toolTimeline =
                     screen.toolTimeline.map { row ->
-                        if (row.callId == callId) {
+                        if (row.turnId == turnId && row.callId == callId) {
                             row.copy(
                                 card = card,
                                 stateLabel = str(ConversationR.string.tool_state_awaiting_approval),
@@ -141,6 +145,7 @@ internal class ChatToolTimeline(
     }
 
     fun setCardStateForCall(
+        turnId: String,
         callId: String,
         state: ApprovalCardState,
         terminalDetail: String?,
@@ -154,7 +159,7 @@ internal class ChatToolTimeline(
                         // Scoped to THIS call's row: timeline rows keep their terminal
                         // cards (a denied card stays visible), so an unscoped update would
                         // relabel older calls' cards with this call's outcome.
-                        if (row.callId != callId) return@map row
+                        if (row.turnId != turnId || row.callId != callId) return@map row
                         // A user-denied card stays DENIED — a later framework rejection of
                         // the same call must not relabel the user's own decision.
                         if (keepDenied && card.state == ApprovalCardState.DENIED) return@map row

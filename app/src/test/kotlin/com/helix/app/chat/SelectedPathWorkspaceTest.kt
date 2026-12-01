@@ -58,6 +58,86 @@ class SelectedPathWorkspaceTest {
         assertEquals("UNAVAILABLE", records.getValue(id).availability)
     }
 
+    @Test fun sharedProjectReopensByLocationWithoutAllocationGeneration() {
+        val volume = temp.newFolder().toPath().toRealPath()
+        val directory =
+            java.nio.file.Files
+                .createDirectory(volume.resolve("project"))
+        val scope = SharedStorageAccess.volumeScope("test-volume")
+        val selected = FileScopePath(scope, "project")
+        val records = mutableMapOf<String, WorkspaceEntity>()
+        val repository =
+            WorkspaceRepository(dao(records), temp.newFolder().toPath()) {
+                throw java.io.IOException("No allocation generation")
+            }
+
+        fun service() = SessionWorkspaceService(repository, ScopeRootResolver { volume }) { error("No SAF") }
+        val reference = service().bindProject(selected)
+        val bound = FileScopePath.fromModelReference(reference)
+        java.nio.file.Files
+            .move(directory, volume.resolve("old"))
+        java.nio.file.Files
+            .createDirectory(directory)
+        val reopened = service()
+        assertEquals(reference, reopened.bind(reference))
+        assertEquals(reference, reopened.bindProject(selected))
+        assertEquals(directory, reopened.resolveRoot(bound.scopeId))
+        assertEquals(selected, reopened.source(bound))
+        assertThrows(java.io.IOException::class.java) { reopened.bind(selected.toModelReference()) }
+        assertThrows(java.io.IOException::class.java) { reopened.bindProject(FileScopePath("other", "project")) }
+        org.junit.Assert.assertNotEquals(
+            reference,
+            reopened.bindProject(FileScopePath(SharedStorageAccess.SCOPE_ID, "project")),
+        )
+    }
+
+    @Test fun revokedMissingMovedOrRedirectedProjectCannotBeUsedThroughStoredReference() {
+        val original = temp.newFolder().toPath().toRealPath()
+        val other = temp.newFolder().toPath().toRealPath()
+        java.nio.file.Files
+            .createDirectory(other.resolve("project"))
+        val selected = FileScopePath(SharedStorageAccess.SCOPE_ID, "project")
+        var volume = original
+        var granted = true
+        val repository = WorkspaceRepository(dao(mutableMapOf()), temp.newFolder().toPath())
+        val roots = ScopeRootResolver { if (granted) volume else throw ScopeNotAvailable("Permission absent") }
+        val service = SessionWorkspaceService(repository, roots) { error("No SAF") }
+        val directory = original.resolve("project")
+        assertThrows(ScopeNotAvailable::class.java) { service.bindProject(selected) }
+        java.nio.file.Files
+            .createFile(directory)
+        assertThrows(ScopeNotAvailable::class.java) { service.bindProject(selected) }
+        java.nio.file.Files
+            .delete(directory)
+        java.nio.file.Files
+            .createDirectory(directory)
+
+        fun bound() = FileScopePath.fromModelReference(service.bindProject(selected))
+        val revoked = bound()
+        granted = false
+        assertThrows(ScopeNotAvailable::class.java) { service.source(revoked) }
+        granted = true
+        val moved = bound()
+        volume = other
+        assertThrows(ScopeNotAvailable::class.java) { service.bind(moved.toModelReference()) }
+        volume = original
+        val missing = bound()
+        java.nio.file.Files
+            .delete(directory)
+        assertThrows(ScopeNotAvailable::class.java) { service.resolveRoot(missing.scopeId) }
+        java.nio.file.Files
+            .createDirectory(directory)
+        val redirected = bound()
+        java.nio.file.Files
+            .delete(directory)
+        java.nio.file.Files
+            .createSymbolicLink(directory, other.resolve("project"))
+        assertThrows(ScopeNotAvailable::class.java) { service.source(redirected) }
+        listOf(revoked, moved, missing, redirected).forEach { path ->
+            assertEquals("UNAVAILABLE", repository.find(path.scopeId)?.availability)
+        }
+    }
+
     private fun dao(records: MutableMap<String, WorkspaceEntity>): WorkspaceDao =
         Proxy.newProxyInstance(
             WorkspaceDao::class.java.classLoader,

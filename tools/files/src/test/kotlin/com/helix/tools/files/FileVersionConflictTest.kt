@@ -7,7 +7,7 @@ import org.junit.Test
 
 class FileVersionConflictTest {
     @Test fun missingAndUnconfirmedVersionsNeverPretendToBeAHash() {
-        for ((actual, shown) in listOf("missing" to "missing", "source-changed" to "unknown (changed)")) {
+        for ((actual, shown) in listOf("missing" to "missing", "missing-or-changed" to "unknown")) {
             val text = fileVersionConflict("scope:ws:main.txt", PreconditionHashMismatch("0".repeat(64), actual))
             assertTrue(text.contains("observedSha256=$shown"))
             assertTrue(text.contains("Re-read the file"))

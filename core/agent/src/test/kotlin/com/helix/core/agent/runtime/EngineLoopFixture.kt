@@ -159,8 +159,12 @@ internal class EngineLoopFixture(
             override fun prepareModelCalls(
                 calls: List<BufferedModelToolCall>,
                 directory: FileScopePath?,
-                exposedTools: List<ModelToolSchema>,
-            ) = calls
+                request: ModelRequest,
+                sessionId: String,
+            ): List<BufferedModelToolCall> {
+                check(request === requests.last() && sessionId == "session") { "Tool binding lost the request" }
+                return calls
+            }
 
             override suspend fun executeBatch(
                 request: ToolBatchRequest,
@@ -254,6 +258,7 @@ internal class EngineLoopFixture(
                 override suspend fun modelProviderFor(
                     providerId: String,
                     model: String,
+                    providerSnapshot: String?,
                 ) = provider
 
                 override suspend fun contextSettings(

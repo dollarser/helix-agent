@@ -50,6 +50,18 @@ class ComposerInputStateTest {
         assertTrue(state.stagedIds("session").isEmpty())
     }
 
+    @Test fun explicitRemovalKeepsTheOwnerButNavigationInvalidatesTheSnapshot() {
+        val state = ComposerInputState()
+        state.admit(entry("file")) { "session" }
+        state.removeStaged(listOf("file"))
+        assertEquals(emptyList<String>(), state.draftAttachmentIds("session"))
+        state.clearStaged()
+        assertNull(state.draftAttachmentIds("session"))
+        state.admit(entry("other-file", "other")) { "other" }
+        assertNull(state.draftAttachmentIds("session"))
+        assertEquals(listOf("other-file"), state.draftAttachmentIds("other"))
+    }
+
     @Test fun restoreOwnsSnapshotAndOldReceiptKeepsNewAttachments() {
         val state = ComposerInputState()
         val restored = mutableListOf(entry("accepted"))

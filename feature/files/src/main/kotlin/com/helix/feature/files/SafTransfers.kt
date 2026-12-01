@@ -70,6 +70,13 @@ class SafTreeEnumerationLimit : RuntimeException("SAF tree exceeds the enumerati
  * Production: [ContentResolverSafTreeDestination].
  */
 interface SafTreeDestination {
+    /** Looks up a same-name file without creating or opening it for writing. */
+    fun existingFileUri(
+        scopeId: String,
+        parentPath: String,
+        displayName: String,
+    ): String?
+
     fun destinationUri(
         scopeId: String,
         parentPath: String,

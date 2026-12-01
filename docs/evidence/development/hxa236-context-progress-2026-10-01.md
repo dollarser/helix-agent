@@ -36,7 +36,7 @@ Dispatcher 仅对可信宿主创建的实际 `JobObservationExecutor`、成功�
 | Provider→Core→Dispatcher→Runtime→等待→收取→产物哈希及请求快照审计 | 扩展 JobAwaitLoopDeviceTest | 保留原端到端断言，仅编译；不把脚本模型当真实模型 |
 | 换目录/取消/恢复/插件撤销及原输出导入 | 原 LinuxJobObservationPortTest、JobObservationIsolationTest、DetachedJobControlDeviceTest 等对应边界，新增上下文可见绑定撤销反例 | 主机覆盖与实际联合设备旅程分别记账，完整进程矩阵/OEM 仍需指定条件 |
 
-本轮没有执行设备或付费账号，没有削弱原权限/副作用/超时断言。旧名称白名单测试改为证明普通同名工具不获例外，原真正重复观察 STOP 仍保留。中间构建、格式与新回归失败保存在 `build/hxa236-followup/`：缺字段解析、诊断白名单接线、HelixStorage 测试关闭方式和类型/格式问题已逐项修正，不隐藏旧失败。
+本轮没有执行设备或付费账号，没有削弱原权限/副作用/超时断言。旧名称白名单测试改为证明普通同名工具不获例外，原真正重复观察 STOP 仍保留。回归补齐缺字段解析和诊断白名单接线。
 
 ## 验证记录
 

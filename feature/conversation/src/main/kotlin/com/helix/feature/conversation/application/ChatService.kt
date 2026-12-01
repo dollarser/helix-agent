@@ -510,10 +510,9 @@ class ChatService(
             reportFailure = { Log.w("SessionWork", "Session drain failed", it) },
             recoverInputs = { session ->
                 AutomaticInputRecovery(inputRecoveryStore, clock, { candidate ->
-                    sessionInputDelivery.revalidate(
+                    sessionInputDelivery.validateRecovery(
                         InputDeliveryKey(candidate.inputId, candidate.sessionId, candidate.revision),
-                        parkFailure = false,
-                    ) != null
+                    )
                 }, { str(R.string.session_input_recovery_ended) }).recover(session)
             },
         )
@@ -559,6 +558,10 @@ class ChatService(
     // (sendNow): atomic visibility keeps fresh opens visible to racing sends, and
     // compare-and-set prevents a stale failed lookup from clearing a newer selection.
     private val screenNavigationGate = Any()
+
+    // Protected by screenNavigationGate. Same-session screen reads do not change the navigation owner.
+    private val _navigationRevision = MutableStateFlow(0L)
+    val navigationRevision = _navigationRevision.asStateFlow()
     private val screenReadRevision =
         java.util.concurrent.atomic
             .AtomicLong()
@@ -568,10 +571,14 @@ class ChatService(
     private var openSessionId: String?
         get() = openSession.get()
         set(value) {
-            synchronized(screenNavigationGate) {
-                screenReadRevision.incrementAndGet()
-                openSession.set(value)
-            }
+            selectNavigationTarget(value)
+        }
+
+    private fun selectNavigationTarget(id: String?): Long =
+        synchronized(screenNavigationGate) {
+            screenReadRevision.incrementAndGet()
+            openSession.set(id)
+            (_navigationRevision.value + 1).also { _navigationRevision.value = it }
         }
 
     @Volatile
@@ -695,13 +702,16 @@ class ChatService(
             if (openSessionId != null || preparingDraft) return@launch
             val target = conversationLaunchStore.target()
             val session = (target as? ConversationLaunchTarget.Session)?.let { catalog.selection(it.sessionId) }
+            val defaultProject = if (session == null || session.archived) catalog.lastStartedProject(false) else null
             // Resolve Room off-main, then arbitrate with explicit UI navigation in one UI turn.
             withContext(Dispatchers.Main.immediate) {
                 if (openSessionId != null || preparingDraft) return@withContext
                 if (session != null && !session.archived) {
                     openSession(session.id)
                 } else {
-                    newSessionDraft()
+                    // No user action to authorize a directory check during launch. Restore the
+                    // project identity; persisting the draft revalidates it and its directory.
+                    openSessionDraft(defaultProject?.directory, defaultProject)
                 }
             }
         }
@@ -716,7 +726,13 @@ class ChatService(
     private val sessionDraft: SessionDraft? get() = drafts.current
     private val preparingDraft: Boolean get() = drafts.preparing
 
-    fun newSessionDraft(): String? = openSessionDraft(null)
+    fun newUnassignedDraft(): String? = openSessionDraft(null)
+
+    /** Global entry only. Browsing/opening a draft never advances the durable selection. */
+    suspend fun newGlobalDraft(
+        expectedSessionId: String?,
+        admit: () -> Boolean = { true },
+    ): String? = resolveContextDraft(null, expectedSessionId, admit) { catalog.lastStartedProject(true) }
 
     /** Current selection authority; screen projections may still describe the previous conversation. */
     fun isCurrentConversation(sessionId: String): Boolean = openSessionId == sessionId
@@ -752,7 +768,7 @@ class ChatService(
     ): String? = newContextDraft(projectId, reference, expectedSessionId, admit)
 
     suspend fun newProjectDraft(
-        projectId: String,
+        projectId: String?,
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
     ): String? = newContextDraft(projectId, null, expectedSessionId, admit)
@@ -762,10 +778,17 @@ class ChatService(
         reference: String?,
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
+    ): String? = resolveContextDraft(reference, expectedSessionId, admit) { catalog.projectSelection(projectId) }
+
+    private suspend fun resolveContextDraft(
+        reference: String?,
+        expectedSessionId: String?,
+        admit: () -> Boolean,
+        project: () -> DraftProject?,
     ): String? {
-        val changed = withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { openSessionId != expectedSessionId }
+        val changed = withContext(Dispatchers.Main.immediate) { openSessionId != expectedSessionId || !admit() }
         if (changed) return null
-        val selection = withContext(Dispatchers.IO) { catalog.projectSelection(projectId) }
+        val selection = withContext(Dispatchers.IO) { project() }
         val bound = withContext(Dispatchers.IO) { reference?.let(bindSessionDirectory) ?: selection?.directory }
         return withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             if (openSessionId == expectedSessionId && admit()) openSessionDraft(bound, selection) else null
@@ -932,10 +955,6 @@ class ChatService(
             id
         }
 
-    private val forkBusy =
-        java.util.concurrent.atomic
-            .AtomicBoolean(false)
-
     /** User-only history branching. A fresh session uses the current new-session authorization default. */
     suspend fun forkSession(
         sessionId: String,
@@ -950,20 +969,22 @@ class ChatService(
     @Suppress("TooGenericExceptionCaught", "SwallowedException") // UI boundary: safe failure, never exception bodies.
     fun forkFromMessage(messageId: String) {
         val source = openSessionId ?: return
-        if (!forkBusy.compareAndSet(false, true)) return
-        workScope.launch {
-            try {
-                val id = forkSession(source, messageId)
-                if (openSessionId == source) {
-                    dismissBlocked()
-                    openSession(id)
+        workScope.launch(Dispatchers.Main.immediate) {
+            val id =
+                try {
+                    forkSession(source, messageId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: ForkPrefixException) {
+                    if (openSessionId == source) setBlocked(str(R.string.session_fork_incomplete))
+                    return@launch
+                } catch (_: Exception) {
+                    if (openSessionId == source) setBlocked(str(R.string.session_fork_failed))
+                    return@launch
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                if (openSessionId == source) setBlocked(str(R.string.session_fork_failed))
-            } finally {
-                forkBusy.set(false)
+            if (openSessionId == source) {
+                dismissBlocked()
+                openSession(id)
             }
         }
     }
@@ -991,6 +1012,18 @@ class ChatService(
 
     /** Opens a session: loads its persisted messages and selected model identity. */
     fun openSession(id: String) {
+        selectSession(id)
+    }
+
+    /** Capture the navigation that a newly opening window must actually present. */
+    fun selectSessionForPresentation(id: String): Long? {
+        synchronized(screenNavigationGate) {
+            if (openSessionId == id) return navigationRevision.value
+        }
+        return if (sessions.value.any { it.id == id }) selectSession(id) else null
+    }
+
+    private fun selectSession(id: String): Long? {
         val openingSearchQuery =
             sessionSearch.value
                 .takeIf { state ->
@@ -1000,10 +1033,10 @@ class ChatService(
                     }
                 }?.query
         dismissGoalReminder()
-        if (preparingDraft) return
+        if (preparingDraft) return null
         cancelPendingSend()
         drafts.clear()
-        openSessionId = id
+        val revision = selectNavigationTarget(id)
         conversationLaunchStore.selectSession(id)
         clearStagedAttachments()
         clearSessionSearch()
@@ -1025,6 +1058,7 @@ class ChatService(
             refreshScreen()
             if (openingSearchQuery != null && openSessionId == id) findHistoryMessage(openingSearchQuery, null, null)
         }
+        return revision
     }
 
     /**
@@ -1046,11 +1080,14 @@ class ChatService(
     }
 
     /** Fail closed before an irreversible privacy erase; active work must be stopped first. */
-    fun preparePermanentDeletion(sessionId: String) {
+    fun requireIdleForDeletion(sessionId: String) {
         synchronized(turnGate) {
             check(turnEngine.liveExecution.active(sessionId) == null) { "SESSION_ACTIVE_STOP_REQUIRED" }
-            revokeGoalIntent(sessionId)
         }
+    }
+
+    fun onSessionPermanentlyDeleted(sessionId: String) {
+        synchronized(turnGate) { revokeGoalIntent(sessionId) }
         if (openSessionId == sessionId) {
             openSessionId = null
             conversationLaunchStore.selectNewDraft()
@@ -1139,7 +1176,7 @@ class ChatService(
                         return@withLock false
                     }
                     if (openSessionId != expectedSessionId) return@withLock false
-                    val id = openSessionId ?: openSessionDraft(null) ?: return@withLock false
+                    val id = openSessionId ?: newUnassignedDraft() ?: return@withLock false
                     val old =
                         inputCache.read(id)
                             ?: ChatSubmission(id, 0, idGenerator(), "")
@@ -1226,31 +1263,42 @@ class ChatService(
         providerId: String,
         modelId: String,
     ) {
-        workScope.launch {
-            val sessionId = openSessionId ?: return@launch
+        val sessionId = openSessionId ?: return
+        sessionActions.submit {
+            if (sessionId != openSessionId) return@submit
             if (providers.source(providerId, modelId)?.let {
                     it.chatSelectable && modelId in it.conversationModels
                 } != true
             ) {
                 setBlocked(str(ConversationR.string.chat_blocked_provider_untested))
-                return@launch
+                return@submit
             }
-            sessionDraft?.takeIf { it.session.id == sessionId }?.let {
-                drafts.model(it.session.id, providerId, modelId)
+            val draft = sessionDraft?.takeIf { it.session.id == sessionId }
+            if (modelSelectionBusy(sessionId, draft != null)) {
+                setBlocked(str(SessionModelSelectionResult.BUSY.messageRes))
+                return@submit
+            }
+            draft?.let {
+                if (drafts.modelAndReasoning(it, providerId, modelId, it.control.reasoning) == null) {
+                    setBlocked(str(SessionModelSelectionResult.BUSY.messageRes))
+                    return@submit
+                }
                 conversationLaunchStore.selectDraftModel(providerId, modelId)
                 refreshScreen()
-                return@launch
+                return@submit
             }
-            if (turnGateHolds(sessionId)) return@launch // a turn in flight owns the session's target
             try {
                 catalog.bindProvider(sessionId, providerId, modelId)
                 conversationLaunchStore.selectDraftModel(providerId, modelId)
             } catch (_: IllegalArgumentException) {
-                // Swallowed deliberately: the IAE message carries the internal session id,
-                // and the user-visible label stays the one stable, path-free sentence
-                // (ADR-0014 §7: no raw internals in user-visible errors).
-                setBlocked(str(R.string.chat_blocked_session_bound))
-                return@launch
+                val reason =
+                    if (turnGateHolds(sessionId)) {
+                        SessionModelSelectionResult.BUSY.messageRes
+                    } else {
+                        R.string.chat_blocked_session_bound
+                    }
+                setBlocked(str(reason))
+                return@submit
             }
             refreshScreen()
         }
@@ -1303,7 +1351,6 @@ class ChatService(
                 )
             )
 
-    @Suppress("TooGenericExceptionCaught") // A failed local transaction is an explicit receipt, never a success.
     private fun commitModelSelection(
         requestedSession: String?,
         providerId: String,
@@ -1332,24 +1379,42 @@ class ChatService(
                 )
             if (rejection != null) return@synchronized rejection
             if (actual == target) return@synchronized SessionModelSelectionResult.APPLIED
-            val sessionId = requireNotNull(requestedSession)
-            try {
-                val next =
-                    if (draft != null) {
-                        drafts.modelAndReasoning(draft, providerId, modelId, nextReasoning)
-                            ?: return@synchronized SessionModelSelectionResult.BUSY
-                    } else {
-                        current.copy(reasoning = nextReasoning).also {
-                            check(catalog.persistSettings(sessionId, providerId, modelId, it, null))
-                        }
-                    }
-                if (openSessionId == sessionId) _runControl.value = next
-                conversationLaunchStore.selectDraftModel(providerId, modelId)
-                SessionModelSelectionResult.APPLIED
-            } catch (_: Exception) {
-                SessionModelSelectionResult.FAILED
-            }
+            saveModelSelection(
+                requireNotNull(requestedSession),
+                draft,
+                providerId,
+                modelId,
+                current.copy(reasoning = nextReasoning),
+            )
         }
+
+    /** Caller holds turnGate and has validated the requested selection. */
+    @Suppress("TooGenericExceptionCaught") // A failed local transaction is an explicit receipt, never a success.
+    private fun saveModelSelection(
+        sessionId: String,
+        draft: SessionDraft?,
+        providerId: String,
+        modelId: String,
+        control: RunControlConfig,
+    ): SessionModelSelectionResult {
+        return try {
+            val next =
+                if (draft != null) {
+                    drafts.modelAndReasoning(draft, providerId, modelId, control.reasoning)
+                        ?: return SessionModelSelectionResult.BUSY
+                } else {
+                    check(catalog.persistSettings(sessionId, providerId, modelId, control, null))
+                    control
+                }
+            if (openSessionId == sessionId) _runControl.value = next
+            conversationLaunchStore.selectDraftModel(providerId, modelId)
+            SessionModelSelectionResult.APPLIED
+        } catch (_: IllegalArgumentException) {
+            if (turnGateHolds(sessionId)) SessionModelSelectionResult.BUSY else SessionModelSelectionResult.FAILED
+        } catch (_: Exception) {
+            SessionModelSelectionResult.FAILED
+        }
+    }
 
     private fun validateModelSelection(
         requestedSession: String?,
@@ -2003,6 +2068,8 @@ class ChatService(
 
     fun currentStagedAttachmentIds(expectedSessionId: String? = null): List<String> =
         inputState.stagedIds(expectedSessionId)
+
+    fun stagedDraftAttachmentIds(sessionId: String): List<String>? = inputState.draftAttachmentIds(sessionId)
 
     /** CAS acknowledgement: an old receipt cannot clear an edited draft or another session. */
     suspend fun acknowledgeSubmission(receipt: ChatSubmissionReceipt): Boolean =
@@ -3768,12 +3835,12 @@ class ChatService(
             synchronized(screenNavigationGate) {
                 val id = openSessionId ?: return null
                 if (sessionDraft?.session?.id == id) return null
-                id to screenReadRevision.get()
+                id to navigationRevision.value
             }
         // A failed read propagates. Only a successful missing-row read can close this identity.
         val exists = catalog.selection(captured.first) != null
         return synchronized(screenNavigationGate) {
-            if (openSessionId != captured.first || screenReadRevision.get() != captured.second ||
+            if (openSessionId != captured.first || navigationRevision.value != captured.second ||
                 sessionDraft?.session?.id == captured.first
             ) {
                 return@synchronized null
@@ -3781,7 +3848,7 @@ class ChatService(
             if (exists) {
                 captured.first
             } else {
-                if (openSession.compareAndSet(captured.first, null)) screenReadRevision.incrementAndGet()
+                openSessionId = null
                 null
             }
         }
@@ -3926,11 +3993,7 @@ class ChatService(
             }
             val applied = applyPersistedScreen(snapshot)
             if (!applied || !snapshot.sessionMissing) return@synchronized
-            if (screenReadRevision.get() == request.history.revision &&
-                openSession.compareAndSet(request.history.sessionId, null)
-            ) {
-                screenReadRevision.incrementAndGet()
-            }
+            if (screenReadRevision.get() == request.history.revision) openSessionId = null
         }
     }
 

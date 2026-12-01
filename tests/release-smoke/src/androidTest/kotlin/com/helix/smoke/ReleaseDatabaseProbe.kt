@@ -19,21 +19,44 @@ internal class ReleaseDatabaseProbe(
         return query(
             "SELECT c.state||'|'||coalesce(r.status,'')||'|'||t.state||'|'||coalesce(r.summary,'')||'|'||c.id " +
                 "FROM tool_calls c JOIN turns t ON t.id=c.turnId " +
-                "LEFT JOIN tool_results r ON r.toolCallId=c.id WHERE c.modelIntent='Check $id';",
+                "LEFT JOIN tool_results r ON r.toolCallId=c.id WHERE c.id IN (${localIds(id)});",
         )
     }
 
     fun count(id: String): Int {
         require(id.matches(Regex("r8-[a-z0-9-]+")))
-        return query("SELECT count(*) FROM tool_calls WHERE modelIntent='Check $id';").trim().toInt()
+        return query("SELECT count(*) FROM tool_calls WHERE id IN (${localIds(id)});").trim().toInt()
     }
 
     fun reviewCount(id: String): Int {
         require(id.matches(Regex("r8-[a-z0-9-]+")))
         return query(
             "SELECT count(*) FROM tool_call_reviews r JOIN tool_calls c ON c.id=r.toolCallId " +
-                "WHERE c.modelIntent='Check $id';",
+                "WHERE c.id IN (${localIds(id)});",
         ).toInt()
+    }
+
+    // Provider call IDs are not the local execution IDs. Recover the exact mapping from
+    // the persisted assistant batch rather than planting a marker in business arguments.
+    private val batches = mutableMapOf<String, List<Pair<String, String>>>()
+
+    private fun localIds(wireId: String): String {
+        val references = query("SELECT DISTINCT contentRef FROM messages WHERE kind='TOOL_CALLS' AND role='ASSISTANT';")
+        return references
+            .lineSequence()
+            .filter(String::isNotBlank)
+            .flatMap { ref ->
+                batches.getOrPut(ref) {
+                    val path = org.json.JSONObject(ref).getString("path")
+                    require(path.matches(Regex("content/[0-9a-f]{2}/[0-9a-f]{64}")))
+                    val calls = org.json.JSONArray(shell("su 0 cat /data/user/0/$target/files/helix-content/$path"))
+                    (0 until calls.length()).map { i ->
+                        val call = calls.getJSONObject(i)
+                        call.getString("id") to call.getString("localId")
+                    }
+                }
+            }.filter { it.first == wireId }
+            .joinToString { (_, local) -> "'${local.replace("'", "''")}'" }
     }
 
     fun diagnostic(): String =

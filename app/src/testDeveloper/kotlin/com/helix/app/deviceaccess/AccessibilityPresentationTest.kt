@@ -17,7 +17,7 @@ class AccessibilityPresentationTest {
     }
 
     @Test fun readyRequiresAllDeclaredServicesGrantedAndBound() {
-        assertEquals(R.string.device_access_backend_ready, accessibilityPresentation(2, 2, 2).status)
+        assertEquals(R.string.device_access_authorized, accessibilityPresentation(2, 2, 2).status)
     }
 
     @Test fun noServicesDoesNotClaimReady() {

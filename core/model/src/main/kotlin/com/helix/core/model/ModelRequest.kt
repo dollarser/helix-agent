@@ -81,17 +81,22 @@ data class AssistantToolCall(
     val argumentsJson: String,
 ) {
     init {
-        require(argumentsJson.isNotBlank()) { "tool call arguments must not be blank" }
-        require(argumentsJson.none { it == '\u0000' }) { "tool call arguments must not contain NUL" }
-        val parsed = ModelJson.parse(argumentsJson)
-        require(parsed is JsonNode.Obj) { "tool call arguments must be a JSON object" }
-        require(parsed.entries.size <= MAX_ARGUMENT_ENTRIES) {
-            "tool call arguments have too many entries (max $MAX_ARGUMENT_ENTRIES)"
-        }
+        requireReplayableArguments(argumentsJson)
     }
 
-    internal companion object {
-        const val MAX_ARGUMENT_ENTRIES = 512
+    companion object {
+        internal const val MAX_ARGUMENT_ENTRIES = 512
+
+        /** The pre-dispatch gate must not execute an object that the next request cannot represent. */
+        fun requireReplayableArguments(argumentsJson: String) {
+            require(argumentsJson.isNotBlank()) { "tool call arguments must not be blank" }
+            require(argumentsJson.none { it == '\u0000' }) { "tool call arguments must not contain NUL" }
+            val parsed = ModelJson.parse(argumentsJson)
+            require(parsed is JsonNode.Obj) { "tool call arguments must be a JSON object" }
+            require(parsed.entries.size <= MAX_ARGUMENT_ENTRIES) {
+                "tool call arguments have too many entries (max $MAX_ARGUMENT_ENTRIES)"
+            }
+        }
     }
 }
 
@@ -118,22 +123,40 @@ data class ModelMessage(
     val toolName: ToolName? = null,
     val toolCalls: List<AssistantToolCall> = emptyList(),
     val imageOmission: ToolImageOmission? = null,
+    val isToolError: Boolean = false,
+    val responseReviewControl: Boolean = false,
+    val omittedUserImages: Int = 0,
 ) {
+    /** The review instruction remains at the historical answer boundary. */
+    val leadingSystem: Boolean get() = role == ModelRole.SYSTEM && !responseReviewControl
+
     /** Wire text includes a closed observation notice without changing canonical history text. */
-    val modelText: String get() = text + imageOmission?.notice.orEmpty()
+    val modelText: String
+        get() {
+            if (omittedUserImages == 0) return text + imageOmission?.notice.orEmpty()
+            val notice = "\n[Trailing user image attachments omitted from this request: $omittedUserImages.]"
+            if (text.length + notice.length <= MAX_TEXT_LENGTH) return text + notice
+            val suffix = "\n[End of earlier message text omitted.]$notice"
+            return text.take(MAX_TEXT_LENGTH - suffix.length).dropLastWhile { it.isHighSurrogate() } + suffix
+        }
 
     /** Strip only typed visual projection, never arbitrary text, identity or tool-call changes. */
-    fun withoutVisualProjection(): ModelMessage = copy(images = emptyList(), imageOmission = null)
+    fun withoutVisualProjection(): ModelMessage =
+        copy(images = emptyList(), imageOmission = null, omittedUserImages = 0)
 
     init {
+        require(!responseReviewControl || role == ModelRole.SYSTEM)
         val isToolCallStep = role == ModelRole.ASSISTANT && toolCalls.isNotEmpty()
         require(text.isNotBlank() || isToolCallStep) { "message text must not be blank" }
         require(text.none { it == '\u0000' }) { "message text must not contain NUL" }
-        require(modelText.length <= MAX_TEXT_LENGTH) { "message text exceeds $MAX_TEXT_LENGTH chars" }
+        require(omittedUserImages >= 0 && (omittedUserImages == 0 || role == ModelRole.USER))
+        require(text.length <= MAX_TEXT_LENGTH && modelText.length <= MAX_TEXT_LENGTH) {
+            "message text exceeds $MAX_TEXT_LENGTH chars"
+        }
         require(imageOmission == null || (role == ModelRole.TOOL && images.isEmpty())) {
             "only a tool result without pixels may carry an image omission"
         }
-        require(images.size <= MAX_IMAGES_PER_MESSAGE) {
+        require(omittedUserImages <= MAX_IMAGES_PER_MESSAGE - images.size) {
             "at most $MAX_IMAGES_PER_MESSAGE images per message"
         }
         when (role) {
@@ -143,8 +166,8 @@ data class ModelMessage(
             }
 
             else -> {
-                require(toolCallId == null && toolName == null) {
-                    "only tool result messages may carry toolCallId/toolName"
+                require(toolCallId == null && toolName == null && !isToolError) {
+                    "only tool result messages may carry toolCallId/toolName/isToolError"
                 }
             }
         }
@@ -183,6 +206,8 @@ data class ModelToolSchema(
     val inputSchemaJson: String,
     /** Trusted host identity; provider encoders never put it on the wire. */
     val bindingRef: ToolBindingRef? = null,
+    /** Host-only expansion of Skill selectors offered by this specific request. */
+    val skillReadBindings: Map<String, Map<String, String>> = emptyMap(),
 ) {
     init {
         require(description.isNotBlank()) { "tool description must not be blank" }
@@ -214,8 +239,8 @@ data class ModelToolSchema(
  *
  * Invariants (all fail closed at construction):
  * - [model] is a non-blank model id without whitespace/control characters;
- * - [messages] is 1..[MAX_MESSAGES] and the **last** message is a [ModelRole.USER] or
- *   [ModelRole.TOOL] message (a request must never end on an assistant/system turn);
+ * - [messages] is 1..[MAX_MESSAGES] and the **last** message is user input, a tool result, or a typed host review
+ *   immediately following the delivered assistant answer;
  * - [tools] has unique names; provider and context capacity are checked at request admission;
  * - [temperature] (when set) is a finite value in 0.0..2.0;
  * - [maxOutputTokens] (when set) is at least 1;
@@ -254,10 +279,7 @@ data class ModelRequest(
         ) {
             "Image disclosure belongs to a different model"
         }
-        val lastRole = messages.last().role
-        require(lastRole == ModelRole.USER || lastRole == ModelRole.TOOL) {
-            "the last message must be a user or tool message, was: $lastRole"
-        }
+        require(messages.hasRequestBoundary()) { "request must end with user input, a tool result or an answer review" }
         val names = tools.map { it.name.value }
         require(names.toSet().size == names.size) { "duplicate tool name in request tools" }
         temperature?.let { t ->
@@ -284,4 +306,12 @@ data class ModelRequest(
         const val MAX_STOP_SEQUENCES = 4
         const val MAX_STOP_SEQUENCE_LENGTH = 64
     }
+}
+
+/** Only the host's typed review of an actual assistant answer can end a request in SYSTEM. */
+fun List<ModelMessage>.hasRequestBoundary(): Boolean {
+    val last = lastOrNull() ?: return false
+    val preceding = getOrNull(lastIndex - 1)
+    return last.role == ModelRole.USER || last.role == ModelRole.TOOL ||
+        (last.responseReviewControl && preceding?.role == ModelRole.ASSISTANT && preceding.toolCalls.isEmpty())
 }

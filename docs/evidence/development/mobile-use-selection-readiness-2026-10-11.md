@@ -14,7 +14,7 @@
 
 手动开启“默认新会话启用”同样被拒绝并进入对应设置，不保存失败开关。会话错误入口使用具体的配置/授权标签，修正扩展卡旧“到会话设置选择范围并启动”的说明。
 
-参考与取舍见[HXA-271](../../development/tasks/HXA-271.md#阶段6mobile-use-会话开启前检查)及[权限ADR](../../adr/permissions/001-session-authorization.md#decision-history--2026-10-11mobile-use-开启前就绪检查)。原始日志、只读数据库副本及制品置于ignored build/mobile-use-selection-20261011，不进入仓库。
+参考与取舍见[HXA-271](../../completion-records/HXA-271.md#阶段6mobile-use-会话开启前检查)及[权限ADR](../../adr/permissions/001-session-authorization.md#decision-history--2026-10-11mobile-use-开启前就绪检查)。原始日志、只读数据库副本及制品置于ignored build/mobile-use-selection-20261011，不进入仓库。
 
 ## 本轮验证
 

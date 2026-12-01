@@ -181,6 +181,7 @@ private class JsonParser(
             expect('"', "object key")
             val key = readStringBody()
             if (!keys.add(key)) throw fail("duplicate object key")
+            skipWhitespace()
             expect(':', "object colon")
             entries.add(key to parseValue())
             skipWhitespace()

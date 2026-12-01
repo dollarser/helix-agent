@@ -63,7 +63,7 @@ class SessionRunControlDeviceTest {
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.runControl.value.mode == AgentMode.PLAN }
                 assertEquals(first, chat.materializeDraftSession(first))
 
-                chat.newSessionDraft()
+                chat.newUnassignedDraft()
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                     chat.screen.value.isDraft && chat.screen.value.openSessionId != first
                 }
@@ -88,7 +88,7 @@ class SessionRunControlDeviceTest {
                     chat.screen.value.openSessionId == first && chat.runControl.value.mode == AgentMode.PLAN
                 }
 
-                chat.newSessionDraft()
+                chat.newUnassignedDraft()
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                     chat.screen.value.isDraft && chat.screen.value.openSessionId != first &&
                         chat.screen.value.openSessionId != second

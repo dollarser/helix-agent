@@ -8,6 +8,7 @@ import com.helix.core.model.ModelRole
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.content.ContentRef
 import com.helix.core.storage.entity.MessageEntity
+import com.helix.feature.conversation.application.ForkPrefixException
 
 /** A fork contains a protocol-complete prefix, not an execution snapshot. */
 internal data class SessionForkPlan(
@@ -26,20 +27,35 @@ internal data class SessionForkPlan(
             messageId: String,
             checkActive: () -> Unit,
         ): SessionForkPlan {
-            val target = storage.messages.resolve(messageId)
-            require(
+            val target = storage.messages.find(messageId) ?: throw ForkPrefixException()
+            requireForkPrefix(
                 target.sessionId == sessionId && target.kind != KIND && target.supersededBy == null,
-            ) { "FORK_TARGET" }
+            )
             val rows = prefix(storage, sessionId, target.sequence, checkActive)
             val checkpointRow = rows.lastOrNull { it.kind == ContextCompaction.KIND }
-            val checkpoint = ContextCompaction.checkpoint(storage, listOfNotNull(checkpointRow))
+            val checkpoint =
+                checkpointRow?.let { row ->
+                    val content = ContextHistory.read(storage, row)
+                    decodeForkCheckpoint(content, row.sequence)
+                }
             val active = ContextCompaction.retained(rows, checkpoint).filter { it.kind != KIND }
-            val boundary = completeBoundary(storage, active, checkActive)
-            require(boundary >= 0) { "FORK_EMPTY" }
+            val boundary = completeBoundary(active, checkActive) { ContextHistory.read(storage, it) }
             val copied = rows.filter { it.sequence <= boundary && it.kind != KIND }
-            require(checkpointRow == null || checkpointRow.sequence <= boundary) { "FORK_CHECKPOINT" }
+            requireForkPrefix(checkpointRow == null || checkpointRow.sequence <= boundary)
             return SessionForkPlan(copied, checkpoint, checkpointRow?.id, copied.last().id)
         }
+
+        private fun decodeForkCheckpoint(
+            content: String?,
+            sequence: Long,
+        ): ContextCheckpoint =
+            try {
+                ContextCompaction.decodeCheckpoint(content, sequence)
+            } catch (invalid: IllegalArgumentException) {
+                throw ForkPrefixException(invalid)
+            } catch (invalid: IllegalStateException) {
+                throw ForkPrefixException(invalid)
+            }
 
         private fun prefix(
             storage: HelixStorage,
@@ -52,18 +68,18 @@ internal data class SessionForkPlan(
             while (after < through) {
                 checkActive()
                 val page = storage.messages.pageAfter(sessionId, after, 256).takeWhile { it.sequence <= through }
-                require(page.isNotEmpty()) { "FORK_TARGET" }
-                require(rows.size + page.size <= MAX_ROWS) { "FORK_LIMIT" }
+                requireForkPrefix(page.isNotEmpty())
+                requireForkPrefix(rows.size + page.size <= MAX_ROWS)
                 rows.addAll(page)
                 after = page.last().sequence
             }
             return rows
         }
 
-        private fun completeBoundary(
-            storage: HelixStorage,
+        fun completeBoundary(
             rows: List<MessageEntity>,
             checkActive: () -> Unit,
+            read: (MessageEntity) -> String?,
         ): Long {
             val pending = mutableSetOf<String>()
             var boundary = -1L
@@ -71,32 +87,42 @@ internal data class SessionForkPlan(
             for (row in rows) {
                 checkActive()
                 val size = row.contentRef?.let { ContentRef.parse(it).size } ?: 0
-                require(size <= ContextHistory.MAX_BODY_BYTES - bytes) { "FORK_LIMIT" }
+                requireForkPrefix(size <= ContextHistory.MAX_BODY_BYTES - bytes)
                 bytes += size
                 val persisted =
                     ChatHistoryBuilder.PersistedRow(
                         null,
                         row.role,
                         row.kind,
-                        ContextHistory.read(storage, row),
+                        read(row),
                     )
-                val mapped = ChatHistoryBuilder.toModelMessagesStrict(listOf(persisted)).singleOrNull()
+                val mapped =
+                    try {
+                        ChatHistoryBuilder.toModelMessagesStrict(listOf(persisted)).singleOrNull()
+                    } catch (invalid: IllegalArgumentException) {
+                        throw ForkPrefixException(invalid)
+                    }
                 if (row.kind in setOf(ChatHistoryBuilder.KIND_TOOL_CALLS, ChatHistoryBuilder.KIND_TOOL_RESULT)) {
-                    require(mapped != null) { "FORK_PROTOCOL" }
+                    requireForkPrefix(mapped != null)
                 }
                 if (mapped != null) {
                     if (mapped.role == ModelRole.TOOL) {
-                        require(pending.remove(mapped.toolCallId?.value)) { "FORK_PROTOCOL" }
+                        requireForkPrefix(pending.remove(mapped.toolCallId?.value))
                     } else {
-                        require(pending.isEmpty()) { "FORK_PROTOCOL" }
+                        requireForkPrefix(pending.isEmpty())
                         val callIds = mapped.toolCalls.map { it.id.value }
-                        require(callIds.distinct().size == callIds.size) { "FORK_PROTOCOL" }
+                        requireForkPrefix(callIds.distinct().size == callIds.size)
                         pending.addAll(mapped.toolCalls.map { it.id.value })
                     }
                 }
                 if (pending.isEmpty()) boundary = row.sequence
             }
+            requireForkPrefix(boundary >= 0)
             return boundary
         }
     }
+}
+
+private fun requireForkPrefix(complete: Boolean) {
+    if (!complete) throw ForkPrefixException()
 }

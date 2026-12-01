@@ -1,7 +1,11 @@
 package com.helix.core.agent
 
+import com.helix.core.model.ModelRole
 import com.helix.core.model.ReasoningEffort
+import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolName
 import com.helix.core.model.TurnState
+import com.helix.core.model.hasRequestBoundary
 import com.helix.provider.api.ProviderContextSettings
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -20,6 +24,7 @@ class ContextCompactionRound(
     private var pendingFailure: String? = null
     private var terminalFailure: ModelStreamTerminal? = null
     private var summaryCommitted = false
+    private var ordinaryRequestFit = false
     private var observedInput = 0L
     private var observedEstimate = 0L
     private var summaryInputScale = 1.0
@@ -46,30 +51,18 @@ class ContextCompactionRound(
         return maxOf(calibrated, source.inputFloor(request.model))
     }
 
-    private suspend fun capacityFailure(request: TurnContextRequest): String? =
-        ContextCapacity.failure(
-            request.messages.size,
-            admissionInput(request),
-            request.maxOutputTokens,
-            com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
-            settings.window,
-        )
-
     @Suppress("ReturnCount") // Terminal latch, projection failure, successful continuation and summary admission.
     override suspend fun prepare(request: TurnContextRequest): PreparedContext {
         currentCoroutineContext().ensureActive()
         terminalFailure?.let { return PreparedContext(null, null, it, request) }
         val bounded =
             try {
-                ContextCompiler.projectContent(
-                    request.copy(maxOutputTokens = minOf(request.maxOutputTokens, settings.window / 4)),
-                    settings,
-                    inputScale,
-                )
+                ContextCapacity.projectRequest(request, settings, inputScale)
             } catch (failure: ContextCapacityException) {
                 return failedPreparation(request, failure.code)
             }
-        val hardFailure = capacityFailure(bounded)
+        val hardFailure = ContextCapacity.requestFailure(bounded, admissionInput(bounded), settings.window)
+        ordinaryRequestFit = hardFailure == null
         // A successful checkpoint permits progress even if the pressure trigger remains true.
         // Only an ordinary model call resets this allowance; the hard window is still enforced.
         if (summaryCommitted) {
@@ -78,6 +71,15 @@ class ContextCompactionRound(
             } else {
                 failedPreparation(bounded, hardFailure)
             }
+        }
+        if (!manual && pendingFailure == "CONTEXT_NO_GAIN" && hardFailure == null) {
+            val snapshot = bounded.historySnapshot
+            if ((snapshot != null && ContextSegments.remainingRequest(snapshot, emptySet(), bounded) == null) ||
+                !bounded.hasCompleteToolHistory()
+            ) {
+                return failedPreparation(bounded, "CONTEXT_NOT_COMPACTABLE")
+            }
+            return PreparedContext(bounded.modelRequest(), null, null, bounded)
         }
         return prepareSummary(bounded, hardFailure)
     }
@@ -236,8 +238,9 @@ class ContextCompactionRound(
             val code = requireNotNull(failure.errorCode)
             pendingFailure = code
             // Close every failed summary call with its usage, without publishing its text or history.
-            journal.commitCompaction(plan, nextId.takeIf { attempts < MAX_ATTEMPTS }, failureReason = code)
-            if (attempts < MAX_ATTEMPTS) return null
+            val continueCycle = attempts < MAX_ATTEMPTS || (!manual && code == "CONTEXT_NO_GAIN" && ordinaryRequestFit)
+            journal.commitCompaction(plan, nextId.takeIf { continueCycle }, failureReason = code)
+            if (continueCycle) return null
         }
         val terminal = failure.copy(errorCode = failure.errorCode?.let(::summaryTerminalCode))
         terminalFailure = terminal
@@ -257,6 +260,29 @@ private fun ContextSummaryFormat.shouldDeferSummary(
 ): Boolean {
     val noUsefulPlan = plan == null || !hasUsefulGain(plan, "")
     return !mustComplete && capacityFailure == null && noUsefulPlan
+}
+
+private fun TurnContextRequest.hasCompleteToolHistory(): Boolean {
+    if (!messages.hasRequestBoundary()) return false
+    val pending = mutableMapOf<ToolCallId, ToolName>()
+    val paired =
+        messages.all { message ->
+            when {
+                message.role == ModelRole.TOOL -> {
+                    pending.remove(message.toolCallId) == message.toolName
+                }
+
+                pending.isNotEmpty() -> {
+                    false
+                }
+
+                else -> {
+                    message.toolCalls.associateTo(pending) { it.id to it.name }
+                    true
+                }
+            }
+        }
+    return paired && pending.isEmpty()
 }
 
 private fun summaryTerminalCode(code: String): String =

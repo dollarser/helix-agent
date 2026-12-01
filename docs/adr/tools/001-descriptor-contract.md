@@ -21,6 +21,10 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 6. 机械门禁：`ContractHashGateTest`（`tools/framework`）逐字段证明每个安全字段单独变化都保持 `schemaHash` 不变而改变 `contractHash`，进而改变 `ApprovalBinding.hash`（旧凭证不匹配）；`ToolDispatcherTest` 证明 dispatcher 实际把当前 descriptor 的 `contractHash` 绑进呈现给 broker 的 binding。二者是"拒绝"的证据，不是 KDoc 约定。
 
 
+### 网页搜索的执行路径（HXA-290）
+
+内置 Luna 在当前账号的模型目录声明 `web_search`、用户开启原生搜索且会话允许时，通过账号网关的 Responses 接口使用托管搜索。单独配置的官方 OpenAI Responses 连接也支持原生搜索。原生搜索准入后，同一次请求移除本地同名函数。独立 `web_search` 按用户另行保存的设置使用 DeepSeek 或 Tavily。各路径的实测范围见 [HXA-290](../../completion-records/HXA-290.md)。
+
 ### 发现配套与执行权限（HXA-303）
 
 ToolDescriptor.discoveryCompanions 是能力提供方声明的同来源曝光配套，允许有限图中互相引用；宿主在当前已准入/可用的描述快照内展开并去重，不按插件名称补规则。集合随原子发布深复制并冻结，撤销/替换/跨来源描述不能补入。它不是运行强制依赖、能力开关或批准，不能自动安装、选用、执行或扩大访问；缺失配套仍保持缺失。
@@ -65,7 +69,7 @@ Browser/Mobile Use 的观察结果复用现有 ToolResult、InvocationOutcome �
 
 HXA-286 同时冻结跨域身份和完成语义：Turn/call 由原持久准入与调用建档创建；实际异步路径才创建 jobId/executionId；长期 ExecutionResource 的 resourceId/generation、生命周期 owner 与控制调用分开；artifactId 由原发布路径创建并保存来源与引用。MCP 内容 URI 不作为执行资源句柄。各 ID 的创建、持久、引用与清理责任沿原 owner，不以 ID 代替授权，也不让 287 按尚未定义的 Job 语义固定存储端口。
 
-[HXA-288](../../development/tasks/HXA-288.md) 在既有执行/结果通路上按实际缺口接续这些契约，不重建 Dispatcher/Job/产物平台：调用返回、实际执行退出、输出收尽与结果落盘分别有判据，关联原 Job 状态和产物发布；覆盖直接调用、观察和启动后观察。无进程/输出流时明确不适用，MCP/HTTP 不套 POSIX exit code 或完整 Job 生命周期。产物包含可信来源、会话/调用归属、用途、内容身份与引用；内部观察、交付文件、模型视觉输入不能靠工具名推断。保存、用户展示和实际披露给模型是不同事实，GC 服从活跃引用；产物不授予权限。
+[HXA-288](../../completion-records/HXA-288.md) 在既有执行/结果通路上按实际缺口接续这些契约，不重建 Dispatcher/Job/产物平台：调用返回、实际执行退出、输出收尽与结果落盘分别有判据，关联原 Job 状态和产物发布；覆盖直接调用、观察和启动后观察。无进程/输出流时明确不适用，MCP/HTTP 不套 POSIX exit code 或完整 Job 生命周期。产物包含可信来源、会话/调用归属、用途、内容身份与引用；内部观察、交付文件、模型视觉输入不能靠工具名推断。保存、用户展示和实际披露给模型是不同事实，GC 服从活跃引用；产物不授予权限。
 
 现有 R1 原子绑定、execution-start 屏障、审批消费和 UNKNOWN 不重放继续成立。逻辑完成/取消不证明 executor 退出；开始后失败不能宣称零副作用。新增工具必须沿同一 Dispatcher，实际 Runtime 隔离和平台约束不因统一契约而放宽。
 
@@ -170,13 +174,13 @@ Registry/Binding 与 303 发现配套是现行基线，不再迁移。286 聚焦
 
 ## Decision history — 2026-10-26：原生路径与正文定位
 
-HXA-289 的 `glob` / `grep` 采用原 Dispatcher、请求目录绑定和 Workspace 读授权；删除被替代的模型 `files.search`，文件管理 UI 的名称筛选仍有效。glob 使用有界非回溯路径匹配，grep 明确为 UTF-8 字面量搜索，不伪装支持正则。命中返回原 scope 身份，正文哈希绑定实际完整读取流；搜索行号和片段不是写入凭证。结果区分截断、未读、跳过及 complete，offset 重新扫描而非稳定快照；扫描/字节上限后缩小范围，不声称全局不存在。实现和验证归原 [HXA-289](../../development/tasks/HXA-289.md)，不新建索引、Shell 路径或权限。
+HXA-289 的 `glob` / `grep` 采用原 Dispatcher、请求目录绑定和 Workspace 读授权；删除被替代的模型 `files.search`，文件管理 UI 的名称筛选仍有效。glob 使用有界非回溯路径匹配，grep 明确为 UTF-8 字面量搜索，不伪装支持正则。命中返回原 scope 身份，正文哈希绑定实际完整读取流；搜索行号和片段不是写入凭证。结果区分截断、未读、跳过及 complete，offset 重新扫描而非稳定快照；扫描/字节上限后缩小范围，不声称全局不存在。实现和验证归原 [HXA-289](../../completion-records/HXA-289.md)，不新建索引、Shell 路径或权限。
 
 ## Decision history — 2026-11-07：独立网页正文读取
 
 Owner 授权完成后续事项。HXA-290 的 Fetch 采用独立 `web_fetch` 文本读取契约，保留 `http_fetch` 原始响应语义与 Provider/MCP 严格端点类型。网页 query 是请求数据，不是授权；新 URL 解析仍进入既有 SSRF、精确网络 scope、Dispatcher、取消和结果路径。OkHttp 负责 HTTP framing/解压，jsoup 仅本机解析受控字节，不增加浏览器、登录态、Node 或其他执行域。选用 MIT 解析库避免把旧正则去标签冒充通用正文提取，并保留完整上游许可。
 
-结果区分真实来源 URL、返回文本 hash、输入/正文截断与解析覆盖，不把摘要、空壳、登录页或搜索片段宣称为已读全文。第三方正文不能改变权限或成为宿主指令；保留实际下一请求消费和真实网页质量的独立验证要求。参考 [jsoup 官方说明](https://jsoup.org/) 与 [OWASP SSRF 防护](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)，实施状态及尚未验证范围归 [HXA-290](../../development/tasks/HXA-290.md)。
+结果区分真实来源 URL、返回文本 hash、输入/正文截断与解析覆盖，不把摘要、空壳、登录页或搜索片段宣称为已读全文。第三方正文不能改变权限或成为宿主指令；保留实际下一请求消费和真实网页质量的独立验证要求。参考 [jsoup 官方说明](https://jsoup.org/) 与 [OWASP SSRF 防护](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)，实施状态及尚未验证范围归 [HXA-290](../../completion-records/HXA-290.md)。
 
 
 ## Decision history — 2026-11-08：网页 URL 与内容编码失败边界
@@ -207,10 +211,10 @@ Owner 授权完成后续事项。HXA-290 的 Fetch 采用独立 `web_fetch` 文�
 
 按 owner 本轮「实现让 Helix 使用现有浏览器搜索，同时支持 deepseek 等大模型厂商的搜索」要求，区分两条执行路径，不将网页抓取冒充原生 API：
 
-- `browser_search(query, engine)` 支持显式选择 Bing、Google、DuckDuckGo，固定 HTTPS 查询地址，复用现有 Browser bridge 的会话归属、出站治理、导航、取消与容量。返回导航状态；模型需继续 `browser_wait` / `browser_snapshot` 获取页面证据。它不提供结构化 API 命中、不绕过网站登录或验证码，也不需要 Tavily/DeepSeek key。
+- `browser_search(query, engine?)` 省略引擎时使用浏览器保存的偏好，在审批前绑定；显式选择 Bing、Google、百度或 DuckDuckGo 仅覆盖本次调用。工具使用对应引擎的固定 HTTPS 查询地址，复用现有 Browser bridge 的会话归属、出站治理、导航、取消与容量。返回导航状态；模型需继续 `browser_wait` / `browser_snapshot` 获取页面证据。它不提供结构化 API 命中、不绕过网站登录或验证码，也不需要 Tavily/DeepSeek key。
 - `web_search` 由用户设置明确选定 Tavily Basic 或 DeepSeek Search，按服务商隔离 SecretStore 密钥，不复用聊天模型凭据，不自动 fallback 或开通收费服务。设置保存服务商与 opt-in；UI 切换服务商时关闭未保存的启用状态，只有显式保存才改变生效配置。
 - DeepSeek [官方独立 Search API](https://api-docs.deepseek.com/guides/search/) 是 `POST https://api.deepseek.com/v1/tools/search`、Bearer key；固定 `count=5`、`need_content=false`，query 按官方 1–128 Unicode 字符限制校验，`summary` 映射有界 snippet。该路径不调用聊天模型，亦不依赖某个模型支持 Responses。2026-11-11 文档标价成功且非空搜索每千次 US$0.75；实际账户计费以厂商为准，不以网络失败推断未扣费。
-- [Responses API](https://api-docs.deepseek.com/guides/responses_api/) 的 server-side `web_search` 与上述独立端点不是同一协议，官方支持限制不同；本轮没有向所有 OpenAI-compatible 模型盲目添加搜索 flag。OpenAI、Anthropic、Gemini 的原生搜索协议与引用约束未在本轮实现，不声明通用兼容。
+- [Responses API](https://api-docs.deepseek.com/guides/responses_api/) 的 server-side `web_search` 与上述独立端点不是同一协议，官方支持限制不同。是否允许托管搜索取决于连接和模型的实际协议能力。
 - 两个 API provider 共用既有固定端点 PinnedWebFetchTransport、响应上界、撤销重查和不重试契约。真实付费请求及真实模型消费与离线协议、模拟器验证分别记录。
 
 ### Decision history — 2026-11-12：OpenAI Responses 原生搜索准入
@@ -253,3 +257,29 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 ### Decision history — 2026-11-17：Mobile Use 技能渐进披露
 
 普通节点任务不再先强制加载完整长参考。`android-ui-task/SKILL.md` 保留当前授权/display、token 失效、按需动作后观察、不重放与效果/返回核验等共同决策；语义边界、视觉/手势和交接/display 细节分别按触发条件经 `skills_read_resource` 读取。现有参考内容保留并分组，资源继续进入 SkillLoader 的同一内容 hash，权限与调用机制不变。参考 [Agent Skills specification](https://agentskills.io/specification) 的按需资源结构与 [Anthropic authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) 的渐进披露原则，不拷贝其产品实现。真实节点 A/B 与此前点击观察实验分开，不能仅用正文变短推断任务更快或质量不降。
+
+### Decision history — 2026-11-23：读取的首段默认值和续读身份
+
+`session_read` 首段省略 `offset` 即从零开始；显式偏移仍需是非负、可表示的精确整数。消息 ID、正文哈希、引用及目标会话授权不推导。续读提示沿用同一个工具、身份、作用域和 `nextOffset`，不误用 `tools_read_result` 的 `resultRef`。只有保存的工具回执可自称 `tool_result`。知识库失败提示区分缺页版本、游标失配、内容不可交付与权限失效，不回显来源正文，也不自动重试或扩大授权。
+
+### Decision history — 2026-11-25：内置 Luna 的网关原生网页搜索
+
+账号网关在当前账号模型目录的 `responses_tools` 中为 Luna 声明 `web_search`。在现有网页搜索设置开启且本次会话允许搜索时，内置 Luna 使用绑定当前账号的 `/v1/responses` 请求原生工具。其他兼容地址和仅名称相同的模型不获得该能力。沿用原生搜索的引用处理、同名本地工具去重、取消与禁止自动重放规则。用户仍可单独配置独立搜索服务。
+
+依据网关交接 `ai-gateway/docs/luna-allowance.md`，每次响应最多一次内置工具调用，按账号共享每日搜索额度并受月度 token 和站点预算约束。超限由服务端返回，客户端不据本地次数推断余量；已发出的请求取消后计量可能仍待核对。
+
+### Decision history — 2026-11-26：通用模型提示的职责边界
+
+当前请求的公开工具与 schema 决定可调用表面。模型保留用户指定的服务，在缺少能力时发起一次相关搜索，再按下一请求给出的名称与 schema 调用。依赖补全、保留与逐出由宿主处理。工作区路径基准在工具输入整体说明一次，具体参数保留各自约束。展示目的用于帮助用户理解操作，普通调用可省略并使用现有宿主回退。参见[清单与一手依据](../../research/topics/builtin-host-model-boundaries-2026-11-26.md)。
+
+浏览器搜索的 `engine` 现为可选参数。宿主在准备调用时绑定浏览器的持久偏好，审批和执行使用同一目的站点。用户点名引擎时模型显式传入；该选择仅作用于本次搜索。参见[浏览器生命周期决策](../platform/002-browser-lifecycle.md)。
+
+### Decision history — 2026-11-27：用 `read` 读取文件和目录
+
+采用 [OpenCode v1.19.6 的文件／目录统一入口](https://github.com/anomalyco/opencode/blob/v1.19.6/packages/core/src/tool/read.ts)。对已绑定路径调用 `read`，执行器按目标类型返回 `type: "file"` 或 `type: "directory"`，不再注册独立的 `files_list` 或转发旧调用。查目录的直接子项不必先做 `stat`；找深层路径或搜索正文仍用 `glob`、`grep`。
+
+两种回复都用从 0 开始的 `offset`、`nextOffset` 和 `eof`。文件偏移是字节，保留 `maxBytes`、可选整文件 `includeSha256` 及原有内容和版本边界。目录偏移是排序后直接子项的索引，`entries` 为名称字符串数组；每页 `maxEntries` 默认 200、最多 1000，另受 16 KiB 完整 JSON 回执字节预算限制。未到 EOF 时按回执的 `nextOffset` 续读，不以返回数量推断结束。枚举不是目录快照、递归搜索或文件内容版本证据；无权限、路径不存在和读取失败均不能当作空目录。
+
+默认文件候选为 `read`、`write`、`edit`、`glob`、`grep`、`files_mkdir`、`view_image`。`files_stat`、复制、移动、删除、打包和解包保留原生能力，按需发现；默认候选不是实际曝光、批准或执行证明。[逐项竞品证据与缺口](../../research/topics/tool-and-plugin-competitive-review-2026-10-15.md#文件工具逐项复核2026-11-27)区分了代理调用、可选 MCP 服务和命令行能力，不以桌面工具推导 Android 存储授权。
+
+本次 API 36 Debug 专项中，Standard 和 Developer 均从聊天入口连续读取 `.` 的两页，并在后续模型请求中收到目录结果。两个渠道均通过系统 DocumentsUI 选目录、分页读取、读取子文件和撤权后的失败检查。Developer 的一次完全访问真实聊天通过文件检索、附件复制、原位脚本执行和回执展示；该轮使用了 `glob`，未观察到模型通过 `read(.)` 从绑定根列出目标。

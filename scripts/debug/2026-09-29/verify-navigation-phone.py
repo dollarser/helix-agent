@@ -4,6 +4,9 @@ import subprocess
 import os
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from instrumentation_junit import require_passed
+
 ADB = str(Path(os.environ.get('ANDROID_HOME', Path.home() / 'Library/Android/sdk')) / 'platform-tools/adb')
 SERIAL = sys.argv[1]
 PACKAGE = 'com.helix.agent.developer'
@@ -37,8 +40,8 @@ try:
     output = result.stdout.decode(errors='replace') + result.stderr.decode(errors='replace')
     (OUT / 'instrumentation.txt').write_text(output)
     print(output, flush=True)
-    if result.returncode or 'FAILURES!!!' in output or 'OK (8 tests)' not in output:
-        raise RuntimeError('Targeted instrumentation did not report 8 passing tests')
+    result.check_returncode()
+    require_passed(output, classes=classes.split(','))
 finally:
     adb('shell', 'am', 'force-stop', PACKAGE, check=False)
     for path, content in original.items():

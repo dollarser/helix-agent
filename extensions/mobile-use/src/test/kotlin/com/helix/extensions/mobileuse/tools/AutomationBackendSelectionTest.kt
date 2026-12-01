@@ -85,7 +85,7 @@ class AutomationBackendSelectionTest {
         assertTrue(result.requiresReview)
         assertFalse(result.sideEffectFree)
         assertEquals(listOf("root"), port.actions)
-        assertEquals(0, port.snapshots)
+        assertTrue(port.snapshots > 0)
     }
 
     @Test fun selectorRecoveryKeepsTheOriginalPrivilegedBackendWithoutRetry() {

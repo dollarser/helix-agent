@@ -99,9 +99,11 @@ object ImageNormalizer {
         rawFile: Path,
         rawMediaType: String,
         targetDir: Path,
+        screenshotByteTarget: Int? = null,
     ): NormalizationOutcome {
+        require(screenshotByteTarget == null || screenshotByteTarget in 1..VisionLimits.MAX_NORMALIZED_RAW_BYTES)
         val file = rawFile.toFile()
-        if (!file.exists() || !file.isFile()) {
+        if (!file.isFile) {
             return NormalizationOutcome.Failed(NormalizationCode.UNREADABLE, "missing")
         }
         if (file.length() > VisionLimits.MAX_INPUT_BYTES) {
@@ -137,15 +139,16 @@ object ImageNormalizer {
         if (bitmap == null) {
             return NormalizationOutcome.Failed(NormalizationCode.DECODE_FAILED, "decode produced no bitmap")
         }
-        val oriented = applyOrientation(bitmap, file)
-        val final =
-            try {
-                encodeWithinBudget(oriented, rawMediaType, targetDir.toFile())
-            } finally {
-                if (oriented !== bitmap) oriented.recycle()
-                bitmap.recycle()
-            }
-        return final
+        var oriented: Bitmap = bitmap
+        return try {
+            oriented = applyOrientation(bitmap, file)
+            encodeWithinBudget(oriented, rawMediaType, targetDir.toFile(), screenshotByteTarget)
+        } catch (_: OutOfMemoryError) {
+            NormalizationOutcome.Failed(NormalizationCode.DECODE_OUT_OF_MEMORY, "image transformation out of memory")
+        } finally {
+            if (oriented !== bitmap) oriented.recycle()
+            bitmap.recycle()
+        }
     }
 
     /** Applies the EXIF orientation (measured: the platform decoder does NOT). */
@@ -226,21 +229,20 @@ object ImageNormalizer {
         bitmap: Bitmap,
         rawMediaType: String,
         targetDir: File,
+        screenshotByteTarget: Int?,
     ): NormalizationOutcome {
+        val budget = screenshotByteTarget ?: VisionLimits.MAX_NORMALIZED_RAW_BYTES
         var current = bitmap
         // An attempt owns its directory exclusively. No caller-supplied basename or
         // concurrent normalization can target an existing raw or published image.
         val attempt = Files.createTempDirectory(targetDir.toPath(), "image-").toFile()
         var published = false
-        val (format, ext) = formatOf(rawMediaType)
-        val scales =
-            generateSequence(1.0) {
-                (it * 0.75).takeIf { s -> s * max(bitmap.width, bitmap.height) >= MIN_LONG_EDGE_PX }
-            }
+        val (format, ext) = formatOf(if (screenshotByteTarget != null) "image/jpeg" else rawMediaType)
+        val longEdge = max(bitmap.width, bitmap.height)
         try {
-            for (scale in scales) {
-                val w = (bitmap.width * scale).toInt().coerceAtLeast(1)
-                val h = (bitmap.height * scale).toInt().coerceAtLeast(1)
+            for (edge in generateSequence(longEdge, ::nextLongEdge)) {
+                val w = (bitmap.width.toLong() * edge / longEdge).toInt().coerceAtLeast(1)
+                val h = (bitmap.height.toLong() * edge / longEdge).toInt().coerceAtLeast(1)
                 if (w != current.width || h != current.height) {
                     val next = Bitmap.createScaledBitmap(bitmap, w, h, true)
                     if (current !== bitmap) current.recycle()
@@ -255,7 +257,7 @@ object ImageNormalizer {
                             out.delete()
                             break
                         }
-                    if (written && out.length() <= VisionLimits.MAX_NORMALIZED_RAW_BYTES) {
+                    if (written && out.length() <= budget) {
                         val sha = AtomicFileWriter.sha256Hex(out.toPath())
                         val destination = File(attempt, "normalized.$ext")
                         Files.move(out.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
@@ -283,9 +285,18 @@ object ImageNormalizer {
         }
         return NormalizationOutcome.Failed(
             NormalizationCode.BUDGET_EXCEEDED,
-            "re-encoded output exceeds ${VisionLimits.MAX_NORMALIZED_RAW_BYTES} bytes",
+            "re-encoded output exceeds $budget bytes",
         )
     }
+
+    private fun nextLongEdge(edge: Int): Int? =
+        if (edge <=
+            MIN_LONG_EDGE_PX
+        ) {
+            null
+        } else {
+            (edge * 0.75).toInt().coerceAtLeast(MIN_LONG_EDGE_PX)
+        }
 
     private fun compressAndSync(
         bitmap: Bitmap,

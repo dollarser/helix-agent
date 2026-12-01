@@ -28,13 +28,7 @@ internal fun AccessibilityAuthorization(context: Context) {
         try {
             val (currentPresentation, currentComponent) =
                 withContext(Dispatchers.IO) {
-                    val components =
-                        context.packageManager
-                            .getPackageInfo(context.packageName, PackageManager.GET_SERVICES)
-                            .services
-                            .orEmpty()
-                            .filter { it.permission == Manifest.permission.BIND_ACCESSIBILITY_SERVICE }
-                            .map { ComponentName(context.packageName, it.name) }
+                    val components = accessibilityComponents(context)
                     accessibilityPresentation(
                         components.count { DeviceAccess.accessibilityEnabled(context, it) },
                         components.count { DeviceAccess.accessibilityConnected(context, it) },
@@ -74,3 +68,11 @@ internal fun AccessibilityAuthorization(context: Context) {
     }
     if (failed) Text(stringResource(R.string.permissions_settings_unavailable))
 }
+
+internal fun accessibilityComponents(context: Context): List<ComponentName> =
+    context.packageManager
+        .getPackageInfo(context.packageName, PackageManager.GET_SERVICES)
+        .services
+        .orEmpty()
+        .filter { it.permission == Manifest.permission.BIND_ACCESSIBILITY_SERVICE }
+        .map { ComponentName(context.packageName, it.name) }

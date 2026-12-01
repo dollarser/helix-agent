@@ -1,5 +1,7 @@
 # 独立文档处理插件设计
 
+当前用户操作见[处理文档](workspace.md#处理文档)，包括按页阅读演示文稿、替换 Office 文字、另存副本与导出 PDF。
+
 日期：2026-10-14。性质：已实施功能的原始设计与取舍记录。现行工具契约见[文档 ADR](../adr/workspace/006-pdf-reading.md)，开发与验收见 [HXA-284](../completion-records/HXA-284.md)。下文“建议/拟议/首轮预算”保留设计阶段表述，不替代实际实现；2026-10-15 已补主机、API36 原生文档及 Qwen 合成文件验收，见[收尾证据](../evidence/development/pre-refactor-closeout-2026-10-15.md)，不是本次文档整理重测。
 
 Owner要求：参考Codex PDF和Documents插件，设计Helix独立文档插件，优先PDF与Word图文阅读；初始轮仅写方案；2026-10-14 Owner追加“按这个思路实现插件”。后续补充以最优方案为主，不要求兼容或复用旧实现。宿主授权、视觉和成果能力保持统一，内部实现可重构。
@@ -35,7 +37,7 @@ Owner要求：参考Codex PDF和Documents插件，设计Helix独立文档插件�
 
 ## 3 与当前工作的关系
 
-[HXA-283](../development/tasks/HXA-283.md)已交付单页PDF读取主机切片；统一插件由[HXA-284](../completion-records/HXA-284.md)与[文档ADR](../adr/workspace/006-pdf-reading.md)承接。本方案扩展到独立插件和DOCX阅读，是后续设计，不把该任务的实现、构建结果或accepted状态自动扩为本方案验收。
+[HXA-283](../completion-records/HXA-283.md)已交付单页PDF读取主机切片；统一插件由[HXA-284](../completion-records/HXA-284.md)与[文档ADR](../adr/workspace/006-pdf-reading.md)承接。本方案扩展到独立插件和DOCX阅读，是后续设计，不把该任务的实现、构建结果或accepted状态自动扩为本方案验收。
 
 旧实现不构成设计约束。后续实施应依据本方案选择引擎、接口和存储；没有旧接口、数据库或缓存兼容承诺，也不建立长期别名。若确认插件统一拥有PDF工具，则迁移生产入口后删除旧入口，不能同时发布`files.read_pdf`与等效插件工具造成选择歧义。现有在途修改本轮不删除或重写。
 
@@ -169,6 +171,6 @@ PDF全页与区域、DOCX图像均有源像素/解码限额；输出上限不代
 
 ## 实施追踪
 
-2026-10-14：Owner授权统一插件实施，登记[HXA-284](../completion-records/HXA-284.md)。本轮主机开发；设备与真实模型not requested。以上拟议接口由任务和ADR收敛，未执行验证不填通过。
+2026-10-14：Owner授权统一插件实施，登记[HXA-284](../completion-records/HXA-284.md)。当日只做主机开发。10 月 15 日追加验收后，API 36 原生文档读取与 Qwen 合成文件测试通过，样本与限制见[收尾证据](../evidence/development/pre-refactor-closeout-2026-10-15.md)。
 
 实际首版：imagePrepared仅报告图像准备，最终发送由现有视觉管线决定；沿用524288像素上限。DOCX单元格列号是源内容单元格序号，合并单元格/嵌套表格及复杂对象不承诺视觉网格还原；超长块/大量图片显式截断，不虚称全文。快照和内部观察不会自动生成用户交付文件。

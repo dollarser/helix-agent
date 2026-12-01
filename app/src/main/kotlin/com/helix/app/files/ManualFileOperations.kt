@@ -85,6 +85,22 @@ class ManualFileOperations internal constructor(
         fs.create(path, true)
     }
 
+    internal fun inspectOverwrite(
+        scope: String,
+        source: String,
+        target: String,
+        targetScope: String = scope,
+    ): ManualOverwrite? {
+        val fs = backend(scope)
+        val destination = backend(targetScope)
+        val sameTree = scope == targetScope && (source == target || overlaps(source, target))
+        if (sameTree || destination.stat(target) == null || fs.stat(source) == null) return null
+        val before = tree.fingerprint(destination, target)
+        val paths = tree.affectedPaths(destination, target)
+        check(tree.fingerprint(destination, target) == before) { "Transfer destination changed during inspection" }
+        return ManualOverwrite(paths, TransferExpectation(tree.fingerprint(fs, source), before, bounded = false))
+    }
+
     /** Streams into an owned sibling; replacement is held as a backup until publication succeeds. */
     @Suppress(
         "LongMethod",
@@ -116,8 +132,8 @@ class ManualFileOperations internal constructor(
                 "A folder cannot be copied or moved into itself"
             }
         }
-        val from = backend(sourceScope).let { if (expected == null) it else boundedSyncBackend(it) }
-        val to = backend(targetScope).let { if (expected == null) it else boundedSyncBackend(it) }
+        val from = backend(sourceScope).let { if (expected?.bounded == true) boundedSyncBackend(it) else it }
+        val to = backend(targetScope).let { if (expected?.bounded == true) boundedSyncBackend(it) else it }
         to.validateMutation(target.relativePath)
         if (move) from.validateMutation(source.relativePath)
         requireNotNull(from.stat(source.relativePath)) { "Source is missing" }
@@ -265,4 +281,10 @@ class ManualFileOperations internal constructor(
 data class TransferExpectation(
     val source: String,
     val target: String,
+    val bounded: Boolean = true,
+)
+
+internal data class ManualOverwrite(
+    val paths: List<String>,
+    val expected: TransferExpectation,
 )

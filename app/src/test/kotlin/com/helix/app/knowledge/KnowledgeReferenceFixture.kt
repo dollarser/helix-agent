@@ -39,10 +39,11 @@ internal class KnowledgeReferenceFixture(
     var enabled = false
     var completeness = initialCompleteness
     val reads = mutableListOf<String>()
-    val pdfPages = mutableMapOf<Int, String>()
-    val pdfReads = mutableListOf<String>()
-    var afterPdfRead: () -> Unit = {}
-    var pdfFailure: java.io.IOException? = null
+    val originalLocations = mutableMapOf<KnowledgeOriginalLocation, String>()
+    var extraction = kotlinx.serialization.json.JsonArray(emptyList())
+    val originalReads = mutableListOf<String>()
+    var afterOriginalRead: () -> Unit = {}
+    var originalFailure: java.io.IOException? = null
     var afterRead: () -> Unit = {}
     var related: suspend (List<KnowledgeReference>?) -> List<JsonObject> = { emptyList() }
     val reference =
@@ -85,29 +86,32 @@ internal class KnowledgeReferenceFixture(
                 references: List<KnowledgeReference>?,
             ) = related(references)
 
-            override suspend fun originalPdf(
+            override suspend fun original(
                 call: ExecutableToolCall,
                 id: String,
-                file: Int,
-                page: Int,
+                location: KnowledgeOriginalLocation,
+                revision: String,
                 offset: Int,
                 limit: Int,
             ): JsonObject? {
-                pdfReads += id
-                afterPdfRead()
-                pdfFailure?.let { throw it }
-                val body = pdfPages[page] ?: return null
+                originalReads += id
+                afterOriginalRead()
+                originalFailure?.let { throw it }
+                val body = originalLocations[location] ?: return null
                 val sliced =
                     com.helix.app.documents
                         .pdfTextSlice(sequenceOf(body), offset, limit)
                 return buildJsonObject {
-                    put("sourceRevision", knowledgeHash(requireNotNull(documents[id])))
+                    put(
+                        "sourceRevision",
+                        sourceIdentity?.takeIf { documents[id] == initial } ?: knowledgeHash(documents.getValue(id)),
+                    )
                     put("text", sliced.text)
                     put("offset", offset)
                     put("endOffset", sliced.end)
                     put("truncated", sliced.truncated)
-                    put("page", page)
-                    put("fileIndex", file)
+                    put(location.unit, location.number)
+                    put("fileIndex", location.file)
                     if (sliced.truncated) put("nextOffset", sliced.end)
                 }
             }
@@ -133,6 +137,7 @@ internal class KnowledgeReferenceFixture(
                     put("text", body)
                     put("contentHash", knowledgeHash(body))
                     if (category == "SOURCE") {
+                        put("extraction", extraction)
                         put("sourceRevision", sourceIdentity?.takeIf { body == initial } ?: knowledgeHash(body))
                     }
                     put("untrustedReference", true)

@@ -12,7 +12,7 @@
 
 ## Memory 验证
 
-既有全局保存/重开/确认删除、外部编辑冲突保护、生产提示读取权限/UNTRUSTED 保留。新增显式项目 Dialog 保存只能落到该 projectId，不改变其他项目或全局文件；两个项目共享同一目录时，其项目摘要和指令仍隔离。首次提示夹具错误地写 user.md，修正为现有注入契约的 memory_summary.md 后全部隔离断言通过；未移除失败断言或扩大自动注入。
+既有全局保存/重开/确认删除、外部编辑冲突保护、生产提示读取权限/UNTRUSTED 保留。新增显式项目 Dialog 保存只能落到该 projectId，不改变其他项目或全局文件；两个项目共享同一目录时，其项目摘要和指令仍隔离。`memory_summary.md` 提示注入的隔离断言全部通过。
 
 真正进程死亡夹具在已开放 Room、Markdown 和设置后执行 Process.killProcess。下一 instrumentation 证明 PID 变化、原 projectId/成员关系、Global/Project 摘要、enabled 设置、项目指令及提示 UNTRUSTED 都保留。只清理隔离 AVD 的测试目录/设置，绝不在日常模拟器执行该夹具。
 

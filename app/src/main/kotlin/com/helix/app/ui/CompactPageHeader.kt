@@ -55,5 +55,6 @@ internal fun CompactPageHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        com.helix.app.FloatingChatCollapseAction()
     }
 }

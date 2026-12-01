@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
  * The HXA-036 registered set is the first real tool, `time_now` (read-only, no approval); the
  * mutating tools arrive with their own HXAs and register here.
  */
+@Suppress("LongParameterList") // Process-level services and discovery inputs supplied by the composition root.
 class ToolPipeline(
     val registry: ToolRegistry,
     val dispatcher: ToolDispatcher,
@@ -43,20 +44,19 @@ class ToolPipeline(
     val disabledToolFilter: ((sessionId: String, descriptor: ToolDescriptor) -> Boolean)? = null,
     val skills: com.helix.extensions.skills.SkillRepository? = null,
     val pluginPromptContext: ((String, String?) -> com.helix.app.plugin.PluginPromptContext)? = null,
+    mcpEndpointAliases: () -> Map<String, Set<String>> = { emptyMap() },
 ) {
     internal val mcpDiscovery =
         com.helix.app.mcp
-            .McpToolDiscovery(registry) { sessionId, descriptor ->
-                modelAvailable(sessionId, descriptor)
-            }
+            .McpToolDiscovery(registry, ::modelAvailability, mcpEndpointAliases)
 
-    /** A stale discovery window must not expose a retired or unselected native registration. */
-    internal fun modelAvailable(
-        sessionId: String,
-        descriptor: ToolDescriptor,
-    ): Boolean =
-        (disabledToolFilter?.invoke(sessionId, descriptor) ?: true) &&
-            (plugins?.modelAvailable(descriptor, sessionId) ?: (descriptor.origin !is ToolOrigin.PluginOrigin))
+    internal fun modelAvailability(sessionId: String): (ToolDescriptor) -> Boolean {
+        val native = plugins?.modelAvailability(sessionId)
+        return { descriptor ->
+            (disabledToolFilter?.invoke(sessionId, descriptor) ?: true) &&
+                (native?.invoke(descriptor) ?: (descriptor.origin !is ToolOrigin.PluginOrigin))
+        }
+    }
 
     private var mcpFactsProvider:
         ((String, String, ToolDescriptor, JsonObject, DataSensitivity) -> McpToolDispatchFacts?)? = null

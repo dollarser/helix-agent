@@ -15,6 +15,7 @@ import com.helix.app.infrastructure.conversation.LineConversationLaunchStore
 import com.helix.app.infrastructure.conversation.conversationModelSources
 import com.helix.app.internal.InMemoryLineStore
 import com.helix.app.profile.ChannelSafetyProfileStore
+import com.helix.app.projects.createProjectFixture
 import com.helix.app.provider.BuiltInModel
 import com.helix.app.provider.BuiltInModelCatalog
 import com.helix.app.provider.BuiltInModelRegistration
@@ -52,6 +53,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -260,11 +263,63 @@ class ModelPickerPersistenceDeviceTest {
             }
         }
 
+    @Test fun globalDraftRemembersOnlyTheFirstSendAndExplicitNoneDoesNotRetargetIt() =
+        runBlocking<Unit> {
+            val unavailable = AtomicReference<String?>()
+            Fixture { reference ->
+                check(reference != unavailable.get()) { "Synthetic unavailable project directory" }
+                reference
+            }.use { f ->
+                f.open()
+                val project = f.storage.createProjectFixture("Remembered")
+                assertTrue(f.chat.selectConversationProject("saved", project))
+                val directory =
+                    requireNotNull(
+                        f.storage.sessions
+                            .resolve("saved")
+                            .directoryRef,
+                    )
+                val custom = f.storage.workspaces.defaultDirectory("custom-fixture", 1000)
+                f.storage.sessions.updateDetails("saved", "custom", custom)
+                assertEquals(
+                    SessionModelSelectionResult.APPLIED,
+                    f.chat
+                        .requestSessionModelSelection(
+                            "saved",
+                            BuiltInModel.PROVIDER_ID,
+                            BuiltInModel.MODEL_ID,
+                            ReasoningEffort.LOW,
+                        ).await(),
+                )
+                f.wire.script(sseResponse(lunaTextResponseStream()))
+                f.chat.sendTestMessage("First user input in the project")
+                withTimeout(15_000) { f.chat.screen.first { it.activeTurn?.state == TurnState.COMPLETED } }
+                val global = requireNotNull(f.chat.newGlobalDraft("saved"))
+                val draft = withTimeout(10_000) { f.chat.screen.first { it.openSessionId == global } }
+                assertEquals(project, draft.projectId)
+                assertEquals(directory, draft.directoryRef)
+                val none = requireNotNull(f.chat.newProjectDraft(null, global))
+                val unassigned = withTimeout(10_000) { f.chat.screen.first { it.openSessionId == none } }
+                assertNull(unassigned.projectId)
+                assertNull(unassigned.directoryRef)
+                assertNull(f.chat.newGlobalDraft(none) { false })
+                unavailable.set(directory)
+                assertThrows(IllegalStateException::class.java) { runBlocking { f.chat.newGlobalDraft(none) } }
+                assertTrue(f.chat.isCurrentConversation(none))
+                unavailable.set(null)
+                val again = requireNotNull(f.chat.newGlobalDraft(none))
+                assertEquals(
+                    project,
+                    withTimeout(10_000) { f.chat.screen.first { it.openSessionId == again } }.projectId,
+                )
+            }
+        }
+
     @Test fun savedDraftRemainsEphemeralUntilExistingMaterializationAndKeepsReasoning() =
         runBlocking<Unit> {
             Fixture().use { f ->
                 f.ready()
-                f.chat.newSessionDraft()
+                f.chat.newUnassignedDraft()
                 val draft =
                     withTimeout(10_000) {
                         f.chat.screen.first { it.isDraft && it.openSessionId != null }
@@ -367,7 +422,7 @@ class ModelPickerPersistenceDeviceTest {
                 f.ready()
                 f.chat.closeSession()
                 LineConversationLaunchStore(f.preferences).selectDraftModel("missing-fixture-source", "retained-model")
-                f.chat.newSessionDraft()
+                f.chat.newUnassignedDraft()
                 val draft =
                     withTimeout(10_000) {
                         f.chat.screen.first {
@@ -436,7 +491,9 @@ class ModelPickerPersistenceDeviceTest {
                 """{"response":{"status":"completed","usage":{"input_tokens":1,"output_tokens":1}}}""",
         ).joinToString("") { (event, data) -> "event: $event\ndata: $data\n\n" }
 
-    private class Fixture : AutoCloseable {
+    private class Fixture(
+        val bindDirectory: (String) -> String = { it },
+    ) : AutoCloseable {
         private val context = ApplicationProvider.getApplicationContext<Context>()
         private val name = "picker-${UUID.randomUUID()}.db"
         private val root = File(context.cacheDir, name).apply { mkdirs() }
@@ -503,6 +560,7 @@ class ModelPickerPersistenceDeviceTest {
                     idGenerator = { UUID.randomUUID().toString() },
                     scope = scope,
                     attachmentStaging = staging,
+                    bindSessionDirectory = bindDirectory,
                 ).also { it.start() }.chatService
             providers.refresh()
         }

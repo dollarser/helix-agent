@@ -36,6 +36,8 @@ data class TurnContextRequest(
     /** The same bounded canonical text used by replay and compaction; transient, never a second journal. */
     val historySnapshot: ContextSourceSnapshot? = null,
     val nativeWebSearch: Boolean = false,
+    val responseReview: Boolean = false,
+    val reviewArguments: kotlinx.serialization.json.JsonObject? = null,
 ) {
     fun modelRequest(): ModelRequest =
         ModelRequest(

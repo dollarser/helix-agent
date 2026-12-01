@@ -59,8 +59,8 @@ class IaAuthorityDeviceTest {
         compose.onNodeWithTag("provider-add").performScrollTo().assertIsDisplayed()
 
         compose.navigateTo("extensions")
-        compose.onNodeWithTag("extensions-tab-manage").performScrollTo().performClick()
-        compose.onNodeWithTag("extensions-add").performScrollTo().performClick()
+        compose.onNodeWithTag("extensions-tab-manage").assertIsDisplayed()
+        compose.onNodeWithTag("extensions-add").performClick()
         compose.onNodeWithTag("connector-import").performScrollTo().assertIsDisplayed()
 
         compose.navigateTo(SETTINGS_AUDIT_ROUTE)
@@ -74,7 +74,7 @@ class IaAuthorityDeviceTest {
 
         compose.navigateTo("settings/permissions")
         compose.onNodeWithTag("screen-settings-permissions").assertIsDisplayed()
-        compose.onNodeWithTag("settings-system-permissions").assertIsDisplayed()
+        compose.onNodeWithTag("settings-system-permissions").assertDoesNotExist()
         compose.onNodeWithTag("settings-perm-default-APPROVAL_REQUIRED").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("settings-open-session-permissions").assertDoesNotExist()
         compose.onNodeWithTag("settings-perm-tools").performScrollTo().assertIsDisplayed()

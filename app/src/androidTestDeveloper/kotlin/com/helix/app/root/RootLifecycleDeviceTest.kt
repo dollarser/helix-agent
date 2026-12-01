@@ -172,7 +172,7 @@ class RootLifecycleDeviceTest {
 
     private fun requestRootThroughTheUi() {
         composeRule.resetDeterministicUiState()
-        composeRule.navigateTo("settings/permissions/system")
+        composeRule.navigateTo("settings/system-permissions")
         composeRule.onNodeWithTag("settings-root-section").assertIsDisplayed()
         // The owner can pre-approve the package or approve a manager prompt. Retry within
         // a bounded deadline; a pending su process alone is not evidence of a visible prompt.

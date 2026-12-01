@@ -4,10 +4,24 @@ These tools run and classify explicitly selected Android test classes. They do n
 launch an emulator or grant device authorization. Use the existing owned runner for
 process ownership and pass the designated serial explicitly.
 
-- `manifest.py`: discover classes from current source; generated defaults go to ignored `build/device-baseline/`.
+- `manifest.py`: discover classes under one source root. The default scans shared app device tests in `app/src/androidTest/kotlin`. Developer, Consumer and library source sets are outside that scan. `--source-root` replaces the default root.
 - `run.py CLASSES --serial SERIAL --out-dir FRESH_PATH`: execute classes, preserving locks, atomic results and recovery evidence.
 - `summary.py OUT_DIR --manifest MANIFEST`: validate and classify collected results.
 - `expectations.py`: historical failure signatures and required host phases, separated from parsing and execution.
+
+From the repository root, generate the shared class list and manifest under `build/device-baseline/`:
+
+```bash
+python3 scripts/device_baseline/manifest.py
+```
+
+To inventory Developer-specific tests separately and keep the shared outputs:
+
+```bash
+python3 scripts/device_baseline/manifest.py --source-root app/src/androidTestDeveloper/kotlin \
+  --output-classes build/device-baseline/developer/classes.txt \
+  --output-manifest build/device-baseline/developer/manifest.json
+```
 
 Historical classifications are not passes; current acceptance still requires all
 requested cases to pass. An unrelated working directory is supported by each CLI's

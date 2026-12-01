@@ -80,6 +80,13 @@ internal object AutomationModule {
     ): android.graphics.Bitmap? =
         runtime?.permissionCenter?.backgroundPreview(value.sessionId, value.turnId, value.generation, width)
 
+    fun backgroundUnavailableReason(): Int? =
+        when {
+            android.os.Build.VERSION.SDK_INT < 31 -> com.helix.app.R.string.mobile_use_background_unsupported
+            runtime?.permissionCenter?.backgroundBackendReady() == true -> null
+            else -> com.helix.app.R.string.mobile_use_shell_unavailable
+        }
+
     private fun backgroundDefault(): Boolean =
         android.os.Build.VERSION.SDK_INT >= 31 &&
             com.helix.tools.deviceaccess.DeviceAccess
@@ -123,6 +130,10 @@ internal object AutomationModule {
                     permissionCenter(context),
                     taskHost,
                     callActive = callActive,
+                    overlayLocales = {
+                        val store = com.helix.app.language.AppLanguageStore
+                        store.localeListFor(store.stored(context)).unwrap() as android.os.LocaleList
+                    },
                     overlayContext = {
                         if (android.provider.Settings.canDrawOverlays(context)) {
                             context.applicationContext

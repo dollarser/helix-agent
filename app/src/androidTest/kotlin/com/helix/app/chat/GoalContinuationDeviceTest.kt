@@ -27,6 +27,7 @@ import com.helix.core.storage.HelixStorage
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -177,17 +178,24 @@ class GoalContinuationDeviceTest {
         fixture { storage ->
             val turn = turn(storage, "create")
             val service = service(storage)
+            val automatic = service(storage, human = false)
+            assertTrue(
+                automatic.execute(call("goal_create", "create", """{"objective":"Finish work"}"""))
+                    is ToolExecutorResult.Failed,
+            )
+            assertNull(service.current("session"))
             val result =
                 service.execute(
                     call(
                         "goal_create",
                         "create",
-                        """{"objective":"Finish work","user_request":"please"}""",
+                        """{"objective":"Finish work","max_goal_rounds":5}""",
                     ),
                 )
             assertTrue(result is ToolExecutorResult.Completed)
             val goal = requireNotNull(service.current("session"))
             assertEquals("READY", goal.state)
+            assertEquals(5, goal.budgets.maxGoalRounds)
             assertEquals("session", storage.goalControls.find(goal.id)?.sessionId)
             assertTrue(storage.goalRuns.listByGoal(goal.id).isEmpty())
             assertNotNull(storage.goalControls.find(goal.id)?.pendingJson)
@@ -205,19 +213,114 @@ class GoalContinuationDeviceTest {
             val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
             service.bind(goal, "session")
             turn(storage, "edit")
-            val args = """{"id":"$goal","expected_revision":0,"objective":"Changed","user_request":"please"}"""
+            val args = """{"action":"edit","objective":"Changed"}"""
+            val incomplete = call("goal_update", "edit", args)
+            assertTrue(service.execute(incomplete) is ToolExecutorResult.Failed)
+            val update = updateFromGoalRead(service, incomplete)
             val automatic = service(storage, human = false)
-            assertTrue(automatic.execute(call("goal_update", "edit", args)) is ToolExecutorResult.Failed)
+            assertTrue(automatic.execute(update) is ToolExecutorResult.Failed)
+            assertTrue(service.execute(update.copy(sessionId = "foreign")) is ToolExecutorResult.Failed)
             assertTrue(
-                service.execute(call("goal_update", "edit", args).copy(sessionId = "foreign"))
-                    is ToolExecutorResult.Failed,
+                FixtureGoalRunCoordinator(storage, clock, ids).updateBudgets(goal, budgets.copy(maxGoalRounds = 32), 0),
             )
-            assertTrue(service.execute(call("goal_update", "edit", args)) is ToolExecutorResult.Completed)
-            assertTrue(service.execute(call("goal_update", "edit", args)) is ToolExecutorResult.Failed)
+            val refreshed = updateFromGoalRead(service, incomplete)
+            assertEquals(
+                "Goal changed; read goal_get again",
+                (service.execute(update) as ToolExecutorResult.Failed).detail,
+            )
+            assertTrue(service.execute(refreshed) is ToolExecutorResult.Completed)
+            val pending = requireNotNull(storage.goalControls.find(goal)?.pendingJson)
+            assertEquals(refreshed.args, Json.parseToJsonElement(pending))
+            val pendingEdit = updateFromGoalRead(service, incomplete)
+            assertEquals(
+                "A change is already pending settlement",
+                (service.execute(pendingEdit) as ToolExecutorResult.Failed).detail,
+            )
             assertEquals("Original", storage.goals.resolve(goal).objective)
             TurnRecovery(storage, clock).recover()
             assertNull(storage.goalControls.find(goal)?.pendingJson)
             assertEquals("Original", storage.goals.resolve(goal).objective)
+        }
+
+    @Test fun invalidActionsAndAutomaticLifecycleMutationsLeaveGoalUnchanged() =
+        fixture { storage ->
+            val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
+            val direct = service(storage)
+            direct.bind(goal, "session")
+            turn(storage, "edit")
+            val automatic = service(storage, human = false)
+            for ((executor, args) in listOf(
+                direct to """{"action":"edit"}""",
+                direct to """{"action":"pause","max_goal_rounds":3}""",
+                direct to """{"action":"complete","summary":"done","objective":"other"}""",
+                automatic to """{"action":"pause"}""",
+                automatic to """{"action":"resume"}""",
+            )) {
+                val update = updateFromGoalRead(direct, call("goal_update", "edit", args))
+                assertTrue(args, executor.execute(update) is ToolExecutorResult.Failed)
+            }
+            val control = requireNotNull(storage.goalControls.find(goal))
+            assertNull(control.pendingJson)
+            assertEquals(0L, control.revision)
+            assertEquals("Original", storage.goals.resolve(goal).objective)
+        }
+
+    @Test fun directPauseAndResumeStageOnlyTheRequestedActivationChange() =
+        fixture { storage ->
+            val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
+            val activations = mutableListOf<Boolean?>()
+            val service =
+                GoalLifecycleService(storage, clock, ids, { budgets }, { _, _, _, active ->
+                    activations +=
+                        active
+                })
+            service.bind(goal, "session")
+            for (action in listOf("pause", "resume")) {
+                val turn = turn(storage, action)
+                val update = updateFromGoalRead(service, call("goal_update", action, """{"action":"$action"}"""))
+                assertTrue(service.execute(update) is ToolExecutorResult.Completed)
+                assertEquals(
+                    update.args,
+                    Json.parseToJsonElement(requireNotNull(storage.goalControls.find(goal)?.pendingJson)),
+                )
+                kotlinx.coroutines.runBlocking { turn.beginModelStream() }
+                turn.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+                service.settle(action)
+                assertNull(storage.goalControls.find(goal)?.pendingJson)
+            }
+            assertEquals(listOf(false, true), activations)
+            assertEquals("Original", storage.goals.resolve(goal).objective)
+            assertEquals(budgets, storage.goals.resolve(goal).budgets)
+        }
+
+    @Test fun delayedUpdateRequiresANewReadAfterCurrentGoalReplacement() =
+        fixture { storage ->
+            val service = service(storage)
+            val coordinator = FixtureGoalRunCoordinator(storage, clock, ids)
+            val original = coordinator.create("Original", emptyList(), budgets)
+            service.bind(original, "session")
+            turn(storage, "edit")
+            val args = """{"action":"edit","objective":"Changed"}"""
+            val delayed = updateFromGoalRead(service, call("goal_update", "edit", args))
+            val replacement = coordinator.create("Replacement", emptyList(), budgets)
+            service.bind(replacement, "session")
+            assertEquals(replacement, service.current("session")?.id)
+            assertEquals(
+                storage.goalControls.find(original)?.revision,
+                storage.goalControls.find(replacement)?.revision,
+            )
+
+            assertEquals(
+                "Goal changed; read goal_get again",
+                (service.execute(delayed) as ToolExecutorResult.Failed).detail,
+            )
+            assertNull(storage.goalControls.find(original)?.pendingJson)
+            assertNull(storage.goalControls.find(replacement)?.pendingJson)
+
+            val refreshed = updateFromGoalRead(service, delayed)
+            assertTrue(service.execute(refreshed) is ToolExecutorResult.Completed)
+            assertNotNull(storage.goalControls.find(replacement)?.pendingJson)
+            assertNull(storage.goalControls.find(original)?.pendingJson)
         }
 
     @Test fun editsCommitTogetherOnlyAfterSuccessfulSettlement() =
@@ -226,9 +329,12 @@ class GoalContinuationDeviceTest {
             val goal = FixtureGoalRunCoordinator(storage, clock, ids).create("Original", emptyList(), budgets)
             service.bind(goal, "session")
             val edit = turn(storage, "edit")
-            val args = """{"id":"$goal","expected_revision":0,"objective":"Changed",
-            "budgets":{"max_goal_rounds":20},"user_request":"please"}"""
-            assertTrue(service.execute(call("goal_update", "edit", args)) is ToolExecutorResult.Completed)
+            val args = """{"action":"edit","objective":"Changed","max_goal_rounds":20}"""
+            assertTrue(
+                service.execute(
+                    updateFromGoalRead(service, call("goal_update", "edit", args)),
+                ) is ToolExecutorResult.Completed,
+            )
             kotlinx.coroutines.runBlocking { edit.beginModelStream() }
             edit.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             service.settle("edit")
@@ -245,8 +351,8 @@ class GoalContinuationDeviceTest {
                     call(
                         "goal_update",
                         "cancel",
-                        """{"id":"$goal","expected_revision":2,"objective":"Lost","user_request":"please"}""",
-                    ),
+                        """{"action":"edit","objective":"Lost"}""",
+                    ).let { updateFromGoalRead(service, it) },
                 )
                     is ToolExecutorResult.Completed,
             )
@@ -312,8 +418,8 @@ class GoalContinuationDeviceTest {
                     call(
                         "goal_update",
                         "edit",
-                        """{"id":"$goal","expected_revision":1,"objective":"Changed","user_request":"please"}""",
-                    ),
+                        """{"action":"edit","objective":"Changed"}""",
+                    ).let { updateFromGoalRead(service(storage), it) },
                 )
             assertTrue(result is ToolExecutorResult.Completed)
             val row = GoalSummaryQuery(storage).forSession("session").single()
@@ -350,7 +456,7 @@ class GoalContinuationDeviceTest {
     private fun service(
         storage: HelixStorage,
         human: Boolean = true,
-    ) = GoalLifecycleService(storage, clock, ids, { _, _ -> if (human) budgets else null }, { _, _, _, _ -> })
+    ) = GoalLifecycleService(storage, clock, ids, { _ -> if (human) budgets else null }, { _, _, _, _ -> })
 
     private fun turn(
         storage: HelixStorage,
@@ -392,4 +498,18 @@ class GoalContinuationDeviceTest {
             content.deleteRecursively()
         }
     }
+}
+
+internal fun updateFromGoalRead(
+    service: GoalLifecycleService,
+    update: ExecutableToolCall,
+): ExecutableToolCall {
+    val read = update.copy(toolName = "goal_get", args = JsonObject(emptyMap()))
+    val result = service.execute(read) as ToolExecutorResult.Completed
+    val goal =
+        result.output.jsonObject
+            .getValue("goal")
+            .jsonObject
+    val reference = mapOf("goal_id" to goal.getValue("id"), "revision" to goal.getValue("revision"))
+    return update.copy(args = JsonObject(update.args + reference))
 }

@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
@@ -65,19 +64,12 @@ class HierarchicalNavigationDeviceTest {
         compose.onNodeWithTag("chat-input").assertTextContains("navigation draft", substring = true)
     }
 
-    @Test fun headerBackHonorsInnerPermissionPageBeforePoppingRoute() {
-        compose.navigateTo("settings/permissions")
-        compose.onNodeWithTag("settings-system-permissions").performScrollTo().performClick()
+    @Test fun headerBackPopsSharedPermissionRoute() {
+        compose.navigateTo(SETTINGS_SYSTEM_PERMISSIONS_ROUTE)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("screen-permissions").fetchSemanticsNodes().isNotEmpty() }
-        if (com.helix.app.allfiles.AllFilesModule.AVAILABLE) {
-            compose.onNodeWithTag("permission-files").performScrollTo().performClick()
-            compose.onNodeWithTag("navigate-back").performClick()
-            compose.onNodeWithTag("permission-files").performScrollTo().assertIsDisplayed()
-        } else {
-            compose.onNodeWithTag("permission-files").assertDoesNotExist()
-        }
+        compose.onNodeWithTag("permission-files").assertDoesNotExist()
         compose.onNodeWithTag("navigate-back").performClick()
-        compose.onNodeWithTag("screen-settings-permissions").assertIsDisplayed()
+        compose.onNodeWithTag("chat-composer").assertIsDisplayed()
     }
 
     @Test fun openDrawerConsumesBackWithoutClosingProviderCategory() {

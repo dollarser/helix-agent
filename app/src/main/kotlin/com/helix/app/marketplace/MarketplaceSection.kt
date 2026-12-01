@@ -37,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.helix.app.R
+import com.helix.app.plugin.PluginImportFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -131,7 +133,7 @@ fun MarketplaceSection(
             }
 
         val successMsg = stringResource(R.string.marketplace_install_success)
-        val failMsg = stringResource(R.string.marketplace_install_failed)
+        val resources = LocalResources.current
 
         items.forEach { item ->
             val status = statusMap[item.id] ?: MarketplaceItemStatus.NOT_INSTALLED
@@ -140,7 +142,7 @@ fun MarketplaceSection(
                     onInstall = {
                         requestMarketplaceInstall(item, { previewItem = it }) {
                             action.launch(onFailure = {
-                                actionMessage = failMsg
+                                actionMessage = resources.getString(PluginImportFailure.from(it).messageRes)
                                 isActionError = true
                             }) {
                                 installingId = item.id

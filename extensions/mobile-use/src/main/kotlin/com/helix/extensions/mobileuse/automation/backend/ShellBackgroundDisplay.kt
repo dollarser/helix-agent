@@ -24,7 +24,7 @@ internal class ShellBackgroundDisplay(
     private val thread = HandlerThread("helix-background-frames").apply { start() }
     private val reader = ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, 3)
     private val lock = Any()
-    private var pixels: Bitmap? = null
+    private val frames = BackgroundFrameCache(WIDTH, HEIGHT)
 
     @Volatile private var closed = false
     private val handler = Handler(thread.looper)
@@ -108,46 +108,44 @@ internal class ShellBackgroundDisplay(
             val image = reader.acquireLatestImage() ?: return
             image.use {
                 val plane = it.planes.single()
-                val paddedWidth = plane.rowStride / plane.pixelStride
-                val bitmap = Bitmap.createBitmap(paddedWidth, HEIGHT, Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.copyPixelsFromBuffer(plane.buffer)
-                    pixels?.recycle()
-                    pixels = Bitmap.createBitmap(bitmap, 0, 0, WIDTH, HEIGHT)
-                } finally {
-                    if (pixels !== bitmap) bitmap.recycle()
-                }
+                frames.update(plane.buffer, plane.rowStride, plane.pixelStride)
             }
         }
     }
 
     fun screenshot(): Bitmap? =
         synchronized(lock) {
-            pixels?.takeUnless { closed }?.copy(Bitmap.Config.ARGB_8888, false)
+            frames.pixels?.takeUnless { closed }?.copy(Bitmap.Config.ARGB_8888, false)
         }
 
     /** Local viewing only. Copies the cached frame without observing or changing the input target. */
     fun preview(width: Int): ByteArray? =
         synchronized(lock) {
-            val source = pixels?.takeUnless { closed } ?: return@synchronized null
-            var thumbnail: Bitmap? = null
-            var thumbnailWidth = 0
-            try {
-                encodeBackgroundPreview(width) { targetWidth, quality ->
-                    if (thumbnailWidth != targetWidth) {
-                        thumbnail?.takeUnless { it === source }?.recycle()
-                        thumbnail = Bitmap.createScaledBitmap(source, targetWidth, HEIGHT * targetWidth / WIDTH, true)
-                        thumbnailWidth = targetWidth
-                    }
-                    java.io.ByteArrayOutputStream().use { bytes ->
-                        check(requireNotNull(thumbnail).compress(Bitmap.CompressFormat.JPEG, quality, bytes))
-                        bytes.toByteArray()
-                    }
-                }
-            } finally {
-                thumbnail?.takeUnless { it === source }?.recycle()
-            }
+            if (closed) null else frames.preview(width, ::encodePreview)
         }
+
+    private fun encodePreview(
+        source: Bitmap,
+        width: Int,
+    ): ByteArray? {
+        var thumbnail: Bitmap? = null
+        var thumbnailWidth = 0
+        return try {
+            encodeBackgroundPreview(width) { targetWidth, quality ->
+                if (thumbnailWidth != targetWidth) {
+                    thumbnail?.takeUnless { it === source }?.recycle()
+                    thumbnail = Bitmap.createScaledBitmap(source, targetWidth, HEIGHT * targetWidth / WIDTH, true)
+                    thumbnailWidth = targetWidth
+                }
+                java.io.ByteArrayOutputStream().use { bytes ->
+                    check(requireNotNull(thumbnail).compress(Bitmap.CompressFormat.JPEG, quality, bytes))
+                    bytes.toByteArray()
+                }
+            }
+        } finally {
+            thumbnail?.takeUnless { it === source }?.recycle()
+        }
+    }
 
     override fun close() = dispose(release = true)
 
@@ -167,8 +165,7 @@ internal class ShellBackgroundDisplay(
                 handler.removeCallbacksAndMessages(null)
                 reader.setOnImageAvailableListener(null, null)
                 reader.close()
-                pixels?.recycle()
-                pixels = null
+                frames.clear()
                 thread.quitSafely()
             }
         }

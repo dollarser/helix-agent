@@ -31,7 +31,7 @@ AnthropicUsage 统一计算完整输入量并交给原 ModelEvent.Usage 和共�
 
 JDK 17，`./gradlew :provider:anthropic:test :core:agent:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest -I build/main-verification/force-tests.gradle --max-workers=1`（既有 Connector 环境）强制执行 78/184/308/326，共 896 项，0 失败/错误/跳过。新增 AnthropicUsageTest 覆盖缓存读/写、全缓存、未缓存、细分不重复、畸形字段、溢出及真实 SSE decoder 终态 Usage。
 
-Developer App/test APK、Spotless、Detekt 通过。API 29/36 的 GoalRealCompletionUiTest 使用本地 SGLang Qwen3.8-27B、Anthropic Messages，真实 UI 创建/绑定/Continue/审批写入/完成各 1 项通过；仍为两次模型调用/一次工具调用，token 变为 19,067/19,107。首轮返回数量静态门禁失败修复后通过，日志保留。
+Developer App/test APK、Spotless、Detekt 通过。API 29/36 的 GoalRealCompletionUiTest 使用本地 SGLang Qwen3.8-27B、Anthropic Messages，真实 UI 创建/绑定/Continue/审批写入/完成各 1 项通过；仍为两次模型调用/一次工具调用，token 变为 19,067/19,107。
 
 证据：`build/main-verification/anthropic-cache-usage-build-fixed.log`、`anthropic-cache-usage-host.log`、`goal-real-completion/cache-fixed.json`、`goal-real-completion/anthropic-tools-usage-controlled.json`。
 

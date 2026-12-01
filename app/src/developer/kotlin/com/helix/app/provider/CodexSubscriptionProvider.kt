@@ -216,6 +216,7 @@ internal class RuntimeSubscriptionJobExecutor(
         onProgress: (List<ModelEvent>) -> Unit,
     ): CliModelJobClient.AwaitOutcome {
         val ownership = currentCoroutineContext()[LocalModelCallContext]
+        val accountRevision = currentCoroutineContext()[BoundSubscriptionAccount]?.revision
         return runInterruptible(Dispatchers.IO) {
             val images = subscriptionImageSnapshots(request, config, imageSource)
             val jobId = nextJobId()
@@ -238,7 +239,7 @@ internal class RuntimeSubscriptionJobExecutor(
                 val app = context.applicationContext as HelixApplication
                 SubscriptionJobBindingStore(
                     app.appContainer.storage,
-                ).record(ownership, jobId, request, platform, images, replayOwner)
+                ).record(ownership, jobId, request, platform, images, replayOwner, accountRevision)
             }
             val completed =
                 client.submitAndAwait(
@@ -248,6 +249,7 @@ internal class RuntimeSubscriptionJobExecutor(
                     images = images,
                     onProgress = onProgress,
                     replayOwner = replayOwner,
+                    accountRevision = accountRevision,
                 )
             completed.also { outcome ->
                 if (outcome is CliModelJobClient.AwaitOutcome.Terminal) {

@@ -10,15 +10,17 @@ Helix brings mobile interaction, a browser, files and tools into one conversatio
 
 > **Development preview: Android 10+, ARM64 APKs.** These are not stable releases and use a development certificate. In-place updates and historical data retention are not guaranteed. Save important material first; uninstalling removes private application data. Check the downloaded version's notes for features, signing and upgrade conditions, and the [changelog](CHANGELOG.md) for version changes.
 
-**v0.0.12 is available** with account, model catalog and attachment recovery improvements. See [release notes](docs/product/releases/v0.0.12.en.md).
+**v0.0.13 development preview · 2026-11-30 UTC.** Both channels can edit Word and PowerPoint text, export static HTML to PDF and check Office source passages from knowledge citations. Advanced also supports chat from the Mobile Use overlay. [Release notes](docs/product/releases/v0.0.13.en.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
 
 ## What it does
 
 | Capability | Examples and scope |
 | --- | --- |
-| Mobile Use | Observe, find, tap, scroll and type through available Root, Shizuku or accessibility capabilities |
-| Browser | Research and compare pages; separate manually opened pages from agent task pages |
-| Files and results | Read/edit authorized files, preview and share results; separate external working directories from private conversation storage |
+| Mobile Use (Advanced) | Observe, find, tap, scroll and type through available Root, Shizuku or accessibility capabilities |
+| Browser | Research and compare pages, reopen recently closed tabs or retry failed downloads. Manual pages and agent task pages are managed separately |
+| Files and results | Search the current folder recursively, edit files and share results. For DOCX/PPTX text edits, choose the writable original or save a separate copy. See the [document guide (Chinese)](docs/product/workspace.md#处理文档) |
 | Conversations and projects | Choose or create a project when starting a conversation, bind a directory and keep multiple conversations together |
 | Local knowledge | Collect through Android sharing, manage notes and sources, select references or retrieve relevant passages without sending the whole library |
 | Extensions | Select plugins, skills and experts per conversation; connect MCP services. Installing or referencing content grants no execution permission |
@@ -51,7 +53,9 @@ Do not invent additional times. Read the file back and verify the content.
 
 ### Mobile interaction
 
-Use the composer's plus menu to select the Mobile Use plugin. Missing setup leads to the relevant settings and is checked again on return. You do not need every backend permission. The default scope is the whole phone; you can select specific applications. Individual calls still follow scope and approval checks.
+In Advanced, use the composer's plus menu to select the Mobile Use plugin. Missing setup leads to the relevant settings and is checked again on return. You do not need every backend permission. The default scope is the whole phone; you can select specific applications. Individual calls still follow scope and approval checks.
+
+During a task, open chat from the overlay to continue the conversation, answer questions or review approvals. Reusable steps are saved as Markdown per app. Open **Saved workflows** in Mobile Use settings to review or delete them.
 
 Root, Shizuku and accessibility provide different capabilities and cannot operate every application. Advanced's ADB helper starts from an authorized computer without Root or Shizuku. See the [usage guide](docs/development/computer-adb-helper.md) for supported systems, package requirements and setup.
 
@@ -60,11 +64,13 @@ Root, Shizuku and accessibility provide different capabilities and cannot operat
 | Channel | Package | Contents |
 | --- | --- | --- |
 | Standard / consumer | `com.helix.agent` | Complete base product, API/on-device models and channel-supported tools; excludes third-party subscription runtime and PRoot |
-| Advanced / developer | `com.helix.agent.developer` | Base product plus advanced terminal/Linux environment and experimental third-party subscription adapters |
+| Advanced / developer | `com.helix.agent.developer` | Base product plus Mobile Use, an advanced terminal/Linux environment and experimental third-party subscription adapters |
 
 Capabilities follow the installed channel rather than an in-app permission tier. System grants, scopes and task approvals remain separate. Subscription adapters require eligible accounts and do not imply provider endorsement. Model and offline speech weights download separately.
 
 ## Data and control
+
+In **Settings → Execution environments**, you can manage QuickJS native access. v0.0.13 enables it by default and respects an earlier choice to turn it off. Native scripts can access Android APIs, private files and the network with the app’s permissions. Turning it off stops active native scripts and isolates new scripts by default. The separate switch for tool calls from scripts is also on by default. Scripts can request independent tools concurrently. Each call uses the current conversation’s permissions.
 
 - On-device execution does not mean fully offline operation. Remote model/voice services receive necessary messages, context, tool results, file excerpts or images. Local inference does not prevent network tools from using the internet.
 - Online voice requires first-use confirmation. Dictation enters the draft without sending it. Stopping playback does not stop the agent.

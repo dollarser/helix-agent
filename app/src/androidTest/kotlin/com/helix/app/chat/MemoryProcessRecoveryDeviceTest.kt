@@ -10,7 +10,8 @@ import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.memory.MemoryService
 import com.helix.app.memory.createMemoryService
-import com.helix.app.projects.ProjectService
+import com.helix.app.projects.createProjectFixture
+import com.helix.app.projects.fixtureProjectService
 import com.helix.core.agent.TrustLevel
 import com.helix.core.model.AgentMode
 import com.helix.core.model.SessionPermissionMode
@@ -108,8 +109,8 @@ class MemoryProcessRecoveryDeviceTest {
     ) {
         val project =
             runBlocking {
-                val projects = ProjectService(storage) { it }
-                val id = projects.save(null, "Memory recovery project", "", "PROJECT_RECOVERY_INSTRUCTIONS", null)
+                val projects = fixtureProjectService(storage)
+                val id = storage.createProjectFixture("Memory recovery project", "PROJECT_RECOVERY_INSTRUCTIONS")
                 projects.assign(SESSION, id)
                 id
             }

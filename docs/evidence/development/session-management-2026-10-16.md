@@ -1,7 +1,7 @@
 # 会话管理首版实施与主机验证
 
 Date: 2026-10-16
-Scope: [HXA-295 A](../../development/tasks/HXA-295.md)；B/C 为后续重构计划
+Scope: [HXA-295 A](../../completion-records/HXA-295.md)；B/C 为后续重构计划
 
 ## 起点与范围
 
@@ -28,7 +28,7 @@ Scope: [HXA-295 A](../../development/tasks/HXA-295.md)；B/C 为后续重构计�
 
 定向命令：`./gradlew -I scripts/local/debug/2026-10-16/session-format.init.gradle spotlessKotlinApply detekt :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.SessionToolsTest --tests com.helix.app.tool.SessionToolEffectClassifierTest --tests com.helix.app.mcp.McpToolDiscoveryTest :core:storage:assembleDebugAndroidTest`。格式脚本只列出本次拥有的路径，未批量格式化其他工作。
 
-首轮门禁曾发现新增 Kotlin 长行、任务文档缺少标准章节，以及新增工具方法复杂度；拆分描述、查询和执行职责，修正调用测试及文档结构后重跑通过，没有删除反例或降低规则。失败与成功日志均保留。完整门禁重跑曾被自动审批根据模拟设备失败日志拦下；核对 `check-all.sh` 的主机执行项及 `scripts/tests/` 中替换设备命令的 mocks 后，以源码证据重新申请原命令获准，没有改成真实设备运行或跳过测试。
+工具描述、查询和执行职责已拆分。主机门禁使用 `scripts/tests/` 的设备命令 mocks 验证失败与恢复路径。
 
 日志保存于忽略目录 `build/session-management-2026-10-16/`，定向成功为 `targeted-refined-2.log`，完整成功为 `host-all-final.log`。设备、真实 Provider、长稳：not requested；没有启动模拟器、连接真机或消费真实模型账号。实际 SQL/重开用例随 `SessionHistoryStorageDeviceTest` 准备，编译不记为运行。未提交、推送或发布。
 

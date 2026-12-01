@@ -123,12 +123,16 @@ class BrowserActionsDeviceTest {
         val tabId = onMain { controller.newTab() }
         navigateToLoadedPage(tabId, page)
 
+        val observed = bridge.snapshot(tabId).nodes.single { it.role == "field" }
         val token =
             bridge
-                .snapshot(tabId)
-                .nodes
-                .single { it.role == "field" }
+                .find(tabId, "field")
+                .matches
+                .single()
                 .token
+        assertEquals(observed.token, token)
+        assertEquals(ActionStatus.STALE_TOKEN, bridge.type(tabId, token.dropLast(1), "wrong").status)
+        assertEquals("\"before\"", evaluateFixture(tabId, "document.getElementById('u').value"))
         assertEquals(ActionStatus.PERFORMED, bridge.type(tabId, token, "hello").status)
 
         // The mutation is real: a fresh snapshot reads the new value back from the DOM.
@@ -150,7 +154,7 @@ class BrowserActionsDeviceTest {
         navigateToLoadedPage(tabId, "data:text/html,<button id=\"b\">B</button>")
         val outcome = bridge.click(tabId, token)
         assertEquals(ActionStatus.STALE_TOKEN, outcome.status)
-        assertEquals("stale-generation", outcome.reason)
+        assertEquals("unknown-token", outcome.reason)
     }
 
     @Test

@@ -86,7 +86,7 @@ fun ProviderManager(
         }
     var form by editor::form
     var contextTarget by remember { mutableStateOf<Pair<ProviderRowUi, String>?>(null) }
-    var accountRow by remember { mutableStateOf<ProviderRowUi?>(null) }
+    var accountId by rememberSaveable { mutableStateOf<String?>(null) }
     var modelsRow by remember { mutableStateOf<ProviderRowUi?>(null) }
     var testingId by remember { mutableStateOf<String?>(null) }
     var detectingId by remember { mutableStateOf<String?>(null) }
@@ -130,7 +130,27 @@ fun ProviderManager(
             }
         }
     }
-    accountRow?.let { ProviderAccountDialog(it, providerService) { accountRow = null } }
+    androidx.compose.runtime.LaunchedEffect(editor.requestedSetup) {
+        when (val request = editor.requestedSetup) {
+            is com.helix.app.provider.ProviderSetup.Custom -> {
+                group = ProviderProvisioningKind.USER_CONFIGURED
+                editor.startNew(customProviderTemplate(), providerService.beginDraftSave(), request)
+            }
+
+            is com.helix.app.provider.ProviderSetup.Subscription -> {
+                group = ProviderProvisioningKind.MANAGED_ACCOUNT
+                accountId = request.providerId
+            }
+
+            null -> {
+                Unit
+            }
+        }
+        editor.requestedSetup = null
+    }
+    rows.firstOrNull { it.id == accountId && it.managedExternally }?.let { row ->
+        ProviderAccountDialog(row, providerService) { accountId = null }
+    }
 
     if (localModelOpen) {
         providerService.localModels?.let {
@@ -276,7 +296,7 @@ fun ProviderManager(
                                 }
                             }
                         },
-                        onManageAccount = { accountRow = row },
+                        onManageAccount = { accountId = row.id },
                     ),
                 accountUnavailable = false,
                 detectingCapabilities = detectingId == row.id,
@@ -312,32 +332,7 @@ fun ProviderManager(
                 templatePickerOpen = false
                 discovery = emptyList()
                 discoveryMessage = null
-                editor.row = null
-                editor.models =
-                    ProviderModelsEditorState(
-                        com.helix.app.provider
-                            .ProviderModelSelection(),
-                    ).apply {
-                        addingModel = true
-                    }
-                editor.saveSession = providerService.beginDraftSave()
-                form =
-                    ProviderForm(
-                        providerId = null,
-                        template = template,
-                        fields =
-                            ProviderForm.FormFields(
-                                name = template.displayName,
-                                endpoint = template.defaultEndpoint?.full.orEmpty(),
-                                model = "",
-                                headerName = "",
-                                headerValue = "",
-                                apiKey = "",
-                            ),
-                        preservedHeaders = template.defaultHeaders,
-                        hasStoredKey = false,
-                        error = null,
-                    )
+                editor.startNew(template, providerService.beginDraftSave())
             },
             onDismiss = { templatePickerOpen = false },
         )

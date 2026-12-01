@@ -12,6 +12,7 @@ CASES = [
     "com.helix.app.provider.CodexSubscriptionProviderE2eDeviceTest",
     "com.helix.app.provider.CliRuntimeRunningRecoveryDeviceTest",
     "com.helix.app.proot.UpgradeRecoveryDeviceTest",
+    "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported",
     "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aProcessDeathIsDeadObjectAndTheColdRebindRecovers",
     "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aNullOnBindIsAnImmediateBindRefusedNotATimeout",
     "com.helix.app.proot.ProotJobE2eDeviceTest",
@@ -28,7 +29,10 @@ if __name__ == "__main__":
     parser.add_argument("--memory-mb", type=int, choices=(2048, 4096), default=2048)
     parser.add_argument("--cores", type=int, choices=(2, 4), default=2)
     parser.add_argument("--output", required=True, help="New output directory; never reuses existing evidence")
+    parser.add_argument("--proot-death-only", action="store_true",
+                        help="Run the private-process installation check and the two PRoot death phases only")
     args = parser.parse_args()
+    cases = ["com.helix.app.proot.IntegratedRuntimeDeviceTest"] if args.proot_death_only else CASES
     subprocess.run([
         sys.executable, str(ROOT / "scripts/run-owned-emulator.py"),
         "--avd", args.avd, "--port", str(args.port), "--output", args.output,
@@ -36,5 +40,6 @@ if __name__ == "__main__":
         "--apk", str(ROOT / "app/build/outputs/apk/developer/debug/app-developer-debug.apk"),
         "--test-apk", str(ROOT / "app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk"),
         "--runner", "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner",
-        "--classes", ",".join(CASES), "--timeout", "600",
+        "--classes", ",".join(cases), "--timeout", "600", "--raw-results",
+        "--after-script", str(ROOT / "scripts/verify-proot-runtime-death.py"),
     ], check=True, cwd=ROOT)

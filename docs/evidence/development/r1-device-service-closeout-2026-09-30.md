@@ -14,7 +14,7 @@
 
 ## 本轮修复与失败保留
 
-1. 首轮 Consumer 35/36：Stop 测试夹具要求模型调用 `echo`，却未把它加入实际模型工具面。R1 正确拒绝未曝光工具；夹具先通过 discovery 加载并断言命中，再执行真实审批取消流程，不放宽生产绑定校验。
+1. 首轮 Consumer 35/36。R1 拒绝未曝光的 `echo`；最终 Stop 验证覆盖工具发现后的真实审批取消流程。
 2. 第二轮 Consumer 36/37：500 项目录的 `tools.search` 超时。搜索此前先读取所有目录项的持久可用性；改为先匹配/排序，再仅检查候选，并在结果窗口满后停止。主机反例证明精确查找仅检查命中项、禁用候选仍被过滤。Consumer 第三轮 37/37、Developer 第四轮 38/38。
 3. 第四轮真实 `file-001` 未建立 Turn，输入为 `FAILED / INPUT_REVALIDATION_FAILED`；数据库快照与 NO_TURN evidence 保留。该次未捕获内部异常堆栈，不能仅凭一次重跑确定全部因果；定向第五轮曾通过。源码进一步确认模式/预算异步写入与发送使用不同锁，可在接收和重验证间改变配置。现以 `SessionActionQueue` 固定用户调用顺序，编辑和发送进入同一已有 submission gate；启动时仍检查会话/活动 Turn，保持严格配置、审批和附件校验。
 4. 新主机测试覆盖前序修改未完成、取消等待回执、动作异常及服务关闭；新设备测试连续五次不等 UI/Room 刷新就发送，均绑定已选择配置并建立 Turn。完整发送回执组同时覆盖反问/草稿/附件。本轮最终双渠道与 15-case 重跑未再出现重验证失败，不推广为所有异步竞态已消除。
@@ -67,4 +67,4 @@ HELIX_R1_PORT=5568 python3 scripts/debug/2026-09-30/run-r1-device.py developer <
 
 真机/OEM、付费订阅账号、原生 Responses/Anthropic 服务端、MCP/A2A 真实远端重新部署、完整进程故障矩阵和 HXA-232 的真实恢复完成率仍未由本轮证明。历史输出截断、模型偶发多余调用与 BrowserDownloaderTest 偶发 redirect 404 保留原边界；不启动 R2/J1。
 
-关联：[HXA-231](../../completion-records/HXA-231.md)、[前轮主机证据](hxa231-atomic-binding-2026-09-30.md)、[HXA-232](../../development/tasks/HXA-232.md)。
+关联：[HXA-231](../../completion-records/HXA-231.md)、[前轮主机证据](hxa231-atomic-binding-2026-09-30.md)、[HXA-232](../../completion-records/HXA-232.md)。

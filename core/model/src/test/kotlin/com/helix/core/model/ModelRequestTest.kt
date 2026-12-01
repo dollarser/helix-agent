@@ -76,6 +76,9 @@ class ModelRequestTest {
     @Test
     fun nonToolMessagesCannotCarryCallIdentity() {
         listOf(ModelRole.SYSTEM, ModelRole.USER, ModelRole.ASSISTANT).forEach { role ->
+            assertThrows<IllegalArgumentException>("$role cannot report a tool error") {
+                ModelMessage(role, "text", isToolError = true)
+            }
             assertThrows<IllegalArgumentException>("$role with call identity must be rejected") {
                 ModelMessage(
                     role,
@@ -121,6 +124,12 @@ class ModelRequestTest {
                     ),
             )
         }
+        val review = ModelMessage(ModelRole.SYSTEM, "review", responseReviewControl = true)
+        assertThrows<IllegalArgumentException>("review requires a delivered answer") {
+            ModelRequest("m", listOf(user, review))
+        }
+        val answer = ModelMessage(ModelRole.ASSISTANT, "answer")
+        assertEquals(review, ModelRequest("m", listOf(user, answer, review)).messages.last())
         // Tool-final is legal (the next model call after a tool result).
         val toolFinal =
             ModelRequest(

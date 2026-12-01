@@ -22,6 +22,7 @@ data class BuiltInModelCatalog(
     /** Complete membership, plus later positively observed partial entries. Null means not yet known. */
     val completeModels: List<String>? = if (checkedAt > 0 && failure == null && !partial) models else null,
     val contextWindows: Map<String, Long> = emptyMap(),
+    val nativeWebSearchModels: Set<String> = emptySet(),
 ) {
     fun modelMissing(model: String): Boolean = completeModels?.let { model !in it } == true
 
@@ -45,7 +46,7 @@ internal class BuiltInModelCatalogStore(
 
     fun read(): BuiltInModelCatalog {
         val rows = backing.lines(KEY)
-        if (!accountAvailable() || rows.size != 10 || rows.take(2) != identity()) return BuiltInModelCatalog()
+        if (!accountAvailable() || rows.size != 11 || rows.take(2) != identity()) return BuiltInModelCatalog()
         return try {
             val at = rows[2].toLong().also { require(it > 0) }
             val models = requireNotNull(parseModels(rows[3]))
@@ -70,6 +71,10 @@ internal class BuiltInModelCatalogStore(
                 successfulAt = rows[7].toLong().also { require(it >= 0) },
                 completeModels = rows[8].takeUnless { it == "null" }?.let { requireNotNull(parseModels(it)) },
                 contextWindows = parseWindows(rows[9], models, partial),
+                nativeWebSearchModels =
+                    requireNotNull(parseModels(rows[10])).toSet().also { ids ->
+                        require(ids.all { it in models })
+                    },
             )
         } catch (_: IllegalArgumentException) {
             BuiltInModelCatalog()
@@ -118,6 +123,7 @@ internal class BuiltInModelCatalogStore(
                     value.successfulAt.toString(),
                     value.completeModels?.let { JsonArray(it.map(::JsonPrimitive)).toString() } ?: "null",
                     buildJsonObject { value.contextWindows.forEach { (id, window) -> put(id, window) } }.toString(),
+                    JsonArray(value.nativeWebSearchModels.map(::JsonPrimitive)).toString(),
                 ),
         )
     }

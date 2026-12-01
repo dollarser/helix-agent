@@ -14,6 +14,12 @@ import com.helix.runtime.proot.ipc.DetachedJobBinding
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobState
 import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
+import com.helix.runtime.quickjs.JsExecuteParams
+import com.helix.runtime.quickjs.JsExecutionClient
+import com.helix.runtime.quickjs.JsExecutionStatus
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,6 +159,53 @@ class ProotDetachedJobDeviceTest {
         client.cancel(first.binding)
         assertEquals(ProotJobState.CANCELLED, client.awaitTerminal(first.binding).state)
     }
+
+    @Test fun isolatedJsDeathLeavesFullJobPoolAndManualTerminalUsable() =
+        runBlocking {
+            val terminal = checkNotNull(context.appContainer.manualTerminal)
+            val session = terminal.start(leaseMs = 60_000).sessionId
+            try {
+                val live = (1..4).map { fixture("sleep 60") }
+                live.forEach { assertTrue(it.submit(client).accepted) }
+                val next = fixture("printf recovered")
+                assertEquals("EXECUTION_BUSY", next.submit(client).refusal)
+                val js = JsExecutionClient(context)
+                val crash =
+                    JsExecuteParams(
+                        java.util.UUID
+                            .randomUUID()
+                            .toString(),
+                        "while (true) {}",
+                        debugInjectCrash = true,
+                    )
+                assertEquals(JsExecutionStatus.CRASHED, js.execute(crash).status)
+                val fresh =
+                    js.execute(
+                        JsExecuteParams(
+                            java.util.UUID
+                                .randomUUID()
+                                .toString(),
+                            "return 6 * 7",
+                        ),
+                    )
+                assertEquals(JsExecutionStatus.SUCCESS, fresh.status)
+                assertEquals("42", fresh.outputUtf8.toString(Charsets.UTF_8))
+                assertEquals("RUNNING", terminal.query(session).phase)
+                live.forEach { assertFalse(requireNotNull(client.query(it.binding).record).state.isTerminal) }
+                assertEquals("EXECUTION_BUSY", next.submit(client).refusal)
+                client.cancel(live.first().binding)
+                assertEquals(ProotJobState.CANCELLED, client.awaitTerminal(live.first().binding).state)
+                assertTrue(next.submit(client).accepted)
+                assertEquals(ProotJobState.SUCCEEDED, client.awaitTerminal(next.binding).state)
+                val extracted = File(next.directory, "verified")
+                ZipJobExtractor.extract(next.output, extracted)
+                assertEquals("recovered", File(extracted, "stdout.txt").readText())
+            } finally {
+                terminal.stop(session)
+                withTimeout(10_000) { while (!terminal.query(session).canSettle) delay(50) }
+                terminal.settle(session)
+            }
+        }
 
     @Test fun platformForegroundDenialDoesNotLaunchAJob() {
         val job = fixture("printf MUST_NOT_RUN")

@@ -155,6 +155,7 @@ class AutomationPrivilegedDeviceTest {
         val captured = host.execute(authority.call, old.token, AutomationDeviceOperation.SCREENSHOT)
         val fresh = requireNotNull(captured.screenshot?.frame)
         assertFalse(host.owns(old.token))
+        assertTrue(isScreenshotToken(fresh))
         assertTrue(host.owns(fresh))
         assertEquals(
             "FRAME_STALE",
@@ -219,6 +220,23 @@ class AutomationPrivilegedDeviceTest {
                 ).status,
         )
         assertEquals(listOf(AutomationDeviceOperation.OBSERVE, AutomationDeviceOperation.OBSERVE), backend.calls)
+    }
+
+    @Test fun scopedWindowCaptureRetainsOriginalInputBackendAndReplacesBothInputTokens() {
+        val authority = Authority(whole = false)
+        authority.windowCapture =
+            AutomationScreenshot("SAVED", byteArrayOf(1), 100, 100, target.bounds, frame = "service")
+        val backend = Backend(target)
+        val host = AutomationPrivilegedDeviceHost(authority)
+        val old = requireNotNull(host.observe(authority.call, backend).frame).token
+        val capture = requireNotNull(host.execute(authority.call, old, AutomationDeviceOperation.SCREENSHOT).screenshot)
+        val token = requireNotNull(capture.frame)
+        assertEquals(authority.call.authorizationScopeRef, capture.acquisitionScopeRef)
+        assertFalse(host.owns(old))
+        assertFalse(host.owns("service"))
+        assertTrue(host.owns(token))
+        host.execute(authority.call, token, AutomationDeviceOperation.GESTURE, listOf(stroke))
+        assertEquals(listOf(AutomationDeviceOperation.OBSERVE, AutomationDeviceOperation.GESTURE), backend.calls)
     }
 
     @Test fun restrictedCaptureNeverInvokesWholeDisplayBackend() {
@@ -303,12 +321,14 @@ class AutomationPrivilegedDeviceTest {
                 !revoked && privilegedCallAdmitted(call, it, "com.example.app", false)
             }
 
-        override fun windowCaptureAvailable() = false
+        var windowCapture = AutomationScreenshot("WINDOW_CAPTURE_REQUIRES_ACCESSIBILITY")
+
+        override fun windowCaptureAvailable() = windowCapture.png != null
 
         override fun captureAuthorizedWindow(
             call: ExecutableToolCall,
             expected: AutomationDisplayTarget,
-        ) = AutomationScreenshot("WINDOW_CAPTURE_REQUIRES_ACCESSIBILITY")
+        ) = windowCapture
 
         override fun rootState() = AutomationBackendState.READY
 

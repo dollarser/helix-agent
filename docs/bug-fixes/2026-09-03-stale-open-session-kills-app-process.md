@@ -59,10 +59,7 @@ at ChatService.refreshScreen(ChatService.kt:1983)`；设备套件表现为
 ## Regression verification
 
 - `ChatSessionLifecycleDeviceTest` ×2（新设备回归测试，两台设备均通过）。
-- `:app:connectedDeveloperDebugAndroidTest` 全量复跑（修复前该套件在第一个审批用例
-  即进程死亡、仅执行 1/71）：见
-  [2026-09-03-approval-device-tests-session-scoped-probe](2026-09-03-approval-device-tests-session-scoped-probe.md)
-  的全量结果。
+- API 29/36 的 `:app:connectedDeveloperDebugAndroidTest` 全量复验通过，含审批与审计 9 项及 `GoalReminderTest` 两项。API 29 的 `AllFilesDeviceTest` 为 5 项通过、1 项按平台条件跳过。
 
 ## Residual risk
 
@@ -74,5 +71,4 @@ at ChatService.refreshScreen(ChatService.kt:1983)`；设备套件表现为
 
 ## Related records
 
-- [2026-09-03-approval-device-tests-session-scoped-probe](2026-09-03-approval-device-tests-session-scoped-probe.md)
-  （发现本缺陷的测试收敛工作；测试侧同时改为"先建行再打开"）
+- [会话与恢复契约](../adr/agent/001-turn-coordination.md)

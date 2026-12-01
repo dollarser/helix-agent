@@ -92,6 +92,7 @@ import com.helix.core.storage.entity.TurnRuntimeRecordEntity
     entities =
         [
             com.helix.core.storage.entity.ProjectEntity::class,
+            com.helix.core.storage.entity.ConversationStartProjectEntity::class,
             com.helix.core.storage.entity.ProjectSessionEntity::class,
             SessionEntity::class,
             com.helix.core.storage.entity.SessionAccessGrantEntity::class,

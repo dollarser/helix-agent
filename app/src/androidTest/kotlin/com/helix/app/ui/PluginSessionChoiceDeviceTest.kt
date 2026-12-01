@@ -138,10 +138,8 @@ class PluginSessionChoiceDeviceTest {
                 )
         }
         compose.onNodeWithTag(tag).assertIsOn()
-        compose.onNodeWithTag("plugin-session-configure-${row.id}").assertDoesNotExist()
-        compose.onNodeWithText(context.getString(R.string.connector_session_setup)).assertDoesNotExist()
-        compose.onNodeWithTag("plugin-session-issue-${row.id}", useUnmergedTree = true).assertDoesNotExist()
-        assertEquals(before, compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("plugin-session-configure-${row.id}").assertIsEnabled()
+        compose.onNodeWithText(context.getString(R.string.plugin_setup_host), useUnmergedTree = true).assertExists()
     }
 
     @Test fun selectedCapabilityLosingPermissionKeepsAnExplicitRepairAction() {

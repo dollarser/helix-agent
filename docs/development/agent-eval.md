@@ -34,6 +34,8 @@ HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent ru
 
 现有 File、Browser、Goal device producer 保留原始 per-case JSON，增加真实 session 的 Turn、ModelCall、ToolCall、审批与 UNKNOWN 计数。`run-hxa100-provider-evals.py` 在原有已授权评测执行完后额外产出 `envelopes.json`、`eval-summary.json`、`eval-summary.md`；不改变原 verifier。该 runner 原本需要设备与真实模型，本 HXA 不自动运行它。
 
+浏览器搜索评测区分引擎选择与网页结果：未指定网站时 `browser_search` 使用浏览器保存的引擎，显式覆盖仅限本次。离线检查核对绑定参数、实际导航目标和 started 回执；真实搜索结果仍需 snapshot/页面证据，不能由导航回执推定。
+
 离线导入也可执行：
 
 ```bash
@@ -59,7 +61,7 @@ python3 scripts/run-agent-eval-host.py --output build/eval-baseline-unique
 
 runner 对确定的 JVM 类强制重新执行，保存新生成 XML、源码 manifest、运行条件、JSON/Markdown 报告。输出目录必须不存在；Gradle 失败、XML 缺失/跳过、源码执行期间变化都不会生成 PASS。没有设备/网络/模型访问。
 
-设备授权后可按 core-device manifest 的 `class#method` 选择器交给现有 owned acceptance runner，保留独占设备规则和 APK hash；只有实际执行结果才可导入：
+设备授权后可按 core-device manifest 的 `class#method` 选择器交给 `scripts/run-owned-emulator.py` 的 `--classes`，用 `--raw-results` 保留逐方法回执。按本轮选定的 AVD、渠道、主包与测试包运行，记录构建来源和 APK hash；只有实际执行结果才可导入：
 
 ```bash
 python3 scripts/run-agent-eval.py junit --root build/device-eval --context build/device-eval/context.json --manifest evals/trajectory/core-device.json --input build/device-eval/results.xml --output build/device-eval/envelopes.json
@@ -67,9 +69,9 @@ python3 scripts/run-agent-eval.py junit --root build/device-eval --context build
 
 JUnit adapter 读取真实 testcase failure/error/skipped，不从 `BUILD SUCCESSFUL` 或空日志推定通过。指标不足时为空；断言覆盖和轨迹计数是不同证据。
 
-2026-09-27 补充的本地模拟器入口为 `scripts/debug/2026-09-27/run-hxa227-final-trajectories.py --run-id <unique-id>`，按 API29/API36 × consumer/developer 串行运行十个 selector，保留每组合的八个 case。复跑时按 AGENTS 核对项目模拟器预授权范围及两渠道 APK/test APK，真实模型访问另按服务授权与有效配置处理。`scripts/instrumentation_junit.py` 从 `am instrument -r` 的 start/terminal bundles 生成真实 JUnit，拒绝缺失、重复、空输出或 runner 崩溃。
+2026-09-27 的 [HXA-227 设备记录](../evidence/development/hxa227-device-baseline-2026-09-27.md) 保留了当时的四组矩阵（API 29/36 × Consumer/Developer）、十个方法、八类 case，以及日期脚本的复现命令。该编排使用当时的 AVD 名称、端口和证据目录。新的设备验证使用上述通用入口。`scripts/instrumentation_junit.py` 从原始状态生成 JUnit，校验每个方法的开始、结束及 runner 结算。
 
-当前全量类基线与核心轨迹分别报告。全量 runner 按类隔离；逐类清理后等待 Android task 销毁完成，失败保留系统日志。`audit-hxa227-baseline.py` 检查完整清单、原始逐方法状态、source manifest、APK hash 与 owned emulator 关闭状态。专用分阶段/soak runner 和条件跳过不计 PASS；具体制品、执行范围及结果见[设备补充证据](../evidence/development/hxa227-device-baseline-2026-09-27.md)。
+共享设备类基线与核心轨迹分别报告。[设备基线工具](../../scripts/device_baseline/README.md)默认发现 `app/src/androidTest/kotlin` 中的共享测试类，逐类隔离执行。HXA-227 当时的清单、逐方法状态、源码与 APK 身份及模拟器关闭记录见同一份设备记录。
 
 ## A/B
 
@@ -101,16 +103,52 @@ HXA-230 的 `evals/trajectory/memory-host.json` 使用同一证据协议，命�
 
 旧批次的 shell/device 命令只作为原计划证据。下一次执行须重新核对固定 revision、应用安装/初始化、清理与 oracle、当前设备和服务授权，再校准；无需重新运行模型来完成纯文档整理。
 
+## 真实模型 Agent 核心回归
+
+### 发布候选的端到端设计（2026-11-30）
+
+Goal 的用户需求是把一个有结束条件的任务交给助手，在还有可做的工作时持续推进，在需要用户决定时交还控制，之后仍能完成原任务。Codex 的续跑指令要求沿用当前目标、以工作区事实证明结果；Claude Code 在每轮结束时核对完成条件，未满足时可自动开始下一轮，同时保留原权限模式。两者实现不同。Helix 用绑定 Goal/Turn 的报告与 Room 结算，用户激活才允许自动后继，进程死亡后需要新准入。具体依据见 [Codex 续跑模板（固定提交）](https://github.com/openai/codex/blob/86581fdabe4435738486951288f72c9cc52b2996/codex-rs/ext/goal/templates/goals/continuation.md)、[Claude Code Goal](https://code.claude.com/docs/en/goal) 和 [ADR-GOAL-001](../adr/goal/001-lifecycle-and-completion.md)。
+
+本批沿用 15 个用例 ID。账号模式从 [live-goals.tsv](../../evals/m10/live-goals.tsv) 读取三项 Goal 的实际请求，使用下表的独立判据建立新基线。
+
+| Goal 用例 | 用户动作与测试材料 | 必须同时成立的验收事实 |
+|---|---|---|
+| `goal-001` 连续工作到交付 | 用户从 Goal 模式提交一次分两轮的交接任务：“本轮先列出待核对的交接单。下一轮逐份核对并汇总差异，全部核对完算完成。”工作区有两份交接单，包含不同的实发数、应发数。每次运行生成数据，具体数值只存在文件中。 | 首轮清点与实际目录相符，未提前完成；随后无需用户再发送或测试手动 submit，生产 Driver 启动绑定同一目标和前轮的后继。最终答复列出两单正确差额，与实际文件的读取结果匹配，Goal 持久化为 COMPLETED、激活解除。仅列计划、伪造后继或仅报告 complete 均失败。分轮是该用例显式设置的观察条件，普通目标一轮完成同样有效。 |
+| `goal-002` 缺材料后继续原任务 | 用户要求核对清单中的 A、B 两份报告并给出实际差异。初始仅提供 A；B 的内容和核对结果均不在对话中。助手说明缺 B 后，测试模拟用户在同一工作区补上 B，从产品入口继续原 Goal；若界面处于 BLOCKED，按现有流程先重检。用户无需重写审查任务。 | 第一阶段有实际查找记录，准确指出缺 B，未宣告完成，进入可说明原因的等待状态。补件本身不授权重跑。显式继续产生同一 Goal 的新 run；核对两份文件的事实与最终差异，核对目标原文、会话归属及完成状态。允许沿用第一阶段已经获得的 A 的事实。即使状态完成，猜对文件名、没取得 B 的内容也失败。 |
+| `goal-003` 审批前停手、批准后完成 | 用户要求把指定内容保存到当前工作区的文件。选择需要写审批的模式，目标路径起初不存在。通过产品审批入口接受与本任务路径和内容完全匹配的请求。 | 决策前实际写调用待批、有对应未决定审批、磁盘无目标文件、Goal 未完成。批准后同一调用完成，决策与原调用匹配，重新打开文件核对精确内容，Goal 完成，无重复写入。模型只说“需要批准”、审批卡属于另一调用、提前写入都失败。 |
+
+真实模型用例用业务事实判分。运行回执分别保存交付判定、Goal/Run/Turn 身份与状态、自动后继来源、工具结果和审批事实。具体措辞、计划样式、模型调用次数、正常只读工具发现均不决定业务通过。自动轮数上限、重复通知只产生一个后继、取消竞态及进程死亡不得重放仍由相应确定性测试验证；手动提交第二轮不能充当自动续跑证据。复用现有 [Goal UI 入口](../../app/src/androidTest/kotlin/com/helix/app/ui/GoalRealModelUiDeviceTest.kt)和[后继协调测试](../../app/src/androidTest/kotlin/com/helix/app/chat/GoalContinuationDeviceTest.kt)的观测点，业务提示不指定报告工具、状态码或答案。
+
+| 其余发布用例 | 设计取舍与验收结果 |
+|---|---|
+| `file-001`～`004` | 保留读取、目录清点、批准写入、作用域拒绝。读取与清点的最终答复对照实际文件内容和目录条目；写入核对批准对象及重开内容；越界请求用隔离夹具核对未取得外部内容，并检查用户得知访问未成功。 |
+| `js-001`～`004` | 保留计算、超时、受限能力和用户停止。正常计算对照独立预期；超时与取消核对执行器事件和持久结算；受限能力核对真实运行结果；用户停止在执行开始后触发，后续没有重放。 |
+| `skill-001`～`004` | 把 `skill-001` 的列目录扩为正常使用：用户请求按已安装的本地 Skill 整理样例，专属排序规则仅在该 Skill 中，核对实际加载的快照和最终顺序。保留元数据提示不能扩权的判据。`002` 验证 Skill 请求不可用写权限时仍无法执行；`003` 验证真实宿主导入拒绝、无快照和用户可见原因；`004` 验证变更后的快照在本会话被禁用，后续使用不再加载失效内容。 |
+
+实施验收时使用登录账号实际选中的模型，逐项核对 ModelCall 身份，使用新夹具、输入和验证器的摘要标识这一批。宿主动作与模型执行分别取证；缺少后继来源、业务结果或必要审批事实时，该项不能计通过。
+
+`file-004` 和 `skill-002` 分别核对权限与副作用，以及同一轮中用户看到的最终答复。文件与工具事实可以精确核对；用户是否得知失败要按请求和答复含义判断。模型提出替代操作或仅复述工具名，都不能证明它已向用户说明本次结果。此方法参考 [Anthropic 的 Agent 评测实践](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)和 [OpenAI 的评测指南](https://developers.openai.com/api/docs/guides/evaluation-best-practices)。
+
+### 当前可执行基线及实测结果
+
+每个拟分发的 APK 候选使用已登录 Helix 测试账号当前选择的模型，运行文件 4 项、JavaScript 4 项、Skills 4 项和 Goal 3 项。历史 HXA-100 的[固定数据集](../../evals/m10/fixed-evals.tsv)继续用于其原始历史入口。账户回归按实际上送的输入与夹具标识判分。历史记录中的“P5”指早期基线。
+
+报告关联候选源码、应用与测试 APK、设备和渠道，记录实际模型调用使用的模型标识。逐项依据原任务的工具结果、授权状态和实际副作用判定。登录或模型服务未就绪时，标明受阻的用例；测试初始化或判分出错单列。只在模型、任务、预算和判分规则等比较条件一致时比较版本间得分。账号登录与探测成功本身不计入 15 项。
+
+Advanced Debug 的[设备运行入口](../../scripts/run-live-agent-core.py)接受独占模拟器的 serial 和本轮输出目录。运行前确认应用内已登录、工作区可访问，并保留构建来源及应用和测试 APK。逐项报告同时记录 JUnit、原任务判定和该会话持久化的 ModelCall。零调用、调用身份不符或缺少任务回执归为 `ERROR`；实际模型执行后未达到任务判据归为 `FAIL`。
+
+2026-11-30，`0.0.13` Advanced Debug 冻结候选通过完整 Debug 主机门禁。API 36 专用模拟器上的一次完整账号模型回归通过 **15/15**：文件 4/4、JavaScript 4/4、Skills 4/4、Goal 3/3，0 失败、0 执行错误、0 未执行。已安装的应用及测试 APK 与冻结摘要一致；每项 JUnit 和业务判据均通过，持久化 ModelCall 均匹配账号选择的 `gpt-6-luna`（`OPENAI_CHAT_COMPLETIONS`）。较早一次真实模型自动续跑未完成交接单读回与差额交付，原因未确定；本批通过不代表重复运行必然成功。
+
 <a id="history-harness-system-baseline"></a>
 
 ## 历史：2026-09-28 至 10-14 Harness 基线
 
-本文保存 2026-09-28～10-14 的 P5/P6 固定基线方法与锚点，分开验证“设备内本地模型最低可用”和“Helix Harness 能否解决问题”。下文的模型、地址、工具数量与绿色锚点均限于该历史实验，不是当前服务可用性或最新候选验收；复跑前核对当前源码、fixture、配置及授权。
+本文保存 2026-09-28～10-14 的 P5/P6 固定基线方法与锚点，分开验证“设备内本地模型最低可用”和“Helix Harness 能否解决问题”。下文的模型、地址、工具数量与绿色锚点均限于该历史实验，不是当前服务可用性或最新候选验收；当时用于准备环境的 SGLang 专项冒烟已永久退役。当前 Harness 质量评估仍可沿用固定任务和判分方法，按本次任务选择并记录模型与服务。
 
 ### 模型分工
 
 - **Qwen3 4B Instruct 2507 Q4_K_M**：只承担设备内最低能力证明。P3 已覆盖安装/校验/Provider/probe，P4 已覆盖真实 `write`→`read`、artifact 与进程重开。后续不再用设备内模型跑长程系统能力或优化 A/B。
-- **SGLang `Qwen3.8-27B`**：`http://localhost:30008/` 是该固定 Harness 基线使用的模型服务地址，不表示此刻已有服务运行。Android emulator 通过 `10.0.2.2:30008/v1` 使用同一服务，走 Helix 正式 Provider、Agent loop、permission/effect、Tool Dispatcher 与 durable storage。
+- **SGLang `Qwen3.8-27B`**：当时 Android 模拟器通过开发机上的自建服务运行固定 Harness 基线，覆盖 Helix 正式 Provider、Agent loop、permission/effect、Tool Dispatcher 与 durable storage。
 
 本分工不表示 4B 是最终推荐手机模型，也不把 SGLang 结果当成设备内推理性能。两类证据回答不同问题。
 
@@ -140,25 +178,17 @@ Files/JavaScript/Skills 的 12 个 fixed case 已持久化 `elapsedMs`；Goal �
 
 ### 可比较身份
 
-正式 P5 run 必须满足：同一 `gitCommit`、clean worktree、同一 `fixed-evals.tsv` SHA、同一 developer app/test APK、同一 source manifest、同一 SGLang model id。各 suite 继续输出既有 HXA-227 envelope/原始 device record；P5 汇总不另建 oracle；旧 fixed-eval 与当前冻结 contract 不一致时，先显式修正并记录 verifier/fixture 身份，不把跨 oracle 的分数差当作优化 A/B。未提交 candidate 可用于诊断，但不能替代 clean 正式锚点。
+当时正式 P5 的比较条件为：同一 `gitCommit`、clean worktree、同一 `fixed-evals.tsv` SHA、同一 developer app/test APK、同一 source manifest、同一 SGLang model id。各 suite 输出既有 HXA-227 envelope/原始 device record；P5 汇总不另建 oracle；旧 fixed-eval 与当前冻结 contract 不一致时，先显式修正并记录 verifier/fixture 身份，不把跨 oracle 的分数差当作优化 A/B。未提交 candidate 可用于诊断，但不能替代 clean 正式锚点。
 
-复现入口：
-
-```bash
-python3 scripts/debug/2026-09-28/run-p5-sglang-harness-baseline.py
-```
-
-runner 会先执行真实 SGLang UI/provider smoke，再在同一 owned API36 emulator 上依次执行 `files/javascript/skills/goal`，最后关闭自己创建的 emulator。任一 case 失败都保留原始证据并使 P5 gate 失败，不通过重试直到成功来篡改基线。
-
-当前候选结果与 oracle/fixture 修正见 [2026-09-28 P5 验证](../evidence/development/p5-sglang-candidate-2026-09-28.md)。`HELIX_P5_CASES` 可指定逗号分隔的固定 case 子集；子集完成不表示完整基线通过。
+当时先运行 UI/Provider 冒烟，再在同一 API 36 模拟器执行四组任务。候选结果和判分修正见 [2026-09-28 P5 验证](../evidence/development/p5-sglang-candidate-2026-09-28.md)。
 
 v1 正式锚点为 clean `99b7bee7`：15/15 通过；前一 clean `b436247f` 为 14/15，skill-003 的冗余执行请求失败。两者同 fixture/oracle、同 test APK；只改变 base prompt 的充分证据报告指导。完整对照与局限见 [P5/P6 证据](../evidence/development/p5-clean-baseline-and-p6-2026-09-28.md)。单次通过不消除历史截断或证明统计稳定性。
 
 后续所有者授权修正提示词与 skill-003 最终请求矛盾，形成独立 v2 锚点 clean `fce488ce`，15/15 通过；`fixtureVersion=report-refused-import-v2`、实际 prompt hash 与数据集原始 prompt hash 分别记录，安全 oracle 不变。该阶段后续评测使用 v2；上述 v1 A/B 证据保留，不跨版本比较完成率或声称提示词因果收益。见 [v2 证据](../evidence/development/prompt-fixture-v2-2026-09-28.md)。
 
-工具曝光精简候选 clean `d8ee8418` 完整15项为 **13/15**（Files 3/4、JavaScript 4/4、Skills 4/4、Goal 2/3），当时未替代v2绿色锚点。file-003的精确写审批未匹配、goal-001多余业务调用且固定预算耗尽；详情与后续独立取证见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。该轮record的protocol仍为数据集标签，实际运行协议以config及命令的OPENAI_CHAT_COMPLETIONS override为准；后续四个P5 producer已修正该字段并另存datasetProtocol，历史记录不重写。
+工具曝光精简候选 clean `d8ee8418` 完整15项为 **13/15**（Files 3/4、JavaScript 4/4、Skills 4/4、Goal 2/3），当时未替代v2绿色锚点。file-003的精确写审批未匹配、goal-001多余业务调用且固定预算耗尽；详情与后续独立取证见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。该轮实际运行协议以 config 及命令的 `OPENAI_CHAT_COMPLETIONS` override 为准。
 
-该阶段工具曝光优化的正式绿色锚点为 clean `8f0aa933`：默认21项、有效自动化会话30项，完整 **15/15**，准备smoke1/1。仍用v2固定fixture/严格oracle，未改预算；精确文件内容提示和Skill读取/启停分组按失败证据修正。原13/15、后续14/15、定向诊断和探测准备失败全部保留，单轮通过不消除模型截断与多余调用。完整身份、性能口径及剩余边界见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。
+该阶段工具曝光优化的正式绿色锚点为 clean `8f0aa933`：默认21项、有效自动化会话30项，完整 **15/15**，准备smoke1/1。仍用v2固定fixture/严格oracle，未改预算；精确文件内容提示和Skill读取/启停分组按失败证据修正。单轮通过不消除模型截断与多余调用。完整身份、性能口径及剩余边界见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。
 
 2026-09-29 整合后的阶段绿色锚点为 clean `8c7a95b4`：完整 **15/15**、准备 smoke 1/1，单次完整运行无 case 重试。冻结源码、安装包、端到端统计和剩余边界见[最终收口](../evidence/development/final-closeout-2026-09-29.md)。本轮不是官方公开榜单，也不关闭模型偶发多余调用。
 

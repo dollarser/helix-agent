@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -89,9 +90,12 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-picture.png").performScrollTo().performClick()
             waitTag("files-preview-image")
+            val imageBounds = compose.onNodeWithTag("files-preview-image").fetchSemanticsNode().boundsInRoot
+            assertTrue("Image fills the viewer content", imageBounds.height > bounds.height * 0.8f)
+            compose.onNodeWithTag("files-action-share").assertDoesNotExist()
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-created.txt").performScrollTo().performClick()
-            waitTag("files-info-sha")
+            compose.onNodeWithTag("files-viewer-actions").performClick()
             compose.onNodeWithTag("files-action-trash").performClick()
             compose.waitUntil(10_000) { !folder.resolve("created.txt").exists() }
             compose.onNodeWithTag("files-home-open").performClick()
@@ -105,6 +109,108 @@ class FilesBrowserUiDeviceTest {
             assertEquals(0, folder.resolve("created.txt").length())
             compose.onNodeWithTag("files-trash-back").performClick()
             compose.onNodeWithTag("files-home-trash").performScrollTo().assertIsDisplayed()
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun searchShowsNestedPathsAndOpensMatchingFilesAndDirectories() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-search-${System.nanoTime()}")
+        val root = folder.resolve("inside")
+        try {
+            check(root.resolve("branch/deep").mkdirs())
+            root.resolve("branch/deep/needle.txt").writeText("Nested match")
+            check(root.resolve("branch/needle-folder").mkdir())
+            root.resolve("branch/needle-folder/inside.txt").writeText("Directory match")
+            folder.resolve("needle-outside.txt").writeText("Outside this search")
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}/inside"),
+                    )
+                }
+            }
+            waitTag("files-entry-branch")
+            compose.onNodeWithTag("files-search-open").performClick()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("NEEDLE")
+            waitTag("files-entry-needle.txt")
+            compose.onNodeWithText("branch/deep", useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithTag("files-entry-needle-outside.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-entry-needle.txt").performClick()
+            waitTag("files-preview-text")
+            compose.onNodeWithTag("files-preview-close").performClick()
+            compose.onNodeWithTag("files-entry-needle.txt").assertIsDisplayed()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("")
+            waitTag("files-entry-branch")
+            compose.onNodeWithTag("files-entry-needle.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("NEEDLE")
+            waitTag("files-entry-needle-folder")
+            compose.onNodeWithTag("files-entry-needle-folder").performClick()
+            waitTag("files-entry-inside.txt")
+            compose.onNodeWithTag("files-search-query").assertDoesNotExist()
+            compose.onNodeWithTag("files-entry-needle.txt").assertDoesNotExist()
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun navigatingBreadcrumbClearsThePreviousDirectorySearch() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-crumb-${System.nanoTime()}")
+        try {
+            check(folder.resolve("parent/child").mkdirs())
+            folder.resolve("parent/visible.txt").writeText("Parent file")
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}/parent/child"),
+                    )
+                }
+            }
+            compose.onNodeWithTag("files-search-open").performClick()
+            compose.onNodeWithTag("files-search-query").performTextReplacement("unmatched")
+            waitTag("files-empty")
+            compose.onNodeWithTag("files-breadcrumb-crumb-parent").performScrollTo().performClick()
+            compose.onNodeWithTag("files-search-query").assertDoesNotExist()
+            waitTag("files-entry-visible.txt")
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unavailableDirectoryCanBeRetriedAfterItReappears() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/browser-retry-${System.nanoTime()}")
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    FilesScreen(
+                        container.fileManager,
+                        container.safTree,
+                        container.featureFiles,
+                        initialDirectory = FileScopePath("app", "work/${folder.name}"),
+                    )
+                }
+            }
+            waitTag("files-directory-retry")
+            compose.onNodeWithTag("files-empty").assertDoesNotExist()
+            check(folder.mkdirs())
+            compose.onNodeWithTag("files-directory-retry").performClick()
+            waitTag("files-empty")
+            compose.onNodeWithTag("files-error").assertDoesNotExist()
         } finally {
             folder.deleteRecursively()
         }
@@ -204,7 +310,9 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-entry-oversize.png").performScrollTo().performClick()
             waitTag("files-image-too-large")
             compose.onNodeWithTag("files-preview-image").assertDoesNotExist()
+            compose.onNodeWithTag("files-viewer-actions").performClick()
             compose.onNodeWithTag("files-action-share").assertIsDisplayed()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-damaged.png").performScrollTo().performClick()
             waitTag("files-image-unreadable")
@@ -330,6 +438,51 @@ class FilesBrowserUiDeviceTest {
             }
         } finally {
             if (previous == null) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(previous)
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun recentHistoryUsesItsOwnPageAndReturnsFromFilesAndFolders() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
+        val container = app.appContainer
+        val folder = app.filesDir.resolve("workspaces/app/work/recent-${System.nanoTime()}")
+        check(folder.mkdirs())
+        folder.resolve("recent.txt").writeText("Recent file fixture")
+        val directory = FileScopePath("app", "work/${folder.name}")
+        val file = FileScopePath("app", "${directory.relativePath}/recent.txt")
+        val library = container.fileManager.library
+        try {
+            library.visited(directory, true)
+            library.visited(file, false)
+            compose.setContent {
+                MaterialTheme { FilesScreen(container.fileManager, container.safTree, container.featureFiles) }
+            }
+            compose.onNodeWithTag("files-recent-open").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("files-library-entry-recent.txt").assertDoesNotExist()
+            compose.onNodeWithTag("files-recent-open").performClick()
+            waitTag("files-recent-screen")
+            compose.onNodeWithTag("files-library-entry-recent.txt").performClick()
+            waitTag("files-preview-text")
+            compose.onNodeWithTag("files-preview-close").performClick()
+            compose.onNodeWithTag("files-recent-screen").assertIsDisplayed()
+            compose.onNodeWithTag("files-library-entry-${folder.name}").performClick()
+            waitTag("files-entry-recent.txt")
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            waitTag("files-recent-screen")
+            compose.onNodeWithTag("files-library-forget-recent.txt").performClick()
+            compose.waitUntil(10_000) {
+                library.state.value.recent
+                    .none { it.reference == file.toModelReference() }
+            }
+            assertTrue(folder.resolve("recent.txt").isFile)
+            compose.onNodeWithTag("files-recent-back").performClick()
+            compose.onNodeWithTag("files-recent-open").performScrollTo().assertIsDisplayed()
+        } finally {
+            library.state.value.recent
+                .filter { it.path in listOf(directory, file) }
+                .forEach(library::forget)
             folder.deleteRecursively()
         }
     }

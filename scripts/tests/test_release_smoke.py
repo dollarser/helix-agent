@@ -2,6 +2,7 @@ import importlib.util
 import contextlib
 import io
 import json
+import re
 from pathlib import Path
 import unittest
 import tempfile
@@ -18,16 +19,26 @@ spec.loader.exec_module(runner)
 
 
 class ReleaseSmokeBoundaryTest(unittest.TestCase):
-    def test_basic_and_core_require_actual_production_conversation_method(self):
-        core = runner.CORE_CONVERSATION_CASE
-        unrelated = {("com.helix.smoke.ReleaseSmokeTest", "settingsAndAboutShowInstalledVersion"): (0, "")}
-        for suite in ("basic", "core"):
-            self.assertIn(core[0], runner.SUITE_CLASSES[suite])
-            with patch.object(runner, "require_passed", return_value=unrelated):
-                with self.assertRaisesRegex(ValueError, "production conversation journey did not execute"):
-                    runner.require_suite_passed("fixture", suite)
-            with patch.object(runner, "require_passed", return_value={core: (0, "")}):
-                self.assertIn(core, runner.require_suite_passed("fixture", suite))
+    def test_each_suite_requires_every_expected_method_even_with_unrelated_passes(self):
+        unrelated = ("fixture.OtherTest", "unrelated")
+        for suite, cases in runner.SUITE_CASES.items():
+            complete = dict.fromkeys(cases, (0, ""))
+            with patch.object(runner, "require_passed", return_value=complete):
+                self.assertEqual(complete, runner.require_suite_passed("fixture", suite))
+            for case in cases:
+                partial = {**complete, unrelated: (0, "")}
+                del partial[case]
+                with self.subTest(suite=suite, case=case), patch.object(runner, "require_passed", return_value=partial):
+                    with self.assertRaisesRegex(ValueError, case[1]):
+                        runner.require_suite_passed("fixture", suite)
+
+    def test_suite_contract_matches_declared_instrumentation_methods(self):
+        sources = ROOT / "tests/release-smoke/src/androidTest/kotlin"
+        for suite, cases in runner.SUITE_CASES.items():
+            for cls in {name for name, _ in cases}:
+                source = sources / (cls.replace(".", "/") + ".kt")
+                declared = set(re.findall(r"@Test\s+fun\s+(\w+)\s*\(", source.read_text()))
+                self.assertEqual(declared, {method for name, method in cases if name == cls}, suite)
 
     def test_failed_or_skipped_core_journey_cannot_pass(self):
         for failure in ("Instrumentation contains failed tests", "Instrumentation contains skipped tests"):
@@ -159,7 +170,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
             with patch("sys.argv", arguments), patch.object(runner, "command", side_effect=command) as commands, \
                     patch.object(runner, "installed_package", side_effect=[False, False, True, False, True, True]), \
                     patch.object(runner.subprocess, "run", return_value=result) as instrument, \
-                    patch.object(runner, "require_passed", return_value={runner.CORE_CONVERSATION_CASE: (0, "")}), \
+                    patch.object(runner, "require_passed", return_value=dict.fromkeys(runner.SUITE_CASES["basic"], (0, ""))), \
                     patch.object(runner, "to_xml", return_value="<testsuite/>"):
                 with self.assertRaisesRegex(RuntimeError, "cleanup incomplete"):
                     runner.main()

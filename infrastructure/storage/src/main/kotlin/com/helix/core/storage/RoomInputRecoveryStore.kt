@@ -37,13 +37,14 @@ class RoomInputRecoveryStore(
             if (!unchanged(input) || stopped(input.sessionId)) {
                 return@command InputRecoveryClaim.Unavailable
             }
-            val id = claimId(input)
-            if (storage.auditEvents.find(id) != null) {
-                return@command if (claimedFor(input)) {
-                    InputRecoveryClaim.AlreadyClaimed
-                } else {
-                    InputRecoveryClaim.Unavailable
+            val id = "input-recovery:${input.inputId}"
+            val existing = storage.auditEvents.find(id)
+            if (existing != null) {
+                if (!claimedFor(input)) return@command InputRecoveryClaim.Unavailable
+                if (storage.auditEvents.find("input-recovery-resumed:${input.inputId}") != null) {
+                    return@command InputRecoveryClaim.AlreadyClaimed
                 }
+                if (revisionClaimed(input)) return@command InputRecoveryClaim.Claimed(input)
             }
             val claimed =
                 if (input.delivery == SessionInputDelivery.STEER) {
@@ -56,7 +57,14 @@ class RoomInputRecoveryStore(
                 } else {
                     input
                 }
-            storage.auditEvents.append(id, input.sessionId, "input.recovery_started", "SYSTEM", "{}", at)
+            storage.auditEvents.append(
+                if (existing == null) id else revisionClaimId(claimed),
+                input.sessionId,
+                "input.recovery_started",
+                "SYSTEM",
+                claimRevision(claimed),
+                at,
+            )
             InputRecoveryClaim.Claimed(claimed)
         }
 
@@ -65,8 +73,29 @@ class RoomInputRecoveryStore(
         at: Long,
     ): Boolean =
         command {
-            unchanged(input) && !stopped(input.sessionId) && claimedFor(input) &&
-                storage.sessionInputs.resumePending(input.inputId, input.revision, at)
+            if (!unchanged(input) || stopped(input.sessionId) || !revisionClaimed(input)) return@command false
+            val resumed = storage.sessionInputs.resumePending(input.inputId, input.revision, at)
+            if (resumed) {
+                storage.auditEvents.append(
+                    "input-recovery-resumed:${input.inputId}",
+                    input.sessionId,
+                    "input.recovery_resumed",
+                    "SYSTEM",
+                    claimRevision(input),
+                    at,
+                )
+            }
+            resumed
+        }
+
+    override fun park(
+        input: RecoveryInputCandidate,
+        reason: String,
+        at: Long,
+    ): Boolean =
+        command {
+            unchanged(input) && !stopped(input.sessionId) && revisionClaimed(input) &&
+                storage.sessionInputs.markNeedsAttention(input.inputId, input.revision, reason, at)
         }
 
     override fun fail(
@@ -77,6 +106,14 @@ class RoomInputRecoveryStore(
     ): Boolean =
         command {
             if (!unchanged(input) || stopped(input.sessionId) || !claimedFor(input)) return@command false
+            if (!revisionClaimed(input) &&
+                (
+                    reason != "INPUT_RECOVERY_INTERRUPTED" ||
+                        storage.auditEvents.find("input-recovery-resumed:${input.inputId}") == null
+                )
+            ) {
+                return@command false
+            }
             if (!storage.sessionInputs.failPending(input.inputId, input.revision, reason, at)) {
                 return@command false
             }
@@ -105,16 +142,6 @@ class RoomInputRecoveryStore(
                 InputRecoveryPolicy.recoverable(it.blockedReason)
         } == true
 
-    private fun SessionInputRecord.candidate() =
-        RecoveryInputCandidate(
-            inputId,
-            sessionId,
-            revision,
-            delivery,
-            expectedTurnId,
-            blockedReason,
-        )
-
     private fun stopped(sessionId: String): Boolean {
         val session = storage.sessions.find(sessionId) ?: return true
         return if (session.archivedAt != null) {
@@ -125,12 +152,18 @@ class RoomInputRecoveryStore(
         }
     }
 
+    private fun revisionClaimed(input: RecoveryInputCandidate): Boolean =
+        listOf("input-recovery:${input.inputId}", revisionClaimId(input)).any { id ->
+            storage.auditEvents.find(id)?.let {
+                it.correlationId == input.sessionId && it.type == "input.recovery_started" &&
+                    it.actor == "SYSTEM" && it.redactedPayload == claimRevision(input)
+            } == true
+        }
+
     private fun claimedFor(input: RecoveryInputCandidate): Boolean =
-        storage.auditEvents.find(claimId(input))?.let {
+        storage.auditEvents.find("input-recovery:${input.inputId}")?.let {
             it.correlationId == input.sessionId && it.type == "input.recovery_started" && it.actor == "SYSTEM"
         } == true
-
-    private fun claimId(input: RecoveryInputCandidate) = "input-recovery:${input.inputId}"
 
     private fun <T> command(block: () -> T): T =
         synchronized(executionGate) {
@@ -140,3 +173,19 @@ class RoomInputRecoveryStore(
             result as T
         }
 }
+
+private fun claimRevision(input: RecoveryInputCandidate) =
+    JsonObject(mapOf("revision" to JsonPrimitive(input.revision))).toString()
+
+private fun SessionInputRecord.candidate() =
+    RecoveryInputCandidate(
+        inputId,
+        sessionId,
+        revision,
+        delivery,
+        expectedTurnId,
+        blockedReason,
+    )
+
+private fun revisionClaimId(input: RecoveryInputCandidate) =
+    "input-recovery-revision:${input.revision}:${input.inputId}"

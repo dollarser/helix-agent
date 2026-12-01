@@ -22,12 +22,8 @@ class CliRuntimeService : Service() {
         com.helix.core.policy.network.NativeNetwork
             .initialize(filesDir)
         clearModelEventSpool(java.io.File(cacheDir, "model-events"))
-        initializeNetworkForeground()
-        val vault = CliSubscriptionCredentialVault(this)
-        val oauth by lazy { CodexLoginController(vault, oauthTransport.value) }
-        val claudeOauth by lazy { ClaudeLoginController(vault, claudeTransport.value) }
-        val grokOauth by lazy { GrokLoginController(vault, grokTransport.value) }
-        val copilotOauth by lazy { CopilotLoginController(vault, copilotTransport.value) }
+        networkForeground = SubscriptionNetworkForeground(this) { runner.close() }
+        val secretStore = AndroidCliSecretStore(this)
         val executeModel: (
             ByteArray,
             SubscriptionCancellation,
@@ -41,32 +37,15 @@ class CliRuntimeService : Service() {
             fixtureExecution(request, stop)?.let { return@executeModel it }
             stop.checkActive()
             networkForeground.begin()
-            if (envelope.provider == CliModelProvider.ANTIGRAVITY) {
-                return@executeModel stop.using(
-                    AntigravitySubscriptionModel(
-                        vault,
-                        AntigravityReplayStore(java.io.File(filesDir, "antigravity-replay"), envelope.replayOwner),
-                        envelope.images,
-                        eventDirectory = java.io.File(cacheDir, "model-events"),
-                    ),
-                ) { it.run(request, onEvents) }
+            val vault = CliSubscriptionCredentialVault(secretStore, envelope.accountRevision)
+            try {
+                executeSubscription(envelope, stop, onEvents, vault)
+            } catch (_: SubscriptionAccountChanged) {
+                CodexModelExecution(
+                    request.model,
+                    listOf(ModelEvent.Error(com.helix.core.model.ModelErrorCode.AUTH, false)),
+                )
             }
-            if (envelope.provider == CliModelProvider.CLAUDE) {
-                return@executeModel stop.using(ClaudeSubscriptionModel(vault, claudeOauth::refresh)) {
-                    it.run(request)
-                }
-            }
-            if (envelope.provider == CliModelProvider.GROK) {
-                return@executeModel stop.using(GrokSubscriptionModel(vault, grokOauth::refresh)) {
-                    it.run(request)
-                }
-            }
-            if (envelope.provider == CliModelProvider.COPILOT) {
-                return@executeModel stop.using(CopilotSubscriptionModel(vault, copilotOauth::refresh)) {
-                    it.run(request)
-                }
-            }
-            stop.using(codexModel(vault, oauth, envelope.images)) { it.run(request, onEvents) }
         }
         runner =
             CodexPayloadJobRunner(
@@ -76,17 +55,48 @@ class CliRuntimeService : Service() {
             )
     }
 
-    private fun codexModel(
+    private fun executeSubscription(
+        envelope: com.helix.runtime.cli.client.CliModelEnvelope,
+        stop: SubscriptionCancellation,
+        onEvents: (List<ModelEvent>) -> Unit,
         vault: CliSubscriptionCredentialVault,
-        oauth: CodexLoginController,
-        images: List<com.helix.runtime.cli.client.CliImageSnapshot>,
-    ) = CodexSubscriptionModel(vault, oauth, images = images, eventDirectory = java.io.File(cacheDir, "model-events"))
-
-    private fun initializeNetworkForeground() {
-        networkForeground =
-            SubscriptionNetworkForeground(this) {
-                runner.close()
+    ): CodexModelExecution {
+        val request = envelope.request
+        val events = java.io.File(cacheDir, "model-events")
+        return when (envelope.provider) {
+            CliModelProvider.ANTIGRAVITY -> {
+                stop.using(
+                    AntigravitySubscriptionModel(
+                        vault,
+                        AntigravityReplayStore(java.io.File(filesDir, "antigravity-replay"), envelope.replayOwner),
+                        envelope.images,
+                        eventDirectory = events,
+                    ),
+                ) { it.run(request, onEvents) }
             }
+
+            CliModelProvider.CLAUDE -> {
+                val oauth = ClaudeLoginController(vault, claudeTransport.value)
+                stop.using(ClaudeSubscriptionModel(vault, oauth::refresh)) { it.run(request) }
+            }
+
+            CliModelProvider.GROK -> {
+                val oauth = GrokLoginController(vault, grokTransport.value)
+                stop.using(GrokSubscriptionModel(vault, oauth::refresh)) { it.run(request) }
+            }
+
+            CliModelProvider.COPILOT -> {
+                val oauth = CopilotLoginController(vault, copilotTransport.value)
+                stop.using(CopilotSubscriptionModel(vault, oauth::refresh)) { it.run(request) }
+            }
+
+            CliModelProvider.CODEX -> {
+                val oauth = CodexLoginController(vault, oauthTransport.value)
+                stop.using(CodexSubscriptionModel(vault, oauth, images = envelope.images, eventDirectory = events)) {
+                    it.run(request, onEvents)
+                }
+            }
+        }
     }
 
     private fun fixtureExecution(
@@ -129,6 +139,7 @@ class CliRuntimeService : Service() {
             statusProvider = { CliEmbeddedBaseline.status(this) },
             callerVerifier = { uid -> CliCallerVerifier.verify(this, uid) },
             jobRunner = runner,
+            accountProvider = CliSubscriptionCredentialVault(this)::publicAccount,
             replayMaintenance =
                 CliReplayMaintenanceBinder(
                     AntigravityReplayMaintenance(java.io.File(filesDir, "antigravity-replay")),

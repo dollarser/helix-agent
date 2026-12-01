@@ -248,6 +248,12 @@ object ToolSchemaValidator {
         path: String,
         out: ValidationState,
     ) {
+        ToolJsonNumbers.longOrNull(schema["minProperties"])?.let { min ->
+            if (value.size < min) out.add("$path: object has ${value.size} properties, minimum is $min")
+        }
+        ToolJsonNumbers.longOrNull(schema["maxProperties"])?.let { max ->
+            if (value.size > max) out.add("$path: object has ${value.size} properties, maximum is $max")
+        }
         (schema["required"] as? JsonArray)
             ?.filterIsInstance<JsonPrimitive>()
             ?.filter { it.isString }

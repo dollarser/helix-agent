@@ -9,6 +9,13 @@ import org.junit.Test
 class PortableRestoreLifecycleTest {
     private fun row(text: String) = Json.parseToJsonElement(text) as JsonObject
 
+    @Test fun importedHistoryCannotAssertNativeScreenshotRegistration() {
+        val capture = row("""{"artifactId":"a","purpose":"SCREEN_CAPTURE"}""")
+        val ordinary = row("""{"artifactId":"a","purpose":"TOOL_OBSERVATION"}""")
+        val restored = PortableRestoreLifecycle.apply("message_attachments", capture, emptySet(), emptySet(), 20)
+        assertEquals(ordinary, restored)
+    }
+
     @Test fun interruptedModelCallSettlesInThePersistedFieldWithoutChangingCompletedHistory() {
         val running = row("""{"state":"RUNNING","createdAt":30,"settledAt":null,"requestId":"original"}""")
         val restored = PortableRestoreLifecycle.apply("model_calls", running, emptySet(), emptySet(), 20)

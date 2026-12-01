@@ -84,12 +84,7 @@ class ProviderTurnJourneyDeviceTest {
                                     tool.jsonObject.getValue("function").jsonObject
                                 }
                             val search =
-                                functions.first {
-                                    it
-                                        .getValue("description")
-                                        .jsonPrimitive.content
-                                        .startsWith("Find a missing user-enabled tool")
-                                }
+                                functions.single { it.getValue("name").jsonPrimitive.content == "tools_search" }
                             toolCallStream(
                                 "chain-search",
                                 search.getValue("name").toString(),

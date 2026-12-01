@@ -54,6 +54,76 @@ class ImageNormalizerDeviceTest {
     }
 
     @Test
+    fun screenshotCanUseTheMinimumEdgeWhenTheNextScaleWouldUndershoot() {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val root = Files.createTempDirectory(cache.toPath(), "min-edge-")
+        try {
+            val source = root.resolve("screen.png")
+            val random = java.util.Random(31)
+            val bitmap =
+                Bitmap.createBitmap(
+                    IntArray(600 * 600) {
+                        random.nextInt() or (0xff shl 24)
+                    },
+                    600,
+                    600,
+                    Bitmap.Config.ARGB_8888,
+                )
+            val minimum = Bitmap.createScaledBitmap(bitmap, 512, 512, true)
+            val budget =
+                java.io.ByteArrayOutputStream().use {
+                    assertTrue(minimum.compress(Bitmap.CompressFormat.JPEG, 55, it))
+                    it.size()
+                }
+            Files.newOutputStream(source).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            minimum.recycle()
+            bitmap.recycle()
+            val result = ImageNormalizer.normalize(source, "image/png", root, budget) as NormalizationOutcome.Ok
+            assertEquals(512, result.image.width)
+            assertTrue(result.image.sizeBytes <= budget)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun boundedScreenDerivativeKeepsSourceAndPixelMapping() {
+        val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        val root = Files.createTempDirectory(cache.toPath(), "screen-")
+        try {
+            val source = root.resolve("screen.png")
+            val random = java.util.Random(19)
+            val pixels = IntArray(1080 * 2400) { random.nextInt() or (0xff shl 24) }
+            for (y in 1600..2000) {
+                java.util.Arrays.fill(pixels, y * 1080 + 600, y * 1080 + 900, android.graphics.Color.RED)
+            }
+            val bitmap = Bitmap.createBitmap(pixels, 1080, 2400, Bitmap.Config.ARGB_8888)
+            try {
+                Files.newOutputStream(source).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally {
+                bitmap.recycle()
+            }
+            val hash = AtomicFileWriter.sha256Hex(source)
+            val image = (ImageNormalizer.normalize(source, "image/png", root, 46_875) as NormalizationOutcome.Ok).image
+            assertTrue(image.sizeBytes in 1..46_875L)
+            assertEquals(hash, AtomicFileWriter.sha256Hex(source))
+            val impossible = ImageNormalizer.normalize(source, "image/png", root, 1) as NormalizationOutcome.Failed
+            assertEquals(NormalizationCode.BUDGET_EXCEEDED, impossible.code)
+            val decoded = BitmapFactory.decodeFile(image.file.toString())
+            try {
+                assertEquals(image.width, decoded.width)
+                assertEquals(image.height, decoded.height)
+                val observed = decoded.getPixel(750 * image.width / 1080, 1800 * image.height / 2400)
+                assertTrue(android.graphics.Color.red(observed) > 220 && android.graphics.Color.green(observed) < 35)
+            } finally {
+                decoded.recycle()
+            }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     @Suppress("DEPRECATION")
     fun webpNormalizesOnMinSdkAndKeepsItsMimeType() {
         withImage(Bitmap.CompressFormat.WEBP, "image/webp") { source, target ->

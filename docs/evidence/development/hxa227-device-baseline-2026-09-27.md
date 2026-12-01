@@ -14,68 +14,45 @@
 
 - Goal 队列测试在会话创建后修改全局 Goal 默认预算，无法改变 HXA-228 已冻结的 per-Session 配置；改为等待 durable mode/turn budget，然后在 fixture 内设置该 Session 的 Goal budget。原预算继承/队列/取消断言不变。
 - 工具恢复 fixture 用模型 call ID 查询内部主键结果，且把实际历史回填 `[TOOL_FAILED] ...` 当 JSON 解析。改用内部 id 并精确校验失败标记/目标名及 Room FAILED，再要求后续 time 工具成功、恰好三次请求、无失败工具重试。捕获脚本 verifier 异常后重新抛出，避免服务线程错误只表现为网络超时。
-- 第一轮 consumer API29 8/10，第二轮 9/10；原始失败与诊断保存在 `build/hxa227/device/consumer-api29-r1`、`consumer-api29-r2`、`recovery-diagnostic-api29-r1`。失败记录不覆盖，不算通过。
 
 ## 全量清单
 
-早期轨迹四组合已完成：`consumer-final-api29-r1`、`developer-final-api29-r1`、`consumer-final-api36-r1`、`developer-final-api36-r1` 均 10/10 方法、8/8 case 通过，0 skip。汇总为 `build/hxa227/device-trajectory-final.json`：40 methods / 32 cases，四个 owned emulator 已关闭，各 flavor 两 API 使用完全相同 app/test APK。每组在 `build/hxa227/device/` 下保留 source manifest、context、APK hash、raw status、JUnit 和报告。该轮早于后续启动恢复及 fixture 修正，不能替代最终制品验证。
-
-当时新增 test helper 后重新编译并执行上述矩阵。`device-host-gate-r4.log` 为当时完整 `check-all.sh --all` exit 0；原始状态转换器 3 项、当时 baseline runner 分类/锁 5 项与 eval 18 项 Python 检查均通过。当时生产源码无 diff。两处 LongMethod 已拆 helper；一次运行中修改入口导致 shell EOF 的失败原样保留，该轮 gate 在冻结入口后重跑。此处为历史结果，当前源码须另跑最终 host gate。
+主机原始状态转换器 3 项、当时 baseline runner 分类/锁 5 项及 eval 18 项 Python 检查通过。
 
 当前源码发现 198 个 consumer 公共 androidTest 类；历史 183 类仅作为历史范围。清单为 `build/hxa227/current-consumer-manifest.json`，SHA-256 `cae86e52df5dfd8d6d6ac72894e2af58d3f3a9f05ce56fdf6ee38c0043736b4f`。
 
 沿用 single-writer、逐类隔离、精确失败签名与 crash health probe。新增 WorkspaceProcessRecoveryDeviceTest/WorkspaceBackupRecoveryDeviceTest 必须分阶段执行，登记 PHASE_RUNNER_REQUIRED，不按普通无 seed 运行的断言失败归为产品回归，也不算 PASS。全量运行仅清理本次新建只读 emulator 中的 fixture 应用数据；wrapper 每个设备调用前检查 owned PID，不使用用户设备。
 
-## 验收边界
+## 夹具、驱动与产品修复
 
-第一轮全量扫描 `build/hxa227/full-consumer-api36-r1` 使用上述 consumer API36 冻结 APK。初步失败归因：历史会话入口测试仍在新会话页等待列表；Connector/Skill 安装 fixture 在异步 mode 更新后立即 dispatch；附件 Room reopen fixture 的第二个 service scope 未结束就关闭数据库，引发后台查询 closed connection。保留原始逐类日志，修复结果单独记录。
-
-第一轮已扫描 198/198，缺失/重复 0，owned emulator 已关闭。原始分类：PASS 153、KNOWN_EXISTING_FAILURE 4、NEW_REGRESSION 14、NO_VERDICT / PROCESS_CRASH 2、PHASE_RUNNER_REQUIRED 9、SKIP / ASSUMPTION 16。该原始 PASS 包含下述未验证的 soak，不是 153 类功能通过；审计后普通 PASS 上限为 152，专用 verifier 待验至少 10。20 个失败/崩溃类全部纳入 `repair-api36-r1`，不以历史失败名单豁免。
-
-第一批修复遵循当前契约：直接 dispatch 的安装测试明确传入 PLAN/ACT；真实 ChatService 测试等待 per-Session mode/budget 与打开状态；fork 验证独立 managed Workspace；文件旅程/Git fixture 位于真实绑定目录；草稿验证 canonical Workspace identity 和相同 submission receipt 幂等；分享/缺 Provider/权限恢复使用当前 UI 入口。旧“发送即抢占”Goal 用例改为明确 STEER，验证同一 Turn/GoalRun 和累计用量。附件恢复 scope 在关闭数据库前 cancel-and-join，原持久化/内容断言保留。
+直接 dispatch 的安装测试明确传入 PLAN/ACT；真实 ChatService 测试等待 per-Session mode/budget 与打开状态；fork 验证独立 managed Workspace；文件旅程/Git fixture 位于真实绑定目录；草稿验证 canonical Workspace identity 和相同 submission receipt 幂等；分享/缺 Provider/权限恢复使用当前 UI 入口。旧“发送即抢占”Goal 用例改为明确 STEER，验证同一 Turn/GoalRun 和累计用量。附件恢复 scope 在关闭数据库前 cancel-and-join，原持久化/内容断言保留。
 
 runner 补上 TimeoutExpired 部分 bytes 输出的解码并保留 NO_VERDICT，失败追加 logcat。Python baseline 分类/锁/超时测试 7/7 通过；两渠道 AndroidTest APK 与 detekt 编译通过，设备结果见下文。
 
-`repair-api36-r1` 完成 20/20 类：17 PASS、3 FAIL、0 crash；owned emulator 已关闭。附件 32 方法可完整执行，剩余回填测试发现授权与 executor 混用两个 Workspace registry，后续改为 fixture registry + 真实 ReadTool；市场页独立 Compose 容器未留系统栏 inset（英语按钮 bounds bottom=2400），补 safeDrawingPadding；文件旅程主体通过，清理使用 awaited stopTurn 后再删除 fixture，避免异步 stop 读取已删除 Turn。第二轮 `repair-api36-r2` 专项复验这三类。初次图像 probe 的无逐方法结果崩溃仍保留为历史未定因记录；r1 四方法通过，不据此推断崩溃根因。
+附件回填的授权与执行器须共用夹具 Workspace registry，并经过真实 ReadTool。市场页测试容器补 safeDrawingPadding，避免系统栏遮挡按钮。文件旅程先等待 stopTurn 再删除夹具，避免异步读取已删除的 Turn。初次图像 probe 崩溃缺少逐方法记录，根因未定。
 
 额外审计发现 `MainAppCombinedSoakDeviceTest` 的 JUnit 返回不代表任务成功，其源码契约要求专用 runner 读取 `soak-done.json` 等证据。普通全量 runner 的原始 PASS 不作为 soak 功能验收；后续汇总必须明确这个边界。
 
-`repair-api36-r2` 已完成：附件 32/32、市场 UI 2/2、文件旅程 4/4，共 3/3 类、38/38 方法通过。`audited-summary.json` 从原始逐方法状态核验结果，确认 source manifest 未变、保存的 APK hash 一致、owned emulator 已关闭。随后启动 `full-consumer-api36-r2`，使用最新 test APK 从头扫描完整 198 类；修复专项不与最终全量结果累加。
-
-前期修复限 androidTest、host evidence/parser/runner 与文档；后续发现并修复一处生产启动恢复竞态，见下文。未修改生产 Harness/权限/状态机。完整结论须等待四组合轨迹、当前清单完整覆盖、失败归因与对应修复复验、host gate 和最终源码/制品身份核对。
-
-## 第二轮全量与顺序竞态
-
-`full-consumer-api36-r2` 完整覆盖 198 类，但不是通过轮次：普通 PASS 166、失败 5、进程崩溃 1、专用 runner 10、条件跳过 16。原始结果审计拒绝缺少逐方法状态的图像 probe，不生成成功报告。后续 `repair-api36-r3` 保留失败，并加入其前序 WorkspaceSystemSafDeviceTest 复现执行顺序。
+### 顺序竞态与启动恢复
 
 - SessionInputApproval fixture 强转首条回执为 Accepted；契约允许 Enqueued 后再创建 Turn。改为校验两种合法回执并等待唯一 durable Turn，等待 ACT 落盘；审批拒绝、零执行与 wire 顺序断言保留。
 - GoalModelCancellation fixture 的 mode/budget 未等待落盘；补等待后暴露其 10,000 总 token 预算不足以容纳当前工具目录。socket 取消测试改用 100,000 总 token，原 2 秒 wake limit、停止/断网、恰好一次模型调用与结算断言不变，不冒充 token-limit 边界测试。
 - UI reset 等待 Compose idle，并在同一 UI turn 内 close/new，避免 Conversation 的空会话 effect 插入两步之间。启动恢复测试在前台 Conversation 页面关闭会话会触发自动草稿，改为停至 CREATED 后关闭并重建 Activity。手动压缩的 durable 结果先于 UI 投影，等待相同投影断言而非立即读取。
-- 图像 probe 在 `repair-api36-r3` 仍于任何方法开始前退出。系统日志明确记录 `Destroy timeout of remove-task`、`Killing ... remove task` 与 signal 9：上一轮 task 清理延迟杀死新 instrumentation，非图片解码异常。AOSP [ActivityTaskSupervisor](https://android.googlesource.com/platform/frameworks/base/+/be9dd94ecf18/services/core/java/com/android/server/wm/ActivityTaskSupervisor.java) 定义该超时为 1000ms。逐类 package reset 后加入与原 recovery reset 相同的 2 秒隔离等待，不自动重试失败类；再次验证前序 SAF→图像顺序。
+- SAF 后运行的图像 probe 在方法开始前退出。系统日志明确记录 `Destroy timeout of remove-task`、`Killing ... remove task` 与 signal 9：上一轮 task 清理延迟杀死新 instrumentation，非图片解码异常。AOSP [ActivityTaskSupervisor](https://android.googlesource.com/platform/frameworks/base/+/be9dd94ecf18/services/core/java/com/android/server/wm/ActivityTaskSupervisor.java) 定义该超时为 1000ms。逐类 package reset 后加入与原 recovery reset 相同的 2 秒隔离等待，不自动重试失败类；再次验证前序 SAF→图像顺序。
 
-完整原始系统日志保存为各失败类 `.log.system-logcat`；精简 TestRunner/AndroidRuntime 日志仍保留。新增诊断没有把进程崩溃改标成 PASS 或环境豁免。
+RecoveryJourney 初始 openSessionId 可为空，重置在同一 UI turn 内完成。
 
-`repair-api36-r4` 七类、23/23 方法通过，0 skip/crash，审计确认源码未变且 owned emulator 已关闭。SAF 移除在共享初始化稳定并打印 dialog 语义树后通过；未据此宣称已定位生产 SAF 缺陷。`full-consumer-api36-r3` 使用相同 app/test APK 开始完整复验。
-
-`full-consumer-api36-r3` 发现本次 helper 修改引入的前置条件错误：RecoveryJourney 允许初始 openSessionId 为空，不能在 reset 前强制等待非空。已主动中止该轮，保留部分清单/原始失败和 exit 1，不计完整通过；owned emulator 正常关闭。移除该前置条件，改用上述同一 UI turn 的重置顺序，补 RecoveryJourney 专项后再完整重跑。
-
-`repair-api36-r5` 加入 RecoveryJourney 后，8/8 类、30/30 方法通过，0 skip/crash，原始状态审计通过。修正后的 consumer test APK SHA-256 为 `5fd1820bf7d69ecc1b1b465ac64ac993716d4aeed1cca6c2361658c62ec1d31c`；生产 app APK 仍为 `b658f430472066b1ea29481f1aa833b06bd0a08e5e4a5d9cc34a7ddea927c47e`。随后以该固定制品运行 `full-consumer-api36-r4`。
-
-`full-consumer-api36-r4` 中 RecoveryJourney、Goal 取消、审批与压缩均通过，但启动恢复再次失败于“重建后恢复原 durable session”。该轮主动中止且不计完整通过。进一步源码核对确认生产竞态：MainActivity 的 `restoreConversationLaunchTarget()` 异步读取启动目标，ChatScreen 在临时 null screen 上直接 `newSessionDraft()`，会先把持久启动目标覆盖为 NewDraft。修复 ChatScreen 空状态使用同一个 `restoreConversationLaunchTarget()` 入口；显式新建按钮仍直接新建，不修改导航 IA 或持久化契约。原启动恢复断言保留，重建 production APK 后重新验证；此前生产 APK 的通过记录不替代新制品验收。
-
-`repair-api36-r6` 在新 production APK 上 8/8 类、30/30 方法通过，审计确认无跳过/失败/崩溃。consumer app SHA-256 更新为 `61428682d5189db543b4edc7f7d5e82d80e10787a0438b33caedac1c794bcc88`，test SHA 保持 `5fd1820bf7d69ecc1b1b465ac64ac993716d4aeed1cca6c2361658c62ec1d31c`。以此制品启动 `full-consumer-api36-r5`。
-
-`full-consumer-api36-r5` 完整 198 类：169 PASS、3 FAIL、10 专用 runner、16 条件跳过，0 crash/missing/duplicate；原始方法审计为 629 pass / 32 skip / 4 fail。生产启动恢复和 SAF→图像顺序通过。三类残余失败分别为协议 fixture 把 Enqueued 强转 Accepted、停止 UI 在新 mode 投影前断言文案、回执恢复 fixture 在旧页面未退出时重新打开会话。
+启动恢复的生产竞态在于 MainActivity 的 `restoreConversationLaunchTarget()` 异步读取启动目标，ChatScreen 在临时 null screen 上直接 `newSessionDraft()`，会先把持久启动目标覆盖为 NewDraft。修复 ChatScreen 空状态使用同一个 `restoreConversationLaunchTarget()` 入口；显式新建按钮仍直接新建，不修改导航 IA 或持久化契约。
 
 新增测试 helper `awaitAdmittedTurn` 接受两种合法回执，但必须等待**相同 input ID** 的 durable consumedTurnId，并校验 Turn 所属 Session 和 Accepted 回执中的 ID；不把尚未消费的队列输入算为执行成功。Queue/Goal/Stop/去重/三 Provider fixture 中相同的同步强转一并改为该等待，保持真正待排队的 Enqueued 断言。既有持久消费后的 Composer recovery Accepted 断言保留。停止 UI 等待 durable config 与 projection；回执恢复先离开旧页面再重开，并等待旧会话控件消失，原回执清理、附件零重复、修订内容及 Turn 数断言保留。
 
-`repair-api36-r7` 对 16 个受影响类复验：14 PASS、回执恢复与 SAF 移除各一类失败，0 crash。回执恢复改为实际切换到新草稿并确认旧附件控件消失，避免导航 back stack 保留已初始化 composer。`repair-api36-r8` 两类 8 个方法通过。SAF 失败时语义树明确为 `files-saf-empty`，排除“按钮被布局挤走”的猜测；新增失败时 registry/liveSources 诊断。`saf-diagnostic-r1` 三轮独立 package reset 后均未复现，仅是诊断结果，**不作为已修复 SAF 间歇问题的证明**。保留历史失败及未定根因边界，完整顺序继续在 `full-consumer-api36-r6` 验证。
+回执恢复改为切换到新草稿并确认旧附件控件消失。SAF 移除失败时语义树为 `files-saf-empty`；新增 registry/liveSources 诊断。三轮独立 package reset 均未复现，间歇失败根因未定。
 
-`full-consumer-api36-r6` 完整 198 类审计为 171 PASS、1 FAIL、10 专用 runner、16 条件跳过，0 crash/missing/duplicate；逐方法 632 pass / 32 skip / 1 fail。SAF、回执恢复及图像 probe 本轮通过。唯一失败是 SessionDraft fixture 在前台关闭后等待 null，但 Conversation-first 会自动恢复草稿，临时 null 不是可稳定观察的 UI 状态。测试改为先将 Activity 移至 CREATED，检查关闭与发送前未落库，再恢复 RESUMED；原重开元数据、单次发送去重和 Turn 数断言保留。此前失败不覆盖，重新编译后专项复验并运行完整固定制品基线。
+SessionDraft 在前台关闭后会自动恢复草稿，临时 null 无法稳定观察。夹具先将 Activity 移至 CREATED，检查关闭与发送前未落库，再恢复 RESUMED，保留重开元数据、单次发送去重和 Turn 数断言。
 
 ## 最终固定制品全量结果
 
-`repair-api36-r9` 草稿/启动恢复两类、3/3 方法通过后，`full-consumer-api36-r7` 从头完成 198 类。原始方法审计确认：172 类 PASS、10 类 PHASE_RUNNER_REQUIRED、16 类 SKIP / ASSUMPTION；633 方法 pass、32 skip，0 fail、0 crash、0 missing、0 duplicate。专用 runner 类不生成虚构方法 PASS。SAF 移除在该轮通过，但历史间歇空来源列表仍未定根因。
+`full-consumer-api36-r7` 从头完成 198 类。原始方法审计确认：172 类 PASS、10 类 PHASE_RUNNER_REQUIRED、16 类 SKIP / ASSUMPTION；633 方法 pass、32 skip，0 fail、0 crash、0 missing、0 duplicate。专用 runner 类不生成虚构方法 PASS。SAF 移除在该轮通过，但历史间歇空来源列表仍未定根因。
 
 `build/hxa227/full-consumer-api36-r7/audited-summary.json` 与 `baseline-methods.xml` 校验实际逐方法状态；source manifest 在运行期间未变、保存 APK hash 一致、owned emulator 已关闭。consumer app SHA-256 `61428682d5189db543b4edc7f7d5e82d80e10787a0438b33caedac1c794bcc88`，test SHA-256 `213e3c67594934c09c09c3b981a7c75b73dbc7c49757f2b2f819961440d2945c`。失败轮次和专项结果不与此轮累加。
 

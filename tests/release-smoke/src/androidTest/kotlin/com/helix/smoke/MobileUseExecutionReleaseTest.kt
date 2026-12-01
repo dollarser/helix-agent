@@ -56,26 +56,34 @@ class MobileUseExecutionReleaseTest {
         ui.scrollTo("自定义服务", "Custom service")
         ui.activate("自定义服务", "Custom service")
         ui.editField("R8 fixture", "名称", "Name")
-        ui.editField(model.endpoint, "API 地址", "API endpoint")
-        ui.scrollTo("＋ 添加模型", "+ Add model")
-        ui.activate("＋ 添加模型", "+ Add model")
-        ui.editField("r8-fixture", "模型名称（服务端标识）", "Model name (server ID)")
+        ui.scrollTo("API 地址", "API address")
+        ui.editField(model.endpoint, "API 地址", "API address")
+        ui.scrollTo("模型名称（服务端标识）", "Model name (server identifier)")
+        ui.editField("r8-fixture", "模型名称（服务端标识）", "Model name (server identifier)")
         ui.activate("保存", "Save")
+        ui.await("R8 fixture")
+        ui.scrollTo("连接测试", "Connection test")
         ui.activate("连接测试", "Connection test")
-        ui.await("连接已通过 · 能力未检测", "Connected · capabilities not checked", timeoutMillis = 30_000)
-        ui.activate("高级选项", "Advanced options")
+        ui.await("模型目录已读取", "Model directory retrieved", timeoutMillis = 30_000)
+        ui.scrollTo("r8-fixture")
+        ui.activate("r8-fixture")
         ui.scrollTo("能力检测", "Detect capabilities")
         ui.activate("能力检测", "Detect capabilities")
-        ui.await("已通过 · 能力已探测", "Passed · capabilities detected", timeoutMillis = 30_000)
-        ui.back()
+        await("tool capability detected", model) {
+            ui.nodes().any { node ->
+                val text = node.text?.toString().orEmpty()
+                text.startsWith("工具调用 ✓") || text.startsWith("Tool calls ✓")
+            }
+        }
         configureScope()
         currentConversation()
         ui.activate("需要批准 ▾", "Approval required ▾")
         ui.activate("完全访问", "Full access")
         ui.await("完全访问 ▾", "Full access ▾")
-        if (ui.node("选择模型 ▾", "Select model ▾") != null) {
-            ui.activate("选择模型 ▾", "Select model ▾")
+        if (ui.node("选择模型 ▾", "Choose model ▾") != null) {
+            ui.activate("选择模型 ▾", "Choose model ▾")
             ui.activate("r8-fixture")
+            ui.activate("保存", "Save")
         }
         ui.await("r8-fixture ▾")
         ui.await("执行", "Act")
@@ -83,13 +91,21 @@ class MobileUseExecutionReleaseTest {
 
     private fun configureScope() {
         ui.activate("应用导航", "App navigation")
-        ui.activate("扩展", "Extensions")
+        ui.activate("插件与专家", "Plugins & experts")
         ui.enterText("mobile-use")
         ui.activate("Mobile Use")
         ui.activate("插件设置", "Plugin settings")
-        ui.await("选择应用（已选 0 个）", "Choose apps (0 selected)")
+        ui.scrollTo("高级配置", "Advanced configuration")
+        ui.activate("高级配置", "Advanced configuration")
+        ui.scrollTo("指定应用", "Specific apps")
+        val label = android.graphics.Rect().also(ui.await("指定应用", "Specific apps")::getBoundsInScreen)
+        val radio =
+            ui.nodes().filter { it.isClickable && it.className == "android.widget.RadioButton" }.minBy {
+                val bounds = android.graphics.Rect().also(it::getBoundsInScreen)
+                kotlin.math.abs(bounds.centerY() - label.centerY()) + kotlin.math.abs(bounds.right - label.left)
+            }
+        check(radio.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
         ui.scrollTo("选择应用（已选 0 个）", "Choose apps (0 selected)")
-        ui.toggleChoice()
         ui.activate("选择应用（已选 0 个）", "Choose apps (0 selected)")
         for (packageName in listOf(fixturePackage, ui.context.packageName)) {
             ui.enterText(packageName)
@@ -97,16 +113,12 @@ class MobileUseExecutionReleaseTest {
             await("App choice $packageName") { ui.checkedChoice(packageName) }
         }
         ui.activate("确认选择", "Confirm selection")
+        ui.scrollTo("保存插件设置", "Save plugin settings")
         ui.activate("保存插件设置", "Save plugin settings")
-        ui.await("已保存，对启用此插件的会话生效", "Saved for conversations using this plugin")
-        ui.back()
-        ui.activate("Mobile Use")
         ui.scrollTo("在会话中使用", "Use in a conversation")
         ui.activate("在会话中使用", "Use in a conversation")
-        ui.await("mobile-use")
-        ui.toggleChoice()
-        await("Mobile Use selection") { ui.nodes().singleOrNull { it.isCheckable }?.isChecked == true }
-        ui.back()
+        ui.activate("在本会话启用", "Enable for this conversation")
+        ui.await("应用导航", "App navigation")
     }
 
     private fun currentConversation() {

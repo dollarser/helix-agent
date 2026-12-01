@@ -39,6 +39,8 @@ class PinyinComposerDeviceTest {
 
     @Test fun pinyinCompositionPreservesInlineSkillAndCommitsOnlyChineseTaskText() = verifyComposition(true)
 
+    private val keyboard get() = PinyinKeyboardFixture(compose)
+
     private fun verifyComposition(withSkill: Boolean) {
         val probe = mutableStateOf(TextFieldValue())
         val draft = mutableStateOf("")
@@ -68,18 +70,18 @@ class PinyinComposerDeviceTest {
             }
         }
         compose.onNodeWithTag("ime-probe").performClick().assertIsFocused()
-        enterPinyin("ime-probe") { probe.value.text }
+        keyboard.enterPinyin("ime-probe") { probe.value.text }
         // Gboard keeps Pinyin preedit in its own window; other IMEs may also expose TextField composition.
         // Capture the IME preedit and verify its Chinese candidate and actual commit, regardless of its IPC strategy.
         awaitProbeCommit(probe, withSkill)
         compose.onNodeWithTag("ime-probe").assertTextEquals("你好")
         compose.onNodeWithTag("chat-input").performClick().assertIsFocused()
-        enterPinyin("chat-input") { draft.value }
+        keyboard.enterPinyin("chat-input") { draft.value }
         compose.waitUntil(10_000) { draft.value == "你好" }
         if (withSkill) {
             compose.onNodeWithTag("chat-input").assertTextEquals(" browser 你好")
             compose.runOnIdle { assertEquals(listOf(skill), activations.value) }
-            capturePreedit("pinyin-inline-skill-committed.png")
+            keyboard.capturePreedit("pinyin-inline-skill-committed.png")
         } else {
             compose.onNodeWithTag("chat-input").assertTextEquals("你好")
         }
@@ -104,13 +106,22 @@ class PinyinComposerDeviceTest {
                     )
                 },
             )
-            capturePreedit("pinyin-probe-commit-timeout-skill-$withSkill.png")
+            keyboard.capturePreedit("pinyin-probe-commit-timeout-skill-$withSkill.png")
             throw failure
         }
     }
+}
+
+internal class PinyinKeyboardFixture(
+    private val compose: androidx.compose.ui.test.junit4.ComposeTestRule,
+) {
+    private val imeAutomation get() =
+        InstrumentationRegistry
+            .getInstrumentation()
+            .getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
 
     /** Some startup attempts expose committed ni plus hao preedit; clear both before one bounded retry. */
-    private fun enterPinyin(
+    fun enterPinyin(
         tag: String,
         text: () -> String,
     ) {
@@ -139,7 +150,7 @@ class PinyinComposerDeviceTest {
 
     private fun typePinyin() {
         // Google Pinyin's first-use layout chooser is an IME setup screen, not a text key.
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val automation = imeAutomation
         automation.serviceInfo =
             automation.serviceInfo.apply {
                 flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
@@ -176,20 +187,20 @@ class PinyinComposerDeviceTest {
         keys.forEach { clickKeyboard(it.toString()) }
     }
 
-    private fun capturePreedit(name: String) {
+    fun capturePreedit(name: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.sendStatus(
             0,
             android.os.Bundle().apply {
                 val labels =
-                    instrumentation.uiAutomation.windows
+                    imeAutomation.windows
                         .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                         .flatMap { window -> window.root?.let(::keyboardLabels).orEmpty() }
                         .take(100)
                 putString("stream", "PINYIN_IME_NODES=$labels\n")
             },
         )
-        instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
+        imeAutomation.takeScreenshot()?.let { bitmap ->
             instrumentation.targetContext.cacheDir.resolve(name).outputStream().use { stream ->
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
             }
@@ -203,7 +214,7 @@ class PinyinComposerDeviceTest {
 
     private fun commitCandidate() {
         // Predictions may rank a longer phrase first; committing its prefix is not the same Chinese draft.
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val automation = imeAutomation
         try {
             compose.waitUntil(2_000) { findKeyboardNode(automation, "你好") != null }
         } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
@@ -222,7 +233,7 @@ class PinyinComposerDeviceTest {
             .firstNotNullOfOrNull { window -> window.root?.let { findCandidate(it, label) } }
 
     private fun awaitKeyboardNode(label: String): AccessibilityNodeInfo {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val automation = imeAutomation
         val metrics =
             InstrumentationRegistry
                 .getInstrumentation()
@@ -258,7 +269,7 @@ class PinyinComposerDeviceTest {
 
     private fun clickKeyboard(label: String) {
         val candidate = awaitKeyboardNode(label)
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val automation = imeAutomation
         if (label == "你好") capturePreedit("pinyin-preedit.png")
         val bounds = Rect()
         candidate.getBoundsInScreen(bounds)

@@ -65,7 +65,7 @@ class MessageCopyDeviceTest : ConversationDeviceTestFixture(usesClipboard = true
     @Test fun openingBottomMessageActionsBringsTheMenuIntoView() {
         compose.setContent {
             MaterialTheme {
-                ConversationTimeline("menu-test", Unit, Modifier.height(240.dp)) {
+                ConversationTimeline("menu-test", Modifier.height(240.dp)) {
                     item { Spacer(Modifier.height(500.dp)) }
                     item { MessageRow(MessageUi("bottom", "user", "Bottom message")) }
                 }
@@ -88,7 +88,7 @@ class MessageCopyDeviceTest : ConversationDeviceTestFixture(usesClipboard = true
     @Test fun openingActionsWithEnoughSpaceDoesNotMoveTheMessage() {
         compose.setContent {
             MaterialTheme {
-                ConversationTimeline("menu-fit", Unit, Modifier.height(300.dp), followContent = false) {
+                ConversationTimeline("menu-fit", Modifier.height(300.dp), followContent = false) {
                     item { MessageRow(MessageUi("fits", "user", "Message")) }
                 }
             }

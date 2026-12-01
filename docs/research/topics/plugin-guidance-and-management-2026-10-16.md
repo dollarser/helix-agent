@@ -67,7 +67,7 @@ Owner 随后明确实施前述建议并允许联网、日常模拟器与真实�
 
 远程 MCP 已有连接和 OAuth 凭据协调路径。`PluginPackage.kt` 的 `endpoint` 对 HTTP 配置保留端点，剥离源凭据并提示重新配置；对 command/stdio 返回 `STDIO_REQUIRES_ANDROID_RUNTIME`，不注册可运行端点。`SkillTools` 提供正文和资源读取，不提供包内脚本的安装/执行承诺。`McpStdioJobBridge` 已有固定 argv、有界 Job、取消与对账底座，但当前引用仍在专门设备测试中，没有接成导入插件的通用 stdio 服务生命周期。
 
-当前 [Runtime 决策](../../adr/runtime/001-execution-domains.md)已是 Developer 单 APK 内私有进程、共享 UID 和网络能力；`ProotToolModule` 将 `code_linux_run` 接到既有 Runtime。不要沿用 [HXA-128 历史评估](../../evidence/development/connector-stdio-portability.md)的独立 APK/无网结论，也不能将私有进程称作凭据安全隔离。Standard 不含 PRoot，可复用远程 MCP；默认隔离 QuickJS 不是 Node/Python 的通用替代品。
+当前 [Runtime 决策](../../adr/runtime/001-execution-domains.md)已是 Developer 单 APK 内私有进程、共享 UID 和网络能力；`ProotToolModule` 将 `bash` 接到既有 Runtime。不要沿用 [HXA-128 历史评估](../../evidence/development/connector-stdio-portability.md)的独立 APK/无网结论，也不能将私有进程称作凭据安全隔离。Standard 不含 PRoot，可复用远程 MCP；默认隔离 QuickJS 不是 Node/Python 的通用替代品。
 
 | 样本/路径 | 已确认内容 | 真正运行还需要什么 |
 | --- | --- | --- |

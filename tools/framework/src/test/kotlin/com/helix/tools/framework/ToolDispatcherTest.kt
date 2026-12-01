@@ -10,6 +10,7 @@ import com.helix.core.model.NoCancellation
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderId
 import com.helix.core.model.SafetyProfile
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolDispatchOutcome
 import com.helix.core.model.ToolName
 import com.helix.core.model.ToolOperationClass
@@ -117,6 +118,23 @@ class ToolDispatcherTest {
         assertEquals(original.sessionId, call.sessionId)
         assertEquals(original.turnId, call.turnId)
         assertEquals(original.scope!!.toScopeRef(), call.authorizationScopeRef)
+    }
+
+    @Test fun strictFileVersionReachesApprovalAndExecutionOutsidePublicArguments() {
+        val d = descriptor()
+        val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        registerTool(d, executor)
+        val original = request(d.name, d.version, emptyArgs())
+        val version = Sha256("a".repeat(64))
+        broker.script(ApprovalAcquisition.Approved(proofFor(original.toolCallId)))
+        val result = dispatcher.dispatch(original.copy(observedFileVersion = version))
+        assertTrue(result is ToolDispatchOutcome.Succeeded)
+        val binding = broker.acquireCalls.single().binding
+        assertEquals(version, binding.observedFileVersion)
+        assertEquals(sha256Hex("{}"), binding.argsHash)
+        val call = executor.calls.single()
+        assertEquals(version, call.observedFileVersion)
+        assertEquals(emptyArgs(), call.args)
     }
 
     @Test fun replacementWhileApprovalWaitsCannotExecuteEitherImplementation() {

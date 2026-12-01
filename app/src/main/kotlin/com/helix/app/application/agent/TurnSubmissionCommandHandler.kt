@@ -365,6 +365,7 @@ internal class TurnSubmissionCommandHandler(
                             com.helix.core.agent.GoalWakeReason.FOREGROUND_CONTINUATION
                         },
                     expectedSessionModelId = session.modelId,
+                    userConversationStart = directUserRequest || (queuedInput != null && !delegated),
                     queuedInput =
                         queuedInput?.let { accepted ->
                             QueuedAdmissionExpectation(
@@ -441,9 +442,11 @@ internal class TurnSubmissionCommandHandler(
             val coordinator = started.coordinator
             val effectiveControl = started.control
             val effectiveGoalId = started.goalId
-            val canAuthorizeGoal = !manualCompaction && directUserRequest && queuedInput == null
+            val canAuthorizeGoal =
+                directUserRequest && !manualCompaction && queuedInput == null && retryTurnId == null &&
+                    continuation == null && recoveryParent == null && regenerateMessageId == null
             if (canAuthorizeGoal && !text.isNullOrBlank()) {
-                goalUserRequests[turnId] = listOf(GoalUserRequest(sessionId, text, providerId, control, snapshot))
+                goalUserRequests[turnId] = listOf(GoalUserRequest(sessionId, providerId, control, snapshot))
             }
             if (continuousGoal && effectiveGoalId != null) {
                 goalContinuation.started(

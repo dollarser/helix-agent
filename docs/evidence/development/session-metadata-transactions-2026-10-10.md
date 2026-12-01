@@ -12,7 +12,7 @@ SessionCatalog集中原会话创建、草稿持久化、分支、标题、归档
 
 默认命令：`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`。最终catalog-final-host.log退出0、993任务；JVM、静态、双渠道Debug lint/App/AndroidTest均通过。新增5项真实Room测试仅编译不算设备通过，实际结果见下文。
 
-首次至r3因新测试的长行在格式化后超界失败；r4因夹具Provider构造缺少imageSource/testStatus/ID失败。修正真实接口与格式后r5通过；追加有界错误码诊断及普通回答夹具的会话额度后最终重新通过。失败日志保留，不添加lint豁免或删除断言。
+Provider 夹具按真实接口补齐 imageSource、testStatus 和 ID，普通回答夹具显式设置会话额度。有界错误码诊断随最终门禁通过。
 
 完成状态迁移后的catalog-closeout-source.log退出0：source门禁153项及文档/ADR/国际化/秘密扫描通过（787 Markdown、241 HXA、36 ADR）。原测试、取消/权限/256轮边界保留，生产预算未改。
 

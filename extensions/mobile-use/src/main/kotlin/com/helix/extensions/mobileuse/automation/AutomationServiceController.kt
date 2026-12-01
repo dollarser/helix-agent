@@ -385,7 +385,7 @@ object AutomationServiceController {
         if (stopIfDeviceLocked(current)) return null
         val active = sessionManager.current() ?: return null
         val owner = active.conversationId
-        if (owner != null && conversationGrant(owner)?.scope != active.scope) {
+        if (owner != null && !active.matchesGrant(conversationGrant(owner))) {
             suspendRuntime()
             return null
         }

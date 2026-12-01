@@ -2,6 +2,8 @@
 <resources>
     <string name="category_video">Video</string>
     <string name="kind_docx">DOCX</string>
+    <string name="kind_ppt">PPT</string>
+    <string name="kind_pptx">PPTX</string>
     <string name="admission_snapshot_missing">Attachment \"%1$s\" no longer exists or is unreadable; sending blocked. Re-select this file.</string>
     <string name="kind_html">HTML</string>
     <string name="category_other">Other type</string>

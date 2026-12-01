@@ -37,7 +37,7 @@ class SystemPromptPrefixTest {
     fun requestFreshDirectoryAndPluginFactsFollowStableGuidanceAcrossLongSequence() {
         val baseline = snapshot(0)
         val stable = baseline.sections.takeWhile { it.name != "env.directory" }
-        assertEquals(listOf("env.base", "env.files", "tool.presentation"), stable.map { it.name })
+        assertEquals(listOf("env.base", "env.files"), stable.map { it.name })
         val prefix = stable.joinToString("\n\n") { it.content }
         repeat(64) { step ->
             val current = snapshot(step)

@@ -84,8 +84,8 @@ class ToolPayloadPresentationTest {
         val screen =
             ChatScreenState(emptyList(), "session", null, emptyList(), emptyList(), null, null, null, null)
                 .copy(toolTimeline = listOf(row))
-        assertTrue(findMatches("private-hash", screen).isEmpty())
-        val matches = findMatches("business content", screen)
+        assertTrue(findMatches("private-hash", conversationTimelineProjection(screen)).isEmpty())
+        val matches = findMatches("business content", conversationTimelineProjection(screen))
         assertEquals(1, matches.size)
         assertFalse(matches.single().snippet.contains("private-hash"))
         assertEquals(raw, row.resultSummary)

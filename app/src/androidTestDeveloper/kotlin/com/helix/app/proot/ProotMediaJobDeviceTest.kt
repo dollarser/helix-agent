@@ -23,7 +23,7 @@ class ProotMediaJobDeviceTest {
 
     @Suppress("LongMethod", "MagicNumber")
     @Test
-    fun largeSnapshotAudioPublishesMultipleFilesAndRecollectionKeepsOriginalBytes() {
+    fun largeInPlaceAudioPublishesMultipleFilesAndRecollectionKeepsOriginalBytes() {
         DetachedJobJourneyFixture(app).use { f ->
             f.start(
                 "set -eu; mkdir -p output; " +
@@ -40,7 +40,14 @@ class ProotMediaJobDeviceTest {
                     JsonObject(
                         args +
                             mapOf(
-                                "workspaceMode" to JsonPrimitive("snapshot"),
+                                "artifacts" to
+                                    JsonArray(
+                                        listOf(
+                                            "output/audio.flac",
+                                            "output/probe.json",
+                                            "output/decoded.pcm",
+                                        ).map(::JsonPrimitive),
+                                    ),
                                 "files" to JsonArray(listOf(JsonPrimitive("input.pcm"))),
                             ),
                     ),
@@ -54,14 +61,14 @@ class ProotMediaJobDeviceTest {
                     BackgroundJobActionOutcome.SETTLED,
                     ProotToolModule.performBackgroundJobAction(f.job, BackgroundJobAction.COLLECT) { false },
                 )
-                val output = File(app.filesDir, "workspaces/app/output/jobs/${record.jobId}")
+                val output = File(f.output.parentFile, "output")
                 assertTrue(File(output, "audio.flac").length() > 0)
                 assertEquals(32_000L, File(output, "decoded.pcm").length())
                 assertTrue(File(output, "decoded.pcm").readBytes().all { byte -> byte == 0.toByte() })
                 val probe = File(output, "probe.json").readText()
                 assertTrue(probe, probe.contains("flac") && probe.contains("16000"))
                 val artifacts = f.storage.artifacts.listBySession(f.id)
-                assertEquals(3, artifacts.count { artifact -> artifact.id.startsWith("proot-file-") })
+                assertEquals(3, artifacts.count { artifact -> artifact.id.startsWith("proot-live-") })
             }
             assertEquals(
                 1,

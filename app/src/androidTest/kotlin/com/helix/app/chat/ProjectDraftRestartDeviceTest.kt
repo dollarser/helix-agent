@@ -3,6 +3,7 @@ package com.helix.app.chat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
+import com.helix.app.projects.createProjectFixture
 import com.helix.core.workspace.FileScopePath
 import com.helix.feature.conversation.input.ChatSubmission
 import kotlinx.coroutines.runBlocking
@@ -33,7 +34,7 @@ class ProjectDraftRestartDeviceTest {
                         .listActive()
                         .isEmpty(),
                 )
-                val project = requireNotNull(c.projects).save(null, "Restart-${UUID.randomUUID()}", "", "", null)
+                val project = c.storage.createProjectFixture("Restart-${UUID.randomUUID()}")
                 val session =
                     requireNotNull(c.chatService.newProjectDraft(project, c.chatService.screen.value.openSessionId))
                 val file = File(app.filesDir, "workspaces/app/work/project-restart-${UUID.randomUUID()}.txt")

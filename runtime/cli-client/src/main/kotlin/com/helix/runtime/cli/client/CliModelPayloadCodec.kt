@@ -42,6 +42,7 @@ data class CliModelEnvelope(
     val request: ModelRequest,
     val images: List<CliImageSnapshot> = emptyList(),
     val replayOwner: String? = null,
+    val accountRevision: String? = null,
 )
 
 object CliModelRequestCodec {
@@ -53,6 +54,7 @@ object CliModelRequestCodec {
         provider: CliModelProvider = CliModelProvider.CODEX,
         images: List<CliImageSnapshot> = emptyList(),
         replayOwner: String? = null,
+        accountRevision: String? = null,
     ): ByteArray {
         replayOwner?.let {
             require(provider == CliModelProvider.ANTIGRAVITY)
@@ -67,6 +69,7 @@ object CliModelRequestCodec {
         require(wireImages.sumOf { it.base64.length.toLong() } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES)
         val bytes =
             buildJsonObject {
+                accountRevision?.let { put("accountRevision", CliAccountState("LOGGED_IN", it).revision) }
                 replayOwner?.let { put("replayOwner", it) }
                 put("images", encodeImages(wireImages))
                 put("providerId", provider.wireId)
@@ -87,7 +90,7 @@ object CliModelRequestCodec {
     fun decodeEnvelope(bytes: ByteArray): CliModelEnvelope {
         require(bytes.isNotEmpty())
         val root = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
-        root.strictObject(REQUEST_KEYS + setOf("images", "providerId", "replayOwner"))
+        root.strictObject(REQUEST_KEYS + setOf("images", "providerId", "replayOwner", "accountRevision"))
         val id = root.getValue("providerId").jsonPrimitive
         require(id.isString)
         val provider = CliModelProvider.entries.single { it.wireId == id.content }
@@ -116,7 +119,12 @@ object CliModelRequestCodec {
             } else {
                 null
             }
-        return CliModelEnvelope(provider, request, images, replayOwner)
+        val accountRevision =
+            root["accountRevision"]?.jsonPrimitive?.let {
+                require(it.isString)
+                CliAccountState("LOGGED_IN", it.content).revision
+            }
+        return CliModelEnvelope(provider, request, images, replayOwner, accountRevision)
     }
 
     private fun encodeMessage(message: ModelMessage): JsonObject =

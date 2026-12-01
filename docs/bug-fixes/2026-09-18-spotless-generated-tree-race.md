@@ -27,7 +27,7 @@ Gradle 脚本扫描先用全目录 glob 建立 target，再通过单独的 `targ
 
 ## Regression verification
 
-修改后 `spotlessApply` 与双变体 Debug/AndroidTest 构建通过，随后正常并行配置下 `bash scripts/check-all.sh --all` exit 0。完整主机测试、lint、Debug/Release、锁与打包边界通过。原始失败与成功日志分别为 `build/merge-193-195-batch-b/host-all.log`、`host-final.log`。
+修改后 `spotlessApply` 与双变体 Debug/AndroidTest 构建通过，随后正常并行配置下 `bash scripts/check-all.sh --all` exit 0。完整主机测试、lint、Debug/Release、锁与打包边界通过。最终门禁日志为 `build/merge-193-195-batch-b/host-final.log`。
 
 ## Residual risk
 

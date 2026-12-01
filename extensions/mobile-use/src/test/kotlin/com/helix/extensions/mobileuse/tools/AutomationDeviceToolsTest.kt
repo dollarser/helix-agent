@@ -16,6 +16,7 @@ import com.helix.extensions.mobileuse.automation.AutomationFrame
 import com.helix.extensions.mobileuse.automation.AutomationGlobalAction
 import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.helix.extensions.mobileuse.automation.AutomationNodeBounds
+import com.helix.extensions.mobileuse.automation.AutomationPoint
 import com.helix.extensions.mobileuse.automation.AutomationScreenshot
 import com.helix.extensions.mobileuse.automation.AutomationSnapshotResult
 import com.helix.extensions.mobileuse.automation.AutomationSnapshotStatus
@@ -120,6 +121,7 @@ class AutomationDeviceToolsTest {
     private val port = FakeDevicePort()
     private val actions = FakeSystemPort()
     private val visual = VisualArtifact("artifact", "a".repeat(64), "image/png", 1, 1, 1)
+    private var duringPublication: () -> Unit = {}
     private var publishedCall: ExecutableToolCall? = null
     private val tools = toolsFor("com.helix.agent.developer")
 
@@ -143,6 +145,7 @@ class AutomationDeviceToolsTest {
             actions,
             ToolImagePublication { call, _, _ ->
                 publishedCall = call
+                duringPublication()
                 PublishedToolImage("scope:workspace:output/phone.png", "a".repeat(64), 1, visual)
             },
             ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use"),
@@ -225,6 +228,84 @@ class AutomationDeviceToolsTest {
         assertEquals("940", image.getValue("width").toString())
         assertEquals("1", image.getValue("imageWidth").toString())
         assertFalse(image.containsKey("windowBounds"))
+    }
+
+    @Test fun attachedPixelsMapEveryPointUsingPublishedSizeAndCaptureOrigin() {
+        port.capture =
+            port.capture.copy(
+                screenBounds = AutomationNodeBounds(70, 100, 1010, 542),
+                frame = "s-capture",
+                acquisitionScopeRef = "grant",
+            )
+        execute("ui_screenshot", """{"frame":"frame"}""")
+        val args = """{"frame":"s-capture","strokes":[
+            {"points":[{"x":0,"y":0},{"x":0.5,"y":0.5}],"startMillis":80,"durationMillis":120}]}"""
+        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
+        assertEquals(
+            AutomationStroke(listOf(AutomationPoint(70f, 100f), AutomationPoint(540f, 321f)), 80, 120),
+            port.strokes.single(),
+        )
+        val physical = args.replace("\"strokes\"", "\"coordinateSpace\":\"screen\",\"strokes\"")
+        assertTrue(execute("ui_gesture", physical) is ToolExecutorResult.Completed)
+        assertEquals(
+            AutomationPoint(0.5f, 0.5f),
+            port.strokes
+                .single()
+                .points
+                .last(),
+        )
+        port.strokes = emptyList()
+        val gesture = call("ui_gesture", json(args))
+        for (invalid in listOf(
+            gesture.copy(sessionId = "other"),
+            gesture.copy(turnId = "other"),
+            gesture.copy(authorizationScopeRef = "other"),
+            gesture.copy(args = json(args.replace("s-capture", "s-unknown"))),
+            gesture.copy(args = json(args.replace("0.5", "1.0"))),
+        )) {
+            val failure = tools.executor("ui_gesture").execute(invalid) as ToolExecutorResult.Failed
+            assertTrue(failure.sideEffectFree)
+            assertTrue(port.strokes.isEmpty())
+        }
+        assertTrue(
+            ToolSchemaValidator.validate(
+                descriptor("ui_gesture").inputSchema,
+                json(args.replace("\"strokes\"", "\"imageWidth\":999,\"strokes\"")),
+            ) is ToolSchemaValidation.Invalid,
+        )
+        port.capture = port.capture.copy(frame = "s-next")
+        execute("ui_screenshot", """{"frame":"s-capture"}""")
+        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Failed)
+        assertTrue(port.strokes.isEmpty())
+    }
+
+    @Test fun lateImagePublicationCannotDisplaceCurrentMapping() {
+        port.capture = port.capture.copy(frame = "s-old", acquisitionScopeRef = "grant")
+        duringPublication = {
+            duringPublication = {}
+            port.capture = port.capture.copy(frame = "s-new", screenBounds = AutomationNodeBounds(40, 60, 500, 800))
+            execute("ui_screenshot", """{"frame":"s-old"}""")
+        }
+        execute("ui_screenshot", """{"frame":"frame"}""")
+        val args = """{"frame":"s-new","pattern":{"kind":"tap","center":{"x":0,"y":0}}}"""
+        assertTrue(execute("ui_gesture", args.replace("s-new", "s-old")) is ToolExecutorResult.Failed)
+        assertTrue(port.strokes.isEmpty())
+        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
+        assertEquals(
+            AutomationPoint(40f, 60f),
+            port.strokes
+                .single()
+                .points
+                .first(),
+        )
+    }
+
+    @Test fun sheetOrMissingVisualOrForeignAcquisitionCannotSupplyMapping() {
+        val call = call("ui_screenshot", json("""{"frame":"frame"}"""))
+        val capture = port.capture.copy(frame = "s-capture", acquisitionScopeRef = "grant")
+        assertEquals(null, ScreenshotGestureMapping.from(call, capture, visual, 2))
+        assertEquals(null, ScreenshotGestureMapping.from(call, capture, null, 1))
+        assertEquals(null, ScreenshotGestureMapping.from(call, capture.copy(acquisitionScopeRef = "other"), visual, 1))
     }
 
     @Test fun appNameQueryFindsVisiblePackagesWithoutGuessingOrChangingPresenceEvidence() {
@@ -506,7 +587,10 @@ class AutomationDeviceToolsTest {
                 .points.size,
         )
         port.result = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        val observations = port.observations
         val failed = execute("ui_gesture", args) as ToolExecutorResult.Failed
+        assertEquals(observations + 1, port.observations)
+        assertTrue(failed.detail.endsWith("Effect unknown."))
         assertFalse(failed.sideEffectFree)
         assertTrue(failed.requiresReview)
     }
@@ -607,6 +691,7 @@ class AutomationDeviceToolsTest {
         NoCancellation,
         "session",
         "turn",
+        "grant",
     )
 }
 
@@ -617,6 +702,8 @@ private class FakeDevicePort : AutomationDevicePort {
     var result = AutomationActionResult(AutomationActionStatus.SUCCEEDED)
     var strokes = emptyList<AutomationStroke>()
     var capture = AutomationScreenshot("SAVED", byteArrayOf(1), 1080, 2400, AutomationNodeBounds(0, 0, 1080, 2400))
+
+    override fun ownsFrame(token: String) = capture.frame == token
 
     override fun observe(): AutomationDeviceObservation {
         observations++

@@ -78,7 +78,6 @@ fresh candidate 8/8 PASS，sourceUnchanged=true；比较器 comparable=true，�
 - Room baseline 重新导出后，契约测试中的 tool_calls 列顺序与当前实体不一致；同步现有 state/modelIntent 顺序及三张新表。
 - SAF 只读 facade 回归要求在没有可恢复后端时继续明确拒绝；补能力检查，保留原断言。
 - 锁文件第一次检查刷新两条旧 Room migration lint classpath 记录；版本不变，第二次 36 文件检查通过。
-- 实施过程的编译/格式/静态检查错误已修复；最终命令另存，失败日志不作为通过证据。
 
 ## 尚未闭合的范围
 

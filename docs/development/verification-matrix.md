@@ -30,7 +30,7 @@ GitHub Actions 始终不启动模拟器、不连接真机、不执行 device ins
 
 ## 产品公共命令 P1/P2/P3
 
-仓库根执行，先配置仓库要求的JDK17/Android SDK。下列是待实施任务的命令，不是本轮已通过结果。
+仓库根执行，先配置仓库要求的JDK17/Android SDK。下列是按任务范围选用的命令，不是本轮已通过结果。
 
 P1（源码与格式）：
 
@@ -45,14 +45,14 @@ P2（审批与存储）：
 ```bash
 ./gradlew :core:model:test :core:policy:test :core:agent:test :tools:framework:test :infrastructure:storage:testDebugUnitTest
 ./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest
-./gradlew :infrastructure:storage:assembleDebugAndroidTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
+./gradlew --no-watch-fs :infrastructure:storage:assembleDebugAndroidTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
 ```
 
-P3（产品UI/构建，200/201也需执行）：
+P3（产品 UI/构建）：
 
 ```bash
 ./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest
-./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
+./gradlew --no-watch-fs :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
 ./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug
 ```
 
@@ -70,16 +70,18 @@ P3（产品UI/构建，200/201也需执行）：
 git diff --check
 ```
 
-**G2：主机/编译（按修改范围运行；195～199 全部运行）**
+**G2：主机/编译（按修改范围运行）**
 
 ```bash
 ./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest
 ./gradlew :runtime:proot-core:test :runtime:proot-ipc:testDebugUnitTest :runtime:proot-client:testDebugUnitTest :runtime:proot-app:testDebugUnitTest
-./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest
+./gradlew --no-watch-fs :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest
 ./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug :runtime:proot-app:lintDebug :runtime:proot-client:lintDebug
 ```
 
-变更 storage 或 agent 时追加 `./gradlew :infrastructure:storage:testDebugUnitTest :infrastructure:storage:assembleDebugAndroidTest :core:agent:test`。准备并执行适用且已获授权的持久化/恢复用例，保留实际设备与运行结果；未获真机授权时仅准备相应制品和步骤。实际任务形态以实现前查询结果为准；若漂移先修矩阵，不跳过。
+本地设备验收前，将所需主 APK 和 AndroidTest APK 在同一次 `--no-watch-fs` 构建中组包，再冻结输出。macOS 上曾出现编辑器原子替换源码后，Gradle daemon 到构建结束才收到文件事件，旧测试包被判为最新。此参数仅关闭本次文件系统监听，保留任务增量检查和构建缓存。[Gradle 文件系统监听](https://docs.gradle.org/9.5.0/userguide/file_system_watching.html)
+
+变更 storage 或 agent 时追加 `./gradlew --no-watch-fs :infrastructure:storage:testDebugUnitTest :infrastructure:storage:assembleDebugAndroidTest :core:agent:test`。准备并执行适用且已获授权的持久化/恢复用例，保留实际设备与运行结果；未获真机授权时仅准备相应制品和步骤。实际任务形态以实现前查询结果为准；若漂移先修矩阵，不跳过。
 
 **G3：Runtime 回归与新增设备类（本地项目模拟器按 AGENTS 预授权执行；真机须当前任务明确授权；GitHub Actions 不运行）**
 
@@ -89,7 +91,9 @@ python3 scripts/verify-integrated-runtimes.py --avd Helix_API_36 --port 5620 --o
 python3 scripts/run-owned-emulator.py --help
 ```
 
-前两行执行既有 Runtime 回归，以脚本 CASES 和实际非零方法结果为准，不包含各 HXA 全部新增测试，不能充作新增功能验收。模型按 help 的实际参数为本 HXA 新类准备启动脚本到 `scripts/local/debug/YYYY-MM-DD/`，交付 developer 主 APK 与 androidTest APK、`com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner` 的人工步骤。用户手动运行时使用新 output、未占用端口和自有独占模拟器进程；默认不借现存 serial，只关闭自己启动的进程。所有者指定已有设备时明确记录使用边界，不套用 owned runner 的自动关闭流程。AVD 名/端口不适用时按本机状态显式替换并记录。
+前两行执行既有 Runtime 回归，包括脚本 CASES 和随后按原 Job 身份核验的私有进程死亡两阶段；只验后者可用 `--proot-death-only`（仍先检查集成安装）。该驱动在提交 Job 前一次性停止 Developer 包；测试确认本地检查后 `:proot` 未启动，首个冷绑定 Job 成功。第二个 Job 写入启动标记并确认 RUNNING 后，宿主保存八份 `dumpsys power` 活动锁清单，逐份排除 Developer UID 持有的锁，再只终止原 `:proot` PID。按原 Job 查询 ORPHANED、无退出码、启动标记未重复。唤醒锁证据只覆盖采样时刻，不是持续无锁或整机耗电证明。这些检查不包含各 HXA 全部新增测试，不能充作新增功能验收。模型按 help 的实际参数为本 HXA 新类准备启动脚本到 `scripts/local/debug/YYYY-MM-DD/`，交付 developer 主 APK 与 androidTest APK、`com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner` 的人工步骤。用户手动运行时使用新 output、未占用端口和自有独占模拟器进程；默认不借现存 serial，只关闭自己启动的进程。所有者指定已有设备时明确记录使用边界，不套用 owned runner 的自动关闭流程。AVD 名/端口不适用时按本机状态显式替换并记录。
+
+复核低配运行时，`emulator-config.json` 记录启动请求，`emulator.log` 可核对模拟器对 RAM 的调整。`device-properties.json` 中的 `onlineCpus` 是来宾内核报告的在线 CPU 编号列表，`memTotalKiB` 是 `/proc/meminfo` 中的总内存（KiB）。
 
 **G4：集成/产物**
 
@@ -108,15 +112,27 @@ python3 scripts/verify-integrated-runtime-apks.py --build-type release
 
 日常设备完成测试后，移除本轮使用且已确认身份的 instrumentation/test APK；主应用和测试状态的处置遵循 AGENTS 的设备范围及当前任务限制。清理前记录包名和是否仍被其他任务使用。Helix 的测试包含语音识别 Activity 与文档 Provider 夹具，长期留在日常设备会出现在系统选择器中。遇到此类残留，应查询具体 Intent 的处理包，卸载已确认的测试包后复查，不按 `test` 字样批量删除未知应用。
 
-- 日常 `Helix_API_36` 的通过检查后 Debug 保数据覆盖安装按 [AGENTS.md](../../AGENTS.md#verification-and-device-authorization)预授权执行；其他项目模拟器验证和清理另按同一 AGENTS 的范围与强制保障条件处理，不推导真机或外部服务权限。当前任务内有效设备授权随交接保留；仅范围变化或确实缺失时补问。
+- 日常 `Helix_API_36` 在检查通过后例行覆盖安装 Debug 包；需要干净环境时，清除应用数据或重置实例也按 [AGENTS.md](../../AGENTS.md#verification-and-device-authorization)预授权执行；其他项目模拟器验证和清理另按同一 AGENTS 的范围与强制保障条件处理，不推导真机或外部服务权限。当前任务内有效设备授权随交接保留；仅范围变化或确实缺失时补问。
 - 当前开发任务内的项目模拟器验收已预授权；真机仍须所有者对当前任务、目标与范围明确授权。默认使用自有独占模拟器，记录 PID/serial/AVD/API/ABI，只关闭自己启动的进程；所有者明确指定日常实例时按指定范围使用，数据处置遵循 AGENTS 与当前任务限制。对确实未获授权的设备，代理仅准备 APK、测试 APK、脚本、fixture、预期与记录模板；脚本放 `scripts/local/debug/YYYY-MM-DD/`，运行输出放忽略的 `build/`。
 - API29/36 × consumer/developer 是涉及产品/授权公共能力的参考矩阵，按任务适用范围及对应设备授权执行并记录；变体专属功能如实限定。真机/OEM/低内存/Doze/Root/系统 Binder 等证据不能由模拟器替代。未回填不得记设备通过；推送另按当前授权和已接受的交付条件判断，未要求的设备矩阵不自动成为所有主机切片的前置条件。
+- [Android 官方命令行实践](https://developer.android.com/studio/test/command-line#run-tests-with-adb)：安装同一候选的主 APK 和测试 APK，以测试 APK 包名/runner 指定组件。`-e class` 选择类或 `类#方法`，`-w -r` 等待结束并输出原始状态。按实际方法身份、终态和 runner 结束状态验收，不用历史 `OK (N tests)` 代替逐项结果。
 - 进程重启测试须确认 fixture 持久化及 PID 变化；Gradle connected 测试可能卸载 App，跨 run 协议采用经验证的 am instrument 入口，不能把 Activity 重建当进程恢复。
 - 取消、拒绝、未知副作用、当前状态恢复、损坏、低空间与并发竞态按任务要求测试；外部一次性数据转换仅在任务涉及该操作时验证。未知结果只对账，不靠重放验证成功。
 - 新测试类尚未实现时写明待实现；0 tests 或跳过不能完成验收。构建成功不等于功能、账户或安全验收。
 - Release 追加签名、升级/回退、制品排除、SBOM/notice、权限申报与真实渠道证据，见[安全与发布](../security/testing-and-release.md)。
 
 最终候选须对应成功构建、源码输入与实际安装对象；失败构建遗留 APK 的运行只能保留为旧包证据或 INVALID，不能算本次修改通过。需要真实模型验收时，分别核对工具执行、独立效果、持久结果与实际模型消费；只有统计汇总通过不能关闭业务失败。具体做法见[调试手册](debugging-playbook.md#成功构建与最终候选)。
+
+### 原生截图共享
+
+| 场景 | 验收所需证据 |
+| --- | --- |
+| 无障碍后端采集前 `shareScreens=false` | 窗口与整屏路径均拒绝，平台截图调用次数为零，无图片产物。开启共享且其他条件满足时可调用平台截图。 |
+| 成功后关闭共享或改变范围 | 活动原会话、原 Turn 的直接结果仍能投影并读取原附件字节。两步都不依赖截图来源登记或原采集范围。后续采集遵守新配置。 |
+| 停止任务、串用会话或 Turn、附件失配或字节损坏 | 不向接收方发送该结果；分别检查消息绑定、请求身份与实际字节。 |
+| 普通图和 `view_image` 派生重读 | 普通图遵守既有披露选择；可信同源重读只在原范围有效时继承，撤权后不得凭旧资格读取。 |
+
+以上为 2026-11-27 修订的验收条件。主机断言、设备执行、请求包含像素及真实模型识别分别记录；历史 HXA 结果只覆盖其当时执行的场景。
 
 ### 模拟器输入默认值
 

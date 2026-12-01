@@ -3,13 +3,18 @@ package com.helix.app.ui
 import android.content.Context
 import android.os.Process
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -137,6 +142,7 @@ class SessionSearchDeviceTest {
         // Body hit: the needle exists only in the stored message content, with its snippet.
         typeQuery("alpha-needle-77")
         waitHit(SEARCH_BETA)
+        compose.onNodeWithTag("chat-session-hit-$SEARCH_ALPHA").assertDoesNotExist()
         val bodySearch =
             compose
                 .container()
@@ -188,9 +194,10 @@ class SessionSearchDeviceTest {
         waitHit(SEARCH_ALPHA)
         compose.onNodeWithTag("chat-session-search-clear").performScrollTo().performClick()
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            compose.onAllNodesWithTag("chat-session-hit-$SEARCH_ALPHA").fetchSemanticsNodes().isEmpty() &&
-                compose.onAllNodesWithTag("chat-session-$SEARCH_BETA").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithTag("chat-session-hit-$SEARCH_ALPHA").fetchSemanticsNodes().isEmpty()
         }
+        compose.onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag("chat-session-$SEARCH_BETA"))
+        assertVisibleOrPresent("chat-session-$SEARCH_BETA")
         assertEquals(
             "clear resets the service search state",
             "",
@@ -216,8 +223,26 @@ class SessionSearchDeviceTest {
                 .isEmpty()
         }
         compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
-        // History is unfiltered after opening a search result.
+        // Explicit drawer entry opens fresh history; Back instead restores the result list.
+        compose.onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag("chat-session-$SEARCH_BETA"))
         assertVisibleOrPresent("chat-session-$SEARCH_BETA")
+    }
+
+    @Test
+    fun backRestoresQueryAndHitsWithoutRefocusingSearch() {
+        uiFixture()
+        val field = compose.onNodeWithTag("chat-session-search-field")
+        field.assertIsFocused()
+        typeQuery("sunrise ")
+        field.performImeAction()
+        field.assertIsNotFocused()
+        waitHit(SEARCH_ALPHA)
+        compose.onNodeWithTag("chat-session-hit-$SEARCH_ALPHA").performClick()
+        assertPresent("chat-header")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitHit(SEARCH_ALPHA)
+        field.assertTextContains("sunrise ").assertIsNotFocused()
+        compose.onNodeWithTag("chat-session-hit-$SEARCH_BETA").assertDoesNotExist()
     }
 
     @Test
@@ -265,6 +290,7 @@ class SessionSearchDeviceTest {
             if (settled) return
             if (attempt + 1 < TYPE_SETTLE_ATTEMPTS) uiFixture()
         }
+        throw AssertionError("Search field did not accept query <$text>")
     }
 
     /**

@@ -9,6 +9,7 @@ import com.helix.core.storage.criteria.StoredCriterion
 import com.helix.core.storage.entity.GoalEntity
 import com.helix.core.storage.entity.PlanEntity
 import com.helix.core.storage.internal.Value
+import com.helix.core.storage.internal.escapeJsonString
 import com.helix.core.storage.internal.parseStrictArray
 
 /**
@@ -58,7 +59,7 @@ object EntityMappers {
 
     /** Canonical JSON string list: `["a","b"]` with strict escaping. */
     fun stringListJson(items: List<String>): String =
-        items.joinToString(separator = ",", prefix = "[", postfix = "]") { "\"${escapeJson(it)}\"" }
+        items.joinToString(separator = ",", prefix = "[", postfix = "]") { "\"${escapeJsonString(it)}\"" }
 
     /** Parses a canonical JSON string list produced by [stringListJson]. */
     fun parseStringListJson(text: String): List<String> =
@@ -66,48 +67,6 @@ object EntityMappers {
             (it as? Value.Str)?.value
                 ?: throw IllegalArgumentException("plan list item must be a string")
         }
-
-    private fun escapeJson(value: String): String =
-        value
-            .map { char ->
-                when (char) {
-                    '"' -> {
-                        "\\\""
-                    }
-
-                    '\\' -> {
-                        "\\\\"
-                    }
-
-                    '\n' -> {
-                        "\\n"
-                    }
-
-                    '\r' -> {
-                        "\\r"
-                    }
-
-                    '\t' -> {
-                        "\\t"
-                    }
-
-                    '\b' -> {
-                        "\\b"
-                    }
-
-                    '\u000C' -> {
-                        "\\f"
-                    }
-
-                    else -> {
-                        if (char < ' ') {
-                            "\\u${char.code.toString(16).padStart(4, '0')}"
-                        } else {
-                            char.toString()
-                        }
-                    }
-                }
-            }.joinToString("")
 }
 
 fun StoredGoal.toGoalEntity(): GoalEntity =

@@ -65,7 +65,7 @@ class DetachedJobRebootDeviceTest {
                     setProperty("goal", f.goal)
                     setProperty("turn", f.turn)
                     setProperty("call", job.callId)
-                    setProperty("output", f.output.name)
+                    setProperty("output", f.output.relativeTo(app.filesDir).path)
                     setProperty("boot", requireNotNull(DetachedJobBootProof.current(app)).toString())
                 }
             marker.outputStream().use {
@@ -103,7 +103,7 @@ class DetachedJobRebootDeviceTest {
         assertEquals(lease, storage.goalUsageReservations.byId(lease.id))
         assertEquals(1, storage.turns.listBySession(session).size)
         assertEquals(3, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
-        assertFalse(File(app.filesDir, "workspaces/app/output/${facts.getProperty("output")}").exists())
+        assertFalse(File(app.filesDir, facts.getProperty("output")).exists())
         assertFalse(DetachedJobDashboard.read(storage).single { it.callId == job.callId }.settlementPending)
         if (missingRecord) {
             assertEquals(ProotRuntimeProtocol.REPLY_JOB_NOT_FOUND, client.query(binding).status)

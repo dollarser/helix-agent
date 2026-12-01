@@ -2,6 +2,7 @@ package com.helix.tools.files
 
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
+import com.helix.core.model.Sha256
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.workspace.FileScopePath
 import com.helix.core.workspace.ScopeRootResolver
@@ -30,7 +31,7 @@ import java.time.Instant
 
 /**
  * HXA-042 (verification matrix row `:tools:files:test`): the `edit` tool. Covers:
- * - descriptor contract (L2 LOCAL_MUTATION idempotent built-in, both schemas valid);
+ * - descriptor contract (L2 LOCAL_MUTATION built-in, both schemas valid);
  * - the 前置-hash guard: a stale expectedSha256 is refused WITHOUT mutating the file;
  * - fail-closed uniqueness: a span that does not occur exactly once is refused (single mode);
  * - replaceAll replaces every occurrence;
@@ -97,18 +98,23 @@ class EditToolTest {
         path: FileScopePath,
         oldText: String,
         newText: String,
-        expectedSha256: String,
+        observedHash: String? = null,
         replaceAll: Boolean? = null,
+        publicHash: String? = null,
     ): ToolExecutorResult {
         val args =
             buildJsonObject {
                 put("path", JsonPrimitive(path.toModelReference()))
                 put("oldText", JsonPrimitive(oldText))
                 put("newText", JsonPrimitive(newText))
-                put("expectedSha256", JsonPrimitive(expectedSha256))
+                publicHash?.let { put("expectedSha256", JsonPrimitive(it)) }
                 replaceAll?.let { put("replaceAll", JsonPrimitive(it)) }
             }
-        return EditTool.executor(store(root)).execute(call(args))
+        val version =
+            observedHash?.let {
+                Sha256(it)
+            }
+        return EditTool.executor(store(root)).execute(call(args).copy(observedFileVersion = version))
     }
 
     private fun json(result: ToolExecutorResult): JsonObject {
@@ -138,7 +144,7 @@ class EditToolTest {
         assertEquals("edit", d.name.value)
         assertEquals(1, d.version.value)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, d.operationClass)
-        assertEquals(Idempotency.IDEMPOTENT, d.idempotency)
+        assertEquals(Idempotency.NON_IDEMPOTENT, d.idempotency)
         assertEquals(ExecutionTargetType.LOCAL_ANDROID, d.executionTarget)
         assertTrue(d.origin is ToolOrigin.BuiltInOrigin)
         assertTrue(ToolSchema.check(d.inputSchema).isEmpty())
@@ -147,7 +153,7 @@ class EditToolTest {
 
     // ── happy path + 前置 hash guard ───────────────────────────────────────────────────
 
-    @Test fun rootFileEditsStillRequireTheObservedHash() {
+    @Test fun rootFileEditsHonorAnExplicitHash() {
         val root = root()
         val path = write(root, "main.txt", "old text".toByteArray())
         val hash = shaOf(root, path)
@@ -160,7 +166,7 @@ class EditToolTest {
     fun aSingleUnambiguousSpanIsReplacedAndTheNewHashIsReported() {
         val root = root()
         val path = write(root, "work/a.txt", "alpha beta gamma".toByteArray())
-        val out = json(edit(root, path, "beta", "BETA", shaOf(root, path)))
+        val out = json(edit(root, path, "beta", "BETA"))
         assertEquals(1L, num(out, "replacements"))
         assertEquals("alpha BETA gamma", Files.readString(root.resolve(path.relativePath)))
         assertEquals(sha256("alpha BETA gamma".toByteArray()), out.getValue("sha256").jsonPrimitive.content)
@@ -175,7 +181,8 @@ class EditToolTest {
         val stale = sha256("something else entirely".toByteArray())
         val detail = failed(edit(root, path, "world", "there", stale))
         assertTrue(detail.contains("hash mismatch"))
-        assertTrue(detail.contains("expectedSha256=$stale"))
+        assertTrue(detail.contains("Re-read the file"))
+        assertTrue(detail.contains("priorSha256=$stale"))
         assertTrue(detail.contains("observedSha256=${sha256("hello world".toByteArray())}"))
         assertEquals("hello world", Files.readString(root.resolve(path.relativePath)))
     }
@@ -192,7 +199,7 @@ class EditToolTest {
     fun aSpanThatDoesNotOccurIsRefused() {
         val root = root()
         val path = write(root, "work/none.txt", "abc".toByteArray())
-        val detail = failed(edit(root, path, "zzz", "y", shaOf(root, path)))
+        val detail = failed(edit(root, path, "zzz", "y"))
         assertTrue(detail.contains("exactly once"))
         assertEquals("abc", Files.readString(root.resolve(path.relativePath)))
     }
@@ -203,11 +210,23 @@ class EditToolTest {
         val path = write(root, "work/dup.txt", "x x x".toByteArray())
         val h = shaOf(root, path)
         val detail = failed(edit(root, path, "x", "y", h))
-        assertTrue(detail.contains("found 3"))
+        assertTrue(detail.contains("multiple matches"))
         // replaceAll then succeeds and reports the count.
         val out = json(edit(root, path, "x", "y", h, replaceAll = true))
         assertEquals(3L, num(out, "replacements"))
         assertEquals("y y y", Files.readString(root.resolve(path.relativePath)))
+    }
+
+    @Test
+    fun overlappingMatchesAreAmbiguousAndReplaceAllRequiresAMatchingHash() {
+        val root = root()
+        val path = write(root, "work/overlap.txt", "aaa".toByteArray())
+        assertTrue(failed(edit(root, path, "aa", "x")).contains("exactly once"))
+        assertTrue(failed(edit(root, path, "aa", "x", replaceAll = true)).contains("includeSha256"))
+        assertTrue(failed(edit(root, path, "aa", "x", "0".repeat(64), true)).contains("hash mismatch"))
+        assertEquals("aaa", Files.readString(root.resolve(path.relativePath)))
+        assertEquals(1L, num(json(edit(root, path, "aa", "x", shaOf(root, path), true)), "replacements"))
+        assertEquals("xa", Files.readString(root.resolve(path.relativePath)))
     }
 
     @Test
@@ -295,7 +314,7 @@ class EditToolTest {
     fun aMalformedHashIsRefusedAsInvalidArguments() {
         val root = root()
         val path = write(root, "work/hash.txt", "abc".toByteArray())
-        val detail = failed(edit(root, path, "a", "b", "not-a-hash"))
+        val detail = failed(edit(root, path, "a", "b", publicHash = "not-a-hash"))
         assertTrue(detail.contains("invalid"))
     }
 

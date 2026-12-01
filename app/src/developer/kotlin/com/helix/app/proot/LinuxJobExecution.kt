@@ -1,11 +1,9 @@
 package com.helix.app.proot
 
 import com.helix.app.proot.LinuxRunTool.LinuxExecutor
-import com.helix.app.proot.LinuxRunTool.MAX_IMPORT_BYTES
+import com.helix.app.proot.LinuxRunTool.MAX_CAPTURE_BYTES
 import com.helix.app.proot.LinuxRunTool.ParsedLinuxCall
 import com.helix.app.proot.LinuxRunTool.failed
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.runtime.proot.client.ProotEnvScreen
 import com.helix.runtime.proot.client.ProotJobClient
 import com.helix.runtime.proot.core.JobArchiveException
@@ -20,17 +18,13 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * The production [LinuxExecutor]: availability gate → explicit snapshot or pinned real directory →
- * PFD) → environment screening (main process) → submit (fresh cold bind, re-handshaked)
- * → bounded wait (journal query ONLY after any loss — never a replay) → hash-verified
- * output import into the Workspace `output/` region. Runs on the dispatcher's executor
- * thread (blocking, deadline-bounded).
+ * The production [LinuxExecutor] mounts the pinned real directory after authorization, submits once,
+ * and verifies the terminal record and capture archive before registering deliverables.
  */
 @Suppress("TooManyFunctions", "LongParameterList") // Explicit existing ports plus the shared physical owner.
 internal class LinuxJobExecution(
     private val client: ProotJobClient,
     private val gate: () -> LinuxRuntimeGate,
-    private val store: WorkspaceArtifactStore,
     private val scratchRoot: File,
     private val jobIdProvider: () -> String,
     private val knownSecretValues: () -> Set<String>,
@@ -40,7 +34,6 @@ internal class LinuxJobExecution(
     ownership: com.helix.tools.framework.ExecutionOwnership? = null,
     private val registeredArtifacts: ((ParsedLinuxCall) -> kotlinx.serialization.json.JsonObject)? = null,
 ) : LinuxExecutor {
-    private val inputSnapshot = LinuxInputSnapshot(store)
     private val executionOwner = ownership?.let(::ForegroundProotOwnership)
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount")
@@ -49,7 +42,7 @@ internal class LinuxJobExecution(
         isCancelled: () -> Boolean,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
-        if (!call.snapshot && (call.resolvedWorkspacePath == null || registeredArtifacts == null)) {
+        if (call.resolvedWorkspacePath == null || registeredArtifacts == null) {
             return failed("In-place workspace was not resolved; nothing was submitted", "WORKSPACE_UNAVAILABLE")
         }
         val budget =
@@ -138,17 +131,14 @@ internal class LinuxJobExecution(
         budget: RuntimeSubmissionBudget,
     ): ToolExecutorResult {
         if (isCancelled()) return ToolExecutorResult.Cancelled
-        // 1) Snapshot mode transfers approved inputs through the contained store.
-        // In-place mode sends an empty input manifest; the Runtime mounts the pinned real directory.
+        // The transport requires a manifest even though all file access is in place.
         val inputZip = File(scratch, "input.zip")
         val inputSha =
             try {
-                inputSnapshot.build(if (call.snapshot) call.inputReferences else emptyList(), inputZip, isCancelled)
-            } catch (_: java.io.InterruptedIOException) {
-                return ToolExecutorResult.CancelledWithEffectTruth("Cancelled before Job submission", true, false)
+                writeEmptyJobInput(inputZip)
             } catch (_: Exception) {
                 return failed(
-                    "The input snapshot could not be built; check access and transfer limits",
+                    "The job input manifest could not be created",
                     "INPUT_BUILD_FAILED",
                 )
             }
@@ -401,29 +391,6 @@ internal class LinuxJobExecution(
                 requiresReview = record.state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
             )
         }
-        var outputImported = false
-        var outputSha = ""
-        call.outputReference?.let { reference ->
-            val imported = LinuxOutputImport.read(extraction, expectedManifestSha, File(scratch, "extracted"))
-            if (imported == null) {
-                // The job SUCCEEDED but wrote no `result.txt` (or the result exceeded
-                // the import cap): the streams are still reported; the import simply
-                // did not happen. A missing file is a finding, not a failure.
-            } else {
-                try {
-                    LinuxOutputImport.write(store, reference, imported)
-                } catch (e: IllegalArgumentException) {
-                    return terminalFailure(
-                        record,
-                        "the result could not be imported into the Workspace: ${e.message?.take(120)}",
-                        "OUTPUT_IMPORT_FAILED",
-                        sideEffectFree = false,
-                    )
-                }
-                outputImported = true
-                outputSha = imported.second
-            }
-        }
         return ToolExecutorResult.Completed(
             output =
                 buildJsonObject {
@@ -432,15 +399,9 @@ internal class LinuxJobExecution(
                     put("exitCode", JsonPrimitive(record.exitCode ?: 0))
                     put("stdout", JsonPrimitive(readBounded(File(File(scratch, "extracted"), "stdout.txt"))))
                     put("stderr", JsonPrimitive(readBounded(File(File(scratch, "extracted"), "stderr.txt"))))
-                    put("outputImported", JsonPrimitive(outputImported))
-                    put("outputSha256", JsonPrimitive(outputSha))
                     put("execution", linuxExecutionInfo(call, spec.jobId))
                     val artifacts =
-                        if (call.snapshot) {
-                            ProotArtifactReferences.summary(record.jobId, extraction.manifest.entries)
-                        } else {
-                            requireNotNull(registeredArtifacts) { "In-place artifact registration is not wired" }(call)
-                        }
+                        requireNotNull(registeredArtifacts) { "In-place artifact registration is not wired" }(call)
                     artifacts.forEach { (key, value) ->
                         put(key, value)
                     }
@@ -457,7 +418,7 @@ internal class LinuxJobExecution(
     }
 
     /**
-     * The bounded model-visible capture: ≤ [MAX_IMPORT_BYTES] (the import cap, 1 MiB),
+     * The bounded model-visible capture: ≤ [MAX_CAPTURE_BYTES] (1 MiB),
      * truncated from the tail (the newest bytes are what a debugging model needs; the
      * full capture remains in the Runtime journal, reconcilable by job id).
      */
@@ -466,8 +427,8 @@ internal class LinuxJobExecution(
         if (!file.isFile) return ""
         val bytes = Files.readAllBytes(file.toPath())
         val slice =
-            if (bytes.size > MAX_IMPORT_BYTES) {
-                bytes.copyOfRange(bytes.size - MAX_IMPORT_BYTES.toInt(), bytes.size)
+            if (bytes.size > MAX_CAPTURE_BYTES) {
+                bytes.copyOfRange(bytes.size - MAX_CAPTURE_BYTES.toInt(), bytes.size)
             } else {
                 bytes
             }

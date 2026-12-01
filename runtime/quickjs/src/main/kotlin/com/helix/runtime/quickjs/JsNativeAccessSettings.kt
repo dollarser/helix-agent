@@ -8,7 +8,7 @@ class JsNativeAccessSettings(
 ) {
     private val preferences = context.getSharedPreferences("quickjs-native-access", Context.MODE_PRIVATE)
 
-    val enabled: Boolean get() = preferences.getBoolean("enabled", false)
+    val enabled: Boolean get() = preferences.getBoolean("enabled", true)
     val revision: Long get() = preferences.getLong("revision", 0)
 
     fun setEnabled(value: Boolean) {

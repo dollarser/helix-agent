@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,12 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.app.ShellDestination
 import com.helix.ui.shared.indicatedVerticalScroll
-import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
 private val drawerGroupOrder =
     listOf(
-        R.string.nav_projects,
         R.string.nav_models,
         R.string.nav_extensions,
         R.string.nav_group_work,
@@ -61,33 +60,14 @@ internal fun GroupedNavigation(
     header: @Composable () -> Unit = {},
     onNavigate: (String) -> Unit,
 ) {
-    val navigationDestinations =
-        destinations
-            .filter { it !in setOf(ShellDestination.Sessions, ShellDestination.Git, ShellDestination.Setup) }
-            .sortedBy { drawerGroupOrder.indexOf(it.navigationGroup()) }
-    val groups =
-        navigationDestinations.groupBy { it.navigationGroup() }.mapValues { (group, entries) ->
-            when (group) {
-                R.string.nav_group_settings -> {
-                    settingsDrawerEntries
-                }
-
-                R.string.nav_group_work -> {
-                    entries.map { it.workDrawerEntry() }
-                }
-
-                R.string.nav_group_tools -> {
-                    entries
-                        .sortedBy { listOf("terminal", "files", "browser").indexOf(it.route) }
-                        .map { DrawerEntry(it.route, it.titleRes) }
-                }
-
-                else -> {
-                    entries.map { DrawerEntry(it.route, it.titleRes) }
-                }
-            }
+    val groups = remember(destinations) { drawerGroups(destinations) }
+    val initialExpanded =
+        remember(groups, currentRoute) {
+            groups
+                .filterValues { entries ->
+                    entries.any { it.matches(currentRoute) }
+                }.keys
         }
-    val initialExpanded = groups.filterValues { entries -> entries.any { it.matches(currentRoute) } }.keys
     var expandedGroups by rememberSaveable { mutableStateOf(initialExpanded.toList()) }
     LaunchedEffect(currentRoute) { expandedGroups = (expandedGroups + initialExpanded).distinct() }
 
@@ -132,16 +112,14 @@ internal fun GroupedNavigation(
                     label = {
                         Column {
                             Text(stringResource(R.string.drawer_current_conversation))
-                            Text(
-                                conversation.currentTitle.ifBlank {
-                                    stringResource(
-                                        ConversationR.string.chat_new_session,
-                                    )
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            if (conversation.currentTitle.isNotBlank()) {
+                                Text(
+                                    conversation.currentTitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     },
                     iconRes = R.drawable.ic_drawer_message,
@@ -157,15 +135,13 @@ internal fun GroupedNavigation(
                 label = { Text(stringResource(R.string.drawer_all_conversations)) },
                 iconRes = R.drawable.ic_drawer_history,
                 badge = { DrawerChevron() },
-                selected = currentRoute == CONVERSATION_HISTORY_ROUTE,
+                selected = isConversationHistoryRoute(currentRoute),
                 onClick = onAllConversations,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("drawer-all-conversations"),
             )
             HorizontalDivider(Modifier.padding(horizontal = 22.dp, vertical = 14.dp))
             groups.filterKeys { it != R.string.nav_group_settings }.forEach { (group, entries) ->
-                if (group in
-                    setOf(R.string.nav_projects, R.string.nav_models, R.string.nav_extensions)
-                ) {
+                if (group in setOf(R.string.nav_models, R.string.nav_extensions)) {
                     val destination = entries.first()
                     DrawerRow(
                         label = { Text(stringResource(destination.titleRes)) },
@@ -231,15 +207,43 @@ internal fun GroupedNavigation(
     }
 }
 
+private fun drawerGroups(destinations: List<ShellDestination>): Map<Int, List<DrawerEntry>> {
+    val navigationDestinations =
+        destinations
+            .filter { it !in setOf(ShellDestination.Sessions, ShellDestination.Git, ShellDestination.Setup) }
+            .filterNot { it == ShellDestination.Tasks || it == ShellDestination.Artifacts }
+            .sortedBy { drawerGroupOrder.indexOf(it.navigationGroup()) }
+    return navigationDestinations.groupBy { it.navigationGroup() }.mapValues { (group, entries) ->
+        when (group) {
+            R.string.nav_group_settings -> {
+                settingsDrawerEntries
+            }
+
+            R.string.nav_group_work -> {
+                entries.map { it.workDrawerEntry() }
+            }
+
+            R.string.nav_group_tools -> {
+                entries
+                    .sortedBy { listOf("terminal", "files", "browser").indexOf(it.route) }
+                    .map { DrawerEntry(it.route, it.titleRes) }
+            }
+
+            else -> {
+                entries.map { DrawerEntry(it.route, it.titleRes) }
+            }
+        }
+    }
+}
+
 private fun ShellDestination.workDrawerEntry() =
     DrawerEntry(
         route,
         titleRes,
         when (this) {
-            ShellDestination.Tasks -> R.string.nav_tasks_description
             ShellDestination.Knowledge -> R.string.knowledge_nav_description
             ShellDestination.Reminders -> R.string.reminder_nav
-            else -> R.string.nav_artifacts_description
+            else -> null
         },
     )
 
@@ -275,8 +279,6 @@ private fun ShellDestination.navigationGroup(): Int =
         ShellDestination.Tasks, ShellDestination.Artifacts, ShellDestination.Git, ShellDestination.Knowledge,
         ShellDestination.Reminders,
         -> R.string.nav_group_work
-
-        ShellDestination.Projects -> R.string.nav_projects
 
         ShellDestination.Models -> R.string.nav_models
 

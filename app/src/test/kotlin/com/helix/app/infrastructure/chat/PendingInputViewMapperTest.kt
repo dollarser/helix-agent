@@ -38,10 +38,15 @@ class PendingInputViewMapperTest {
 
     @Test fun attentionProjectionPreservesDeliveryWithoutBecomingAnOrdinaryPendingInput() {
         SessionInputDelivery.entries.forEach { delivery ->
-            val record = input(SessionInputState.NEEDS_ATTENTION).copy(delivery = delivery)
+            val record =
+                input(SessionInputState.NEEDS_ATTENTION).copy(
+                    delivery = delivery,
+                    blockedReason = "INPUT_CONFIGURATION_CHANGED",
+                )
             val projected = requireNotNull(record.toPendingInputView())
 
             assertTrue(projected.needsAttention)
+            assertEquals("INPUT_CONFIGURATION_CHANGED", projected.blockedReason)
             assertTrue(projected.canSend)
             assertEquals(delivery, projected.delivery)
         }

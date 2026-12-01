@@ -169,6 +169,9 @@ class AnthropicStreamDecoderTest {
                 messageDelta("end_turn", 2) +
                 messageStop()
         val whole = decodeAll(stream)
+        val bomDecoder = AnthropicStreamDecoder()
+        val bomEvents = "\uFEFF$stream".toByteArray().flatMap { bomDecoder.feed(byteArrayOf(it)) } + bomDecoder.finish()
+        assertEquals(whole, bomEvents)
         for (size in listOf(1, 7, 64)) {
             val decoder = AnthropicStreamDecoder()
             val bytes = stream.toByteArray()

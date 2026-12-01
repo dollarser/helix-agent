@@ -6,6 +6,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from instrumentation_junit import require_passed
 serial, destination = sys.argv[1:]
 out = Path(destination)
 adb = str(Path.home() / 'Library/Android/sdk/platform-tools/adb')
@@ -24,19 +26,22 @@ def instrument(flavor, classes, round_id, extra=()):
     package = 'com.helix.agent' + ('.developer' if flavor == 'developer' else '')
     subprocess.run([adb, '-s', serial, 'shell', 'pm', 'clear', package], check=True)
     log = out / f'{flavor}-{round_id}.txt'
-    code = command([adb, '-s', serial, 'shell', 'am', 'instrument', '-w', '-e', 'class', classes,
+    code = command([adb, '-s', serial, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', classes,
                     *extra, package + '.test/com.helix.app.HelixAndroidJUnitRunner'], log)
-    data = log.read_text()
-    passed = code == 0 and 'OK (' in data and 'FAILURES!!!' not in data
-    records.append({'run': str(log.name), 'exit': code, 'passed': passed})
+    record = {'run': log.name, 'exit': code, 'passed': False}
+    if code == 0:
+        try:
+            require_passed(log.read_text(), classes=classes.split(','))
+            record['passed'] = True
+        except ValueError as failure:
+            record['reason'] = str(failure)
+    records.append(record)
     (out / 'bounded-summary.json').write_text(json.dumps(records, indent=2))
-    if not passed:
+    if not record['passed']:
         command([adb, '-s', serial, 'logcat', '-d'], out / f'{flavor}-{round_id}-logcat.txt', 30)
         subprocess.run([adb, '-s', serial, 'shell', 'am', 'force-stop', package], check=True)
 
 saf = 'com.helix.app.ui.FilesImportExportUiTest'
-for i in ():
-    instrument('consumer', saf, f'saf-{i}')
 for apk in ('app/build/outputs/apk/developer/debug/app-developer-debug.apk',
             'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk'):
     subprocess.run([adb, '-s', serial, 'install', '-r', apk], check=True)

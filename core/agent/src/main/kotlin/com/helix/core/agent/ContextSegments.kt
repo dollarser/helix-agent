@@ -28,7 +28,18 @@ object ContextSegments {
                 .filter { it.role != ModelRole.SYSTEM.name }
         val oldGroups = inheritedPrefix(old)
         if (oldGroups.isNotEmpty()) return oldGroups
-        val stepRows = history.filter { it.role in setOf(ModelRole.ASSISTANT.name, ModelRole.TOOL.name) }
+        val marker =
+            history.firstOrNull { row ->
+                row.turnId == currentTurn && row.role == ModelRole.SYSTEM.name &&
+                    row.mappedMessages().any { it.responseReviewControl }
+            }
+        // Do not compact the delivered answer or the observation immediately preceding it.
+        val answer = marker?.let { m -> history.lastOrNull { it.turnId == currentTurn && it.sequence < m.sequence } }
+        val stepRows =
+            history.takeWhile { it != answer }.filter {
+                it.role in
+                    setOf(ModelRole.ASSISTANT.name, ModelRole.TOOL.name)
+            }
         val steps = settledGroups(stepRows.filter { it.turnId == currentTurn })
         // Keep the newest complete step and all pending batches; current input stays verbatim.
         val currentPrefix = steps.dropLast(1)
@@ -90,8 +101,8 @@ object ContextSegments {
             history
                 .filter { row -> RecoveryContextFilter.keep(row.turnId, row.role, predecessorId) }
                 .flatMap { row -> row.mappedMessages().map { row.id to it } }
-                .filter { it.second.role != ModelRole.SYSTEM }
-        val actual = request.messages.filter { it.role != ModelRole.SYSTEM }.drop(if (previous == null) 0 else 1)
+                .filter { !it.second.leadingSystem }
+        val actual = request.messages.filterNot { it.leadingSystem }.drop(if (previous == null) 0 else 1)
         // A reordered retry uses a different history: do not infer positional identity.
         if (actual.size != source.size ||
             actual.zip(source).any { (message, row) ->
@@ -102,7 +113,7 @@ object ContextSegments {
         }
         return request.copy(
             messages =
-                request.messages.filter { it.role == ModelRole.SYSTEM } +
+                request.messages.filter { it.leadingSystem } +
                     actual.filterIndexed { index, _ -> source[index].first !in removed },
         )
     }

@@ -7,6 +7,7 @@ import com.helix.core.model.TurnState
 import com.helix.core.storage.dao.ToolCallDao
 import com.helix.core.storage.dao.ToolCallReviewDao
 import com.helix.core.storage.dao.TurnDao
+import com.helix.core.storage.dao.WindowToolCall
 import com.helix.core.storage.entity.ToolCallEntity
 import com.helix.core.storage.entity.ToolCallReviewEntity
 import com.helix.core.storage.entity.TurnEntity
@@ -163,6 +164,11 @@ class ToolEffectReviewServiceTest {
     }
 
     private class FakeToolCallDao : ToolCallDao {
+        override fun messagePosition(
+            turnId: String,
+            callId: String,
+        ): Nothing = error("unused")
+
         override fun commandHistoryPage(
             beforeTime: Long,
             beforeId: String,
@@ -175,12 +181,11 @@ class ToolEffectReviewServiceTest {
 
         override fun maxOrdinal(turnId: String): Long = listByTurn(turnId).maxOfOrNull { it.ordinal } ?: -1
 
-        override fun recentBySession(
+        override fun inMessageWindow(
             sessionId: String,
             fromSequence: Long,
             throughSequence: Long,
-            limit: Int,
-        ): List<ToolCallEntity> = error("unused")
+        ): List<WindowToolCall> = error("unused")
 
         override fun insert(call: ToolCallEntity) {
             rows[call.id] = call
@@ -256,6 +261,8 @@ class ToolEffectReviewServiceTest {
 
         override fun byClientRequestId(clientRequestId: String): TurnEntity? =
             rows.values.firstOrNull { it.clientRequestId == clientRequestId }
+
+        override fun countBySession(sessionId: String): Int = listBySession(sessionId).size
 
         override fun listBySession(sessionId: String): List<TurnEntity> =
             rows.values.filter { it.sessionId == sessionId }

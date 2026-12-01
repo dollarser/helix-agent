@@ -22,7 +22,6 @@ class LinuxLiveWorkspaceTest {
             "",
             emptyMap(),
             emptyList(),
-            null,
             1000,
             workspaceReference = "scope:ws:project",
         )
@@ -36,7 +35,7 @@ class LinuxLiveWorkspaceTest {
             "scope:ws:project/report.docx",
             ProotLiveArtifacts.reference(prepared.workspaceReference!!, "report.docx"),
         )
-        assertFalse(prepared.snapshot)
+        assertEquals(root.canonicalPath, prepared.resolvedWorkspacePath)
         assertFalse(File(root, "output").exists())
     }
 
@@ -44,7 +43,7 @@ class LinuxLiveWorkspaceTest {
         val root = temporary.newFolder("project").canonicalFile
         val resolver = LinuxLiveWorkspace({ error("SAF has no POSIX path") }) { listOf(root) }
         assertThrows(IllegalStateException::class.java) { resolver.prepare(call()) }
-        assertEquals(call().copy(snapshot = true), resolver.prepare(call().copy(snapshot = true)))
+        assertTrue(root.listFiles()!!.isEmpty())
     }
 
     @Test fun rejectsExternalInputsInternalArtifactsAndMissingCwd() {

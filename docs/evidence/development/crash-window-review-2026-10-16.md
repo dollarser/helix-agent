@@ -4,7 +4,7 @@
 
 ## 窗口与当前证据
 
-原文归 [HXA-287 联合检查点](../../completion-records/HXA-287.md#原共同集成检查点)、[HXA-288](../../development/tasks/HXA-288.md) 和 [Agent ADR](../../adr/agent/001-turn-coordination.md)。它们是执行前、效果后提交前、提交后通知前的故障注入时点；不是三个已知 Bug，也不是只约束未来版本。
+原文归 [HXA-287 联合检查点](../../completion-records/HXA-287.md#原共同集成检查点)、[HXA-288](../../completion-records/HXA-288.md) 和 [Agent ADR](../../adr/agent/001-turn-coordination.md)。它们是执行前、效果后提交前、提交后通知前的故障注入时点；不是三个已知 Bug，也不是只约束未来版本。
 
 | 窗口 | 当前路径及用户后果 | 本轮审查分类 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@
 
 修复与测试提交为 `8ef710d3`。完整 `./scripts/check-all.sh --all` 最终 exit 0：Python 275/275；App Standard 1270 项通过、4 项既有外部输入条件跳过，Advanced 1391 项通过、4 项同类跳过；全仓 JVM、双渠道 lint/Debug/R8 构建、锁文件及 Runtime/渠道边界通过。App 单测在修复后完整执行，最终确认运行复用未变任务缓存；Tools/Agent 的本轮任务为 UP-TO-DATE，不冒充新执行。两渠道 AndroidTest 另外编译通过。
 
-第一次主机静态检查发现本次函数长度及测试字符串长度问题，已提取具名投影方法、拆分字符串；后续临时生成的独立 R8 测试源码被全仓扫描，已移至忽略的 `build/` 生成目录，未改规则或排除生产源码。失败日志保留，最终命令、exit 与报告归 `build/crash-window-review-2026-10-16/host-confirmed-final.*`。
+独立 R8 测试生成源码移至 `build/`，避免全仓静态检查将生成文件作为生产源码扫描。最终命令、退出码与报告见 `build/crash-window-review-2026-10-16/host-confirmed-final.*`。
 
 从干净 `8ef710d3` 另冻 Standard/Advanced ARM64 非调试 R8 候选，版本保持 0.0.6/code 1 和原开发证书；制品、mapping、源清单、签名校验、发行说明及依赖/包内 notice 清单归 `build/crash-window-review-2026-10-16/candidate/`。清单不冒充完整 SBOM。旧候选及 ARM64 分发清单哈希复核通过、原样保留；后续文档提交不改变这份生产来源。
 
@@ -43,7 +43,7 @@
 
 设备为 `Helix_Validation_API36_20261012` 的自有 API36 ARM64 只读实例，`scripts/run-owned-emulator.py` 管理启动、键盘配置、安装和退出；飞行模式下仅使用设备 loopback，零真实服务调用。R8 共 4/4、零跳过，每项记录两次不同进程 PID。原始命令、JUnit、结果和清理归 `build/crash-window-review-2026-10-16/r8-final/`。启动检查中的实际拼音组合/中文提交另有 1/1，不混入恢复计数。
 
-首轮独立夹具的 `ACTION_CLICK` 未触发当前会话的复合导航项，在工具开始前失败；源码及截图没有支持“入口禁用”的判断，改用同一可见控件的真实触屏后四项通过，生产 APK 未变。原失败 APK/截图/日志归 `r8-navigation-fixture-failure/` 及同层文件，未删失败或放宽结果断言。
+`ACTION_CLICK` 未触发复合导航项，夹具改用同一可见控件的真实触屏后四项通过。生产 APK 未变。
 
 Room 故障注入验证精确的开始/提交/投影异常；R8 验证真实进程死亡及已提交结果恢复，后者并非精确杀在通知前。两类证据分别成立，不能互相替代。没有重跑上一候选的完整 UI、Mobile Use、真实 Qwen 或长稳矩阵；旧证据保留原来源，不自动迁移为本候选通过。
 

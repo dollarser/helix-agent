@@ -1,153 +1,68 @@
 package com.helix.feature.browser.snapshot
 
+import com.helix.feature.browser.BrowserTab
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotTokenTest {
-    private fun baseline(now: Long = 1_000_000L): NodeToken =
-        NodeToken(
-            version = SnapshotToken.TOKEN_VERSION,
-            nodeIndex = 7,
-            tabId = "tab-1",
-            origin = "https://helix.example",
-            navigationGeneration = 3,
-            fingerprint = "abc123",
-            mintedAtMillis = now,
-            ttlMillis = SnapshotToken.DEFAULT_TTL_MILLIS,
-        )
+    private val tab = BrowserTab(id = "tab-1", url = "https://example.org/page", navigationGeneration = 3)
+    private val now = 1_000_000L
+    private val raw =
+        """{"v":1,"truncated":false,"text":"","textTruncated":false,"nodes":[
+        {"i":0,"tag":"button","role":"button","text":"A"},{"i":1,"tag":"button","role":"button","text":"B"}]}"""
+    private val snapshot = (SnapshotBinder.bind(raw, tab, now) as SnapshotResult.Success).snapshot
+    private val node = snapshot.nodes.last()
 
-    private fun live(token: NodeToken): LiveTabState =
-        LiveTabState(
-            tabId = token.tabId,
-            origin = token.origin,
-            navigationGeneration = token.navigationGeneration,
-            lastSnapshotFingerprint = token.fingerprint,
-        )
-
-    private fun parsed(token: NodeToken): NodeToken {
-        val minted = SnapshotToken.parse(SnapshotToken.mint(token))
-        assertNotNull(minted)
-        return minted!!
-    }
-
-    @Test
-    fun mintThenParseRoundTripsEveryBinding() {
-        val token = baseline()
-        assertEquals(token, parsed(token))
-    }
-
-    @Test
-    fun mintIsDeterministic() {
-        val token = baseline()
-        assertEquals(SnapshotToken.mint(token), SnapshotToken.mint(token))
-    }
-
-    @Test
-    fun aFreshTokenAgainstItsOwnTabIsValid() {
-        val token = baseline()
-        assertSame(TokenVerdict.Valid, SnapshotToken.validate(parsed(token), live(token), 1_000_000L))
-    }
-
-    @Test
-    fun aTokenThatOutlivesItsTtlIsExpired() {
-        val token = baseline(now = 1_000_000L)
-        val at = parsed(token)
-        // exactly at the TTL boundary (now - minted == ttl) is still valid
-        assertSame(
-            TokenVerdict.Valid,
-            SnapshotToken.validate(at, live(token), 1_000_000L + SnapshotToken.DEFAULT_TTL_MILLIS),
-        )
-        // one millisecond past it is expired
-        assertSame(
-            TokenVerdict.Expired,
-            SnapshotToken.validate(at, live(token), 1_000_000L + SnapshotToken.DEFAULT_TTL_MILLIS + 1),
-        )
-    }
-
-    @Test
-    fun aTokenBoundToADifferentTabIsWrongTab() {
-        val token = baseline()
-        val otherTab = live(token).copy(tabId = "tab-2")
-        assertSame(TokenVerdict.WrongTab, SnapshotToken.validate(parsed(token), otherTab, 1_000_000L))
-    }
-
-    @Test
-    fun aTokenAfterACrossOriginNavigationIsStaleOrigin() {
-        val token = baseline()
-        val moved = live(token).copy(origin = "https://other.example")
-        assertSame(TokenVerdict.StaleOrigin, SnapshotToken.validate(parsed(token), moved, 1_000_000L))
-    }
-
-    @Test
-    fun aTokenAfterANewerNavigationIsStaleGeneration() {
-        val token = baseline()
-        val bumped = live(token).copy(navigationGeneration = 4)
-        assertSame(TokenVerdict.StaleGeneration, SnapshotToken.validate(parsed(token), bumped, 1_000_000L))
-    }
-
-    @Test
-    fun aTokenWhoseFingerprintNoLongerMatchesIsStaleFingerprint() {
-        val token = baseline()
-        val reSnapshot = live(token).copy(lastSnapshotFingerprint = "changed")
-        assertSame(TokenVerdict.StaleFingerprint, SnapshotToken.validate(parsed(token), reSnapshot, 1_000_000L))
-    }
-
-    @Test
-    fun aTokenWithNoLiveSnapshotIsStaleFingerprint() {
-        val token = baseline()
-        val noSnapshot = live(token).copy(lastSnapshotFingerprint = null)
-        assertSame(TokenVerdict.StaleFingerprint, SnapshotToken.validate(parsed(token), noSnapshot, 1_000_000L))
-    }
-
-    @Test
-    fun checkOrderIsTabOriginGenerationFingerprintTtl() {
-        val token = baseline()
-        // several bindings wrong at once: the FIRST (by binding order) failure wins.
-        val allWrong =
-            live(token).copy(tabId = "x", origin = "y", navigationGeneration = 9, lastSnapshotFingerprint = "z")
-        assertSame(TokenVerdict.WrongTab, SnapshotToken.validate(parsed(token), allWrong, 9_999_999L))
-    }
-
-    @Test
-    fun malformedTokensDoNotParse() {
-        assertNull(SnapshotToken.parse("not-base64!!!"))
-        assertNull(
-            SnapshotToken.parse(
-                java.util.Base64
-                    .getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString("not json".toByteArray()),
-            ),
-        )
-        assertNull(
-            SnapshotToken.parse(
-                java.util.Base64
-                    .getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString("[1,2,3]".toByteArray()),
-            ),
-        )
-        // a valid JSON object but missing fields
-        assertNull(
-            SnapshotToken.parse(
-                java.util.Base64
-                    .getUrlEncoder()
-                    .withoutPadding()
-                    .encodeToString("{\"version\":1}".toByteArray()),
-            ),
-        )
-        // a wrong token version
-        val wrongVersion =
-            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
-                """
-                {"version":99,"nodeIndex":0,"tabId":"t","origin":"o",
-                "navigationGeneration":1,"fingerprint":"f","mintedAtMillis":1,"ttlMillis":10}
-                """.trimIndent()
-                    .toByteArray(),
+    @Test fun resolvesOnlyExactIssuedShortReferences() {
+        for (entry in snapshot.nodes) {
+            assertTrue(entry.token.matches(Regex("n[0-9a-z]{16}")))
+            assertEquals(
+                TokenVerdict.Valid(entry, snapshot.fingerprint),
+                SnapshotToken.resolve(entry.token, tab, snapshot, now),
             )
-        assertNull(SnapshotToken.parse(wrongVersion))
+        }
+        assertNotEquals(node.token, snapshot.nodes.first().token)
+        val invalidRefs =
+            listOf("", "1", node.token.dropLast(1), node.token.uppercase(), " ${node.token}", "eyJ2IjoxfQ")
+        for (invalid in invalidRefs) {
+            assertEquals(TokenVerdict.UnknownToken, SnapshotToken.resolve(invalid, tab, snapshot, now))
+        }
+    }
+
+    @Test fun refreshedOrRemovedCacheRetiresReferencesEvenAtTheSameIndex() {
+        for (tree in listOf(raw, raw.replace("button", "link"))) {
+            val next = (SnapshotBinder.bind(tree, tab, now) as SnapshotResult.Success).snapshot
+            assertEquals(TokenVerdict.UnknownToken, SnapshotToken.resolve(node.token, tab, next, now))
+        }
+        assertEquals(TokenVerdict.UnknownToken, SnapshotToken.resolve(node.token, tab, null, now))
+    }
+
+    @Test fun originsWithTheSameDisplayPrefixStillHaveDifferentIdentities() {
+        val host = List(4) { "a".repeat(62) }.joinToString(".")
+        val original = tab.copy(url = "https://$host:8001/page")
+        val other = original.copy(url = "https://$host:8002/page")
+        val observed = (SnapshotBinder.bind(raw, original, now) as SnapshotResult.Success).snapshot
+        val ref = observed.nodes.first().token
+        assertEquals(
+            TokenVerdict.Valid(observed.nodes.first(), observed.fingerprint),
+            SnapshotToken.resolve(ref, original, observed, now),
+        )
+        assertEquals(TokenVerdict.StaleOrigin, SnapshotToken.resolve(ref, other, observed, now))
+    }
+
+    @Test fun liveTabOriginGenerationAndOriginalDeadlineBindTheReference() {
+        fun resolve(
+            live: BrowserTab?,
+            at: Long = now,
+        ) = SnapshotToken.resolve(node.token, live, snapshot, at)
+        assertEquals(TokenVerdict.WrongTab, resolve(null))
+        assertEquals(TokenVerdict.WrongTab, resolve(tab.copy(id = "tab-2")))
+        assertEquals(TokenVerdict.StaleOrigin, resolve(tab.copy(url = "https://other.org/page")))
+        assertEquals(TokenVerdict.StaleGeneration, resolve(tab.copy(navigationGeneration = 4)))
+        val deadline = now + SnapshotToken.DEFAULT_TTL_MILLIS
+        assertEquals(TokenVerdict.Valid(node, snapshot.fingerprint), resolve(tab, deadline))
+        assertEquals(TokenVerdict.Expired, resolve(tab, deadline + 1))
     }
 }

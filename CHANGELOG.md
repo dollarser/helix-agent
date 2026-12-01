@@ -4,17 +4,59 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
+## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30 (Development preview)
+
+[Release notes](docs/product/releases/v0.0.13.en.md) · [v0.0.12 → v0.0.13](https://github.com/dollarser/helix-agent/compare/v0.0.12...v0.0.13)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
+
+Save important data before installing. An in-place update may fail or lose data. Uninstalling deletes private app data.
+
+### New features
+
+- Read PPT/PPTX slides and speaker notes in chat, edit DOCX/PPTX text in place or save a copy, and export static HTML reports to PDF.
+- Search selected Office sources in the library and follow a citation back to a Word block or presentation slide.
+- In Advanced, continue a conversation, answer pending questions and review approvals from the mobile overlay. Save and reuse Markdown workflows per app.
+
+### Improvements
+
+- JavaScript scripts can wait for independent tool calls with `await` and `Promise.all`. Each call follows the conversation’s permissions. When the engine provides a location, script errors show the line in your script, including after `await`.
+- JavaScript native access is on by default unless you previously turned it off. Native scripts can access files and the network with the app’s permissions. Turn it off in runtime settings to use isolated execution by default.
+- Large text files can be transformed in batches and the results appended to an existing file, preserving line breaks across batches.
+- Search folders recursively, reopen browser tabs and retry downloads. Mobile Use adjusts preview resolution to the window width and reuses unchanged frames.
+
+### Bug fixes
+
+- PPTX tables preserve empty columns, and edits flag duplicate text across text boxes and cells on a slide. PDF export respects CSS alpha, and the library opens Office originals with their detected type.
+- Advanced background Linux jobs report known runner failures separately from the command’s exit status. An unavailable exit code stays unknown.
+- Switching conversations while the overlay opens preserves the new selection. Selecting the background display now checks backend availability immediately.
+
+### Documentation
+
+- The document plugin guide explains in-place edits, saving copies, matching table text and specifying translucent PDF colors.
+
 ## [0.0.12](https://github.com/dollarser/helix-agent/releases/tag/v0.0.12) - 2026-11-18 (Development preview)
 
-Email login, passwordless renaming, unified account profiles and registration return; single-card verification; model catalog refresh and historical selection protection; on-demand attachments and stable restore references; long-title, internal-path and window-flicker fixes.
+### New features
 
-[Release notes](docs/product/releases/v0.0.12.en.md). versionCode = 1.
+- Sign in with an email and password, register without choosing a username, and rename a signed-in account without re-entering its password.
+
+### Improvements
+
+- Manage the avatar and username in one profile. Registration returns to sign-in with the email filled in. Registration, password recovery and email binding use a single verification card.
+- The model catalog is cached for five minutes and remains available if refresh fails. A removed model stays selected until you switch. Non-image attachments are read on demand through stable references.
+
+### Bug fixes
+
+- Fixed PDF/DOCX attachment references. Long chat titles no longer obscure timestamps, lists hide internal paths, and returning from account screens causes less flicker.
+
+[Release notes](docs/product/releases/v0.0.12.en.md) · [v0.0.11 → v0.0.12](https://github.com/dollarser/helix-agent/compare/v0.0.11...v0.0.12)
 
 ## [0.0.11](https://github.com/dollarser/helix-agent/releases/tag/v0.0.11) - 2026-11-14 (GitHub development preview)
 
 [Changes since v0.0.10](https://github.com/dollarser/helix-agent/compare/v0.0.10...v0.0.11) · [Release notes](docs/product/releases/v0.0.11.en.md) · [中文说明](docs/product/releases/v0.0.11.md)
 
-### Added
+### New features
 
 - Manual update checks in Settings → About Helix, using ModelScope metadata to select the newest semantic version for the installed package and device ABI. A separate action opens the browser download; there are no background checks, automatic installations or data clearing.
 - Separate permissions for cross-session history, management, creation and task delivery, including queued work and redirecting an active turn.
@@ -23,20 +65,23 @@ Email login, passwordless renaming, unified account profiles and registration re
 - Advanced FFmpeg media workflows through the existing PRoot/Job runtime.
 - Computer ADB helper support for non-debuggable Advanced builds on Android 12+, using app-issued, one-use, process-bound handoff tickets. Standard has no helper entry; wireless pairing and cross-process task recovery are not added.
 
-### Changed
+### Improvements
 
 - API settings use one page with unified save/cancel, separate connection/model checks and model pickers grouped by service.
 - Tool calls show compact summaries with grouped, copyable details. Business content and internal diagnostics are presented separately without rewriting stored tool, model or audit records.
 - Context compaction, bounded tool discovery, cache accounting and Goal coordination preserve durable execution and recovery boundaries.
 - Local release acceptance now requires actual conversations, successful tool-result backfill, history after process restart, cancellation, no replay and continuation. Optional UI refinements are checked separately.
-- FFmpeg's packaged notice describes its integrated runtime and bounded Android checks. Native bytes and original licenses are preserved; exact corresponding-source materials are linked from the release notes.
-- Chinese and English READMEs focus on core capabilities, real interface previews and GitHub/ModelScope downloads. Version changes move to bilingual changelogs with verified historical dates and explicit preview upgrade risks.
 
-### Fixed
+### Bug fixes
 
 - Ordinary conversations failing before the model request because the production Room store rejected the bounded `tools.cost` diagnostic. Unknown diagnostic types and payload limits remain enforced.
 - Real SAF search, revocation, directory handoff and refresh/layout handling.
 - MediaCodec initialization using an encoder flush, whose behavior is only defined for decoders. Support still depends on the device codec, dimensions and pixel format.
+
+### Documentation
+
+- FFmpeg's packaged notice describes its integrated runtime and bounded Android checks. Native bytes and original licenses are preserved; exact corresponding-source materials are linked from the release notes.
+- Chinese and English READMEs focus on core capabilities, real interface previews and GitHub/ModelScope downloads. Version changes move to bilingual changelogs with verified historical dates and explicit preview upgrade risks.
 
 ### Upgrade and validation notes
 
@@ -46,19 +91,19 @@ Both channels of the combined candidate passed the real-Room Debug core, focused
 
 ## [0.0.10](https://github.com/dollarser/helix-agent/releases/tag/v0.0.10) - 2026-11-06 (Development preview)
 
-### Added
+### New features
 
 - Project-aware conversation drafts, scoped working directories, source retrieval and richer file/result previews.
 - Root task-screen support, adjustable previews, portable local application backups and optional first-launch permission setup.
 - Inline math, offline Mermaid/SVG previews, continuous dictation and reply playback improvements.
 
-### Changed
+### Improvements
 
 - Unified plugin/skill/expert management, leaner conversation menus and explicit configuration-on-selection flows.
 - More actionable Mobile Use token/frame recovery, retained background tasks and bounded diagnostic history.
 - Fast staged checks and exact-push-snapshot local hooks complement the retained CI gates.
 
-### Fixed
+### Bug fixes
 
 - Browser input/ownership restoration, model selection after account changes, SAF grants and complete bounded text reading.
 - Interrupted backup cleanup and startup database-reinspection failures.
@@ -69,11 +114,69 @@ VersionCode stays 1 and the development signing certificate is unchanged. Room s
 
 [中文版本说明](docs/product/releases/v0.0.10.md) · [English release notes](docs/product/releases/v0.0.10.en.md) · [Full source comparison](https://github.com/dollarser/helix-agent/compare/v0.0.9...v0.0.10)
 
-## Earlier preview notes
+## 0.0.9 - 2026-10-29
 
-Historical notes are retained even when an old download is no longer listed. Dates are included only when a publication record establishes them; a build or commit timestamp is not substituted.
+### New features
 
-- **[0.0.9](https://github.com/dollarser/helix-agent/releases/tag/v0.0.9) - 2026-10-29:** [中文](docs/product/releases/v0.0.9.md) / [English](docs/product/releases/v0.0.9.en.md).
-- **0.0.8:** [中文](docs/product/releases/v0.0.8.md) / [English](docs/product/releases/v0.0.8.en.md).
-- **0.0.7 - 2026-10-24:** [中文](docs/product/releases/v0.0.7.md) / [English](docs/product/releases/v0.0.7.en.md) / [archived publication record](docs/evidence/development/v0.0.7-publication-2026-10-24.md).
-- **0.0.6:** [中文](docs/product/releases/v0.0.6.md) / [English](docs/product/releases/v0.0.6.en.md). The notes distinguish the original preview from its later redistribution.
+- Create, edit and import experts in Settings. A conversation keeps a snapshot of the instructions it selected.
+
+### Improvements
+
+- The chat add menu focuses on materials, references and available capabilities. Search or retry in the reference picker, and apply plugin selections together.
+
+### Bug fixes
+
+- Cancelling dictation preserves the draft. Failed or empty recognition can be retried in the same panel.
+
+[Release notes](docs/product/releases/v0.0.9.en.md) · [v0.0.8 → v0.0.9](https://github.com/dollarser/helix-agent/compare/v0.0.8...v0.0.9)
+
+[Release](https://github.com/dollarser/helix-agent/releases/tag/v0.0.9)
+
+## 0.0.8
+
+### New features
+
+- Knowledge entries, notes, imported sources and attachments use open files in shared storage. Restore a library with Android authorization and cite selected content in chat.
+
+### Improvements
+
+- Offline speech recognition models are downloaded on demand, with clearer download, cancellation and failure feedback.
+
+### Bug fixes
+
+- In Advanced, stopped or unresolved older tasks no longer block a new terminal. The terminal reports readiness after receiving a shell prompt.
+
+[Release notes](docs/product/releases/v0.0.8.en.md) · [v0.0.7 → v0.0.8](https://github.com/dollarser/helix-agent/compare/v0.0.7...v0.0.8)
+
+## 0.0.7 - 2026-10-24
+
+### New features
+
+- Sign in to access built-in models. The library separates original sources, Markdown notes and questions about sources.
+
+### Improvements
+
+- Edit a sent message as a draft before sending it again. Advanced Linux jobs run in the authorized workspace by default and leave generated files there.
+- Cloud speech supports segmented requests and continuous streaming. Stop playback independently of the agent.
+
+[Release notes](docs/product/releases/v0.0.7.en.md) · [v0.0.6 → v0.0.7](https://github.com/dollarser/helix-agent/compare/v0.0.6...v0.0.7)
+
+[Publication record](docs/evidence/development/v0.0.7-publication-2026-10-24.md)
+
+## 0.0.6
+
+### New features
+
+- Select built-in models from a live catalog without supplying an API key.
+
+### Improvements
+
+- Save or cancel model and reasoning settings together. Advanced prepares its Linux environment on the first authorized job or manual terminal launch.
+
+### Bug fixes
+
+- Fixed missing standard output from Linux jobs, directory cleanup following symlinks outside the target, and automatic titles overwriting manual names.
+
+[Release notes](docs/product/releases/v0.0.6.en.md) · [v0.0.5 → v0.0.6](https://github.com/dollarser/helix-agent/compare/v0.0.5...v0.0.6)
+
+The October 18 redistribution kept the same version. The local candidate documented on October 20 did not replace those downloads.

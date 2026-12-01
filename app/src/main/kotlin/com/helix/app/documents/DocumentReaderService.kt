@@ -14,6 +14,8 @@ import android.os.Process
 import com.helix.extensions.documents.DocumentException
 import com.helix.extensions.documents.DocumentLimits
 import com.helix.extensions.documents.DocxReader
+import com.helix.extensions.documents.PptReader
+import com.helix.extensions.documents.PptxReader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -106,14 +108,15 @@ class DocumentReaderService : Service() {
     ): Bundle =
         run {
             val operation = request.getString("operation")
+            if (operation == "edit_text") return@run editOffice(source, image, request)
             require(operation in setOf("inspect", "read", "view"))
             when (request.getString("format")) {
                 "pdf" -> {
                     parsePdf(source, image, request, operation!!)
                 }
 
-                "docx" -> {
-                    parseDocx(source, image, request, operation!!)
+                "docx", "ppt", "pptx" -> {
+                    parseOffice(source, image, request, operation!!)
                 }
 
                 else -> {
@@ -121,6 +124,29 @@ class DocumentReaderService : Service() {
                 }
             }
         }
+
+    private fun editOffice(
+        source: ParcelFileDescriptor,
+        destination: ParcelFileDescriptor,
+        request: Bundle,
+    ): Bundle {
+        val format = requireNotNull(request.getString("format"))
+        require(format == "docx" || format == "pptx")
+        ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(source.fileDescriptor)).use { input ->
+            val outputFd = ParcelFileDescriptor.dup(destination.fileDescriptor)
+            ParcelFileDescriptor.AutoCloseOutputStream(outputFd).use { output ->
+                com.helix.extensions.documents.OfficeTextEditor.edit(
+                    input,
+                    output,
+                    format,
+                    request.getInt("location"),
+                    requireNotNull(request.getString("oldText")),
+                    requireNotNull(request.getString("newText")),
+                )
+            }
+        }
+        return Bundle().apply { putBoolean("edited", true) }
+    }
 
     private fun parsePdf(
         source: ParcelFileDescriptor,
@@ -137,7 +163,7 @@ class DocumentReaderService : Service() {
         return PdfRenderer(source).use { renderer -> readPage(renderer, image, request, operation) }
     }
 
-    private fun parseDocx(
+    private fun parseOffice(
         source: ParcelFileDescriptor,
         image: ParcelFileDescriptor,
         request: Bundle,
@@ -148,12 +174,28 @@ class DocumentReaderService : Service() {
                 .AutoCloseInputStream(
                     ParcelFileDescriptor.dup(source.fileDescriptor),
                 ).use { input ->
-                    DocxReader.read(
-                        input,
-                        operation,
-                        request.getInt("startBlock", 1),
-                        request.getString("imageId"),
-                    )
+                    when (request.getString("format")) {
+                        "docx" -> {
+                            DocxReader.read(
+                                input,
+                                operation,
+                                request.getInt("startBlock", 1),
+                                request.getString("imageId"),
+                            )
+                        }
+
+                        "ppt" -> {
+                            PptReader.read(input, operation, request.getInt("startSlide", 1))
+                        }
+
+                        "pptx" -> {
+                            PptxReader.read(input, operation, request.getInt("startSlide", 1))
+                        }
+
+                        else -> {
+                            throw DocumentException("UNSUPPORTED_FORMAT")
+                        }
+                    }
                 }
         result.image?.let { renderEmbedded(it, image) }
         return Bundle().apply {
@@ -234,14 +276,7 @@ class DocumentReaderService : Service() {
             },
         )
         put("pageCount", pageCount)
-        put(
-            "textExtractionSupported",
-            Build.VERSION.SDK_INT >= 35 ||
-                (
-                    Build.VERSION.SDK_INT >= 31 && android.os.ext.SdkExtensions
-                        .getExtensionVersion(Build.VERSION_CODES.S) >= 13
-                ),
-        )
+        put("textExtractionSupported", supportsTextExtraction())
         put("truncated", text.truncated)
         put("partial", operation != "inspect")
         put(
@@ -274,9 +309,17 @@ class DocumentReaderService : Service() {
                 putJsonArray("region") { values.forEach { add(it) } }
             }
             if (number < pageCount) put("nextPage", number + 1)
-            put("eof", number == pageCount)
+            put("eof", number == pageCount && !text.truncated)
         }
     }
+
+    private fun supportsTextExtraction(): Boolean =
+        Build.VERSION.SDK_INT >= 35 ||
+            (
+                Build.VERSION.SDK_INT >= 31 &&
+                    android.os.ext.SdkExtensions
+                        .getExtensionVersion(Build.VERSION_CODES.S) >= 13
+            )
 
     private fun renderEmbedded(
         bytes: ByteArray,

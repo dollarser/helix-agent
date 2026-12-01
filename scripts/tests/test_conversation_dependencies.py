@@ -27,7 +27,7 @@ class ConversationDependenciesTest(unittest.TestCase):
         self.assertNotIn('fun AccountSettingsEntry(', (UI / 'AccountSettings.kt').read_text())
 
     def test_shell_supplies_knowledge_and_audio_dependencies(self):
-        source = (ROOT / 'app/src/main/kotlin/com/helix/app/MainActivity.kt').read_text()
+        source = (UI.parent / 'SharedConversationDestination.kt').read_text()
         for argument in ('knowledge = application.knowledge.references',
                          'reader = application.readAloud',
                          'speechConsent = application.speechConsent',
@@ -36,7 +36,7 @@ class ConversationDependenciesTest(unittest.TestCase):
             self.assertIn(argument, source)
 
     def test_account_changes_resolve_current_reader_and_restart_audio_observation(self):
-        shell = (ROOT / 'app/src/main/kotlin/com/helix/app/MainActivity.kt').read_text()
+        shell = (UI.parent / 'SharedConversationDestination.kt').read_text()
         self.assertIn('application.account.identityState.collectAsStateWithLifecycle()', shell)
         self.assertIn('application.account.status.collectAsStateWithLifecycle()', shell)
         automatic = (UI / 'AutomaticReplyAudioControl.kt').read_text()

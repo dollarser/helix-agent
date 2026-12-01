@@ -139,9 +139,12 @@ internal fun FileDirectoryTask(
                 scope.launch {
                     try {
                         val id =
-                            handoff.chat.newDirectoryDraft(path.toModelReference(), expected, handoff.projectId) {
-                                completion.complete {}
-                            }
+                            handoff.chat.newDirectoryDraft(
+                                path.toModelReference(),
+                                expected,
+                                handoff.projectId,
+                                completion::isActive,
+                            )
                         if (id != null) {
                             lifecycle
                                 .navigationCompletion { handoff.chat.isCurrentConversation(id) }

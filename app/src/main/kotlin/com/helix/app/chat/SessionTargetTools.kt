@@ -9,7 +9,6 @@ import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -101,19 +100,25 @@ internal object SessionTargetTools {
                 }
 
                 "session_archive", "session_restore" -> {
-                    grants.archive(
-                        caller,
-                        access,
-                        call.args
-                            .getValue("expectedArchived")
-                            .jsonPrimitive.boolean,
-                    )
+                    grants.archive(caller, access)
                 }
 
                 else -> {
                     throw IllegalArgumentException("Unknown session tool")
                 }
             }
+        if (!changed && call.toolName != "session_rename") {
+            val archived = grants.status(caller, access).archivedAt != null
+            if (archived == (call.toolName == "session_archive")) {
+                return ToolExecutorResult.Completed(
+                    buildJsonObject {
+                        put("sessionId", access.targetSessionId)
+                        put("applied", false)
+                        put("archived", archived)
+                    },
+                )
+            }
+        }
         return if (!changed) {
             ToolExecutorResult.Failed("SESSION_CHANGED: read session_status before retry.", sideEffectFree = true)
         } else {
@@ -123,7 +128,11 @@ internal object SessionTargetTools {
                 buildJsonObject {
                     put("sessionId", access.targetSessionId)
                     put("applied", true)
-                    if (call.toolName == "session_rename") put("title", call.text("title").trim())
+                    if (call.toolName == "session_rename") {
+                        put("title", call.text("title").trim())
+                    } else {
+                        put("archived", call.toolName == "session_archive")
+                    }
                 },
                 auditDetail = buildJsonObject { put("observerNotified", notified) },
             )

@@ -6,7 +6,6 @@ import com.helix.app.proot.ensureInstalledRuntime
 import com.helix.core.model.SafetyProfile
 import com.helix.core.model.SessionPermissionMode
 import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnState
 import com.helix.core.policy.SessionPermissionConfig
 import com.helix.extensions.skills.SkillEnablementScope
 import com.helix.extensions.skills.SkillKey
@@ -62,29 +61,28 @@ class ScriptLinuxBridgeDeviceTest {
             args: JsonObject,
         ) = container.toolExecution.dispatchToolCall("$session-${++sequence}", session, tool, args.toString())
 
-        fun linux(vararg argv: String): JsonObject =
+        fun linux(script: String): JsonObject =
             succeeded(
                 dispatch(
-                    "code_linux_run",
+                    "bash",
                     buildJsonObject {
-                        put("argv", JsonArray(argv.map(::JsonPrimitive)))
+                        put("script", script)
                         put("workspace", "scope:app:")
                         put("cwd", cwd)
-                        put("toolBridge", true)
                     },
                 ),
             )
         try {
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == SafetyProfile.ADVANCED)
             settings.setEnabled(true)
-            val python = linux("python3", "-c", pythonSource)
+            val python = linux("python3 - <<'PY'\n$pythonSource\nPY")
             assertTrue(
                 python
                     .getValue("stdout")
                     .jsonPrimitive.content
                     .contains("PYTHON_BRIDGE_OK"),
             )
-            val node = linux("node", "--input-type=module", "-e", nodeSource)
+            val node = linux("node --input-type=module - <<'JS'\n$nodeSource\nJS")
             assertTrue(
                 node
                     .getValue("stdout")
@@ -125,8 +123,55 @@ class ScriptLinuxBridgeDeviceTest {
             val missing = dispatch("skills_run", skill("scripts/missing.py"))
             assertTrue(missing.toString(), missing is ToolDispatchOutcome.ExecutionFailed)
             assertFalse(File(workspace, "must-not-run.txt").exists())
+            val started =
+                succeeded(
+                    dispatch(
+                        "code_linux_job_start",
+                        buildJsonObject {
+                            put("script", "python3 - <<'PY'\n$pythonSource\nPY")
+                            put("workspace", "scope:app:")
+                            put("cwd", cwd)
+                        },
+                    ),
+                )
+            val original = started.getValue("originalCallId").jsonPrimitive.content
+            val observed =
+                succeeded(
+                    dispatch(
+                        "jobs_await",
+                        buildJsonObject {
+                            put("handles", JsonArray(listOf(JsonPrimitive(original))))
+                        },
+                    ),
+                )
+            assertEquals(observed.toString(), "CONDITION_MET", observed.getValue("reason").jsonPrimitive.content)
+            val collected =
+                succeeded(dispatch("code_linux_job_collect", buildJsonObject { put("originalCallId", original) }))
+            assertTrue(
+                collected.toString(),
+                collected
+                    .getValue("stdout")
+                    .jsonPrimitive.content
+                    .contains("PYTHON_BRIDGE_OK"),
+            )
+
+            settings.setEnabled(false)
+            assertTrue(
+                linux("printf PLAIN_OK")
+                    .getValue("stdout")
+                    .jsonPrimitive.content
+                    .contains("PLAIN_OK"),
+            )
+            val disabled = linux(disabledScript)
+            assertTrue(
+                disabled.toString(),
+                disabled
+                    .getValue("stdout")
+                    .jsonPrimitive.content
+                    .contains("DISABLED_OK"),
+            )
             assertEquals(
-                2,
+                4,
                 storage.toolCalls.listByTurn(session).count {
                     it.name == "time_now" &&
                         it.state == "COMPLETED"
@@ -161,9 +206,27 @@ class ScriptLinuxBridgeDeviceTest {
         if(r.status!=='SUCCEEDED') throw Error('failed');
         console.log('NODE_BRIDGE_OK',process.version);
         """.trimIndent()
+    private val disabledScript =
+        """
+        set -e
+        python3 - <<'PY'
+        import os, helix
+        assert not any(k.startswith('HELIX_TOOLS_') for k in os.environ)
+        try: helix.call('time_now', {})
+        except RuntimeError as error: assert str(error) == 'BRIDGE_DISABLED'
+        else: raise AssertionError('unexpected delegation')
+        PY
+        node --input-type=module - <<'JS'
+        import {call} from '/tmp/helix.mjs';
+        import assert from 'node:assert/strict';
+        await assert.rejects(call('time_now',{}), {message:'BRIDGE_DISABLED'});
+        console.log('DISABLED_OK');
+        JS
+        """.trimIndent()
     private val skillSource =
         """
-        import sys
+        import helix, sys
+        assert helix.call('time_now', {})['status'] == 'SUCCEEDED'
         assert sys.argv[1:]==['','a; echo no','中文']
         open('skill.txt','x').write('original-workspace')
         print('SKILL_OK')

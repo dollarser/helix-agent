@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.AppContainer
 import com.helix.app.HelixApplication
 import com.helix.app.application.tools.ToolFailureContent
+import com.helix.app.projects.createProjectFixture
 import com.helix.app.projects.createProjectSessionFixture
 import com.helix.app.proot.InPlaceLogCloseoutDeviceTest
 import com.helix.app.proot.LOG_COMPARISON_PROMPT
@@ -196,8 +197,8 @@ class MemoryLogEffectDeviceTest {
         val projects = requireNotNull(c.projects)
         val memory = requireNotNull(c.memory)
         val id = spec.text("id")
-        val project = projects.save(null, "Synthetic $id", "", REQUIRED, null)
-        val other = projects.save(null, "Synthetic other", "", REQUIRED, null)
+        val project = c.storage.createProjectFixture("Synthetic $id", REQUIRED)
+        val other = c.storage.createProjectFixture("Synthetic other", REQUIRED)
         val scope = MemoryScope.Project(ProjectMemoryScopeKey(project))
         val body =
             spec.text("summaryPrefix").repeat(spec.getValue("repeatPrefix").jsonPrimitive.int) +

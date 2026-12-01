@@ -25,6 +25,7 @@ import java.time.Instant
 
 class AutomationScreenshotSequenceTest {
     private var tick = 0L
+    private var sharing = true
     private var cancelled = false
     private val frames = mutableListOf<String>()
     private val calls = mutableListOf<ExecutableToolCall>()
@@ -52,6 +53,8 @@ class AutomationScreenshotSequenceTest {
         )
     private val port =
         object : AutomationDevicePort {
+            override fun ownsFrame(token: String) = error("sequence never installs gesture mappings")
+
             override fun observe(): AutomationDeviceObservation = error("No automatic observation")
 
             override fun apps(packageName: String?): AutomationAppListing = error("No apps")
@@ -71,21 +74,25 @@ class AutomationScreenshotSequenceTest {
                 frame: String,
                 call: ExecutableToolCall,
             ): AutomationScreenshot {
+                if (!sharing) return AutomationScreenshot("SCREEN_SHARING_NOT_AUTHORIZED")
                 frames += frame
                 calls += call
                 tick += 120_000_000
                 val index = frames.lastIndex
                 if (index == cancelAfter) cancelled = true
-                if (index == refuseAt) return AutomationScreenshot("TARGET_CHANGED")
-                return AutomationScreenshot(
-                    "SAVED",
-                    byteArrayOf(index.toByte()),
-                    10,
-                    20,
-                    AutomationNodeBounds(0, 0, if (index == changeBoundsAt) 11 else 10, 20),
-                    if (index == changeScopeAt) "other-grant" else "grant",
-                    "frame-${index + 1}",
-                )
+                return if (index == refuseAt) {
+                    AutomationScreenshot("TARGET_CHANGED")
+                } else {
+                    AutomationScreenshot(
+                        "SAVED",
+                        byteArrayOf(index.toByte()),
+                        10,
+                        20,
+                        AutomationNodeBounds(0, 0, if (index == changeBoundsAt) 11 else 10, 20),
+                        if (index == changeScopeAt) "other-grant" else "grant",
+                        "frame-${index + 1}",
+                    )
+                }
             }
         }
 
@@ -149,6 +156,23 @@ class AutomationScreenshotSequenceTest {
         assertNull(result.capture.frame)
         assertNull(result.capture.screenBounds)
         assertTrue(finished && closed)
+    }
+
+    @Test fun disabledSharingPreventsSingleCaptureAndRevocationDiscardsPriorTiles() {
+        sharing = false
+        val single = sequence().capture(call, "initial", 1, 500)
+        assertEquals("SCREEN_SHARING_NOT_AUTHORIZED", single.capture.status)
+        assertNull(single.capture.png)
+        assertTrue(frames.isEmpty())
+
+        sharing = true
+        val multiple = sequence { sharing = false }.capture(call, "initial", 4, 500)
+        assertEquals("SCREEN_SHARING_NOT_AUTHORIZED", multiple.capture.status)
+        assertNull(multiple.capture.png)
+        assertEquals(listOf("initial"), frames)
+        assertEquals(listOf(0), tiles)
+        assertTrue(closed)
+        assertFalse(finished)
     }
 
     @Test fun cancellationDuringSpacingStopsBeforeNextCaptureAndDiscardsPixels() {

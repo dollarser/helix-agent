@@ -101,8 +101,19 @@ class KnowledgeReadToolsTest {
 
     @Test fun disabledAccessDoesNotReadAnything() {
         allowed = false
-        assertTrue(run("""{"query":"budget"}""") is ToolExecutorResult.Failed)
+        val result = run("""{"query":"budget"}""") as ToolExecutorResult.Failed
+        assertTrue(result.detail.contains("access is disabled"))
         assertEquals(0, reads)
+    }
+
+    @Test fun missingPageRevisionHasHashRecoveryNotReselectionOrDataEcho() {
+        val hash = knowledgeHash("private body")
+        document =
+            Json.parseToJsonElement("""{"title":"Example","text":"private body","contentHash":"$hash"}""").jsonObject
+        val result = run("""{"kind":"note","id":"test","offset":1}""", false) as ToolExecutorResult.Failed
+        assertTrue(result.detail.startsWith("KNOWLEDGE_REVISION_REQUIRED:"))
+        assertTrue(result.detail.contains("contentHash"))
+        assertTrue("private body" !in result.detail)
     }
 
     @Test fun cancelledAccessDoesNotReadAnything() {

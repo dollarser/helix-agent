@@ -55,7 +55,10 @@ class ModelPublicationRecoveryDeviceTest {
             assertEquals(0, store.publicationResidue().count)
             val candidate = bytes + 2
             val replacement = store.publish(hash(candidate), candidate.size.toLong(), candidate.inputStream())
+            assertEquals(replacement, store.find(replacement.id))
             assertEquals(candidate.toList(), store.verifiedFile(replacement).readBytes().toList())
+            store.delete(replacement)
+            assertEquals(null, store.find(replacement.id))
             assertEquals(bytes.toList(), store.verifiedFile(old).readBytes().toList())
         } finally {
             root.deleteRecursively()

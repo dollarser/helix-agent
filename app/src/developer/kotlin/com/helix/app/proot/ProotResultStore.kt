@@ -172,7 +172,7 @@ internal class ProotResultStore(
         }
     }
 
-    @Suppress("ReturnCount") // Missing local evidence and live/snapshot results have distinct truthful outcomes.
+    @Suppress("ReturnCount") // Distinguish missing evidence, live files and separately published artifacts.
     fun produced(
         turnId: String,
         callId: String,
@@ -219,7 +219,7 @@ internal class ProotResultStore(
         callId: String,
     ): JsonObject {
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
-        check(call.name in setOf("bash", "code_linux_run", "skills_run", DetachedJobTools.START))
+        check(call.name in setOf("bash", "skills_run", DetachedJobTools.START))
         val binding = ProotJobBindingStore(storage).resolve(callId)
         check(binding.getValue("turnId").jsonPrimitive.content == turnId)
         return binding
@@ -252,3 +252,27 @@ internal class ProotResultStore(
         }
     }
 }
+
+/** A prepared job or an exit code alone does not establish that either stream was captured. */
+internal fun ProotResultStore.hasSavedLogs(
+    turnId: String,
+    callId: String,
+): Boolean =
+    try {
+        readLocal(turnId, callId)?.let { archive ->
+            java.util.zip.ZipFile(archive).use { zip ->
+                listOf("stdout.txt", "stderr.txt").any { stream ->
+                    val entry = zip.getEntry(stream)
+                    entry != null && !entry.isDirectory && entry.size in 0..ProotEvidenceContent.MAX_BYTES.toLong()
+                }
+            }
+        } == true
+    } catch (_: IllegalArgumentException) {
+        false // No binding for a pre-execution failure.
+    } catch (_: IllegalStateException) {
+        false // Local archive no longer matches its registered identity.
+    } catch (_: com.helix.runtime.proot.ipc.ProotIpcException) {
+        false // Invalid job identity.
+    } catch (_: java.io.IOException) {
+        false
+    }

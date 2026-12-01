@@ -104,7 +104,7 @@ class KnowledgeRecoveryAuthorityDeviceTest {
                     running.recovery.join()
                     val selected = requireNotNull(store.get("selected"))
                     denied { running.originalBytes(selected, 0) }
-                    denied { running.originalUri(selected, 0) }
+                    denied { running.openOriginalIntent(selected, 0) }
                     running.retry(selected).join()
                     assertEquals("FAILED", store.get("selected")!!.state)
                     assertEquals(0, fetches.get())

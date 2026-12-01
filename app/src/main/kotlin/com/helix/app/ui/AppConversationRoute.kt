@@ -94,6 +94,10 @@ internal fun AppConversationRoute(
     onAgentDefaults: () -> Unit = {},
     onPermissions: () -> Unit = {},
     onSessionSettings: () -> Unit = {},
+    projects: com.helix.app.projects.ProjectService? = null,
+    projectParent: com.helix.app.projects.ProjectParentDirectory? = null,
+    onOpenProject: (String) -> Unit = {},
+    onOpenWorkingDirectory: ((com.helix.core.workspace.FileScopePath) -> Unit)? = null,
     onGit: () -> Unit = {},
     onOpenCommandDetail: (String, String) -> Unit = { _, _ -> },
     sessionExport: com.helix.app.export.SessionExportService? = null,
@@ -104,6 +108,7 @@ internal fun AppConversationRoute(
     onExtensions: () -> Unit = {},
     onConfigureModelSource: ((ProviderProvisioningKind) -> Unit)? = null,
     onMobileUseSession: (String) -> Unit = {},
+    userQuestions: com.helix.app.chat.UserQuestionService? = null,
     onPluginConfigure: (String, com.helix.app.plugin.PluginSetupReason?) -> Unit = { _, _ -> onExtensions() },
 ) {
     val screen by chatService.screen.collectAsStateWithLifecycle()
@@ -114,6 +119,7 @@ internal fun AppConversationRoute(
     val runControl by chatService.runControl.collectAsStateWithLifecycle()
     val providerRows by providerService.rows.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val startGlobalDraft = globalDraftAction(chatService)
     val context = LocalContext.current
     var renameId by remember { mutableStateOf<String?>(null) }
     var accessSource by remember { mutableStateOf<com.helix.feature.conversation.presentation.SessionRowUi?>(null) }
@@ -464,7 +470,9 @@ internal fun AppConversationRoute(
             return@LaunchedEffect
         }
         if (buffer.attachmentsReady && editMessageId == null) {
-            buffer.synchronizeAttachments { chatService.currentStagedAttachmentIds(sessionId) }
+            buffer.synchronizeAttachments {
+                chatService.stagedDraftAttachmentIds(sessionId)
+            }
         }
     }
     LaunchedEffect(buffer, buffer.value, buffer.saved, buffer.ready, buffer.sending, editMessageId) {
@@ -618,6 +626,7 @@ internal fun AppConversationRoute(
                     onVoiceCaptureStarted = { reader?.leave() },
                     navigationIsPermanent = LocalNavigationIsPermanent.current,
                     playback = {
+                        com.helix.app.FloatingChatCollapseAction(navigateAfterSave)
                         val frame = speechFrame
                         if (replyAudioSettings != null && speechConsent != null) {
                             AutomaticReplyAudioControl(
@@ -747,6 +756,27 @@ internal fun AppConversationRoute(
                             localCommands = buffer.editable && !buffer.sending && editMessageId == null,
                         ),
                     composerStatus = {
+                        if (userQuestions != null && sessionId != null) {
+                            PendingUserQuestions(
+                                userQuestions,
+                                chatService,
+                                sessionId,
+                                allowDialog =
+                                    screen.pendingDisclosure == null &&
+                                        imageDisclosures.none { it.sessionId == sessionId },
+                            )
+                        }
+                        if (screen.isNewConversation) {
+                            com.helix.app.projects.ui.DraftProjectShortcut(
+                                projects,
+                                fileManager,
+                                projectParent,
+                                chatService,
+                                screen,
+                                enabled = buffer.editable && !buffer.sending && screen.pendingDisclosure == null,
+                                onOpen = { id -> navigateAfterSave { onOpenProject(id) } },
+                            )
+                        }
                         sessionId?.let { id ->
                             SessionInputQueuePanel(
                                 referenceContent = {
@@ -803,7 +833,7 @@ internal fun AppConversationRoute(
                         if (connectors != null && sessionId != null &&
                             screen.pendingAttachments.any {
                                 it.fileName.substringAfterLast('.', "").lowercase() in
-                                    setOf("pdf", "docx")
+                                    setOf("pdf", "docx", "ppt", "pptx")
                             }
                         ) {
                             DocumentPluginPreparation(connectors, sessionId, connectorsOpen) {
@@ -834,6 +864,12 @@ internal fun AppConversationRoute(
                     modelSourceGroups = providerService.sourceGroups,
                     artifacts = { closeDetails ->
                         if (fileManager != null) {
+                            if (onOpenWorkingDirectory != null && screen.directoryRef != null) {
+                                WorkingDirectoryMenuRow(fileManager, requireNotNull(screen.directoryRef)) { path ->
+                                    closeDetails()
+                                    navigateAfterSave { onOpenWorkingDirectory(path) }
+                                }
+                            }
                             ConversationMenuRow(
                                 stringResource(R.string.chat_artifacts_entry),
                                 {
@@ -940,7 +976,16 @@ internal fun AppConversationRoute(
                             onOpenTaskResult = { original ->
                                 if (chatService.screen.value.openSessionId == sessionId) interruptionResult = original
                             },
-                            onNew = { navigateAfterSave { chatService.newSessionDraft() } },
+                            onNew = {
+                                val completion = navigationLifecycle.navigationCompletion()
+                                scope.launch {
+                                    try {
+                                        if (saveBuffer()) startGlobalDraft(sessionId, completion) {}
+                                    } finally {
+                                        completion.invalidate()
+                                    }
+                                }
+                            },
                             onSessionAccess =
                                 sessionAccess?.let {
                                     { accessSource = referenceSessions.firstOrNull { it.id == screen.openSessionId } }

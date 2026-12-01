@@ -39,7 +39,8 @@ class NativeSearchDeviceTest {
                     .jsonObject
                     .getValue("path")
                     .jsonPrimitive.content
-            assertEquals("scope:synthetic:nested/笔记.md", path)
+            assertEquals("scope:synthetic:.", output(glob).getValue("path").jsonPrimitive.content)
+            assertEquals("nested/笔记.md", path)
             val grep = output(GrepTool.executor(store).execute(call("grep", "query" to "SYNTHETIC_NEEDLE")))
             val hit =
                 grep
@@ -49,7 +50,9 @@ class NativeSearchDeviceTest {
                     .jsonObject
             assertEquals(path, hit.getValue("path").jsonPrimitive.content)
             assertEquals("2", hit.getValue("line").jsonPrimitive.content)
-            val read = store.readWindow(FileScopePath.fromModelReference(path), 0, 1024, true)
+            val base = FileScopePath.fromModelReference(grep.getValue("path").jsonPrimitive.content)
+            assertEquals(FileScopePath("synthetic", ""), base)
+            val read = store.readWindow(FileScopePath(base.scopeId, path), 0, 1024, true)
             assertEquals(read.sha256, hit.getValue("sha256").jsonPrimitive.content)
         }
 

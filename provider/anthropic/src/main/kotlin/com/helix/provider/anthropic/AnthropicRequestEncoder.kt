@@ -161,6 +161,12 @@ public class AnthropicRequestEncoder(
                         rawRuns += Run.tool(toolRun)
                         toolRun = ArrayList()
                     }
+                    if (message.responseReviewControl) {
+                        // The actual instruction is top-level system. Mark its position so the
+                        // delivered assistant answer is not treated as a response prefill.
+                        val continuation = "[Host continuation: apply the system review instruction.]"
+                        rawRuns += Run.single(ModelMessage(ModelRole.USER, continuation))
+                    }
                 }
 
                 ModelRole.TOOL -> {
@@ -247,7 +253,7 @@ public class AnthropicRequestEncoder(
                         addToolResultBlock(result, resolver)
                     }
                     run.userMessages.forEach { user ->
-                        addTextBlock(user.text)
+                        addTextBlock(user.modelText)
                         user.images.forEach { image -> addImageBlock(image, resolver) }
                     }
                 }
@@ -261,7 +267,7 @@ public class AnthropicRequestEncoder(
                     put("role", "user")
                     putJsonArray("content") {
                         run.userMessages.forEach { user ->
-                            addTextBlock(user.text)
+                            addTextBlock(user.modelText)
                             user.images.forEach { image -> addImageBlock(image, resolver) }
                         }
                     }
@@ -286,10 +292,10 @@ public class AnthropicRequestEncoder(
         return buildJsonObject {
             put("role", role)
             if (isPlain) {
-                put("content", message.text)
+                put("content", message.modelText)
             } else {
                 putJsonArray("content") {
-                    addTextBlock(message.text)
+                    addTextBlock(message.modelText)
                     message.toolCalls.forEach { call ->
                         addToolUseBlock(call, toolNames)
                     }
@@ -321,6 +327,7 @@ public class AnthropicRequestEncoder(
             buildJsonObject {
                 put("type", "tool_result")
                 put("tool_use_id", result.toolCallId!!.value)
+                if (result.isToolError) put("is_error", true)
                 if (result.images.isEmpty()) {
                     put("content", result.modelText)
                 } else {

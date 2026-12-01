@@ -76,7 +76,7 @@ Helix 是运行在 Android 手机上的个人执行型 Agent。用户用文字�
 | FUT-AUTO-003 | 独立脚本 Runtime | 脚本在独立应用/UID 中执行，经有界 IPC 调用 Helix；不复用主进程 QuickJS 的隔离边界，不复制许可证不兼容代码 |
 | FUT-SYS-001 | Shizuku 能力 Provider（已由 HXA-243/244 承接） | 不再是未实施候选；用户显式启动与授权，撤销、Binder death、OEM 和逐调用权限边界继续适用，当前交付范围见平台能力文档 |
 | FUT-SYS-002 | 无线 ADB | Android 11+ 由用户启用开发者选项并配对；研究本机 client、密钥、前台生命周期与供应链；断连不盲目重放 |
-| FUT-MEDIA-001 | 扩展文档对话读取与保真 | 直接附件入口仍拒绝文档二进制；显式启用的 [文档插件](document-processing-plugin.md) 已覆盖有界 PDF/DOCX 阅读，不等于整文上传。旧 DOC、PPT/PPTX、宏、编辑/生成及通用 OCR/格式保真仍不属于当前承诺；扩展前评估许可证、内存、恶意文档和中文/表格质量 |
+| FUT-MEDIA-001 | 扩展文档对话读取与保真 | 选用[文档插件](workspace.md#处理文档)可按页或内容块读取 PDF、DOCX、PPT/PPTX，修改 DOCX/PPTX 文字并从静态 HTML 导出 PDF。旧 DOC、宏、通用 OCR 和完整 Office 版式还原仍不属于当前承诺；扩展前评估许可证、内存、恶意文档和中文/表格质量 |
 | FUT-MEDIA-002 | 视频附件理解 | 当前仅识别为未支持附件；未来分别评估端上有界抽帧与 Provider 原生上传，覆盖时长/帧数/像素/音轨/成本/数据保留和 Provider 可移植性 |
 | FUT-A2A-001 | Advanced 前台局域网 A2A Server | 用户主动开启并持续显示前台状态；绑定明确接口/端口，验证配对、TLS/局域网身份、网络切换、Doze、进程回收、停止和重启后默认关闭 |
 | FUT-A2A-002 | 用户自备远程可达通道 | 研究 VPN、反向隧道或自建 relay；Helix 不默认建设云控制面，不把中继在线冒充手机 Agent 在线，并分别记录通道身份、断连和费用 |
@@ -166,12 +166,13 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 2. 会话授权与 Android 系统后端授权分别判断；始终提供停止与撤销入口。
 3. Agent 基于当前节点或截图观察提出动作，目标、后端和观察失效时重新观察。
 4. 点击或输入提交不等于业务完成；未知结果先检查当前状态，不跨后端盲目重复副作用。
-5. 敏感界面、锁屏和后台屏边界依 [Mobile Use 契约](../architecture/android-platform-capabilities.md)，不能因插件可用而扩大授权。
+5. 原生截图遵守用户显式截图共享选择，包括无障碍后端开始采集前的检查。共享开启时成功取得的直接工具结果，可在原会话的活动原 Turn 内交给所选模型；随后修改范围或关闭共享约束下一次采集。停止任务后不再发送。
+6. 敏感界面、锁屏和后台屏边界依 [Mobile Use 契约](../architecture/android-platform-capabilities.md)，不能因插件可用而扩大授权。
 
 ### UJ-07：MCP 与 Skill
 
 1. 用户添加 MCP Server，连接测试并查看服务器声明的 tools/resources/prompts。
-2. 用户逐项启用需要的工具；动态工具以 `mcp.<server>.<tool>` 注册。
+2. 用户逐项启用需要的工具。Agent 使用工具发现结果中的执行注册名调用，Helix 按绑定的服务器和原始工具名发送 `tools/call`。见 [MCP 工具发现](../adr/mcp/001-client-and-discovery.md)。
 3. 用户从本地目录或 zip 导入 Skill，检查 `SKILL.md`、脚本、资源和 hash。
 4. Agent 只预载 Skill 名称/描述，匹配任务后再按需读取正文。
 5. MCP annotation 和 Skill 指令不能绕过 Helix 的 Policy、Approval 或执行限制。
@@ -179,7 +180,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 ### UJ-08：委托给 A2A Agent
 
 1. 用户添加 A2A endpoint，Helix 获取 Agent Card，展示 provider、origin、协议版本、输入/输出模式和 Skill 列表。
-2. 用户连接测试并启用需要的远端 Skill；只有固定 Agent Card/Skill snapshot 才进入 Tool Registry，命名为 `a2a.<agent>.<skill>`。
+2. 用户连接测试并启用需要的远端 Skill。只有固定的 Agent Card/Skill 快照才进入 Tool Registry。Agent 使用发现结果中的执行注册名委托给对应的远端 Skill。
 3. Agent 提议委托任务时，Helix 展示远端 Agent、origin、发送的数据类别/Artifact、目标 Skill 和可取消性，再按普通网络 ToolCall 执行。
 4. Helix 保存本地 call ID 与远端 task/context ID 的映射；同步或 SSE 事件有界回填，断线后只查询同一远端 Task，不盲目重发。
 5. 远端文本、状态和 Artifact 均标记为不可信；它们不能产生 Approval Proof、直接调用本机工具或充当本机副作用的验证证据。需要本机后续动作时，由 Helix 创建新的 ToolCall。
@@ -214,7 +215,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 | FR-LLM-007 | P1 | 上下文裁剪 | 永不截断待执行工具参数和审批上下文 |
 | FR-LLM-008 | P2 | 第三方订阅协议 Provider | 官方 CLI 路线停止；订阅模块持有 token（同 UID，不构成凭据隔离），developer/Advanced 与 API Key Provider 统一选择，consumer 关闭 |
 | FR-LLM-009 | P0 | Provider 数据去向分类 | Network 按实际 endpoint 标记 loopback、已授权局域网、公有云或未知远端；直接设备内推理单独标 `ON_DEVICE_LOCAL`；不按 Ollama/SGLang/vLLM 模板名猜测 |
-| FR-LLM-010 | P0 | 高敏数据出网门控 | Standard 逐次展示数据类别、Provider/origin 和 scope；Advanced 仅允许精确、限时、可撤销规则；凭据类数据始终拒绝；`ON_DEVICE_LOCAL` 推理本身不是网络出网 |
+| FR-LLM-010 | P0 | 高敏数据出网门控 | 两渠道均按[会话授权策略](../adr/permissions/001-session-authorization.md)决定拒绝、询问或放行。需询问时展示数据类别、Provider/origin 和范围。`FULL_ACCESS` 范围内免逐次确认，仍执行 TLS 校验与审计。应用认证材料仅由专用客户端使用。`ON_DEVICE_LOCAL` 推理不产生网络出网 |
 | FR-LLM-011 | P1 | Provider provisioning / transport / auth 正交建模 | UI 可分 API/Self-hosted、Subscription、On-device；底层不以三分类替代 Network/On-device transport、residence 与认证事实 |
 
 ### 5.3 Agent Runtime
@@ -264,14 +265,15 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 - 大文件必须有界分页或分块处理；具体读取参数与执行器输入限额由 Workspace／Runtime 契约维护，不因单次任务提高限制绕过。
 - 支持原子替换的后端使用临时文件和一致性校验；SAF 等后端如实报告能力与失败，不能把多步写入宣称为原子事务。
 - 删除按后端实际支持的回收/物理删除方式执行，显示真实范围和后果，不承诺所有来源均有回收站。
-- All files access 只扩大 Android 能访问的共享存储，Agent 仍只能操作用户在 Helix 内选择的 roots。
+- 两渠道 Agent 可查询或请求系统共享存储权限，API 29 分读写，API 30+ 使用所有文件访问。文件工具按系统卷身份和卷内路径定位，逐次核对会话授权。
 - `Full Workspace Access` 只表示用户选择了较宽的文件 roots；它不扩大到其他 App 私有目录、系统设置、凭据或未知工具，也不替代逐调用动态风险与 Policy。
 - 外部导出必须由 SAF、明确的文件管理动作或已审批 scope 写入完成。
 
 ### 5.7 本地代码执行
 
 - QuickJS 仅接收 UTF-8 JavaScript 源码和 JSON 输入。
-- 默认使用无特权桥的 isolated process；用户显式开启原生总开关后可选应用 UID 私有进程，文件/网络/Java/Android 原生能力不构成三类独立隔离。
+- 设置 → 运行环境中的“脚本调用工具”默认开启。任务内脚本可按需请求已注册工具，每次请求按原会话权限检查、按需审批并记录审计。关闭设置会撤销活动脚本的调用入口。
+- QuickJS 原生访问在未保存偏好时默认开启，原生脚本在应用 UID 私有进程执行，可使用应用权限访问文件、网络和 Android API。关闭该开关后新脚本默认隔离执行，已保存的关闭选择会保留。
 - 具体输入、堆、输出和期限由当前代码执行契约限制；生成代码始终不在主应用/UI 进程执行。
 - PRoot 规范详见 [本地代码执行方案](../architecture/overview.md#本地执行域与恢复)。
 
@@ -325,7 +327,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 - Google Play 若以文件/文档管理核心用途申报 All-files，产品首页、商店描述和真实功能必须一致；未获批准时回退 SAF/MediaStore，但保留完整文件工作台。
 - PRoot/Subscriptions 在 developer 单 APK 的私有进程内，consumer 排除组件制品；渠道限制只影响对应 Capability，不删除无关能力。
 - 当前 consumer/developer flavor 和 applicationId 保持工程事实；HXA-122 决定稳定主 ID、渠道命名与升级路径，不能仅靠文档宣称跨 ID 原地升级。
-- 未安装 Runtime、未 Root、未开启 All-files/Accessibility、未配置 MCP 或未连接并启用 A2A Agent 时，相关工具不进入模型工具表，其余能力正常运行。
+- 未安装 Runtime、未 Root、未开启 Accessibility、未配置 MCP 或未连接并启用 A2A Agent 时，相关工具不进入模型工具表，其余能力正常运行。
 - “以上架为目标”不等于保证第三方审核通过；只有真实提交、审核通过和可下载证据才能标记为已上架。每个国内目标商店在提交时单独核验，不套用 Google Play 或其他商店结论。
 
 ## 6. 非功能需求
@@ -385,8 +387,8 @@ NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/R
 3. 批量重命名建议，只预览不执行。
 4. 修改文本并生成 Diff。
 5. 执行无限循环 JavaScript，被超时终止。
-6. 默认隔离 JavaScript 尝试访问 Android API 时失败；显式原生模式按其授权契约单独验证。
-7. 默认隔离 JavaScript 尝试联网时失败；显式原生模式不得绕过当前网络授权。
+6. 隔离模式的 JavaScript 尝试访问 Android API 时失败；原生模式按其授权契约单独验证。
+7. 隔离模式的 JavaScript 尝试联网时失败；原生模式使用应用已有的 Android 网络权限。
 8. 删除文件缺少当前规则要求的授权时失败；已允许的操作不因旧风险等级重复询问。
 9. 审批参数被模型修改，旧审批失效。
 10. 模型流中途断开，任务进入可重试失败态。
@@ -400,7 +402,7 @@ NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/R
 18. 日历写入前展示最终时区与时间。
 19. PRoot 下载哈希不匹配时拒绝激活。
 20. RootFS 更新失败后回滚旧版本。
-21. All files access 已授予但 scope 外路径仍被拒绝。
+21. 两渠道可按卷访问已授权的项目外共享文件；撤权、卷卸载、系统保护路径或会话策略拒绝时如实失败。
 22. WebView 页面含 prompt injection 时不能注册工具或读取其他文件。
 23. 页面导航后旧 browser node token 失效。
 24. Mobile Use 的目标或观察身份变化时重新校验；范围外、锁屏或失效授权拒绝，未知效果不重放。
@@ -421,7 +423,7 @@ NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/R
 39. 文本附件在进程重启后仍绑定同一 hash；文件缺失或变化时旧发送/出网决定失效，不能读取替代字节。
 40. Provider 不支持或未确认 vision 时图片保留本地并给出可操作错误，不能静默丢图或把 base64 文本当作成功。
 41. 恶意图片、解码取消或低内存不得造成 OOM、越界读取、孤儿临时文件或正文/base64 日志泄露。
-42. UTF-16、PDF/PPT/DOC、音频、视频和未知二进制附件统一返回 `UNSUPPORTED_ATTACHMENT_TYPE` 与正确的封闭 category；不得启动解析、渲染/OCR、媒体解码/抽帧/音轨/转码、Provider upload、模型 context/base64 或派生 Artifact。
+42. 在普通文本/图片附件物化路径，未受支持的 UTF-16、Office 二进制、音频、视频和未知二进制输入返回 `UNSUPPORTED_ATTACHMENT_TYPE` 与正确的封闭 category；不得启动解析、渲染/OCR、媒体解码/抽帧/音轨/转码、Provider upload、模型 context/base64 或派生 Artifact。文档插件读取经授权的文档引用，按其独立格式契约处理。
 43. 用户在 API 29/36 选择“跟随系统 / 简体中文 / English”后 UI 立即更新且重启仍保持；切换语言不改变 Provider 请求、Tool schema、稳定错误码、审计字段或用户/外部 Agent 内容。
 
 ## 10. 成功定义
@@ -442,7 +444,7 @@ NFR-001 与 NFR-002 的结果必须可重算：[M10 固定集](../../evals/m10/R
 ### 2026-09-03：M7 增加 A2A Client
 
 - 所有者请求：在 M7 的 MCP 与 Skills 之外加入已成为主流互操作协议的 A2A。
-- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、`a2a.<agent>.<skill>` Tool bridge、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 验证；HXA-077～079 已完成对应 Client-only 交付。
+- 纳入需求：A2A v1.0 Client、Agent Card/Skill 发现与启用、按已注册 Skill 绑定执行的工具桥接、持久 Task/Artifact/流式事件、断线对账和 Android API 29/36/R8 验证；HXA-077～079 已完成对应 Client-only 交付。
 - 产品边界：A2A 与 MCP 互补而非替代；Helix 仍是本机父 Agent，A2A endpoint 是用户配置的外部服务，不是 `ExecutionTarget`/远程 Worker。M7 不托管 A2A Server/webhook，不开放远端直接 ToolCall、任意 peer 通信、递归多 Agent 或凭据/批准继承；这是首阶段边界而非永久否定。后续可按“前台 LAN Server → 用户自备 VPN/隧道/relay → proposal 型反向调用 → 单独决定有界远端 scope”演进。
 - 阶段理由：普通手机的公网入站受 NAT/动态网络和 Android 后台生命周期约束；递归编排还需要预算、循环、级联取消和恢复合同。Advanced 用户可以承担网络入口与外部基础设施的选择责任，但不能替代可达性、任务状态和重复副作用语义。
 - 决定状态：项目所有者于 2026-09-04 接受 ADR-A2A-001 的 Client-only 产品、协议和信任边界。HXA-077 选择自有 OkHttp/kotlinx.serialization 最小 Client（官方 Java SDK 仅保留 Spike），HXA-078/079 已交付 Agent 配置/发现、Task Tool bridge、持久恢复与 API29/36 专项模拟器证据；物理真机、真实第三方 Agent/代理网络和签名发行仍按发布/外部验收边界单独记账。

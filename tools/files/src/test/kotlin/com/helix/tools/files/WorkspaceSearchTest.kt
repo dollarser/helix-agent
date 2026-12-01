@@ -104,7 +104,14 @@ class WorkspaceSearchTest {
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(GlobTool.descriptor().inputSchema, input))
         val output = (execute(false, input) as ToolExecutorResult.Completed).output.jsonObject
         assertEquals("1", output.getValue("offset").jsonPrimitive.content)
-        assertEquals(2, output.getValue("matches").jsonArray.size)
+        assertEquals(
+            listOf("2", "3"),
+            output.getValue("matches").jsonArray.map {
+                it.jsonObject
+                    .getValue("number")
+                    .jsonPrimitive.content
+            },
+        )
         assertEquals("3", output.getValue("nextOffset").jsonPrimitive.content)
     }
 
@@ -118,7 +125,7 @@ class WorkspaceSearchTest {
             )
             val output = (execute(content, input) as ToolExecutorResult.Completed).output.jsonObject
             assertEquals(
-                "scope:ws:nested/record.txt",
+                "nested/record.txt",
                 output
                     .getValue("matches")
                     .jsonArray
@@ -157,15 +164,38 @@ class WorkspaceSearchTest {
                     .getValue("path")
                     .jsonPrimitive.content
             }
-        assertEquals(setOf("scope:ws:报告.md", "scope:ws:nested/报告.md"), paths.toSet())
+        val base = FileScopePath.fromModelReference(out.getValue("path").jsonPrimitive.content)
+        assertEquals(FileScopePath("ws", ""), base)
+        assertEquals(setOf("报告.md", "nested/报告.md"), paths.toSet())
         assertEquals(
             setOf("root", "nested"),
             paths
                 .map {
-                    store.readAll(FileScopePath.fromModelReference(it)).toString(Charsets.UTF_8)
+                    store.readAll(FileScopePath(base.scopeId, it)).toString(Charsets.UTF_8)
                 }.toSet(),
         )
         assertEquals("true", out.getValue("complete").jsonPrimitive.content)
+    }
+
+    @Test fun bothSearchToolsKeepTheExplicitSearchDirectoryWithRelativeMatches() {
+        write("old/sub/report.txt", "needle")
+        write("other/sub/report.txt", "decoy")
+        for (content in listOf(false, true)) {
+            val out =
+                if (content) {
+                    result(true, "path" to "scope:ws:old", "query" to "needle")
+                } else {
+                    result(false, "path" to "scope:ws:old")
+                }
+            assertEquals("scope:ws:old", out.getValue("path").jsonPrimitive.content)
+            val match =
+                out
+                    .getValue("matches")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertEquals("sub/report.txt", match.getValue("path").jsonPrimitive.content)
+        }
     }
 
     @Test fun globIsSegmentAwareAndBoundedWithoutRegexBacktracking() {
@@ -182,7 +212,7 @@ class WorkspaceSearchTest {
         write(".hidden.txt", "needle")
         val out = result(false, "pattern" to "**/*", "exclude" to listOf("skip"))
         assertEquals(
-            "scope:ws:.hidden.txt",
+            ".hidden.txt",
             out
                 .getValue("matches")
                 .jsonArray
@@ -206,7 +236,7 @@ class WorkspaceSearchTest {
         assertEquals("你好 [a.*]", match.getValue("text").jsonPrimitive.content)
         val read =
             store.readWindow(
-                FileScopePath.fromModelReference(match.getValue("path").jsonPrimitive.content),
+                FileScopePath("ws", match.getValue("path").jsonPrimitive.content),
                 0,
                 1024,
                 true,
@@ -230,7 +260,7 @@ class WorkspaceSearchTest {
     }
 
     @Test fun pagesRescanAndKeepDistinctLineLocations() {
-        write("one.txt", "hit\nhit\nhit")
+        write("one.txt", "skip\nhit\nhit\nhit")
         val first = result(true, "query" to "hit", "maxResults" to 2)
         assertEquals("2", first.getValue("nextOffset").jsonPrimitive.content)
         assertEquals("true", first.getValue("truncated").jsonPrimitive.content)
@@ -242,10 +272,38 @@ class WorkspaceSearchTest {
                 .jsonArray
                 .single()
                 .jsonObject
+                .getValue("number")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "4",
+            last
+                .getValue("matches")
+                .jsonArray
+                .single()
+                .jsonObject
                 .getValue("line")
                 .jsonPrimitive.content,
         )
         assertEquals("true", last.getValue("complete").jsonPrimitive.content)
+    }
+
+    @Test fun grepContinuationStopsAtTheLargestAcceptedOffset() {
+        write("dense.txt", "hit\n".repeat(20_003))
+        val first = result(true, "query" to "hit", "offset" to 19_999, "maxResults" to 1)
+        val next =
+            first
+                .getValue("nextOffset")
+                .jsonPrimitive.content
+                .toInt()
+        assertEquals(20_000, next)
+        val input = args("query" to "hit", "offset" to next, "maxResults" to 2)
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(GrepTool.descriptor().inputSchema, input))
+        val final = (execute(true, input) as ToolExecutorResult.Completed).output.jsonObject
+        assertEquals(2, final.getValue("matches").jsonArray.size)
+        assertEquals("true", final.getValue("truncated").jsonPrimitive.content)
+        assertEquals("false", final.getValue("complete").jsonPrimitive.content)
+        assertFalse(final.containsKey("nextOffset"))
     }
 
     @Test fun binaryAndOversizeDoNotBecomeFalseCompleteAbsence() {
@@ -431,7 +489,7 @@ class WorkspaceSearchTest {
                 .jsonArray
                 .single()
                 .jsonObject
-        assertEquals("scope:ws:note.md", hit.getValue("path").jsonPrimitive.content)
+        assertEquals("note.md", hit.getValue("path").jsonPrimitive.content)
         assertEquals(
             64,
             hit

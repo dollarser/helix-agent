@@ -27,16 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/**
- * HXA-058 文件管理器导入/导出入口, verified on a real device (consumer gate; the developer build
- * passes it too). The OS pickers (ACTION_OPEN_DOCUMENT / OPEN_DOCUMENT_TREE / CREATE_DOCUMENT)
- * are NOT driven on device (project precedent) — the UI layer is verified up to the picker
- * boundary: the 导入 dialog (来源选择 / 目标 / 冲突策略 / 取消), the 导出 entry in the file
- * preview, the 导出 dialog (新建文档 vs 已授权 SAF 目录 — the LIVE HXA-057 grant list, the
- * sub-directory field, the policy row), and a FULL 导出-to-authorized-tree round-trip through
- * the real HXA-044 pipelines (the result panel shows 来源/目标/结果, and "已校验" only when the
- * bytes were re-read after the write).
- */
+/** File manager copy, authorized locations, and system export through the normal UI. */
 @RunWith(AndroidJUnit4::class)
 class FilesImportExportUiTest {
     @get:Rule
@@ -120,41 +111,51 @@ class FilesImportExportUiTest {
             ).assertTextContains(composeRule.activity.getString(com.helix.app.R.string.files_local), substring = true)
     }
 
-    // ── 导入 dialog: 来源 / 目标 / 冲突策略 / 取消 ────────────────────────────────────────
-
     @Test
-    fun importDialogShowsSourceOptionsTargetPoliciesAndDismisses() {
+    fun copiesLocalFileAndDirectoryToInputWithoutOverwriting() {
+        seed("work/copy.txt", "source file")
+        seed("work/subfolder/nested.txt", "nested content")
         composeRule.navigateTo("files")
+        waitTag("files-home-source-app")
+        composeRule.onNodeWithTag("files-import-open").assertDoesNotExist()
         composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
         waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-entry-work").performClick()
 
+        waitTag("files-entry-actions-copy.txt")
+        composeRule.onNodeWithTag("files-entry-actions-copy.txt").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix").performClick()
+        waitTag("files-copy-to-helix-dialog")
+        assertFalse(wsRoot.resolve("input/copy.txt").exists())
+        composeRule.onNodeWithTag("files-copy-to-helix-cancel").performClick()
+        assertFalse(wsRoot.resolve("input/copy.txt").exists())
+        composeRule.onNodeWithTag("files-entry-actions-copy.txt").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix-confirm").performClick()
+        waitTag("files-status")
+        val copy = wsRoot.resolve("input/copy.txt")
+        assertTrue(copy.readText() == "source file")
+
+        copy.writeText("existing copy")
+        composeRule.onNodeWithTag("files-entry-actions-copy.txt").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix-confirm").performClick()
+        waitTag("files-status")
+        assertTrue(copy.readText() == "existing copy")
+
+        composeRule.onNodeWithTag("files-entry-subfolder").performClick()
         composeRule.onNodeWithTag("files-controls-open").performClick()
-        composeRule.onNodeWithTag("files-import-open").performScrollTo().performClick()
-        waitTag("files-import-dialog")
-
-        // 来源: the two picker actions (the OS picker itself is not driven on device).
-        composeRule.onNodeWithTag("files-import-file").assertExists()
-        composeRule.onNodeWithTag("files-import-folder").assertExists()
-
-        // 目标: the import always lands in the Workspace input/ region.
-        composeRule.onNodeWithTag("files-import-target").assertExists()
-
-        // 冲突策略: all four options, 询问 (ASK) by default — never a default overwrite.
-        composeRule.onNodeWithTag("files-import-policy-ASK").assertExists()
-        composeRule.onNodeWithTag("files-import-policy-SKIP").assertExists()
-        composeRule.onNodeWithTag("files-import-policy-RENAME").assertExists()
-        composeRule.onNodeWithTag("files-import-policy-OVERWRITE").assertExists()
-
-        // The folder mode is selectable.
-        composeRule.onNodeWithTag("files-import-folder").performClick()
-        composeRule.onNodeWithText("● 文件夹").assertExists()
-
-        // 取消/关闭: the dialog closes and nothing was imported.
-        composeRule.onNodeWithTag("files-import-dismiss").performClick()
-        composeRule.waitUntil(WAIT_TIMEOUT_MS) {
-            composeRule.onAllNodesWithTag("files-import-dialog").fetchSemanticsNodes().isEmpty()
-        }
-        assertTrue("a dismissed import imports nothing", wsRoot.resolve("input").list()?.isEmpty() == true)
+        composeRule.onNodeWithTag("files-import-open").assertDoesNotExist()
+        composeRule.onNodeWithTag("files-copy-directory-to-helix").assertDoesNotExist()
+        composeRule.onNodeWithTag("files-controls-close").performClick()
+        composeRule.onNodeWithTag("files-breadcrumb-crumb-work").performClick()
+        waitTag("files-entry-actions-subfolder")
+        composeRule.onNodeWithTag("files-entry-actions-subfolder").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix").performClick()
+        composeRule.onNodeWithTag("files-copy-to-helix-confirm").performClick()
+        waitTag("files-status")
+        assertTrue(wsRoot.resolve("input/subfolder/nested.txt").readText() == "nested content")
+        assertTrue(wsRoot.resolve("work/subfolder/nested.txt").isFile)
     }
 
     // ── 导出 entry + dialog: 目标选择 (新建文档 / 已授权 SAF 目录) ────────────────────────
@@ -171,6 +172,7 @@ class FilesImportExportUiTest {
         // 导出 is an action on a Workspace file's preview (SAF/all-files sources are read-only).
         composeRule.onNodeWithTag("files-entry-export-ui.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-export").assertExists()
 
         composeRule.onNodeWithTag("files-action-export").performClick()
@@ -227,6 +229,7 @@ class FilesImportExportUiTest {
 
         composeRule.onNodeWithTag("files-entry-fresh-ui.txt").performClick()
         waitTag("files-preview-dialog")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
         composeRule.onNodeWithTag("files-action-export").performClick()
         waitTag("files-export-dialog")
 

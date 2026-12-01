@@ -64,14 +64,14 @@ object FilesArchiveTool {
                         "source",
                         archiveToolsStrSchema(
                             512,
-                            "Model ref of the directory to archive: scope:<id>:<path> (input/, work/ or output/)",
+                            "Directory to archive in input/, work/ or output/. $FILE_PATH_HELP",
                         ),
                     )
                     put(
                         "destination",
                         archiveToolsStrSchema(
                             512,
-                            "Model reference of the archive file to create, inside work/: scope:<scopeId>:work/<name>",
+                            "Archive file to create inside work/ in the source scope. $FILE_PATH_HELP",
                         ),
                     )
                     put("format", archiveToolsEnumSchema(listOf("zip", "tar"), "Container format (default: zip)"))

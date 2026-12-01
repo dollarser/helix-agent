@@ -21,7 +21,8 @@ internal object SessionToolParameterHelp {
             "messageId" to "Exact messageId returned by session_history/search in the same source scope.",
             "contentHash" to "Exact contentHash returned with that message; do not compute or guess a new revision.",
             "referenceOrdinal" to "Copy only when the history entry supplies referenceOrdinal for a saved reference.",
-            "offset" to "Zero-based Unicode code-point offset. Use 0 for the first page, then the returned nextOffset.",
+            "offset" to
+                "Zero-based Unicode code-point offset. Omit for the first page, then pass the returned nextOffset.",
             "targetSessionId" to "Omit for this conversation. Otherwise copy an explicitly authorized session ID " +
                 "from session_list/status and keep the same target for subsequent reads. " +
                 "Do not combine with shared reference fields.",
@@ -31,6 +32,5 @@ internal object SessionToolParameterHelp {
                 "This is not the target message contentHash.",
             "expectedTitle" to "Exact current title from session_status, including an empty title if returned.",
             "title" to "New conversation title. Does not change model, workspace or permissions.",
-            "expectedArchived" to "Current archived boolean from session_status, not the desired new value.",
         )
 }

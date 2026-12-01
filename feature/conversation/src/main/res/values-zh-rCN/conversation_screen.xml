@@ -37,7 +37,9 @@
     <string name="session_input_rejected_queue_full">会话输入队列已满，请在队列减少后重试。</string>
     <string name="session_input_rejected_queue_bytes">会话输入队列已达到大小上限。</string>
     <string name="session_input_rejected_target_stale">所选回合已不再活动，请选择排队或重新选择当前回合。</string>
-    <string name="session_input_rejected_configuration">保存的模型配置已变化，请重新检查并提交输入。</string>
+    <string name="session_input_delegation_revoked">来源会话已撤销此委托的权限。</string>
+    <string name="session_input_rejected_configuration">模型配置已变化。请检查配置并重新提交输入。</string>
+    <string name="session_input_parked_configuration">保存的模型配置已变化。恢复原配置后可继续这条输入。</string>
     <string name="session_input_rejected_attachment">附件已变化或不可用，请重新添加后重试。</string>
     <string name="session_input_rejected_delivery">排队输入无法交付，已保留保存的输入。</string>
     <string name="workspace_recovered_notice">原工作目录暂不可用，已切换到新的空目录，可以继续操作。原文件和已有任务仍保留原位置；可随时更换工作目录。</string>

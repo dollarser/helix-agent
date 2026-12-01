@@ -31,6 +31,7 @@ class HeadlessLoopFixture(
 ) {
     val journal = HeadlessTurnJournal(turnId)
     val requests = mutableListOf<ModelRequest>()
+    var verifyProviderSnapshot: (String?) -> Unit = {}
     val backfillRetryIds = mutableListOf<String?>()
     val events = mutableListOf<AgentLoopEvent>()
     val dispatched = mutableListOf<ToolBatchRequest>()
@@ -48,12 +49,23 @@ class HeadlessLoopFixture(
     var tokenCount = 0L
     var restored: LoopUsageSnapshot? = null
     var source: ContextCompactionSource? = null
+    var admitGoalRequest: (ModelRequest) -> Boolean = { true }
     private var ids = 0
     private val settings = ProviderContextSettings()
     private val summaries = ContextSummaryFormat("Summarize.", "Preserve facts.")
     var tools = listOf(ModelToolSchema(ToolName("read"), "Read a fixture value", "{\"type\":\"object\"}"))
 
-    private fun context() = TurnContextRequest("fixture", journal.history.toList(), tools, 512, ReasoningEffort.OFF)
+    var responseReview = false
+
+    private fun context() =
+        TurnContextRequest(
+            "fixture",
+            journal.history.toList(),
+            tools,
+            512,
+            ReasoningEffort.OFF,
+            responseReview = responseReview,
+        )
 
     private val provider =
         object : ModelProvider {
@@ -155,7 +167,8 @@ class HeadlessLoopFixture(
             override fun prepareModelCalls(
                 calls: List<BufferedModelToolCall>,
                 directory: FileScopePath?,
-                exposedTools: List<ModelToolSchema>,
+                request: ModelRequest,
+                sessionId: String,
             ) = calls
 
             override suspend fun executeBatch(
@@ -247,7 +260,8 @@ class HeadlessLoopFixture(
                 override suspend fun modelProviderFor(
                     providerId: String,
                     model: String,
-                ) = provider
+                    providerSnapshot: String?,
+                ) = provider.also { verifyProviderSnapshot(providerSnapshot) }
 
                 override suspend fun contextSettings(
                     providerId: String,
@@ -262,7 +276,7 @@ class HeadlessLoopFixture(
                     turnId: String,
                     callId: String,
                     request: ModelRequest,
-                ) = request
+                ) = request.takeIf(admitGoalRequest)
 
                 override suspend fun finish(
                     turnId: String,

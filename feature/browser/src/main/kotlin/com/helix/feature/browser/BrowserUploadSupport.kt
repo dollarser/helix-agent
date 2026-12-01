@@ -7,7 +7,6 @@ import com.helix.core.workspace.WorkspaceArtifactStore
 import com.helix.feature.browser.snapshot.BrowserUploadScript
 import com.helix.feature.browser.snapshot.SnapshotBinder
 import com.helix.feature.browser.snapshot.SnapshotResult
-import com.helix.feature.browser.snapshot.SnapshotToken
 import com.helix.feature.browser.snapshot.TokenVerdict
 import com.helix.tools.browser.ActionOutcome
 import com.helix.tools.browser.ActionStatus
@@ -35,9 +34,10 @@ internal class BrowserUploadSupport(
     @Suppress("ReturnCount") // Each admission boundary has a distinct refusal.
     fun upload(
         request: BrowserUploadRequest,
+        target: TokenVerdict.Valid,
         active: () -> Boolean,
     ): BrowserUploadOutcome {
-        val index = SnapshotToken.parse(request.token)?.nodeIndex ?: return refused("malformed-token")
+        val index = target.node.index
         val source =
             try {
                 FileScopePath.fromModelReference(request.path)
@@ -91,6 +91,7 @@ internal class BrowserUploadSupport(
     private fun matchesSnapshot(
         request: BrowserUploadRequest,
         raw: String?,
+        expectedFingerprint: String,
     ): Boolean {
         val snapshot =
             runCatching {
@@ -103,7 +104,7 @@ internal class BrowserUploadSupport(
         val tab = controller.tab(request.tabId) ?: return false
         val rebound = SnapshotBinder.bind(snapshot?.toString(), tab, System.currentTimeMillis())
         return rebound is SnapshotResult.Success &&
-            rebound.snapshot.fingerprint == SnapshotToken.parse(request.token)?.fingerprint
+            rebound.snapshot.fingerprint == expectedFingerprint
     }
 
     private fun refused(reason: String) = BrowserUploadOutcome(ActionOutcome(ActionStatus.REFUSED, -1, "", "", reason))
@@ -131,14 +132,13 @@ internal class BrowserUploadSupport(
         pending: PendingUpload,
     ) {
         val tab = controller.tab(request.tabId)
-        if (!active() || tab?.url != request.pageUrl ||
-            controller.verifyNodeToken(request.tabId, request.token) !is TokenVerdict.Valid
-        ) {
+        val target = controller.verifyNodeToken(request.tabId, request.token)
+        if (!active() || tab?.url != request.pageUrl || target !is TokenVerdict.Valid) {
             pending.finish(ActionOutcome(ActionStatus.REFUSED, -1, "", "", "inactive-or-page-changed"))
         } else {
             pending.dispatched = true
             controller.evaluateFixed(request.tabId, script) { outcome ->
-                pending.finish(mapEvaluation(request, outcome, disclosure))
+                pending.finish(mapEvaluation(request, outcome, disclosure, target.fingerprint))
             }
         }
     }
@@ -147,6 +147,7 @@ internal class BrowserUploadSupport(
         request: BrowserUploadRequest,
         outcome: EvalFixedOutcome,
         disclosure: Boolean,
+        expectedFingerprint: String,
     ): ActionOutcome =
         when (outcome) {
             EvalFixedOutcome.NoPage -> {
@@ -157,7 +158,7 @@ internal class BrowserUploadSupport(
                 val mapped = BrowserToolResultMapper.mapAction(outcome.raw, -1)
                 val successfulPreflight = !disclosure && mapped.status == ActionStatus.PERFORMED
                 when {
-                    successfulPreflight && !matchesSnapshot(request, outcome.raw) -> {
+                    successfulPreflight && !matchesSnapshot(request, outcome.raw, expectedFingerprint) -> {
                         ActionOutcome(ActionStatus.REFUSED, -1, "", "", "live-dom-changed")
                     }
 

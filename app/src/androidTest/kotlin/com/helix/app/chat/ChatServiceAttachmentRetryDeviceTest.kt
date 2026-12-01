@@ -248,7 +248,7 @@ class ChatServiceAttachmentRetryDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(ApplicationProvider.getApplicationContext(), scope)
         try {
             assertTrue("constructor observers must not see uninitialized state: $failures", failures.isEmpty())
-            fixture.service.newSessionDraft()
+            fixture.service.newUnassignedDraft()
             assertTrue(fixture.service.screen.value.isDraft)
             assertTrue(failures.isEmpty())
         } finally {

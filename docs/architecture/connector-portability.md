@@ -24,7 +24,7 @@ flowchart TD
 ## 2. 调研材料中需要修正的结论
 
 - **MCP 不要求全量 schema 永久常驻。** `tools/list` 发现与模型上下文装配是不同接口。可先给 catalog、再搜索和加载工具；把 MCP 全部转成 bash 不是节省上下文的必要条件。Helix 仍使用用户选择工具后的注册方式；HXA-127 已实现 tools_search，从当前启用 registry 搜索并向下一次模型请求加载最多16个匹配 schema；2026-09-28 经所有者授权将同一发现窗口扩展到内置/A2A，默认基础工具与有效自动化会话工具单独保留，不扩大执行权限。现行契约见[ADR-MCP-001](../adr/mcp/001-client-and-discovery.md)。
-- **远程 MCP OAuth 不要求平台后端代持。** HXA-071 的首版握手历史上只支持手工 bearer；当前 OAuth 核心已按 [ADR-CONNECTORS-002](../adr/connectors/002-oauth.md) 进入 HXA-126，使用 Android public client、浏览器授权、PKCE 与本机 SecretStore。特定厂商的 client 注册/redirect、两家真实服务账号和动态注册仍以 status/HXA-126 为准，不能从协议支持推导服务方已验收。
+- **远程 MCP OAuth 不要求平台后端代持。** HXA-071 的首版握手历史上只支持手工 bearer；当前 OAuth 核心已按 [ADR-CONNECTORS-002](../adr/connectors/002-oauth.md) 交付，使用 Android public client、浏览器授权、PKCE 与本机 SecretStore。预注册、CIMD 和显式 DCR 后备已实现；Notion、Linear 的登录、指定对象读取、审批拒绝与厂商撤销结果见[厂商验收记录](../development/mcp-oauth-acceptance.md)。其他服务仍取决于各自的注册和回调条件。
 - **把 schema 编译成 CLI 不会自动消除 MCP 运行时依赖。** 如果 wrapper 最终仍调用 MCP server，就仍依赖协议与会话。只有重新实现业务 HTTP API 才可能不再走 MCP，那属于新的 adapter。
 - **模型能加 `--yes` 时，CLI flag 本身不证明用户批准。** 同样，隐藏工具列表不等于撤销已经排队的调用。宿主必须在执行边界检查当前 enablement；已发出的远端副作用不能靠关开关撤回。
 - 环境变量 pop、凭据文件加密、目录 0700 是进程/文件管理措施，不自动隔离同 UID 任意 shell。文档对 QwenWork/WorkBuddy token 位置的观察保留为特定沙箱样本，不能由“没搜到 headers”推导平台绝不会把凭据下发到其他路径。
@@ -70,7 +70,7 @@ HXA-125 模拟器实测补充：MCP 注册适配允许已知的根 JSON Schema 2
 
 以下保留截至 2026-09-25 的阶段记录，不作为当前未完成清单；后续 OAuth 真实服务与安全替换以对应 HXA/ADR 为准。当前能力入口为 [status](../development/status.md)，[roadmap](../development/roadmap.md)只索引任务。
 
-1. **HXA-125 收尾验收**：公开来源与匿名服务/恢复已有证据，受保护服务仍需独立账号下的拒绝、撤销和重连验证；见[进展记录](../evidence/development/hxa-125-progress.md)。
+1. **HXA-125 已结案**。公开来源与匿名服务已有验收；受保护服务采用 Notion、Linear 的真实账号结果。见[完成记录](../completion-records/HXA-125.md)。
 2. **HXA-126 进行中**：预注册 public-client OAuth 核心已整合；两家真实服务注册/redirect 条件与动态注册仍未闭合。
 3. **HXA-127 已交付**：大 catalog 渐进发现与 `tools_search` 已进入生产路径；见[完成记录](../completion-records/HXA-127.md)。
 4. **HXA-128 已交付**：CLI/stdio 可移植运行时 Spike 已完成，保留其版本/ABI/许可边界；见[完成记录](../completion-records/HXA-128.md)。

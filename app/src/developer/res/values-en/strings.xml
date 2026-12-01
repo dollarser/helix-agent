@@ -1,13 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allfiles_description">Access shared storage, excluding other apps\' private folders and Android/data. The agent is limited to your enabled folders and session permissions.</string>
-    <string name="allfiles_open_settings">Grant in system settings</string>
-    <string name="allfiles_roots_title">Helix roots</string>
-    <string name="allfiles_state_denied">System status: not granted</string>
-    <string name="allfiles_state_granted">System status: granted</string>
-    <string name="allfiles_state_lost">System status: expired</string>
-    <string name="allfiles_state_unavailable">System status: not available on this system/version (API below 30)</string>
-    <string name="allfiles_title">All-files access</string>
     <string name="settings_proot_not_verified">Preparation or repair required</string>
     <string name="settings_proot_disabled">Disabled/force-stopped</string>
     <string name="proot_recovery_running">The original job is still running.</string>

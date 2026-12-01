@@ -2,7 +2,6 @@ package com.helix.app.mcp
 
 import com.helix.app.application.tools.ToolModelSchemaProjection
 import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.agent.TokenEstimator
 import com.helix.core.model.ToolName
 import com.helix.tools.framework.ToolDescriptor
 
@@ -39,12 +38,10 @@ internal object ToolDiscoveryWorkset {
         val selected = mutableListOf<ToolDescriptor>()
         var remaining = EAGER_MCP_BYTES
         tools.groupBy { ToolDiscoveryMetadata.of(it).source }.toSortedMap().values.forEach { group ->
-            // A lower bound avoids projecting large, unselected catalogs (including unsupported
-            // presentation-key collisions). Admission still uses the complete final projection.
+            // Use the same framing estimate as final admission, without projecting oversized catalogs.
             val lowerBound =
                 group.sumOf {
-                    TokenEstimator.utf8Bytes(it.name.value) +
-                        ModelInputEstimate.toolBytes(it.description, it.inputSchema.toString())
+                    ModelInputEstimate.toolBytes(it.description, it.inputSchema.toString())
                 }
             if (lowerBound <= remaining) {
                 val cost = group.sumOf(::bytes)

@@ -51,6 +51,8 @@ internal fun CitationPreviewDialog(
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("citation-preview")) {
                 Text(stringResource(R.string.citation_range, citation.start, citation.end))
                 content?.page?.let { Text(stringResource(R.string.citation_page, it)) }
+                content?.block?.let { Text(stringResource(R.string.citation_block, it)) }
+                content?.slide?.let { Text(stringResource(R.string.citation_slide, it)) }
                 SelectionContainer {
                     Text(
                         if (content?.noText == true) {

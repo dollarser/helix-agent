@@ -1,5 +1,6 @@
 package com.helix.extensions.mobileuse.tools
 
+import com.helix.extensions.mobileuse.automation.AutomationTextMatch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -138,6 +139,13 @@ internal object AutomationToolSchemas {
         buildJsonObject {
             put("type", JsonPrimitive("string"))
             put("maxLength", JsonPrimitive(max))
+        }
+
+    val textMatch =
+        buildJsonObject {
+            put("type", JsonPrimitive("string"))
+            put("enum", JsonArray(AutomationTextMatch.entries.map { JsonPrimitive(it.name.lowercase()) }))
+            put("default", JsonPrimitive("exact"))
         }
 
     fun integer(

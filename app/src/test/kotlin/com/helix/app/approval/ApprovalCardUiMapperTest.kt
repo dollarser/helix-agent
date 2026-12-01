@@ -27,10 +27,10 @@ import com.helix.tools.framework.Idempotency
 import com.helix.tools.framework.ToolDescriptor
 import com.helix.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -269,35 +269,65 @@ class ApprovalCardUiMapperTest {
     }
 
     @Test
-    fun codeOrCommandExtractsStringArguments() {
-        assertEquals(
-            "print(1)",
-            ApprovalUiMapper.codeOrCommand(
+    fun mobileOverlayDistinguishesRequestTargetsWithoutProjectingFreeText() {
+        fun card(
+            tool: String,
+            path: String,
+            filename: String? = null,
+        ) = ApprovalUiMapper.buildCard(
+            approvalId = "overlay-target",
+            binding = jsBinding().copy(toolName = tool),
+            state = ApprovalCardState.PENDING,
+            descriptor = plainDescriptor().copy(name = ToolName(tool)),
+            arguments =
                 buildJsonObject {
-                    put("code", "print(1)")
-                    put("command", "ignored")
+                    put("path", path)
+                    filename?.let { put("filename", it) }
+                    put("text", "private contents")
                 },
-            ),
+            profile = SafetyProfile.STANDARD,
+            dataOrigin = DataOrigin.WORKSPACE,
+            egressOrigin = null,
+            egressResidence = null,
+            egressCategory = null,
+            boundedRule = null,
+            confirmationDetail = "",
+            terminalDetail = null,
         )
+        val display = com.helix.app.plugin.NativeApprovalDisplay
+        val path = "scope:ws:notes/original.docx"
+        assertEquals(path, display.concreteTarget(card("documents_edit", path)))
+        assertEquals(path, display.concreteTarget(card("documents_edit", path, "original.docx")))
         assertEquals(
-            "ls -la",
-            ApprovalUiMapper.codeOrCommand(buildJsonObject { put("command", "ls -la") }),
+            "scope:app:output/revision.docx",
+            display.concreteTarget(card("documents_edit", path, "revision.docx")),
         )
-        assertNull(ApprovalUiMapper.codeOrCommand(buildJsonObject { put("n", 1) }))
-        // A non-string code is not a code (fail closed: nothing shown, nothing fabricated).
-        assertNull(
-            ApprovalUiMapper.codeOrCommand(
-                buildJsonObject {
-                    put("code", 42)
-                },
-            ),
-        )
+        assertEquals("notes/a", display.concreteTarget(card("write", "notes/a")))
+        assertEquals("notes/b", display.concreteTarget(card("write", "notes/b")))
+        assertNull(display.concreteTarget(card("write", "https://private/?token=secret")))
+        assertNull(display.concreteTarget(card("bash", "not-a-target")))
+    }
+
+    @Test
+    fun onlyRegisteredJavascriptRunnerGetsQuickJsExecutionDetails() {
+        val js = CodeJavascriptRunTool.descriptor()
+        val args = buildJsonObject { put("code", "return 1") }
+        val plugin =
+            js.copy(
+                name = ToolName("plugin_example"),
+                origin = ToolOrigin.PluginOrigin("sample", "1", "sample"),
+            )
+        assertNull(ApprovalUiMapper.codeExecutionUi(plugin, args))
+        assertNull(ApprovalUiMapper.codeExecutionUi(js.copy(executionTarget = ExecutionTargetType.LOCAL_ANDROID), args))
+        for (invalid in listOf(JsonPrimitive(42), JsonPrimitive(" "))) {
+            assertNull(ApprovalUiMapper.codeExecutionUi(js, buildJsonObject { put("code", invalid) }))
+        }
     }
 
     // ------------------------------------------------------------------ code-execution card (HXA-053)
 
     @Test
-    fun codeExecutionCardShowsFullCodeInputSummaryLimitsOfflineAndHash() {
+    fun codeExecutionCardShowsFullCodeInputSummaryLimitsNetworkBoundaryAndHash() {
         val code = "return { doubled: input.n * 2 }"
         val args =
             buildJsonObject {
@@ -326,8 +356,27 @@ class ApprovalCardUiMapperTest {
         // The fixed §4.1 limits are displayed (the model cannot change them; HXA-069: res id + args).
         assertEquals(R.string.approval_limits_value, e.limitsRes)
         assertEquals(listOf("10", "64", "256"), e.limitsArgs)
-        // 联网：否 (offline) — the QuickJS backend has no network.
-        assertFalse("QuickJS must render as offline", e.online)
+        assertEquals(ConversationR.string.approval_network_isolated, e.networkRes)
+    }
+
+    @Test
+    fun quickJsNetworkShowsDirectAccessRiskForTheSelectedMode() {
+        fun network(access: String) =
+            requireNotNull(
+                ApprovalUiMapper.codeExecutionUi(
+                    CodeJavascriptRunTool.descriptor(),
+                    buildJsonObject {
+                        put("code", "return 1")
+                        put("access", access)
+                    },
+                ),
+            ).networkRes
+        assertEquals(ConversationR.string.approval_network_isolated, network("isolated"))
+        assertEquals(ConversationR.string.approval_network_native, network("native"))
+        assertEquals(
+            R.string.approval_target_native_quickjs,
+            ApprovalUiMapper.targetLabel(ExecutionTargetType.LOCAL_QUICKJS, true),
+        )
     }
 
     @Test
@@ -390,8 +439,31 @@ class ApprovalCardUiMapperTest {
                 terminalDetail = null,
             )
         assertNotNull("buildCard must attach the code-execution section for the JS tool", card.codeExecution)
-        // No egress → the card renders the explicit 无出网 (联网：否 is covered by codeExecution.online=false).
+        assertEquals(ConversationR.string.approval_egress_unspecified, card.absentEgressRes)
         assertNull(card.networkOrigin)
+    }
+
+    @Test
+    fun referencedProotScriptHasUnspecifiedEgressEvenWithoutInlineCode() {
+        val descriptor = CodeJavascriptRunTool.descriptor().copy(executionTarget = ExecutionTargetType.LOCAL_PROOT)
+        val card =
+            ApprovalUiMapper.buildCard(
+                approvalId = "a-skill",
+                binding = jsBinding().copy(executionTarget = descriptor.executionTarget),
+                state = ApprovalCardState.PENDING,
+                descriptor = descriptor,
+                arguments = buildJsonObject { put("path", "scripts/query.sh") },
+                profile = SafetyProfile.STANDARD,
+                dataOrigin = DataOrigin.WORKSPACE,
+                egressOrigin = null,
+                egressResidence = null,
+                egressCategory = null,
+                boundedRule = null,
+                confirmationDetail = "",
+                terminalDetail = null,
+            )
+        assertNull(card.codeExecution)
+        assertEquals(ConversationR.string.approval_egress_unspecified, card.absentEgressRes)
     }
 
     @Test
@@ -402,7 +474,7 @@ class ApprovalCardUiMapperTest {
                 binding = jsBinding().copy(toolName = "fs_write", executionTarget = ExecutionTargetType.LOCAL_ANDROID),
                 state = ApprovalCardState.PENDING,
                 descriptor = plainDescriptor(),
-                arguments = buildJsonObject { put("path", "/x") },
+                arguments = buildJsonObject { put("code", "reference number") },
                 profile = SafetyProfile.STANDARD,
                 dataOrigin = DataOrigin.WORKSPACE,
                 egressOrigin = null,
@@ -413,6 +485,7 @@ class ApprovalCardUiMapperTest {
                 terminalDetail = null,
             )
         assertNull("a non-code tool must not get a code-execution section", card.codeExecution)
+        assertTrue(card.arguments.contains("reference number"))
     }
 
     private fun jsBinding() =
@@ -541,7 +614,6 @@ class ApprovalCardUiMapperTest {
         assertEquals("US", card.residence)
         assertEquals(R.string.approval_category_sensitive, card.dataCategoryRes)
         assertEquals(R.string.approval_bounded_rule_display, card.boundedRule?.displayRes)
-        assertNull(card.codeOrCommand)
         assertEquals("向 Workspace 写入一个文件（可覆盖已有文件）", card.expectedImpact)
         assertEquals(ApprovalUiMapper.VERIFIER_TEXT, card.verifierRes)
         assertEquals("detail text", card.confirmationDetail)

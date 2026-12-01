@@ -28,7 +28,7 @@ developer API36 r3 第二次请求曾超时；同 production APK、保留 30 秒
 ## 发现与修复
 
 1. API29/API36 第一轮暴露目录身份误失效：NIO `creationTime()` 在 Android 无 birth time 支持时回退为 mtime，写入子文件后会被误判为不同目录。依据 [Android API 契约](https://developer.android.com/reference/java/nio/file/attribute/BasicFileAttributes)，不能将该回退值作为不可变身份。最终实现使用只读 fd + device/inode/allocation generation，不写用户目录；不支持该能力时明确拒绝。
-2. 中间 statx 实验在 API29 被 seccomp 终止（SIGSYS），已全部移除，保留失败日志。最终实现不调用 statx。
+2. API29 的 seccomp 会以 SIGSYS 终止 statx 调用，最终实现移除了该调用。
 3. fixture 修正：提交可合法返回 Enqueued，测试等待实际请求与 durable Turn；异步来源加载需要等到状态出现后再断言布局。过程中的失败不算通过。
 4. 真进程恢复 fixture 初版误拼测试专用 Workspace 路径，修正为数据库隔离目录。产品没有自动删除隔离文件。
 5. 实际 Job 补测发现旧输出导入权限代码直接比较 scope ID 与完整 binding reference；改为复用现有分类器的资源/子目录判断。测试显式区分 workspace DENY/external ALLOW 与 external DENY/workspace ALLOW，避免其他拒绝掩盖错误。Job fixture 首轮未创建选定的 output 父目录而失败，已按新目录不强制布局契约修正 fixture。

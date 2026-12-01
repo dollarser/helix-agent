@@ -677,4 +677,4 @@ internal class NaturalFixtureAvailability(
 
 internal fun naturalFailureAllowedTools(repair: Boolean): Set<String> =
     setOf("tools_search", "tools_read_result", ProotLogTool.NAME) +
-        if (repair) setOf("read", "edit", "write", "files_stat", "files_list") else emptySet()
+        if (repair) setOf("read", "edit", "write", "files_stat") else emptySet()

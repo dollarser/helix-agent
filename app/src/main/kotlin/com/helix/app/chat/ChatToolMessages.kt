@@ -21,11 +21,17 @@ internal class ChatToolMessages(
     override fun assistantToolStepJson(batch: LocalToolCallBatch): String = encoder.assistantToolStepJson(batch)
 
     override fun toolResultDraft(settled: SettledCall): TurnMessageDraft {
-        val reader = pipeline.registry.all().firstOrNull { it.name.value == ToolResultReadTool.NAME }
-        val session = settled.resultReference?.substringBefore('/')?.let { storage.turns.resolve(it).sessionId }
-        val enabled =
-            reader != null && session != null && (pipeline.disabledToolFilter?.invoke(session, reader) ?: true)
-        return encoder.toolResultDraft(settled, enabled)
+        val reference = settled.resultReference ?: return encoder.toolResultDraft(settled)
+        val turnId = reference.substringBefore('/')
+        val session = storage.turns.resolve(turnId).sessionId
+        return encoder.toolResultDraft(
+            settled,
+            readerEnabled = ToolResultContract.visible(pipeline, session, ToolResultReadTool.NAME),
+            logAvailable =
+                ToolResultContract.logAvailable(storage, turnId, reference.substringAfter('/'), settled.toolName) {
+                    ToolResultContract.visible(pipeline, session, ToolResultContract.LOG_READ_TOOL)
+                },
+        )
     }
 
     override fun progressDraft(decision: ToolLoopProgress.Decision): TurnMessageDraft? =

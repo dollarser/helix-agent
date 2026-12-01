@@ -26,10 +26,11 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 3. **像素准备**：源流读取在大小门内完成，受 scope、取消与期限控制；归一化复用 ImageNormalizer（EXIF/方向/解码/像素/字节上限），串行限制大图解码峰值。快照写入宿主管理的独立产物，不修改源文件。沿用已验证 VisionLimits，不在本次凭经验强降到 1280px/500KiB，也不声称能识别任意小字。
 4. **协议映射**：Responses 原生 `function_call_output` 图像数组；Anthropic 原生 tool_result 图像块；Chat Completions 在同一批全部 tool receipt 之后追加带原 tool/call 标记的只读视觉观察。后者只存在于请求编码，不成为新的持久 USER 消息、用户输入或权限。协议失败明确暴露，不暗中切协议。
 5. **窗口与预算**：首版仅物化当前 Turn 最新两张工具图像；更旧或跨 Turn 观察保留引用与“本次未展示像素”提示，可再次 view_image。用户参考图不被工具窗口淘汰，但所有图片共用总请求字节与模型上下文预算。窗口大小是当前策略，不是证明两张永远足够；无图、超限或不支持不能宣称看过。 未展示原因用封闭的 `ToolImageOmission` 请求投影表示，canonical TOOL 文本和调用身份保持原样；编码及容量估算使用带提示的 modelText，压缩匹配仅忽略类型化视觉投影，不忽略任意正文变化。
-6. **独立数据披露**：读文件/截图权限不授权发送像素。对将发送的具体图像、hash、Provider endpoint/配置、实际模型、session/turn/message 建立现有 InteractionReceipt 的专用披露身份，用户明确允许才发送。回执不进入工具 Approval、不放大后续权限；同一短期有效绑定复用，不每轮重复询问；拒绝/超时/旧 pending 不自动重问或上传。
+6. **独立数据披露**：普通文件图像和浏览器截图的读取权限不授权发送像素。对这些图像、hash、Provider endpoint/配置、实际模型、session/turn/message 建立现有 InteractionReceipt 的专用披露身份，用户明确允许才发送。回执不进入工具 Approval、不放大后续权限；同一短期有效绑定复用，不每轮重复询问；拒绝/超时/旧 pending 不自动重问或上传。
 
    后台Mobile Use等待普通图片披露时，原生浮窗显示“等待图片发送确认 · 查看会话”，导航到现有确认界面，不把它误显示为模型仍在生成。该提示来自宿主已发布的原session/turn/到期身份快照，显示路径不访问DAO；不产生工具Approval或任何自动许可。当前手机画面优先使用授权内的`ui_screenshot`；重读文件的普通披露与同源截图授权复用边界见 2026-11-09 决定。
-7. **发送前再验证**：ImageReference 携带逐请求来源而非依赖全局 session 指针。物化时读取确切消息关系，复核会话、Turn、目标配置、视觉能力、有效披露、长度、MIME 与同一份实际字节的 hash；取消/终态和被篡改图像禁止出网。拒绝/窗口淘汰可带显式无像素说明继续，完整性损坏则失败关闭，不偷偷当作已观察。
+7. **发送前再验证**：ImageReference 携带逐请求来源而非依赖全局 session 指针。物化时读取确切消息关系，复核会话、活动 Turn、目标配置、视觉能力、该类图像所需的披露依据、长度、MIME 与同一份实际字节的 hash；取消/终态和被篡改图像禁止出网。拒绝/窗口淘汰可带显式无像素说明继续，完整性损坏则失败关闭，不偷偷当作已观察。
+   对成功的原生 `ui_screenshot`，采集时须遵守用户显式截图共享选择。只有可信工具结果已绑定原会话、原调用及活动原 Turn 的 TOOL 消息与附件，才可直接回填。请求投影和最终字节读取均不查询截图专用来源记录或重新核验原采集范围；两处仍受上述请求绑定与完整性约束。`view_image` 重读同一文件属于新调用，按其自身来源和披露规则处理。
 8. **恢复、渠道与边界**：consumer/developer 共享本机能力；没有图片的请求不产生额外视觉工作。进程死亡终结旧 Turn，新 Turn 不继承工具图片披露，按需重新读取。内置本地 Runtime 本次仍不支持图片，不能通过手工勾选获得编码能力；MCP 自动图像接入、Mobile Use 截屏获取、视频/OCR服务不在本次范围。 现有订阅图像传输也必须使用相同的逐请求解析器；进入 Runtime 的是校验后的不可变字节快照，不传递本机授权对象，同内容可去重但相同引用的不同字节必须拒绝。
 
 ## Alternatives considered
@@ -62,6 +63,8 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 - 端侧专用小型视觉模型能够在本地毫秒级输出高质量语义描述，从而免去将高分辨率图像回传云端大模型的开销。
 
 ## Decision history
+
+- **2026-11-23**　当前 Turn 最近两条工具观察共享用户图使用后的剩余预算。优先装入最新的可披露截图，按原调用顺序返回各条工具结果及省略原因。这样在连续两次截图只能容纳一张时，模型可以看到操作后的画面。参考 Anthropic 示例对旧工具截图的清理顺序。[Computer Use 示例](https://github.com/anthropics/anthropic-quickstarts/blob/main/computer-use-demo/computer_use_demo/loop.py)
 
 - 2026-10-14：真实抖音旅程发现后台`view_image`等待图片披露600秒，下一model call尚未发网，而浮窗持续显示处理中。补充精确原Turn的只读提示及工具/Skill路由指导；不改变披露身份、有效期、取消、拒绝或出网门禁。详见[本轮证据](../../evidence/development/autonomous-app-and-stability-2026-10-14.md)。
 
@@ -101,3 +104,9 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 单帧与多帧均报告真实 UTC 请求起止、单调时钟偏移与耗时，明确 `timingBasis=capture_request_interval`。这些字段是截图调用的实际时间区间，包含获取/编码等耗时，不是媒体 PTS 或精确像素采集时刻，也不包含发布后模型请求时间。采样只能取得本次调用开始后的内容，无法恢复前一次模型往返中已经播完的视频；无音频采集。模型应先按用户目标和已观察到的控制选择暂停/定位/回看等明确动作，再采样或检查，不能从未看到的片段推断转录完成。
 
 采用现有截图 API 而非引入常驻录屏/新执行引擎。Android 对截图请求频率有平台限制，参见 [官方 CTS 截图测试](https://android.googlesource.com/platform/cts/+/master/tests/accessibilityservice/src/android/accessibilityservice/cts/AccessibilityTakeScreenshotTest.java)；最小间隔不承诺 OEM 恒定帧率，平台失败如实返回。没有原子“点击播放并录制”工具，本轮也不隐式组合外部动作与采集；首次采样仍受模型在前一动作后的往返延迟影响。
+
+### Decision history — 2026-11-27：原生截图直接结果的回填
+
+所有者确认，成功采集后关闭 Mobile Use 或改变范围，影响下一次采集；活动原 Turn 仍可消费已绑定的直接结果。投影和读取均以原 TOOL 消息及附件绑定识别该结果。停止 Turn 后不得继续请求，缺失绑定或字节校验失败不得发送。2026-11-09 的来源登记、原范围有效性与撤权检查继续适用于 `view_image` 派生重读。
+
+Anthropic 示例将 PNG 图像放入带原 `tool_use_id` 的工具结果，再请求模型。OpenAI 示例将图像放入对应 `call_id` 的 `function_call_output`，用 `previous_response_id` 继续请求并检查取消。两份示例在此步骤均未重查采集授权；Helix 使用持久消息绑定来识别活动原 Turn 的结果。[Anthropic Computer Use 示例](https://github.com/anthropics/anthropic-quickstarts/blob/main/computer-use-demo/computer_use_demo/loop.py) · [OpenAI CUA 示例（固定版本）](https://github.com/openai/openai-cua-sample-app/blob/6dd34b40acc1d002696ccd41aaf0a1f2f2be290c/python-app/app/responses_loop.py)

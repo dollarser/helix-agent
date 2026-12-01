@@ -26,7 +26,7 @@ class RoomInputRecoveryStoreDeviceTest {
         fixture { storage, store ->
             val candidate = store.candidates("session").single()
             assertEquals(InputRecoveryClaim.Claimed(candidate), store.claim(candidate, 3))
-            assertEquals(InputRecoveryClaim.AlreadyClaimed, store.claim(candidate, 4))
+            assertEquals(InputRecoveryClaim.Claimed(candidate), store.claim(candidate, 4))
             assertTrue(store.resume(candidate, 5))
             storage.sessionInputs.parkSessionInputs("session", "INPUT_DELIVERY_FAILED", 6)
             val parked = store.candidates("session").single()
@@ -36,6 +36,75 @@ class RoomInputRecoveryStoreDeviceTest {
             assertEquals(SessionInputState.FAILED, storage.sessionInputs.get("input")?.state)
             assertEquals(1, storage.messages.listBySession("session").size)
             assertEquals("input.recovery_ended", storage.auditEvents.resolve("input-recovery-ended:input").type)
+        }
+
+    @Test fun claimBeforeResumeReopensForReadOnlyValidationAndOnlyOneResumeWins() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "input-claim-${UUID.randomUUID()}.db"
+        val root = File(context.cacheDir, name)
+
+        fun open() = HelixStorage.open(context, name, File(root, "content"))
+        try {
+            val first = open()
+            val input =
+                try {
+                    first.sessions.create("session", "Synthetic", null, null, 0)
+                    first.sessionInputs.accept(input())
+                    first.sessionInputs.parkSessionInputs("session", "PROCESS_INTERRUPTED", 2)
+                    val store = RoomInputRecoveryStore(first, Any())
+                    store
+                        .candidates(
+                            "session",
+                        ).single()
+                        .also { assertEquals(InputRecoveryClaim.Claimed(it), store.claim(it, 3)) }
+                } finally {
+                    first.close()
+                }
+            val reopened = open()
+            try {
+                val store = RoomInputRecoveryStore(reopened, Any())
+                assertEquals(InputRecoveryClaim.Claimed(input), store.claim(input, 4))
+                assertTrue(store.resume(input, 5))
+                assertFalse(store.resume(input, 6))
+                assertFalse(store.fail(input, "INPUT_RECOVERY_INTERRUPTED", "Ended", 7))
+                assertEquals(SessionInputState.PENDING, reopened.sessionInputs.get(input.inputId)?.state)
+                assertTrue(reopened.messages.listBySession("session").isEmpty())
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun parkedAuthorityChangeSurvivesAnotherRecoveryScan() =
+        fixture { storage, store ->
+            val input = store.candidates("session").single()
+            assertFalse(store.park(input, "INPUT_CONFIGURATION_CHANGED", 3))
+            assertEquals(InputRecoveryClaim.Claimed(input), store.claim(input, 4))
+            assertTrue(store.park(input, "INPUT_CONFIGURATION_CHANGED", 5))
+            assertFalse(store.resume(input, 6))
+            assertTrue(store.candidates("session").isEmpty())
+            val parked = requireNotNull(storage.sessionInputs.headQueue("session"))
+            assertEquals(input.inputId, parked.inputId)
+            assertEquals("INPUT_CONFIGURATION_CHANGED", parked.blockedReason)
+            assertEquals(SessionInputState.NEEDS_ATTENTION, parked.state)
+            assertTrue(storage.messages.listBySession("session").isEmpty())
+        }
+
+    @Test fun interruptionAfterManualResumeCanClaimTheNewRevision() =
+        fixture { storage, store ->
+            val original = store.candidates("session").single()
+            assertEquals(InputRecoveryClaim.Claimed(original), store.claim(original, 3))
+            assertTrue(store.park(original, "INPUT_CONFIGURATION_CHANGED", 4))
+            val parked = requireNotNull(storage.sessionInputs.get(original.inputId))
+            assertTrue(storage.sessionInputs.resumePending(parked.inputId, parked.revision, 5))
+            storage.sessionInputs.parkSessionInputs("session", "PROCESS_INTERRUPTED", 6)
+            val current = store.candidates("session").single()
+            assertFalse(store.resume(current, 7))
+            assertEquals(InputRecoveryClaim.Claimed(current), store.claim(current, 8))
+            assertTrue(store.resume(current, 9))
         }
 
     @Test fun noticeFailureRollsBackInputFailureAndAudit() =
@@ -77,6 +146,7 @@ class RoomInputRecoveryStoreDeviceTest {
                         storage.deleteSessionPermanently("session")
                     }
                 }
+                assertFalse(store.park(candidate, "SKILL_ACTIVATION_UNAVAILABLE", 5))
                 assertFalse(store.resume(candidate, 5))
                 assertFalse(store.fail(candidate, "INPUT_RECOVERY_UNAVAILABLE", "Ended", 5))
                 assertTrue(storage.messages.listBySession("session").isEmpty())
@@ -90,6 +160,7 @@ class RoomInputRecoveryStoreDeviceTest {
             store.claim(candidate, 3)
             val turn = storage.turns.start("stopped", "session", 1)
             storage.turns.updateState(turn, TurnState.INTERRUPTED, 0, 4, "USER_STOP")
+            assertFalse(store.park(candidate, "SKILL_ACTIVATION_UNAVAILABLE", 5))
             assertFalse(store.resume(candidate, 5))
             assertFalse(store.fail(candidate, "INPUT_REVALIDATION_FAILED", "Ended", 5))
             assertEquals(candidate.revision, storage.sessionInputs.get("input")?.revision)

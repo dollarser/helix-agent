@@ -40,6 +40,35 @@ class FileToolArgumentsTest {
         }
     }
 
+    @Test fun officeEditFreezesOnlySourcePathBeforeApproval() {
+        val descriptor =
+            com.helix.extensions.documents.OfficeTextTool
+                .descriptor()
+        assertEquals(true, FileToolArguments.handles(descriptor))
+        val args = """{"path":"report.docx","filename":"edited.docx","sourceSha256":"pinned","oldText":"../literal"}"""
+        val tool = descriptor.name.value
+        val bound = FileToolArguments.bindRequest(args, FileScopePath("first", "project"), tool)
+        val body = Json.parseToJsonElement(bound).jsonObject
+        assertEquals("scope:first:project/report.docx", body.getValue("path").jsonPrimitive.content)
+        assertEquals("edited.docx", body.getValue("filename").jsonPrimitive.content)
+        assertEquals("pinned", body.getValue("sourceSha256").jsonPrimitive.content)
+        assertEquals("../literal", body.getValue("oldText").jsonPrimitive.content)
+        assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("changed", "later"), tool))
+    }
+
+    @Test fun inPlaceOfficeEditNeverRebindsToALaterDirectory() {
+        val descriptor =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("edit")
+        assertEquals(true, FileToolArguments.handles(descriptor))
+        val args = """{"path":"deck.pptx","sourceSha256":"pinned","newText":"scope:other:not-a-path"}"""
+        val tool = descriptor.name.value
+        val bound = FileToolArguments.bindRequest(args, FileScopePath("first", "project"), tool)
+        val expected = Json.parseToJsonElement(args.replace("deck.pptx", "scope:first:project/deck.pptx"))
+        assertEquals(expected, Json.parseToJsonElement(bound))
+        assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("other", "later"), tool))
+    }
+
     @Test fun skillImportSourceIsFrozenBeforeApprovalWithoutChangingExpectedHash() {
         for (tool in listOf("skills_preview", "skills_install")) {
             val input = """{"path":".agents/skills/demo","expectedHash":"pinned"}"""
@@ -64,10 +93,10 @@ class FileToolArgumentsTest {
 
     @Test fun linuxWorkspaceIsBoundBeforeApprovalAndDoesNotFollowLaterDirectorySelection() {
         val original = FileScopePath("first", "project")
-        val bound = FileToolArguments.bindRequest("""{"script":"pwd"}""", original, "code_linux_run")
+        val bound = FileToolArguments.bindRequest("""{"script":"pwd"}""", original, "bash")
         val parsed = Json.parseToJsonElement(bound).jsonObject
         assertEquals("scope:first:project", parsed.getValue("workspace").jsonPrimitive.content)
-        val rebound = FileToolArguments.bindRequest(bound, FileScopePath("second", "elsewhere"), "code_linux_run")
+        val rebound = FileToolArguments.bindRequest(bound, FileScopePath("second", "elsewhere"), "bash")
         assertEquals(parsed, Json.parseToJsonElement(rebound).jsonObject)
     }
 
@@ -90,7 +119,6 @@ class FileToolArgumentsTest {
                 "write",
                 "edit",
                 "view_image",
-                "files_list",
                 "files_stat",
                 "glob",
                 "files_mkdir",
@@ -161,14 +189,14 @@ class FileToolArgumentsTest {
         assertEquals("scope:app:second/answer.txt", newResponse["path"]!!.jsonPrimitive.content)
     }
 
-    @Test fun jobInputsAndOutputFreezeButRuntimeCwdAndScriptStayUnchanged() {
+    @Test fun jobInputsFreezeButArtifactPathsCwdAndScriptStayUnchanged() {
         val args =
             Json
                 .parseToJsonElement(
-                    """{"files":["a.txt"],"output":"output/result.txt","cwd":"job","script":"cat a.txt"}""",
+                    """{"files":["a.txt"],"artifacts":["result.txt"],"cwd":"job","script":"cat a.txt"}""",
                 ).jsonObject
         val frozen = FileToolArguments.normalize(args, FileScopePath("first", "project"))
-        assertEquals("scope:first:project/output/result.txt", frozen["output"]!!.jsonPrimitive.content)
+        assertEquals(args["artifacts"], frozen["artifacts"])
         assertEquals(args["cwd"], frozen["cwd"])
         assertEquals(args["script"], frozen["script"])
         assertEquals(frozen, FileToolArguments.normalize(frozen, FileScopePath("second", "")))
@@ -192,16 +220,74 @@ class FileToolArgumentsTest {
         val exposed = FileToolArguments.modelSchema(descriptor)
         val schema = Json.parseToJsonElement(exposed.inputSchemaJson).jsonObject
         assertEquals(descriptor.inputSchema["required"], schema["required"])
-        val pathHelp =
-            schema
-                .getValue("properties")
-                .jsonObject
-                .getValue("path")
-                .jsonObject
-                .getValue("description")
-                .jsonPrimitive.content
+        assertEquals(descriptor.inputSchema["properties"], schema["properties"])
+        val pathHelp = schema.getValue("description").jsonPrimitive.content
         org.junit.Assert.assertTrue(pathHelp.contains("current session working directory"))
-        org.junit.Assert.assertTrue(pathHelp.contains(".helix internals are not writable"))
+        org.junit.Assert.assertTrue(pathHelp.contains("explicit scope references"))
+        val read =
+            com.helix.tools.files.ReadTool
+                .descriptor()
+        val readSchema = Json.parseToJsonElement(FileToolArguments.modelSchema(read).inputSchemaJson).jsonObject
+        assertEquals(read.inputSchema["properties"], readSchema["properties"])
+    }
+
+    @Test fun nativePathFieldsExposeAllSupportedFormsAtRequestAssembly() {
+        val descriptors =
+            listOf(
+                com.helix.tools.files.ReadTool
+                    .descriptor(),
+                com.helix.tools.files.WriteTool
+                    .descriptor(),
+                com.helix.tools.files.EditTool
+                    .descriptor(),
+                com.helix.tools.files.ViewImageTool
+                    .descriptor(),
+                com.helix.tools.files.FilesStatTool
+                    .descriptor(),
+                com.helix.tools.files.GlobTool
+                    .descriptor(),
+                com.helix.tools.files.GrepTool
+                    .descriptor(),
+                com.helix.tools.files.FilesMkdirTool
+                    .descriptor(),
+                com.helix.tools.files.FilesCopyTool
+                    .descriptor(),
+                com.helix.tools.files.FilesMoveTool
+                    .descriptor(),
+                com.helix.tools.files.FilesDeleteTool
+                    .descriptor(),
+                com.helix.tools.files.FilesArchiveTool
+                    .descriptor(),
+                com.helix.tools.files.FilesExtractTool
+                    .descriptor(),
+            )
+        for (descriptor in descriptors) {
+            val projected = ToolModelSchemaProjection.project(descriptor)
+            val schema = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
+            val properties = schema.getValue("properties").jsonObject
+            val keys = if ("source" in properties) listOf("source", "destination") else listOf("path")
+            for (key in keys) {
+                val help =
+                    properties
+                        .getValue(key)
+                        .jsonObject
+                        .getValue("description")
+                        .jsonPrimitive.content
+                for (form in listOf(
+                    "current session working directory",
+                    "scope:<id>:<relativePath>",
+                    "Android absolute path",
+                )) {
+                    org.junit.Assert.assertTrue("${descriptor.name}.$key: $form", form in help)
+                }
+            }
+        }
+        val document =
+            com.helix.extensions.documents.DocumentTools
+                .descriptor("inspect")
+        org.junit.Assert.assertFalse(
+            "Android absolute path" in ToolModelSchemaProjection.project(document).inputSchemaJson,
+        )
     }
 
     @Test fun relativeAndExplicitPathsUseOneResolverWithoutChangingContent() {

@@ -142,12 +142,19 @@ class SessionToolsTest {
     @Test fun unicodeReadPagesAreExactAndOversizedOffsetsFail() {
         val content = "😀中".repeat(1500)
         val ref = body("m", content, 1)
-        val first = output(execute("session_read", readArgs("m", ref)))
+        val firstArgs = """{"messageId":"m","contentHash":"${ref.sha256}"}"""
+        val first = output(execute("session_read", firstArgs))
+        assertEquals(output(execute("session_read", readArgs("m", ref))), first)
+        assertTrue(first.text("readHint").contains("session_read"))
+        assertFalse(first.text("readHint").contains("resultRef"))
+        assertFalse("paginationScope" in first || "contentKind" in first || "resultRef" in first)
+        assertTrue(first.text("citation").endsWith("range=0:2048"))
         val offset = first.getValue("nextOffset").jsonPrimitive.int
         assertEquals(2048, offset)
         val last = output(execute("session_read", readArgs("m", ref, offset = offset)))
         assertEquals(content, first.text("content") + last.text("content"))
         assertFalse(last.getValue("truncated").jsonPrimitive.boolean)
+        assertFalse("readHint" in last)
         assertTrue(execute("session_read", readArgs("m", ref, offset = Int.MAX_VALUE)) is ToolExecutorResult.Failed)
     }
 

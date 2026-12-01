@@ -82,14 +82,6 @@ class ChatDraftStore {
             true
         }
 
-    fun model(
-        id: String,
-        providerId: String,
-        modelId: String,
-    ) = update(id) {
-        it.copy(session = it.session.copy(providerId = providerId, modelId = modelId))
-    }
-
     fun control(
         id: String,
         value: RunControlConfig,

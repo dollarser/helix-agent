@@ -3,6 +3,7 @@ package com.helix.app.infrastructure.chat
 import com.helix.core.model.AttachmentPurpose
 import com.helix.core.model.VisionLimits
 import com.helix.core.model.attachment.AttachmentSendDecision
+import com.helix.core.model.attachment.SnapshotKind
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.MessageAttachmentRepository
 import com.helix.core.storage.repository.SessionInputRecord
@@ -117,7 +118,23 @@ internal class SessionInputAttachments(
                     mediaType = if (image) artifact.mediaType else null,
                 )
             }
-        return AttachmentSendGate.evaluate(snapshots, scan) as? AttachmentSendDecision.Ready
-            ?: error("INPUT_ATTACHMENT_CHANGED")
+        return when (val result = AttachmentSendGate.evaluate(snapshots, scan)) {
+            is AttachmentSendDecision.Ready -> {
+                result
+            }
+
+            is AttachmentSendDecision.SnapshotBroken -> {
+                if (result.kind == SnapshotKind.TAMPERED) error("INPUT_ATTACHMENT_CHANGED")
+                error("INPUT_ATTACHMENT_UNAVAILABLE")
+            }
+
+            is AttachmentSendDecision.CredentialDetected -> {
+                error("INPUT_CREDENTIAL_DETECTED")
+            }
+
+            is AttachmentSendDecision.UnsupportedType -> {
+                error("INPUT_ATTACHMENT_UNSUPPORTED")
+            }
+        }
     }
 }

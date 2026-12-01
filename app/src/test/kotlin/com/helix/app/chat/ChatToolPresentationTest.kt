@@ -23,7 +23,7 @@ import org.junit.Test
 import com.helix.feature.conversation.R as ConversationR
 
 class ChatToolPresentationTest {
-    private val call = ToolCallFact("session", "turn", "call", "read", "{}", "Inspect synthetic fixture")
+    private val call = ToolCallFact("session", "turn", "call", "bash", "{}", "Inspect synthetic fixture")
 
     private fun screen() =
         MutableStateFlow(
@@ -133,7 +133,7 @@ class ChatToolPresentationTest {
             screen.value.copy(
                 toolTimeline =
                     listOf(
-                        ToolTimelineRow("turn", "call", "read", "{}", "running", null, card()),
+                        ToolTimelineRow("turn", "call", "bash", "{}", "running", null, card()),
                     ),
             )
         val bridge = bridge(screen)
@@ -155,7 +155,7 @@ class ChatToolPresentationTest {
             screen.value.copy(
                 toolTimeline =
                     listOf(
-                        ToolTimelineRow("turn", "call", "read", "{}", "pending", null, card()),
+                        ToolTimelineRow("turn", "call", "bash", "{}", "pending", null, card()),
                     ),
             )
         val bridge = bridge(screen)
@@ -182,9 +182,9 @@ class ChatToolPresentationTest {
         ApprovalCardUi(
             approvalId = "approval",
             bindingHash = "bound",
-            toolName = "read",
+            toolName = "bash",
             sourceRef = "builtin",
-            operationClass = ToolOperationClass.READ_ONLY,
+            operationClass = ToolOperationClass.CODE_EXECUTION,
             state = ApprovalCardState.PENDING,
             sourceRes = 1,
             targetRes = 2,
@@ -197,7 +197,6 @@ class ChatToolPresentationTest {
             residence = null,
             dataCategoryRes = 4,
             boundedRule = null,
-            codeOrCommand = null,
             expectedImpact = "Read fixture",
             verifierRes = 5,
             confirmationDetail = "Synthetic confirmation",

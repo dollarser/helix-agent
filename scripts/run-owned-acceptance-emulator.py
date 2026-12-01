@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import shutil
 import socket
@@ -16,17 +15,12 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from owned_acceptance import split_recovery_log
+from instrumentation_junit import summary_passed
 from emulator_input import enable_hardware_keyboard, enable_onscreen_keyboard
 
 _owned_spec = importlib.util.spec_from_file_location("owned_emulator_helpers", Path(__file__).with_name("run-owned-emulator.py"))
 owned_emulator = importlib.util.module_from_spec(_owned_spec)
 _owned_spec.loader.exec_module(owned_emulator)
-
-
-def passed(output):
-    return bool(re.search(r"^OK \([1-9][0-9]* tests?\)", output, re.M)) and not any(
-        marker in output for marker in ("FAILURES!!!", "INSTRUMENTATION_FAILED", "Process crashed")
-    )
 
 
 def run(args):
@@ -184,7 +178,7 @@ def run(args):
                     "setupTailSha256": hashlib.sha256(prior.encode()).hexdigest(),
                 }, indent=2))
             print(result, flush=True)
-            if not passed(result):
+            if not summary_passed(result):
                 (output / "failure-logcat.txt").write_text(device("logcat", "-d"))
                 device("shell", "uiautomator", "dump", "/sdcard/helix-test-window.xml", timeout=30)
                 (output / "failure-window.xml").write_text(device("shell", "cat", "/sdcard/helix-test-window.xml"))

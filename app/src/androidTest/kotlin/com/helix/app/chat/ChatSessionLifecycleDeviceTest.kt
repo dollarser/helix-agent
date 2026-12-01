@@ -78,7 +78,7 @@ class ChatSessionLifecycleDeviceTest {
         repeat(30) { index ->
             instrumentation.runOnMainSync {
                 chat.openSession("missing-draft-$run-$index")
-                chat.newSessionDraft()
+                chat.newUnassignedDraft()
             }
             chat.onRecoveryCompleted()
         }
@@ -234,7 +234,7 @@ class ChatSessionLifecycleDeviceTest {
             }
             container.chatService.openSession(sessionId)
             awaitOpenSession(sessionId)
-            container.chatService.newSessionDraft()
+            container.chatService.newUnassignedDraft()
             assertTrue(runBlocking { container.chatService.saveDraftForGoal("inherited fixture") })
             val inherited =
                 container.storage.sessions.resolve(
@@ -256,7 +256,7 @@ class ChatSessionLifecycleDeviceTest {
             }
             container.chatService.openSession(unboundId)
             awaitOpenSession(unboundId)
-            container.chatService.newSessionDraft()
+            container.chatService.newUnassignedDraft()
             assertTrue(runBlocking { container.chatService.saveDraftForGoal("empty fixture") })
             val empty =
                 container.storage.sessions.resolve(

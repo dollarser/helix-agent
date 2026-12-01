@@ -5,10 +5,13 @@ cd "$(dirname "$0")/../../.."
 prefix="${1:?new evidence prefix}"
 port="${2:-5678}"
 phase="${3:-setup}"
-followup=()
-if [[ "$phase" == setup-running ]]; then
-  followup=(--between-recovery-script scripts/debug/2026-09-20/observe-live-job-after-host-death.py)
-fi
+case "$phase" in
+  setup) stages=(--recovery-setup-class com.helix.app.proot.DetachedGoalRecoveryDeviceTest --instrument-arg recoveryPhase=verify) ;;
+  prepare-running)
+    export HELIX_HOST_JOB_MODE=goal
+    stages=(--instrument-arg recoveryPhase=prepare-running --after-script scripts/debug/2026-09-20/run-ordinary-host-job.py) ;;
+  *) printf 'Expected setup or prepare-running\n' >&2; exit 2 ;;
+esac
 case "${4:-all}" in
   all) ./scripts/check-all.sh --all; ./gradlew :app:assembleDeveloperDebugAndroidTest ;;
   --devices-only) ;; # Requires a successful host gate and unchanged APKs.
@@ -20,11 +23,8 @@ for api in 29 36; do
     --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk \
     --test-apk app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk \
     --runner com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner \
-    --recovery-setup-class com.helix.app.proot.DetachedGoalRecoveryDeviceTest \
-    --recovery-setup-phase "$phase" \
-    "${followup[@]}" \
+    "${stages[@]}" \
     --classes com.helix.app.proot.DetachedGoalRecoveryDeviceTest \
-    --instrument-arg recoveryPhase=verify \
     --output "build/${prefix}-api${api}" --timeout 600
   port=$((port + 2))
 done

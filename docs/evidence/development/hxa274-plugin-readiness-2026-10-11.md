@@ -40,7 +40,7 @@
 
 ## 失败尝试与边界
 
-初轮`build/hxa274-device/`20项中1项失败：夹具误把包声明endpoint当作已保存连接配置。修正后保留安装时未保存断言，再通过生产registerDisabled明确配置并验证未连接；修正轮通过。格式/静态规则、已删除源文件的文档链接及Compose成员方法错误import的失败日志保留在`build/hxa274-*`，最终修复而非跳过。早一轮Standard 10/10保留于`build/hxa274-consumer-narrow/`，不重复累计为额外能力覆盖。
+包声明 endpoint 不代表已有保存的连接。夹具验证安装后尚未保存，再经生产 `registerDisabled` 显式配置并验证仍未连接。
 
 Browser这里只读host状态；统一原生贡献由276承接，资源释放由277承接。274不是Root/Shizuku/无障碍操作成功或真机黑屏闭合的证明。完整OEM、长期生命周期及真实认证仍需独立有界验收。
 

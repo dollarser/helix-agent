@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,10 +26,13 @@ import com.helix.app.R
 import com.helix.app.infrastructure.conversation.toSubmission
 import com.helix.app.provider.LoopbackModelServer
 import com.helix.app.provider.ProviderDraft
+import com.helix.app.test.TransferTestDocumentsProvider
 import com.helix.app.ui.container
 import com.helix.app.ui.resetDeterministicUiState
 import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.SessionPermissionMode
+import com.helix.core.policy.SessionPermissionConfig
 import com.helix.feature.conversation.input.ChatSubmission
 import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.helix.feature.conversation.input.ChatSubmissionReceipt
@@ -462,6 +467,7 @@ class ChatSubmissionReceiptDeviceTest {
                         10_000,
                     ) { chat.screen.value.openSessionId == session && !chat.screen.value.isDraft }
                     val before = chat.runControl.value.mode
+                    val profileBefore = container.profileStore.profile
                     val invalidInspection =
                         buildJsonObject {
                             put("action", "propose")
@@ -530,7 +536,7 @@ class ChatSubmissionReceiptDeviceTest {
                     assertEquals(com.helix.core.model.AgentMode.PLAN, chat.runControl.value.mode)
                     assertFalse(chat.applyUserSettings(session, null, null, "missing-model", null))
                     assertEquals(com.helix.core.model.AgentMode.PLAN, chat.runControl.value.mode)
-                    assertEquals(com.helix.core.model.SafetyProfile.STANDARD, container.profileStore.profile)
+                    assertEquals(profileBefore, container.profileStore.profile)
                 } finally {
                     chat.closeSession()
                     container.providerService.delete(provider)
@@ -563,9 +569,13 @@ class ChatSubmissionReceiptDeviceTest {
         }
     }
 
-    @Test
+    @Test fun questionCustomAnswerSurvivesReopenWithoutConsumingIndependentDraft() =
+        verifyQuestionAnswer(switchBackToChoices = false)
+
+    @Test fun questionMultiselectAfterCustomTextReachesModel() = verifyQuestionAnswer(switchBackToChoices = true)
+
     @Suppress("LongMethod") // Real question UI, independent composer and durable answer identity.
-    fun questionCustomAnswerSurvivesReopenWithoutConsumingIndependentDraft() =
+    private fun verifyQuestionAnswer(switchBackToChoices: Boolean) =
         runBlocking {
             compose.resetDeterministicUiState()
             val container = compose.container()
@@ -576,15 +586,35 @@ class ChatSubmissionReceiptDeviceTest {
                 val provider = createProvider(server.port)
                 val session = chat.createSession("Question UI", provider, "fixture-model-a")
                 val questionId = "question-ui-${UUID.randomUUID()}"
-                val draft = ChatSubmission(session, 0, UUID.randomUUID().toString(), "Keep my independent draft")
+                container.storage.sessionPermissionConfigs.setForSession(
+                    session,
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    System.currentTimeMillis(),
+                )
+                server.forceTextResponses = true
+                chat.openSession(session)
+                compose.waitUntil(10_000) { chat.screen.value.openSessionId == session && !chat.screen.value.isDraft }
+                chat.stageAttachment("content://${TransferTestDocumentsProvider.authority()}/document/honest")
+                compose.waitUntil(10_000) { chat.currentStagedAttachmentIds(session).size == 1 }
+                compose.onNodeWithTag("chat-input").performTextInput("Keep my independent draft")
+                val ids = chat.currentStagedAttachmentIds(session)
+                compose.onNodeWithTag("chat-new-session").performClick()
+                compose.waitUntil(10_000) { chat.screen.value.isDraft && chat.screen.value.openSessionId != session }
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithTag("chat-pending-remove-${ids.single()}").fetchSemanticsNodes().isEmpty()
+                }
+                compose.waitForIdle()
+                val draft = requireNotNull(chat.loadComposerDraft(session))
+                assertEquals("Keep my independent draft", draft.text)
+                assertEquals(ids, draft.attachmentIds)
                 try {
-                    assertTrue(chat.saveComposerDraft(draft))
                     questions.offer(
                         questionId,
                         session,
                         null,
                         buildJsonObject {
                             put("question", "Which output format?")
+                            put("multiple", switchBackToChoices)
                             put(
                                 "options",
                                 kotlinx.serialization.json.JsonArray(
@@ -603,26 +633,62 @@ class ChatSubmissionReceiptDeviceTest {
                     compose.waitUntil(10_000) {
                         compose.onAllNodesWithText("Which output format?").fetchSemanticsNodes().isNotEmpty()
                     }
+                    assertEquals(ids, chat.loadComposerDraft(session)?.attachmentIds)
                     compose.onNodeWithText("Which output format?").assertIsDisplayed()
+                    val pending = questions.pending(session).single()
                     compose.onNodeWithText("PDF").performClick()
                     compose
                         .onNodeWithText(compose.activity.getString(R.string.user_question_custom))
                         .performTextInput("Plain text please")
+                    compose.onNodeWithText("PDF").assertIsNotSelected()
+                    val value =
+                        if (switchBackToChoices) {
+                            compose.onNodeWithText("Markdown").performClick().assertIsSelected()
+                            compose.onNodeWithText("PDF").performClick().assertIsSelected()
+                            "PDF; Markdown"
+                        } else {
+                            "Plain text please"
+                        }
+                    val answerText = "Which output format?\n$value"
                     compose.onNodeWithText(compose.activity.getString(R.string.user_question_send)).performClick()
                     compose.waitUntil(15_000) {
-                        container.storage.sessionInputs
-                            .get("answer:$questionId")
-                            ?.consumedTurnId != null &&
-                            !chat.screen.value.isSending
+                        val turnId =
+                            container.storage.sessionInputs
+                                .get("answer:$questionId")
+                                ?.consumedTurnId
+                        turnId != null &&
+                            container.storage.turns
+                                .resolve(turnId)
+                                .state in setOf("COMPLETED", "FAILED", "CANCELLED")
                     }
-                    assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
                     val answer = requireNotNull(container.storage.sessionInputs.get("answer:$questionId"))
+                    val turnId = requireNotNull(answer.consumedTurnId)
+                    compose.waitUntil(15_000) {
+                        container.storage.turns.listBySession(session).any {
+                            it.id == turnId && it.state in setOf("COMPLETED", "FAILED", "CANCELLED")
+                        }
+                    }
+                    val turn =
+                        container.storage.turns
+                            .listBySession(session)
+                            .single { it.id == turnId }
+                    assertEquals("Answer turn failed with ${turn.errorCode}", "COMPLETED", turn.state)
+                    assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
                     assertEquals(
-                        "Which output format?\nPlain text please",
+                        answerText,
                         container.storage.sessionInputs.readText(answer),
                     )
                     assertTrue(questions.pending(session).isEmpty())
-                    chat.closeSession()
+                    compose.onNodeWithTag("chat-input").assertTextEquals(draft.text)
+                    compose.onNodeWithTag("chat-new-session").performClick()
+                    compose.waitUntil(10_000) {
+                        chat.screen.value.isDraft && chat.screen.value.openSessionId != session
+                    }
+                    // Let Compose switch buffers before reopening the original session from the service.
+                    compose.waitUntil(10_000) {
+                        val input = compose.onAllNodesWithTag("chat-input").fetchSemanticsNodes().singleOrNull()
+                        input?.config?.getOrNull(SemanticsProperties.EditableText)?.text == ""
+                    }
                     chat.openSession(session)
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
                     assertTrue(questions.pending(session).isEmpty())
@@ -632,7 +698,45 @@ class ChatSubmissionReceiptDeviceTest {
                             .listBySession(session)
                             .size,
                     )
+                    val duplicate = UserQuestionService.AnswerDraft(custom = "duplicate")
+                    val replayFailure = runCatching { questions.answer(pending, duplicate, chat) }.exceptionOrNull()
+                    assertTrue(replayFailure is IllegalArgumentException)
+                    val body = org.json.JSONObject(requireNotNull(server.lastChatRequest.get()))
+                    val wire = body.getJSONArray("messages")
+                    val user = (0 until wire.length()).map(wire::getJSONObject).last { it.getString("role") == "user" }
+                    assertEquals(answerText, user.getString("content"))
+                    val replay = ChatSubmission(session, 0, "answer:$questionId", answerText)
+                    val repeated = chat.sendQuestionAnswer(replay).await()
+                    val original = ChatSubmissionOutcome.Accepted(requireNotNull(answer.consumedTurnId))
+                    assertEquals(original, repeated.outcome)
+                    assertEquals(
+                        1,
+                        container.storage.turns
+                            .listBySession(session)
+                            .size,
+                    )
+                    val messages = container.storage.messages.listBySession(session)
+                    val msg = messages.single { it.role == "USER" && it.turnId == answer.consumedTurnId }
+                    assertEquals(answerText, container.storage.messages.readContentBounded(msg, 4096))
+                    assertTrue(
+                        container.storage.messageAttachments
+                            .listByMessage(msg.id)
+                            .isEmpty(),
+                    )
+                    assertEquals(ids, chat.loadComposerDraft(session)?.attachmentIds)
+                    compose.waitUntil(10_000) { chat.currentStagedAttachmentIds(session) == ids }
                     assertEquals(draft.text, chat.loadComposerDraft(session)?.text)
+                    val removeTag = "chat-pending-remove-${ids.single()}"
+                    compose.waitUntil(10_000) { compose.onAllNodesWithTag(removeTag).fetchSemanticsNodes().size == 1 }
+                    compose.onNodeWithTag(removeTag).performClick()
+                    compose.waitUntil(10_000) { chat.currentStagedAttachmentIds(session).isEmpty() }
+                    compose.onNodeWithTag("chat-new-session").performClick()
+                    compose.waitUntil(10_000) {
+                        chat.screen.value.isDraft && chat.screen.value.openSessionId != session
+                    }
+                    val cleared = requireNotNull(chat.loadComposerDraft(session))
+                    assertEquals(draft.text, cleared.text)
+                    assertTrue(cleared.attachmentIds.isEmpty())
                 } finally {
                     container.storage.turns
                         .listBySession(session)

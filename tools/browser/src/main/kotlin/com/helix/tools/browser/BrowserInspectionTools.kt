@@ -74,7 +74,8 @@ object BrowserSnapshotTool {
                     put("title", stringSchema(MAX_NODE_TEXT, "Bounded page title prefix (UNTRUSTED)."))
                     put("urlTruncated", booleanSchema("URL prefix shortened; not a complete navigation target."))
                     put("titleTruncated", booleanSchema("Title prefix shortened."))
-                    put("origin", stringSchema(MAX_ORIGIN, "The page origin."))
+                    put("origin", stringSchema(MAX_ORIGIN, "Page origin or its prefix."))
+                    put("originTruncated", booleanSchema("Origin is only a prefix when true."))
                     put(
                         "navigationGeneration",
                         integerSchema("Navigation generation this snapshot is bound to.", null, null),
@@ -110,6 +111,7 @@ object BrowserSnapshotTool {
                     "urlTruncated",
                     "titleTruncated",
                     "origin",
+                    "originTruncated",
                     "navigationGeneration",
                     "fingerprint",
                     "truncated",
@@ -157,16 +159,13 @@ object BrowserSnapshotTool {
                 if (!out.ok) {
                     return ToolExecutorResult.Failed(bounded(out.message), sideEffectFree = true)
                 }
-                val url = metadataPrefix(out.url, MAX_URL)
                 val title = metadataPrefix(out.title, MAX_NODE_TEXT)
                 return ToolExecutorResult.Completed(
                     buildJsonObject {
                         put("view", JsonPrimitive(view))
-                        put("url", JsonPrimitive(url))
+                        putLocation(out.url, out.origin)
                         put("title", JsonPrimitive(title))
-                        put("urlTruncated", JsonPrimitive(url != out.url))
                         put("titleTruncated", JsonPrimitive(title != out.title))
-                        put("origin", JsonPrimitive(out.origin))
                         put("navigationGeneration", JsonPrimitive(out.navigationGeneration))
                         put("fingerprint", JsonPrimitive(out.fingerprint))
                         put("truncated", JsonPrimitive(out.truncated))
@@ -186,11 +185,6 @@ object BrowserSnapshotTool {
                 )
             }
         }
-
-    private fun metadataPrefix(
-        value: String,
-        limit: Int,
-    ): String = value.take(limit).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
 }
 
 // ===========================================================================

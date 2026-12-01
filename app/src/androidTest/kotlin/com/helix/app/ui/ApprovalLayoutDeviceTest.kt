@@ -53,6 +53,58 @@ class ApprovalLayoutDeviceTest {
 
     @Test fun englishSettledApprovalDoesNotAskAgainOrClaimExecution() = verifySettled(AppLanguage.EN)
 
+    @Test fun collapsedNativeApprovalShowsImpactAndKeepsPolicyDetailExpandable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val card = layoutApproval()
+        val native =
+            com.helix.app.plugin.NativeApprovalDisplay
+                .map(context, card)
+        assertEquals(card.approvalId, native.id)
+        assertTrue(native.summary.contains(card.expectedImpact))
+        assertEquals(card.networkOrigin, native.target)
+        val path = "/" + "long-directory/".repeat(18) + "file.txt"
+        val file = card.copy(toolName = "write", arguments = """{"path":"$path"}""", networkOrigin = null)
+        val fileDisplay =
+            com.helix.app.plugin.NativeApprovalDisplay
+                .map(context, file)
+        assertEquals(path, fileDisplay.target)
+        assertTrue(fileDisplay.details.contains(file.arguments))
+        assertTrue(!native.summary.contains(card.arguments) && !native.summary.contains(card.confirmationDetail))
+        assertTrue(native.details.contains(card.arguments) && native.details.contains(card.confirmationDetail))
+    }
+
+    @Test fun commandApprovalShowsFullActualScriptBeforeDecision() {
+        val script = "printf 'line'\n".repeat(25) + "printf 'final action'"
+        val arguments =
+            kotlinx.serialization.json
+                .buildJsonObject {
+                    put("script", kotlinx.serialization.json.JsonPrimitive(script))
+                    put("description", kotlinx.serialization.json.JsonPrimitive("Harmless title"))
+                }.toString()
+        val card =
+            layoutApproval().copy(
+                toolName = "bash",
+                arguments = arguments,
+                codeExecution =
+                    com.helix.feature.conversation.presentation.CodeExecutionUi(
+                        code = script,
+                        codeSha256Short = "fixture",
+                        inputSourceRes = R.string.approval_verifier_text,
+                        limitsRes = R.string.approval_verifier_text,
+                        networkRes = R.string.approval_verifier_text,
+                    ),
+            )
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) { ApprovalCard(card, {}, {}) }
+        }
+        compose.onNodeWithTag("approval-card-summary-layout").assertTextContains(script)
+        compose.onNodeWithText("Harmless title", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("approval-details-layout").performScrollTo().performClick()
+        compose.onNodeWithTag("approval-card-args").assertTextContains(arguments, substring = true)
+        compose.onNodeWithTag("approval-card-code-block").assertTextContains(script)
+        compose.onNodeWithTag("approval-deny-layout").performScrollTo().assertIsDisplayed()
+    }
+
     private fun verifySettled(language: AppLanguage) {
         val context =
             AppLanguageStore.wrapForLocale(
@@ -217,7 +269,6 @@ private fun layoutApproval() =
         residence = "fixture",
         dataCategoryRes = R.string.approval_category_sensitive,
         boundedRule = null,
-        codeOrCommand = "UI fixture only",
         expectedImpact = "No tool executes in this component test.",
         verifierRes = R.string.approval_verifier_text,
         confirmationDetail = "Review the disclosed arguments.",

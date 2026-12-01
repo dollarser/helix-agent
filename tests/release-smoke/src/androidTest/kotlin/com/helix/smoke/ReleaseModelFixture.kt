@@ -131,7 +131,7 @@ internal class ReleaseModelFixture(
                 call(step.id + "-search", ReleaseDeclaredTools.searchName(request), query)
             } else {
                 check(emitted.add(step.id)) { "Unexpected replay of ${step.id}" }
-                call(step.id, wireName, step.arguments().put("__helix_intent", "Check ${step.id}"))
+                call(step.id, wireName, step.arguments())
             }
         } else {
             if (phase == "stale-capture") {

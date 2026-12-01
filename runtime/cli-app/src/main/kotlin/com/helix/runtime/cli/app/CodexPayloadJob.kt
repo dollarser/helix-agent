@@ -309,7 +309,8 @@ internal class CodexPayloadJobRunner(
         try {
             job?.let(::cancel)
         } finally {
-            worker.shutdownNow()
+            // cancel closes the transport. Let the worker persist its terminal record on exit.
+            worker.shutdown()
         }
     }
 

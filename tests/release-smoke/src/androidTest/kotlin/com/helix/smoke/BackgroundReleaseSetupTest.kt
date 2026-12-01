@@ -16,8 +16,7 @@ class BackgroundReleaseSetupTest {
         ui.ready()
         ui.activate("应用导航", "App navigation")
         ui.activate("设置", "Settings")
-        ui.activate("权限与安全", "Permissions & safety")
-        ui.activate("设置访问权限", "Manage access")
+        ui.activate("授权管理", "Permissions center")
         ui.scrollTo("Shizuku 授权", "Shizuku authorization")
         var card = requireNotNull(ui.node("Shizuku 授权", "Shizuku authorization"))
 

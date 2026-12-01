@@ -22,7 +22,7 @@ HXA-272～279 已有界交付，事实入口见 [status](../../development/statu
 | 多来源 tools_search 与 HXA-252 发现提示 | 在已有发现投影上降低选择与上下文成本 |
 | 本地异步 Job 与取消结算 | 外部长任务按真实 provider 接入，不新增平行任务框架 |
 
-依据：[HXA-225](../../completion-records/HXA-225.md)、[HXA-235](../../development/tasks/HXA-235.md)、[HXA-251](../../completion-records/HXA-251.md)、[视觉 ADR](../../adr/agent/011-tool-multimodal-vision-feedback.md)。当前状态以实时任务和 ADR 为准；历史调研快照不恢复已关闭缺口。
+依据：[HXA-225](../../completion-records/HXA-225.md)、[HXA-235](../../completion-records/HXA-235.md)、[HXA-251](../../completion-records/HXA-251.md)、[视觉 ADR](../../adr/agent/011-tool-multimodal-vision-feedback.md)。当前状态以实时任务和 ADR 为准；历史调研快照不恢复已关闭缺口。
 
 ## 2 调研结论的采用与取舍
 
@@ -334,7 +334,7 @@ CUA 的 JS REPL / Code Mode 是另一项设计选择。若 Helix 以后提供脚
 | --- | --- | --- |
 | 原生 Skill 仍要求 published tools，并由 descriptor 反查拼接正文 | [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt) | HXA-272 统一内容贡献；HXA-278 再改变长正文装载策略 |
 | Skill 元数据未类型化调用资格，read 主要核对启停/来源 | [SkillDocument](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillDocument.kt)、[SkillLoader](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt)、[SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) | HXA-273 统一用户/模型资格和真实激活入口 |
-| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt)、[HXA-271](../../development/tasks/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
+| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt)、[HXA-271](../../completion-records/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
 | 包读取已有格式分支、局部诊断、stdio/host app/未知组件提示 | [PluginPackageReader](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginPackage.kt)、[PluginInstallationService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginInstallationService.kt) | HXA-275 完整化组件矩阵与样例；保持现有安装 owner |
 | Browser 仍直接注册12工具；内部已有 tab/owner 生命周期，没有模型标签列表或条件等待工具 | [BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt)、[BrowserController](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) | HXA-276 收敛贡献；HXA-277 明确资源；HXA-279 增加有界交互 |
 | HelixPlugin 未统一资源释放接口，但领域生命周期已有；Mobile Use 仍为原生 ToolBinding | [HelixPlugin](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) | HXA-277 提取实际资源 owner/句柄，复用 Turn/调度/Runtime 各自权威，不新建 server、执行引擎或状态注册表 |
@@ -348,7 +348,7 @@ CUA 的 JS REPL / Code Mode 是另一项设计选择。若 Helix 以后提供脚
 | C：状态和生效 | [HXA-274](../../completion-records/HXA-274.md) | 复用 HXA-271 阶段6/7/9，补恢复投影/页面导航接口；真实后端恢复仍归原验收 |
 | E1：组件矩阵/作者入口 | [HXA-275](../../completion-records/HXA-275.md) | 诊断不支持的 hooks/LSP/Agent 语义，不因识别字段就执行 |
 | B：Browser 贡献归属 | [HXA-276](../../completion-records/HXA-276.md) | 新目标直接采用 native；不做旧会话/批准迁移或 MCP 包装 |
-| E2：共享资源与生命周期 | [HXA-277](../../completion-records/HXA-277.md)；[HXA-235](../../development/tasks/HXA-235.md)保留原安装矩阵 | 原生实例释放与持久安装验收各有归属，不重建 R3 |
+| E2：共享资源与生命周期 | [HXA-277](../../completion-records/HXA-277.md)；[HXA-235](../../completion-records/HXA-235.md)保留原安装矩阵 | 原生实例释放与持久安装验收各有归属，不重建 R3 |
 | A / R2-B：正文装载与效果 | [HXA-278](../../completion-records/HXA-278.md) | 正确性先于收益结论，基线制品用于对照，生产不保留旧策略分支 |
 | D：UI 交互增量 | [HXA-279](../../completion-records/HXA-279.md) | 首版标签发现、有界等待和观察事实；完整定位器/关闭等由剩余旅程再判断 |
 | 5.9 作者样例 / 第 8 节 Chat Reply | HXA-272/273/275/276 配套交付 | 纯 Skill/native/MCP 样例使用生产路径；Chat Reply 独立 WIP 不被覆盖，长期监听和自动发送不进入本轮 |
@@ -404,9 +404,8 @@ HXA-276 开始时结合 HXA-277 列出资源 owner 和 port，贡献接线与资
 | [ToolBindingStore](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) / [McpToolSource](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolSource.kt) | 精确绑定冲突拒绝和 MCP 来源命名空间；不等于语义去重 |
 | [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpDynamicToolBridge.kt) | MCP 执行进入 Dispatcher 后调用；endpoint/schema 变化、取消和期限保留原事实 |
 | [HXA-252](../../completion-records/HXA-252.md) | 通用发现提示已交付；有限模型对照不代表其他任务或模型的普遍收益 |
-| [HXA-235](../../development/tasks/HXA-235.md) / [HXA-251](../../completion-records/HXA-251.md) / [status](../../development/status.md) | 插件生命周期已交付与尚未关闭的验证范围 |
+| [HXA-235](../../completion-records/HXA-235.md) / [HXA-251](../../completion-records/HXA-251.md) / [status](../../development/status.md) | 插件生命周期已交付与尚未关闭的验证范围 |
 | [Harness 方案](../../architecture/harness-refactor-plan.md) / [候选索引](../../development/candidate-decisions.md) | Job、Code Mode、远程与文档等能力的既有承接边界 |
-
 
 ## 2026-11-05：插件详情统一与信息筛选
 
@@ -414,10 +413,9 @@ Owner 要求统一配置中的“查看详情”和独立详情标签，并判�
 
 配置／连接／修复动作完成时复用管理页刷新事件重新读取事实，避免包身份不变而继续展示旧状态；进入详情和显式失败重试均仅执行原只读快照读取，不触发连接、修复、选择或授权。展示名称不进入原模型事实格式，也不替换 owner、revision、目标或执行身份。新增显示名称触及原服务类体积门禁，原样提取已保存／加载／请求事实投影到独立 app 层只读实现，保留原依赖及判断；UI 分层消除过深嵌套，没有放宽规则或引入新的框架／版本。
 
-完整双渠道 Debug 门禁通过。最终 Developer Debug 保留数据安装于 Helix_API_36／API36，18 项检查全部通过：详情默认／诊断／身份重置／请求拒绝／刷新／失败重试 6，实际安装管理和移除确认 4，会话选择 5，生产页面与真实默认／展开取景 1，完成与未完成配置的真实导航返回 2。首轮管理组失败暴露旧夹具未把横向标签先滚入外层视口，且只提供准备会话却未绑定当前会话及宿主配置回调；配置用例显式设置合成组件不就绪，保留部分可用内容不被整包屏蔽的契约，并验证回调只指向原插件、不连接、不自动选中。修正夹具后对最终候选重跑全部 18 项；原失败未覆盖为通过，截图显示冗长会话状态后也已改为简短“可用”。
+完整双渠道 Debug 门禁通过。最终 Developer Debug 保留数据安装于 Helix_API_36／API36，18 项检查全部通过：详情默认／诊断／身份重置／请求拒绝／刷新／失败重试 6，实际安装管理和移除确认 4，会话选择 5，生产页面与真实默认／展开取景 1，完成与未完成配置的真实导航返回 2。管理夹具先将横向标签滚入外层视口，再绑定当前会话与宿主配置回调。配置用例显式设置合成组件不就绪，保留部分可用内容不被整包屏蔽的契约，并验证回调只指向原插件、不连接、不自动选中。会话状态显示为“可用”。
 
-真实页面的配置、详情默认和诊断展开截图已人工核对；首轮及最终 APK／测试包身份、源码输入、逐项日志和收据保留于 ignored 的 `build/plugin-details-*`。原安全 profile、草稿模型和会话启动目标按字段恢复；专用合成插件／会话由夹具清理，未修改已有目录授权、默认选择或外部账号，未运行真实 MCP／模型服务、使用真机、提交、推送或发布。以上为中文常态模拟器与定向夹具范围，未声称所有语言、字体、OEM 或 Release 均已通过。
-
+真实页面的配置、详情默认和诊断展开截图已人工核对；最终 APK／测试包身份、源码输入、逐项日志和收据保留于 ignored 的 `build/plugin-details-*`。原安全 profile、草稿模型和会话启动目标按字段恢复；专用合成插件／会话由夹具清理，未修改已有目录授权、默认选择或外部账号，未运行真实 MCP／模型服务、使用真机、提交、推送或发布。以上为中文常态模拟器与定向夹具范围，未声称所有语言、字体、OEM 或 Release 均已通过。
 
 ## 2026-11-05：独立技能与插件卡片统一
 
@@ -425,10 +423,9 @@ Owner 要求统一配置中的“查看详情”和独立详情标签，并判�
 
 同时修正旧独立技能使用按钮误开插件选择器的问题：沿用原会话准备和目标校验，再打开现有会话技能选择器；查看或取消不自动启用。选择器复用相同名称与用途，原有会话范围、自动发现和明确调用入口契约保留。本次新增路径触及原页面复杂度门禁，提取选择器的既有状态与交互，而非放宽规则。
 
-最终源码完整双渠道 Debug 门禁通过，并成功生成最终 Developer Debug 测试包。Helix_API_36／API36 保留数据覆盖安装最终 Debug 候选，13 项设备检查通过：技能卡片四项、真实使用与取消一项、生产技能页面一项、原会话技能作用域两项、插件管理四项、原生模型／插件布局一项。四项卡片检查涵盖分组展开／收起、空配置缺席、本地化与英文标识搜索、清空／无结果、导入同名隔离、快照替换与空目录；导航取消和原有会话范围验证没有改写全局启用事实。首轮 13 项执行通过后，人工取景发现技能搜索命中时仍显示另一列表的“没有匹配的插件”；统一页面空结果，仅在两种来源都成功读取且均未命中时显示。新增生产页面的命中／无结果断言后，对最终候选重跑全部 13 项，真实默认分组、技能详情与原插件配置／详情截图已核对；首轮截图保留为未接受的视觉结果。
+最终源码完整双渠道 Debug 门禁通过，并成功生成最终 Developer Debug 测试包。Helix_API_36／API36 保留数据覆盖安装最终 Debug 候选，13 项设备检查通过：技能卡片四项、真实使用与取消一项、生产技能页面一项、原会话技能作用域两项、插件管理四项、原生模型／插件布局一项。四项卡片检查涵盖分组展开／收起、空配置缺席、本地化与英文标识搜索、清空／无结果、导入同名隔离、快照替换与空目录；导航取消和原有会话范围验证没有改写全局启用事实。技能搜索命中时曾误显示另一列表的“没有匹配的插件”。统一页面空结果，仅在两种来源都成功读取且均未命中时显示。新增生产页面的命中／无结果断言后，对最终候选重跑全部 13 项，真实默认分组、技能详情与原插件配置／详情截图已核对。
 
 源码输入、候选／已安装包身份、逐项结果、首轮源码校正边界、主动停止的只读预检与原复杂度失败保留于 ignored `build/skill-catalog-*`。原安全 profile、草稿模型和启动目标恢复；专用合成会话／插件清理。未清数据、修改目录授权、使用真机、调用真实 MCP／模型服务、提交、推送或发布。设备范围为中文常态 Developer／API36，并不代表其他语言视觉、所有字体／OEM 或 Release 验收。
-
 
 ## 2026-11-05：技能检查、精确使用与模型消费验证
 
@@ -440,4 +437,4 @@ Owner 要求继续优化技能的依赖、兼容性与使用衔接。独立卡�
 
 额外通过一次现有配置模型的只读内置帮助问答：首个真实生成请求中确认指定技能正文与用户参数，三次模型生成请求、三次成功的 skills_read_resource、零失败工具，Turn 完成，最终回答正确说明安装不自动执行脚本并引用实际内置章节。没有安装、启用或执行脚本；该用例只证明本次帮助流程的输入、工具、持久结果与模型消费，不能推导所有技能、任意第三方脚本环境、效果提升或性能普遍收益。
 
-取景已核对正常目录／详情、对应技能使用弹窗及返回草稿，所选标记显示本地化名称，内部绑定不变。首轮失败来自继承的浏览器默认选用、载入／刷新尚未完成的断言与跨弹窗同名文本定位；明确夹具前提、等待实际控件和刷新事实、限定 Dialog 角色后保留全部状态／作用域断言，并对最终候选重跑全部检查。主机过程中的 UI 长度／复杂度和语言配置感知问题均已修正，没有放宽门禁；浏览器执行组件判断也有独立边界覆盖。首轮、第二轮、定向复验、最终源码输入和已安装候选身份、逐项日志、真实模型布尔／计数证据与截图均保留于 ignored `build/skill-use-*`，请求头和实际请求正文未写入证据。合成会话按夹具清理；只保留测试缓存证据。原安全 profile、草稿模型与启动目标恢复，未清数据、改目录授权、使用真机、提交、推送或发布，未做 Release／R8 或全语言／字体／OEM 验收。
+取景已核对正常目录／详情、对应技能使用弹窗及返回草稿，所选标记显示本地化名称，内部绑定不变。夹具显式设置浏览器默认选用，等待控件和刷新完成，再按 Dialog 角色定位同名文本。最终候选重跑全部检查，含浏览器执行组件边界和语言配置感知。最终源码输入和已安装候选身份、逐项日志、真实模型布尔／计数证据与截图均保留于 ignored `build/skill-use-*`，请求头和实际请求正文未写入证据。合成会话按夹具清理；只保留测试缓存证据。原安全 profile、草稿模型与启动目标恢复，未清数据、改目录授权、使用真机、提交、推送或发布，未做 Release／R8 或全语言／字体／OEM 验收。

@@ -24,7 +24,7 @@ Core 最终 JVM 354 项、工具框架 261 项通过；App Standard 1467、Advan
 
 格式门禁发现新代码长行与 wildcard imports，按现行规则修正，没有改全局规则。App 编译暴露迁移后的 review DTO/恢复引用，全部当前调用者直接更新。Core 新集成测试首轮 354 项中 4 项失败：fixture 必需元数据方法仍误留未支持，导致 provider 前 fail closed；手工 UNKNOWN 消息无文本/工具调用，违反真实消息约束。补齐校验与实际内存记录、换成匹配原调用的合法样本后，原断言全部保留并通过。内存网关的合成拒绝只证明 Core 回填行为，完整授权由真实 Dispatcher/Room 模拟器回归验证。
 
-源码 fixture 初轮因设备 eval/健康探针保留旧测试包名失败，选择器随目录一起迁移后 297 项通过；文档/ADR/国际化/秘密扫描通过。初轮完整 Debug 被 Detekt 拦下，原子准入按 fresh admission/期望校验/记录提交拆分；不跳过规则、不把旧模拟器候选当最终源码通过。
+源码 fixture 297 项通过；文档/ADR/国际化/秘密扫描通过。初轮完整 Debug 被 Detekt 拦下，原子准入按 fresh admission/期望校验/记录提交拆分；不跳过规则、不把旧模拟器候选当最终源码通过。
 
 ### 最终模拟器范围
 

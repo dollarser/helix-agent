@@ -5,15 +5,20 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.HelixApplication
+import com.helix.app.R
 import com.helix.app.deviceaccess.AccessibilityAuthorization
 import com.helix.app.deviceaccess.RootAuthorization
 import com.helix.app.deviceaccess.ShizukuAuthorization
+import com.helix.app.deviceaccess.ShizukuGrantState
+import com.helix.app.deviceaccess.ShizukuPermissionCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -22,6 +27,46 @@ import org.junit.Test
 
 class ShizukuSettingsDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun authorizationStatusAndActionChangeTogether() {
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val state = androidx.compose.runtime.mutableStateOf(ShizukuGrantState.CHECKING)
+        compose.setContent { MaterialTheme { ShizukuPermissionCard(app, state.value) } }
+        val action = compose.onNodeWithTag("permission-shizuku-manage")
+        val status = compose.onNodeWithTag("permission-shizuku-manage-status")
+        action.assertIsNotEnabled()
+        status.assertTextEquals(app.getString(R.string.device_access_status_checking))
+
+        fun verify(
+            grant: ShizukuGrantState,
+            label: Int,
+            button: Int,
+        ) {
+            compose.runOnIdle { state.value = grant }
+            status.assertTextEquals(app.getString(label))
+            action.assertIsEnabled().assertTextEquals(app.getString(button))
+        }
+        verify(
+            ShizukuGrantState.UNAVAILABLE,
+            R.string.device_access_shizuku_unavailable,
+            R.string.device_access_shizuku_open,
+        )
+        compose.onNodeWithText(app.getString(R.string.shizuku_check_manager)).assertExists()
+        verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)
+        verify(ShizukuGrantState.GRANTED, R.string.device_access_authorized, R.string.shizuku_manage_permission)
+        verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)
+    }
+
+    @Test fun permissionDispatcherHasNoVisibleWindow() {
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val component =
+            android.content.ComponentName(
+                app,
+                com.helix.tools.deviceaccess.ShizukuPermissionActivity::class.java,
+            )
+        val info = app.packageManager.getActivityInfo(component, 0)
+        assertEquals(android.R.style.Theme_NoDisplay, info.themeResource)
+    }
 
     @Test fun systemAuthorizationDoesNotContainOrConnectMobileUse() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
@@ -54,7 +99,10 @@ class ShizukuSettingsDeviceTest {
         compose.onNodeWithTag("automation-all-applications").assertDoesNotExist()
         assertEquals(before, mobile?.status())
         assertEquals(null, opened)
-        compose.onNodeWithTag("permission-shizuku-manage").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("permission-shizuku-manage").assertIsEnabled() }.isSuccess
+        }
+        compose.onNodeWithTag("permission-shizuku-manage").performClick()
         if (!com.helix.tools.deviceaccess.DeviceAccess
                 .shizukuReady() &&
             app.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") == null

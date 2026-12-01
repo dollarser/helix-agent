@@ -4,26 +4,34 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.feature.conversation.R
 import com.helix.ui.shared.UiLabels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,6 +60,64 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
             2f,
             archived = true,
         )
+
+    @Test
+    fun pendingAndFailedSearchKeepEmptyStateHiddenAndRetryExactQuery() {
+        val query = "sunrise "
+        val search = mutableStateOf(SessionSearchUiState(query = query, loading = true))
+        var retried: String? = null
+        compose.setContent {
+            searchList(search.value, onSearch = { retried = it })
+        }
+        val loading = compose.onNodeWithTag("chat-session-search-loading")
+        val empty = compose.onNodeWithTag("chat-session-search-empty")
+        val retry = compose.onNodeWithTag("chat-session-search-retry")
+        loading.assertIsDisplayed()
+        empty.assertDoesNotExist()
+        retry.assertDoesNotExist()
+        compose.runOnIdle { search.value = SessionSearchUiState(query = query, failed = true) }
+        loading.assertDoesNotExist()
+        empty.assertDoesNotExist()
+        retry.assertIsDisplayed().performClick()
+        assertEquals(query, retried)
+        compose.runOnIdle { search.value = SessionSearchUiState(query = query) }
+        retry.assertDoesNotExist()
+        empty.assertIsDisplayed()
+    }
+
+    @Test
+    fun restoredSearchDoesNotRepeatInitialFocusRequest() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { searchList(SessionSearchUiState(query = "sunrise"), focusSearch = true) }
+        val field = compose.onNodeWithTag("chat-session-search-field")
+        field.assertIsFocused()
+        field.performImeAction()
+        field.assertIsNotFocused()
+        restoration.emulateSavedInstanceStateRestore()
+        field.assertIsNotFocused()
+    }
+
+    @Composable
+    private fun searchList(
+        search: SessionSearchUiState,
+        focusSearch: Boolean = false,
+        onSearch: (String) -> Unit = {},
+    ) {
+        SessionListSection(
+            sessions = emptyList(),
+            search = search,
+            onNew = {},
+            onOpen = {},
+            onArchive = {},
+            onRestore = {},
+            onTasks = {},
+            onRename = {},
+            onNavigation = {},
+            onSearch = onSearch,
+            focusSearch = focusSearch,
+            showHeader = false,
+        )
+    }
 
     private fun verifyLayout(
         title: String,
@@ -100,14 +166,20 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
                     com.helix.feature.conversation.R.string.chat_archive
                 },
             )
-        val actionText = compose.onNodeWithText(actionLabel, useUnmergedTree = true).assertIsDisplayed()
-        assertEquals(1, actionText.textLayout().lineCount)
-        assertTrue(actionText.getUnclippedBoundsInRoot().right <= rowBounds.right)
+        val actionText = compose.onNodeWithText(actionLabel, useUnmergedTree = true)
+        actionText.assertDoesNotExist()
         screenshot("${title.length}-$fontScale-$archived")
-        titleNode.performClick()
-        assertEquals(session.id, opened)
+        compose
+            .onNodeWithTag("chat-session-menu-fixture")
+            .assertContentDescriptionEquals(context.getString(R.string.chat_session_actions, title))
+            .performClick()
+        assertEquals(null, opened)
+        assertCompleteSingleLine(actionText.assertIsDisplayed().textLayout())
         compose.onNodeWithTag(if (archived) "chat-restore" else "chat-archive").assertIsDisplayed().performClick()
         assertEquals(session.id, action)
+        actionText.assertDoesNotExist()
+        row.performClick()
+        assertEquals(session.id, opened)
     }
 
     private fun showSession(

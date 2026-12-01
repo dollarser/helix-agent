@@ -15,7 +15,8 @@ for path in files:
         tool_results += message['role'] == 'tool'
         for call in message.get('calls', []):
             args = json.loads(call['arguments'])
-            assert '__helix_intent' not in args, f'Presentation metadata replayed in {path.name}'
+            if call['name'] in {'bash', 'code_linux_run', 'code_linux_job_start'}:
+                assert 'description' not in args, f'Command presentation replayed in {path.name}'
             history_calls += 1
 result = {'requests': len(files), 'historyCalls': history_calls, 'toolResults': tool_results,
           'presentationMetadataReplayed': False}

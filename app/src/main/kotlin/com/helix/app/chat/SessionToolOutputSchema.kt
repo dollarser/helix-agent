@@ -30,14 +30,19 @@ internal object SessionToolOutputSchema {
                 }
 
                 "session_read" -> {
-                    """"messageId":$STRING,"contentHash":$STRING,"content":$STRING,
+                    """"messageId":$STRING,"contentHash":$STRING,"content":$STRING,"readHint":$STRING,
                     "offset":$INTEGER,"totalCharacters":$INTEGER,"truncated":$BOOLEAN,
                     "nextOffset":{"type":"integer","minimum":0,
                     "description":"Continue at this Unicode code-point offset when truncated."},"citation":$STRING""" to
                         "\"messageId\",\"contentHash\",\"content\",\"offset\",\"totalCharacters\",\"truncated\""
                 }
 
-                "session_rename", "session_archive", "session_restore" -> {
+                "session_archive", "session_restore" -> {
+                    """"sessionId":$STRING,"applied":$BOOLEAN,"archived":$BOOLEAN""" to
+                        "\"sessionId\",\"applied\",\"archived\""
+                }
+
+                "session_rename" -> {
                     """"sessionId":$STRING,"applied":$BOOLEAN,"title":$STRING""" to "\"sessionId\",\"applied\""
                 }
 

@@ -343,6 +343,10 @@ class SkillRepositoryTest {
         assertTrue(script.content.contains("must not auto-run"))
         assertEquals(listOf("scripts/run.js"), repository.scripts(key, "session", null).map { it.relativePath })
         assertEquals(key.snapshotHash, repository.scriptSnapshot(key, "session", null).snapshotHash)
+        write(snapshot.directory, "references/guide.txt", "replacement".toByteArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            repository.readResource(key, "references/guide.txt", "session")
+        }
         write(snapshot.directory, "scripts/run.js", "changed".toByteArray())
         assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "session", null) }
         assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "scripts/run.js", "session") }

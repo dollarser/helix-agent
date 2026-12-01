@@ -18,12 +18,14 @@ import com.helix.core.agent.turn.ToolResultsCommitReceipt
 import com.helix.core.agent.turn.TurnRoundCoordinator
 import com.helix.core.agent.turn.TurnRoundStore
 import com.helix.core.agent.turn.TurnSteeringInput
+import com.helix.core.model.AttachmentPurpose
 import com.helix.core.model.Clock
 import com.helix.core.model.ModelRole
 import com.helix.core.model.TurnState
 import com.helix.core.model.input.ConversationReferenceSnapshotInput
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.MessageAttachmentRepository
+import com.helix.core.storage.repository.SessionInputState
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -241,7 +243,11 @@ internal class RoomTurnRoundStore(
                         listOf(
                             MessageAttachmentRepository.Binding(
                                 image.artifactId,
-                                com.helix.core.model.AttachmentPurpose.TOOL_OBSERVATION,
+                                if (image.registeredScreenCapture) {
+                                    AttachmentPurpose.SCREEN_CAPTURE
+                                } else {
+                                    AttachmentPurpose.TOOL_OBSERVATION
+                                },
                                 image.sha256,
                             ),
                         ),
@@ -259,6 +265,44 @@ internal class RoomTurnRoundStore(
         } else {
             ToolResultsCommitReceipt.NEXT_MODEL_OPENED
         }
+    }
+
+    override fun openResponseReview(
+        checkpoint: TurnTerminalCheckpoint,
+        notice: TurnMessageDraft,
+        nextModelCallId: String,
+    ): Boolean {
+        var opened = false
+        storage.withTransaction {
+            val turn = storage.turns.resolve(turnId)
+            if (turn.state != TurnState.RECEIVING_MODEL.name ||
+                pendingSteering() ||
+                storage.messages.byTurn(turnId).any { it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX) }
+            ) {
+                return@withTransaction
+            }
+            storage.messages.append(
+                idGenerator(),
+                sessionId,
+                turnId,
+                ModelRole.ASSISTANT.name,
+                ChatHistoryBuilder.KIND_TEXT,
+                checkpoint.assistantText,
+            )
+            storage.messages.append(idGenerator(), sessionId, turnId, notice.role.name, notice.kind, notice.content)
+            storage.modelCalls.update(
+                storage.modelCalls.resolve(checkpoint.modelCallId),
+                CALL_COMPLETED,
+                checkpoint.usageJson,
+                null,
+            )
+            val step = checkpoint.modelStep + 1
+            val building = storage.turns.updateState(turn, TurnState.BUILDING_CONTEXT, step, null, null)
+            storage.modelCalls.append(nextModelCallId, turnId, providerSnapshot, CALL_RUNNING)
+            storage.turns.updateState(building, TurnState.WAITING_MODEL, step, null, null)
+            opened = true
+        }
+        return opened
     }
 
     override fun appendSteeringBeforeRequest(
@@ -286,8 +330,7 @@ internal class RoomTurnRoundStore(
         var committedTerminal: ModelStreamTerminal? = null
         storage.withTransaction {
             val turn = storage.turns.resolve(turnId)
-            val head = storage.sessionInputs.headSteer(sessionId, turnId)
-            val pending = head?.state == com.helix.core.storage.repository.SessionInputState.PENDING
+            val pending = pendingSteering()
             if (turn.state == TurnState.CANCELLING.name) {
                 // The host owns stop-reason settlement. Do not preempt its durable error code.
                 boundary = ResponseInputBoundary.CANCELLED
@@ -302,7 +345,7 @@ internal class RoomTurnRoundStore(
                             sessionId,
                             turnId,
                             ModelRole.ASSISTANT.name,
-                            ChatHistoryBuilder.KIND_TEXT,
+                            assistantResponseKind(storage.messages.byTurn(turnId)),
                             stream.assistantText,
                         )
                     }
@@ -338,9 +381,12 @@ internal class RoomTurnRoundStore(
         return ResponseCommitReceipt(boundary, committedTerminal)
     }
 
+    private fun pendingSteering(): Boolean =
+        storage.sessionInputs.headSteer(sessionId, turnId)?.state == SessionInputState.PENDING
+
     private fun currentSteeringMatches(draft: TurnSteeringInput): Boolean {
         val current = storage.sessionInputs.headSteer(sessionId, turnId) ?: return false
-        return current.state == com.helix.core.storage.repository.SessionInputState.PENDING &&
+        return current.state == SessionInputState.PENDING &&
             current.inputId == draft.inputId && current.revision == draft.revision &&
             storage.sessionInputs.delegationAllowed(current) &&
             current.configuration.providerId == draft.configuration.providerId &&

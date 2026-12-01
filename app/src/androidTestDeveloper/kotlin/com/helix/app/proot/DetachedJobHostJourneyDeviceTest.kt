@@ -47,7 +47,7 @@ class DetachedJobHostJourneyDeviceTest {
                 Properties().apply {
                     setProperty("session", f.session)
                     setProperty("port", server.port.toString())
-                    setProperty("output", f.output.name)
+                    setProperty("output", f.output.relativeTo(app.filesDir).path)
                 }
             marker.outputStream().use {
                 facts.store(it, "Synthetic ordinary-process fixture")
@@ -81,7 +81,7 @@ class DetachedJobHostJourneyDeviceTest {
         }
         assertNull(ExecutionOwnershipStore(File(app.filesDir, "execution-admission/owner")).read())
         assertFalse(DetachedJobDashboard.read(storage).single { it.callId == job.callId }.settlementPending)
-        val output = File(app.filesDir, "workspaces/app/output/${facts.getProperty("output")}")
+        val output = File(app.filesDir, facts.getProperty("output"))
         assertEquals("host-job-result", output.readText())
         assertEquals(1, storage.turns.listBySession(session).size)
         assertEquals(2, storage.toolCalls.listByTurn(turn.id).size)

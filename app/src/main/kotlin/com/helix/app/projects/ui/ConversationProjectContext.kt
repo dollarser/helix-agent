@@ -13,7 +13,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,21 +24,34 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
 import com.helix.app.files.FileManagerService
+import com.helix.app.projects.ProjectParentDirectory
 import com.helix.app.projects.ProjectService
+import com.helix.core.workspace.FileScopePath
 import com.helix.feature.conversation.application.ChatService
 import com.helix.feature.conversation.presentation.ChatScreenState
 import com.helix.ui.shared.indicatedVerticalScroll
 import com.helix.ui.shared.R as SharedR
 
-/** Project selection belongs to session settings; directory controls have their own section. */
+/** The composer and session settings share project selection and directory access resolution. */
 @Composable
 @Suppress("FunctionName", "LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 internal fun ConversationProjectContext(
     service: ProjectService,
     files: FileManagerService,
+    parentDirectory: ProjectParentDirectory,
     chat: ChatService,
     screen: ChatScreenState,
     onOpen: (String) -> Unit,
+    entry: @Composable (String?, () -> Unit) -> Unit = { name, open ->
+        com.helix.app.ui.SettingsEntryRow(
+            stringResource(R.string.nav_projects),
+            R.drawable.ic_drawer_work,
+            open,
+            Modifier.testTag("conversation-project"),
+            name ?: stringResource(R.string.project_none),
+            enabled = !screen.isSending,
+        )
+    },
 ) {
     val session = screen.openSessionId ?: return
     val projects by service.projects.collectAsStateWithLifecycle(emptyList())
@@ -52,24 +65,34 @@ internal fun ConversationProjectContext(
                 ?.projectId
         }
     val project = projects.firstOrNull { it.id == current }
-    var selecting by remember(session) { mutableStateOf(false) }
-    var creating by remember(session) { mutableStateOf(false) }
+    var selecting by rememberSaveable(session) { mutableStateOf(false) }
+    var creating by rememberSaveable(session) { mutableStateOf(false) }
     val actions = rememberProjectActions()
 
+    suspend fun applySelection(id: String?) {
+        check(chat.selectConversationProject(session, id)) { "PROJECT_CHANGED" }
+        selecting = false
+    }
+    val access =
+        androidx.compose.runtime.key(session) {
+            rememberProjectAccess(parentDirectory, actions) { id -> applySelection(id) }
+        }
+
     fun choose(id: String?) {
-        actions.run {
-            check(chat.selectConversationProject(session, id)) { "PROJECT_CHANGED" }
-            selecting = false
+        val item = projects.firstOrNull { it.id == id }
+        if ((screen.isDraft || screen.isNewConversation) && item != null) {
+            actions.run {
+                access(
+                    item.id,
+                    FileScopePath(item.workspaceId, item.relativePath).toModelReference(),
+                    false,
+                )
+            }
+        } else {
+            actions.run { applySelection(id) }
         }
     }
-    com.helix.app.ui.SettingsEntryRow(
-        stringResource(R.string.nav_projects),
-        R.drawable.ic_drawer_work,
-        { selecting = true },
-        Modifier.testTag("conversation-project"),
-        project?.name ?: stringResource(R.string.project_none),
-        enabled = !screen.isSending,
-    )
+    entry(project?.name) { selecting = true }
 
     if (selecting) {
         AlertDialog(
@@ -119,13 +142,49 @@ internal fun ConversationProjectContext(
         )
     }
     if (creating) {
-        ProjectEditor(service, files, null, {
-            creating = false
-            selecting = true
-        }) { id ->
+        val attach: (String) -> Unit = { id ->
             creating = false
             selecting = true
             choose(id)
+        }
+        ProjectCreateDialog(
+            service,
+            files,
+            parentDirectory,
+            onDismiss = {
+                creating = false
+                selecting = true
+            },
+            existingAction = R.string.project_link_chat,
+            onExisting = attach,
+            onArchived = { id ->
+                creating = false
+                onOpen(id)
+            },
+            onCreated = attach,
+        )
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongParameterList")
+internal fun DraftProjectShortcut(
+    service: ProjectService?,
+    files: FileManagerService?,
+    parentDirectory: ProjectParentDirectory?,
+    chat: ChatService,
+    screen: ChatScreenState,
+    enabled: Boolean,
+    onOpen: (String) -> Unit,
+) {
+    if (service == null || files == null || parentDirectory == null) return
+    ConversationProjectContext(service, files, parentDirectory, chat, screen, onOpen) { name, open ->
+        TextButton(onClick = open, enabled = enabled, modifier = Modifier.testTag("chat-draft-project")) {
+            Text(
+                name ?: stringResource(R.string.draft_choose_project),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }

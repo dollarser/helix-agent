@@ -6,6 +6,7 @@ import com.helix.runtime.proot.client.DetachedJobClient
 import com.helix.runtime.proot.ipc.DetachedJobBinding
 import com.helix.runtime.proot.ipc.ProotJobRecord
 import com.helix.runtime.proot.ipc.ProotJobState
+import com.helix.tools.framework.ExecutionOwnership
 import com.helix.tools.framework.JobObservation
 import com.helix.tools.framework.JobObservationBinding
 import com.helix.tools.framework.JobObservationPort
@@ -24,7 +25,11 @@ internal class LinuxJobObservationPort(
     ): JobObservationBinding = resolveOriginal(sessionId, handle).observationBinding()
 
     override fun isCurrent(binding: JobObservationBinding): Boolean =
-        resolveOriginal(binding.sessionId, binding.handle).observationBinding() == binding
+        try {
+            resolveOriginal(binding.sessionId, binding.handle).observationBinding() == binding
+        } catch (_: ExecutionOwnership.ControlBindingRejected) {
+            false
+        }
 
     override fun query(binding: JobObservationBinding): JobObservation? {
         val original = resolveOriginal(binding.sessionId, binding.handle)

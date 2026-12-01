@@ -62,6 +62,9 @@ interface TurnDao {
     @Query("SELECT * FROM turns WHERE sessionId = :sessionId ORDER BY startedAt ASC, rowid ASC")
     fun listBySession(sessionId: String): List<TurnEntity>
 
+    @Query("SELECT COUNT(*) FROM turns WHERE sessionId = :sessionId")
+    fun countBySession(sessionId: String): Int
+
     @Query("SELECT * FROM turns WHERE id IN (:ids) ORDER BY startedAt ASC, rowid ASC")
     fun byIds(ids: List<String>): List<TurnEntity>
 

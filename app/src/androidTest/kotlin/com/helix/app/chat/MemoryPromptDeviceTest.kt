@@ -7,7 +7,7 @@ import com.helix.app.application.context.SystemPromptRequest
 import com.helix.app.infrastructure.prompt.StoredSystemPromptFactsProvider
 import com.helix.app.infrastructure.prompt.packagedPromptTemplates
 import com.helix.app.memory.MemoryService
-import com.helix.app.projects.ProjectService
+import com.helix.app.projects.createProjectFixture
 import com.helix.core.agent.TrustLevel
 import com.helix.core.model.AgentMode
 import com.helix.core.model.SessionPermissionMode
@@ -28,24 +28,25 @@ import java.util.UUID
 class MemoryPromptDeviceTest {
     @Test
     @Suppress("LongMethod") // Keep both project identities, production prompt checks and fixture cleanup together.
-    fun projectsSharingADirectoryDoNotShareMemoryOrInstructions(): Unit =
+    fun sessionsSharingADirectoryRetainSeparateProjectMemoryAndInstructions(): Unit =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val id = "project-memory-prompt-${UUID.randomUUID()}"
             val root = File(context.cacheDir, id)
             val storage = HelixStorage.open(context, "$id.db", root)
             try {
-                val projects = ProjectService(storage) { it }
-                val first = projects.save(null, "First", "", "FIRST_INSTRUCTIONS", null)
+                val first = storage.createProjectFixture("First", "FIRST_INSTRUCTIONS")
                 val record = requireNotNull(storage.projects.find(first))
                 val shared = FileScopePath(record.workspaceId, record.relativePath).toModelReference()
-                val second = projects.save(null, "Second", "", "SECOND_INSTRUCTIONS", shared)
+                val second = storage.createProjectFixture("Second", "SECOND_INSTRUCTIONS")
                 val a =
                     com.helix.app.projects
                         .createProjectSessionFixture(storage, first, null, null)
                 val b =
                     com.helix.app.projects
-                        .createProjectSessionFixture(storage, second, null, null)
+                        .createProjectSessionFixture(storage, first, null, null)
+                // Moving a session changes membership and retains its working directory.
+                storage.projects.assign(b, second)
                 val memory =
                     MemoryService(
                         MarkdownMemoryStore(File(root, "memory").toPath()),

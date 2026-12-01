@@ -27,7 +27,7 @@ Deciders: project owner（开始执行收集/知识库第一阶段）；实现 A
 - 当前 Owner 决定采用文档优先：资料原件、笔记和知识固定共享保存，不提供私有／共享切换，不首次强制 SAF，不逐次询问；正文不再以 `library.db` 为权威。应用自有 MediaStore.Files 文件固定放在 `Documents/Helix/library/`，使用开放 Markdown／原格式，目录和搜索可重建；回答历史、会话来源身份及内部快照保持私有。目录授权和共享位置不自动授予模型权限。此替换已接通并完成当前主机及有界模拟器验收，其他设备和真实授权边界见[存储记录](../../development/document-first-storage.md)；不得用设计 accepted 宣称完整交付。不新增向量数据库、账号或同步基础设施；可选嵌入接入见下文。
 - 收集 Activity 在临时 URI 授权有效期间保持存活，应用作用域进行有界物化：最多八文件、单文件 16 MiB、文字 200000 字符。只接收 content URI，不让外部调用者借用本应用 FileProvider 路径。文件名仅展示，不参与存储路径。按文字和实际文件字节摘要去重；相同材料保留首次来源/时间。
 - IMPORTING/QUEUED/EXTRACTING 是持久状态。每个完成文件登记后再继续；进程中断后 IMPORTING 明确标不完整并要求重分享，排队/提取项从本机原件重试。不宣称临时 URI 可永久恢复或断电事务。失败不得显示完成，已接收资料不丢弃。
-- 本机 PDF/DOCX/HTML 提取复用现有有界文本提取器；图片及未知文件只保存原件，不冒充 OCR 或完整 PDF 理解。用户需要视觉识别时，复用会话图片及文档逐页查看功能，经原披露与权限边界交给当前视觉模型；不新增本地 OCR，不自动上传或把结果当作已审核知识。链接只通过现有公开网络 SSRF/TLS/重定向防护 transport 抓取，不携带浏览器 Cookie/登录态、不执行脚本、不绕过登录。保留分享 URL 与公开页面原始快照；通用可见文字提取不能证明正文完整，页面明确标注未核验，失败/登录/超限均标不完整。
+- 本机 PDF、DOCX、PPT、PPTX 和 HTML 提取复用现有有界解析器；图片及未知文件只保存原件，不冒充 OCR 或完整 PDF 理解。用户需要视觉识别时，复用会话图片及文档逐页查看功能，经原披露与权限边界交给当前视觉模型；不新增本地 OCR，不自动上传或把结果当作已审核知识。链接只通过现有公开网络 SSRF/TLS/重定向防护 transport 抓取，不携带浏览器 Cookie/登录态、不执行脚本、不绕过登录。保留分享 URL 与公开页面原始快照；通用可见文字提取不能证明正文完整，页面明确标注未核验，失败/登录/超限均标不完整。
 - 原始资料、提取内容和来源附属摘要独立，来源附属摘要不是已确认知识。用户可直接写知识笔记，从单源提炼，或选择最多八份来源综合。笔记引用保存有界片段、来源身份/时间/完整性与内容摘要；来源重新提取不静默更新笔记或引用。
 - 模型处理统一进入既有会话：用户选择引用，确认实际发送内容与目标后提问。知识库不持有第二套模型配置、生成确认或请求状态机。普通回复可显式保存为笔记，绑定会话/消息/正文摘要和当时引用；重复保存不重复创建，也不覆盖后续用户编辑。保存不等于核对或知识提炼。
 - 旧记录中的模型建议仍可查看并明确载入编辑器，旧问答的冻结来源、正文及状态保留；中断恢复只标 INTERRUPTED，不重放模型请求。旧 READY 问答可原子保存为笔记并登记 savedNoteId，失败记录不得伪装可保存成功。删除被替代的独立问答/笔记生成 transport 与旧 UI，而非只隐藏入口。
@@ -43,6 +43,8 @@ Deciders: project owner（开始执行收集/知识库第一阶段）；实现 A
 `knowledge_search/read` 复用同一注册/Dispatcher/策略链。未附带引用时仍需独立、默认关闭的全库读取开关；显式 `referenceInputId/referenceHash` 始终只读该会话已接受的所选清单，即使全库开关开启也不扩范围。服务端以持久输入→USER 消息绑定与运行中的原工具调用核验身份，模型 ID/路径不是权限。只读工具在 Plan/Agent 及启用工具的 Chat 中可见；不支持工具的模型、关闭/禁用读取工具时发送前明确提示，不全文回退。
 
 ### 按需文本读取
+
+所选 Office 资料的关键词命中完整落在同一段落、表格行或幻灯片时，`knowledge_search` 返回 `originalRead`。沿用同一会话的引用范围调用 `knowledge_read`，即可从原件中的命中词开始读。`fileIndex` 从 0 开始，Word 的 `block`、PowerPoint 的 `slide` 从 1 开始，`offset` 按该位置内的 Unicode 码点计数。讲者备注跟在对应幻灯片正文后。若该位置文字被解析器裁剪，结果保留 `truncated`，仅在还有可读文字时给出 `nextOffset`。旧收藏可在资料详情中重新提取位置索引。
 
 PDF 原件可用 `knowledge_read` 的 `fileIndex/page` 逐页读取，`offset/limit` 是该页 Unicode code-point 半开区间，返回 `nextOffset`、真实页码、总字符及截断；原件模式的 `contentHash` 绑定来源修订。正文摘录分页的 `contentHash` 仍绑定提取正文。原件字节须匹配清单 SHA256，清单/报告/正文变化使已选修订失效；缺少已核实原件身份须明确重新提取，不猜路径或默读新文件。所选资料的原件页不会授权其他来源或全库。关键词搜索只覆盖当前可读提取文本，不等于搜索过所有原件页，无命中不能声称整份 PDF 没有答案。
 
@@ -103,6 +105,14 @@ PDF 原件可用 `knowledge_read` 的 `fileIndex/page` 逐页读取，`offset/li
 官方项目与 Android 文档见上表。许可与运行边界继续遵循 [AGENTS.md](../../../AGENTS.md)、[有界文档读取](006-pdf-reading.md)、[模型数据预算](../agent/006-model-data-budget-boundaries.md)。
 
 ## Decision history
+
+- **2026-11-30　按已解析的 Office 类型打开原件。** 分享方报告 ZIP、通用二进制或通配 MIME 时，文件名可选择候选解析器。隔离解析器成功检查该原件后，提取报告按文件记录确认的 MIME；后续正文分页超时仍保留已确认的类型。用户打开原件时，Android `ACTION_VIEW` 携带原件的 content URI、显式 MIME 和临时只读授权，使系统能匹配 Office 查看器。格式检查失败则使用分享方报告的 MIME。用户重新提取时清除上次的确认结果，再据本次检查写入，不迁移旧资料。Android 的 `setDataAndType` 支持同时指定 URI 和类型；Apache Tika 的 OOXML 检测器通过包关系和核心部件的内容类型识别文档，说明单凭 ZIP 容器或后缀不足以确认 Office 子类型。[Android Intent](https://developer.android.com/reference/android/content/Intent#setDataAndType(android.net.Uri,%20java.lang.String)) · [Apache Tika OPCPackageDetector](https://github.com/apache/tika/blob/main/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/main/java/org/apache/tika/detect/microsoft/ooxml/OPCPackageDetector.java)
+
+  API 36 上，Standard 隔离验证包和普通 Developer Debug 各通过两项设备回归。批量导入后逐文件核对了打开原件的 MIME、URI 只读授权和原件字节；重新提取时，格式检查失败会恢复分享方报告的类型，检查再次成功后恢复 Office 类型。[设备测试](../../../app/src/androidTest/kotlin/com/helix/app/knowledge/KnowledgeCollectionDeviceTest.kt)
+
+- **2026-11-30　从知识资料读回 Office 原件。** 收藏 DOCX 时按段落和表格行提取，收藏 PPT/PPTX 时按放映顺序提取页内文字及讲者备注。会话沿用 `knowledge_search` 查找已提取文字；`knowledge_read` 用 `fileIndex` 配合 `block` 或 `slide` 读回指定原件，位置从 1 开始。原件修订、会话引用和本地点击预览沿用同一授权与版本校验。PowerPoint Copilot 以幻灯片作为回答出处，NotebookLM 用所选来源约束回答；Android 可从 Office 结构可靠取得块号、页序和文字，但无法据此推断 Word 排版页码或图片中的文字。[PowerPoint Copilot](https://support.microsoft.com/en-us/powerpoint/copilot/summarize-your-presentation-with-copilot-in-powerpoint) · [NotebookLM 来源](https://support.google.com/gemininotebook/answer/16179559?hl=en) · [本机原件读取契约](006-pdf-reading.md#decision)
+
+  验证：Standard、Developer 均通过完整 Debug 门禁。API 36 Developer 模拟器通过 11 项设备测试，其中 3 项从 MediaStore 分享导入开始，按已选资料搜索 DOCX 表格行、PPT/PPTX 备注，从返回位置读回原件并验证本地引用片段一致，同时检查未分享资料、原件字节变化和来源修订过期。其余 8 项覆盖既有 PDF 知识读取和 Office 文档读写。上述 3 项使用测试资料存储后端。另在同一 API 36 Developer 日用模拟器上，通过实际资料库和内置 `gpt-6-luna` 完成一次所选 PPTX 对话。全库访问关闭时，模型先搜索备注关键词，再读回第 2 张幻灯片原件，答出搜索结果中未出现的随机核验码。回答包含原件读取返回的完整引用，本地解析出的片段与原件读取结果一致。物理设备未测。
 
 - 2026-10-26：补齐共享文件重装后的显式恢复入口。用户选择旧 `library` 目录后，只读校验当前格式并一次性导入当前应用拥有的共享库；稳定内容 ID/冻结来源保留，原件引用重绑定，原目录不修改、不自动同步，不维护双权威正文。相同内容可重试，冲突不覆盖，缺失/失权/中断不冒充恢复成功；不恢复权限、私有历史或自动续跑外部效果。正常使用不要求目录授权，不增加旧 Room 格式兼容链。
 

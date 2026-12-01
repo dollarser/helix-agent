@@ -66,6 +66,29 @@ class AutomationConversationRuntimeTest {
         assertEquals(b, grants().find("b"))
     }
 
+    @Test fun accessibilityScreenshotAdmissionTracksTheOriginalGrantAndPlatform() {
+        val manager = manager()
+        val restricted = grants().authorize("a", setOf("com.app.one"), false)
+        val on = manager.activate(restricted)
+        assertEquals("SCREENSHOT_REQUIRES_API_30", on.accessibilityScreenshotError(29))
+        assertEquals("WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT", on.accessibilityScreenshotError(33))
+        assertNull(on.accessibilityScreenshotError(34))
+        val disabled = restricted.copy(shareScreens = false)
+        assertFalse(on.matchesGrant(null))
+        assertFalse(on.matchesGrant(disabled))
+        val off = manager.activate(disabled)
+        assertNotEquals(on.id, off.id)
+        assertEquals("SCREEN_SHARING_NOT_AUTHORIZED", off.accessibilityScreenshotError(34))
+        val whole = grants().authorize("b", emptySet(), true)
+        assertNull(manager.activate(whole).accessibilityScreenshotError(30))
+        val excluded = whole.copy(scope = whole.scope.copy(deniedPackages = setOf("com.app.two")))
+        assertEquals(
+            "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT",
+            manager.activate(excluded).accessibilityScreenshotError(33),
+        )
+        assertFalse(off.matchesGrant(whole))
+    }
+
     @Test fun runtimeActionCountersCannotExhaustPersistentConversationConfiguration() {
         val grant = grants().authorize("a", emptySet(), true)
         val manager = manager()

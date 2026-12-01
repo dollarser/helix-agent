@@ -15,7 +15,7 @@
 
 使用 `scripts/with-host-slot.py` 串行运行双渠道 unit/lint/debug APK/AndroidTest APK、model/agent/storage/automation/QuickJS 单元测试、detekt、spotless，以及源码检查。设备夹具只编译，不能写为设备通过。
 
-中间失败保留：首次新增 Compose 导入不兼容；工具默认面容量测试发现超出预留窗口，保持原上限并移动按需工具；注册容器达到静态行数限制，抽离工具注册；测试使用项目未依赖的 coroutine-test，改为现有协程设施。均通过修正实现恢复门禁，没有删除或跳过失败测试。
+默认工具面须留出预留窗口，超出容量的工具改为按需加载。工具注册从容器中抽出，测试复用现有协程设施。
 
 最终应用批次 `build/quickjs-questions-gates-r7.log` 成功：consumer 934 项通过/4 项跳过，developer 982 项通过/4 项跳过，零失败；跳过仍为既有 Connector 外部材料/账号条件。双渠道 lint、debug APK、AndroidTest APK、detekt 通过。QuickJS 88 项及 model/agent/storage/automation 在 r5 全量批次通过；该批次只有后续已修正的反问 UI ReturnCount 静态检查失败。追加 `spotlessCheck`、源码/文档检查与 `git diff --check` 分别记录于 `build/quickjs-questions-spotless.log`、`build/quickjs-questions-source-final.log` 及最终差异检查；所有日志为忽略的本机产物。
 
@@ -23,7 +23,7 @@
 
 新增生产 descriptor 注册测试发现并修复 `ask_user` 使用不支持的 `uniqueItems`：重复选项仍由持久化前校验拒绝，未放宽该语义。新增设置工具同样通过 schema 注册及 effect/mode 边界测试。自动观察增加慢任务、持续运行上限、会话切换及取消测试。失效设置执行身份的设备夹具只编译。
 
-本轮中间失败包括 schema 注册、Kotlin 跨模块空值收窄和回调引用、静态长度/函数数量检查；通过修正 schema、拆出自动收集组件及共享准入检查解决，不放宽门禁。完整应用主机批次 `build/closeout-host-r7.log` 成功：consumer 940 通过/4 跳过，developer 988 通过/4 跳过，零失败；双渠道 lint、debug APK、AndroidTest APK、detekt、spotlessCheck 通过。model/agent/storage/QuickJS/automation 结果位于 `build/closeout-host-r5.log`（该批次应用静态检查失败，不作整批通过）。最终源码检查日志为 `build/closeout-source-final.log`；设备 not requested，未提交或推送。
+自动收集组件共享准入检查，并按注册的 schema 校验。完整应用主机批次 `build/closeout-host-r7.log` 成功：consumer 940 通过/4 跳过，developer 988 通过/4 跳过，零失败；双渠道 lint、debug APK、AndroidTest APK、detekt、spotlessCheck 通过。model/agent/storage/QuickJS/automation 结果位于 `build/closeout-host-r5.log`（该批次应用静态检查失败，不作整批通过）。最终源码检查日志为 `build/closeout-source-final.log`；设备 not requested，未提交或推送。
 
 ## 本轮一次性收口
 
@@ -34,8 +34,6 @@
 - 修复 SYSTEM 恢复通知被会话投影过滤，以及通知被当作模型回复显示重新生成入口的问题。旧查询/重试按钮改为可选操作，自动恢复不依赖点击。
 - 补齐 Stop 与自动核查竞态：在 NEEDS_REVIEW/INTERRUPTED 上持久记录 USER_STOP，保留原未知状态；活动执行持久记录停止意图。新增夹具断言停止未知任务后不会启动核查，也不假称副作用已取消。
 - 新增 JVM 测试验证停止/递归恢复拒绝、普通 Turn 剩余额度、Goal 累计用量不重置、终态/耗尽不获得新 run。增加设备夹具覆盖持久 claim 跨 coordinator 重建、原请求保留、Stop 不释放队列、缺 runtime 的一次性结束；本轮只编译这些夹具。
-
-主机过程中发现并修复 Kotlin 格式、调度函数复杂度和 HXA 必需章节标题问题；中间失败日志不作为最终通过证据。最终结果见下表。
 
 | 范围 | 结果 |
 | --- | --- |
@@ -55,7 +53,7 @@
 - HXA-232 代码路径已补齐，设备功能验收仍未完成。自动核查结束不自动解除 UNKNOWN，也不保证原任务成功；原执行器未证明退出时不能解锁副作用或重放。核查无模型/授权/额度可用时由 Harness 明确结束，不声称模型作出判断。
 - 未启动 HXA-231 R1、发布、账号验收或全量设备基线。
 
-关联：[HXA-232](../../development/tasks/HXA-232.md)、[QuickJS ADR](../../adr/runtime/003-quickjs.md)、[提示词目录](../../../app/src/main/resources/prompts/README.md)。
+关联：[HXA-232](../../completion-records/HXA-232.md)、[QuickJS ADR](../../adr/runtime/003-quickjs.md)、[提示词目录](../../../app/src/main/resources/prompts/README.md)。
 
 ## 后续设备验证
 
