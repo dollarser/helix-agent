@@ -8,9 +8,9 @@
     <string name="scheduled_pause">暂停未来执行</string>
     <string name="scheduled_result">打开绑定会话查看结果/审批</string>
     <string name="scheduled_stop">停止本次执行</string>
-    <string name="scheduled_retry">重试原次任务</string>
-    <string name="scheduled_retry_scope">将以新的执行身份重试原发生时间、提示、会话和范围。不会改用当前前台会话。配置变化、仍在执行或存在未知副作用时禁止重试；请先在原会话核对。</string>
-    <string name="scheduled_confirm_retry">确认重试一次</string>
+    <string name="scheduled_retry">再次执行这次任务</string>
+    <string name="scheduled_retry_scope">将使用原任务的提示、会话和权限范围开始一次新执行。上次结果未知时，操作可能再次生效。</string>
+    <string name="scheduled_confirm_retry">再次执行</string>
     <string name="scheduled_prompt">只读分析/检索任务</string>
     <string name="scheduled_session">明确选择结果会话（沿用该会话的模型与工作区）</string>
     <string name="scheduled_enable">启用未来定时执行</string>

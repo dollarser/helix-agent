@@ -111,7 +111,6 @@ import com.helix.app.ui.tasksTurnRoute
 import com.helix.core.model.ProviderProvisioningKind
 import com.helix.feature.browser.BrowserViewOwner
 import com.helix.feature.browser.ui.BrowserScreen
-import com.helix.ui.shared.HelixTheme
 import com.helix.ui.shared.HelixUiDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -429,7 +428,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
         leavePage { navController.openSection(ShellDestination.Sessions.route) }
     }
 
-    HelixTheme {
+    com.helix.app.ui.AppUpdateHost(automatic = !floating) {
         metricsMessageId?.let { id ->
             com.helix.app.ui
                 .MessageRunMetricsDialog(

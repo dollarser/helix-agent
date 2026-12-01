@@ -5,6 +5,7 @@ import com.helix.core.model.Clock
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,6 +17,110 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ExecutionOwnershipCancellationTest {
+    @Test
+    fun guardedNativeExecutorPreservesReceiptAfterWatchdogObservesStop() {
+        val receipt = ToolExecutorResult.CancelledWithEffectTruth("confirmed", false, true)
+        assertEquals(
+            receipt,
+            runCooperative(30_000) { stopObserved ->
+                assertTrue(stopObserved.await(5, TimeUnit.SECONDS))
+                receipt
+            },
+        )
+    }
+
+    @Test
+    fun guardedEarlyStopIsKnownSideEffectFreeWithoutEnteringExecutor() {
+        val result = runCooperative(30_000, alreadyCancelled = true) { error("must not start") }
+        require(result is ToolExecutorResult.CancelledWithEffectTruth)
+        assertTrue(result.sideEffectFree && !result.requiresReview)
+    }
+
+    @Test
+    fun cooperativeWaitCannotExtendHardDeadline() {
+        assertEquals(
+            ToolExecutorResult.TimedOut,
+            runCooperative(400) {
+                CountDownLatch(1).await()
+                error("unreachable")
+            },
+        )
+    }
+
+    @Test
+    fun cooperativeExecutorWithoutReceiptHasBoundedStop() {
+        assertEquals(
+            ToolExecutorResult.Cancelled,
+            runCooperative(30_000) {
+                CountDownLatch(1).await()
+                error("unreachable")
+            },
+        )
+    }
+
+    private fun runCooperative(
+        deadlineMillis: Long,
+        alreadyCancelled: Boolean = false,
+        action: (CountDownLatch) -> ToolExecutorResult,
+    ): ToolExecutorResult? {
+        val gate =
+            ExecutionOwnership(
+                object : ExecutionOwnership.Store {
+                    override fun owners(): Set<ExecutionOwnership.Owner> = emptySet()
+
+                    override fun update(
+                        expected: Set<ExecutionOwnership.Owner>,
+                        replacement: Set<ExecutionOwnership.Owner>,
+                    ) = error("native execution must not persist a detached owner")
+                },
+            )
+        val entered = CountDownLatch(1)
+        val stopObserved = CountDownLatch(1)
+        val executor =
+            object : ToolExecutor {
+                override val supportsCooperativeCancellation = true
+
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    entered.countDown()
+                    return action(stopObserved)
+                }
+            }
+        val now = Instant.EPOCH
+        val clock =
+            object : Clock {
+                override fun now() = now
+            }
+        val call =
+            ExecutableToolCall(
+                "js",
+                "code_javascript_run",
+                "1",
+                buildJsonObject { put("access", "native") },
+                ExecutionTargetType.LOCAL_QUICKJS,
+                now.plusMillis(deadlineMillis),
+                object : CancelSignal {
+                    override fun isCancelled() =
+                        alreadyCancelled || (entered.count == 0L).also { if (it) stopObserved.countDown() }
+                },
+            )
+        val workers = Executors.newSingleThreadExecutor()
+        val callers = Executors.newSingleThreadExecutor()
+        return try {
+            callers
+                .submit<ToolExecutorResult?> {
+                    ToolDeadlineRunner(
+                        clock,
+                        workers,
+                    ).executeWithinDeadline(gate.guard(gate.nativeExecutor(executor)), call)
+                }.get(8, TimeUnit.SECONDS)
+        } finally {
+            workers.shutdownNow()
+            callers.shutdownNow()
+            assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS))
+            assertTrue(callers.awaitTermination(5, TimeUnit.SECONDS))
+        }
+    }
+
     @Suppress("SwallowedException") // Deliberately emulate native IO that ignores interrupt until it actually exits.
     @Test
     fun cancellationCannotFreeAnExecutorThatHasNotExited() {

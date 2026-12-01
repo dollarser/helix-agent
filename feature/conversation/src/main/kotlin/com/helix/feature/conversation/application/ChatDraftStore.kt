@@ -4,6 +4,8 @@ import com.helix.core.agent.RunControlConfig
 import com.helix.core.model.ReasoningEffort
 import com.helix.core.model.input.InputAttachmentLimits
 import com.helix.feature.conversation.presentation.SessionModelSelectionSnapshot
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /** Owns the transient draft and its preparation lock. Persistence never performs model work. */
 @Suppress("TooManyFunctions")
@@ -13,8 +15,22 @@ class ChatDraftStore {
     @Volatile var current: SessionDraft? = null
         private set
 
-    @Volatile var preparing: Boolean = false
-        private set
+    private val preparation = MutableStateFlow(false)
+    val preparing: Boolean get() = preparation.value
+
+    /** Explicit navigation waits for materialization, but never follows a changed source. */
+    suspend fun openWhenReady(
+        admitted: () -> Boolean,
+        open: suspend () -> String?,
+    ): String? {
+        while (admitted()) {
+            preparation.first { !it }
+            if (!admitted()) break
+            // Another preparation can win between the emission and the atomic open.
+            open()?.let { return it }
+        }
+        return null
+    }
 
     fun open(
         session: DraftSession,
@@ -35,11 +51,11 @@ class ChatDraftStore {
     fun beginPreparation(id: String): Boolean =
         synchronized(lock) {
             if (preparing || current?.session?.id != id) return@synchronized false
-            preparing = true
+            preparation.value = true
             true
         }
 
-    fun finishPreparation() = synchronized(lock) { preparing = false }
+    fun finishPreparation() = synchronized(lock) { preparation.value = false }
 
     fun persist(
         openId: String?,

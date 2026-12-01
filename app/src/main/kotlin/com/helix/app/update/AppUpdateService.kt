@@ -35,7 +35,7 @@ internal class UpdateCheckException(
     val reason: UpdateFailure,
 ) : IOException(reason.name)
 
-/** User-initiated metadata GET only. No downloads, credentials, background checks or installations. */
+/** Fetches release metadata for foreground automatic and manual update checks. */
 internal class AppUpdateService(
     private val versionName: String,
     private val packageName: String,
@@ -43,14 +43,19 @@ internal class AppUpdateService(
     private val client: Call.Factory = updateClient,
     private val timeoutMillis: Long = 20_000,
 ) {
-    suspend fun check(): UpdateCheck =
+    suspend fun check(): UpdateCheck {
+        val installed =
+            try {
+                AppVersion.parse(versionName)
+            } catch (_: IllegalArgumentException) {
+                throw UpdateCheckException(UpdateFailure.UNSUPPORTED_VERSION)
+            }
+        val candidate = latestCompatible() ?: return UpdateCheck.NoCompatibleRelease
+        return if (candidate.version > installed) UpdateCheck.Available(candidate) else UpdateCheck.Current
+    }
+
+    suspend fun latestCompatible(): AppRelease? =
         withContext(Dispatchers.IO) {
-            val installed =
-                try {
-                    AppVersion.parse(versionName)
-                } catch (_: IllegalArgumentException) {
-                    throw UpdateCheckException(UpdateFailure.UNSUPPORTED_VERSION)
-                }
             val text =
                 try {
                     readManifest()
@@ -70,12 +75,7 @@ internal class AppUpdateService(
                 } catch (_: IllegalStateException) {
                     throw UpdateCheckException(UpdateFailure.INVALID_MANIFEST)
                 }
-            val candidate = UpdateManifest.newestCompatible(releases, packageName, supportedAbis)
-            when {
-                candidate == null -> UpdateCheck.NoCompatibleRelease
-                candidate.version > installed -> UpdateCheck.Available(candidate)
-                else -> UpdateCheck.Current
-            }
+            UpdateManifest.newestCompatible(releases, packageName, supportedAbis)
         }
 
     private suspend fun readManifest(): String =

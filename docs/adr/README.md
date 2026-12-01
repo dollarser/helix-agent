@@ -69,7 +69,9 @@ ADR 按**功能/长期契约**建文件，不按每次讨论、每个补丁或�
 
 改变授权、信任、执行域、数据持久化、跨模块契约、核心依赖或发行边界需要明确决策。若属于现有功能，则更新该功能 ADR；只有独立的新功能边界才新建 ADR。普通 bug 修复和事实性路径更新不制造 ADR。任务完成记录链接当前相关决定并说明验收范围；过去的完成记录不能被解释为新方案已通过。
 
-依赖名称和选型理由可写入决定，当前确切版本以 catalog/lockfile 为准；不要把一次 Spike 版本或旧测试数量写成永久约束。Verification 区分验收要求与已执行证据，不复制长篇流水账。
+依赖名称和选型理由可写入决定，当前确切版本以 catalog/lockfile 为准；不要把一次 Spike 版本或旧测试数量写成永久约束。`Verification` 写可重复核验的契约判据，例如缺少原执行回执时必须保留未知状态。若一次实验决定了方案是否可行，Context 或 Alternatives 保留影响选择的观察、适用条件和证据链接。某个候选的通过数、安装身份、运行命令和未覆盖项归[完成记录](../completion-records/README.md)或[专项证据](../evidence/README.md)。
+
+这一分工采用 Nygard 和 AWS 对 ADR 的共同定义：保存影响架构的选择、背景、理由和后果。Helix 沿用上文的同主题维护方式，通过 Git 追溯原文。[Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) · [AWS ADR process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
 
 ## 检查
 

@@ -10,7 +10,7 @@ internal class TerminalWindowSlots(
         synchronized(lock) {
             val available = states.filter { it.canConnect }.distinctBy { it.sessionId }
             require(available.size <= CAPACITY) { "CAPACITY_FULL" }
-            val saved = store.lines(KEY)
+            val saved = savedLines()
             val slots = decode(saved).filterKeys { id -> available.any { it.sessionId == id } }.toMutableMap()
             available.forEach { state ->
                 if (state.sessionId !in slots) {
@@ -26,18 +26,27 @@ internal class TerminalWindowSlots(
             available.map { it.copy(displayNumber = slots.getValue(it.sessionId)) }
         }
 
-    fun number(sessionId: String): Long? = synchronized(lock) { decode(store.lines(KEY))[sessionId] }
+    fun number(sessionId: String): Long? = synchronized(lock) { decode(savedLines())[sessionId] }
+
+    private fun savedLines(): List<String> =
+        try {
+            store.lines(KEY)
+        } catch (_: ClassCastException) {
+            // SharedPreferences contains a non-string value for this display-only key.
+            emptyList()
+        }
 
     private fun decode(lines: List<String>): Map<String, Long> {
-        if (lines.isEmpty()) return emptyMap()
-        require(lines.first() == "1" && lines.size % 2 == 1)
-        val entries = lines.drop(1).chunked(2)
-        val slots =
-            entries.associate { (id, slot) ->
-                require(id.isNotBlank() && '\n' !in id)
-                id to requireNotNull(slot.toLongOrNull()).also { require(it in 1L..CAPACITY.toLong()) }
+        val slots = mutableMapOf<String, Long>()
+        if (lines.firstOrNull() == "1" && lines.size % 2 == 1) {
+            for ((id, rawNumber) in lines.drop(1).chunked(2)) {
+                val number = rawNumber.toLongOrNull() ?: 0L
+                val validId = id.isNotBlank() && '\n' !in id && id !in slots
+                val validNumber = number in 1L..CAPACITY.toLong() && number !in slots.values
+                if (!validId || !validNumber) return emptyMap()
+                slots[id] = number
             }
-        require(slots.size == entries.size && slots.values.toSet().size == slots.size)
+        }
         return slots
     }
 

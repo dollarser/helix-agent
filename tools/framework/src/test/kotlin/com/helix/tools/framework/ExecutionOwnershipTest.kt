@@ -3,6 +3,7 @@ package com.helix.tools.framework
 import com.helix.core.model.CancelSignal
 import com.helix.core.model.ExecutionTargetType
 import com.helix.core.model.NoCancellation
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +19,9 @@ class ExecutionOwnershipTest {
     private class MemoryStore : ExecutionOwnership.Store {
         var owner: Set<ExecutionOwnership.Owner> = emptySet()
         var failWrite = false
+        var unknown = false
+
+        override fun inventory() = ExecutionOwnership.Inventory(owner, unknown)
 
         override fun owners() = owner
 
@@ -43,6 +47,34 @@ class ExecutionOwnershipTest {
         permit.close()
         gate.withIdleProfile { allowed = false }
         assertNull(gate.acquire("after-queue"))
+    }
+
+    @Test fun partialInventoryAllowsNativeServiceClaimAndIsolatedExecutionButBlocksProfileReplacement() {
+        val gate = ExecutionOwnership(MemoryStore().apply { unknown = true })
+        val implementation =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall) = ToolExecutorResult.Completed(buildJsonObject {})
+            }
+        val executor = gate.guard(gate.nativeExecutor(implementation))
+        val native = call().copy(args = buildJsonObject { put("access", JsonPrimitive("native")) })
+        assertTrue(executor.execute(native) is ToolExecutorResult.Completed)
+        assertTrue(executor.execute(call()) is ToolExecutorResult.Completed)
+        assertThrows(IllegalStateException::class.java) { gate.withIdleProfile {} }
+    }
+
+    @Test fun originalNativeCompletionPreservesAnonymousEvidenceAndOtherOwners() {
+        val store = MemoryStore()
+        val gate = ExecutionOwnership(store)
+        val native = ExecutionOwnership.Owner("quickjs-native:a", "original")
+        requireNotNull(gate.acquire("a")).use { permit ->
+            assertTrue(permit.retain(native))
+            store.unknown = true
+            store.owner = setOf(owner, native.copy(generation = "different"))
+            assertFalse(gate.releaseStoppedForCall("a", native))
+            store.owner = setOf(owner)
+            assertTrue(gate.releaseStoppedForCall("a", native))
+            assertEquals(ExecutionOwnership.Inventory(setOf(owner), true), store.inventory())
+        }
     }
 
     @Test fun retainedExecutionSurvivesCallCloseAndHostReconstruction() {

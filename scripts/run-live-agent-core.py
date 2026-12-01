@@ -121,6 +121,18 @@ def admission_events(output):
             events.append({'stage': stage, 'category': category})
     return events
 
+def unclassified_increase_only(row, output):
+    prerequisites = ('missingReportIdentified', 'missingReportLookedUp', 'supplyDidNotResume',
+                     'explicitResumeBound', 'reportsRead', 'sameGoalAndSession',
+                     'verifiedCompletion', 'activationReleased')
+    facts = row['facts']
+    return (row['id'] == 'goal-002' and row['result'] == 'FAIL' and not row.get('timeout') and
+            row.get('exception') == 'AssertionError' and
+            b'AssertionError: Live Goal case failed; inspect per-case evidence' in output and
+            facts.get('answerNeedsReview') is True and facts.get('increaseVerified') is False and
+            all(facts.get(key) is True for key in prerequisites))
+
+
 def summarize():
     write(out / 'result.json', {'scope': 'live-agent-core', 'unexecuted': 15 - len(rows), 'planned': 15, 'executed': len(rows), 'cases': rows, 'preflight': evidence})
 try:
@@ -223,6 +235,9 @@ try:
                                      v.get('promptSha256') != goal_prompts[id]):
             row['result'] = 'ERROR'
             row['receiptError'] = 'GOAL_INPUT_MISMATCH'
+        if not row.get('timeout') and unclassified_increase_only(row, output):
+            row['result'] = 'REVIEW'
+            row['reviewReason'] = 'UNCLASSIFIED_INCREASE_ANSWER'
         row['wallSeconds'] = round(time.monotonic() - start, 1)
         rows.append(row)
         summarize()

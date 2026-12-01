@@ -34,7 +34,10 @@ internal object JsExecutionTestSupport {
         get() = JsExecutionClient(context)
 
     /** Observe the real EXECUTE transaction, so in-flight cancellation cannot race cold binding. */
-    fun clientObservingExecute(onExecute: () -> Unit): JsExecutionClient =
+    fun clientObservingExecute(
+        beforeReply: () -> Unit = {},
+        onExecute: () -> Unit,
+    ): JsExecutionClient =
         JsExecutionClient(
             object : ContextWrapper(context) {
                 private var original: ServiceConnection? = null
@@ -62,8 +65,11 @@ internal object JsExecutionTestSupport {
                                             reply: Parcel?,
                                             flags: Int,
                                         ): Boolean {
-                                            if (code == JsProtocol.CODE_EXECUTE) onExecute()
-                                            return service.transact(code, data, reply, flags)
+                                            if (code != JsProtocol.CODE_EXECUTE) {
+                                                return service.transact(code, data, reply, flags)
+                                            }
+                                            onExecute()
+                                            return service.transact(code, data, reply, flags).also { beforeReply() }
                                         }
                                     },
                                 )

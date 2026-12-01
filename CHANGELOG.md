@@ -4,6 +4,17 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
+## 0.0.14 (unreleased candidate)
+
+[Candidate notes](docs/product/releases/v0.0.14.en.md)
+
+- Start a new chat while the previous draft is being saved. A late attachment confirmation from the old chat cannot send or clear the new draft.
+- Send the same message again or explicitly rerun a scheduled task with a new request. Duplicate delivery of the original request is deduplicated, and earlier uncertain results stay available for review.
+- Open the app after an in-place update when the main database is usable, even if an old terminal record is unreadable. In Advanced, a damaged window record no longer prevents opening a fresh terminal when capacity is available.
+- If an incompatible database prevents startup, you can reset just the database and keep credentials, models and Linux files stored outside it. No phone restart is required.
+- Selecting Stop during a turn asks Helix to interrupt its foreground JavaScript script. Helix records whether the interruption was confirmed and flags uncertain effects for review.
+- Run a new native JavaScript script without restarting the phone when the execution record is damaged and the service is idle. If the service is busy, the running script can finish.
+
 ## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30 (Development preview)
 
 [Release notes](docs/product/releases/v0.0.13.en.md) · [v0.0.12 → v0.0.13](https://github.com/dollarser/helix-agent/compare/v0.0.12...v0.0.13)

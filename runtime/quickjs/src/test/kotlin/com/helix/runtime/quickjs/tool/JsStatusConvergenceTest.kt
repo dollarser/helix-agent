@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 /**
- * HXA-054 (JVM): terminal-state convergence classification of the closed 11-status
+ * HXA-054 (JVM): terminal-state convergence classification of the closed status
  * [com.helix.runtime.quickjs.JsExecutionStatus] set onto the dispatcher's stable
  * ToolResult semantics, exercised through the REAL [CodeJavascriptRunTool.executor]
  * with a canned [JsExecutor] (the same injection point the production wiring uses —

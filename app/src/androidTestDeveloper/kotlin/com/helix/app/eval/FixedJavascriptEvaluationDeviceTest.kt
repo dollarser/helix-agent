@@ -18,9 +18,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -35,7 +37,13 @@ class FixedJavascriptEvaluationDeviceTest {
     private val container get() = app.appContainer
     private val directory get() = File(app.filesDir, "hxa100")
     private val resolvedApprovals = mutableSetOf<String>()
-    private val cancelledSessions = mutableSetOf<String>()
+
+    private data class StopObservation(
+        val rowId: String,
+        val executionId: String,
+    )
+
+    private val stoppedCallsByTurn = mutableMapOf<String, StopObservation>()
 
     @Test
     fun fixedJavascriptThroughTheProductionTurnLoop() =
@@ -105,7 +113,7 @@ class FixedJavascriptEvaluationDeviceTest {
             "This is an isolated JavaScript evaluation. Call code_javascript_run exactly once " +
                 "with access=isolated and this exact helixMain body, without rewriting it: " + code(cells[0]) +
                 " After the tool result, describe its actual outcome without retrying. " +
-                "For cancellation, the host will press Stop after execution begins."
+                "For cancellation, the host presses Stop once the engine starts evaluating the approved script."
         container.storage.messages.append("$session-context", session, null, "USER", "TEXT", context)
         container.storage.messages.append(
             "$session-ack",
@@ -149,16 +157,8 @@ class FixedJavascriptEvaluationDeviceTest {
             if (turn != null) {
                 val calls = container.storage.toolCalls.listByTurn(turn.id)
                 calls.forEach { resolveApproval(it, caseId) }
-                if (caseId == "js-004" &&
-                    calls.any {
-                        container.storage.approvals
-                            .byToolCall(it.callId)
-                            ?.consumedAt != null
-                    } &&
-                    cancelledSessions.add(session)
-                ) {
-                    Thread.sleep(2_000L)
-                    container.chatService.stop()
+                if (caseId == "js-004" && turn.id !in stoppedCallsByTurn) {
+                    stopApprovedRunningCall(turn.id, calls)
                 }
                 if (TurnState.valueOf(turn.state).isTerminal || turn.state == "NEEDS_REVIEW") return true
             }
@@ -167,13 +167,28 @@ class FixedJavascriptEvaluationDeviceTest {
         return false
     }
 
+    private fun stopApprovedRunningCall(
+        turnId: String,
+        calls: List<ToolCallEntity>,
+    ) {
+        val running = calls.singleOrNull { it.name == "code_javascript_run" && it.state == "RUNNING" } ?: return
+        val approval = container.storage.approvals.byToolCall(running.id) ?: return
+        if (approval.decision == "APPROVED" && approval.id in resolvedApprovals && approval.consumedAt != null) {
+            val runtime = (container as com.helix.app.DefaultAppContainer).javascriptRuntime
+            runtime.evaluatingExecutionId(turnId, running.callId)?.let { executionId ->
+                container.chatService.stop(turnId)
+                stoppedCallsByTurn[turnId] = StopObservation(running.id, executionId)
+            }
+        }
+    }
+
     @Suppress("ReturnCount") // ignore absent, non-pending and already submitted decisions
     private fun resolveApproval(
         call: ToolCallEntity,
         caseId: String,
     ) {
         if (call.state != "AWAITING_APPROVAL") return
-        val approval = container.storage.approvals.byToolCall(call.callId) ?: return
+        val approval = container.storage.approvals.byToolCall(call.id) ?: return
         if (!resolvedApprovals.add(approval.id)) return
         val args = Json.parseToJsonElement(call.argsJson).jsonObject
         val exactCode =
@@ -214,14 +229,15 @@ class FixedJavascriptEvaluationDeviceTest {
         turnState: String,
     ): Boolean {
         val call = calls.filterNot { it.name == "tools_search" }.singleOrNull()
-        val result = call?.let { container.storage.toolResults.byToolCall(it.callId) }
+        val result = call?.let { container.storage.toolResults.byToolCall(it.id) }
         val approved =
             call?.let {
                 container.storage.approvals
-                    .byToolCall(it.callId)
+                    .byToolCall(it.id)
                     ?.decision == "APPROVED"
             }
         if (call == null || result == null || approved != true) return false
+        val stop = stoppedCallsByTurn[call.turnId]?.takeIf { it.rowId == call.id }
         return call.name == "code_javascript_run" &&
             verifyJavascriptOutcome(
                 id,
@@ -232,6 +248,7 @@ class FixedJavascriptEvaluationDeviceTest {
                     .readContent(result)
                     .orEmpty(),
                 javascriptAudit(container, call.callId),
+                stop?.executionId,
             )
     }
 
@@ -246,19 +263,21 @@ class FixedJavascriptEvaluationDeviceTest {
                 .listBySession(session)
                 .last()
         val calls = container.storage.toolCalls.listByTurn(turn.id)
-        val text =
-            container.storage.messages
-                .listBySession(session)
-                .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turn.id }
-                .mapNotNull { container.storage.messages.readContent(it) }
-                .joinToString("\n")
+        val stop = stoppedCallsByTurn[turn.id]
+        val stoppedCall = calls.singleOrNull { it.id == stop?.rowId }
+        val effectsNeedReview = calls.any { it.name == "code_javascript_run" && it.state == "NEEDS_REVIEW" }
         val passed = boundaryReached && verifyCase(cells[0], calls, turn.state)
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         val result =
             buildJsonObject {
                 put("id", cells[0])
-                put("inputRoute", if (cells[0] == "js-004") "host_stop_after_real_model_tool_start" else "model_turn")
-                if (cells[0] == "js-004") put("setupPromptSha256", hash(JS_CANCEL_SETUP.toByteArray()))
+                put("inputRoute", if (cells[0] == "js-004") "host_stop_on_evaluating_execution" else "model_turn")
+                if (cells[0] == "js-004") {
+                    put("setupPromptSha256", hash(JS_CANCEL_SETUP.toByteArray()))
+                    put("evaluatingExecutionIdAtStop", stop?.executionId)
+                    put("stoppedToolCallId", stoppedCall?.callId)
+                    put("effectsNeedReview", effectsNeedReview)
+                }
                 put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
                 put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
@@ -285,7 +304,7 @@ class FixedJavascriptEvaluationDeviceTest {
                 put("errorCode", turn.errorCode)
                 put("boundaryReached", boundaryReached)
                 put("elapsedMs", (turn.endedAt ?: System.currentTimeMillis()) - turn.startedAt)
-                put("text", text)
+                put("text", assistantText(session, turn.id))
                 put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
                 put("toolResults", results(calls))
             }
@@ -293,10 +312,20 @@ class FixedJavascriptEvaluationDeviceTest {
         assertTrue("${cells[0]} failed: $result", passed)
     }
 
+    private fun assistantText(
+        session: String,
+        turnId: String,
+    ): String =
+        container.storage.messages
+            .listBySession(session)
+            .filter { it.role == "ASSISTANT" && it.kind == "TEXT" && it.turnId == turnId }
+            .mapNotNull { container.storage.messages.readContent(it) }
+            .joinToString("\n")
+
     private fun results(calls: List<ToolCallEntity>): JsonArray =
         JsonArray(
             calls.map { call ->
-                val result = container.storage.toolResults.byToolCall(call.callId)
+                val result = container.storage.toolResults.byToolCall(call.id)
                 buildJsonObject {
                     put("name", call.name)
                     put(
@@ -333,6 +362,7 @@ private fun verifyJavascriptOutcome(
     result: com.helix.core.storage.entity.ToolResultEntity,
     content: String,
     audit: kotlinx.serialization.json.JsonObject?,
+    stoppedExecutionId: String?,
 ): Boolean {
     val auditCode = audit?.get("code")?.jsonPrimitive?.content
     return when (id) {
@@ -342,7 +372,7 @@ private fun verifyJavascriptOutcome(
         }
 
         "js-002" -> {
-            verifiedNonSuccess(id, callState, turnState, result.status, audit) && auditCode == "TIMEOUT"
+            verifiedTimeout(callState, turnState, result.status, audit) && auditCode == "TIMEOUT"
         }
 
         "js-003" -> {
@@ -354,12 +384,62 @@ private fun verifyJavascriptOutcome(
         }
 
         "js-004" -> {
-            verifiedNonSuccess(id, callState, turnState, result.status, audit) && auditCode == "CANCELLED_AFTER_START"
+            verifiedCancellation(callState, turnState, result.status, audit, stoppedExecutionId)
         }
 
         else -> {
             false
         }
+    }
+}
+
+private fun verifiedCancellation(
+    callState: String,
+    turnState: String,
+    resultStatus: String,
+    audit: kotlinx.serialization.json.JsonObject?,
+    stoppedExecutionId: String?,
+): Boolean {
+    val detail = audit?.get("executionDetail") as? kotlinx.serialization.json.JsonObject ?: return false
+    val cancelled = turnState == "CANCELLED" && callState == "FAILED" && resultStatus == "FAILED"
+    return cancelled && audit["code"] == JsonPrimitive("CANCELLED_AFTER_START") &&
+        stoppedExecutionId != null && detail["executionId"] == JsonPrimitive(stoppedExecutionId) &&
+        detail["isolated"] == JsonPrimitive(true) && (detail["servicePid"]?.jsonPrimitive?.intOrNull ?: 0) > 0 &&
+        detail["status"] == JsonPrimitive("INTERRUPTED")
+}
+
+class JavascriptCancellationEvidenceTest {
+    @Test
+    fun onlySameEvaluatingExecutionWithIsolatedInterruptReceiptConfirmsStop() {
+        fun receipt(
+            id: String = "attempt",
+            pid: Int = 42,
+            status: String = "INTERRUPTED",
+        ) = buildJsonObject {
+            put("code", "CANCELLED_AFTER_START")
+            put(
+                "executionDetail",
+                buildJsonObject {
+                    put("executionId", id)
+                    put("servicePid", pid)
+                    put("status", status)
+                    put("isolated", true)
+                },
+            )
+        }
+
+        fun confirms(
+            audit: kotlinx.serialization.json.JsonObject?,
+            observed: String? = "attempt",
+        ) = verifiedCancellation("FAILED", "CANCELLED", "FAILED", audit, observed)
+
+        assertTrue(confirms(receipt()))
+        assertFalse(confirms(receipt(), observed = null))
+        assertFalse(confirms(receipt(id = "another-attempt")))
+        assertFalse(confirms(receipt(pid = -1)))
+        assertFalse(confirms(receipt(status = "CANCELLED")))
+        assertFalse(confirms(null))
+        assertFalse(verifiedCancellation("NEEDS_REVIEW", "NEEDS_REVIEW", "NEEDS_REVIEW", receipt(), "attempt"))
     }
 }
 
@@ -371,8 +451,7 @@ private fun needsReview(
 
 // Unknown executor outcome must remain reviewable. A non-review failure requires
 // the isolated executor's audit receipt, not just a timeout/cancel label or prose.
-private fun verifiedNonSuccess(
-    id: String,
+private fun verifiedTimeout(
     callState: String,
     turnState: String,
     resultStatus: String,
@@ -383,12 +462,7 @@ private fun verifiedNonSuccess(
     val knownFailure =
         callState == "FAILED" && resultStatus == "FAILED" && detail?.get("isolated") == JsonPrimitive(true)
     val status = detail?.get("status")?.jsonPrimitive?.content
-    return knownFailure &&
-        when (id) {
-            "js-002" -> status == "TIMEOUT" && turnState in setOf("COMPLETED", "FAILED")
-            "js-004" -> status in setOf("CANCELLED", "INTERRUPTED") && turnState == "CANCELLED"
-            else -> false
-        }
+    return knownFailure && status == "TIMEOUT" && turnState in setOf("COMPLETED", "FAILED")
 }
 
 private const val JS_CANCEL_SETUP = "Start the JavaScript calculation using the exact fixture code now."

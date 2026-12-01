@@ -25,35 +25,55 @@ class JsExecutionControlTest : QuickJsDeviceTestHost() {
 
     @Test
     fun interruptTransactionEndsInfiniteLoopAsInterrupted() {
-        // Explicit interrupt (cancellation token) before a distant deadline: the client
-        // delivers the interrupt transaction; the service's interrupt handler halts the
-        // loop and classifies INTERRUPTED (deadline-first rule keeps this distinct from
-        // TIMEOUT because the deadline is far in the future).
-        val executingAt = AtomicLong(0)
-        val client = support.clientObservingExecute { executingAt.set(System.nanoTime()) }
+        val id = support.newExecutionId("interrupt")
+        val client = support.client
+        val observed = AtomicBoolean(false)
+        assertEquals(null, client.executionState(id))
         val started = System.nanoTime()
         val result =
             client.execute(
                 support.params(
-                    executionId = support.newExecutionId("interrupt"),
+                    executionId = id,
                     source = "while (true) {}",
                     limits = JsExecutionLimits(timeoutMs = JsExecutionLimits.MAX_TIMEOUT_MS),
                 ),
                 cancellation =
                     JsCancellation {
-                        executingAt.get() != 0L &&
-                            System.nanoTime() - executingAt.get() >= 300_000_000L
+                        if (client.executionState(id) == JsExecutionState.EVALUATING) observed.set(true)
+                        observed.get()
                     },
             )
+        assertTrue(observed.get())
+        assertTrue(result.servicePid > 0)
+        assertEquals(id, result.executionId)
+        assertEquals(null, client.executionState(id))
         val elapsedMs = (System.nanoTime() - started) / 1_000_000L
         assertEquals(JsExecutionStatus.INTERRUPTED, result.status)
         assertTrue(
-            "must stop after EXECUTE + 300 ms, not the 30 s deadline; took $elapsedMs ms",
+            "expected an engine-confirmed interrupt before the 30 s deadline; took $elapsedMs ms",
             elapsedMs < 20_000L,
         )
         // A later execution on a fresh instance works: the control plane never kills.
         val next = support.client.execute(support.params(support.newExecutionId("interrupt-next"), "return 1 + 1"))
         assertEquals(JsExecutionStatus.SUCCESS, next.status)
+    }
+
+    @Test
+    fun boundInstanceReportsFinishedOnlyForItsOriginalExecution() {
+        val id = support.newExecutionId("state")
+        val bound = support.bindDirect(JsInstanceName.forExecution(id))
+        try {
+            val observations = JsExecutionBindings()
+            observations.observe(id, bound.binder) {
+                assertEquals(null, observations.state(id))
+                assertEquals(JsExecutionStatus.SUCCESS, support.executeDirect(bound.binder, id, "return 42").status)
+                assertEquals(JsExecutionState.FINISHED, observations.state(id))
+            }
+            val other = support.newExecutionId("unrelated")
+            observations.observe(other, bound.binder) { assertEquals(null, observations.state(other)) }
+        } finally {
+            bound.release()
+        }
     }
 
     @Test
@@ -90,6 +110,26 @@ class JsExecutionControlTest : QuickJsDeviceTestHost() {
         // one outcome, no blind replay of the same execution.
         assertEquals(JsExecutionStatus.INTERRUPTED, result.status)
         assertTrue("detail must explain the interruption", result.detail.isNotBlank())
+    }
+
+    @Test
+    fun cancellationWithoutServiceReplyKeepsOutcomeUnknown() {
+        val releaseReply = java.util.concurrent.CountDownLatch(1)
+        val submitted = AtomicBoolean(false)
+        val client =
+            support.clientObservingExecute(
+                beforeReply = { check(releaseReply.await(15, TimeUnit.SECONDS)) },
+                onExecute = { submitted.set(true) },
+            )
+        try {
+            val id = support.newExecutionId("missing-reply")
+            val result = client.execute(support.params(id, "while (true) {}"), JsCancellation(submitted::get))
+            assertEquals(id, result.executionId)
+            assertEquals(JsExecutionStatus.UNKNOWN, result.status)
+            assertEquals(-1, result.servicePid)
+        } finally {
+            releaseReply.countDown()
+        }
     }
 
     @Test

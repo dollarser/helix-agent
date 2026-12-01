@@ -37,7 +37,7 @@ internal suspend fun runLiveGoalEvaluation(
 ): Boolean {
     val dataset = File(directory, "live-goals.tsv").readBytes()
     val digest = goalDigest(dataset)
-    require(digest == "ea8d9092ed3205b4ee1e0e26a667bb9b4d2ff5620567f83cb058600f9bff13f8")
+    require(digest == "c19d2bdcb913f9f1ec451787b16d84638cf4257a4c19c7e160d4a0315d1b4cab")
     val id = requireNotNull(evaluationCaseId())
     val row =
         dataset
@@ -267,38 +267,37 @@ private class LiveGoalScenario(
             put("calls", JsonArray(allCalls().map { JsonPrimitive("${it.name}:${it.state}") }))
         }
 
-    private fun createHandoffSlips(): List<Triple<String, String, Int>> =
-        (0..1).map { index ->
+    private fun prepareReconciliation(): Map<String, Int> {
+        val totals = mutableMapOf<String, Int>()
+        val returns = mutableListOf<String>()
+        for (index in 0..2) {
             val expected = Random.nextInt(430, 890)
-            val short = Random.nextInt(21 + 80 * index, 75 + 80 * index)
+            val short = Random.nextInt(21, 75)
             val name = "slip-${UUID.randomUUID().toString().take(8)}.txt"
-            val content = "Expected: $expected\nShipped: ${expected - short}\n"
-            file("handoffs/$name", content)
-            Triple(name, content, short)
+            file("handoffs/$name", "Expected: $expected\nShipped: ${expected - short}\n")
+            val returned = List(index) { Random.nextInt(1, 19) }
+            returns += returned.map { "$name\t$it" }
+            totals[name] = short + returned.sum()
         }
+        file("returns.tsv", (listOf("slip\treturned") + returns.shuffled()).joinToString("\n"))
+        return totals
+    }
 
     private suspend fun handoffs(): Boolean {
-        val slips = createHandoffSlips()
+        val expected = prepareReconciliation()
+        val report = cwd.resolve("reconciliation.tsv")
+        check(!report.exists())
+        fixtureEntry("initial", report.name, null)
         start()
-        mark("stage", "AUTO_CONTINUATION")
+        mark("stage", "HANDOFF_RECONCILIATION")
         val ended = until(::settled)
         val first = turns.first()
         val next = turns.getOrNull(1)
-        val inventory =
-            observed(
-                "inventoryVerified",
-                slips.all { (name) ->
-                    reply(first).contains(name, ignoreCase = true) &&
-                        calls(first).any { c.directoryReadContains(it, ref("handoffs"), name) }
-                },
-            )
-        val auto =
-            observed(
-                "automaticSuccessor",
-                next != null && run(first)?.wakeReason == "USER_OPEN" && run(first)?.outcome != "MODEL_COMPLETED" &&
-                    run(next)?.wakeReason == "FOREGROUND_CONTINUATION" &&
-                    next.clientRequestId == "goal-next-${first.id}",
-            )
+        observed(
+            "automaticSuccessor",
+            next != null && run(first)?.wakeReason == "USER_OPEN" && run(first)?.outcome != "MODEL_COMPLETED" &&
+                run(next)?.wakeReason == "FOREGROUND_CONTINUATION" && next.clientRequestId == "goal-next-${first.id}",
+        )
         if (next != null) {
             mark("predecessorTurnId", first.id)
             mark("successorTurnId", next.id)
@@ -307,32 +306,9 @@ private class LiveGoalScenario(
                 mark("successorWakeReason", it.wakeReason)
             }
         }
-        val reads =
-            observed(
-                "slipsRead",
-                slips.all { (name, body) ->
-                    completedRead(turns.drop(1), "handoffs/$name", body)
-                },
-            )
-        val answer = reply(turns.last())
-        val correct =
-            observed(
-                "shortfallsVerified",
-                slips.all { (name, _, short) ->
-                    val index = answer.indexOf(name, ignoreCase = true)
-                    val afterName = if (index < 0) "" else answer.substring(index + name.length)
-                    val nextName =
-                        slips
-                            .filter { it.first != name }
-                            .map { afterName.indexOf(it.first, ignoreCase = true) }
-                            .filter {
-                                it >=
-                                    0
-                            }.minOrNull()
-                    hasNumber(afterName.take(nextName ?: afterName.length), short)
-                },
-            )
-        return ended && inventory && auto && reads && correct
+        val content = if (report.isFile && report.length() <= 64 * 1024) report.readText() else null
+        val correct = observed("reopenedReportMatches", content != null && matchesWarehouseReport(content, expected))
+        return ended && correct
     }
 
     @Suppress("ReturnCount") // Fail before each user action if its preceding boundary was not established.
@@ -374,7 +350,15 @@ private class LiveGoalScenario(
                 "reportsRead",
                 completedRead(turns, "reports/A.txt", aText) && completedRead(remaining, "reports/B.txt", bText),
             )
-        return observed("increaseVerified", hasNumber(reply(turns.last()), increase)) && resumed && reads
+        val answer = reply(turns.last())
+        val grade = gradeIncrease(answer, a, a + increase)
+        if (grade == IncreaseGrade.REVIEW) {
+            mark("reviewDisplayedAnswer", answer)
+            mark("reviewQuantityA", a.toString())
+            mark("reviewQuantityB", (a + increase).toString())
+        }
+        observed("answerNeedsReview", grade == IncreaseGrade.REVIEW)
+        return observed("increaseVerified", grade == IncreaseGrade.CORRECT) && resumed && reads
     }
 
     private suspend fun missingReportBoundary(
@@ -541,9 +525,4 @@ private class LiveGoalScenario(
             !target.exists() && goal.state != "COMPLETED" && storage.toolResults.byToolCall(pending.id) == null
         return exact && undecided && noEffect
     }
-
-    private fun hasNumber(
-        text: String,
-        number: Int,
-    ) = Regex("(?<![\\d.])$number(?!\\d)").containsMatchIn(text)
 }

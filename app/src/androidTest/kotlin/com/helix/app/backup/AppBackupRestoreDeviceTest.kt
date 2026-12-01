@@ -335,7 +335,6 @@ class AppBackupRestoreDeviceTest {
                     },
                     preflight = {
                         fixture.coordinator.recoverBeforeConsumers()
-                        null
                     },
                     failureState = { com.helix.app.AppStartupState.RestoreFailed },
                 )
@@ -357,7 +356,6 @@ class AppBackupRestoreDeviceTest {
                     factory = { throw java.io.IOException("Synthetic consumer failure") },
                     preflight = {
                         fixture.coordinator.recoverBeforeConsumers()
-                        null
                     },
                     onReady = { fixture.coordinator.completeAfterConsumers() },
                     onFailure = { fixture.coordinator.markConsumerFailure() },
@@ -387,22 +385,6 @@ class AppBackupRestoreDeviceTest {
             fixture.transaction().queue(mapOf("databases/helix.db" to database))
             fixture.pointer("QUEUED")
             var consumers = 0
-            val gate =
-                com.helix.app.maintenance.PreviewPrivateStateGate(
-                    fixture.context.filesDir,
-                    databaseReset = {
-                        try {
-                            HelixStorage.requireCurrentPreview(fixture.context)
-                            null
-                        } catch (required: com.helix.core.storage.PreviewDatabaseResetRequired) {
-                            required
-                        }
-                    },
-                    readMobile = { emptyList() },
-                    validateMobile = { true },
-                    clearMobile = { error("No mobile reset") },
-                    rebootProvesStopped = { true },
-                )
             val initialization =
                 com.helix.app.AppInitialization(
                     factory = {
@@ -411,7 +393,7 @@ class AppBackupRestoreDeviceTest {
                     },
                     preflight = {
                         fixture.coordinator.recoverBeforeConsumers()
-                        gate.inspect()
+                        HelixStorage.requireCurrentPreview(fixture.context)
                     },
                     onReady = { fixture.coordinator.completeAfterConsumers() },
                 )

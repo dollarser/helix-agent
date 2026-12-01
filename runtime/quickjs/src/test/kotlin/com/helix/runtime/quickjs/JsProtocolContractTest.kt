@@ -27,6 +27,7 @@ class JsProtocolContractTest {
                 "REQUEST_REJECTED",
                 "BIND_FAILED",
                 "UNKNOWN",
+                "NATIVE_HOST_BUSY",
             )
         assertEquals(expected, JsExecutionStatus.CLOSED_SET.map { it.name })
         assertEquals(1, JsExecutionStatus.entries.count { it.isSuccess })
@@ -50,14 +51,16 @@ class JsProtocolContractTest {
                 JsProtocol.CODE_INFO,
                 JsProtocol.CODE_EXECUTE,
                 JsProtocol.CODE_INTERRUPT,
+                JsProtocol.CODE_STATE,
             ),
             JsProtocol.TRANSACTION_CODES,
         )
         // Mirrors android.os.Binder.FIRST_CALL_TRANSACTION.
         assertEquals(1, JsProtocol.FIRST_CALL_TRANSACTION)
-        assertNotEquals(JsProtocol.CODE_INFO, JsProtocol.CODE_EXECUTE)
-        assertNotEquals(JsProtocol.CODE_EXECUTE, JsProtocol.CODE_INTERRUPT)
-        assertNotEquals(JsProtocol.CODE_INFO, JsProtocol.CODE_INTERRUPT)
+        assertEquals(1, JsProtocol.CODE_INFO)
+        assertEquals(2, JsProtocol.CODE_EXECUTE)
+        assertEquals(3, JsProtocol.CODE_INTERRUPT)
+        assertEquals(7, JsProtocol.CODE_STATE)
     }
 
     @Test

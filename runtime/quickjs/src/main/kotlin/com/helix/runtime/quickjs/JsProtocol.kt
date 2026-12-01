@@ -28,7 +28,16 @@ object JsProtocol {
     /** Only the same-UID native service accepts process teardown. */
     const val CODE_TERMINATE_NATIVE: Int = FIRST_CALL_TRANSACTION + 3
 
-    val TRANSACTION_CODES: Set<Int> = setOf(CODE_INFO, CODE_EXECUTE, CODE_INTERRUPT)
+    const val CODE_CLAIM_NATIVE: Int = FIRST_CALL_TRANSACTION + 4
+    const val CODE_CLAIM_RETIREMENT: Int = FIRST_CALL_TRANSACTION + 5
+
+    /** Read-only snapshot of the original execution on an already-bound endpoint. */
+    const val CODE_STATE: Int = FIRST_CALL_TRANSACTION + 6
+    const val CLAIM_BUSY: Int = 1
+    const val CLAIM_GRANTED: Int = 2
+
+    /** Public operations of an isolated execution binder. */
+    val TRANSACTION_CODES: Set<Int> = setOf(CODE_INFO, CODE_EXECUTE, CODE_INTERRUPT, CODE_STATE)
 
     /**
      * Maximum number of source/input/output bytes carried inline in a Parcel. Binder

@@ -175,13 +175,15 @@ class ScheduledAgentService(
         if (occurrence.lastAttemptId.isNotEmpty()) {
             val previous = requireNotNull(store.dao.attempt(occurrence.lastAttemptId))
             val fact = execution.lookup(previous)
-            check(fact == null || (!fact.live && !fact.unresolvedEffects && fact.state in TERMINAL - "NEEDS_REVIEW"))
+            check(fact == null || (!fact.live && fact.state in TERMINAL))
         }
         val attempt =
             store.transaction {
                 val latest = requireNotNull(store.dao.occurrence(id, revision, due))
                 check(latest.lastAttemptId == expectedAttempt)
-                check(latest.outcome in REPLAYABLE && store.dao.activeForSession(rule.sessionId) == 0)
+                check(latest.outcome in REPLAYABLE)
+                check(store.dao.activeForSession(rule.sessionId, includeUnknown = false) == 0)
+                check(!execution.isBusy(rule.sessionId))
                 val attempt = newAttempt(rule, due, producer)
                 store.dao.save(attempt)
                 store.dao.save(latest.copy(outcome = "ADMITTING", lastAttemptId = attempt.id, recordedAt = clock()))
@@ -248,6 +250,7 @@ class ScheduledAgentService(
             store.dao.unfinished().forEach { attempt ->
                 if (producers[attempt.id]?.isCompleted == false) return@forEach
                 val fact = execution.lookup(attempt)
+                if (fact == null && attempt.state == "UNKNOWN") return@forEach
                 val state =
                     when {
                         fact == null -> "INTERRUPTED"
@@ -580,6 +583,6 @@ class ScheduledAgentService(
         const val MAX_RULES = 32
         internal val ACTIVE = setOf("ADMITTING", "RUNNING", "STOP_REQUESTED", "WAITING")
         internal val TERMINAL = setOf("COMPLETED", "CANCELLED", "FAILED", "INTERRUPTED", "NEEDS_REVIEW")
-        internal val REPLAYABLE = setOf("FAILED", "INTERRUPTED", "UNKNOWN", "MISSED", "BUSY")
+        internal val REPLAYABLE = setOf("COMPLETED", "CANCELLED", "FAILED", "INTERRUPTED", "UNKNOWN", "MISSED", "BUSY")
     }
 }

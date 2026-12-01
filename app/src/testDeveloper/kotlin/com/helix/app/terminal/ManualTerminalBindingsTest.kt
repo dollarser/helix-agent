@@ -42,6 +42,48 @@ class ManualTerminalBindingsTest {
         assertEquals(owner, Store(owner).read())
     }
 
+    @Test fun unreadableWindowDoesNotBlockAnExplicitFreshStartOrGrantControlOverTheOldWindow() {
+        val unreadable =
+            object : ExecutionOwnership.Store {
+                override fun owners(): Set<ExecutionOwnership.Owner> =
+                    throw com.helix.app.proot
+                        .ExecutionControlUnreadable()
+
+                override fun update(
+                    expected: Set<ExecutionOwnership.Owner>,
+                    replacement: Set<ExecutionOwnership.Owner>,
+                ): Boolean = error("Must not replace the unknown binding")
+            }
+        val fresh = Store()
+        val bindings = ManualTerminalBindings({ listOf(unreadable, fresh) }) { fresh }
+        val submits = mutableListOf<String>()
+        TerminalStartTransaction(ExecutionOwnership(Store()), bindings.fresh()).launch(
+            "explicit-start",
+            owner,
+            submit = { submitted ->
+                submitted()
+                submits.add(owner.executionId)
+            },
+            refused = { false },
+        )
+        assertEquals(listOf(owner.executionId), submits)
+        assertEquals(listOf(fresh to owner), bindings.owners(requireComplete = false))
+        assertEquals(owner, bindings.find(owner.executionId).second)
+        assertThrows(IllegalStateException::class.java) { bindings.find("old") }
+        assertThrows(com.helix.app.proot.ExecutionControlUnreadable::class.java) { bindings.owners() }
+    }
+
+    @Test fun multiOwnerRecordCannotBindAWindowOrBlockAnotherWindow() {
+        val invalid =
+            object : ExecutionOwnership.Store by Store() {
+                override fun owners() = setOf(owner, ExecutionOwnership.Owner("other", "generation"))
+            }
+        val valid = Store(owner)
+        val bindings = ManualTerminalBindings({ listOf(invalid, valid) }) { Store() }
+        assertEquals(valid to owner, bindings.find(owner.executionId))
+        assertThrows(com.helix.app.proot.ExecutionControlUnreadable::class.java) { bindings.owners() }
+    }
+
     @Test fun duplicateBindingOnlyClearsTheDuplicateWithExactCas() {
         val first = Store(owner)
         val second = Store(owner)

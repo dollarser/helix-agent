@@ -50,7 +50,14 @@ open class JsExecutionService : Service() {
             null
         }
     }
-    private val binder by lazy { ExecutionBinder(if (nativeAccess) this else null, nativeWatchdog) }
+    private val binder by lazy {
+        val watchdog = nativeWatchdog
+        if (watchdog == null) {
+            ExecutionBinder(null, null)
+        } else {
+            JsNativeClaimBinder(watchdog) { owner -> ExecutionBinder(this, watchdog, owner) }
+        }
+    }
 
     override fun onBind(intent: Intent): IBinder = binder
 
@@ -62,9 +69,25 @@ open class JsExecutionService : Service() {
     private class ExecutionBinder(
         private val nativeContext: android.content.Context?,
         private val nativeWatchdog: JsNativeWatchdog?,
+        private val owner: String? = null,
     ) : Binder() {
         private val slot = AtomicReference<SlotState>(SlotState.IDLE)
         private val interruptRequested = AtomicBoolean(false)
+
+        @Volatile private var executionId: String? = null
+
+        @Volatile private var worker: Thread? = null
+
+        @Volatile private var enteredEvaluation = false
+
+        private fun state(id: String?): JsExecutionState? =
+            when {
+                id == null || id != executionId -> null
+                worker?.state == Thread.State.TERMINATED -> JsExecutionState.FINISHED
+                slot.get() == SlotState.DONE && worker == null -> JsExecutionState.FINISHED
+                enteredEvaluation -> JsExecutionState.EVALUATING
+                else -> JsExecutionState.PREPARING
+            }
 
         @Suppress("TooGenericExceptionCaught") // fail-closed: never let a transaction failure kill the process
         override fun onTransact(
@@ -78,6 +101,11 @@ open class JsExecutionService : Service() {
                     check(nativeContext != null && Binder.getCallingUid() == Process.myUid())
                     check(android.app.Application.getProcessName() == nativeContext.packageName + ":helix_js_native")
                     requireNotNull(nativeWatchdog).requestStop()
+                    true
+                }
+
+                JsProtocol.CODE_STATE -> {
+                    requireNotNull(reply).writeString(state(data.readString())?.name)
                     true
                 }
 
@@ -131,7 +159,13 @@ open class JsExecutionService : Service() {
                         replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, "malformed EXECUTE parcel: $t", "", null)
                         return
                     }
-            envelope.use { executeOwnedEnvelope(request, it, reply, interruptRequested) }
+            envelope.use {
+                if (owner != null && request.executionId != owner) {
+                    replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, "Native claim identity mismatch", "", request)
+                } else {
+                    executeOwnedEnvelope(request, it, reply, interruptRequested)
+                }
+            }
         }
 
         private fun executeOwnedEnvelope(
@@ -157,6 +191,7 @@ open class JsExecutionService : Service() {
                 replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, reason, "", request)
                 return
             }
+            executionId = request.executionId
             // Arm before reading payloads or entering Java/native code; invalid later payloads
             // must not leave an unbounded private process either.
             nativeWatchdog?.shortenTo(request.deadlineNanos + 2_000_000_000L)
@@ -304,6 +339,7 @@ open class JsExecutionService : Service() {
                     EXECUTION_THREAD_NAME,
                     EXECUTION_THREAD_STACK_BYTES,
                 )
+            worker = thread
             thread.start()
             try {
                 thread.join(request.limits.timeoutMs + EXECUTION_JOIN_GRACE_MS)
@@ -386,15 +422,19 @@ open class JsExecutionService : Service() {
             val session = JsToolBridge.Session(toolBridge)
             try {
                 js.memoryLimit = request.limits.memoryBytes
+                var evaluatingUserProgram = false
                 js.interruptHandler =
                     InterruptHandler {
+                        if (evaluatingUserProgram && !enteredEvaluation) enteredEvaluation = true
                         interruptRequested.get() || System.nanoTime() >= request.deadlineNanos
                     }
                 nativeContext?.let { context ->
                     JsNativeHost.install(js, context, request.deadlineNanos, interruptRequested, session)
                 }
                 session.install(js, ownsChannel = nativeContext == null)
+                evaluatingUserProgram = true
                 js.evaluate(program, JS_FILE_NAME)
+                enteredEvaluation = true
                 val value = JsPromiseResult.await(js, session, request.deadlineNanos, interruptRequested)
                 return deliverResult(request, inputBytes, outputPfd, value)
             } catch (e: JsPromiseResult.Stopped) {

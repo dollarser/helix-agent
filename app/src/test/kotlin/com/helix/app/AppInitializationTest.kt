@@ -1,8 +1,5 @@
 package com.helix.app
 
-import com.helix.app.maintenance.PreviewResetRequest
-import com.helix.app.maintenance.PreviewResetSection
-import com.helix.app.maintenance.PreviewResetStep
 import com.helix.core.storage.PreviewDatabaseResetRequired
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,7 +20,6 @@ class AppInitializationTest {
                 preflight = {
                     entered.countDown()
                     check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
-                    null
                 },
             )
         try {
@@ -43,35 +39,57 @@ class AppInitializationTest {
             AppInitialization<Any>(
                 factory = { error("Old database must not open") },
                 onReady = { error("Recovery must not start") },
-                preflight = { request },
+                preflight = { throw request },
             )
         assertSame(request, runCatching { initialization.await() }.exceptionOrNull())
         assertTrue(initialization.state.value is AppStartupState.ResetRequired)
     }
 
-    @Test fun failedReinspectionAfterDatabaseResetRequestPublishesRestoreFailure() {
+    @Test fun failedReinspectionAfterConfirmedResetPublishesRestoreFailure() {
         val calls = AtomicInteger()
         val failure = java.io.IOException("Synthetic reinspection failure")
         val failures = mutableListOf<Exception>()
+        val request = resetRequest { throw failure }
         val initialization =
             AppInitialization<Any>(
-                factory = { throw PreviewDatabaseResetRequired(reset = {}) },
-                preflight = { if (calls.incrementAndGet() == 1) null else throw failure },
+                factory = { error("Must not initialize") },
+                preflight = { throw if (calls.incrementAndGet() == 1) request else failure },
                 onFailure = { failures += it },
                 failureState = { AppStartupState.RestoreFailed },
             )
+        assertSame(request, runCatching { initialization.await() }.exceptionOrNull())
+        initialization.confirmReset(request)
         assertSame(failure, runCatching { initialization.await() }.exceptionOrNull())
         assertEquals(AppStartupState.RestoreFailed, initialization.state.value)
-        assertEquals(listOf(failure), failures)
+        assertEquals(listOf(failure, failure), failures)
         assertNull(initialization.readyOrNull())
     }
 
-    private fun resetRequest(reset: (() -> Unit) -> Unit) =
-        PreviewResetRequest(
-            listOf(
-                PreviewResetStep(PreviewResetSection.DATABASE, {}, { reset({}) }),
-            ),
-        )
+    private fun resetRequest(reset: (() -> Unit) -> Unit) = PreviewDatabaseResetRequired(reset = reset)
+
+    @Test fun failedConfirmationRequiresReviewingFreshSnapshot() {
+        val stale = resetRequest { error("Changed since review") }
+        var cleaned = false
+        val fresh = resetRequest { cleaned = true }
+        var inspected = false
+        val app =
+            AppInitialization(factory = { Any() }, preflight = {
+                if (!inspected) {
+                    inspected = true
+                    throw stale
+                }
+                if (!cleaned) throw fresh
+            })
+        assertSame(stale, runCatching { app.await() }.exceptionOrNull())
+        app.confirmReset(stale)
+        assertTrue(runCatching { app.await() }.isFailure)
+        assertEquals(AppStartupState.ResetRequired(fresh, failed = true), app.state.value)
+        app.confirmReset(stale)
+        assertTrue(!cleaned)
+        app.confirmReset(fresh)
+        app.await()
+        assertTrue(cleaned)
+    }
 
     @Test fun cleanupRunsOnlyInsideTheExplicitlyConfirmedResetBeforeReopening() {
         val events = mutableListOf<String>()

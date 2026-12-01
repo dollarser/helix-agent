@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.infrastructure.conversation.RoomConversationTurnHistory
 import com.helix.app.infrastructure.conversation.UserMessageEditor
+import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.feature.conversation.application.MessageEditResult
 import com.helix.feature.conversation.application.MessageRevisionAvailability
@@ -46,6 +47,23 @@ class ConversationPersistenceBoundaryDeviceTest {
             assertNull(reader.regenerateSource("s", "user"))
             assertEquals(MessageRevisionAvailability.BUSY, reader.revisionAvailability("s", "user"))
             assertEquals(MessageRevisionAvailability.TARGET_CHANGED, reader.revisionAvailability("s", "missing"))
+        }
+
+    @Test fun parkedTurnAllowsNewRevisionAndEditWhileCancellingTurnBlocksBoth() =
+        withStorage { storage ->
+            storage.sessions.create("s", "Session", null, null, 1)
+            val turn = storage.turns.start("original", "s", 2)
+            storage.messages.append("user", "s", turn.id, "USER", "TEXT", "original text")
+            val editor = UserMessageEditor(storage)
+            val snapshot = editor.load("s", "user")
+            val history = RoomConversationTurnHistory(storage)
+            val stopping = storage.turns.updateState(turn, TurnState.CANCELLING, 0, null, null)
+            assertEquals(MessageRevisionAvailability.BUSY, history.revisionAvailability("s", "user"))
+            assertEquals(MessageEditResult.BUSY, editor.save(snapshot, "changed"))
+            val parked = storage.turns.updateState(stopping, TurnState.NEEDS_REVIEW, 0, null, null)
+            assertEquals(MessageRevisionAvailability.READY, history.revisionAvailability("s", "user"))
+            assertEquals(MessageEditResult.SAVED, editor.save(snapshot, "changed"))
+            assertEquals(listOf(parked), storage.turns.listBySession("s"))
         }
 
     @Test fun locatedWindowIsDetachedFromLaterHistoryWrites() =

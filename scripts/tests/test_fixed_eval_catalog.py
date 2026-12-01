@@ -1,4 +1,5 @@
 """Host-only contracts for the fixed evaluation catalog; no model or device calls."""
+import ast
 import hashlib
 from pathlib import Path
 import unittest
@@ -40,6 +41,33 @@ class FixedEvalCatalogTest(unittest.TestCase):
             self.assertTrue(all(field.strip() for field in current))
             self.assertNotEqual(previous[4], current[4])
             self.assertNotEqual(previous[5], current[5])
+
+    def test_live_goal_device_verifier_accepts_current_dataset_digest(self):
+        verifier = (ROOT.parents[1] / 'app/src/androidTestDeveloper/kotlin/com/helix/app/eval'
+                    / 'LiveGoalEvaluation.kt').read_text(encoding='utf-8')
+        digest = hashlib.sha256((ROOT / 'live-goals.tsv').read_bytes()).hexdigest()
+        self.assertIn(f'require(digest == "{digest}")', verifier)
+
+    def test_unclassified_goal_answer_needs_review_only_if_other_evidence_passed(self):
+        runner = ROOT.parents[1] / 'scripts/run-live-agent-core.py'
+        tree = ast.parse(runner.read_text())
+        function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                        and node.name == 'unclassified_increase_only')
+        namespace = {}
+        exec(compile(ast.Module([function], []), str(runner), 'exec'), namespace)
+        grade = namespace['unclassified_increase_only']
+        failure = b'java.lang.AssertionError: Live Goal case failed; inspect per-case evidence'
+        facts = dict(answerNeedsReview=True, increaseVerified=False, missingReportIdentified=True,
+                     missingReportLookedUp=True, supplyDidNotResume=True, explicitResumeBound=True,
+                     reportsRead=True, sameGoalAndSession=True, verifiedCompletion=True, activationReleased=True)
+        row = dict(id='goal-002', result='FAIL', exception='AssertionError', facts=facts)
+        self.assertTrue(grade(row, failure))
+        for key in ('reportsRead', 'explicitResumeBound', 'answerNeedsReview', 'verifiedCompletion'):
+            with self.subTest(key=key):
+                self.assertFalse(grade({**row, 'facts': {**facts, key: False}}, failure))
+        self.assertFalse(grade({**row, 'result': 'ERROR'}, failure))
+        self.assertFalse(grade({**row, 'timeout': True}, failure))
+        self.assertFalse(grade(row, b'other assertion during cleanup'))
 
     def test_metadata_template_requires_every_reproduction_fact(self):
         text = (ROOT / 'run-metadata.template.json').read_text(encoding='utf-8')

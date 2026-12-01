@@ -10,6 +10,8 @@ internal class ScriptToolBridgeExecutor(
     private val delegate: ToolExecutor,
     private val provider: HostToolBridgeProvider,
 ) : ToolExecutor {
+    override val supportsCooperativeCancellation get() = delegate.supportsCooperativeCancellation
+
     override fun execute(call: ExecutableToolCall): ToolExecutorResult {
         val lease = provider.open(call) ?: return delegate.execute(call.copy(hostToolBridge = null))
         return try {

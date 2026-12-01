@@ -39,7 +39,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 /**
- * HXA-053 (JVM): the `code_javascript_run` descriptor contract, the executor's 11-status mapping
+ * HXA-053 (JVM): the `code_javascript_run` descriptor contract, the executor's status mapping
  * to stable ToolResult semantics, the redacted §4.8 audit block, and the Plan-mode exclusion.
  * The execution seam is a fake [JsExecutor] that returns a canned [JsExecutionResult] per status,
  * so no Android/Parcel surface is touched.
@@ -238,7 +238,7 @@ class CodeJavascriptRunToolTest {
         assertNull("absent input must mean no input (null payload)", runner.lastParams?.inputJsonUtf8)
     }
 
-    // ---------------------------------------------------------------- 11-status mapping
+    // ---------------------------------------------------------------- status mapping
 
     @Test
     fun successBackfillsBoundedResultWithAuditBlock() {
@@ -287,11 +287,34 @@ class CodeJavascriptRunToolTest {
 
     @Test
     fun cancelledMapsToDispatcherCancelled() {
-        val executor = CodeJavascriptRunTool.executor(CapturingExecutor(jsResult(JsExecutionStatus.CANCELLED)))
+        val executor =
+            CodeJavascriptRunTool.executor(
+                CapturingExecutor(jsResult(JsExecutionStatus.CANCELLED, isolated = true)),
+            )
         val result = executor.execute(call(successArgs())) as ToolExecutorResult.CancelledWithEffectTruth
         assertTrue(result.sideEffectFree)
         assertFalse(result.requiresReview)
-        assertEquals("CANCELLED", result.auditDetail!!["status"]?.jsonPrimitive?.content)
+        val audit = requireNotNull(result.auditDetail)
+        assertEquals("CANCELLED", audit["status"]?.jsonPrimitive?.content)
+        assertEquals("exec-1", audit["executionId"]?.jsonPrimitive?.content)
+        assertEquals("4242", audit["servicePid"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun cancelledAtEntryDoesNotStartNativeOrClaimAServiceReceipt() {
+        val executor = CodeJavascriptRunTool.executor { _, _ -> error("backend must not run") }
+        val request =
+            call(JsonObject(successArgs() + ("access" to JsonPrimitive("native")))).copy(
+                cancel =
+                    object : com.helix.core.model.CancelSignal {
+                        override fun isCancelled() = true
+                    },
+            )
+        assertTrue(executor.supportsCooperativeCancellation)
+        val result = executor.execute(request) as ToolExecutorResult.CancelledWithEffectTruth
+        assertTrue(result.sideEffectFree)
+        assertFalse(result.requiresReview)
+        assertNull(result.auditDetail)
     }
 
     @Test
@@ -371,6 +394,15 @@ class CodeJavascriptRunToolTest {
     }
 
     @Test
+    fun busyNativeHostIsConfirmedSideEffectFree() {
+        val runner = CapturingExecutor(jsResult(JsExecutionStatus.NATIVE_HOST_BUSY))
+        val args = JsonObject(successArgs() + ("access" to JsonPrimitive("native")))
+        val failed = CodeJavascriptRunTool.executor(runner).execute(call(args)) as ToolExecutorResult.Failed
+        assertTrue(failed.sideEffectFree)
+        assertTrue(failed.detail.contains("busy"))
+    }
+
+    @Test
     fun jsErrorDetailIsBoundedButKept() {
         val longDetail = "helixMain threw: " + "x".repeat(2000)
         val runner = CapturingExecutor(jsResult(JsExecutionStatus.JS_ERROR, detail = longDetail, isolated = true))
@@ -421,10 +453,12 @@ class CodeJavascriptRunToolTest {
         // The exact code source and the input body NEVER enter the audit block (hashes only).
         assertFalse("audit must not contain the code body", flat.contains("hxadevRedactionMarkerAlpha"))
         assertFalse("audit must not contain the input body", flat.contains("hxadevRedactionMarkerBeta"))
-        // Only the hash / size / limit / status keys are present (allowlisted by construction).
+        // Receipt identity, hashes, sizes, limits and status are allowlisted by construction.
         assertEquals(
             setOf(
                 "status",
+                "executionId",
+                "servicePid",
                 "sourceSha256",
                 "sourceBytes",
                 "inputBytes",

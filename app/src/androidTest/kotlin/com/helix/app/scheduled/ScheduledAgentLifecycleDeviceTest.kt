@@ -13,7 +13,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -198,7 +197,7 @@ class ScheduledAgentLifecycleDeviceTest {
             ScheduledFixture().use { f ->
                 val preview = f.service.prepare(f.draft())
                 f.execution.hash = "scope-b"
-                rejects { f.service.save(preview) }
+                rejects<IllegalStateException>("Scheduled scope changed") { f.service.save(preview) }
                 assertTrue(
                     f.store.dao
                         .rules()
@@ -264,6 +263,7 @@ class ScheduledAgentLifecycleDeviceTest {
                         .attempt(attempt.id)
                         ?.state,
                 )
+                rejects<IllegalStateException> { f.service.retry(rule.id, rule.revision, attempt.dueAt, attempt.id) }
                 f.execution.physicalExit?.complete(Unit)
                 stopping.await()
                 producer.join()
@@ -278,6 +278,15 @@ class ScheduledAgentLifecycleDeviceTest {
                     f.execution.submitted
                         .single()
                         .second.sessionId,
+                )
+                f.execution.hold = null
+                f.service.retry(rule.id, rule.revision, attempt.dueAt, attempt.id)
+                assertEquals(2, f.execution.submitted.size)
+                assertEquals(
+                    "CANCELLED",
+                    f.store.dao
+                        .attempt(attempt.id)
+                        ?.state,
                 )
             }
         }
@@ -342,7 +351,7 @@ class ScheduledAgentLifecycleDeviceTest {
             }
         }
 
-    @Test fun unresolvedEffectsBlockRetryUntilResolvedThenUseNewAttempt() =
+    @Test fun explicitRetryPreservesUnknownOutcomeAndNeverReplaysOnRecovery() =
         runBlocking {
             ScheduledFixture().use { f ->
                 f.execution.completion = "NEEDS_REVIEW"
@@ -355,9 +364,8 @@ class ScheduledAgentLifecycleDeviceTest {
                         .first()
                         .single()
                 assertEquals("UNKNOWN", old.state)
-                rejects { f.service.retry(rule.id, rule.revision, old.dueAt, old.id) }
+                f.service.reconcile()
                 assertEquals(1, f.execution.submitted.size)
-                f.execution.facts[old.id] = ScheduledTurnFact(old.turnId, "FAILED")
                 f.execution.completion = "COMPLETED"
                 f.execution.unresolved = false
                 f.service.retry(rule.id, rule.revision, old.dueAt, old.id)
@@ -366,9 +374,19 @@ class ScheduledAgentLifecycleDeviceTest {
                         .observeAttempts()
                         .first()
                 assertEquals(2, attempts.size)
-                assertNotEquals(old.id, attempts.first { it.id != old.id }.id)
+                assertEquals("UNKNOWN", attempts.single { it.id == old.id }.state)
+                val second = attempts.single { it.id != old.id }
+                assertEquals("COMPLETED", second.state)
                 assertTrue(attempts.all { it.dueAt == old.dueAt && it.sessionId == old.sessionId })
-                rejects { f.service.retry(rule.id, rule.revision, old.dueAt, old.id) }
+                rejects<IllegalStateException> { f.service.retry(rule.id, rule.revision, old.dueAt, old.id) }
+                f.execution.facts.remove(old.id)
+                f.service.retry(rule.id, rule.revision, old.dueAt, second.id)
+                f.fire(rule)
+                f.service.reconcile()
+                val retained = requireNotNull(f.store.dao.attempt(old.id))
+                assertEquals("UNKNOWN", retained.state)
+                assertEquals(old.turnId, retained.turnId)
+                assertEquals(3, f.execution.submitted.size)
             }
         }
 
@@ -376,7 +394,7 @@ class ScheduledAgentLifecycleDeviceTest {
         runBlocking {
             ScheduledFixture().use { f ->
                 f.wake.fail = true
-                rejects { f.save() }
+                rejects<IllegalStateException>("Synthetic projection failure") { f.save() }
                 assertEquals(
                     "PENDING",
                     f.store.dao
@@ -405,7 +423,7 @@ class ScheduledAgentLifecycleDeviceTest {
                 f.fire(completed)
                 assertFalse(requireNotNull(f.store.dao.rule(completed.id)).enabled)
                 repeat(ScheduledAgentService.MAX_RULES) { f.save() }
-                rejects { f.save() }
+                rejects<IllegalArgumentException> { f.save() }
                 assertEquals(
                     ScheduledAgentService.MAX_RULES,
                     f.store.dao
@@ -427,13 +445,13 @@ class ScheduledAgentLifecycleDeviceTest {
                         .isEmpty(),
                 )
                 val tamperedScope = prepared.scope.copy(maxRuntimeMillis = 900_000)
-                rejects {
+                rejects<IllegalStateException>("Scheduled scope changed") {
                     fixture.service.save(
                         PreparedScheduledRule(prepared.rule.copy(scopeJson = tamperedScope.encode()), tamperedScope),
                     )
                 }
-                rejects { fixture.service.prepare(draft, 0) }
-                rejects { fixture.service.prepare(draft, -1) }
+                rejects<IllegalArgumentException> { fixture.service.prepare(draft, 0) }
+                rejects<IllegalArgumentException> { fixture.service.prepare(draft, -1) }
                 fixture.service.save(prepared)
                 val saved = requireNotNull(fixture.store.dao.rule(draft.id))
                 assertEquals(300_000L, saved.runtimeBudgetMillis)
@@ -461,7 +479,7 @@ class ScheduledAgentLifecycleDeviceTest {
                         .size,
                 )
                 val invalid = org.json.JSONObject(prepared.scope.encode()).put("maxRuntimeMillis", "300000")
-                rejects { ScheduledAgentScope.decode(invalid.toString()) }
+                rejects<IllegalArgumentException> { ScheduledAgentScope.decode(invalid.toString()) }
             }
         }
 
@@ -530,15 +548,34 @@ class ScheduledAgentLifecycleDeviceTest {
         return attempt
     }
 
-    private suspend fun rejects(block: suspend () -> Unit) {
-        var failed = false
-        try {
-            withTimeout(5000) { block() }
-        } catch (_: IllegalStateException) {
-            failed = true
-        } catch (_: IllegalArgumentException) {
-            failed = true
+    @Test fun rejectionCheckPropagatesTimeoutCancellationAndUnexpectedFailure() {
+        org.junit.Assert.assertThrows(kotlinx.coroutines.TimeoutCancellationException::class.java) {
+            runBlocking { rejects<IllegalStateException> { withTimeout(1) { delay(60_000) } } }
         }
-        assertTrue("Expected fail-closed rejection", failed)
+        val cancelled = java.util.concurrent.CancellationException("cancelled by caller")
+        val unexpected = IllegalArgumentException("unexpected argument")
+        for (failure in listOf(cancelled, unexpected)) {
+            val propagated =
+                org.junit.Assert.assertThrows(RuntimeException::class.java) {
+                    runBlocking { rejects<IllegalStateException> { throw failure } }
+                }
+            org.junit.Assert.assertSame(failure, propagated)
+        }
+    }
+
+    private suspend inline fun <reified E : RuntimeException> rejects(
+        reason: String? = null,
+        crossinline block: suspend () -> Unit,
+    ) {
+        withTimeout(5_000) {
+            try {
+                block()
+            } catch (failure: RuntimeException) {
+                if (failure.javaClass != E::class.java) throw failure
+                if (reason != null) assertEquals(reason, failure.message)
+                return@withTimeout
+            }
+            throw AssertionError("Expected ${E::class.java.simpleName}")
+        }
     }
 }

@@ -17,30 +17,6 @@ internal object AutomationModule {
     fun isConfigurationResetRequired(error: Exception): Boolean =
         error is com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable
 
-    fun previewConfiguration(context: Context): com.helix.app.maintenance.PreviewConfigurationAccess {
-        val lines =
-            com.helix.app.internal
-                .PrefsLineStore(context, "helix-mobile-use", synchronous = true)
-        val store = MobileUseGrantStore(lines::lines, { _, _ -> error("Read-only inspection") }, { null })
-        return com.helix.app.maintenance.PreviewConfigurationAccess(
-            { lines.lines(MobileUseGrantStore.CONFIG_KEY) },
-            {
-                try {
-                    store.globalConfiguration()
-                    true
-                } catch (
-                    _: com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable,
-                ) {
-                    false
-                }
-            },
-            {
-                lines.setLines(MobileUseGrantStore.CONFIG_KEY, emptyList())
-                lines.setLines(MobileUseGrantStore.EXECUTION_KEY, emptyList())
-            },
-        )
-    }
-
     private var appContext: Context? = null
     private var runtime: MobileUsePlugin? = null
     private var settingsStore: MobileUseGrantStore? = null

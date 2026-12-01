@@ -3,10 +3,7 @@ package com.helix.app
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.app.maintenance.PreviewPrivateStateGate
-import com.helix.app.maintenance.PreviewResetSection
 import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.PreviewDatabaseResetRequired
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,12 +14,47 @@ import java.nio.file.Files
 
 /** Exercises real SQLite metadata under an isolated cache root, never the daily Room database. */
 class StartupRoomPreflightDeviceTest {
+    @Test fun usableRoomStartsWithoutResettingFeatureState() {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = Files.createTempDirectory(base.cacheDir.toPath(), "startup-upgrade-").toFile()
+        val name = root.name + ".db"
+        val database = base.getDatabasePath(name)
+        val context =
+            object : ContextWrapper(base) {
+                override fun getDatabasePath(name: String) = database
+
+                override fun getFilesDir() = root
+            }
+        val content = File(root, "content")
+        try {
+            HelixStorage.open(base, name, content).close()
+            val old = File(root, "execution-admission/terminals/old.owner")
+            check(old.parentFile!!.mkdirs())
+            val original = byteArrayOf(0, 0, 0, 2, 0, 0, 0, 1)
+            old.writeBytes(original)
+            val initialization =
+                AppInitialization(
+                    factory = { HelixStorage.open(base, name, content) },
+                    preflight = { HelixStorage.requireCurrentPreview(context) },
+                )
+            initialization.await().close()
+            assertEquals(AppStartupState.Ready, initialization.state.value)
+            assertArrayEquals(original, old.readBytes())
+            assertTrue(database.isFile)
+        } finally {
+            base.deleteDatabase(name)
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun incompatibleRoomDataStaysUntouchedUntilItsOwnConfirmation() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext
         val root = Files.createTempDirectory(base.cacheDir.toPath(), "startup-preflight-").toFile()
         val context =
             object : ContextWrapper(base) {
                 override fun getDatabasePath(name: String) = File(root, name)
+
+                override fun getFilesDir() = root
 
                 override fun deleteDatabase(name: String) = SQLiteDatabase.deleteDatabase(getDatabasePath(name))
             }
@@ -35,22 +67,18 @@ class StartupRoomPreflightDeviceTest {
                 it.version = 9
             }
             val before = database.readBytes()
-            val gate =
-                PreviewPrivateStateGate(
-                    root,
-                    databaseReset = {
-                        try {
-                            HelixStorage.requireCurrentPreview(context)
-                            null
-                        } catch (required: PreviewDatabaseResetRequired) {
-                            required
-                        }
-                    },
-                    readMobile = { emptyList() },
-                    validateMobile = { true },
-                    clearMobile = { error("No mobile reset is needed") },
-                    rebootProvesStopped = { true },
-                )
+            val protected =
+                listOf(
+                    "execution-admission/owner",
+                    "execution-admission/terminals/old.owner",
+                    "models/keep",
+                    "runtime/home/keep",
+                ).map {
+                    File(root, it).apply {
+                        parentFile!!.mkdirs()
+                        writeText("out of scope")
+                    }
+                }
             var consumers = 0
             var recovery = 0
             val initialization =
@@ -60,11 +88,10 @@ class StartupRoomPreflightDeviceTest {
                         Any()
                     },
                     onReady = { recovery++ },
-                    preflight = gate::inspect,
+                    preflight = { HelixStorage.requireCurrentPreview(context) },
                 )
             assertTrue(runCatching { initialization.await() }.isFailure)
             val warning = initialization.state.value as AppStartupState.ResetRequired
-            assertEquals(setOf(PreviewResetSection.DATABASE), warning.request.sections)
             assertArrayEquals(before, database.readBytes())
             assertEquals(0, consumers)
             assertEquals(0, recovery)
@@ -73,6 +100,7 @@ class StartupRoomPreflightDeviceTest {
             assertEquals(1, consumers)
             assertEquals(1, recovery)
             assertFalse(database.exists())
+            protected.forEach { assertEquals("out of scope", it.readText()) }
             assertEquals("synthetic retained file", retained.readText())
         } finally {
             root.deleteRecursively()

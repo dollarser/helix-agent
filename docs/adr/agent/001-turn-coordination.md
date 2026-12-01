@@ -599,6 +599,18 @@ OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可�
 
 API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/helix/app/chat/PendingQuestionHostsDeviceTest.kt)
 
+## Decision history — 2026-12-01：主动再次提交与请求重投
+
+用户再次发送相同内容时创建新的请求身份，沿正常授权路径执行。同一请求重投时读取原回执。会话修订和保存编辑沿用 Room 的执行准入查询：历史 `NEEDS_REVIEW` 保留待核查结果，用户可以继续编辑和提交；`CANCELLING` 仍占用会话。保存编辑本身不启动执行。Codex app-server 为每次 `turn/start` 返回 Turn 身份，按 Turn 身份中断并通知完成；Helix 的本地准入和未知结果由 Room 记录。[Codex app-server 0.104.0](https://github.com/openai/codex/blob/rust-v0.104.0/codex-rs/app-server/README.md)
+
+Developer Debug 专用 Room 夹具在 API 29 和 API 36 各通过 5 项会话持久化边界测试，包含执行取消期间拒绝修订、停泊后允许修订和保存、保留原核查状态以及保存不触发提交。API 36 回执在 `build/explicit-repeat/chat36/instrumentation.txt`。
+
+## Decision history — 2026-12-01：旧草稿准备期间新建会话
+
+用户点击新建时，若原草稿正在持久化，保留这次点击，待写入完成后打开新草稿。等待期间如果用户已切换目的地，旧点击随原导航失效。旧会话的外发确认限定于原会话和请求身份；切换到新草稿后，迟到的确认和回执不能发送或清除新草稿。新会话仍可发送与旧会话相同的内容。显式新建从当前草稿或已打开会话的 Room 记录继承模型，读取后复核导航身份。会话目录异步刷新时也能保留原选择。
+
+API 29 Consumer Debug 三项聊天设备测试通过，覆盖旧附件确认失效、新草稿首轮发送、取消 Goal 确认后普通发送，以及流式取消后重发。向本地测试端点重投同一请求后，新会话仅一个 Turn、端点仅一次调用，旧会话没有新增 Turn。设备回执在 `build/chat-entry-check/device29-retest/instrumentation.txt`。
+
 ## Decision history — 2026-11-29：工具卡随会话消息分页
 
 打开会话读取最近 100 条有效消息。加载更早消息扩大窗口，定位搜索命中固定窗口上界，回到最新时收起历史。模型调用按原工具请求消息的位置和批内序号显示；一页可包含超过 200 次调用。没有模型消息绑定的回调随所属 Turn 的可见消息显示。最新页也保留无消息的直接调用及未结算控件。已替换 Turn 从查询中排除。实时卡片以 Turn 和调用 ID 合并，查看结果使用持久调用行主键。

@@ -47,7 +47,7 @@ internal class RoomConversationTurnHistory(
         storage.withTransaction {
             if (storage.messages.latestUser(sessionId)?.id != messageId) return@withTransaction
             result =
-                if (storage.turns.listBySession(sessionId).any { !TurnState.valueOf(it.state).isTerminal }) {
+                if (storage.turns.admissionBlockers(sessionId).isNotEmpty()) {
                     MessageRevisionAvailability.BUSY
                 } else {
                     MessageRevisionAvailability.READY

@@ -2,7 +2,6 @@ package com.helix.app.infrastructure.conversation
 
 import com.helix.app.agent.ContextCompaction
 import com.helix.app.chat.MessageEditHistory
-import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.feature.conversation.application.ConversationMessageEditor
 import com.helix.feature.conversation.application.MessageEditResult
@@ -57,7 +56,7 @@ internal class UserMessageEditor(
         require(text.isNotBlank() && text.toByteArray(Charsets.UTF_8).size <= MessageEditHistory.MAX_BYTES)
         var result = MessageEditResult.CHANGED
         storage.withTransaction {
-            if (storage.turns.listBySession(snapshot.sessionId).any { !TurnState.valueOf(it.state).isTerminal } ||
+            if (storage.turns.admissionBlockers(snapshot.sessionId).isNotEmpty() ||
                 storage.sessionInputs.listPending(snapshot.sessionId).isNotEmpty()
             ) {
                 result = MessageEditResult.BUSY

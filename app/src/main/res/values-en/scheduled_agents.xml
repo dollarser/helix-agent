@@ -8,9 +8,9 @@
     <string name="scheduled_pause">Pause future executions</string>
     <string name="scheduled_result">Open bound session for result/approval</string>
     <string name="scheduled_stop">Stop this attempt</string>
-    <string name="scheduled_retry">Retry original occurrence</string>
-    <string name="scheduled_retry_scope">A new attempt retains the original occurrence, prompt, session and scope, regardless of the foreground session. Changed configuration, live execution or unresolved effects block retry. Review the original session first.</string>
-    <string name="scheduled_confirm_retry">Confirm one retry</string>
+    <string name="scheduled_retry">Run this occurrence again</string>
+    <string name="scheduled_retry_scope">Start a new attempt using the original prompt, session and permission scope. If the previous outcome is unknown, its effects may occur again.</string>
+    <string name="scheduled_confirm_retry">Run again</string>
     <string name="scheduled_prompt">Read-only analysis/retrieval task</string>
     <string name="scheduled_session">Choose the result session explicitly (uses its model and workspace)</string>
     <string name="scheduled_enable">Enable future scheduled execution</string>

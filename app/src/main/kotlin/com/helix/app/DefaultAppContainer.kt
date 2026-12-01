@@ -127,7 +127,21 @@ internal class DefaultAppContainer(
     override val executionOwnership =
         com.helix.tools.framework.ExecutionOwnership(
             com.helix.app.proot
-                .ExecutionOwnershipStore(java.io.File(appContext.filesDir, "execution-admission/owner")),
+                .ExecutionOwnershipStore
+                .shared(
+                    java.io.File(appContext.filesDir, "execution-admission/owner"),
+                    java.io.File(appContext.noBackupFilesDir, "execution-admission-evidence"),
+                ) {
+                    try {
+                        android.provider.Settings.Global.getInt(
+                            appContext.contentResolver,
+                            android.provider.Settings.Global.BOOT_COUNT,
+                            -1,
+                        )
+                    } catch (_: SecurityException) {
+                        -1 // No boot witness: retain uncertainty, without blocking independent launches.
+                    }
+                },
             admissionAllowed = {
                 !com.helix.app.backup.ProfileReplacement
                     .pending(appContext)
@@ -492,6 +506,7 @@ internal class DefaultAppContainer(
      * (never main) executor thread.
      */
     private val jsExecutionClient: JsExecutionClient = JsExecutionClient(context)
+    internal val javascriptRuntime = SessionRuntimeTools(jsExecutionClient)
     private val nativeRecovery by lazy {
         com.helix.app.chat
             .NativeJavascriptRecovery(executionOwnership, jsExecutionClient, appScope)
@@ -769,7 +784,7 @@ internal class DefaultAppContainer(
                 { job, pid, uid -> ProotToolModule.scriptJobPeer(context, job, pid, uid) },
                 { job -> ProotToolModule.scriptJobActive(context, job) },
             )
-        registerSessionRuntimeTools(toolRegistry, jsExecutionClient, userQuestions, executionOwnership, scriptBridge) {
+        registerSessionRuntimeTools(toolRegistry, javascriptRuntime, userQuestions, executionOwnership, scriptBridge) {
             nativeRecovery.observe()
         }
         // HXA-085: the PRoot `bash` tool (developer flavor only; the consumer

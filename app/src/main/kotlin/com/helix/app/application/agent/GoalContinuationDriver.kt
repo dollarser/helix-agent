@@ -158,10 +158,12 @@ internal class GoalContinuationDriver(
             text =
                 "[Goal continuation ${facts.roundsUsed + 1}/" +
                     "${facts.goal.budgets.maxGoalRounds}] " +
-                    "Continue the existing objective using current history and results. " +
-                    "Do not repeat settled actions. Read goal_get, then report the outcome " +
-                    "with goal_update using its goal.id as goal_id and goal.revision as revision. " +
-                    "Use action=complete, in_progress or blocked with a summary.",
+                    "Read goal_get and check each requirement of the objective against the results so far. " +
+                    "Carry out the next unfinished task using the available tools as needed. " +
+                    "Do not repeat settled actions. Report complete only when the results verify every " +
+                    "requested deliverable. If useful work remains, report in_progress. If an external " +
+                    "dependency prevents progress, report blocked. Use goal_update with goal.id as goal_id, " +
+                    "goal.revision as revision, and a summary of the work and checks.",
             budgets = activation.control.budgets,
             reasoning = activation.control.reasoning,
             goalId = GoalId(activation.goalId),

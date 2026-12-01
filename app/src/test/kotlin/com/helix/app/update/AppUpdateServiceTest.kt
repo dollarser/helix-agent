@@ -56,7 +56,9 @@ class AppUpdateServiceTest {
 
     @Test fun equalOlderAndUnmatchedReleasesAreNotUpdates() =
         runBlocking {
-            assertEquals(UpdateCheck.Current, service { Reply(body = manifest(row("0.0.11"))) }.check())
+            val same = service { Reply(body = manifest(row("0.0.11"))) }
+            assertEquals(UpdateCheck.Current, same.check())
+            assertEquals("0.0.11", same.latestCompatible()?.versionName)
             assertEquals(UpdateCheck.Current, service { Reply(body = manifest(row("0.0.10"))) }.check())
             assertEquals(
                 UpdateCheck.NoCompatibleRelease,

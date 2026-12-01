@@ -220,9 +220,8 @@ class HelixApplication : Application() {
                                 .PrefsLineStore(this, "helix-ui", synchronous = true),
                         )
                     refreshStartupOnboarding()
-                    com.helix.app.maintenance
-                        .previewStateGate(this)
-                        .inspect()
+                    com.helix.core.storage.HelixStorage
+                        .requireCurrentPreview(this)
                 }
             },
         )
@@ -236,7 +235,7 @@ class HelixApplication : Application() {
 
     internal val startupState get() = containerInitialization.state
 
-    internal fun confirmPreviewReset(request: com.helix.app.maintenance.PreviewResetRequest) =
+    internal fun confirmPreviewReset(request: com.helix.core.storage.PreviewDatabaseResetRequired) =
         containerInitialization.confirmReset(request)
 
     internal fun recheckPreviewState() = containerInitialization.recheck()

@@ -65,16 +65,17 @@ class ConversationDraftBuffer(
         return captureSubmission()
     }
 
-    fun captureSubmission(): ChatSubmission =
-        value
+    fun captureSubmission(): ChatSubmission {
+        if (submitted?.clientRequestId == value.clientRequestId) {
+            value = value.copy(clientRequestId = newId(), revision = ComposerEditClock.next(value.revision))
+        }
+        return value
             .copy(
                 attachmentIds = value.attachmentIds.toList(),
                 skillActivations = value.skillActivations.toList(),
                 knowledgeReferences = value.knowledgeReferences.toList(),
-            ).also {
-                submitted =
-                    it
-            }
+            ).also { submitted = it }
+    }
 
     fun skills(items: List<com.helix.core.model.input.InputSkillActivation>) {
         if (sending || value.skillActivations == items) return

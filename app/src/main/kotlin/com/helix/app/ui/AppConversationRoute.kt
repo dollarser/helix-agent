@@ -1169,10 +1169,12 @@ internal fun AppConversationRoute(
     }
 
     screen.pendingDisclosure?.let { summary ->
+        val pendingSession = sessionId
+        val pending = screen.disclosureSubmission
+        val queued = screen.disclosureResume
         DisclosureDialog(
             summary = summary,
             onConfirm = {
-                val pending = chatService.pendingComposerSubmission()
                 if (pending != null) {
                     val ownsOrdinaryComposer = pending.revisedMessageId == null
                     if (ownsOrdinaryComposer) buffer.sending = true
@@ -1183,38 +1185,27 @@ internal fun AppConversationRoute(
                             if (ownsOrdinaryComposer) buffer.sending = false
                         }
                     }
-                } else {
-                    val queued = chatService.pendingSessionInputResume()
-                    if (queued != null) {
-                        scope.launch {
-                            val outcome = chatService.confirmSessionInputResume(queued.first, queued.second).await()
-                            if (outcome is ChatSubmissionOutcome.Rejected) {
-                                ChatSubmissionErrorMapper
-                                    .mapReason(
-                                        outcome.reason,
-                                        context,
-                                    )?.let(chatService::showBlockedReason)
-                            }
-                            inputQueueEpoch += 1
+                } else if (queued != null) {
+                    scope.launch {
+                        val outcome = chatService.confirmSessionInputResume(queued.first, queued.second).await()
+                        if (outcome is ChatSubmissionOutcome.Rejected &&
+                            pendingSession != null && chatService.isCurrentConversation(pendingSession)
+                        ) {
+                            ChatSubmissionErrorMapper
+                                .mapReason(outcome.reason, context)
+                                ?.let(chatService::showBlockedReason)
                         }
-                    } else {
-                        chatService.confirmSend()
+                        inputQueueEpoch += 1
                     }
                 }
             },
             onDismiss = {
-                val pending = chatService.pendingComposerSubmission()
                 if (pending != null) {
                     scope.launch { handleReceipt(chatService.cancelSubmission(pending).await()) }
-                } else {
-                    val queued = chatService.pendingSessionInputResume()
-                    if (queued != null) {
-                        scope.launch {
-                            chatService.cancelSessionInputResume(queued.first, queued.second).await()
-                            inputQueueEpoch += 1
-                        }
-                    } else {
-                        chatService.cancelPendingSend()
+                } else if (queued != null) {
+                    scope.launch {
+                        chatService.cancelSessionInputResume(queued.first, queued.second).await()
+                        inputQueueEpoch += 1
                     }
                 }
             },

@@ -1,8 +1,5 @@
 package com.helix.app
 
-import com.helix.app.maintenance.PreviewResetRequest
-import com.helix.app.maintenance.PreviewResetSection
-import com.helix.app.maintenance.PreviewResetStep
 import com.helix.core.storage.PreviewDatabaseResetRequired
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +11,7 @@ internal sealed interface AppStartupState {
     data object Initializing : AppStartupState
 
     data class ResetRequired(
-        val request: PreviewResetRequest,
+        val request: PreviewDatabaseResetRequired,
         val failed: Boolean = false,
     ) : AppStartupState
 
@@ -31,7 +28,7 @@ internal class AppInitialization<T : Any>(
     private val onReady: (T) -> Unit = {},
     private val onFailure: (Exception) -> Unit = {},
     private val beforeReset: () -> Unit = {},
-    private val preflight: () -> PreviewResetRequest? = { null },
+    private val preflight: () -> Unit = {},
     private val failureState: () -> AppStartupState = { AppStartupState.Failed },
 ) {
     private val lock = Any()
@@ -47,7 +44,7 @@ internal class AppInitialization<T : Any>(
 
     suspend fun awaitAsync(): T = synchronized(lock) { attempt }.awaitAsync()
 
-    fun confirmReset(request: PreviewResetRequest) =
+    fun confirmReset(request: PreviewDatabaseResetRequired) =
         synchronized(lock) {
             val current = mutableState.value as? AppStartupState.ResetRequired ?: return@synchronized
             if (current.request !== request) return@synchronized
@@ -67,11 +64,11 @@ internal class AppInitialization<T : Any>(
         }
 
     @Suppress("TooGenericExceptionCaught") // Publish failure without swallowing it or deleting data.
-    private fun start(reset: PreviewResetRequest? = null): BackgroundInitialization<T> =
+    private fun start(reset: PreviewDatabaseResetRequired? = null): BackgroundInitialization<T> =
         BackgroundInitialization("helix-container-init") {
             try {
                 initialize(reset)
-            } catch (required: PreviewResetRequest) {
+            } catch (required: PreviewDatabaseResetRequired) {
                 mutableState.value = AppStartupState.ResetRequired(required)
                 throw required
             } catch (failure: Exception) {
@@ -79,7 +76,9 @@ internal class AppInitialization<T : Any>(
                 onFailure(failure)
                 if (reset != null) {
                     try {
-                        preflight()?.let { mutableState.value = AppStartupState.ResetRequired(it, failed = true) }
+                        preflight()
+                    } catch (required: PreviewDatabaseResetRequired) {
+                        mutableState.value = AppStartupState.ResetRequired(required, failed = true)
                     } catch (inspection: Exception) {
                         onFailure(inspection)
                     }
@@ -88,24 +87,14 @@ internal class AppInitialization<T : Any>(
             }
         }
 
-    private fun initialize(reset: PreviewResetRequest?): T =
-        try {
-            reset?.confirm(beforeReset)
-            preflight()?.let { throw it }
-            mutableState.value = AppStartupState.Initializing
-            factory().also {
-                onReady(it)
-                ready = it
-                mutableState.value = AppStartupState.Ready
-            }
-        } catch (database: PreviewDatabaseResetRequired) {
-            // Reinspection may fail too; the enclosing startup handler must publish that failure.
-            val databaseStep =
-                PreviewResetStep(
-                    PreviewResetSection.DATABASE,
-                    database::verifyUnchanged,
-                    { database.confirm() },
-                )
-            throw (preflight() ?: PreviewResetRequest(listOf(databaseStep)))
+    private fun initialize(reset: PreviewDatabaseResetRequired?): T {
+        reset?.confirm(beforeReset)
+        preflight()
+        mutableState.value = AppStartupState.Initializing
+        return factory().also {
+            onReady(it)
+            ready = it
+            mutableState.value = AppStartupState.Ready
         }
+    }
 }

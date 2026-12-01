@@ -1,5 +1,6 @@
 package com.helix.app.terminal
 
+import com.helix.app.proot.ExecutionControlUnreadable
 import com.helix.tools.framework.ExecutionOwnership
 
 /** Durable control identities are history, never physical execution slots. */
@@ -7,10 +8,21 @@ internal class ManualTerminalBindings(
     private val stores: () -> List<ExecutionOwnership.Store>,
     private val allocate: () -> ExecutionOwnership.Store,
 ) {
-    fun owners(): List<Pair<ExecutionOwnership.Store, ExecutionOwnership.Owner>> {
+    fun owners(requireComplete: Boolean = true): List<Pair<ExecutionOwnership.Store, ExecutionOwnership.Owner>> {
         val seen = mutableSetOf<ExecutionOwnership.Owner>()
         return stores().mapNotNull { store ->
-            store.read()?.let { owner ->
+            val retained =
+                try {
+                    readWindow(store)
+                } catch (failure: ExecutionControlUnreadable) {
+                    // Not addressable. Preserve its bytes; a partial inventory never authorizes workspace cleanup.
+                    if (requireComplete) throw failure
+                    null
+                } catch (failure: java.io.IOException) {
+                    if (requireComplete) throw failure
+                    null
+                }
+            retained?.let { owner ->
                 if (seen.add(owner)) {
                     store to owner
                 } else {
@@ -21,8 +33,19 @@ internal class ManualTerminalBindings(
         }
     }
 
+    private fun readWindow(store: ExecutionOwnership.Store): ExecutionOwnership.Owner? {
+        val owners = store.owners()
+        if (owners.size > 1) throw ExecutionControlUnreadable()
+        return owners.singleOrNull()
+    }
+
     fun find(sessionId: String?): Pair<ExecutionOwnership.Store, ExecutionOwnership.Owner> =
-        checkNotNull(owners().firstOrNull { sessionId == null || it.second.executionId == sessionId }) {
+        checkNotNull(
+            owners(requireComplete = sessionId == null).firstOrNull {
+                sessionId == null ||
+                    it.second.executionId == sessionId
+            },
+        ) {
             "Terminal identity not found"
         }
 

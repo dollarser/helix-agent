@@ -67,7 +67,7 @@ internal class ToolDeadlineRunner(
                 )
             }
         return try {
-            awaitExecution(future, call.cancel, remaining).also {
+            awaitExecution(future, call.cancel, remaining, executor.supportsCooperativeCancellation).also {
                 if (it == ToolExecutorResult.Cancelled) attempt.abandon()
             }
         } catch (e: TimeoutException) {
@@ -91,26 +91,43 @@ internal class ToolDeadlineRunner(
         future: Future<ToolExecutorResult>,
         cancel: CancelSignal,
         remainingMillis: Long,
+        cooperative: Boolean,
     ): ToolExecutorResult {
         val started = System.nanoTime()
         val budget = TimeUnit.MILLISECONDS.toNanos(remainingMillis)
         while (true) {
-            if (future.isDone || cancel.isCancelled()) {
-                return if (future.isDone) {
-                    future.get()
-                } else {
-                    future.cancel(true)
-                    ToolExecutorResult.Cancelled
-                }
-            }
+            if (future.isDone) return future.get()
+            val cancelled = cancel.isCancelled()
             val remaining = budget - (System.nanoTime() - started)
             if (remaining <= 0) throw TimeoutException()
             try {
-                return future.get(minOf(remaining, TimeUnit.MILLISECONDS.toNanos(100)), TimeUnit.NANOSECONDS)
+                return if (cancelled) {
+                    settleCancellation(future, remaining, cooperative)
+                } else {
+                    future.get(minOf(remaining, TimeUnit.MILLISECONDS.toNanos(100)), TimeUnit.NANOSECONDS)
+                }
             } catch (e: TimeoutException) {
                 if (System.nanoTime() - started >= budget) throw e
             }
         }
+    }
+
+    private fun settleCancellation(
+        future: Future<ToolExecutorResult>,
+        remainingNanos: Long,
+        cooperative: Boolean,
+    ): ToolExecutorResult {
+        if (cooperative) {
+            // Allow the executor to report an acknowledged stop (or a racing success/failure).
+            // Four seconds covers QuickJS interrupt acknowledgement and process-death observation.
+            val grace = TimeUnit.SECONDS.toNanos(4)
+            try {
+                return future.get(minOf(remainingNanos, grace), TimeUnit.NANOSECONDS)
+            } catch (e: TimeoutException) {
+                if (remainingNanos <= grace) throw e // Hard deadline wins; never grant extra time.
+            }
+        }
+        return if (future.cancel(true)) ToolExecutorResult.Cancelled else future.get()
     }
 
     /**

@@ -58,6 +58,10 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -261,6 +265,55 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 )
             }
             assertEquals(2, fixture.wire.callCount)
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
+    fun newDraftRetiresOnlyTheDepartedConfirmationAndAcceptsFreshInput() {
+        val fixture = newFixture(vision = false)
+        try {
+            stageTextAttachment(fixture, "local only")
+            sendToDisclosure(fixture)
+            val service = fixture.service
+            val old = requireNotNull(service.screen.value.disclosureSubmission)
+            runBlocking {
+                assertNull(service.newGlobalDraft(SESSION_ID) { false })
+                assertEquals(old, service.screen.value.disclosureSubmission)
+                val draft = requireNotNull(service.newGlobalDraft(SESSION_ID))
+                await(fixture, "new composer opens") { service.screen.value.openSessionId == draft }
+                assertNull(service.screen.value.pendingDisclosure)
+                val stale = service.confirmSubmission(old).await()
+                assertEquals(ChatSubmissionOutcome.Rejected("CONFIRMATION_CHANGED"), stale.outcome)
+                fixture.wire.script(sseResponse(textAnswerStream("fresh reply")))
+                val fresh = ChatSubmission(draft, 0, UUID.randomUUID().toString(), old.text)
+                val receipt = service.sendSubmission(fresh).await()
+                val outcome = receipt.outcome
+                assertTrue(
+                    "$outcome",
+                    outcome is ChatSubmissionOutcome.Accepted || outcome is ChatSubmissionOutcome.Enqueued,
+                )
+                await(fixture, "fresh request completes") {
+                    fixture.storage.turns
+                        .listBySession(draft)
+                        .singleOrNull()
+                        ?.state == TurnState.COMPLETED.name
+                }
+                service.sendSubmission(fresh).await()
+                assertEquals(
+                    1,
+                    fixture.storage.turns
+                        .listBySession(draft)
+                        .size,
+                )
+                assertTrue(
+                    fixture.storage.turns
+                        .listBySession(SESSION_ID)
+                        .isEmpty(),
+                )
+                assertEquals(1, fixture.wire.callCount)
+            }
         } finally {
             settleAndClose(fixture)
         }
@@ -1694,17 +1747,116 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     .single()
             assertEquals(TurnState.COMPLETED.name, turn.state)
             // The tool actually ran (durable timeline row) and the FINAL answer persisted.
-            val toolCalls = fixture.storage.toolCalls.listByTurn(turn.id)
-            assertEquals(1, toolCalls.size)
-            assertEquals("time_now", toolCalls.single().name)
+            val call =
+                fixture.storage.toolCalls
+                    .listByTurn(turn.id)
+                    .single()
+            assertEquals("time_now", call.name)
+            assertEquals("COMPLETED", call.state)
+            val result = requireNotNull(fixture.storage.toolResults.byToolCall(call.callId))
+            assertEquals("SUCCEEDED", result.status)
+            assertTrue(result.verified)
+            val payload = requireNotNull(fixture.storage.toolResults.readContent(result))
+            val time = Json.parseToJsonElement(payload).jsonObject
+            val utcIso = time.getValue("utcIso").jsonPrimitive.content
+            assertTrue(utcIso.isNotBlank())
             assertEquals("现在的时间已查到。", fixture.assistantMessage())
-            // The back-fill request carried BOTH the attachment block and the tool result.
-            val body2 = fixture.wire.lastRequestBody
-            assertTrue("back-fill must re-carry the attachment block", body2.contains("【附件 1/1"))
-            assertTrue("back-fill must carry the tool result", body2.contains("tool"))
+
+            val body = fixture.wire.lastRequestBody
+            val messages =
+                Json
+                    .parseToJsonElement(body)
+                    .jsonObject
+                    .getValue("messages")
+                    .jsonArray
+                    .map { it.jsonObject }
+            val user = messages.first { it.getValue("role").jsonPrimitive.content == "user" }
+            val binding =
+                fixture.storage.messageAttachments
+                    .listByMessage(fixture.userMessage().id)
+                    .single()
+            val hash = FileContentStore.sha256Hex("e2e tool body\n".toByteArray(Charsets.UTF_8))
+            assertEquals(hash, binding.boundSha256)
+            val attachment = user.getValue("content").jsonPrimitive.content
+            assertTrue(attachment.contains("【附件 1/1"))
+            assertTrue(attachment.contains(hash.take(16)))
+            assertTrue(attachment.contains(AttachmentContext.UNTRUSTED_MARKER))
+            verifyTimeBackfill(messages, registeredFixtureToolName(body, call.name), payload)
         } finally {
             settleAndClose(fixture)
         }
+    }
+
+    @Test
+    fun timeBackfillRejectsMissingMismatchedAndIncorrectResults() {
+        val assistant =
+            Json
+                .parseToJsonElement(
+                    """{"role":"assistant","tool_calls":[{"id":"call-e2e","function":{"name":"time_now"}}]}""",
+                ).jsonObject
+        val stored = """{"utcIso":"2026-12-01T00:00:00Z"}"""
+
+        fun messages(
+            id: String,
+            time: String,
+        ) = listOf(
+            assistant,
+            kotlinx.serialization.json.buildJsonObject {
+                put("role", kotlinx.serialization.json.JsonPrimitive("tool"))
+                put("tool_call_id", kotlinx.serialization.json.JsonPrimitive(id))
+                put("content", kotlinx.serialization.json.JsonPrimitive("[SUCCEEDED] $time"))
+            },
+        )
+        verifyTimeBackfill(messages("call-e2e", stored), "time_now", stored)
+        org.junit.Assert.assertThrows(NoSuchElementException::class.java) {
+            verifyTimeBackfill(listOf(assistant), "time_now", stored)
+        }
+        org.junit.Assert.assertThrows(AssertionError::class.java) {
+            verifyTimeBackfill(messages("another-call", stored), "time_now", stored)
+        }
+        org.junit.Assert.assertThrows(AssertionError::class.java) {
+            verifyTimeBackfill(messages("call-e2e", "{}"), "time_now", stored)
+        }
+    }
+
+    private fun verifyTimeBackfill(
+        messages: List<kotlinx.serialization.json.JsonObject>,
+        wireName: String,
+        payload: String,
+    ) {
+        val assistant =
+            messages.single {
+                it
+                    .getValue(
+                        "role",
+                    ).jsonPrimitive.content == "assistant" && "tool_calls" in it
+            }
+        val call =
+            assistant
+                .getValue("tool_calls")
+                .jsonArray
+                .single()
+                .jsonObject
+        val id = call.getValue("id").jsonPrimitive.content
+        assertEquals("call-e2e", id)
+        assertEquals(
+            wireName,
+            call
+                .getValue("function")
+                .jsonObject
+                .getValue("name")
+                .jsonPrimitive.content,
+        )
+        val result = messages.single { it.getValue("role").jsonPrimitive.content == "tool" }
+        assertTrue(messages.indexOf(assistant) < messages.indexOf(result))
+        assertEquals(id, result.getValue("tool_call_id").jsonPrimitive.content)
+        val summary =
+            result
+                .getValue("content")
+                .jsonPrimitive.content
+                .substringBefore("\nDelivery facts: ")
+        assertTrue(summary.startsWith("[SUCCEEDED] "))
+        assertEquals(Json.parseToJsonElement(payload), Json.parseToJsonElement(summary.removePrefix("[SUCCEEDED] ")))
     }
 
     @Test

@@ -122,6 +122,8 @@ data class ChatScreenState(
     val focusedHistoryMessage: String? = null,
     val historyFocusRevision: Long = 0,
     val blockedReasonEpoch: Long = 0,
+    val disclosureSubmission: com.helix.feature.conversation.input.ChatSubmission? = null,
+    val disclosureResume: Pair<String, Long>? = null,
 ) {
     val isSending: Boolean
         get() =

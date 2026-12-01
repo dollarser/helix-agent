@@ -41,8 +41,7 @@ fun interface JsCancellation {
  * unless both this flag and `BuildConfig.DEBUG` are set, and only instrumented tests set
  * them (HXA-053's production path never does).
  *
- * Concurrency is 1 by contract (doc 03 §4.1); the caller (Dispatcher, HXA-053)
- * serializes executions. This client never retries or replays an execution.
+ * The native service admits one execution per process. This client never retries or replays an execution.
  */
 data class JsExecuteParams(
     val executionId: String,
@@ -93,6 +92,11 @@ data class JsExecuteParams(
 class JsExecutionClient(
     private val context: Context,
 ) {
+    private val bindings = JsExecutionBindings()
+
+    /** A missing live observation never establishes that an execution has stopped. */
+    fun executionState(executionId: String): JsExecutionState? = bindings.state(executionId)
+
     @Suppress("ReturnCount", "TooGenericExceptionCaught") // one return per phase; catch-all is fail-closed
     fun execute(
         params: JsExecuteParams,
@@ -118,11 +122,24 @@ class JsExecutionClient(
         return executeAuthorized(params, effectiveCancellation)
     }
 
-    /** Host recovery only: retire the singleton native component without submitting or replaying any code. */
+    /** A fresh host may be reserved for retirement. A host claimed by another ID stays untouched. */
+    @Suppress("TooGenericExceptionCaught") // A bind or malformed retirement reply cannot settle ownership.
     fun retireNativeHost(originalExecutionId: String): Boolean {
-        val bound = bindInstance(originalExecutionId, null, "", true) ?: return false
-        release(bound)
-        return bound.dead.isObserved()
+        return try {
+            val bound = bindInstance(originalExecutionId, null, "", true) ?: return false
+            try {
+                if (bound.claimNative(originalExecutionId, JsProtocol.CODE_CLAIM_RETIREMENT)) {
+                    stopNative(bound)
+                    bound.dead.isObserved()
+                } else {
+                    false
+                }
+            } finally {
+                unbind(bound)
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Suppress("ReturnCount", "TooGenericExceptionCaught") // Every transport failure retains execution truth.
@@ -144,6 +161,9 @@ class JsExecutionClient(
         val pfdHolders = mutableListOf<ParcelFileDescriptor>()
         var bound: BoundInstance? = null
         try {
+            val boundInstance = bindForExecution(params, cancellation, inputSha)
+            bound = boundInstance
+            requireNativeClaim(params, boundInstance, inputSha)
             val transport =
                 JsTransportPreparation(
                     context,
@@ -159,18 +179,12 @@ class JsExecutionClient(
             val envelope =
                 prepareEnvelope(params, transport, sourceBytes.size, inputBytes?.size ?: 0, crashSeam)
 
-            val boundInstance =
-                bindInstance(params.executionId, cancellation, inputSha, params.nativeAccess)
-                    ?: return JsExecutionResult.clientFailure(
-                        params.executionId,
-                        JsExecutionStatus.BIND_FAILED,
-                        "bindIsolatedService failed for ${JsInstanceName.forExecution(params.executionId)}",
-                        inputSha,
-                    )
-            bound = boundInstance
             params.toolBridge?.let { bindToolPeer(boundInstance, it) }
 
-            val outcome = awaitResult(boundInstance, request, envelope, deadlineNanos, cancellation, inputSha)
+            val outcome =
+                bindings.observe(params.executionId, boundInstance.endpoint) {
+                    awaitResult(boundInstance, request, envelope, deadlineNanos, cancellation, inputSha)
+                }
             return finalizeResult(outcome, params, inputSha)
         } catch (e: JsClientFailure) {
             return e.result
@@ -180,11 +194,39 @@ class JsExecutionClient(
             return clientUnknown(params.executionId, inputSha, e)
         } finally {
             try {
-                bound?.let { release(it) }
+                bound?.let(::release)
             } finally {
                 pfdHolders.forEach { it.closeQuietly() }
                 tempFiles.forEach { it.delete() }
             }
+        }
+    }
+
+    private fun bindForExecution(
+        params: JsExecuteParams,
+        cancellation: JsCancellation,
+        inputSha: String,
+    ): BoundInstance =
+        bindInstance(params.executionId, cancellation, inputSha, params.nativeAccess)
+            ?: bindFailure(
+                params.executionId,
+                JsExecutionStatus.BIND_FAILED,
+                "bindIsolatedService failed for ${JsInstanceName.forExecution(params.executionId)}",
+                inputSha,
+            )
+
+    private fun requireNativeClaim(
+        params: JsExecuteParams,
+        bound: BoundInstance,
+        inputSha: String,
+    ) {
+        if (params.nativeAccess && !bound.claimNative(params.executionId, JsProtocol.CODE_CLAIM_NATIVE)) {
+            bindFailure(
+                params.executionId,
+                JsExecutionStatus.NATIVE_HOST_BUSY,
+                "Native JavaScript host is already claimed. This execution did not start.",
+                inputSha,
+            )
         }
     }
 
@@ -198,8 +240,33 @@ class JsExecutionClient(
         val connection: ServiceConnection,
         val dead: JsProcessDeath,
         val deathRecipient: IBinder.DeathRecipient,
-        val nativeAccess: Boolean,
-    )
+    ) {
+        var nativeEndpoint: IBinder? = null
+        val endpoint: IBinder get() = nativeEndpoint ?: binder
+
+        fun claimNative(
+            executionId: String,
+            code: Int,
+        ): Boolean {
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            try {
+                data.writeString(executionId)
+                check(binder.transact(code, data, reply, 0)) { "Native service did not handle claim" }
+                reply.readException()
+                check(reply.dataAvail() >= Int.SIZE_BYTES) { "Missing native claim disposition" }
+                when (reply.readInt()) {
+                    JsProtocol.CLAIM_BUSY -> return false
+                    JsProtocol.CLAIM_GRANTED -> nativeEndpoint = requireNotNull(reply.readStrongBinder())
+                    else -> error("Invalid native claim disposition")
+                }
+                return true
+            } finally {
+                data.recycle()
+                reply.recycle()
+            }
+        }
+    }
 
     @Suppress("SwallowedException") // a raced death is recorded on the dead flag, not an error
     private fun bindInstance(
@@ -273,7 +340,7 @@ class JsExecutionClient(
                 // linkToDeath specifically reports that the target process has already died.
                 dead.record()
             }
-            val instance = BoundInstance(binder, connection, dead, deathRecipient, nativeAccess)
+            val instance = BoundInstance(binder, connection, dead, deathRecipient)
             handedOff = true
             return instance
         } finally {
@@ -315,14 +382,20 @@ class JsExecutionClient(
 
     private fun release(bound: BoundInstance) {
         try {
-            if (bound.nativeAccess) {
-                // Keep the original death link and effect permit even when delivery fails.
-                bound.dead.stopAndAwait { sendControl(bound, JsProtocol.CODE_TERMINATE_NATIVE) }
-            }
+            if (bound.nativeEndpoint != null) stopNative(bound)
         } finally {
-            runCatching { bound.binder.unlinkToDeath(bound.deathRecipient, 0) }
-            runCatching { context.unbindService(bound.connection) }
+            unbind(bound)
         }
+    }
+
+    private fun stopNative(bound: BoundInstance) {
+        checkNotNull(bound.nativeEndpoint)
+        bound.dead.stopAndAwait { sendControl(bound, JsProtocol.CODE_TERMINATE_NATIVE) }
+    }
+
+    private fun unbind(bound: BoundInstance) {
+        runCatching { bound.binder.unlinkToDeath(bound.deathRecipient, 0) }
+        runCatching { context.unbindService(bound.connection) }
     }
 
     /**
@@ -397,7 +470,7 @@ class JsExecutionClient(
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
-            check(bound.binder.transact(JsProtocol.CODE_INFO, data, reply, 0))
+            check(bound.endpoint.transact(JsProtocol.CODE_INFO, data, reply, 0))
             val (pid, uid) = JsExecutionWire.readInfo(reply)
             bridge.bindPeer(pid, uid)
         } finally {
@@ -422,7 +495,7 @@ class JsExecutionClient(
                     val reply = Parcel.obtain()
                     try {
                         JsExecutionWire.writeExecute(data, request, envelope)
-                        bound.binder.transact(JsProtocol.CODE_EXECUTE, data, reply, 0)
+                        bound.endpoint.transact(JsProtocol.CODE_EXECUTE, data, reply, 0)
                         workerHolder.set(JsExecutionWire.readResult(reply))
                     } finally {
                         data.recycle()
@@ -466,7 +539,7 @@ class JsExecutionClient(
             cancelledAtNanos != null -> {
                 JsExecutionResult.clientFailure(
                     executionId,
-                    JsExecutionStatus.INTERRUPTED,
+                    JsExecutionStatus.UNKNOWN,
                     "cancellation requested; execution reply unavailable, effects are not assumed rolled back",
                     inputSha,
                 )
@@ -488,7 +561,7 @@ class JsExecutionClient(
     private fun sendControl(bound: BoundInstance, code: Int): Boolean {
         val data = Parcel.obtain()
         return try {
-            bound.binder.transact(code, data, null, IBinder.FLAG_ONEWAY)
+            bound.endpoint.transact(code, data, null, IBinder.FLAG_ONEWAY)
         } catch (_: Exception) {
             false
         } finally {

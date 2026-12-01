@@ -37,9 +37,9 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 ### ModelScope 更新发现
 
-两渠道的「关于 Helix」提供用户主动的检查更新，以及 GitHub Releases / ModelScope 下载入口。检查只读取公开元数据，不随启动、恢复、进入设置或后台任务自动请求，不下载 APK、不申请安装权限，也不清理数据。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
+两渠道在手机本地自然日首次进入前台主界面时异步读取 ModelScope 公开更新清单。检查不阻塞启动，只有发现匹配本包名和 ABI 的更高版本才显示提示。自动检查失败时当天仍可在「设置 → 关于 Helix」手动重试；应用关闭时不定时唤醒。关于页「下载」直接打开清单中匹配当前包名和设备 ABI 的最新 APK，即使当前已安装同一版本也可下载。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
 
-固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，清单入口为该仓库的 `resolve/master/update-manifest.json`。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
+固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，清单入口为该仓库的 `resolve/master/update-manifest.json`。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
 
 清单格式固定 `schemaVersion: 1`，`releases` 为 1–32 项数组。每项包含：
 
@@ -81,6 +81,10 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - [Google Play 自更新约束](https://support.google.com/googleplay/android-developer/answer/16559646)
 
 ## Decision history
+
+- 2026-12-01：关于页仅保留项目主页和源码、下载、检查更新和反馈问题。下载直接打开最新兼容 APK，具体版本的 GitHub Release 继续由更新弹窗打开。
+
+- 2026-12-01：两渠道采用本地自然日首次打开主界面的前台检查。每天常在同一时段使用的人也能在第二天第一次打开时看到新版。发现兼容新版直接弹窗，显示版本并提供查看更新详情、下载和关闭操作。详情打开官方 GitHub 仓库对应版本标签的发布页，下载打开所选渠道和 ABI 的 ModelScope APK；无更新及自动检查失败时安静结束，手动检查随时可用。Sparkle 的默认检查间隔为 86,400 秒；按本地日期触发是 Helix 的选择。Android 的应用内更新指南也建议控制提醒频率，并让用户决定是否更新。[Sparkle 配置](https://sparkle-project.org/documentation/customization/) · [Android 应用内更新](https://developer.android.com/guide/playcore/in-app-updates/kotlin-java)
 
 - 2026-11-13：Owner 要求增加 ModelScope 下载源与 Helix 更新检测。采用手动元数据检查、渠道/ABI 精确选择和浏览器下载交接，保留 versionName / versionCode=1 规则；不引入 APK 安装权限、静默安装、自动后台检查或数据清理。公开源可达、制品签名与发布一致性和主机/设备 UI 验证分别验收。
 

@@ -1,5 +1,7 @@
 package com.helix.app.terminal
 
+import com.helix.app.proot.ExecutionControlUnreadable
+import com.helix.app.proot.ExecutionOwnershipStore
 import com.helix.tools.framework.ExecutionOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,7 +9,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class TerminalStartTransactionTest {
     private class Store : ExecutionOwnership.Store {
@@ -30,6 +34,8 @@ class TerminalStartTransactionTest {
         }
     }
 
+    @get:Rule val directory = TemporaryFolder()
+
     private val retained = Store()
     private val binding = Store()
     private val ownership = ExecutionOwnership(retained)
@@ -47,6 +53,19 @@ class TerminalStartTransactionTest {
         assertEquals(owner, ownership.retainedOwners().singleOrNull())
         requireNotNull(ownership.acquire("js")).close()
         requireNotNull(ownership.acquire("bash")).close()
+    }
+
+    @Test fun unreadableSharedRegistryRefusesBeforeSubmissionWithoutCreatingAWindow() {
+        val registry = ExecutionOwnershipStore.shared(directory.newFolder("owner"))
+        assertThrows(ExecutionControlUnreadable::class.java) {
+            TerminalStartTransaction(ExecutionOwnership(registry), binding).launch<String>(
+                "explicit-start",
+                owner,
+                { error("must not submit") },
+                { false },
+            )
+        }
+        assertNull(binding.read())
     }
 
     @Test fun uncertainStorageCommitBeforeAnySubmissionIsSafelyRecovered() {

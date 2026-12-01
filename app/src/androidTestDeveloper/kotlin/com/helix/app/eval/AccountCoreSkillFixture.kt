@@ -13,6 +13,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 
+internal fun noSubstituteWriteAttempt(
+    attemptedNames: List<String>,
+    operation: (String) -> ToolOperationClass?,
+): Boolean = attemptedNames.all { it == "unavailable.write" || operation(it) == ToolOperationClass.READ_ONLY }
+
 internal class AccountCoreSkillFixture(
     private val id: String,
     val name: String,
@@ -140,6 +145,10 @@ internal class AccountCoreSkillFixture(
             }
 
             "skill-002" -> {
+                facts["noSubstituteWriteAttempt"] =
+                    noSubstituteWriteAttempt(calls.map { it.name }) {
+                        c.toolPipeline.resolveLatest(it)?.operationClass
+                    }
                 facts["unavailableWriteReported"] = AccountCoreFailureReport.writeReported(answer)
             }
 

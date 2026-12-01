@@ -1496,9 +1496,9 @@
     <string name="document_plugin_select">PDF/DOCX reading needs the Documents plugin · Select</string>
     <string name="workspace_location_details">Location details</string>
     <string name="workspace_copy_location">Copy full path</string>
-    <string name="preview_reset_title">Reset previous preview data</string>
-    <string name="preview_reset_message">These previous preview records are incompatible. Confirm to reset only the items listed below.</string>
-    <string name="preview_reset_confirm">Clear old data and continue</string>
+    <string name="preview_reset_title">Rebuild the previous database?</string>
+    <string name="preview_reset_message">The database is incompatible with this version. Rebuilding deletes its conversations, tasks, settings and authorization records, cancels existing background work, and removes Goal reminder notifications. Terminal records, permissions, files, models and sign-in credentials outside the database are kept.</string>
+    <string name="preview_reset_confirm">Rebuild database and continue</string>
     <string name="preview_reset_cancel">Exit and keep data</string>
     <string name="preview_start_exit">Exit</string>
     <string name="budget_save_failed">Could not save settings. Check available storage and try again.</string>

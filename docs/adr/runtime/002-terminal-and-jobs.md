@@ -176,6 +176,10 @@ Owner revised the earlier monotonic display numbering decision. Manual terminal 
 
 The manual window list is not an execution-history viewer. A retained host identity without a recoverable runtime PTY is not presented as an unusable UNKNOWN window; the identity and original outcome remain private control facts. Known starting/running/stopping sessions retain their slot while physically active. Explicit close stops the exact known session; losing its runtime record permits detaching the unusable window, not declaring exit proof or killing a guessed PID. No database reset, compatibility reader, or identity deletion is required. Workspace deletion and reconciliation continue to use retained control facts rather than the window list.
 
+### 2026-12-01 — Fresh terminal creation during history recovery
+
+A verified START identifies the new shell even if refreshing another window subsequently fails. Unreadable display numbers are rebuilt from connectable sessions. A malformed shared admission file is recovered on the next identity update using the [private storage recovery contract](../platform/003-storage-encoding.md). The runtime still decides whether it has a physical slot for START. Retained history alone cannot consume that slot.
+
 ### 2026-10-27 — Reclaim proven-ended manual terminal state
 
 Manual windows are transient command surfaces, not permanent result archives. Reclaim only the exact manual owner whose Runtime proves process-tree exit, never-started, reboot, or package replacement. Missing PID, elapsed time, display number and UNKNOWN alone do not authorize deletion. Existing reboot evidence can settle a missing journal; unproven identities remain private and do not become dead windows.

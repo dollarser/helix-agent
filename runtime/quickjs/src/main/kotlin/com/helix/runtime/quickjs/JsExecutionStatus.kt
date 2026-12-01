@@ -19,6 +19,7 @@ package com.helix.runtime.quickjs
  * - [CANCELLED] — cancelled before the execution started (no service instance bound).
  * - [REQUEST_REJECTED] — the request violated a limit/protocol rule before execution.
  * - [BIND_FAILED] — binding the isolated instance failed or did not connect in time.
+ * - [NATIVE_HOST_BUSY] — another claim owns the native host. This request did not execute.
  * - [UNKNOWN] — anything unclassifiable. A catch-all NEVER produces [SUCCESS].
  *
  * The enum order and names are a frozen wire contract: results carry [name] over the
@@ -36,6 +37,7 @@ enum class JsExecutionStatus {
     REQUEST_REJECTED,
     BIND_FAILED,
     UNKNOWN,
+    NATIVE_HOST_BUSY,
     ;
 
     val isSuccess: Boolean

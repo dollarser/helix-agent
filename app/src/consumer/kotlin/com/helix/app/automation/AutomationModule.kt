@@ -15,8 +15,6 @@ internal object AutomationModule {
         width: Int,
     ): android.graphics.Bitmap? = null
 
-    fun previewConfiguration(context: Context): com.helix.app.maintenance.PreviewConfigurationAccess? = null
-
     fun isConfigurationResetRequired(error: Exception): Boolean = false
 
     @Suppress("LongParameterList") // composition root injects storage, selection, images and task services

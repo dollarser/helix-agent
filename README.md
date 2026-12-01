@@ -8,40 +8,23 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 [最新下载：GitHub Releases](https://github.com/dollarser/helix-agent/releases) · [ModelScope](https://modelscope.cn/datasets/dollars/Helix) · [更新日志](CHANGELOG.zh-CN.md) · [文档](docs/README.md) · [反馈](https://github.com/dollarser/helix-agent/issues) · [贡献](CONTRIBUTING.md)
 
+## 下载与选择渠道
+
 > **开发预览，Android 10+，ARM64 APK。** 尚非稳定发行，使用开发签名。升级不保证可以覆盖安装或保留历史数据，请先另存重要内容；卸载会删除应用私有数据。功能、签名及升级条件以下载版本的说明为准，版本变化见[更新日志](CHANGELOG.zh-CN.md)。
+
+对话、查网页、处理文档或管理本机知识库，选 **Standard**。还需要操作其他应用或使用 Linux 终端，选 **Advanced**。两个渠道都能使用自配 API 和设备内模型。设备内模型和离线语音权重按需另行下载。
 
 **v0.0.13 开发预览 · 2026-11-30 UTC。** 两个渠道均可编辑 Word 和 PowerPoint 文字、将静态 HTML 导出为 PDF，并按知识库引用核对 Office 原文。Advanced 还可在手机操作浮窗里继续对话。 [版本说明](docs/product/releases/v0.0.13.md)
 
 [Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.13/helix-v0.0.13-developer-arm64-v8a.apk)
 
-## 能做什么
+**v0.0.14 候选（未发布）。** 旧结果待核查时，可以新建会话，也可以主动再次执行任务。[候选说明](docs/product/releases/v0.0.14.md)
 
-| 能力 | 示例与范围 |
-| --- | --- |
-| 手机操作（Advanced） | Mobile Use 观察界面、查找元素、点击、滚动和输入；按设备能力使用 Root、Shizuku 或无障碍 |
-| 浏览器 | 查阅网页、对照资料，重开最近关闭的标签页或重试失败的下载；手动页面与 Agent 任务页面分别管理 |
-| 文件与成果 | 递归搜索当前目录，读取、编辑及分享文件。处理 DOCX/PPTX 时可指定修改原件或另存副本，见[文档使用指南](docs/product/workspace.md#处理文档) |
-| 会话与项目 | 创建会话时选择或新建项目，关联目录，在同一项目下继续多个会话 |
-| 本机知识库 | 从系统分享收集资料，管理知识与笔记，选择来源引用或检索；不自动把全库发送模型 |
-| 能力组合 | 按会话选用插件、技能与专家，接入 MCP；引用或安装不等于授予执行权限 |
-| 模型与语音 | 内置账号模型、自配 API、设备内模型；听写进入可编辑草稿，回复可朗读 |
-| 备忘与备份 | 本机提醒、可选只读定时 Agent 分析，以及主动导出/恢复本地应用备份 |
+## 第一个任务：保存并核对一份待办清单
 
-完成质量取决于模型、授权、系统与目标应用。安全窗口、登录限制及不支持的内容可能无法操作；实际交付和未验证边界见[当前状态](docs/development/status.md)。
-
-## 界面预览
-
-开发预览的真实英文界面。文件预览使用为演示准备的公开示例，未使用私人资料或在线账号，也不是模型生成结果。点击图片查看原图。
-
-| 新会话与审批 | 本地文件预览 | 内置插件 |
-| --- | --- | --- |
-| [<img src="docs/assets/readme/new-conversation-en.png" width="250" alt="新会话入口，可选择模型、审批方式和添加材料">](docs/assets/readme/new-conversation-en.png) | [<img src="docs/assets/readme/file-preview-en.png" width="250" alt="实际打开的公开示例文本，包含文件信息和附件操作">](docs/assets/readme/file-preview-en.png) | [<img src="docs/assets/readme/built-in-plugins-en.png" width="250" alt="内置 Browser、Chat Reply 和 Documents 插件列表">](docs/assets/readme/built-in-plugins-en.png) |
-
-## 开始第一个任务
-
-1. 从 [GitHub Releases](https://github.com/dollarser/helix-agent/releases) 或 [ModelScope](https://modelscope.cn/datasets/dollars/Helix) 选择安装包，核对发布说明中的 SHA-256 后安装。首次打开阅读说明；通知、省电和悬浮窗等权限按用途选择，可跳过。
-2. 在模型选择中登录 Helix 账号使用内置服务，或配置自己的 API / 下载设备内模型。内置服务的目录、权限与额度以服务端实际状态为准；远程推理可能产生服务费用。
-3. 新建会话，按需选择项目、工作目录与插件。先用测试资料尝试：
+1. 对照版本说明里的 SHA-256 核对安装包并安装。首次启动时，可跳过暂时用不到的通知、省电和悬浮窗权限。
+2. 登录内置模型服务，或配置自己的 API，也可以下载设备内模型。远程服务可能按用量收费。
+3. 新建会话，选择可写的工作目录，发送下面这段话。
 
 ```text
 把下面的待办按上午、下午、晚上分组，保存为“明日待办.md”：
@@ -49,7 +32,14 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 不要补充我没说过的时间。保存后读回，确认内容一致。
 ```
 
-4. 从会话管理或文件管理器查看成果、核对内容并分享。模型声称完成不替代实际结果核验。
+4. 在文件管理器打开 `明日待办.md`。核对三件事都在，且只有会议写了具体时间，确认后即可分享文件。
+
+## 还可以这样用
+
+- **修改文档。** 添加一份 DOCX 或 PPTX，从输入框的「＋ → 选择插件」选中「文档」。告诉 Helix：“把付款期限从‘30 天’改成‘45 天’，另存为‘合同修订版’。”打开新文件核对改动。会话附件导入的是副本。[文档操作指南](docs/product/workspace.md#处理文档)
+- **核对资料出处。** 将 Office 文档分享到本机知识库，在会话中选定这份资料提问，再从引用打开对应的 Word 段落或幻灯片。模型只收到所选或检索到的资料内容。[工作区指南](docs/product/workspace.md)
+- **查网页做对照。** 请 Helix 对照两份网页资料，把结论写入项目目录。之后可以在同一项目新建会话，继续处理这些文件。[项目指南](docs/product/projects.md)
+- **口述笔记。** 用听写把想法放入输入框，校对草稿后再发送。首次使用在线语音会请求确认，收到的回复也可朗读。
 
 ### 操作手机
 
@@ -59,47 +49,27 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 Root、Shizuku 和无障碍能力不同，不能保证操作所有应用。Advanced 的电脑 ADB helper 由已授权的电脑启动，无需 Root 或 Shizuku；适用系统、安装包要求和操作步骤见[使用说明](docs/development/computer-adb-helper.md)。
 
-## 选择安装包
+## 权限与数据
 
-| 渠道 | 包名 | 包含内容 |
+- 使用远程模型或语音时，任务所需的消息、文件片段、图像或工具结果会发送给所选服务。使用设备内模型时，联网工具仍可访问网络。
+- 笔记和资料保存在共享的 `Documents/Helix/library/`，会话及账号凭据保存在应用私有空间。请按任务需要授权目录。
+- v0.0.13 默认开启 JavaScript 原生访问，保留此前关闭的选择。原生脚本能使用应用的文件和网络权限；要让新脚本默认隔离运行，可在「设置 → 运行环境」关闭原生访问。脚本调用工具有独立开关，每次调用都遵循会话权限。
+- 停止任务会保留已经发生的改动。结果未知时，先检查文件或目标应用，再决定是否重试。升级前请另存重要内容，并核对[本地备份能恢复哪些数据](docs/adr/workspace/008-content-backup.md)。
+
+## 界面预览
+
+开发预览的真实英文界面。文件预览使用为演示准备的公开示例，未使用私人资料或在线账号，也不是模型生成结果。点击图片查看原图。
+
+| 新会话与审批 | 本地文件预览 | 内置插件 |
 | --- | --- | --- |
-| Standard / consumer | `com.helix.agent` | 完整基础产品、API/本地模型及渠道允许的工具；不含第三方订阅 Runtime 和 PRoot |
-| Advanced / developer | `com.helix.agent.developer` | 基础产品加手机操作（Mobile Use）、进阶终端、Linux 环境和实验性第三方订阅适配 |
-
-渠道由安装包决定，应用内无需选择权限档位；系统授权、访问范围和具体任务审批独立生效。订阅适配需要对应账号权益，不代表服务商官方授权。设备内模型及离线语音权重按需下载，不随 APK 提供。
-
-## 数据、隐私与控制
-
-在“设置 → 运行环境”中可管理 QuickJS。v0.0.13 默认开启原生访问，保留用户此前关闭的选择。原生脚本可按应用权限访问 Android API、私有文件和网络；关闭会停止运行中的原生脚本，后续脚本默认在隔离环境执行。同页的“脚本调用工具”开关也默认开启，可单独关闭。脚本可以并发请求彼此独立的工具，每次请求都按当前会话权限检查。
-
-- 本机执行不等于完全离线。使用远程模型/语音时，所需消息、上下文、工具结果、文件片段或图像会发送给所选服务；本地推理也不阻止联网工具访问网络。
-- 线上语音首次使用需确认；听写只进入草稿，不自动发送。停止朗读与停止 Agent 是不同操作。
-- 笔记、知识和资料位于共享 `Documents/Helix/library/`；会话、记忆及账号凭据等内部数据为私有。外部目录需要独立授权。
-- 专用本地备份可恢复其白名单范围；普通聊天/配置不是因此加密，静态凭据为默认关闭的独立加密选项。账号/OAuth 登录、系统权限、运行进程及未决操作不会随备份恢复或自动重放。见[备份契约](docs/adr/workspace/008-content-backup.md)。诊断导出不等于可恢复备份。
-- 检测到不兼容主库时，先展示影响范围，只有明确确认才重建；不会自动清库。数据库结构兼容也不保证旧内部配置格式兼容，详见升级说明。
-- 停止任务不撤销已发生的外部操作；结果不明时先检查，再决定是否重试。
-
-## 从源码构建
-
-需要 **JDK 17、Android SDK、Python 3.11+**，确切 SDK/NDK、依赖和运行时准备步骤见[开发环境](docs/development/environment.md)。
-
-```sh
-git clone https://github.com/dollarser/helix-agent.git
-cd helix-agent
-python3 scripts/build-asr-assets.py
-python3 scripts/build-tts-assets.py
-./gradlew :app:assembleConsumerDebug
-# 完成开发环境中的进阶运行时准备后：
-./gradlew :app:assembleDeveloperDebug
-```
-
-APK 位于 `app/build/outputs/apk/`。快速源码检查为 `./scripts/check-all.sh --source`，常规 Debug 门禁为 `./scripts/check-all.sh`。本地 hooks 安装及分层 CI 见[贡献指南](CONTRIBUTING.md)和 [CI 说明](docs/development/verification-matrix.md#history-ci)；构建通过不代表设备或真实服务验收。
+| [<img src="docs/assets/readme/new-conversation-en.png" width="250" alt="新会话入口，可选择模型、审批方式和添加材料">](docs/assets/readme/new-conversation-en.png) | [<img src="docs/assets/readme/file-preview-en.png" width="250" alt="实际打开的公开示例文本，包含文件信息和附件操作">](docs/assets/readme/file-preview-en.png) | [<img src="docs/assets/readme/built-in-plugins-en.png" width="250" alt="内置 Browser、Chat Reply 和 Documents 插件列表">](docs/assets/readme/built-in-plugins-en.png) |
 
 ## 帮助与贡献
 
 - [使用与开发文档](docs/README.md) · [当前状态](docs/development/status.md) · [架构](docs/architecture/overview.md) · [设计决策](docs/adr/README.md)
 - [报告问题](https://github.com/dollarser/helix-agent/issues)：附版本、渠道、Android/设备、模型和复现步骤，移除密钥、凭据与私人内容。
 - [贡献指南](CONTRIBUTING.md) · 维护者 [dollarser](https://github.com/dollarser)
+- [从源码构建](docs/development/environment.md) · [测试与 CI](docs/development/verification-matrix.md#history-ci)
 
 ## 许可证
 

@@ -97,9 +97,13 @@ interface ScheduledAgentDao {
 
     @Query(
         "SELECT COUNT(*) FROM scheduled_attempts WHERE sessionId = :session AND " +
-            "state IN ('ADMITTING', 'RUNNING', 'STOP_REQUESTED', 'WAITING', 'UNKNOWN')",
+            "(state IN ('ADMITTING', 'RUNNING', 'STOP_REQUESTED', 'WAITING') " +
+            "OR (:includeUnknown AND state = 'UNKNOWN'))",
     )
-    suspend fun activeForSession(session: String): Int
+    suspend fun activeForSession(
+        session: String,
+        includeUnknown: Boolean = true,
+    ): Int
 
     @Query("SELECT COUNT(*) FROM scheduled_attempts WHERE ruleId = :id AND revision = :revision AND dueAt = :due")
     suspend fun attemptsAt(

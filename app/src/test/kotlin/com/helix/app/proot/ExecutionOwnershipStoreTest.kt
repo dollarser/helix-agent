@@ -70,6 +70,105 @@ class ExecutionOwnershipStoreTest {
         assertEquals("broken", file.readText())
     }
 
+    @Test fun sharedRecoveryPreservesOriginalAndRestoresExactWindowIdentitiesAcrossReopen() {
+        val file = temporary.newFile("owner")
+        val directory = temporary.newFolder("terminals")
+        val window = ExecutionOwnership.Owner("window", "generation")
+        assertTrue(ExecutionOwnershipStore(directory.resolve("known.owner")).compareAndSet(null, window))
+        val brokenWindow = directory.resolve("damaged.owner").apply { writeText("damaged") }
+        val prefix = ExecutionOwnership.Owner("unsettled", "original")
+        java.io.DataOutputStream(file.outputStream()).use {
+            it.writeInt(1)
+            it.writeInt(2)
+            it.writeUTF(prefix.executionId)
+            it.writeUTF(prefix.generation)
+        }
+        val original = file.readBytes()
+        val store = ExecutionOwnershipStore.shared(file)
+        val host = ExecutionOwnership(store)
+        assertEquals(setOf(window), host.retainedOwners())
+        assertNull(host.acquireReconciliation(prefix))
+        assertFalse(store.update(setOf(prefix), emptySet()))
+        assertTrue(temporary.root.listFiles()!!.none { it.extension == "unknown" })
+        org.junit.Assert.assertArrayEquals(original, file.readBytes())
+        requireNotNull(host.acquireReconciliation(window)).use { assertTrue(it.settle()) }
+        assertFalse(store.update(ExecutionOwnership.Inventory(emptySet()), setOf(window)))
+        val reopened = ExecutionOwnership(ExecutionOwnershipStore.shared(file))
+        assertTrue(reopened.retainedOwners().isEmpty())
+        val native = ExecutionOwnership.Owner("quickjs-native:fresh", "fresh")
+        reopened.acquire("native")!!.use { permit -> assertTrue(permit.retain(native)) }
+        assertTrue(reopened.settle(native))
+        reopened.acquire("fresh")!!.use { permit ->
+            assertTrue(permit.retain(ExecutionOwnership.Owner("ordinary", "fresh")))
+        }
+        assertTrue(reopened.settle(ExecutionOwnership.Owner("ordinary", "fresh")))
+        assertThrows(IllegalStateException::class.java) { reopened.withIdleProfile { error("replaced") } }.also {
+            assertEquals("RESTORE_EXECUTIONS_ACTIVE", it.message)
+        }
+        assertTrue(store.inventory().hasUnknownOwners)
+        assertEquals("damaged", brokenWindow.readText())
+        val evidence = temporary.root.listFiles()!!.single { it.extension == "unknown" }
+        org.junit.Assert.assertArrayEquals(original, evidence.readBytes())
+    }
+
+    @Test fun laterBootReleasesOnlyAnonymousPhysicalCapacityNotOriginalEvidence() {
+        val file = temporary.newFile("owner").apply { writeText("original") }
+        val evidence = temporary.root.resolve("evidence")
+        var boot = -1
+
+        fun reopen() = ExecutionOwnership(ExecutionOwnershipStore.shared(file, evidence) { boot })
+        val native = ExecutionOwnership.Owner("quickjs-native:new", "new")
+
+        fun attempt(): Boolean = requireNotNull(reopen().acquire("new")).use { it.retain(native) }
+        assertThrows(IllegalStateException::class.java) { reopen().withIdleProfile { Unit } }
+        assertEquals("original", file.readText())
+        boot = 10
+        assertTrue(attempt())
+        assertTrue(reopen().settle(native))
+        boot = 9
+        assertThrows(IllegalStateException::class.java) { reopen().withIdleProfile { Unit } }
+        boot = 10
+        assertThrows(IllegalStateException::class.java) { reopen().withIdleProfile { Unit } }
+        boot = 11
+        assertTrue(attempt())
+        assertThrows(IllegalStateException::class.java) { reopen().withIdleProfile { Unit } }
+        assertTrue(reopen().settle(native))
+        assertEquals("idle", reopen().withIdleProfile { "idle" })
+        val inventory = ExecutionOwnershipStore.shared(file, evidence) { boot }.inventory()
+        assertTrue(inventory.hasUnknownOwners)
+        assertFalse(inventory.unknownMayBeRunning)
+        assertEquals("original", evidence.listFiles()!!.single().readText())
+    }
+
+    @Test fun retainedHistoryDoesNotConsumeFreshPhysicalCapacity() {
+        val store = ExecutionOwnershipStore.shared(temporary.root.resolve("owner"))
+        val history = (1..1024).map { ExecutionOwnership.Owner("old-$it", "generation") }.toSet()
+        assertTrue(store.update(emptySet(), history))
+        val host = ExecutionOwnership(store)
+        val fresh = ExecutionOwnership.Owner("fresh", "new")
+        requireNotNull(host.acquire("call")).use { assertTrue(it.retain(fresh)) }
+        assertEquals(history + fresh, store.owners())
+        assertFalse(store.inventory().hasUnknownOwners)
+    }
+
+    @Test fun linkedControlDirectoryOrFileCannotSupplyOrReplaceAnOwner() {
+        val outside = temporary.newFolder("outside")
+        val retained = java.io.File(outside, "session.owner")
+        val original = ExecutionOwnership.Owner("original", "generation")
+        assertTrue(ExecutionOwnershipStore(retained).compareAndSet(null, original))
+        val root = temporary.newFolder("execution-admission")
+        val terminals = java.io.File(root, "terminals")
+        java.nio.file.Files
+            .createSymbolicLink(terminals.toPath(), outside.toPath())
+        val linked = ExecutionOwnershipStore(java.io.File(terminals, retained.name))
+        assertThrows(ExecutionControlUnreadable::class.java) { linked.read() }
+        assertTrue(terminals.delete() && terminals.mkdir())
+        java.nio.file.Files
+            .createSymbolicLink(linked.file.toPath(), retained.toPath())
+        assertThrows(ExecutionControlUnreadable::class.java) { linked.compareAndSet(original, null) }
+        assertEquals(original, ExecutionOwnershipStore(retained).read())
+    }
+
     @Test fun rejectedOversizedReplacementPreservesPreviousIdentity() {
         val file = temporary.newFile("owner").also { it.delete() }
         val store = ExecutionOwnershipStore(file)

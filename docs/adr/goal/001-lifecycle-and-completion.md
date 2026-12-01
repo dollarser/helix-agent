@@ -29,11 +29,11 @@ Owner 2026-10-19 要求明确后续定时执行生命周期；以下为定时执
 
 每次发生用 `(ruleId, revision, scheduledInstant)` 持久去重，重复广播不创建第二次执行。准入冻结规则、触发身份、动作与目标会话快照，并按当前 schema → capability/policy → authorization → limits → audit 路径创建新 Turn/GoalRun。规则编辑/关闭只影响未来发生项；不重定向已运行调用。发生项的每个重试是新的 attempt ID，仍归原 occurrence、原授权和结果目标，重新检查权限；不复活死亡前的激活或让调度事件扩权。结果、日志和产物明确归触发规则、发生项、attempt 及该快照绑定的会话，不能投给当时碰巧前台的会话。
 
-取消规则与取消当前执行是两个明确动作；取消执行沿原 turn/call 身份发停止请求，executor 实际退出后才释放物理槽位，外部效果不视作回滚。进程死亡、超时和发布/执行确认缺失记录 INTERRUPTED/UNKNOWN；未决发送、支付、文件或其他外部副作用先按 ADR-AGENT-001 审核事实，不自动重放。只读或已证实幂等动作也必须有具体重试策略和原授权，不能靠“定时”默认无限重试。错过项默认记录并跳过，无并发追赶风暴；需要补跑必须是用户明确规则或操作，且不能绕过 UNKNOWN 门禁。通知与既有悬浮窗仅投影这些事实，不建立另一套执行状态机。
+取消规则与取消当前执行是两个明确动作；取消执行沿原 turn/call 身份发停止请求，executor 实际退出后才释放物理槽位，外部效果不视作回滚。进程死亡、超时和发布/执行确认缺失记录 INTERRUPTED/UNKNOWN；未决发送、支付、文件或其他外部副作用先按 ADR-AGENT-001 审核事实，不自动重放。只读或已证实幂等动作也必须有具体重试策略和原授权，不能靠“定时”默认无限重试。错过项默认记录并跳过，无并发追赶风暴；需要补跑必须是用户明确规则或操作；旧结果保持原状态。通知与既有悬浮窗仅投影这些事实，不建立另一套执行状态机。
 
 HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与 WorkManager 近似唤醒，经现有 AgentRuntime 提交 PLAN 只读分析/检索 Turn，不启动连续 Goal 激活或任意 ACT 副作用。用户保存前核对会话、任务、日历、模型目标/发送范围和工具范围；会话当时历史、现有上下文及读取结果可能发送至选定模型，规则本地保存不代表本地推理。模型/传输、固定工作区、权限配置或工具持久身份变化需重新确认；每次实际模型请求及压缩都核对冻结目标和实际记录的工作区/工具绑定，不能只在 UI 保存时核对。进程内工具 incarnation 不作为跨启动授权身份，但执行仍经正常精确绑定检查。
 
-最大运行时长由用户在每条规则编辑页设置，初始 120 秒仅是可编辑默认值，没有统一两分钟硬上限（审批等待仍计入该规则预算），每次模型请求输出最多 2048 token，最多启用 32 条规则；不承诺累计模型调用次数上限。OS 延迟超过 15 分钟合并记录错过并推进未来日历，不自动补跑；绑定会话忙则记录跳过。暂停未来规则与停止原 attempt 分离，早到唤醒顺序投影，不替换/取消正在执行的 Worker。恢复先等待原 Turn 恢复，再按实际 Turn、审批及未决效果核对，缺失 ACK 用 attempt 的稳定 clientRequestId 查原 Turn，不重新提交。只有用户显式重试才创建新身份；活动执行、NEEDS_REVIEW/未决效果或范围变化仍门控。通知型提醒和 Goal checkpoint 仍不执行模型。
+最大运行时长由用户在每条规则编辑页设置，初始 120 秒仅是可编辑默认值，没有统一两分钟硬上限（审批等待仍计入该规则预算），每次模型请求输出最多 2048 token，最多启用 32 条规则；不承诺累计模型调用次数上限。OS 延迟超过 15 分钟合并记录错过并推进未来日历，不自动补跑；绑定会话忙则记录跳过。暂停未来规则与停止原 attempt 分离，早到唤醒顺序投影，不替换/取消正在执行的 Worker。恢复先等待原 Turn 恢复，再按实际 Turn、审批及未决效果核对，缺失 ACK 用 attempt 的稳定 clientRequestId 查原 Turn，不重新提交。用户显式再次执行创建新身份，重新核验范围和实际运行占用。上次已成功、已取消或效果未知均可再次执行，未知结果仍归旧 attempt。通知型提醒和 Goal checkpoint 仍不执行模型。
 
 预算是触发停止的期限，不是执行器必定退出或后台持续运行的承诺。普通 [CoroutineWorker](https://developer.android.com/reference/androidx/work/CoroutineWorker) 有平台执行窗口，官方说明约十分钟后会被通知停止；省电/配额/进程回收也可更早中断。规则不据此静默截成十分钟或两分钟，不新建长运行前台服务/配置系统；实际中断按原生命周期记录，不自动重试。将来若要保证更长后台工作，需要独立平台执行方案与验收，不能从可编辑最大值推定已实现。
 
@@ -156,3 +156,15 @@ DSH 的 `update_goal` 要求模型提交 ID 和修订，服务在任一不匹配
 ## Decision history — 2026-11-29：容量复查采用发送投影
 
 [DeepSeek Harness token meter](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/llm/token-meter/src/index.ts#L130-L181) 以请求头、工具和当前消息估算占用；仅在请求条件匹配时沿用提供方用量。[OpenCode 的溢出判断](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/session/compaction.ts#L32-L47) 也在比较用量前预留输出空间，但缓冲算法不同。Helix 的窗口阻塞复查使用当前会话模型、同一工具/原生搜索筛选、历史、目标要求和计划，以目标正文作为默认继续输入，按发送时的内容裁剪、输出预留、硬上限和同模型历史用量下限判断。它没有新 Turn，也不借用旧 Turn 的权限或 Job 观察。通过只允许解除该阻塞，不启动模型或试做压缩；用户改写的输入、实际 Turn 绑定、恢复上下文及发送时的配置仍须重新准入。该估算不是提供方已接收请求的证明。
+
+## Decision history — 2026-12-01 手动再次执行
+
+用户可在原发生项上再次运行任务。确认页绑定当时显示的 attempt，同一次确认的重复投递不能增加运行次数。模型目标、权限与工作区范围重新核验。时钟和恢复继续使用原发生身份去重。[Claude Code Desktop](https://code.claude.com/docs/en/desktop-scheduled-tasks.md#manage-scheduled-tasks) 的 Run now 由用户选择启动；[GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) 允许手动重跑完成的工作流，并保留原事件的授权和引用。Helix 保留原 attempt 的未知效果记录。恢复时如果已查不到对应 Turn，仍保留原有 UNKNOWN 和 Turn 身份，直至有新的结果依据。
+
+API 36 Developer Debug 的 16 项定时生命周期测试通过。测试逐次核对提交数、旧 attempt 的状态和绑定：重复时钟、恢复及陈旧确认不会增加执行，主动再次执行产生新 attempt。停止测试在物理退出前拒绝重跑，退出后接受。回执在 `build/explicit-repeat/device36/instrumentation.txt`。
+
+## Decision history — 2026-12-01 自动续跑的交付核对
+
+自动续跑提示让模型读取目标，逐项对照已有结果，再执行尚未完成的工作。只有结果足以验证每项交付时才报告完成。宿主沿用既有的身份、权限和结算检查，业务判断仍由模型负责。此前交接单用例中，首轮只列出文件名，续跑轮读取 Goal 后便报告完成，缺少读取正文和核实差额的步骤。Codex 的自动续跑模板同样要求模型按原目标核实结果，证据不足时继续工作。Anthropic 的长任务实验也由后续会话选择未完成项并实际检查结果。[Codex 续跑模板](https://github.com/openai/codex/blob/8703d32bd0ea5cf26768859a3dd476df906ba053/codex-rs/ext/goal/templates/goals/continuation.md) · [Anthropic 实验](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
+
+API 36 Advanced Debug 上使用同一测试 APK、`gpt-6-luna` 和原业务判据。固定三次 `goal-001` 对照，旧提示均通过，分别用了 3、3、2 轮；新提示均通过，每次在第 2 轮完成。每次均核对两份单据的读取和差额。新版 `goal-002` 缺失输入后恢复、`goal-003` 审批写入各通过一次，完整 Debug 主机门禁通过。小样本只支持本轮行为观察。逐项回执在 `build/goal-continuation-ab/verified.json`。

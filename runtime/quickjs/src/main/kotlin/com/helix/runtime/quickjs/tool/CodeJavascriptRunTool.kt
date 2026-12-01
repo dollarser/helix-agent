@@ -36,7 +36,7 @@ import kotlin.time.Duration.Companion.seconds
  * Production is backed by [com.helix.runtime.quickjs.JsExecutionClient] (the HXA-051/052
  * isolated-service protocol); tests inject a fake that returns canned [JsExecutionResult]s.
  * The contract is exactly the client's: one call = one execution = one stable
- * [JsExecutionResult] with exactly one of the 11 [JsExecutionStatus] values; the client never
+ * [JsExecutionResult] with one [JsExecutionStatus] value. The client never
  * retries and never fakes success. Concurrency is the CALLER's (the Tool Scheduler's QuickJS
  * lane) responsibility — this seam never parallelizes on its own.
  */
@@ -60,7 +60,7 @@ fun interface JsExecutor {
  * - The model supplies `code`, optional JSON `input` and optional `access`. The executor
  *   applies [JsExecutionLimits.DEFAULTS] for both execution modes.
  *
- * The 11 [JsExecutionStatus] outcomes map to the dispatcher's stable ToolResult semantics:
+ * [JsExecutionStatus] maps to the dispatcher's stable ToolResult semantics:
  * SUCCESS → a bounded JSON result; TIMEOUT → the dispatcher timeout; CANCELLED → the
  * dispatcher cancellation; every other non-success is a stable failure that never claims
  * success. Each attempt also emits a bounded, redacted [JsExecutionResult]-derived audit block
@@ -207,8 +207,16 @@ object CodeJavascriptRunTool {
     /** The implementation bound to [descriptor]; [runner] is the execution seam (production or fake). */
     fun executor(runner: JsExecutor): ToolExecutor =
         object : ToolExecutor {
+            override val supportsCooperativeCancellation = true
+
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
+                if (call.cancel.isCancelled()) {
+                    return ToolExecutorResult.CancelledWithEffectTruth(
+                        "Cancelled before JavaScript execution started.",
+                        sideEffectFree = true,
+                        requiresReview = false,
+                    )
+                }
                 return executeOnce(runner, call)
             }
         }
@@ -274,7 +282,7 @@ object CodeJavascriptRunTool {
     }
 
     /**
-     * Maps the closed 11-status [JsExecutionResult] to the dispatcher's stable ToolResult
+     * Maps the closed set of [JsExecutionResult] to the dispatcher's stable ToolResult
      * semantics (the catch-all never returns success).
      */
     private fun mapResult(
@@ -340,7 +348,12 @@ object CodeJavascriptRunTool {
     ): ToolExecutorResult.Failed {
         val (detail, sideEffectFree) = failureSpec(result)
         val rejectedBeforeExecution =
-            result.status in setOf(JsExecutionStatus.REQUEST_REJECTED, JsExecutionStatus.BIND_FAILED)
+            result.status in
+                setOf(
+                    JsExecutionStatus.REQUEST_REJECTED,
+                    JsExecutionStatus.BIND_FAILED,
+                    JsExecutionStatus.NATIVE_HOST_BUSY,
+                )
         return ToolExecutorResult.Failed(
             detail,
             sideEffectFree = sideEffectFree && (!effectful || rejectedBeforeExecution),
@@ -375,6 +388,10 @@ object CodeJavascriptRunTool {
                 "JavaScript request was rejected before execution: ${boundedDetail(result.detail)}" to true
             }
 
+            JsExecutionStatus.NATIVE_HOST_BUSY -> {
+                "Native JavaScript host is busy. This execution did not start." to true
+            }
+
             JsExecutionStatus.BIND_FAILED -> {
                 "Could not start the isolated JavaScript executor." to true
             }
@@ -404,6 +421,8 @@ object CodeJavascriptRunTool {
     ): JsonObject =
         buildJsonObject {
             put("status", JsonPrimitive(result.status.name))
+            put("executionId", result.executionId)
+            put("servicePid", result.servicePid)
             put("sourceSha256", JsonPrimitive(JsHash.sha256Utf8(code)))
             put("sourceBytes", JsonPrimitive(code.toByteArray(StandardCharsets.UTF_8).size.toLong()))
             put("inputBytes", JsonPrimitive((inputBytes?.size ?: 0).toLong()))

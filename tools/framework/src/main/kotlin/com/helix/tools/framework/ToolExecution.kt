@@ -15,6 +15,9 @@ import java.time.Instant
  * Trusted Job observers enter through dispatchCompletion; this synchronous method never waits for them.
  */
 interface ToolExecutor {
+    /** Opt in only when execute observes call.cancel and can return its own terminal effect facts. */
+    val supportsCooperativeCancellation: Boolean get() = false
+
     /**
      * Runs one validated call. [call.deadline] is an absolute bound the implementation must
      * honor: when it cannot finish before the deadline it returns
@@ -23,6 +26,18 @@ interface ToolExecutor {
      */
     fun execute(call: ExecutableToolCall): ToolExecutorResult
 }
+
+/** Admission was cancelled before invoking the bound executor; no effect could have started. */
+internal fun ToolExecutor.cancelledBeforeStart(): ToolExecutorResult =
+    if (supportsCooperativeCancellation) {
+        ToolExecutorResult.CancelledWithEffectTruth(
+            "Cancelled before execution started.",
+            sideEffectFree = true,
+            requiresReview = false,
+        )
+    } else {
+        ToolExecutorResult.Cancelled
+    }
 
 /**
  * What the dispatcher hands to an executor: fully validated and bound. Arguments already

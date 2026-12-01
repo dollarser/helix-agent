@@ -50,8 +50,9 @@ internal class TerminalStartTransaction(
     ): T {
         var submitted = false
         try {
-            check(binding.compareAndSet(null, owner)) { "Terminal binding changed" }
+            // A damaged shared registry cannot accept a new owner; do not leave a phantom window for it.
             check(ownership.retainForCall(callId, owner)) { "Terminal identity registration refused" }
+            check(binding.compareAndSet(null, owner)) { "Terminal binding changed" }
             val result = submit { submitted = true }
             check(submitted) { "Terminal submission boundary was not recorded" }
             if (refused(result)) {

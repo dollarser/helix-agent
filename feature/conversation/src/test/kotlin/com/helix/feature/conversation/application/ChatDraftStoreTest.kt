@@ -11,6 +11,8 @@ import com.helix.feature.conversation.application.DraftAttachment
 import com.helix.feature.conversation.application.DraftProject
 import com.helix.feature.conversation.application.DraftSession
 import com.helix.feature.conversation.application.SessionDraft
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -22,6 +24,28 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class ChatDraftStoreTest {
+    @Test fun newDraftWaitsForPreparationAndRechecksNavigationBeforeOpening() =
+        kotlinx.coroutines.runBlocking {
+            val store = ChatDraftStore()
+            store.open(draft(), control())
+            assertTrue(store.beginPreparation("draft"))
+            var stillOnPage = true
+            var opens = 0
+            val departing =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    store.openWhenReady({ stillOnPage }) { error("stale navigation") }
+                }
+            val current =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    store.openWhenReady({ true }) { "new-${++opens}" }
+                }
+            assertFalse(current.isCompleted)
+            stillOnPage = false
+            store.finishPreparation()
+            assertNull(departing.await())
+            assertEquals("new-1", current.await())
+        }
+
     @Test fun modelAndReasoningCommitTogetherBeforeMaterializationAndPreserveOtherControls() {
         val store = ChatDraftStore()
         store.open(draft(), control())

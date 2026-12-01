@@ -577,6 +577,7 @@ class ChatService(
     private fun selectNavigationTarget(id: String?): Long =
         synchronized(screenNavigationGate) {
             screenReadRevision.incrementAndGet()
+            cancelPendingSend()
             openSession.set(id)
             (_navigationRevision.value + 1).also { _navigationRevision.value = it }
         }
@@ -786,25 +787,34 @@ class ChatService(
         admit: () -> Boolean,
         project: () -> DraftProject?,
     ): String? {
-        val changed = withContext(Dispatchers.Main.immediate) { openSessionId != expectedSessionId || !admit() }
-        if (changed) return null
+        val revision =
+            withContext(Dispatchers.Main.immediate) {
+                navigationRevision.value.takeIf { openSessionId == expectedSessionId && admit() }
+            } ?: return null
         val selection = withContext(Dispatchers.IO) { project() }
         val bound = withContext(Dispatchers.IO) { reference?.let(bindSessionDirectory) ?: selection?.directory }
         return withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
-            if (openSessionId == expectedSessionId && admit()) openSessionDraft(bound, selection) else null
+            val stillCurrent = { navigationRevision.value == revision && openSessionId == expectedSessionId && admit() }
+            drafts.openWhenReady(stillCurrent) {
+                val model =
+                    sessionDraft?.session?.let { it.providerId to it.modelId } ?: withContext(Dispatchers.IO) {
+                        expectedSessionId?.let(catalog::selection)?.let { it.providerId to it.modelId }
+                    }
+                if (stillCurrent()) openSessionDraft(bound, selection, model) else null
+            }
         }
     }
 
     private fun openSessionDraft(
         directory: String?,
         project: DraftProject? = null,
+        sourceModel: Pair<String?, String?>? =
+            sessionDraft?.session?.let { it.providerId to it.modelId }
+                ?: screen.value.takeIf { it.openSessionId == openSessionId }?.modelSelectionSnapshot?.let {
+                    it.providerId to it.modelId
+                },
     ): String? {
-        val current = sessions.value.firstOrNull { it.id == openSessionId }
-        val draft = sessionDraft?.session
-        val (providerId, modelId) =
-            conversationLaunchStore.draftModelFor(
-                draft?.let { it.providerId to it.modelId } ?: current?.let { it.providerId to it.model },
-            )
+        val (providerId, modelId) = conversationLaunchStore.draftModelFor(sourceModel)
         val entity =
             DraftSession(
                 idGenerator(),
@@ -1034,7 +1044,6 @@ class ChatService(
                 }?.query
         dismissGoalReminder()
         if (preparingDraft) return null
-        cancelPendingSend()
         drafts.clear()
         val revision = selectNavigationTarget(id)
         conversationLaunchStore.selectSession(id)
@@ -1069,7 +1078,6 @@ class ChatService(
     fun closeSession() {
         dismissGoalReminder()
         if (preparingDraft) return
-        cancelPendingSend()
         drafts.clear()
         openSessionId = null
         clearStagedAttachments()
@@ -2503,21 +2511,30 @@ class ChatService(
             }
 
             is EgressDisclosure.Decision.Confirm -> {
-                // Bind the pending confirmation to BOTH the exact target the dialog shows AND the
-                // exact attachment set it enumerated (ADR-0014 §5): confirmSendNow re-derives the
-                // live target (blocking on provider/origin drift) and requires the current staged
-                // set to be IDENTICAL to [staged] — an attachment never shown in the dialog can
-                // never leave the device; an old confirmation is never reusable.
-                pendingGoalId = goalId
-                pendingSend = text
-                pendingEgress = target
-                pendingAttachmentIds = staged.map { it.artifactId }
-                pendingReference = reference
-                // HX2-01 §2e: one stable id for this pending submission, carried through a possibly
-                // re-driven confirm so a double-confirm dedups to the single turn it started.
-                pendingSubmission = submission
-                _screen.update { it.copy(pendingDisclosure = decision.summary, blockedReason = null) }
-                ChatSubmissionOutcome.PendingConfirmation
+                synchronized(screenNavigationGate) {
+                    if (openSessionId != submission.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
+                    // Bind the pending confirmation to BOTH the exact target the dialog shows AND the
+                    // exact attachment set it enumerated (ADR-0014 §5): confirmSendNow re-derives the
+                    // live target (blocking on provider/origin drift) and requires the current staged
+                    // set to be IDENTICAL to [staged] — an attachment never shown in the dialog can
+                    // never leave the device; an old confirmation is never reusable.
+                    pendingGoalId = goalId
+                    pendingSend = text
+                    pendingEgress = target
+                    pendingAttachmentIds = staged.map { it.artifactId }
+                    pendingReference = reference
+                    // HX2-01 §2e: one stable id for this pending submission, carried through a possibly
+                    // re-driven confirm so a double-confirm dedups to the single turn it started.
+                    pendingSubmission = submission
+                    _screen.update {
+                        it.copy(
+                            pendingDisclosure = decision.summary,
+                            disclosureSubmission = submission,
+                            blockedReason = null,
+                        )
+                    }
+                    ChatSubmissionOutcome.PendingConfirmation
+                }
             }
 
             is EgressDisclosure.Decision.Rejected -> {
@@ -2579,7 +2596,7 @@ class ChatService(
         pendingEgress = null
         pendingAttachmentIds = emptyList()
         pendingReference = null
-        _screen.update { it.copy(pendingDisclosure = null) }
+        _screen.update { it.copy(pendingDisclosure = null, disclosureSubmission = null, disclosureResume = null) }
         // Fail-closed re-check (the gate already ran when the disclosure was
         // shown): a provider re-test/revocation between the dialog and this
         // confirmation must not open a wire path the user has not approved.
@@ -2823,7 +2840,7 @@ class ChatService(
         pendingEgress = null
         pendingAttachmentIds = emptyList()
         pendingReference = null
-        _screen.update { it.copy(pendingDisclosure = null) }
+        _screen.update { it.copy(pendingDisclosure = null, disclosureSubmission = null, disclosureResume = null) }
     }
 
     /**
@@ -3504,9 +3521,20 @@ class ChatService(
                     }
 
                     is EgressDisclosure.Decision.Confirm -> {
-                        pendingInputResume = InputResumeConfirmation(input, target)
-                        _screen.update { it.copy(pendingDisclosure = decision.summary, blockedReason = null) }
-                        ChatSubmissionOutcome.PendingConfirmation
+                        synchronized(screenNavigationGate) {
+                            if (openSessionId != input.sessionId) {
+                                return@synchronized ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
+                            }
+                            pendingInputResume = InputResumeConfirmation(input, target)
+                            _screen.update {
+                                it.copy(
+                                    pendingDisclosure = decision.summary,
+                                    disclosureResume = input.inputId to input.revision,
+                                    blockedReason = null,
+                                )
+                            }
+                            ChatSubmissionOutcome.PendingConfirmation
+                        }
                     }
                 }
             }

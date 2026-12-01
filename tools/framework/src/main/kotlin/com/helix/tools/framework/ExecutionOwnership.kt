@@ -20,15 +20,32 @@ class ExecutionOwnership(
         }
     }
 
+    data class Inventory(
+        val owners: Set<Owner>,
+        val hasUnknownOwners: Boolean = false,
+        val unknownMayBeRunning: Boolean = hasUnknownOwners,
+    )
+
     /** Persist only execution identity. Runtime remains the owner of execution state. */
     interface Store {
         fun owners(): Set<Owner>
+
+        fun inventory(): Inventory = Inventory(owners())
+
+        /** A real singleton or replacement request may record a boot witness; pure reads never do. */
+        fun admissionInventory(): Inventory = inventory()
 
         /** Atomic identity-set update. A thrown write may have committed: callers inspect before cleanup. */
         fun update(
             expected: Set<Owner>,
             replacement: Set<Owner>,
         ): Boolean
+
+        /** Admission must also match the completeness observed before a singleton launch. */
+        fun update(
+            expected: Inventory,
+            replacement: Set<Owner>,
+        ): Boolean = update(expected.owners, replacement)
 
         /** Single-slot projection used by the two manual terminal bindings, never the global registry. */
         fun read(): Owner? = owners().also { check(it.size <= 1) { "Not a single execution binding" } }.singleOrNull()
@@ -56,9 +73,16 @@ class ExecutionOwnership(
             Permit(callId)
         }
 
+    // Anonymous history cannot identify a native holder. The service claims its own instance before EXECUTE.
+    private fun Inventory.hasNativeOwner(): Boolean = owners.any(::isNative)
+
     private fun acquireNative(callId: String): Permit? =
         synchronized(lock) {
-            if (nativeActive.isNotEmpty() || store.owners().any(::isNative)) return@synchronized null
+            if (nativeActive.isNotEmpty() ||
+                store.admissionInventory().hasNativeOwner()
+            ) {
+                return@synchronized null
+            }
             acquire(callId)?.also { nativeActive += callId }
         }
 
@@ -108,7 +132,7 @@ class ExecutionOwnership(
         synchronized(lock) {
             check(
                 active.isEmpty() && launching.isEmpty() && nativeActive.isEmpty() && reconciling.isEmpty() &&
-                    store.owners().isEmpty(),
+                    store.admissionInventory().let { !it.unknownMayBeRunning && it.owners.isEmpty() },
             ) {
                 "RESTORE_EXECUTIONS_ACTIVE"
             }
@@ -141,18 +165,19 @@ class ExecutionOwnership(
             check(callId in active) { "execution admission is not active" }
             val previous = launching[callId]
             if (previous != null && previous != owner) return@synchronized false
-            val current = store.owners()
+            val inventory = if (isNative(owner)) store.admissionInventory() else store.inventory()
+            val current = inventory.owners
             if (owner in current) return@synchronized previous == owner
             if (current.any { it.executionId == owner.executionId } || owner in reconciling) return@synchronized false
             if (isNative(owner) &&
-                (current.any(::isNative) || nativeActive.any { it != callId })
+                (inventory.hasNativeOwner() || nativeActive.any { it != callId })
             ) {
                 return@synchronized false
             }
             // Write may commit then throw; keep the original launching identity for exact rollback.
             launching[callId] = owner
             if (isNative(owner)) nativeActive += callId
-            store.update(current, current + owner)
+            store.update(inventory, current + owner)
         }
 
     /** Trusted launcher only, after a definitive no-submit/no-start result; affects only its own identity. */
@@ -172,15 +197,21 @@ class ExecutionOwnership(
     ): Boolean =
         synchronized(lock) {
             check(callId in active && launching[callId] != null) { "Original launcher is not active" }
-            launching[callId] == owner && removeOwner(owner)
+            if (launching[callId] != owner) return@synchronized false
+            val inventory = store.inventory()
+            if (owner in inventory.owners) return@synchronized store.update(inventory, inventory.owners - owner)
+            // The original client observed exit while its durable identity was lost to corruption.
+            // Leave the anonymous evidence and all other owners untouched.
+            isNative(owner) && inventory.hasUnknownOwners &&
+                inventory.owners.none { it.executionId == owner.executionId }
         }
 
     /** Acquire inside the executor thread, so a deadline cannot release a still-running effect. */
     fun guard(executor: ToolExecutor): ToolExecutor =
-        object : ToolExecutor {
+        object : ToolExecutor by executor {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult =
                 when {
-                    call.cancel.isCancelled() -> ToolExecutorResult.Cancelled
+                    call.cancel.isCancelled() -> executor.cancelledBeforeStart()
                     executor is ControlExecutor -> executor.runGuarded(call, this@ExecutionOwnership)
                     executor is MetadataExecutor -> executor.runGuarded(call, this@ExecutionOwnership)
                     executor is NativeExecutor -> executor.runGuarded(call, this@ExecutionOwnership)
@@ -207,7 +238,7 @@ class ExecutionOwnership(
 
     private inner class NativeExecutor(
         private val delegate: ToolExecutor,
-    ) : ToolExecutor {
+    ) : ToolExecutor by delegate {
         override fun execute(call: ExecutableToolCall): ToolExecutorResult =
             ToolExecutorResult.Failed("Native execution requires its host guard.", sideEffectFree = true)
 
@@ -222,7 +253,7 @@ class ExecutionOwnership(
                 (if (native) acquireNative(call.toolCallId) else acquire(call.toolCallId))
                     ?: return busyFailure()
             return permit.use {
-                if (call.cancel.isCancelled()) ToolExecutorResult.Cancelled else delegate.execute(call)
+                if (call.cancel.isCancelled()) delegate.cancelledBeforeStart() else delegate.execute(call)
             }
         }
     }
@@ -383,6 +414,6 @@ private fun ExecutionOwnership.runOrdinary(
         acquire(call.toolCallId)
             ?: return busyFailure()
     return permit.use {
-        if (call.cancel.isCancelled()) ToolExecutorResult.Cancelled else executor.execute(call)
+        if (call.cancel.isCancelled()) executor.cancelledBeforeStart() else executor.execute(call)
     }
 }

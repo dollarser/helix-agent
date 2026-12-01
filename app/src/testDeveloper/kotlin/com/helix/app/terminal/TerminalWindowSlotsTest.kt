@@ -90,12 +90,14 @@ class TerminalWindowSlotsTest {
         assertEquals(listOf("User title"), backing.lines("custom-title"))
     }
 
-    @Test fun corruptSlotsAreNotSilentlyResetToDuplicateNumbers() {
+    @Test fun corruptDisplayNumbersAreRebuiltFromLiveWindows() {
         val store = InMemoryLineStore()
-        val corrupt = listOf("1", "a", "1", "b", "1")
-        store.setLines("windows", corrupt)
-        assertThrows(IllegalArgumentException::class.java) { TerminalWindowSlots(store).present(listOf(live("a"))) }
-        assertEquals(corrupt, store.lines("windows"))
+        store.setLines("windows", listOf("1", "a", "1", "b", "1"))
+        val slots = TerminalWindowSlots(store)
+        assertEquals(null, slots.number("a"))
+        val live = listOf(live("a"), live("b"), live("fresh"))
+        assertEquals(listOf(1L, 2L, 3L), slots.present(live).map { it.displayNumber })
+        assertEquals(3L, TerminalWindowSlots(store).number("fresh"))
     }
 
     @Test fun startingAndStoppingPhysicalProcessesKeepTheirSlotUntilConfirmedExit() {

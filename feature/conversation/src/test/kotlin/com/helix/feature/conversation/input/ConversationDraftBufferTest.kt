@@ -108,6 +108,19 @@ class ConversationDraftBufferTest {
             assertNull(ConversationDraftBuffer.saverFor("fork").restore(saved))
         }
 
+    @Test fun repeatedSendOfUneditedTextGetsANewIdentityAndIgnoresTheOlderReceipt() =
+        runBlocking {
+            val buffer = ConversationDraftBuffer("session")
+            buffer.edit("repeat")
+            val original = buffer.captureSubmission()
+            val repeated = buffer.captureSubmission()
+            assertNotEquals(original.clientRequestId, repeated.clientRequestId)
+            assertTrue(repeated.revision > original.revision)
+            buffer.accepted(ChatSubmissionReceipt(original, ChatSubmissionOutcome.Accepted("turn")), { true }, { null })
+            assertEquals(repeated, buffer.value)
+            assertEquals(repeated, buffer.acceptedReceiptCandidate)
+        }
+
     @Test fun sessionDefaultBindsEachNewSendAndLeavesCapturedInputsFrozen() {
         val buffer = ConversationDraftBuffer("session")
         buffer.edit("first")

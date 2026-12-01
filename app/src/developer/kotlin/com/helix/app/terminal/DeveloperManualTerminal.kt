@@ -38,11 +38,12 @@ internal class DeveloperManualTerminal(
     private val bindings =
         ManualTerminalBindings(
             stores = {
+                ExecutionOwnershipStore.requireAdmissionDirectory(identities)
                 if (!identities.exists()) {
                     emptyList()
                 } else {
                     checkNotNull(identities.listFiles()) { "Terminal identities unavailable" }
-                        .filter { it.isFile && it.name.endsWith(".owner") }
+                        .filter { it.name.endsWith(".owner") }
                         .sortedByDescending { it.lastModified() }
                         .map(::ExecutionOwnershipStore)
                 }
@@ -71,17 +72,12 @@ internal class DeveloperManualTerminal(
                 PtySessionClient(context).use { client ->
                     client.connect()
                     reclaimWith(client)
-                    val owners = bindings.owners().map { it.second }
-                    windows.present(
-                        owners.map { owner ->
-                            val reply = client.request(ptyKey(owner), Wire.QUERY)
-                            recoverState(reply, owner)
-                        },
-                    )
+                    presentWindows(client)
                 }
             }
         }
 
+    @Suppress("TooGenericExceptionCaught") // Only the optional window refresh is caught after verified START.
     override suspend fun start(
         relativeDirectory: String,
         leaseMs: Long,
@@ -108,22 +104,42 @@ internal class DeveloperManualTerminal(
                         )
                     }
                 val started = terminalState(reply)
-                PtySessionClient(context).use { client ->
-                    client.connect()
-                    val states =
-                        bindings.owners().map { (_, retained) ->
-                            if (retained ==
-                                owner
-                            ) {
-                                started
-                            } else {
-                                recoverState(client.request(ptyKey(retained), Wire.QUERY), retained)
-                            }
-                        }
-                    windows.present(states).firstOrNull { it.sessionId == started.sessionId } ?: started
+                // START already returned a verified shell. Failure to refresh tab labels cannot undo it.
+                try {
+                    PtySessionClient(context).use { client ->
+                        client.connect()
+                        presentWindows(client, owner, started).firstOrNull { it.sessionId == started.sessionId }
+                            ?: started
+                    }
+                } catch (cancel: java.util.concurrent.CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    android.util.Log.w("HelixTerminal", "Created terminal; window list refresh deferred", failure)
+                    started
                 }
             }
         }
+
+    @Suppress("TooGenericExceptionCaught") // Window discovery is read-only; direct controls still report their errors.
+    private fun presentWindows(
+        client: PtySessionClient,
+        startedOwner: ExecutionOwnership.Owner? = null,
+        started: ManualTerminal.State? = null,
+    ): List<ManualTerminal.State> {
+        val states =
+            bindings.owners(requireComplete = false).mapNotNull { (_, owner) ->
+                if (owner == startedOwner) return@mapNotNull started
+                try {
+                    recoverState(client.request(ptyKey(owner), Wire.QUERY), owner)
+                } catch (cancel: java.util.concurrent.CancellationException) {
+                    throw cancel
+                } catch (failure: Exception) {
+                    android.util.Log.w("HelixTerminal", "Window status unavailable", failure)
+                    null
+                }
+            }
+        return windows.present(states)
+    }
 
     override suspend fun reclaim() =
         withContext(Dispatchers.IO) {
@@ -138,14 +154,22 @@ internal class DeveloperManualTerminal(
     @Suppress("TooGenericExceptionCaught") // Cleanup is retryable and cannot block opening a fresh window.
     private fun reclaimWith(client: PtySessionClient) {
         try {
+            ExecutionOwnershipStore.requireAdmissionDirectory(identities)
             identities
                 .listFiles()
                 .orEmpty()
                 .map { it.name.removeSuffix(".reclaim") }
                 .filter { it.endsWith(".owner") }
                 .distinct()
-                .forEach { reclamation.discardEmpty(ExecutionOwnershipStore(File(identities, it))) }
-            bindings.owners().forEach { (binding, owner) ->
+                .forEach { name ->
+                    try {
+                        reclamation.discardEmpty(ExecutionOwnershipStore(File(identities, name)))
+                    } catch (_: com.helix.app.proot.ExecutionControlUnreadable) {
+                        // Not a known-empty header. Leave this record untouched and reclaim other proven exits.
+                        Unit
+                    }
+                }
+            bindings.owners(requireComplete = false).forEach { (binding, owner) ->
                 val response = client.request(ptyKey(owner), Wire.QUERY)
                 val record = response.record
                 val proven =
