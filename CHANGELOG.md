@@ -4,18 +4,55 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
+## [0.0.15](https://github.com/dollarser/helix-agent/releases/tag/v0.0.15) - 2026-12-02 (Development preview)
+
+[Release notes](docs/product/releases/v0.0.15.en.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
+
+### New features
+
+- In Advanced, Mobile Use can search for controls by app package name. When two apps show a button with the same label, the search can target the intended app.
+
+### Improvements
+
+- In Advanced, sign in to a Codex, Claude, GitHub Copilot, Google Antigravity or Grok subscription to refresh the models available to your account. The connection check reads the catalog. Select a model to test whether it can reply.
+- Model settings prompt you to sign in again when a saved subscription model needs authentication. For sources that cannot list models, enter a model ID to test it.
+- After Mobile Use verifies an action, the target app stays on the main or background display by default. You can ask Helix to switch back.
+
+### Bug fixes
+
+- Fixed preset models appearing before subscription sign-in. An empty account catalog leaves the list empty, and a failed request shows an error.
+- Grok (X Premium) now uses its subscription proxy to fetch models and send conversations. Users with an xAI API key can still configure it separately.
+
+### Documentation
+
+- The [release notes](docs/product/releases/v0.0.15.en.md) explain how to check a subscription connection, test a model and keep the target app on its current display.
+
 ## [0.0.14](https://github.com/dollarser/helix-agent/releases/tag/v0.0.14) - 2026-12-01 (Development preview)
 
 [Release notes](docs/product/releases/v0.0.14.en.md)
 
 [Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
-- Start a new chat while the previous draft is being saved. A late attachment confirmation from the old chat cannot send or clear the new draft.
-- Send the same message again or explicitly rerun a scheduled task with a new request. Duplicate delivery of the original request is deduplicated, and earlier uncertain results stay available for review.
-- Open the app after an in-place update when the main database is usable, even if an old terminal record is unreadable. In Advanced, a damaged window record no longer prevents opening a fresh terminal when capacity is available.
-- If an incompatible database prevents startup, you can reset just the database and keep credentials, models and Linux files stored outside it. No phone restart is required.
-- Selecting Stop during a turn asks Helix to interrupt its foreground JavaScript script. Helix records whether the interruption was confirmed and flags uncertain effects for review.
-- Run a new native JavaScript script without restarting the phone when the execution record is damaged and the service is idle. If the service is busy, the running script can finish.
+### New features
+
+- If an incompatible database prevents startup, you can rebuild just the database without restarting the phone. This clears conversations, tasks, settings and authorization records in the database and cancels their reminders. Credentials, models and Linux files stored outside the database are preserved.
+
+### Improvements
+
+- Sending the same message again or manually rerunning a scheduled task creates a new request with its own authorization check. Earlier results stay available for review, and duplicate delivery of the same request runs it only once.
+- Selecting Stop during a turn asks Helix to interrupt its foreground JavaScript script. Helix records whether the interruption was confirmed and flags actions whose effects are still uncertain for review.
+
+### Bug fixes
+
+- Fixed an issue that prevented starting a new chat while the previous draft was being saved. A late attachment confirmation from the old chat can no longer send or clear the new draft.
+- After an in-place update, Helix can open with a damaged terminal record if the main database is usable. In Advanced, you can still open a new terminal window when capacity is available.
+- An idle native JavaScript service can run a new script even if the execution record is damaged, without a phone restart. If the service is busy, the running script can finish.
+
+### Documentation
+
+- The release notes list what a database rebuild clears and preserves, and explain how to check for updates manually and download the APK for your channel.
 
 ## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30 (Development preview)
 

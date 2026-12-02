@@ -4,18 +4,55 @@
 
 面向用户整理重要变化，最新版本在前，不直接堆叠 Git 提交记录；分类方式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。开发预览不承诺稳定的数据或 API 兼容性。下列已发布日期采用 UTC；未发布候选不填写发布日期。
 
+## [0.0.15](https://github.com/dollarser/helix-agent/releases/tag/v0.0.15) - 2026-12-02 (开发预览)
+
+[版本说明](docs/product/releases/v0.0.15.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
+
+### 新功能
+
+- Advanced 手机操作支持按应用包名查找控件。当两个应用同时显示同名按钮时，可将搜索范围限定在目标应用。
+
+### 改进
+
+- Advanced 可在登录 Codex、Claude、GitHub Copilot、Google Antigravity 或 Grok 订阅后刷新账号的模型目录。连接检查读取目录，选择具体模型后可单独测试它能否回复。
+- 已选择的订阅模型需要重新登录时，模型设置会提示下一步。对于无法列出模型的来源，可手动输入模型 ID 进行测试。
+- 手机操作完成并确认结果后，目标应用默认停留在主屏或后台任务屏。需要切回 Helix 时，可在请求中说明。
+
+### 错误修复
+
+- 修复未登录订阅账号时，模型列表仍显示预设模型的问题。账号返回空目录时列表保持为空，读取失败时显示错误。
+- Grok（X Premium）订阅现在通过订阅代理获取模型和发送对话。使用 xAI API Key 的用户仍可单独配置该来源。
+
+### 文档
+
+- [版本说明](docs/product/releases/v0.0.15.md)说明了如何检查订阅连接、测试模型，以及如何让目标应用停留在当前屏幕。
+
 ## [0.0.14](https://github.com/dollarser/helix-agent/releases/tag/v0.0.14) - 2026-12-01 (开发预览)
 
 [版本说明](docs/product/releases/v0.0.14.md)
 
 [Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
 
-- 旧草稿正在保存时仍可新建会话。旧会话迟到的附件确认不会发送或清空新草稿。
-- 再次发送相同消息或手动再次执行定时任务时，会创建新请求。同一请求重复送达只处理一次，旧结果仍可单独核查。
-- 覆盖安装后，只要主库可用，旧终端记录无法读取也能进入应用。Advanced 在有空闲容量时可新建终端窗口，即使旧窗口记录损坏。
-- 旧数据库不兼容时，可确认只重建数据库。数据库外的登录凭据、模型和 Linux 文件保留，无需清除全部应用数据或重启手机。
-- 当前轮正在运行前台 JavaScript 脚本时，点「停止」会请求中断脚本。Helix 会记录中断是否得到确认，执行效果仍不确定时会标记为待核查。
-- 执行登记损坏时，只要原生 JavaScript 服务空闲，即可在同一次开机内运行新脚本。服务忙碌时，正在运行的脚本仍可完成。
+### 新功能
+
+- 旧数据库不兼容时，可确认只重建数据库，无需重启手机。重建会清除库内的会话、任务、配置和授权记录，并取消关联提醒；库外的登录凭据、模型和 Linux 文件会保留。
+
+### 改进
+
+- 再次发送相同消息或手动重跑定时任务时，Helix 会创建新请求并核验授权。旧结果仍可核查，同一请求重复送达时只执行一次。
+- 当前轮正在运行前台 JavaScript 脚本时，点「停止」会请求中断脚本。Helix 会记录中断是否得到确认，并将效果仍不确定的操作标记为待核查。
+
+### 错误修复
+
+- 修复旧草稿保存期间无法新建会话的问题。旧会话迟到的附件确认也不会发送或清空新草稿。
+- 覆盖安装后，只要主库可用，旧终端记录损坏也能进入应用。Advanced 有空闲容量时仍可新建终端窗口。
+- 原生 JavaScript 服务空闲时，即使执行登记损坏，也可直接运行新脚本。服务忙碌时，正在运行的脚本仍可完成。
+
+### 文档
+
+- 版本说明列出了重建数据库会清除和保留的数据，并说明如何手动检查更新、下载对应渠道的 APK。
 
 ## [0.0.13](https://github.com/dollarser/helix-agent/releases/tag/v0.0.13) - 2026-11-30（开发预览）
 

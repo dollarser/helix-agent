@@ -14,11 +14,11 @@ Helix 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 对话、查网页、处理文档或管理本机知识库，选 **Standard**。还需要操作其他应用或使用 Linux 终端，选 **Advanced**。两个渠道都能使用自配 API 和设备内模型。设备内模型和离线语音权重按需另行下载。
 
-**v0.0.14 开发预览 · 2026-12-01 UTC**
+**v0.0.15 开发预览 · 2026-12-02 UTC**
 
-每天首次打开时会检查更新。旧结果待核查时，仍可新建会话或主动再次执行任务。 [版本说明](docs/product/releases/v0.0.14.md)
+Advanced 支持刷新订阅账号的模型目录，手机操作可在指定应用内查找控件。 [版本说明](docs/product/releases/v0.0.15.md)
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.14/helix-v0.0.14-developer-arm64-v8a.apk)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
 
 ## 第一个任务：保存并核对一份待办清单
 
