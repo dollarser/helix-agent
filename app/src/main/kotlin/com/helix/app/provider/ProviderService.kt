@@ -567,7 +567,9 @@ class ProviderService(
                 }
                 throw error
             }
-        val config = stored.copy(model = modelId ?: stored.model)
+        val target = modelId ?: stored.model
+        require(target.isNotBlank()) { "Select a model before starting a conversation" }
+        val config = stored.copy(model = target)
         providerSnapshot?.let { ProviderTurnSnapshot.requireTarget(it, config) }
         if (config.transport is ProviderTransport.Network) _networkOperations.value += 1
         val selectableAtBinding = chatSelectable(providerId)

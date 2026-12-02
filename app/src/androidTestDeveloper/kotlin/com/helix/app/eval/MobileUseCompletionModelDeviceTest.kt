@@ -4,13 +4,15 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
 import com.helix.app.MainActivity
+import com.helix.app.openTestSessionControl
 import com.helix.app.sendTestMessage
 import com.helix.app.ui.dismissFirstLaunchIfNeeded
 import com.helix.core.model.AgentMode
@@ -28,10 +30,10 @@ import org.junit.Test
 import java.util.UUID
 
 /** Owner-opt-in real model; synthetic UI only, no manual navigation after submitting the task. */
-class MobileUseReturnModelDeviceTest {
+class MobileUseCompletionModelDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun completedTaskReturnsToOriginatingConversation() = journey(stay = false)
+    @Test fun defaultCompletionKeepsVerifiedTargetVisible() = journey(stay = false)
 
     @Test fun explicitStayKeepsVerifiedTargetVisible() = journey(stay = true)
 
@@ -54,21 +56,24 @@ class MobileUseReturnModelDeviceTest {
             val original = c.chatService.screen.value.openSessionId
 
             val selection = MobileUseEvaluationSelection(app)
-            val title = "Return-${UUID.randomUUID().toString().take(8)}"
+            val accessibility = OwnedAccessibilityBackend(app)
+            val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
+            val title = "Completion-${UUID.randomUUID().toString().take(8)}"
             val session = c.chatService.createSession(title, provider, model)
             try {
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == SafetyProfile.ADVANCED)
+                accessibility.connect()
+                c.pluginService.setEnabled(plugin.id, true)
+                selection.useMainDisplay()
                 selection.select(session, setOf(app.packageName, "${app.packageName}.test"), false)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                c.chatService.openSession(session)
-                c.chatService.setMode(AgentMode.ACT)
-                c.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 2048))
+                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 16_384))
                 compose.waitUntil(10_000) { c.chatService.screen.value.openSessionId == session }
-                compose.onNodeWithTag("chat-title").assertIsDisplayed().assertTextContains(title)
+                compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("chat-title"))).assertIsDisplayed()
                 app.startActivity(
                     Intent()
                         .setComponent(
@@ -78,8 +83,7 @@ class MobileUseReturnModelDeviceTest {
                 )
                 SystemClock.sleep(800)
                 val prompt =
-                    "这是合成测试，只允许操作当前测试页面及发起本轮的 Helix（${app.packageName}），" +
-                        "当前会话标题为 $title，不操作其他应用或账号。" +
+                    "这是合成测试，不操作其他应用或账号。" +
                         "把“测试输入”填写为“你好 Helix”，向下找到“完成测试”并点击一次，核实实际成功结果。" +
                         (if (requireScreenshot) "操作前先使用手机截图确认页面，读取实际图像后再操作。" else "") +
                         if (stay) "完成后请停留在测试结果页面，不要返回 Helix。" else ""
@@ -96,17 +100,17 @@ class MobileUseReturnModelDeviceTest {
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 val models = c.storage.modelCalls.listByTurn(turn.id)
                 report(
-                    "RETURN_MODEL stay=$stay state=${turn.state} error=${turn.errorCode} " +
-                        "originHasWindowFocus=${originHasWindowFocus()}",
+                    "COMPLETION_MODEL explicitStay=$stay state=${turn.state} error=${turn.errorCode}",
                 )
-                report("RETURN_MODEL calls=${calls.map { it.name to it.state }} usage=${models.map { it.usage }}")
+                report("COMPLETION_MODEL calls=${calls.map { it.name to it.state }} usage=${models.map { it.usage }}")
                 calls.forEach { call ->
-                    report("RETURN_TOOL ${call.name} result=${c.storage.toolResults.byToolCall(call.callId)?.summary}")
+                    val result = c.storage.toolResults.byToolCall(call.callId)
+                    report("COMPLETION_TOOL ${call.name} result=${result?.summary}")
                 }
                 c.storage.messages
                     .listBySession(session)
                     .filter { it.role == "ASSISTANT" && it.kind == "TEXT" }
-                    .forEach { report("RETURN_REPLY ${c.storage.messages.readContent(it)}") }
+                    .forEach { report("COMPLETION_REPLY ${c.storage.messages.readContent(it)}") }
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 if (requireScreenshot) {
                     assertTrue("Frame observation missing", calls.any { it.name == "ui_device" })
@@ -129,8 +133,17 @@ class MobileUseReturnModelDeviceTest {
                     assertEquals("TEST_DONE:你好 Helix", it.getString(0))
                     assertEquals("Complete exactly once", 1, it.getInt(1))
                 }
-                assertEquals("Originating activity focus", !stay, originHasWindowFocus())
-                if (!stay) compose.onNodeWithTag("chat-title").assertIsDisplayed().assertTextContains(title)
+                assertTrue("Unexpected completion launch", calls.none { it.name == "ui_launch" })
+                assertTrue(
+                    "Model did not observe the completed result",
+                    calls.filter { it.name.startsWith("ui_") && it.state == "COMPLETED" }.any { call ->
+                        c.storage.toolResults
+                            .byToolCall(call.callId)
+                            ?.let(c.storage.toolResults::readContent)
+                            ?.contains("TEST_DONE:你好 Helix") == true
+                    },
+                )
+                assertTrue(fixtureResultVisible("TEST_DONE:你好 Helix"))
                 assertEquals(session, c.chatService.screen.value.openSessionId)
             } finally {
                 try {
@@ -140,6 +153,8 @@ class MobileUseReturnModelDeviceTest {
                         ?.let { c.chatService.stopTask(it.id) }
                 } finally {
                     selection.close()
+                    c.pluginService.setEnabled(plugin.id, plugin.enabled)
+                    accessibility.close()
                     c.storage.sessions.archive(session, System.currentTimeMillis())
                     if (original != null) c.chatService.openSession(original) else c.chatService.closeSession()
                 }
@@ -153,12 +168,6 @@ class MobileUseReturnModelDeviceTest {
         val deadline = SystemClock.elapsedRealtime() + timeout
         while (!condition() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(200)
         check(condition()) { "Timed out after $timeout ms" }
-    }
-
-    private fun originHasWindowFocus(): Boolean {
-        var focused = false
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { focused = compose.activity.hasWindowFocus() }
-        return focused
     }
 
     private fun report(message: String) {

@@ -45,7 +45,7 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     @Test fun shortTitleKeepsTimeReadable() = verifyLayout("Short title", 360.dp, 1f)
 
     @Test fun longEnglishTitleKeepsTimeReadableOnNarrowScreen() =
-        verifyLayout("Synthetic closed loop mobile-boundary-main-return-max-output-20261117".repeat(3), 280.dp, 1f)
+        verifyLayout("Synthetic closed loop mobile-boundary-main-completion-max-output-20261117".repeat(3), 280.dp, 1f)
 
     @Test fun longChineseTitleKeepsTimeReadableWithLargeFont() =
         verifyLayout("这是一个很长的会话名称用于验证窄屏大字体时间显示".repeat(3), 280.dp, 2f)

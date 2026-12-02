@@ -138,6 +138,23 @@ class ProviderConfigAndSecretStoreTest {
     }
 
     @Test
+    fun managedRegistrationPersistsAnAbsentModel() {
+        withStorage("managed-registration.db") { storage ->
+            val managed =
+                spec("subscription-fixture", model = "").copy(
+                    provisioningKind = "MANAGED_ACCOUNT",
+                    authKind = "MANAGED_ACCOUNT",
+                    secretAlias = null,
+                )
+            storage.providerConfigs.save(managed)
+            assertEquals("", storage.providerConfigs.resolve(managed.id).model)
+            assertThrows(IllegalArgumentException::class.java) {
+                storage.providerConfigs.overwrite(managed.copy(model = " "))
+            }
+        }
+    }
+
+    @Test
     fun specValidationRejectsUnsafeInput() {
         withStorage("provider-invalid.db") { storage ->
             val invalid =
@@ -149,6 +166,7 @@ class ProviderConfigAndSecretStoreTest {
                     { spec("provider-x", headersJson = "not json") }, // corrupted headers
                     { spec("provider-x", secretAlias = "../escape") }, // alias traversal
                     { spec("provider-x", displayName = "   ") }, // blank display name
+                    { spec("provider-x", model = "") },
                     { spec("provider-x", model = "a\u0001b") }, // control char in model
                     { spec("", capabilitySnapshot = "{}") }, // invalid provider id
                 )

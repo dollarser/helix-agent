@@ -182,7 +182,6 @@ private val UI_IDENTITY =
         "observedAtMillis",
         "suggestedClickToken",
         "sha256",
-        "originatingHelixPackage",
     )
 private val NODE_IDENTITY = setOf("token", "parentToken", "clickTargetToken", "viewId", "className", "depth")
 private val NODE_PATHS = setOf(listOf("nodes", "*"), listOf("observation", "nodes", "*"))

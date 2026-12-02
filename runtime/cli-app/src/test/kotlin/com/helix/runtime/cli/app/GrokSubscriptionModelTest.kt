@@ -61,7 +61,10 @@ class GrokSubscriptionModelTest {
                 .Builder()
                 .addInterceptor { chain ->
                     assertTrue(refreshed)
-                    assertEquals(GrokSubscriptionModel.URL, chain.request().url.toString())
+                    assertEquals("https://cli-chat-proxy.grok.com/v1/responses", chain.request().url.toString())
+                    assertEquals("POST", chain.request().method)
+                    assertEquals("Helix", chain.request().header("User-Agent"))
+                    assertEquals("xai-grok-cli", chain.request().header("X-XAI-Token-Auth"))
                     assertEquals("Bearer grok-fixture", chain.request().header("Authorization"))
                     Response
                         .Builder()

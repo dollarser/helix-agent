@@ -5,6 +5,8 @@ import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
+import com.helix.runtime.cli.client.CliModelCatalog
+import com.helix.runtime.cli.client.CliModelInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -85,6 +87,125 @@ class CopilotSubscriptionModelTest {
         }, client).use {
             assertTrue(it.run(request).events.last() is ModelEvent.Completed)
         }
+    }
+
+    private fun catalogClient(reply: (okhttp3.Request) -> Pair<Int, String>): OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val (status, body) = reply(request)
+                Response
+                    .Builder()
+                    .request(request)
+                    .code(status)
+                    .message("fixture")
+                    .protocol(Protocol.HTTP_1_1)
+                    .body(body.toResponseBody())
+                    .build()
+            }.build()
+
+    @Test fun catalogRefreshesPrivatelyAndListsCompatibleModels() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session(1)) }
+        val limits = """{"max_context_window_tokens":8192}"""
+        val flags = """"capabilities":{"type":"chat","limits":$limits},"model_picker_enabled":true"""
+        val client =
+            catalogClient { request ->
+                assertEquals("GET", request.method)
+                assertEquals("Helix", request.header("User-Agent"))
+                for (header in listOf("Editor-Version", "Editor-Plugin-Version", "Copilot-Integration-Id")) {
+                    assertFalse(header in request.headers.names())
+                }
+                when (request.url.toString()) {
+                    CopilotDeviceProtocol.COPILOT_TOKEN_URL -> {
+                        assertEquals("Bearer github-fixture", request.header("Authorization"))
+                        200 to
+                            """{"token":"renewed","expires_at":4000000000,"endpoints":{"api":"https://x.invalid"}}"""
+                    }
+
+                    "https://api.githubcopilot.com/models" -> {
+                        assertEquals("Bearer renewed", request.header("Authorization"))
+                        assertEquals("2026-08-01", request.header("X-GitHub-Api-Version"))
+                        200 to """{"data":[
+                        {"id":"chat",$flags},
+                        {"id":"restricted",$flags,"billing":{"restricted_to":["enterprise"]}},
+                        {"id":"disabled",$flags,"policy":{"state":"disabled"}},
+                        {"id":"responses",$flags,"supported_endpoints":["/responses"]},
+                        {"id":"hidden","capabilities":{"type":"chat"},"model_picker_enabled":false},
+                        {"id":"embedding","capabilities":{"type":"embeddings"}}]}"""
+                    }
+
+                    else -> {
+                        error("Unexpected host or path")
+                    }
+                }
+            }
+        CopilotModelCatalog(vault, client).use {
+            assertEquals(CliModelCatalog.Listed(listOf(CliModelInfo("chat", false, null, 8192))), it.fetch())
+        }
+    }
+
+    @Test fun catalogDistinguishesEmptyMalformedAndHttpFailures() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session()) }
+
+        fun result(
+            status: Int,
+            body: String,
+        ) = CopilotModelCatalog(vault, catalogClient { status to body }).use { it.fetch() }
+        assertEquals(CliModelCatalog.Listed(emptyList()), result(200, "{\"data\":[]}"))
+        val protocolError = CliModelCatalog.Failed(ModelErrorCode.PROTOCOL, false)
+        assertEquals(protocolError, result(200, "{}"))
+        assertEquals(protocolError, result(200, """{"data":[{"id":"x"}]}"""))
+        assertEquals(CliModelCatalog.Failed(ModelErrorCode.HTTP_ERROR, false), result(302, ""))
+        assertEquals(CliModelCatalog.Failed(ModelErrorCode.AUTH, false), result(403, ""))
+        assertEquals(CliModelCatalog.Failed(ModelErrorCode.RATE_LIMITED, true), result(429, ""))
+        assertEquals(CliModelCatalog.Failed(ModelErrorCode.SERVER_ERROR, true), result(503, ""))
+    }
+
+    @Test fun catalogRefreshRejectionReturnsFailureWithoutRetry() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session(1)) }
+        var requests = 0
+        val client =
+            catalogClient { request ->
+                requests++
+                assertEquals(CopilotDeviceProtocol.COPILOT_TOKEN_URL, request.url.toString())
+                assertEquals("Helix", request.header("User-Agent"))
+                403 to "client rejected"
+            }
+        CopilotModelCatalog(vault, client).use {
+            assertEquals(CliModelCatalog.Failed(ModelErrorCode.AUTH, false), it.fetch())
+        }
+        assertEquals(1, requests)
+    }
+
+    @Test fun catalogRejectsAccountReplacementAndMissingLogin() {
+        val vault = vault()
+        val client =
+            catalogClient {
+                vault.save(CliSubscriptionProvider.COPILOT, session())
+                200 to """{"data":[]}"""
+            }
+        val authError = CliModelCatalog.Failed(ModelErrorCode.AUTH, false)
+        CopilotModelCatalog(vault, client).use {
+            assertEquals(authError, it.fetch())
+            vault.save(CliSubscriptionProvider.COPILOT, session())
+            assertEquals(authError, it.fetch())
+        }
+    }
+
+    @Test(expected = java.util.concurrent.CancellationException::class)
+    fun cancellationWhileReadingCatalogPropagates() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session()) }
+        lateinit var catalog: CopilotModelCatalog
+        catalog =
+            CopilotModelCatalog(
+                vault,
+                catalogClient {
+                    catalog.close()
+                    throw java.io.IOException("cancelled fixture")
+                },
+            )
+        catalog.use { it.fetch() }
     }
 
     @Test fun missingCredentialDoesNotBorrowAnotherPlatform() {

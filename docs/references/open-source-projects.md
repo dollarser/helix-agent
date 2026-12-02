@@ -291,6 +291,10 @@ Helix 自己实现三个最小 adapter，不直接依赖大型 Agent SDK：OpenA
 
 不要复制 Pi 或其他第三方的 OAuth token 实现来冒充官方 Provider；不提取浏览器 Cookie 或其他 App token。
 
+### Magpie 订阅接入
+
+[Magpie](https://github.com/yetone/magpie)（MIT）作为订阅接入的设计参考。调研登录、账号连接状态和模型目录时，从对应适配器分别追踪，区分服务内置的模型名称与当前账号实际可用的模型。2026-12-02 核对的源码入口：[ChatGPT / Codex](https://github.com/yetone/magpie/blob/7bba71a7fab10d9ea41616732d5a44e1a5fd044e/internal/agent/codex.go)、[Claude](https://github.com/yetone/magpie/blob/7bba71a7fab10d9ea41616732d5a44e1a5fd044e/docs/subsystems/claude-subscription-bridge.md)、[Google Antigravity](https://github.com/yetone/magpie/blob/7bba71a7fab10d9ea41616732d5a44e1a5fd044e/internal/agent/antigravity.go)。目录适配另核对 [Magpie 固定版本](https://github.com/yetone/magpie/tree/c2140d96259cacd667ed45cd405fa4190930e261/internal/provider) 的账号发现、Codex 与 Antigravity 解析及测试夹具。Helix 的订阅契约见[订阅适配器 ADR](../adr/provider/002-subscription-adapters.md)。
+
 ## 8. 依赖引入检查表
 
 引入任何第三方代码前回答：

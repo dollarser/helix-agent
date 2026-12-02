@@ -40,6 +40,29 @@ class ProviderConfigTest {
     }
 
     @Test
+    fun onlyManagedConfigurationsAndDescriptorsCanOmitModel() {
+        val config =
+            ProviderConfig.fromStorage(
+                id = "subscription-fixture",
+                displayName = "Fixture",
+                protocol = "OPENAI_RESPONSES",
+                endpoint = "https://example.com",
+                model = "",
+                headersJson = "{}",
+                secretAlias = null,
+                capabilitySnapshot = "{}",
+                provisioningKind = "MANAGED_ACCOUNT",
+                authKind = "MANAGED_ACCOUNT",
+            )
+        val descriptor = ProviderDescriptor(config.id, config.displayName, config.connection, config.model)
+        assertEquals("", descriptor.model)
+        assertEquals("chosen", config.copy(model = "chosen").model)
+        assertThrows(IllegalArgumentException::class.java) { config.copy(model = " ") }
+        assertThrows(IllegalArgumentException::class.java) { descriptor.copy(model = " ") }
+        assertThrows(IllegalArgumentException::class.java) { descriptor.copy(connection = fromStorage().connection) }
+    }
+
+    @Test
     fun sameTemplateDifferentEndpointsKeepDifferentResidences() {
         // The config carries the endpoint-derived residence, never a manual label: the same
         // template pointed at loopback/LAN/public yields three different classes.

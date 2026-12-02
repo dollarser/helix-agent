@@ -160,7 +160,12 @@ fun ProviderManager(
         }
     }
     modelsRow?.let { row ->
-        ProviderModelsDialog(row, providerService, onDismiss = { modelsRow = null })
+        val live = rows.firstOrNull { it.id == row.id }
+        if (row.managedExternally && (live?.accountState != row.accountState || !row.visibleInModelPicker)) {
+            androidx.compose.runtime.LaunchedEffect(row) { modelsRow = null }
+        } else {
+            ProviderModelsDialog(row, providerService, onDismiss = { modelsRow = null })
+        }
     }
     Column(Modifier.fillMaxWidth()) {
         ModelSourceTabs(providerService.sourceGroups, group) { group = it }

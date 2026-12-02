@@ -31,6 +31,7 @@ internal class GrokSubscriptionModel(
             URL,
             ::encodeRequest,
             ::ResponsesStreamDecoder,
+            headers = HEADERS,
             client = client,
         )
 
@@ -39,7 +40,9 @@ internal class GrokSubscriptionModel(
     override fun close() = http.close()
 
     companion object {
-        const val URL = "https://api.x.ai/v1/responses"
+        const val BASE_URL = "https://cli-chat-proxy.grok.com/v1"
+        const val URL = "$BASE_URL/responses"
+        val HEADERS = mapOf("X-XAI-Token-Auth" to "xai-grok-cli", "User-Agent" to "Helix")
 
         fun encodeRequest(request: ModelRequest): String {
             val base =

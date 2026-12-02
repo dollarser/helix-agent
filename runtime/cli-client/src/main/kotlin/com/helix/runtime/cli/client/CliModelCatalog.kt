@@ -34,6 +34,8 @@ data class CliModelInfo(
 }
 
 sealed interface CliModelCatalog {
+    data object Unsupported : CliModelCatalog
+
     data class Listed(
         val models: List<CliModelInfo>,
     ) : CliModelCatalog
@@ -51,8 +53,12 @@ object CliModelCatalogCodec {
     fun encode(result: CliModelCatalog): String =
         buildJsonObject {
             when (result) {
+                CliModelCatalog.Unsupported -> {
+                    put("supported", false)
+                }
+
                 is CliModelCatalog.Listed -> {
-                    require(result.models.size in 1..MAX_MODELS)
+                    require(result.models.size <= MAX_MODELS)
                     put(
                         "models",
                         buildJsonArray {
@@ -81,15 +87,31 @@ object CliModelCatalogCodec {
     fun decode(document: String): CliModelCatalog {
         require(document.encodeToByteArray().size <= MAX_BYTES)
         val root = Json.parseToJsonElement(document).jsonObject
-        if (root.keys == setOf("error", "retryable")) {
-            return CliModelCatalog.Failed(
-                ModelErrorCode.valueOf(root.getValue("error").jsonPrimitive.content),
-                root.getValue("retryable").jsonPrimitive.boolean,
-            )
+        return when (root.keys) {
+            setOf("supported") -> {
+                require(root["supported"] == JsonPrimitive(false))
+                CliModelCatalog.Unsupported
+            }
+
+            setOf("error", "retryable") -> {
+                CliModelCatalog.Failed(
+                    ModelErrorCode.valueOf(root.getValue("error").jsonPrimitive.content),
+                    root.getValue("retryable").jsonPrimitive.boolean,
+                )
+            }
+
+            setOf("models") -> {
+                decodeModels(root.getValue("models").jsonArray)
+            }
+
+            else -> {
+                throw IllegalArgumentException("Unexpected catalog fields")
+            }
         }
-        require(root.keys == setOf("models"))
-        val models = root.getValue("models").jsonArray
-        require(models.size in 1..MAX_MODELS)
+    }
+
+    private fun decodeModels(models: JsonArray): CliModelCatalog.Listed {
+        require(models.size <= MAX_MODELS)
         val values =
             models.map { value ->
                 val row = value.jsonObject

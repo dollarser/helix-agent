@@ -41,7 +41,7 @@ class SessionHistoryLayoutDeviceTest {
             if (archived) {
                 "这是保留工作目录的历史会话长标题".repeat(9)
             } else {
-                "Synthetic closed loop mobile-boundary-main-return-max-output-20261117 ".repeat(2).trim()
+                "Synthetic closed loop mobile-boundary-main-completion-max-output-20261117 ".repeat(2).trim()
             }
         val createdAt = System.currentTimeMillis()
         val session = container.storage.sessions.create(id, title, null, "fixture-model", createdAt)

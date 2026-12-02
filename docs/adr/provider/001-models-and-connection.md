@@ -53,7 +53,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 - 完整 Agent loop 的可用性由真实 capability probe、模型元数据、上下文容量、结构化/工具调用能力和任务 eval 决定。能力不足时必须 fail closed 或做用户可见降级；不能仅因为模型是“本地模型/小模型”就禁止 `toolCalls=true`，也不能仅因为支持 grammar/JSON 就假定其规划能力足够。
 - 模型目录按 Provider transport identity 与精确模型 ID 保存版本化公开元数据：network identity 使用规范 endpoint；on-device 使用稳定非 URL 的本地 transport/asset identity。推理选项、视觉、上下文窗口允许未知。未知不等于不支持，空推理列表表示不可选。不由模型名字猜能力、价格或固定维护服务端模型白名单。
 - 推理选项使用有界 token 值；本地 OFF 表示不发送 effort，服务端 none 是独立选项。UI 与请求组装读取同一目录，发送前校验；无逐模型目录时，只能使用已有精确探测或用户可见配置，不外推到其他模型。
-- `MANAGED_ACCOUNT` 是 provisioning/auth 语义，不是第三种 transport。具有真实认证目录的订阅适配器以认证目录请求成功且有效为账号连接成功；不选模型、不发生成、不用缓存冒充认证成功。401 最多一次刷新。其实际模型请求仍由对应 network adapter/endpoint 执行，并遵守 network residence/egress 规则。无认证目录能力的适配器仍做真实连接验证。
+- `MANAGED_ACCOUNT` 是 provisioning/auth 语义，不是第三种 transport。具有真实认证目录的订阅适配器以认证目录请求成功且有效为账号连接成功；不选模型、不发生成、不用缓存冒充认证成功。401 最多一次刷新。其实际模型请求仍由对应 network adapter/endpoint 执行，并遵守 network residence/egress 规则。无认证目录能力的适配器在账号页提示手动添加模型，用户可在模型页对指定 ID 发起真实生成验证。见[订阅注册与选模决定](002-subscription-adapters.md#decision-history--2026-12-02-订阅注册与选模分开)。
 - 自配 API 的连接测试只调用适配器模型目录接口，不携带测试模型、不调用生成、能力或上下文探测。合法空目录也证明目录请求成功；不因来源基础模型缺失或不是对话模型而把服务连接标失败。目录接口不支持时明确提示，绝不偷偷回退生成，也不撤销此前独立验证的模型请求。来源目录状态与逐模型生成／能力证据分开，目录成功不证明生成、工具、视觉、推理或配额。能力检测是用户针对具体模型的显式动作，使用合成工具/图片且不执行设备副作用；未测标未知，不因某档推理未测而否定全部连接。
 - 生成协议检查识别合法的推理/内容流事件，不能仅把可见 TextDelta 当唯一活性证据；仅成功建立网络连接也不能证明协议成功。
 - 基础生成测试保持一次无工具短请求，输出预算为 2048 tokens，为服务端默认推理留出空间。合法 `length` 结束但无内容记为 `OUTPUT_TOKEN_LIMIT`，不误报协议损坏，也不冒充生成通过；不隐式追加付费重试。

@@ -850,3 +850,13 @@ Codex SDK 用 `resumeThread(savedThreadId)` 续接指定线程。Claude Code 用
 Helix 主界面与浮窗共享会话选择，历史内容异步发布。用户打开浮窗时，宿主记录目标会话和该次导航版本。等待期间如有新导航，旧启动结束并保留新选择；即使随后又切回原会话，也不能用新导航完成旧启动。Activity 恢复时再次核对导航版本与屏幕会话，两者匹配才展示并回报 `OPENED`。已展示后，用户仍可在抽屉里切换会话，旋转后继续查看当前选择。该版本检查是 Helix 对共享导航和 Android 窗口生命周期的本地处理。
 
 API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回归。其中一项在 Activity 创建与恢复之间切换会话，验证旧启动只回报一次失败、浮窗关闭且新选择保留。[浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)
+
+### Decision history — 2026-12-02：在目标界面完成手机操作
+
+主屏与任务屏统一：核验用户要求的结果后，保留目标界面，在发起会话回复。导航只服务于用户要求，不作为任务收尾；手动打开会话、明确要求打开某个应用仍走原有路径。此前真机出现已观察到目标包却再次启动宿主，后续任务屏快照确认为宿主。此决定替代此前主屏默认返回宿主的交接约定。[Open-AutoGLM](https://github.com/zai-org/Open-AutoGLM/blob/main/phone_agent/agent.py) 和 [AndroidWorld M3A](https://github.com/google-research/android_world/blob/main/android_world/agents/m3a.py) 将完成作为结束动作，而非一次应用导航。Android 的启动回执不等于目标界面已出现。转场中只读复核；可对已知界面标记执行有界等待，不因一张旧帧重复派发。
+
+`ui_find` 可用精确 `packageName` 核对当前授权观察；省略则保持当前查找行为，不匹配不启动应用、不换屏、不返回其他包的节点。其他未知字段仍拒绝。[Peekaboo 的模型工具](https://github.com/steipete/Peekaboo/blob/cd4b64318a0944c3e14f6e952b5c1f1e99fba714/Core/PeekabooCore/Sources/PeekabooAgentRuntime/MCP/Tools/InspectUITool.swift#L33) 可省略或指定应用，[Android BySelector.pkg](https://developer.android.com/reference/androidx/test/uiautomator/BySelector#pkg(java.lang.String)) 支持包条件；Helix 仅核对原屏，不据此扩展可访问窗口。
+
+语义点击按可操作祖先去重。多个不同目标仍拒绝（参见 [Playwright 严格匹配](https://playwright.dev/docs/locators#strictness)），不猜第一项或坐标；当前观察没有可点击节点／祖先、选择器内部重新核对发现令牌失效分别说明。诊断不放开敏感节点、截断与授权限制，不替代新观察，不自动重放输入。
+
+本次通过 Debug 宿主门禁和 Mobile Use 的 489 项单测。API 36 Developer Debug 模拟器上，真实模型在默认收尾和显式停留两次主屏旅程中分别完成一次点击、观察到目标结果、保留目标页并在原会话回复，两次均无 `ui_launch`。后台真实模型旅程仅启动一次目标测试包，独立目标记录确认任务屏上的滚动和一次点击，模型获取了含结果计数和输入文字的动作后观察。主屏无障碍、ADB 任务屏生产工具以及两种屏幕的收尾规划分别通过设备回归。[主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/MobileUseCompletionModelDeviceTest.kt) · [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)

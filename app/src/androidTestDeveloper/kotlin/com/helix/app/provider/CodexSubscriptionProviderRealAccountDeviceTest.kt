@@ -41,15 +41,19 @@ class CodexSubscriptionProviderRealAccountDeviceTest {
                     else -> error("unsupported real-account smoke provider")
                 }
             verifyAndReportRuntimeState(app)
-            val probe = container.providerService.runConnectionTest(providerId)
-            assertTrue("subscription probe failed safely: $probe", probe is ProbeOutcome.Ok)
-            if (InstrumentationRegistry.getArguments().getString("probeOnly") == "true") return@runBlocking
+            val arguments = InstrumentationRegistry.getArguments()
+            if (arguments.getString("probeOnly") == "true") {
+                val probe = container.providerService.runConnectionTest(providerId)
+                assertTrue("subscription directory check: $probe", probe is ProbeOutcome.Ok)
+                return@runBlocking
+            }
+            val selectedModel = requireNotNull(arguments.getString("realModel")) { "Supply realModel for a chat run" }
+            val probe = container.providerService.runConnectionTest(providerId, selectedModel, verifyGeneration = true)
+            assertTrue("subscription model check: $probe", probe is ProbeOutcome.Ok)
             val row =
                 container.providerService.rows.value
                     .single { it.id == providerId }
 
-            val arguments = InstrumentationRegistry.getArguments()
-            val selectedModel = arguments.getString("realModel") ?: row.model
             val effort = ReasoningEffort.valueOf(arguments.getString("realEffort") ?: "OFF")
             val mode = AgentMode.valueOf(arguments.getString("realMode") ?: "CHAT")
             require(mode != AgentMode.GOAL)

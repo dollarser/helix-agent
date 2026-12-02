@@ -80,7 +80,17 @@ internal fun ProviderRow(
             }
             row.accountState?.let { account ->
                 Text(
-                    stringResource(managedAccountLabel(account)),
+                    stringResource(
+                        if (account.state == com.helix.app.provider.ManagedAccountSnapshot.State.LOGGED_OUT) {
+                            if (row.modelSelection.models.isEmpty()) {
+                                R.string.provider_models_sign_in
+                            } else {
+                                R.string.provider_models_sign_in_again
+                            }
+                        } else {
+                            managedAccountLabel(account)
+                        },
+                    ),
                     Modifier.testTag("provider-account-state"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -130,6 +140,7 @@ internal fun ProviderRow(
                             actions.onManageModels()
                         }
                     },
+                    enabled = row.visibleInModelPicker,
                     modifier = Modifier.testTag("provider-manage-models-${row.id}"),
                 ) {
                     Text(
@@ -168,6 +179,7 @@ internal fun ProviderRow(
                     )
                 }
             }
+            if (!row.visibleInModelPicker) return@Column
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ProviderSelectedModelList(row, testing || detectingCapabilities, actions)
             modelOperationError?.takeIf { it in row.conversationModels }?.let { model ->

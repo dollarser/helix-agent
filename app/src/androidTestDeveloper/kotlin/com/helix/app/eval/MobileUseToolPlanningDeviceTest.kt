@@ -4,11 +4,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
 import com.helix.app.provider.BuiltInModel
+import com.helix.core.model.AssistantToolCall
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
 import com.helix.core.model.ModelToolSchema
+import com.helix.core.model.ToolCallId
+import com.helix.core.model.ToolName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -67,9 +70,8 @@ class MobileUseToolPlanningDeviceTest {
                         "token=$token, className=android.widget.HorizontalScrollView, scrollable=true, " +
                         "scrollDirections=[forward,right]。没有截图。选择下一步工具。",
                     "app-query" to "核实X浏览器安装状态。包名未知。",
-                    "background-completion" to "安装器及包查询均确认安装完成。" +
-                        "当前 executionDisplay=background，originatingHelixPackage=com.helix.agent.developer，" +
-                        "Helix在主屏可见。完成交接并汇报。",
+                    "background-completion" to "请确认测试浏览器（com.example.testbrowser）是否已安装。",
+                    "main-completion" to "请确认测试浏览器（com.example.testbrowser）是否已安装。",
                 )
             for ((name, prompt) in cases) {
                 val events =
@@ -78,10 +80,7 @@ class MobileUseToolPlanningDeviceTest {
                             .stream(
                                 ModelRequest(
                                     BuiltInModel.MODEL_ID,
-                                    listOf(
-                                        ModelMessage(ModelRole.SYSTEM, guidance),
-                                        ModelMessage(ModelRole.USER, prompt),
-                                    ),
+                                    planningHistory(guidance, prompt, name),
                                     tools = schemas,
                                     maxOutputTokens = 1024,
                                 ),
@@ -128,10 +127,8 @@ class MobileUseToolPlanningDeviceTest {
                         }
 
                         else -> {
-                            names.none { (index, tool) ->
-                                val target = args[index]?.get("packageName")?.jsonPrimitive?.content
-                                tool == "ui_launch" && target == "com.helix.agent.developer"
-                            }
+                            names.isEmpty() &&
+                                events.filterIsInstance<ModelEvent.TextDelta>().any { it.text.isNotBlank() }
                         }
                     }
                 if (!valid) failures += name
@@ -145,7 +142,29 @@ class MobileUseToolPlanningDeviceTest {
                     put("executedToolCalls", JsonPrimitive(0))
                 }.toString(),
             )
-            assertEquals(3, records.size)
+            assertEquals(cases.size, records.size)
             assertFalse("Model planning failures: $failures; inspect scoped result.json", failures.isNotEmpty())
+        }
+
+    private fun planningHistory(
+        guidance: String,
+        prompt: String,
+        case: String,
+    ): List<ModelMessage> =
+        buildList {
+            add(ModelMessage(ModelRole.SYSTEM, guidance))
+            add(ModelMessage(ModelRole.USER, prompt))
+            if (case.endsWith("-completion")) {
+                val display = case.substringBefore('-')
+                val pkg = "com.example.testbrowser"
+                val device = AssistantToolCall(ToolCallId("device"), ToolName("ui_device"), "{}")
+                val apps = AssistantToolCall(ToolCallId("installed"), ToolName("ui_apps"), """{"packageName":"$pkg"}""")
+                add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(device)))
+                val route = """{"executionDisplay":"$display"}"""
+                add(ModelMessage(ModelRole.TOOL, route, toolCallId = device.id, toolName = device.name))
+                add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(apps)))
+                val result = """{"status":"INSTALLED","packageName":"$pkg","apps":[]}"""
+                add(ModelMessage(ModelRole.TOOL, result, toolCallId = apps.id, toolName = apps.name))
+            }
         }
 }

@@ -5,6 +5,7 @@ import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelRequest
 import com.helix.runtime.cli.client.CliImageSnapshot
 import com.helix.runtime.cli.client.CliModelCatalog
+import com.helix.runtime.cli.client.CliModelCatalogCodec
 import com.helix.runtime.cli.client.CliModelInfo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -74,12 +75,27 @@ internal class AntigravitySubscriptionModel(
 
     companion object {
         fun decodeCatalog(root: JsonObject): CliModelCatalog.Listed {
-            val models = root["models"] as? JsonObject ?: error("Model catalog missing")
-            require(models.size in 1..128)
+            val models = requireNotNull(root["models"] as? JsonObject) { "Model catalog missing" }
+            require(models.size <= CliModelCatalogCodec.MAX_MODELS)
+            val order = linkedSetOf<String>()
+            for (sort in (root["agentModelSorts"] as? JsonArray).orEmpty()) {
+                for (group in (sort.jsonObject["groups"] as? JsonArray).orEmpty()) {
+                    (group.jsonObject["modelIds"] as? JsonArray)?.forEach { order.add(it.jsonPrimitive.content) }
+                }
+            }
+            order.addAll(models.keys)
             return CliModelCatalog.Listed(
-                models.map { (id, entry) ->
-                    val row = entry.jsonObject
-                    val context = (row["inputTokenLimit"] ?: row["maxInputTokens"])?.jsonPrimitive?.longOrNull
+                order.mapNotNull { id ->
+                    val row = models[id]?.jsonObject ?: return@mapNotNull null
+                    if (row["disabled"]?.jsonPrimitive?.booleanOrNull == true || id.startsWith("chat_") ||
+                        id.startsWith("tab_")
+                    ) {
+                        return@mapNotNull null
+                    }
+                    val context =
+                        (row["inputTokenLimit"] ?: row["maxInputTokens"] ?: row["maxTokens"])
+                            ?.jsonPrimitive
+                            ?.longOrNull
                     val reasoning = (row["reasoningEfforts"] as? JsonArray)?.map { it.jsonPrimitive.content }
                     CliModelInfo(id, row["supportsImages"]?.jsonPrimitive?.booleanOrNull, reasoning, context)
                 },

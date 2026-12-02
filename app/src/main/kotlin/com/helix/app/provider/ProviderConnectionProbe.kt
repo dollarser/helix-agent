@@ -2,6 +2,7 @@ package com.helix.app.provider
 
 import com.helix.core.model.Clock
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.ProviderConfigSpec
 import com.helix.provider.api.CapabilityProbe
@@ -31,8 +32,11 @@ internal class ProviderConnectionProbe(
         verifyGeneration: Boolean = false,
         expectedConfig: ProviderConfig? = null,
     ): ProbeOutcome {
-        val target = modelId ?: storedConfig(providerId).model
-        ProviderSelectedModels.validate(listOf(target))
+        val stored = storedConfig(providerId)
+        val target = modelId ?: stored.model
+        if (detectCapabilities || verifyGeneration || stored.provisioning != ProviderProvisioningKind.MANAGED_ACCOUNT) {
+            ProviderSelectedModels.validate(listOf(target))
+        }
         return runChecked(providerId, detectCapabilities, target, verifyGeneration, expectedConfig)
     }
 
@@ -107,6 +111,11 @@ internal class ProviderConnectionProbe(
         }
         when (val outcome = result.outcome) {
             is ProbeOutcome.Ok -> {
+                if (result.directoryOnly && config.provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT) {
+                    outcome.models?.let { testStatus.modelEvidence.catalog(config.id, config.transport.cacheKey, it) }
+                    testStatus.recordPassed(config.id, clock.now().toEpochMilli(), outcome.capabilities, outcome.models)
+                    return
+                }
                 val exact =
                     testStatus.modelEvidence
                         .read(config.id, config.transport.cacheKey)
@@ -189,7 +198,10 @@ internal class ProviderConnectionProbe(
                 )
             val directoryOnly =
                 !detectCapabilities && !verifyGeneration &&
-                    config.provisioning == com.helix.core.model.ProviderProvisioningKind.USER_CONFIGURED
+                    (
+                        config.provisioning == ProviderProvisioningKind.USER_CONFIGURED ||
+                            config.provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT
+                    )
             val metadata = collectMetadata(provider, config, outcome, directoryOnly)
             val window =
                 if (outcome is ProbeOutcome.Ok && !directoryOnly) provider.contextWindow(config.model) else null

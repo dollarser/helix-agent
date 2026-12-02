@@ -41,7 +41,6 @@ class AutomationDeviceTools(
     private val actions: AutomationToolPort,
     private val images: ToolImagePublication,
     private val origin: ToolOrigin,
-    private val originatingHelixPackage: String,
 ) {
     @Volatile private var imageMapping: ScreenshotGestureMapping? = null
 
@@ -57,14 +56,12 @@ class AutomationDeviceTools(
                     "Supported flags describe configured backend capabilities, not whether an app is open. " +
                     "backendReady reports connection; targetAvailable reports an actionable object; " +
                     "semanticAvailable reports a readable tree. TARGET_UNAVAILABLE is a missing target, " +
-                    "not a permanent capability failure. Open an authorized app with ui_launch, then refresh. " +
+                    "not a permanent capability failure. After dispatch, observe without relaunching. " +
                     "Never silently switch a background task to the main screen. " +
                     "targetBasis=task_metadata means window bounds are unknown. " +
                     "If semanticAvailable=false, use vision only when backendReady, targetAvailable " +
                     "and screenshotSupported are true. " +
-                    "A new observation replaces the old frame; semantic node tokens are separate. " +
-                    "originatingHelixPackage identifies this conversation host; " +
-                    "it is not the foreground app or a launch grant.",
+                    "A new observation replaces the old frame; semantic node tokens are separate.",
             ),
             descriptor(
                 APPS,
@@ -79,25 +76,17 @@ class AutomationDeviceTools(
                     "for the current Android user. Use the target app package, " +
                     "not the installer or download source package. " +
                     "UNKNOWN is not proof of absence. " +
-                    "Without packageName, list visible launchable apps only; missing entries do not prove uninstall. " +
-                    "originatingHelixPackage identifies this conversation's Helix host " +
-                    "even when channels share a label.",
+                    "Without packageName, list visible launchable apps only; missing entries do not prove uninstall.",
             ),
             descriptor(
                 LAUNCH,
                 ToolOperationClass.EXTERNAL_ACTION,
                 obj(mapOf("packageName" to str(255)), "packageName"),
                 actionOutput(),
-                "Open an authorized app by package name from ui_apps; never grants new targets. " +
-                    "Check ui_device.executionDisplay for completion handoff. In background " +
-                    "mode, Helix stays on the main screen: " +
-                    "do not launch the originating Helix package onto the task display. " +
-                    "In main-screen mode, use the observed originating Helix package to return before " +
-                    "the final reply, unless the user requested staying in the target app " +
-                    "or it needs manual takeover. " +
-                    "Observe afterward: successful launch alone does not prove " +
-                    "the originating conversation is visible. " +
-                    "Do not guess a Helix package, change scope, or replay an uncertain launch.",
+                "Open an authorized app by its known package name. After dispatch the first read may still " +
+                    "show the previous screen. Observe the target package or use a bounded ui_wait for an expected " +
+                    "control before reporting the result. Do not repeat a dispatched launch to wait for it. " +
+                    "Leave the current screen in place on completion in both display modes.",
             ),
             descriptor(
                 SYSTEM,
@@ -259,7 +248,6 @@ class AutomationDeviceTools(
         return ToolExecutorResult.Completed(
             buildJsonObject {
                 put("status", JsonPrimitive(listing.status))
-                put("originatingHelixPackage", JsonPrimitive(originatingHelixPackage))
                 put("truncated", JsonPrimitive(listing.truncated))
                 listing.queriedPackage?.let { put("packageName", JsonPrimitive(it)) }
                 query?.let { put("query", JsonPrimitive(it)) }
@@ -392,7 +380,6 @@ class AutomationDeviceTools(
     private fun deviceJson(observation: AutomationDeviceObservation) =
         buildJsonObject {
             put("status", JsonPrimitive(observation.status))
-            put("originatingHelixPackage", JsonPrimitive(originatingHelixPackage))
             put("shizukuState", JsonPrimitive(observation.shizukuState.name))
             put("rootState", JsonPrimitive(observation.rootState.name))
             put("clickMatchBackend", JsonPrimitive(observation.clickMatchBackend.name.lowercase()))
@@ -405,12 +392,14 @@ class AutomationDeviceTools(
             put("semanticAvailable", JsonPrimitive(observation.semanticAvailable))
             missingTargetHint(observation.status)?.let { put("recoveryHint", JsonPrimitive(it)) }
             put("systemActions", JsonArray(observation.systemActions.map { JsonPrimitive(actionName(it)) }))
+            observation.backgroundDisplay?.let { background ->
+                put("executionDisplay", JsonPrimitive(if (background) "background" else "main"))
+            }
             observation.frame?.let { frame ->
                 put("frame", JsonPrimitive(frame.token))
                 put("packageName", JsonPrimitive(frame.target.packageName))
                 put("windowId", JsonPrimitive(frame.target.windowId))
                 put("displayId", JsonPrimitive(frame.target.displayId))
-                put("executionDisplay", JsonPrimitive(if (frame.target.displayId == 0) "main" else "background"))
                 put("independentFocus", JsonPrimitive(frame.target.independentFocus))
                 put("width", JsonPrimitive(frame.target.width))
                 put("height", JsonPrimitive(frame.target.height))
@@ -502,7 +491,6 @@ class AutomationDeviceTools(
         obj(
             mapOf(
                 "status" to str(128),
-                "originatingHelixPackage" to str(255),
                 "shizukuState" to str(32),
                 "rootState" to str(32),
                 "clickMatchBackend" to str(32),
@@ -529,7 +517,6 @@ class AutomationDeviceTools(
                 "windowBounds" to boundsSchema(),
             ),
             "status",
-            "originatingHelixPackage",
         )
 
     private fun appQueryInput() =
@@ -552,14 +539,12 @@ class AutomationDeviceTools(
             mapOf(
                 "truncated" to bool(),
                 "status" to str(128),
-                "originatingHelixPackage" to str(255),
                 "packageName" to str(255),
                 "query" to str(256),
                 "apps" to array(entry, 1_000),
             ),
             "status",
             "apps",
-            "originatingHelixPackage",
         )
     }
 

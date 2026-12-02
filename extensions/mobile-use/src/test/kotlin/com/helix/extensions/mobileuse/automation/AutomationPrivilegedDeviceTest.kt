@@ -54,6 +54,7 @@ class AutomationPrivilegedDeviceTest {
         val old = requireNotNull(host.observe(authority.call, backend).frame)
         backend.targetAvailable = false
         val absent = host.observe(authority.call, backend)
+        assertEquals(false, absent.backgroundDisplay)
         assertEquals("TARGET_UNAVAILABLE", absent.status)
         assertEquals(AutomationBackendState.READY, absent.shizukuState)
         assertEquals(AutomationClickBackend.SHIZUKU, absent.clickMatchBackend)
@@ -71,9 +72,10 @@ class AutomationPrivilegedDeviceTest {
     }
 
     @Test fun restrictedScopeDoesNotTurnTreeBlindTaskMetadataIntoAnAuthorizedFrame() {
-        val authority = Authority(whole = false)
+        val authority = Authority(whole = false, background = true)
         val visual = target.copy(displayId = 7, displaySession = "owned", semanticAvailable = false, taskId = 42)
         val observed = AutomationPrivilegedDeviceHost(authority).observe(authority.call, Backend(visual))
+        assertEquals(true, observed.backgroundDisplay)
         assertEquals("TARGET_UNAVAILABLE", observed.status)
         assertFalse(observed.allApplications)
         assertTrue(observed.semanticSupported)
@@ -296,10 +298,12 @@ class AutomationPrivilegedDeviceTest {
 
     private class Authority(
         whole: Boolean = true,
+        background: Boolean = false,
     ) : AutomationDeviceAuthority {
         private val records = mutableMapOf<String, List<String>>()
         private val store = MobileUseTestConfiguration({ records[it].orEmpty() }, { k, v -> records[k] = v })
-        private val grant = store.authorize("chat", setOf("com.example.app"), whole)
+        private val grant =
+            store.authorize("chat", setOf("com.example.app"), whole).copy(backgroundDisplay = background)
         var revoked = false
         var shellState = AutomationBackendState.UNAVAILABLE
         val call =

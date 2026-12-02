@@ -5,6 +5,8 @@ import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
+import com.helix.runtime.cli.client.CliModelCatalog
+import com.helix.runtime.cli.client.CliModelInfo
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -142,7 +144,122 @@ class ClaudeSubscriptionModelTest {
         }
     }
 
+    @Test fun catalogUsesProfileOrganizationAndOnlySelectableClaudeCodeModels() {
+        val requests = mutableListOf<okhttp3.Request>()
+        val vault = vault().also { it.save(CliSubscriptionProvider.CLAUDE, session("fixture")) }
+        val result =
+            ClaudeModelCatalog(
+                vault,
+                catalogClient(requests) {
+                    if (it == 1) {
+                        PROFILE
+                    } else {
+                        """{"model_selector_config":[
+                {"id":"ccd","models":[{"id":"desktop"}]},
+                {"id":"cc","models":[{"id":"model-a","runtime":{"max_input_tokens":200000,"effort_levels":["low","high"]}},
+                {"id":"disabled","disabled":true},{"id":"old","section":"deprecated"},
+                {"id":"partner","offered_on":["vertex"]},{"id":"auto","requires_auto_mode":true}]}]}"""
+                    }
+                },
+            ).use { it.fetch() }
+        assertEquals(
+            listOf(
+                ClaudeOAuthProtocol.PROFILE_URL,
+                "https://api.anthropic.com/api/organizations/$ORG/model_selector/cc",
+            ),
+            requests.map {
+                it.url.toString()
+            },
+        )
+        assertTrue(
+            requests.all {
+                it.method == "GET" && it.header("Authorization") == "Bearer fixture" &&
+                    it.header("x-api-key") == null
+            },
+        )
+        assertEquals(ORG, requests.last().header("x-organization-uuid"))
+        assertTrue(
+            requests.all {
+                it.header("anthropic-client-platform") == null &&
+                    it.header("User-Agent")?.contains("claude", ignoreCase = true) != true
+            },
+        )
+        assertEquals(
+            CliModelCatalog.Listed(listOf(CliModelInfo("model-a", false, listOf("low", "high"), 200000))),
+            result,
+        )
+    }
+
+    @Test fun catalogRejectsMalformedProfileAndStaleAccountAndPropagatesCancellation() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.CLAUDE, session("fixture")) }
+        val requests = mutableListOf<okhttp3.Request>()
+        ClaudeModelCatalog(vault, catalogClient(requests) { """{"organization":{"uuid":"../another"}}""" }).use {
+            assertEquals(CliModelCatalog.Failed(ModelErrorCode.PROTOCOL, false), it.fetch())
+        }
+        assertEquals(1, requests.size)
+        requests.clear()
+        ClaudeModelCatalog(
+            vault,
+            catalogClient(requests) {
+                if (it == 1) {
+                    PROFILE
+                } else {
+                    vault.save(CliSubscriptionProvider.CLAUDE, session("replacement"))
+                    """{"model_selector_config":[{"id":"cc","models":[]}]}"""
+                }
+            },
+        ).use {
+            assertEquals(CliModelCatalog.Failed(ModelErrorCode.AUTH, false), it.fetch())
+            it.close()
+            org.junit.Assert.assertThrows(java.util.concurrent.CancellationException::class.java) { it.fetch() }
+        }
+    }
+
+    @Test fun rejectedSelectorNeverRetriesWithCliIdentityOrAnotherEndpoint() {
+        val requests = mutableListOf<okhttp3.Request>()
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    requests += chain.request()
+                    val profile = requests.size == 1
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(if (profile) 200 else 403)
+                        .message("fixture")
+                        .body((if (profile) PROFILE else "private response").toResponseBody())
+                        .build()
+                }.build()
+        val vault = vault().also { it.save(CliSubscriptionProvider.CLAUDE, session("fixture")) }
+        ClaudeModelCatalog(vault, client).use {
+            assertEquals(CliModelCatalog.Failed(ModelErrorCode.AUTH, false), it.fetch())
+        }
+        assertEquals(2, requests.size)
+        assertTrue(requests.all { it.header("anthropic-client-platform") == null })
+    }
+
+    private fun catalogClient(
+        requests: MutableList<okhttp3.Request>,
+        body: (Int) -> String,
+    ) = OkHttpClient
+        .Builder()
+        .addInterceptor { chain ->
+            requests += chain.request()
+            Response
+                .Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(body(requests.size).toResponseBody())
+                .build()
+        }.build()
+
     companion object {
+        private const val ORG = "11111111-2222-3333-4444-555555555555"
+        private const val PROFILE = """{"organization":{"uuid":"$ORG"}}"""
         private val STREAM =
             """
             event: message_start

@@ -84,7 +84,8 @@ private const val SNAPSHOT_DESCRIPTION =
         "concluding a control is absent."
 
 private const val FIND_DESCRIPTION =
-    "Find controls in a fresh screen observation using observed labels or attributes. " +
+    "Find controls in a fresh authorized screen observation. Optional packageName must match the observed package " +
+        "exactly or the result is PACKAGE_MISMATCH with no nodes. " +
         "Default text matching is exact; use match=contains for a substring. " +
         "Compare ancestorContexts for same-label overlapping controls; never pick the first arbitrarily. " +
         "A node's longClick gives the tool and token for selection/context actions. " +

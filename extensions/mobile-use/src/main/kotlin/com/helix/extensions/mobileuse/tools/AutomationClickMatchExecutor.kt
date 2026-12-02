@@ -163,22 +163,26 @@ internal class AutomationClickMatchExecutor(
                 .map { automationClickTargetToken(it, nodeIndex) }
                 .filter(String::isNotEmpty)
                 .distinct()
-        val targetFailure =
-            when {
-                targets.isEmpty() -> "TARGET_NOT_CLICKABLE"
-                targets.size != 1 -> "TARGET_AMBIGUOUS"
-                else -> null
-            }
-        return if (targetFailure != null) {
-            clickMatchRefusal(targetFailure)
+        val background = port.usesBackgroundDisplay()
+        return when {
+            targets.size == 1 -> clickResolvedTarget(targets.single(), background)
+            background -> observedClickRefusal(matches, targets.map(nodeIndex::getValue))
+            targets.isEmpty() -> clickMatchRefusal("TARGET_NOT_CLICKABLE")
+            else -> clickMatchRefusal("TARGET_AMBIGUOUS")
+        }
+    }
+
+    private fun clickResolvedTarget(
+        token: String,
+        background: Boolean,
+    ): ToolExecutorResult {
+        val result = port.nodeAction(AutomationNodeActionRequest(AutomationNodeAction.CLICK, token))
+        val tokenRefused =
+            result.status == AutomationActionStatus.STALE_TOKEN || result.status == AutomationActionStatus.TOKEN_UNKNOWN
+        return if (background && tokenRefused) {
+            clickMatchRefusal(result.status.name)
         } else {
-            port
-                .nodeAction(
-                    AutomationNodeActionRequest(
-                        action = AutomationNodeAction.CLICK,
-                        token = targets.single(),
-                    ),
-                ).toToolOutcome()
+            result.toToolOutcome()
         }
     }
 

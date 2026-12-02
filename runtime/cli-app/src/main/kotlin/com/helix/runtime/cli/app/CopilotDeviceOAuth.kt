@@ -188,28 +188,46 @@ internal class OkHttpCopilotDeviceTransport(
         ).let { CopilotDeviceProtocol.decodePoll(it, intervalMillis) }
 
     override fun exchange(githubToken: String): CliSubscriptionSession =
+        exchange(githubToken, CopilotSubscriptionModel.HEADERS, null)
+
+    fun exchangeForCatalog(
+        githubToken: String,
+        cancellation: SubscriptionCancellation,
+    ): CliSubscriptionSession =
+        exchange(githubToken, mapOf("User-Agent" to CopilotModelCatalog.USER_AGENT), cancellation)
+
+    private fun exchange(
+        githubToken: String,
+        headers: Map<String, String>,
+        cancellation: SubscriptionCancellation?,
+    ): CliSubscriptionSession =
         execute(
             Request
                 .Builder()
                 .url(CopilotDeviceProtocol.COPILOT_TOKEN_URL)
                 .header("Accept", "application/json")
                 .header("Authorization", "Bearer $githubToken")
-                .header("User-Agent", "GitHubCopilotChat/0.35.0")
-                .header("Editor-Version", "vscode/1.107.0")
-                .header("Editor-Plugin-Version", "copilot-chat/0.35.0")
-                .header("Copilot-Integration-Id", "vscode-chat")
+                .apply { headers.forEach { (name, value) -> header(name, value) } }
                 .get()
                 .build(),
+            cancellation,
         ).let { CopilotDeviceProtocol.decodeCopilotSession(it, githubToken, clock()) }
 
     override fun close() = client.dispatcher.cancelAll()
 
-    private fun execute(request: Request): ByteArray =
-        client.newCall(request).execute().use { response ->
-            val bytes = response.body.source().readBoundedByteArray(64 * 1024L)
-            if (!response.isSuccessful) throw CopilotOAuthEndpointException(response.code)
-            bytes
-        }
+    private fun execute(
+        request: Request,
+        cancellation: SubscriptionCancellation? = null,
+    ): ByteArray {
+        val call = client.newCall(request)
+
+        fun readResponse(): ByteArray =
+            call.execute().use { response ->
+                if (!response.isSuccessful) throw CopilotOAuthEndpointException(response.code)
+                response.body.source().readBoundedByteArray(64 * 1024L)
+            }
+        return cancellation?.using(Closeable { call.cancel() }) { readResponse() } ?: readResponse()
+    }
 }
 
 internal class DeviceLoginCancellation {

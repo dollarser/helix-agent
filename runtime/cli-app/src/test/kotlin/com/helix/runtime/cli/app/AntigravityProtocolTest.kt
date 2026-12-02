@@ -93,8 +93,32 @@ class AntigravityProtocolTest {
         assertNull(result.models.first().contextWindow)
         assertNull(result.models.first().vision)
         assertEquals(8192L, result.models.last().contextWindow)
-        assertThrows(IllegalArgumentException::class.java) {
-            AntigravitySubscriptionModel.decodeCatalog(json("""{"models":{}}"""))
+    }
+
+    @Test fun catalogOrdersSelectableModelsAndReadsDeclaredContext() {
+        val catalog =
+            AntigravitySubscriptionModel.decodeCatalog(
+                json(
+                    """{"models":{"unranked":{},"disabled":{"disabled":true},"tab_x":{},"chat_x":{},
+                        "variant-high":{"maxTokens":50000,"maxOutputTokens":4096,"supportsImages":false}},
+                        "agentModelSorts":[{"groups":[{"modelIds":
+                        ["missing","disabled","variant-high","variant-high"]}]}]}""",
+                ),
+            )
+        assertEquals(listOf("variant-high", "unranked"), catalog.models.map { it.id })
+        assertEquals(50000L, catalog.models.first().contextWindow)
+        assertEquals(false, catalog.models.first().vision)
+        assertNull(catalog.models.first().reasoningEfforts)
+    }
+
+    @Test fun emptyAndUnavailableCatalogsAreDistinctFromMalformedCatalogs() {
+        for (payload in listOf("""{"models":{}}""", """{"models":{"a":{"disabled":true}}}""")) {
+            assertTrue(AntigravitySubscriptionModel.decodeCatalog(json(payload)).models.isEmpty())
+        }
+        for (payload in listOf("{}", """{"models":[]}""", """{"models":{"a":null}}""")) {
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { AntigravitySubscriptionModel.decodeCatalog(json(payload)) }
         }
     }
 

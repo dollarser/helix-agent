@@ -123,7 +123,17 @@ class AutomationDeviceToolsTest {
     private val visual = VisualArtifact("artifact", "a".repeat(64), "image/png", 1, 1, 1)
     private var duringPublication: () -> Unit = {}
     private var publishedCall: ExecutableToolCall? = null
-    private val tools = toolsFor("com.helix.agent.developer")
+    private val tools =
+        AutomationDeviceTools(
+            port,
+            actions,
+            ToolImagePublication { call, _, _ ->
+                publishedCall = call
+                duringPublication()
+                PublishedToolImage("scope:workspace:output/phone.png", "a".repeat(64), 1, visual)
+            },
+            ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use"),
+        )
 
     @Test fun gestureDiscoveryDeclaresItsFrameAndCapabilityTools() {
         val descriptors = tools.descriptors().associateBy { it.name.value }
@@ -138,19 +148,6 @@ class AutomationDeviceToolsTest {
         assertEquals(setOf("ui_device"), companions("ui_screenshot"))
         assertTrue(companions("ui_device").isEmpty())
     }
-
-    private fun toolsFor(hostPackage: String) =
-        AutomationDeviceTools(
-            port,
-            actions,
-            ToolImagePublication { call, _, _ ->
-                publishedCall = call
-                duringPublication()
-                PublishedToolImage("scope:workspace:output/phone.png", "a".repeat(64), 1, visual)
-            },
-            ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use"),
-            originatingHelixPackage = hostPackage,
-        )
 
     @Test fun newPrimitivesRetainCapabilityAndEffectClassification() {
         val descriptors = tools.descriptors()
@@ -402,50 +399,28 @@ class AutomationDeviceToolsTest {
         assertEquals(1, descriptor("ui_apps").version.value)
     }
 
-    @Test fun originIdentifiesEachHostIndependentlyOfAppLabelsForegroundAndQuery() {
-        for (host in listOf("com.helix.agent", "com.helix.agent.developer")) {
-            val hosted = toolsFor(host)
-            for ((name, args) in listOf(
-                "ui_device" to "{}",
-                "ui_apps" to "{}",
-                "ui_apps" to
-                    """{"packageName":"com.example.missing"}""",
-            )) {
-                val output =
-                    (hosted.executor(name).execute(call(name, json(args))) as ToolExecutorResult.Completed)
-                        .output.jsonObject
-                assertEquals(host, output.getValue("originatingHelixPackage").jsonPrimitive.content)
-                assertEquals(
-                    ToolSchemaValidation.Valid,
-                    ToolSchemaValidator.validate(
-                        hosted.descriptors().single { it.name.value == name }.outputSchema,
-                        output,
-                    ),
-                )
-                if (name == "ui_device") {
-                    assertEquals("com.example.app", output.getValue("packageName").jsonPrimitive.content)
-                }
-                assertTrue(
-                    ToolSchemaValidator.validate(
-                        hosted.descriptors().single { it.name.value == name }.inputSchema,
-                        json("""{"originatingHelixPackage":"spoofed.host"}"""),
-                    ) is ToolSchemaValidation.Invalid,
-                )
-            }
-        }
+    @Test fun launchGuidanceKeepsCompletionOnTheCurrentScreen() {
+        val guidance = descriptor("ui_launch").description
+        assertTrue(guidance.contains("Leave the current screen in place"))
+        assertTrue(guidance.contains("bounded ui_wait"))
     }
 
-    @Test fun unavailableObservationStillReportsHostWithoutInventingForegroundOrFrame() {
+    @Test fun unavailableTargetReportsOnlyKnownDisplayFacts() {
         port.frameAvailable = false
-        val output = (execute("ui_device", "{}") as ToolExecutorResult.Completed).output.jsonObject
-        assertEquals("com.helix.agent.developer", output.getValue("originatingHelixPackage").jsonPrimitive.content)
-        assertEquals("UNAVAILABLE", output.getValue("status").jsonPrimitive.content)
-        assertFalse(output.containsKey("frame"))
-        assertFalse(output.containsKey("packageName"))
-        assertEquals(
-            ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_device").outputSchema, output),
-        )
+        for (background in listOf(true, false, null)) {
+            port.backgroundDisplay = background
+            val output = (execute("ui_device", "{}") as ToolExecutorResult.Completed).output.jsonObject
+            assertEquals("UNAVAILABLE", output.getValue("status").jsonPrimitive.content)
+            val expected = background?.let { if (it) "background" else "main" }
+            assertEquals(expected, output["executionDisplay"]?.jsonPrimitive?.content)
+            for (key in listOf("displayId", "independentFocus", "frame", "packageName")) {
+                assertFalse(key in output)
+            }
+            assertEquals(
+                ToolSchemaValidation.Valid,
+                ToolSchemaValidator.validate(descriptor("ui_device").outputSchema, output),
+            )
+        }
     }
 
     @Test fun screenshotPublishesThroughOriginalCallAndVisionSidecar() {
@@ -696,6 +671,7 @@ class AutomationDeviceToolsTest {
 }
 
 private class FakeDevicePort : AutomationDevicePort {
+    var backgroundDisplay: Boolean? = false
     var frameAvailable = true
     var windowBounds = AutomationNodeBounds(0, 0, 1080, 2400)
     var observations = 0
@@ -726,6 +702,7 @@ private class FakeDevicePort : AutomationDevicePort {
             true,
             true,
             true,
+            backgroundDisplay = backgroundDisplay,
         )
     }
 

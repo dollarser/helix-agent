@@ -5,6 +5,7 @@ import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelMessage
 import com.helix.core.model.ModelRequest
 import com.helix.core.model.ModelRole
+import com.helix.core.model.ProviderProvisioningKind
 import com.helix.provider.api.CapabilitySource
 import com.helix.provider.api.ModelCatalogResult
 import com.helix.provider.api.ModelProvider
@@ -76,22 +77,19 @@ internal object ProviderConnectionCheck {
         previous: ProviderCapabilities?,
         verifyGeneration: Boolean = false,
     ): Observation {
-        if (!verifyGeneration && config.provisioning == com.helix.core.model.ProviderProvisioningKind.USER_CONFIGURED) {
-            return inspectDirectory(provider, previous)
+        if (!verifyGeneration && config.provisioning == ProviderProvisioningKind.USER_CONFIGURED) {
+            return inspectDirectory(provider.listModels(), previous)
         }
         val accountCatalog = (provider as? SubscriptionConnectionProvider)?.connectionCatalog()
+        if (!verifyGeneration && config.provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT) {
+            return inspectDirectory(accountCatalog ?: ModelCatalogResult.Unsupported, previous)
+        }
         val catalog = accountCatalog ?: provider.listModels()
-        val shortCircuit: ProbeOutcome? =
-            catalogFailure(catalog, config.model) ?: when {
-                !verifyGeneration && accountCatalog is ModelCatalogResult.Listed -> {
-                    connected(previous, catalog)
-                }
-
-                else -> {
-                    null
-                }
-            }
-        if (shortCircuit != null) return Observation(shortCircuit, false, sourceCatalogFailure(catalog))
+        catalogFailure(catalog, config.model)?.let {
+            // An authenticated empty directory blocks this model check, not the account connection.
+            val sourceFailure = sourceCatalogFailure(catalog) && accountCatalog !is ModelCatalogResult.Listed
+            return Observation(it, false, sourceFailure)
+        }
         // Exactly one ordinary, short generation. No tools, images or explicit effort.
         val events =
             provider
@@ -123,11 +121,11 @@ internal object ProviderConnectionCheck {
     }
 
     /** A directory check never selects a model, validates generation, or falls back to a paid request. */
-    private suspend fun inspectDirectory(
-        provider: ModelProvider,
+    private fun inspectDirectory(
+        catalog: ModelCatalogResult,
         previous: ProviderCapabilities?,
     ): Observation =
-        when (val catalog = provider.listModels()) {
+        when (catalog) {
             is ModelCatalogResult.Listed -> {
                 Observation(connected(previous, catalog), false, directory = catalog)
             }

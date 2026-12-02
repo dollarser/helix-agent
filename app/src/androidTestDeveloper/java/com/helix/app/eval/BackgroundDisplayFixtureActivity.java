@@ -1,7 +1,6 @@
 package com.helix.app.eval;
 
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
@@ -16,8 +15,18 @@ public final class BackgroundDisplayFixtureActivity extends BackgroundTouchActiv
     private int visualCount;
     private SharedPreferences facts;
 
+    private String journeySession;
+    private SharedPreferences journey;
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        journeySession = saved == null
+                ? getSharedPreferences(CapabilityFixtureStateProvider.JOURNEY_CONTROL, 0).getString("session", null)
+                : saved.getString("journeySession");
+        if (journeySession != null) {
+            journey = getSharedPreferences(CapabilityFixtureStateProvider.JOURNEY_PREFIX + journeySession, 0);
+            journeyEvent("create").apply();
+        }
         count = saved == null ? 0 : saved.getInt("count");
         visualCount = saved == null ? 0 : saved.getInt("visualCount");
         if (saved == null) {
@@ -59,6 +68,15 @@ public final class BackgroundDisplayFixtureActivity extends BackgroundTouchActiv
         input.setId(android.R.id.edit);
         input.setHint("Background text");
         input.setShowSoftInputOnFocus(false);
+        if (journey != null) {
+            input.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    journeyEvent("text").putString("input", text.toString()).apply();
+                }
+                @Override public void afterTextChanged(android.text.Editable text) {}
+            });
+        }
         content.addView(input);
         Button increment = new Button(this);
         increment.setId(android.R.id.button1);
@@ -67,6 +85,7 @@ public final class BackgroundDisplayFixtureActivity extends BackgroundTouchActiv
         increment.setOnClickListener(view -> {
             result.setText("BACKGROUND_COUNT:" + (++count));
             facts.edit().putInt("clicks", count).commit();
+            if (journey != null) journeyEvent("click").putInt("clicks", journey.getInt("clicks", 0) + 1).apply();
         });
         content.addView(increment);
         Button page = new Button(this);
@@ -103,12 +122,15 @@ public final class BackgroundDisplayFixtureActivity extends BackgroundTouchActiv
             rows.addView(item);
         }
         scroll.addView(rows);
-        scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) ->
-                facts.edit().putInt("scrollY", y).apply());
+        scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            facts.edit().putInt("scrollY", y).apply();
+            if (journey != null) journeyEvent("scroll").putInt("scrollY", y).apply();
+        });
         return scroll;
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("journeySession", journeySession);
         state.putInt("count", count);
         state.putInt("visualCount", visualCount);
         super.onSaveInstanceState(state);
@@ -116,10 +138,31 @@ public final class BackgroundDisplayFixtureActivity extends BackgroundTouchActiv
 
     @Override protected void onResume() {
         super.onResume();
+        if (journey != null) journeyEvent("resume").apply();
         facts.edit().putInt("display", displayId()).commit();
     }
 
+    @Override protected void onPause() {
+        if (journey != null) journeyEvent("pause").apply();
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        if (journey != null) journeyEvent("stop").apply();
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        if (journey != null) journeyEvent("destroy").apply();
+        super.onDestroy();
+    }
+
+    private SharedPreferences.Editor journeyEvent(String event) {
+        return journey.edit().putInt(event + "Task", getTaskId()).putInt(event + "Display", displayId())
+                .putLong(event + "ElapsedMs", android.os.SystemClock.elapsedRealtime());
+    }
+
     private int displayId() {
-        return Build.VERSION.SDK_INT >= 30 && getDisplay() != null ? getDisplay().getDisplayId() : 0;
+        return getWindowManager().getDefaultDisplay().getDisplayId();
     }
 }

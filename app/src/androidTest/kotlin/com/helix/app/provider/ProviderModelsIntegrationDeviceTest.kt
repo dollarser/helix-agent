@@ -331,6 +331,38 @@ class ProviderModelsIntegrationDeviceTest {
             }
         }
 
+    @Test fun subscriptionDirectoryChangesNeverSelectOrGenerateAModel() =
+        runBlocking {
+            Fixture(managed = true).use { f ->
+                check(f.service.runConnectionTest("p") is ProbeOutcome.Ok)
+                assertTrue(
+                    f.service.rows.value
+                        .single()
+                        .conversationModels
+                        .isEmpty(),
+                )
+                assertTrue(
+                    runCatching { f.service.modelProviderFor("p") }.exceptionOrNull() is IllegalArgumentException,
+                )
+                f.service.saveSelectedModels("p", listOf("b"))
+                f.catalog = ModelCatalogResult.Listed(emptyList())
+                check(f.service.runConnectionTest("p") is ProbeOutcome.Ok)
+                val row =
+                    f.service.rows.value
+                        .single()
+                assertEquals(emptyList<String>(), row.backendModels)
+                assertEquals(listOf("b"), row.conversationModels)
+                assertTrue(row.modelVerifications.isEmpty())
+                assertTrue(row.modelGenerations.isEmpty())
+                f.catalog = ModelCatalogResult.Unsupported
+                val failed = f.service.runConnectionTest("p") as ProbeOutcome.Failed
+                assertEquals(ProviderConnectionCheck.CATALOG_UNSUPPORTED, failed.detail)
+                assertEquals(0, f.generations)
+                check(f.service.runConnectionTest("p", "manual", verifyGeneration = true) is ProbeOutcome.Ok)
+                assertEquals(listOf("manual"), f.requests.map { it.model })
+            }
+        }
+
     @Test fun directoryConnectionPreservesPreviouslyDiscoveredModelContext() =
         runBlocking {
             Fixture().use { f ->
@@ -605,7 +637,7 @@ class ProviderModelsIntegrationDeviceTest {
                     displayName = "Fixture",
                     protocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
                     endpoint = "https://example.test/v1",
-                    model = "a",
+                    model = if (managed) "" else "a",
                     headersJson = "{}",
                     secretAlias = null,
                     capabilitySnapshot = ProviderCapabilities.toJsonString(CAPS.copy(toolCalls = false)),
@@ -674,7 +706,14 @@ class ProviderModelsIntegrationDeviceTest {
         }
 
         private fun model(config: ProviderConfig) =
-            object : ModelProvider {
+            object : ModelProvider, SubscriptionConnectionProvider {
+                override suspend fun connectionCatalog(): ModelCatalogResult? =
+                    if (config.provisioning == com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT) {
+                        listModels()
+                    } else {
+                        null
+                    }
+
                 override val descriptor =
                     ProviderDescriptor(
                         id = config.id,

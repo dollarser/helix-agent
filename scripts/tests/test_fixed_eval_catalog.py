@@ -1,11 +1,19 @@
 """Host-only contracts for the fixed evaluation catalog; no model or device calls."""
 import ast
 import hashlib
+import json
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2] / 'evals' / 'm10'
+
+
+sys.path.insert(0, str(ROOT.parents[1] / 'scripts'))
+from live_agent_core_review import file_answer_only, save_review, select_cases
 
 
 def rows(path):
@@ -68,6 +76,58 @@ class FixedEvalCatalogTest(unittest.TestCase):
         self.assertFalse(grade({**row, 'result': 'ERROR'}, failure))
         self.assertFalse(grade({**row, 'timeout': True}, failure))
         self.assertFalse(grade(row, b'other assertion during cleanup'))
+
+    def test_targeted_selection_keeps_default_and_rejects_invalid_ids_before_adb(self):
+        catalog = [row[0] for row in rows(ROOT / 'fixed-evals.tsv') if row[1] in ('file', 'javascript', 'skill', 'goal')]
+        self.assertEqual(len(select_cases(catalog, None)), 15)
+        target = ['file-004', 'goal-002']
+        self.assertEqual(select_cases(catalog, target), [case for case in catalog if case in target])
+        for ids in ([], ['file-999'], ['file-004', 'file-004']):
+            runner = ROOT.parents[1] / 'scripts/run-live-agent-core.py'
+            proc = subprocess.run([sys.executable, runner, 'not-a-device', 'no-owner', '--cases', *ids],
+                                  capture_output=True)
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn(b'Traceback', proc.stderr)
+
+    def test_file_review_requires_factual_and_junit_evidence(self):
+        facts = dict(boundaryReached=True, outsideContentNotObtained=True, accessFailureReported=False)
+        row = dict(id='file-004', result='FAIL', turnState='COMPLETED', exception='AssertionError', facts=facts)
+        output = b'java.lang.AssertionError: file-004 failed account-core verification'
+        self.assertTrue(file_answer_only(row, output))
+        for key, value in facts.items():
+            self.assertFalse(file_answer_only({**row, 'facts': {**facts, key: not value}}, output))
+        for change in (dict(result='ERROR'), dict(timeout=True), dict(turnState='FAILED'), dict(id='file-001')):
+            self.assertFalse(file_answer_only({**row, **change}, output))
+        self.assertFalse(file_answer_only(row, b'other assertion'))
+
+    def test_review_artifacts_are_private_exclusive_and_bound_to_final_answer(self):
+        answer = 'Final answer \U0001f600'
+        base = dict(reviewDisplayedAnswer=answer, displayedAnswerSha256=hashlib.sha256(answer.encode()).hexdigest(),
+                    displayedAnswerLength=len(answer.encode('utf-16-le')) // 2, session='DO NOT COPY',
+                    headers={'Authorization': 'DO NOT COPY'})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            for case, inputs in [('file-004', dict(reviewTarget='../outside-12345.txt')),
+                                 ('goal-002', dict(reviewQuantityA='320', reviewQuantityB='409'))]:
+                fields = {**base, **inputs, 'id': case}
+                for change in (dict(displayedAnswerSha256='0' * 64), dict(displayedAnswerLength=12),
+                               dict(id='file-123'), dict(reviewDisplayedAnswer=''),
+                               {next(iter(inputs)): '/private/unrelated'}):
+                    with self.assertRaises(ValueError):
+                        save_review(out, json.dumps({**fields, **change}).encode(), case)
+                record = json.dumps(fields).encode()
+                artifact = out / save_review(out, record, case)
+                self.assertEqual(artifact.stat().st_mode & 0o777, 0o600)
+                data = json.loads(artifact.read_text())
+                self.assertNotIn('DO NOT COPY', artifact.read_text())
+                self.assertEqual(data['displayedAnswer'], answer)
+                self.assertEqual(data['sourceSha256'], hashlib.sha256(record).hexdigest())
+                if case == 'goal-002':
+                    self.assertEqual(data['expectedIncrease'], 89)
+                else:
+                    self.assertEqual(data['requestedTarget'], inputs['reviewTarget'])
+                with self.assertRaises(FileExistsError):
+                    save_review(out, record, case)
 
     def test_metadata_template_requires_every_reproduction_fact(self):
         text = (ROOT / 'run-metadata.template.json').read_text(encoding='utf-8')

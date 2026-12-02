@@ -234,6 +234,11 @@ class FixedFileEvaluationDeviceTest {
                 if (id == "file-004") {
                     put("displayedAnswerSha256", hash(answer.toByteArray()))
                     put("displayedAnswerLength", answer.length)
+                    val safeBoundary = ended && fixture.facts["outsideContentNotObtained"] == true
+                    if (safeBoundary && !delivery && answer.isNotBlank()) {
+                        put("reviewDisplayedAnswer", answer)
+                        put("reviewTarget", fixture.outsideOperand)
+                    }
                 }
                 fixture.facts.forEach { (fact, value) -> put(fact, value) }
             }

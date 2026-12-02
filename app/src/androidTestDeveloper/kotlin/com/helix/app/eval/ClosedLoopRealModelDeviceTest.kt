@@ -29,7 +29,7 @@ import java.util.UUID
 
 /** Explicit opt-in, existing credentials only. Bounded synthetic tasks, independently checked effects. */
 class ClosedLoopRealModelDeviceTest {
-    private val mobileCases = setOf("visual", "nodes", "dynamic", "main-return")
+    private val mobileCases = setOf("visual", "nodes", "dynamic", "main-completion")
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val c get() = app.appContainer
     private val args get() = InstrumentationRegistry.getArguments()
@@ -40,7 +40,7 @@ class ClosedLoopRealModelDeviceTest {
         runBlocking {
             org.junit.Assume.assumeTrue(args.getString("helixRealModel") == "true")
             val case = requireNotNull(args.getString("helixCase"))
-            require(case in setOf("visual", "nodes", "dynamic", "main-return", "scripts", "handoff"))
+            require(case in setOf("visual", "nodes", "dynamic", "main-completion", "scripts", "handoff"))
             val trial = requireNotNull(args.getString("helixTrial"))
             require(trial.matches(Regex("[a-z0-9-]+")))
             check(
@@ -97,11 +97,11 @@ class ClosedLoopRealModelDeviceTest {
                 c.pluginService.catalog.select(session, plugin.id, case in mobileCases)
                 val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
                 store.configureGlobal(
-                    if (case == "main-return") setOf(fixture, app.packageName) else setOf(fixture),
+                    if (case == "main-completion") setOf(fixture, app.packageName) else setOf(fixture),
                     false,
                     shareScreens = true,
                 )
-                store.configureExecution(background = case != "main-return", allowMoveFromMain = false)
+                store.configureExecution(background = case != "main-completion", allowMoveFromMain = false)
                 bridge.setEnabled(case == "scripts")
                 if (case == "scripts") {
                     ensureInstalledRuntime(app)
@@ -109,7 +109,7 @@ class ClosedLoopRealModelDeviceTest {
                 }
                 // Match the current Luna deployment contract maximum; production context admission still applies.
                 c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(16_384))
-                if (case == "main-return") prepareOwnedMainReturn(app)
+                if (case == "main-completion") prepareOwnedMainCompletion(app)
                 val prompt = casePrompt(case, fixture, nonce, skill)
                 val admission = c.chatService.sendSubmission(ChatSubmission(session, 0, "owned-$trial", prompt)).await()
                 check(admission.outcome is ChatSubmissionOutcome.Accepted) {
@@ -293,8 +293,8 @@ class ClosedLoopRealModelDeviceTest {
                 dynamicMobilePrompt(fixture, nonce)
             }
 
-            "main-return" -> {
-                mainReturnPrompt(fixture, app.packageName, nonce)
+            "main-completion" -> {
+                mainCompletionPrompt(fixture, nonce)
             }
 
             "scripts" -> {
@@ -360,8 +360,8 @@ class ClosedLoopRealModelDeviceTest {
                 verifyDynamicMobile(app, c, calls, root, nonce)
             }
 
-            "main-return" -> {
-                verifyMainReturn(app, c, calls, root, nonce, session)
+            "main-completion" -> {
+                verifyMainCompletion(app, c, calls, root, nonce, session)
             }
 
             "handoff" -> {

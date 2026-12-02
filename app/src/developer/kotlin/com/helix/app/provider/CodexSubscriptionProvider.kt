@@ -47,14 +47,8 @@ internal class CodexSubscriptionProvider(
     ) : this(
         config,
         RuntimeSubscriptionJobExecutor(context.applicationContext, platform, imageSource, config),
-        if (platform in setOf(CliModelProvider.CODEX, CliModelProvider.ANTIGRAVITY)) {
-            {
-                runInterruptible(
-                    Dispatchers.IO,
-                ) { CliModelCatalogClient(CliRuntimeSupervisor(context)).fetch(platform) }
-            }
-        } else {
-            null
+        {
+            runInterruptible(Dispatchers.IO) { CliModelCatalogClient(CliRuntimeSupervisor(context)).fetch(platform) }
         },
     )
 
@@ -79,7 +73,14 @@ internal class CodexSubscriptionProvider(
     override suspend fun listModels(): ModelCatalogResult =
         when (val result = loadCatalog()) {
             is CliModelCatalog.Listed -> {
-                ModelCatalogResult.Listed(result.models.map { it.id })
+                ModelCatalogResult.Listed(
+                    models = result.models.map { it.id },
+                    contextWindows =
+                        result.models
+                            .mapNotNull { info ->
+                                info.contextWindow?.takeIf { it >= 1024 }?.let { info.id to it }
+                            }.toMap(),
+                )
             }
 
             is CliModelCatalog.Failed -> {
@@ -90,8 +91,8 @@ internal class CodexSubscriptionProvider(
                 )
             }
 
-            null -> {
-                ModelCatalogResult.Listed(listOf(config.model))
+            null, CliModelCatalog.Unsupported -> {
+                ModelCatalogResult.Unsupported
             }
         }
 

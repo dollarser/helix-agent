@@ -22,6 +22,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CodexSubscriptionProviderTest {
+    @Test fun missingDirectoryNeverListsTheConfiguredModel() =
+        runBlocking {
+            val provider = provider { error("Listing models must not start generation") }
+            assertEquals(com.helix.provider.api.ModelCatalogResult.Unsupported, provider.listModels())
+        }
+
+    @Test fun accountCheckPublishesOnlyDeclaredDirectoryWindowsWithoutGenerating() =
+        runBlocking {
+            val entries =
+                listOf(
+                    com.helix.runtime.cli.client
+                        .CliModelInfo("new-model", null, null, 131072L),
+                    com.helix.runtime.cli.client
+                        .CliModelInfo("unknown", null, null, null),
+                )
+            val provider =
+                CodexSubscriptionProvider(config(), SubscriptionJobExecutor { error("Unexpected generation") }) {
+                    com.helix.runtime.cli.client.CliModelCatalog
+                        .Listed(entries)
+                }
+            val listed = provider.connectionCatalog() as com.helix.provider.api.ModelCatalogResult.Listed
+            assertEquals(listOf("new-model", "unknown"), listed.models)
+            assertEquals(mapOf("new-model" to 131072L), listed.contextWindows)
+        }
+
     @Test fun successEventsPassThroughUnchanged() =
         runBlocking {
             val expected = listOf<ModelEvent>(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop"))

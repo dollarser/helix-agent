@@ -15,6 +15,7 @@ class MobileUseEvaluationSelection(
             .single { it.native?.pluginId == "mobile-use" }
     private val lines = PrefsLineStore(app, "helix-mobile-use", synchronous = true)
     private val original = lines.lines(MobileUseGrantStore.CONFIG_KEY)
+    private val originalExecution = lines.lines(MobileUseGrantStore.EXECUTION_KEY)
     private val selected = mutableSetOf<String>()
     private val config =
         MobileUseGrantStore(lines::lines, lines::setLines, { session -> catalog.selectionId(session, "mobile-use") })
@@ -30,8 +31,11 @@ class MobileUseEvaluationSelection(
         return true
     }
 
+    fun useMainDisplay() = config.configureExecution(background = false, allowMoveFromMain = false)
+
     override fun close() {
         selected.forEach { catalog.select(it, record.id, false) }
         lines.setLines(MobileUseGrantStore.CONFIG_KEY, original)
+        lines.setLines(MobileUseGrantStore.EXECUTION_KEY, originalExecution)
     }
 }

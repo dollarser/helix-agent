@@ -52,14 +52,15 @@ class ProviderConnectionCheckTest {
                             override suspend fun listModels() = ModelCatalogResult.Listed(emptyList())
                         }
                     }
-                val result =
-                    ProviderConnectionCheck
-                        .inspect(
-                            if (subscription) managedConfig else config,
-                            source,
-                            null,
-                            verifyGeneration = true,
-                        ).outcome as ProbeOutcome.Failed
+                val observation =
+                    ProviderConnectionCheck.inspect(
+                        if (subscription) managedConfig else config,
+                        source,
+                        null,
+                        verifyGeneration = true,
+                    )
+                if (subscription) assertEquals(false, observation.sourceFailure)
+                val result = observation.outcome as ProbeOutcome.Failed
                 assertEquals(ModelErrorCode.PROTOCOL, result.code)
                 assertEquals(2, result.phase)
                 assertEquals(0, fixture.generations)
@@ -217,13 +218,16 @@ class ProviderConnectionCheckTest {
             assertEquals(0, provider.fallbackCatalogCalls)
         }
 
-    @Test fun managedCatalogWithoutAccountVerificationStillRequiresRealConnection() =
+    @Test fun emptyAuthenticatedDirectoryProvesOnlySourceConnectivityWithoutAModel() =
         runBlocking {
-            val provider = Fixture(null)
-            val result = ProviderConnectionCheck.run(managedConfig, provider, null) as ProbeOutcome.Failed
-            assertEquals(ModelErrorCode.TRANSPORT, result.code)
-            assertEquals(1, provider.generations)
-            assertEquals(1, provider.fallbackCatalogCalls)
+            val directory = ModelCatalogResult.Listed(emptyList())
+            val provider = Fixture(directory)
+            val result = ProviderConnectionCheck.inspect(managedConfig.copy(model = ""), provider, null)
+            assertEquals(emptyList<String>(), (result.outcome as ProbeOutcome.Ok).models)
+            assertEquals(directory, result.directory)
+            assertEquals(false, result.generationAttempted)
+            assertEquals(0, provider.generations)
+            assertEquals(0, provider.fallbackCatalogCalls)
         }
 
     @Test fun localConnectionStillRequiresGenerationInsteadOfDirectorySuccess() =
@@ -246,9 +250,31 @@ class ProviderConnectionCheckTest {
 
     @Test fun unsupportedAccountCheckCannotClaimConnection() =
         runBlocking {
-            val provider = Fixture(ModelCatalogResult.Unsupported)
-            val result = ProviderConnectionCheck.run(managedConfig, provider, null) as ProbeOutcome.Failed
-            assertEquals(ModelErrorCode.TRANSPORT, result.code)
+            for (catalog in listOf(null, ModelCatalogResult.Unsupported)) {
+                val provider = Fixture(catalog)
+                val result = ProviderConnectionCheck.inspect(managedConfig.copy(model = ""), provider, null)
+                assertEquals(
+                    ProviderConnectionCheck.CATALOG_UNSUPPORTED,
+                    (result.outcome as ProbeOutcome.Failed).detail,
+                )
+                assertEquals(false, result.sourceFailure)
+                assertEquals(false, result.generationAttempted)
+                assertEquals(0, provider.generations)
+                assertEquals(0, provider.fallbackCatalogCalls)
+            }
+        }
+
+    @Test fun explicitSubscriptionModelCanGenerateWithoutDirectorySupport() =
+        runBlocking {
+            val provider =
+                Fixture(
+                    ModelCatalogResult.Unsupported,
+                    listOf(ModelEvent.TextDelta("OK"), ModelEvent.Completed("stop")),
+                )
+            val result = ProviderConnectionCheck.inspect(managedConfig, provider, null, verifyGeneration = true)
+            assertEquals(true, result.generationAttempted)
+            assertEquals(null, (result.outcome as ProbeOutcome.Ok).models)
+            assertEquals(config.model, provider.lastRequest?.model)
             assertEquals(1, provider.generations)
         }
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.IBinder
 import com.helix.core.model.ModelEvent
 import com.helix.core.model.ModelRequest
+import com.helix.runtime.cli.client.CliModelCatalog
 import com.helix.runtime.cli.client.CliModelProvider
 import java.io.Closeable
 
@@ -145,34 +146,46 @@ class CliRuntimeService : Service() {
                     AntigravityReplayMaintenance(java.io.File(filesDir, "antigravity-replay")),
                     runner,
                 ),
-            catalogProvider = { provider ->
-                networkForeground.begin()
-                val vault = CliSubscriptionCredentialVault(this)
-                when (provider) {
-                    CliModelProvider.CODEX -> {
-                        CodexModelCatalog(
-                            vault,
-                            CodexLoginController(vault, oauthTransport.value),
-                            codexClientSettings(this).current(),
-                        ).fetch()
-                    }
-
-                    CliModelProvider.ANTIGRAVITY -> {
-                        AntigravitySubscriptionModel(
-                            vault,
-                            AntigravityReplayStore(java.io.File(filesDir, "antigravity-replay")),
-                        ).use { it.catalog() }
-                    }
-
-                    else -> {
-                        com.helix.runtime.cli.client.CliModelCatalog.Failed(
-                            com.helix.core.model.ModelErrorCode.PROTOCOL,
-                            false,
-                        )
-                    }
-                }
-            },
+            catalogProvider = ::subscriptionCatalog,
         )
+
+    private fun subscriptionCatalog(provider: CliModelProvider): CliModelCatalog {
+        val vault = CliSubscriptionCredentialVault(this)
+        return when (provider) {
+            CliModelProvider.CODEX -> {
+                networkForeground.begin()
+                CodexModelCatalog(
+                    vault,
+                    CodexLoginController(vault, oauthTransport.value),
+                    codexClientSettings(this).current(),
+                ).fetch()
+            }
+
+            CliModelProvider.ANTIGRAVITY -> {
+                networkForeground.begin()
+                AntigravitySubscriptionModel(
+                    vault,
+                    AntigravityReplayStore(java.io.File(filesDir, "antigravity-replay")),
+                ).use { it.catalog() }
+            }
+
+            CliModelProvider.CLAUDE -> {
+                networkForeground.begin()
+                ClaudeModelCatalog(vault).use { it.fetch() }
+            }
+
+            CliModelProvider.COPILOT -> {
+                networkForeground.begin()
+                CopilotModelCatalog(vault).use { it.fetch() }
+            }
+
+            CliModelProvider.GROK -> {
+                networkForeground.begin()
+                val oauth = GrokLoginController(vault, grokTransport.value)
+                GrokModelCatalog(vault, oauth::refresh).use { it.fetch() }
+            }
+        }
+    }
 
     override fun onStartCommand(
         intent: Intent?,

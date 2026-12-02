@@ -66,6 +66,7 @@ data class AutomationDeviceObservation(
     val clickMatchBackend: AutomationClickBackend = AutomationClickBackend.ACCESSIBILITY,
     val semanticSupported: Boolean = false,
     val backendReady: Boolean = false,
+    val backgroundDisplay: Boolean? = null,
 ) {
     val targetAvailable: Boolean get() = frame != null
     val semanticAvailable: Boolean get() = frame?.target?.semanticAvailable == true

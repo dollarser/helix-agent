@@ -4,4 +4,6 @@
     <string name="provider_account_open_login">Sign in and sign out</string>
     <string name="provider_account_operation_failed">The operation did not complete. Check the account status and try again.</string>
     <string name="provider_account_failure">%1$s: %2$s</string>
+    <string name="provider_models_sign_in">Sign in to view subscription models.</string>
+    <string name="provider_models_sign_in_again">Sign in again to use your saved model selection.</string>
 </resources>

@@ -17,6 +17,14 @@ class CliModelCatalogCodecTest {
         assertEquals(catalog, CliModelCatalogCodec.decode(CliModelCatalogCodec.encode(catalog)))
     }
 
+    @Test fun emptyDirectoryRoundTripsButMissingDirectoryFails() {
+        val empty = CliModelCatalog.Listed(emptyList())
+        assertEquals(empty, CliModelCatalogCodec.decode(CliModelCatalogCodec.encode(empty)))
+        val unsupported = CliModelCatalog.Unsupported
+        assertEquals(unsupported, CliModelCatalogCodec.decode(CliModelCatalogCodec.encode(unsupported)))
+        assertThrows(IllegalArgumentException::class.java) { CliModelCatalogCodec.decode("{}") }
+    }
+
     @Test fun malformedEffortsAndOversizedWindowsAreRejected() {
         assertThrows(IllegalArgumentException::class.java) { CliModelInfo("x", true, listOf("bad token"), null) }
         assertThrows(IllegalArgumentException::class.java) { CliModelInfo("x", true, listOf("off"), null) }

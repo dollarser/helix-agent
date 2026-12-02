@@ -21,11 +21,13 @@ internal object ProviderTurnSnapshot {
         config: ProviderConfig,
         modelId: String?,
     ): String {
+        val target = modelId ?: config.model
+        require(target.isNotBlank()) { "Select a model before binding a turn" }
         val capabilities =
             runCatching {
                 val caps =
                     if (BuiltInModel.owns(config.id)) {
-                        BuiltInModel.capabilitiesFor(modelId ?: config.model)
+                        BuiltInModel.capabilitiesFor(target)
                     } else {
                         ProviderCapabilities.parse(config.capabilitySnapshot)
                     }
@@ -36,7 +38,7 @@ internal object ProviderTurnSnapshot {
                 put("displayName", JsonPrimitive(config.displayName))
                 put("transportIdentity", JsonPrimitive(config.transport.cacheKey))
                 put("bindingHash", JsonPrimitive(bindingHash(config)))
-                put("model", JsonPrimitive(modelId ?: config.model))
+                put("model", JsonPrimitive(target))
                 if (BuiltInModel.owns(config.id)) put("providerId", JsonPrimitive(config.id))
                 capabilities?.let { put("capabilities", it) }
             }.toString()

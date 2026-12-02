@@ -31,13 +31,7 @@ internal class CopilotSubscriptionModel(
             URL,
             ::encodeRequest,
             ::ChatCompletionsStreamDecoder,
-            headers =
-                mapOf(
-                    "User-Agent" to "GitHubCopilotChat/0.35.0",
-                    "Editor-Version" to "vscode/1.107.0",
-                    "Editor-Plugin-Version" to "copilot-chat/0.35.0",
-                    "Copilot-Integration-Id" to "vscode-chat",
-                ),
+            headers = HEADERS,
             client = client,
         )
 
@@ -46,6 +40,13 @@ internal class CopilotSubscriptionModel(
     override fun close() = http.close()
 
     companion object {
+        val HEADERS =
+            mapOf(
+                "User-Agent" to "GitHubCopilotChat/0.35.0",
+                "Editor-Version" to "vscode/1.107.0",
+                "Editor-Plugin-Version" to "copilot-chat/0.35.0",
+                "Copilot-Integration-Id" to "vscode-chat",
+            )
         const val URL = "https://api.githubcopilot.com/chat/completions"
 
         fun encodeRequest(request: ModelRequest): String {

@@ -80,3 +80,34 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 ### Decision history — 2026-11-23 订阅调用绑定登录身份
 
 宿主将当前 Turn 绑定的账号修订写入订阅调用及其持久化执行身份。CLI Runtime 在获取和刷新凭据时核验该修订，允许同一次登录内的令牌轮换。排队后若发生重新登录，原调用停止，避免以替换后的账号发送。账号状态按目标读取，凭据存储读取失败单独报告，其他账号仍可使用。
+
+### Decision history — 2026-12-02 订阅模型管理的登录状态
+
+订阅服务沿用会话选模的账号就绪条件展示模型。未登录时保留账号入口；已有选择的用户重新登录后可继续管理原选择。账号不可确认或凭据出错时展示对应状态。已打开的模型管理页在账号变化时关闭，避免把上一账号的编辑草稿带入下一账号。登录后仍独立展示连接验证状态。 订阅服务的初始配置值不作为模型管理候选。Codex 和 Antigravity 使用认证目录；未接入目录的适配器报告目录不受支持，用户可显式添加模型并验证。
+
+验收：完整 Debug 门禁通过。API 36 Developer Debug 模拟器上的账号状态切换、重新登录保留原选择及五个订阅入口展示共两项设备回归通过；使用合成账号，无真实订阅调用。
+
+### Decision history — 2026-12-02 订阅注册与选模分开
+
+五个订阅源以未选模型状态注册。用户可直接登录并检查账号支持的模型目录。Codex 与 Antigravity 读取当前账号目录；其他适配器提示手动添加模型。目录变化保留用户保存的选择及历史会话绑定的模型 ID。账号页检查不会发送生成请求或标记某个模型已验证。模型页的显式测试和实际会话使用用户指定的模型，服务端退役该模型时向用户返回实际失败。
+
+验收：`scripts/check-all.sh --debug` 与 `:app:assembleDeveloperDebugAndroidTest` 通过；Developer Debug 已覆盖安装到 `Helix_API_36`（API 36），从设备取回的 APK 与本次构建逐字节一致。订阅注册、模型管理、账号页与逐模型操作错误处理共 29 项设备回归通过，包含目录变空、无目录不生成、显式指定模型生成及账号切换。使用合成账号和目录，未验证真实订阅服务。
+
+### Decision history — 2026-12-02 订阅账号目录来源
+
+账号页在 Runtime 中使用当前订阅凭据读取目录。成功的空列表可通过 Binder 返回；账号或网络失败保留实际错误。服务声明的上下文长度作为目录元数据。只有用户显式测试某个模型或发起会话时才执行生成。
+
+- Claude 通过订阅 OAuth profile 取得组织 UUID，再读取该组织的 `model_selector/cc`。依据为 Claude Code 2.1.331 发布包中的选择器请求，Magpie 的本地 CLI 缓存仅作行为对照。Helix 只使用本次登录的组织标识；服务拒绝目录请求时显示失败。[Claude Code 2.1.331 发布包](https://www.npmjs.com/package/@anthropic-ai/claude-code-linux-x64/v/2.1.331)
+- GitHub Copilot 使用交换后的 Copilot token 读取 `/models`。筛选与现有流式 Chat Completions 适配器相容且账号策略允许的候选。当前无法核实账号套餐，带套餐限制的条目可能少列。目录请求及其令牌刷新使用 Helix 标识，服务拒绝时显示失败。[Magpie 账号目录](https://github.com/yetone/magpie/blob/c2140d96259cacd667ed45cd405fa4190930e261/internal/provider/account.go#L2026-L2084) · [VS Code Copilot Chat](https://github.com/microsoft/vscode-copilot-chat/blob/5863f5a7088958050792b5dccbe8b46c6e13eccc/src/platform/endpoint/node/modelMetadataFetcher.ts#L234-L262)
+- Codex 按目录 priority 排序并处理 visibility。Antigravity 使用服务端分组排序、禁用状态和声明的上下文窗口，保留可用且未排名的模型 ID。[Codex 排序](https://github.com/openai/codex/blob/badc482b81637799e6e333d295c6fbfcb49e6407/codex-rs/models-manager/src/manager.rs#L284-L288) · [Antigravity 响应夹具](https://github.com/yetone/magpie/blob/c2140d96259cacd667ed45cd405fa4190930e261/internal/provider/testdata/antigravity-models-2026-10-20.json)
+- Grok Build 对会话认证使用独立的 CLI 代理域名。Helix 当前 Grok 订阅适配器使用 `api.x.ai`，没有该代理的凭据传递契约；用户可以手填并测试模型。[Grok Build 认证分支](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/remote/model_source/oai.rs#L109-L168)
+
+本轮验收通过 `scripts/check-all.sh --debug` 和 `:app:assembleDeveloperDebugAndroidTest`。Developer Debug 已覆盖安装到 `Helix_API_36`，已安装 APK 与成功构建逐字节一致。四个设备测试类共 30 项通过，包含五个来源的未登录 Binder 结果。设备回归发现并修复 Codex 未登录时尝试刷新缺失凭据、将认证状态误报为传输失败的问题。目录成功响应、过滤与拒绝路径使用离线夹具验证；本轮未使用真实订阅账号。
+
+### Decision history — 2026-12-02 Grok 订阅路径
+
+按所有者选择，Developer 的 Grok (X Premium) 使用本应用设备登录取得的订阅访问令牌。账号目录和文本生成固定使用 `https://cli-chat-proxy.grok.com/v1` 下的 `GET /models` 和 `POST /responses`。注册时同步持久化的受管端点。用户单独配置的 xAI API Key 来源有独立的身份和配置。
+
+Grok Build 按凭据来源选择目录，订阅请求使用 Bearer 和 `X-XAI-Token-Auth` 声明令牌类型。Magpie 的 Grok 插件在同一代理使用 Responses，并用 `api_backend` 筛选目录。Helix 仅使用服务端模型 ID，使用自身 User-Agent；不读取 Grok Build 的本地凭据，不声明官方客户端版本，不转发邮箱。拒绝、空目录或模型退役均不会触发 API Key 路径或替代模型。[Grok Build 目录请求与路由](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/remote/model_source/oai.rs#L30-L90) · [Magpie Grok 插件](https://github.com/magpie-community/plugins/blob/df2e37ea8254aa01d8825fd5568f68baa8f38813/packages/grok/index.mjs#L1058-L1076)
+
+验收通过 `scripts/check-all.sh --debug`、`:app:assembleDeveloperDebugAndroidTest` 和 20 项 Grok 离线用例。Developer Debug 覆盖安装到 `Helix_API_36`（API 36），取回的 APK 与本轮构建逐字节一致。31 项设备回归通过，含旧订阅地址更新、未登录目录 Binder 和 Grok Provider 离线会话。未使用真实 Grok 账号；订阅代理对 Helix 的在线准入仍待实测。

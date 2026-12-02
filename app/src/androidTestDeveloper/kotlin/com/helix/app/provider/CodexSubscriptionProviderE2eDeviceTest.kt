@@ -5,8 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.app.HelixApplication
 import com.helix.app.internal.PrefsLineStore
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.repository.ProviderConfigSpec
 import com.helix.provider.api.ProbeOutcome
 import com.helix.runtime.cli.client.CliModelProvider
 import kotlinx.coroutines.flow.toList
@@ -89,24 +87,13 @@ class CodexSubscriptionProviderE2eDeviceTest {
         runBlocking {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val container = app.appContainer
-            val repository = container.storage.providerConfigs
-            val original = repository.resolve(providerId)
+            assertEquals(
+                "",
+                container.storage.providerConfigs
+                    .resolve(providerId)
+                    .model,
+            )
             try {
-                repository.overwrite(
-                    ProviderConfigSpec(
-                        id = original.id,
-                        displayName = original.displayName,
-                        protocol = original.protocol?.let(ProviderProtocol::parse),
-                        endpoint = original.endpoint,
-                        model = "helix-fixture",
-                        headersJson = original.headersJson,
-                        secretAlias = original.secretAlias,
-                        provisioningKind = original.provisioningKind,
-                        transportKind = original.transportKind,
-                        authKind = original.authKind,
-                        capabilitySnapshot = original.capabilitySnapshot,
-                    ),
-                )
                 val probe = container.providerService.runConnectionTest(providerId)
                 assertTrue("No account must not become chat-ready: $probe", probe is ProbeOutcome.Failed)
                 val row =
@@ -121,21 +108,6 @@ class CodexSubscriptionProviderE2eDeviceTest {
 
                 verifyNoAccountFixture(app, providerId)
             } finally {
-                repository.overwrite(
-                    ProviderConfigSpec(
-                        original.id,
-                        original.displayName,
-                        original.protocol?.let(ProviderProtocol::parse),
-                        original.endpoint,
-                        original.model,
-                        original.headersJson,
-                        original.secretAlias,
-                        original.capabilitySnapshot,
-                        original.provisioningKind,
-                        original.transportKind,
-                        original.authKind,
-                    ),
-                )
                 ProviderTestStatusStore(PrefsLineStore(app, "helix-ui")).clear(providerId)
                 container.providerService.refresh()
             }
@@ -213,7 +185,7 @@ private fun assertOfflineProbe(
     } else {
         // These text-only probes exercise the explicit offline model fixture.
         assertTrue("Offline fixture probe must succeed: $probe", probe is ProbeOutcome.Ok)
-        assertEquals(listOf("helix-fixture"), (probe as ProbeOutcome.Ok).models)
+        org.junit.Assert.assertNull((probe as ProbeOutcome.Ok).models)
         assertFalse(probe.capabilities.toolCalls)
         assertFalse(probe.capabilities.vision)
     }

@@ -18,22 +18,20 @@ internal fun dynamicMobilePrompt(
         "Then write and reread output/result.txt containing exactly $nonce. " +
         "No screenshots, scripts, source inspection, other apps or main-display actions."
 
-internal fun mainReturnPrompt(
+internal fun mainCompletionPrompt(
     fixture: String,
-    host: String,
     nonce: String,
 ): String =
-    "Owned synthetic test on the MAIN display. Observe this Helix conversation first. " +
-        "Operate only $fixture and this session workspace, and return to this originating $host conversation. " +
+    "Owned synthetic test on the MAIN display. " +
+        "Operate only $fixture and this session workspace. " +
         "Launch the fixture, fill Background text with $nonce and click Increment exactly once. " +
         "Verify BACKGROUND_COUNT:1 and the input. Use ordinary file tools to create output/result.txt " +
         "in this session workspace containing exactly $nonce, then reread it. This is not a fixture app file. " +
-        "Return to this original Helix conversation and verify the return before finishing. " +
         "No screenshots, scripts, source inspection, other apps, settings changes or moving tasks between displays."
 
 /** Instrumentation restarts the host process; restore only its own Activity after host-side preflight. */
-internal suspend fun prepareOwnedMainReturn(app: HelixApplication) {
-    check(InstrumentationRegistry.getArguments().getString("helixMainReturnPrechecked") == "true") {
+internal suspend fun prepareOwnedMainCompletion(app: HelixApplication) {
+    check(InstrumentationRegistry.getArguments().getString("helixMainCompletionPrechecked") == "true") {
         "Host must verify foreground Helix and no user activity before instrumentation starts"
     }
     val intent = requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
@@ -77,7 +75,7 @@ internal fun verifyDynamicMobile(
     return clicks && observed(c, calls, "DYNAMIC_DONE:1") && File(root, "output/result.txt").readText() == nonce
 }
 
-internal fun verifyMainReturn(
+internal fun verifyMainCompletion(
     app: HelixApplication,
     c: AppContainer,
     calls: List<ToolCallEntity>,
@@ -95,10 +93,31 @@ internal fun verifyMainReturn(
                 null,
             )!!
             .use { it.moveToFirst() && it.getInt(0) == 0 && it.getInt(1) == 1 && it.getInt(2) == 0 }
-    val returnCalls = calls.dropWhile { it.name != "ui_set_text" }.filter { it.name == "ui_snapshot" }
+    val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
+    val launches = calls.filter { it.name == "ui_launch" }
     return effect && observed(c, calls, "BACKGROUND_COUNT:1", nonce) &&
-        observed(c, returnCalls, app.packageName, "Synthetic closed loop") && mainHelixResumed(app) &&
+        launches.singleOrNull()?.let { org.json.JSONObject(it.argsJson).optString("packageName") } == fixture &&
+        fixtureResultVisible("BACKGROUND_COUNT:1") &&
         c.chatService.screen.value.openSessionId == session && File(root, "output/result.txt").readText() == nonce
+}
+
+@Suppress("DEPRECATION")
+internal fun fixtureResultVisible(marker: String): Boolean {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val automation =
+        instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    val root = automation.rootInActiveWindow ?: return false
+    return try {
+        val nodes = root.findAccessibilityNodeInfosByText(marker)
+        try {
+            root.packageName?.toString() == instrumentation.context.packageName &&
+                nodes.any { it.text?.toString() == marker && it.isVisibleToUser }
+        } finally {
+            nodes.forEach { it.recycle() }
+        }
+    } finally {
+        root.recycle()
+    }
 }
 
 private fun observed(

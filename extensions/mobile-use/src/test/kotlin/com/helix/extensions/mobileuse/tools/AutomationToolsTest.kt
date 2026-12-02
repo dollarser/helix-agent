@@ -671,6 +671,41 @@ class AutomationToolsTest {
     }
 
     @Test
+    fun findPackageGuardChecksTheCurrentObservationExactly() {
+        port.snapshotResult = successfulSnapshot()
+        val guard = args("packageName" to "com.example.fixture", "text" to "Continue")
+        val descriptors = tools.descriptors().associateBy { it.name.value }
+        val findSchema = descriptors.getValue(AutomationTools.FIND).inputSchema
+        val waitSchema = descriptors.getValue(AutomationTools.WAIT).inputSchema
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(findSchema, guard))
+        assertTrue(ToolSchemaValidator.validate(waitSchema, guard) is ToolSchemaValidation.Invalid)
+        val unguarded = completed(execute(AutomationTools.FIND, args("text" to "Continue")))
+        assertEquals(TOKEN, unguarded.getValue("suggestedClickToken").jsonPrimitive.content)
+        assertEquals(unguarded, completed(execute(AutomationTools.FIND, guard)))
+
+        for (other in listOf("com.example.Fixture", "com.example", " com.example.fixture")) {
+            val mismatch = completed(execute(AutomationTools.FIND, args("packageName" to other, "text" to "Continue")))
+            assertEquals(setOf("status", "nodes"), mismatch.keys)
+            assertEquals("PACKAGE_MISMATCH", mismatch.getValue("status").jsonPrimitive.content)
+            assertTrue(mismatch.getValue("nodes").jsonArray.isEmpty())
+        }
+    }
+
+    @Test
+    fun guardedFindPreservesAuthorizationFailureWithoutDisclosingAnotherTarget() {
+        port.snapshotResult =
+            AutomationSnapshotResult(
+                AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED,
+                targetPackage = "com.example.other",
+            )
+        val denied = completed(execute(AutomationTools.FIND, args("packageName" to "com.example.fixture")))
+        assertEquals("TARGET_NOT_ALLOWLISTED", denied.getValue("status").jsonPrimitive.content)
+        assertEquals("true", denied.getValue("requiresAuthorization").jsonPrimitive.content)
+        assertTrue(denied.getValue("nodes").jsonArray.isEmpty())
+        assertFalse(denied.toString().contains("com.example.other"))
+    }
+
+    @Test
     fun snapshotAndFindExposeOnlyIssuedNodeTokens() {
         port.snapshotResult = successfulSnapshot()
         val snapshot = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
@@ -923,6 +958,60 @@ class AutomationToolsTest {
         assertTrue(inert.detail.contains("clickTargetToken"))
         assertTrue(inert.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test
+    fun backgroundAmbiguityReportsBoundedObservedTargetIdsWithoutReadingAgain() {
+        port.background = true
+        val result = ambiguousClickableSnapshot()
+        val snapshot = requireNotNull(result.snapshot)
+        val prototype = snapshot.nodes.first()
+        val ids = listOf("unsafe\nvalue", "x".repeat(97), "first", "second", "third", "fourth")
+        val nodes = ids.mapIndexed { index, id -> prototype.copy(token = "token-$index", viewId = id) }
+        port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = nodes))
+        val failure = execute(AutomationTools.CLICK_MATCH, args("className" to "Button")) as ToolExecutorResult.Failed
+        assertTrue(failure.detail.startsWith("TARGET_AMBIGUOUS:"))
+        assertTrue(failure.detail.contains("6 distinct actionable click targets"))
+        assertTrue(failure.detail.contains("first, second, third"))
+        for (excluded in listOf("unsafe", "xxxx", "fourth", "token-", "First")) {
+            assertFalse(failure.detail.contains(excluded))
+        }
+        assertTrue(failure.sideEffectFree)
+        assertEquals(1, port.snapshots)
+        assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test
+    fun backgroundInertMatchExplainsAncestorResolution() {
+        port.background = true
+        port.snapshotResult = nonClickableSnapshot()
+        val failure = execute(AutomationTools.CLICK_MATCH, args("text" to "Label")) as ToolExecutorResult.Failed
+        assertTrue(failure.detail.startsWith("TARGET_NOT_CLICKABLE:"))
+        assertTrue(failure.detail.contains("0 distinct actionable click targets"))
+        assertTrue(failure.detail.contains("ancestor"))
+        assertTrue(failure.sideEffectFree)
+        assertEquals(1, port.snapshots)
+        assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test
+    fun backgroundSelectorTokenRefusalDistinguishesInternalResolutionFromCallerToken() {
+        port.background = true
+        port.snapshotResult = successfulSnapshot()
+        for (status in listOf(AutomationActionStatus.STALE_TOKEN, AutomationActionStatus.TOKEN_UNKNOWN)) {
+            port.actionResult = AutomationActionResult(status)
+            val reads = port.snapshots
+            val requests = port.nodeRequests.size
+            val failure = execute(AutomationTools.CLICK_MATCH, args("text" to "Continue")) as ToolExecutorResult.Failed
+            assertTrue(failure.detail.startsWith("${status.name}:"))
+            assertTrue(failure.detail.contains("resolved internally"))
+            assertTrue(failure.sideEffectFree)
+            assertFalse(failure.requiresReview)
+            val caller = execute(AutomationTools.CLICK, args("token" to TOKEN)) as ToolExecutorResult.Failed
+            assertFalse(caller.detail.contains("resolved internally"))
+            assertEquals(reads + 1, port.snapshots)
+            assertEquals(requests + 2, port.nodeRequests.size)
+        }
     }
 
     @Test
@@ -1279,6 +1368,10 @@ class AutomationToolsTest {
 }
 
 private class FakeAutomationPort : AutomationToolPort {
+    var background = false
+
+    override fun usesBackgroundDisplay(): Boolean = background
+
     var snapshotResult = AutomationSnapshotResult(AutomationSnapshotStatus.NO_ACTIVE_SESSION)
     val snapshotResults = ArrayDeque<AutomationSnapshotResult>()
     var actionResult = AutomationActionResult(AutomationActionStatus.SUCCEEDED)

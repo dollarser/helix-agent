@@ -7,8 +7,9 @@ import com.helix.runtime.cli.client.CliModelInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -38,6 +39,9 @@ internal class CodexModelCatalog(
                 .followRedirects(false)
                 .build()
         return try {
+            if (!vault.contains(CliSubscriptionProvider.CODEX)) {
+                return CliModelCatalog.Failed(ModelErrorCode.AUTH, false)
+            }
             var result = execute(client)
             if (result is CliModelCatalog.Failed && result.code == ModelErrorCode.AUTH) {
                 oauth.refresh()
@@ -95,11 +99,14 @@ internal class CodexModelCatalog(
             require(rows.size <= 1024)
             val models =
                 rows
-                    .mapNotNull { element ->
-                        val row = requireNotNull(element as? JsonObject) { "invalid model" }
+                    .map { requireNotNull(it as? JsonObject) { "invalid model" } }
+                    .sortedBy { it["priority"]?.jsonPrimitive?.intOrNull ?: Int.MAX_VALUE }
+                    .mapNotNull { row ->
+                        val slug = row["slug"] as? JsonPrimitive
+                        require(slug != null && slug.isString && slug.content.isNotBlank()) { "missing model slug" }
                         val visibility = row["visibility"]?.jsonPrimitive?.contentOrNull
-                        if (visibility in setOf("hide", "none")) return@mapNotNull null
-                        val id = row["slug"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                        if (visibility != null && visibility != "list") return@mapNotNull null
+                        val id = slug.content
                         val efforts =
                             (row["supported_reasoning_levels"] as? JsonArray)
                                 ?.mapNotNull {
@@ -111,7 +118,7 @@ internal class CodexModelCatalog(
                         val context = row["context_window"]?.jsonPrimitive?.longOrNull?.takeIf { it in 1..10_000_000L }
                         CliModelInfo(id, modalities?.contains("image"), efforts, context)
                     }.distinctBy { it.id }
-            require(models.size in 1..CliModelCatalogCodec.MAX_MODELS)
+            require(models.size <= CliModelCatalogCodec.MAX_MODELS)
             return CliModelCatalog.Listed(models)
         }
     }

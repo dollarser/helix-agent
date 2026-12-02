@@ -86,6 +86,17 @@ class MobileUseCurrentModelJourneyDeviceTest {
             val fixture = "${app.packageName}.test"
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
             val started = SystemClock.elapsedRealtime()
+            val evidence =
+                if (background) {
+                    JSONObject()
+                        .put(
+                            "session",
+                            session,
+                        ).put("deviceModel", android.os.Build.MODEL)
+                } else {
+                    null
+                }
+            var fixtureArmed = false
             var passed = false
             try {
                 store.configureGlobal(if (installing) emptySet() else setOf(fixture), installing)
@@ -121,6 +132,11 @@ class MobileUseCurrentModelJourneyDeviceTest {
                             ).putExtra("modelJourney", true),
                     )
                 }
+                if (evidence != null) {
+                    journeyFixture(app, session, "begin")
+                    fixtureArmed = true
+                    evidence.put("before", backgroundSnapshot(app, session))
+                }
                 SystemClock.sleep(1000)
                 println("MOBILE_MODEL_SESSION=$session;MODEL=$model")
                 c.chatService.sendTestMessage(
@@ -140,11 +156,32 @@ class MobileUseCurrentModelJourneyDeviceTest {
                         .listBySession(session)
                         .last()
                 println("MOBILE_MODEL_RESULT=${turn.state};ERROR=${turn.errorCode}")
-                verifyTarget(app, center, session, installing, background)
+                if (evidence != null) {
+                    evidence.put("after", backgroundSnapshot(app, session))
+                    verifyBackgroundTarget(app, session, evidence)
+                } else {
+                    verifyTarget(app, center, session, installing)
+                }
                 assertTrue("Turn did not complete: ${turn.state}", turn.state == TurnState.COMPLETED.name)
                 passed = true
+            } catch (failure: Throwable) {
+                evidence?.put("failure", failure.toString())
+                throw failure
             } finally {
-                finishOwnedCase(c.storage, c.chatService, session, {}, {
+                finishOwnedCase(c.storage, c.chatService, session, {
+                    if (evidence != null) {
+                        try {
+                            if (!evidence.has("after")) evidence.put("after", backgroundSnapshot(app, session))
+                            evidence.put("passed", passed)
+                            val directory = File(app.filesDir, "validation/emulator-acceptance").apply { mkdirs() }
+                            val json = evidence.toString()
+                            File(directory, "background-model-target-$session.json").writeText(json)
+                            File(directory, "background-model-target.json").writeText(json)
+                        } finally {
+                            if (fixtureArmed) journeyFixture(app, session, "end")
+                        }
+                    }
+                }, {
                     saveJourney(app, session, started, passed)
                 }, { stopped ->
                     if (stopped) {
@@ -189,11 +226,8 @@ class MobileUseCurrentModelJourneyDeviceTest {
         center: AutomationPermissionCenter,
         session: String,
         installing: Boolean,
-        background: Boolean,
     ) {
-        if (background) {
-            verifyBackgroundTarget(app, session)
-        } else if (installing) {
+        if (installing) {
             assertTrue(
                 "Fixture not installed; retained session $session",
                 runCatching {
@@ -216,9 +250,75 @@ class MobileUseCurrentModelJourneyDeviceTest {
         }
     }
 
+    private fun journeyFixture(
+        app: HelixApplication,
+        session: String,
+        operation: String,
+    ) = requireNotNull(
+        app.contentResolver.call(
+            android.net.Uri.parse("content://${app.packageName}.test.capability-state"),
+            "journey-$operation",
+            session,
+            null,
+        ),
+    )
+
+    private fun backgroundSnapshot(
+        app: HelixApplication,
+        session: String,
+    ): JSONObject {
+        val snapshot = JSONObject().put("elapsedMs", SystemClock.elapsedRealtime())
+        runCatching {
+            val receipt = journeyFixture(app, session, "read")
+            snapshot.put("fixture", JSONObject(requireNotNull(receipt.getString("facts"))))
+            snapshot.put("tasks", JSONArray(requireNotNull(receipt.getIntegerArrayList("tasks"))))
+            snapshot.put("lastFixtureTask", receipt.getInt("lastFixtureTask"))
+            snapshot.put("lastFixtureDisplay", receipt.getInt("lastFixtureDisplay"))
+        }.onFailure { snapshot.put("fixtureError", it.toString()) }
+        return snapshot
+    }
+
     private fun verifyBackgroundTarget(
         app: HelixApplication,
         session: String,
+        evidence: JSONObject,
+    ) {
+        verifyFixtureActions(session, evidence)
+        verifyIndependentTarget(app, evidence)
+        verifyFinalObservation(app, session, evidence)
+    }
+
+    private fun verifyFixtureActions(
+        session: String,
+        evidence: JSONObject,
+    ) {
+        val before = evidence.getJSONObject("before")
+        val after = evidence.getJSONObject("after")
+        check(before.has("tasks") && after.has("tasks")) { "Missing before/after activity manager diagnostics" }
+        val initial = before.getJSONObject("fixture")
+        check(initial.length() == 1 && initial.getString("session") == session) {
+            "Fixture session already had lifecycle or action evidence before submission"
+        }
+        val scoped = after.getJSONObject("fixture")
+        check(scoped.getString("session") == session)
+        val display = scoped.getInt("createDisplay")
+        val task = scoped.getInt("createTask")
+        check(display > 0 && task >= 0)
+        val tasks = after.getJSONArray("tasks")
+        check(
+            (0 until tasks.length()).any { tasks.getInt(it) == task },
+        ) { "Background task absent from ActivityManager" }
+        for (event in listOf("resume", "text", "scroll", "click")) {
+            check(scoped.getInt("${event}Display") == display && scoped.getInt("${event}Task") == task) {
+                "Fixture $event occurred outside the background task"
+            }
+        }
+        check(scoped.getInt("clicks") == 1 && scoped.getInt("scrollY") > 0 && scoped.getString("input") == "你好 Helix")
+    }
+
+    private fun verifyIndependentTarget(
+        app: HelixApplication,
+        evidence: JSONObject,
     ) {
         val uri = android.net.Uri.parse("content://${app.packageName}.test.capability-state/background")
         val facts =
@@ -229,34 +329,47 @@ class MobileUseCurrentModelJourneyDeviceTest {
                     .put("clicks", it.getInt(1))
                     .put("scrollY", it.getInt(it.getColumnIndexOrThrow("scrollY")))
             } ?: error("Independent background target unavailable")
+        for (key in facts.keys()) evidence.put(key, facts.get(key))
         check(facts.getInt("display") > 0 && facts.getInt("clicks") == 1 && facts.getInt("scrollY") > 0)
+    }
+
+    private fun verifyFinalObservation(
+        app: HelixApplication,
+        session: String,
+        evidence: JSONObject,
+    ) {
         val c = app.appContainer
         val turn =
             c.storage.turns
                 .listBySession(session)
                 .last()
         val calls = c.storage.toolCalls.listByTurn(turn.id)
-        val observedAt = calls.indexOfLast { it.name == "ui_snapshot" && it.state == "COMPLETED" }
         val inputs = setOf("ui_launch", "ui_set_text", "ui_scroll", "ui_click", "ui_gesture", "ui_click_match")
         val actedAt = calls.indexOfLast { it.name in inputs }
-        check(observedAt > actedAt) { "Model did not observe after its final input" }
-        // Read the model's actual live-Turn observation. A fabricated post-completion call has
-        // no active background authority and must not be used to bypass that production guard.
-        val result = requireNotNull(c.storage.toolResults.byToolCall(calls[observedAt].callId))
-        val snapshot = JSONObject(requireNotNull(c.storage.toolResults.readContent(result)))
-        val nodes = snapshot.getJSONArray("nodes")
-        check((0 until nodes.length()).any { nodes.getJSONObject(it).optString("text") == "BACKGROUND_COUNT:1" })
-        val textVerified =
-            (0 until nodes.length()).any {
-                val node = nodes.getJSONObject(it)
-                node.optBoolean("editable") && node.optString("text") == "你好 Helix"
+        check(actedAt >= 0)
+        // A post-action observation in the final input receipt is already visible to the model.
+        val verified =
+            calls.drop(actedAt).any { call ->
+                if (call.state != "COMPLETED") return@any false
+                val result = c.storage.toolResults.byToolCall(call.callId) ?: return@any false
+                val content = c.storage.toolResults.readContent(result) ?: return@any false
+                val snapshot =
+                    when (call.name) {
+                        "ui_snapshot" -> JSONObject(content)
+                        in inputs, "ui_wait" -> JSONObject(content).optJSONObject("observation")
+                        else -> null
+                    }
+                showsCompletedBackgroundTarget(snapshot)
             }
-        check(textVerified)
-        facts.put("observedAfterFinalInput", true).put("deviceModel", android.os.Build.MODEL)
-        File(app.filesDir, "validation/emulator-acceptance/background-model-target.json").apply {
-            parentFile!!.mkdirs()
-            writeText(facts.toString())
-        }
+        evidence.put("observedAfterFinalInput", verified)
+        check(verified) { "Final input and later observations did not show the count and text" }
+    }
+
+    private fun showsCompletedBackgroundTarget(snapshot: JSONObject?): Boolean {
+        val nodes = snapshot?.optJSONArray("nodes") ?: return false
+        val observed = (0 until nodes.length()).map(nodes::getJSONObject)
+        return observed.any { it.optString("text") == "BACKGROUND_COUNT:1" } &&
+            observed.any { it.optBoolean("editable") && it.optString("text") == "你好 Helix" }
     }
 
     private fun approveOwnedFixtureCalls(

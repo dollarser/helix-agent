@@ -92,7 +92,7 @@ data class ProviderRowUi(
         (
             builtInCatalog?.models.orEmpty() + backendModels.orEmpty() + modelSelection.customModels +
                 modelSelection.models +
-                model
+                listOfNotNull(model.takeUnless { managedExternally })
         ).distinct()
 
     fun modelLabel(modelId: String): String =

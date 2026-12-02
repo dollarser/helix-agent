@@ -27,6 +27,7 @@ import com.helix.app.R
 import com.helix.app.provider.ConnectionTestMapping
 import com.helix.app.provider.ConnectionTestStatus
 import com.helix.app.provider.ManagedProviderAccountResult
+import com.helix.app.provider.ProviderConnectionCheck
 import com.helix.app.provider.ProviderRowUi
 import com.helix.app.provider.ProviderService
 import com.helix.app.provider.sameProviderEditableConfig
@@ -51,7 +52,7 @@ internal fun ProviderAccountDialog(
     var busy by remember(row.id) { mutableStateOf(false) }
     var opening by remember(row.id) { mutableStateOf(false) }
     var unavailable by remember(row.id) { mutableStateOf(false) }
-    var failed by remember(row.id) { mutableStateOf(false) }
+    var failureLabel by remember(row.id) { mutableStateOf<Int?>(null) }
     var resultTarget by remember(row.id) { mutableStateOf<ProviderRowUi?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -61,23 +62,23 @@ internal fun ProviderAccountDialog(
         resultTarget = current
         opening = openLogin
         unavailable = false
-        failed = false
+        failureLabel = null
         scope.launch {
             try {
                 if (openLogin) {
                     unavailable = service.openManagedAccount(row.id) != ManagedProviderAccountResult.OPENED
                 } else {
-                    failed =
+                    val outcome =
                         service.runConnectionTest(
                             row.id,
-                            current.model,
                             expectedConfig = current.configuration,
-                        ) is ProbeOutcome.Failed
+                        )
+                    failureLabel = accountCheckFailureLabel(outcome)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                failed = true
+                failureLabel = R.string.provider_account_operation_failed
             } finally {
                 busy = false
                 opening = false
@@ -95,7 +96,7 @@ internal fun ProviderAccountDialog(
                 enabled = !busy && live != null,
                 testing = busy && !opening,
                 unavailable = unavailable && sameAccountTarget(resultTarget, current),
-                failed = (failed && sameAccountTarget(resultTarget, current)) || live == null,
+                failureLabel = accountFailureForTarget(live, resultTarget, failureLabel),
                 onLogin = { perform(true) },
                 onTest = { perform(false) },
             )
@@ -111,6 +112,24 @@ internal fun ProviderAccountDialog(
     )
 }
 
+private fun accountFailureForTarget(
+    live: ProviderRowUi?,
+    target: ProviderRowUi?,
+    failureLabel: Int?,
+): Int? =
+    when {
+        live == null -> R.string.provider_account_operation_failed
+        sameAccountTarget(target, live) -> failureLabel
+        else -> null
+    }
+
+private fun accountCheckFailureLabel(outcome: ProbeOutcome): Int? =
+    when {
+        outcome !is ProbeOutcome.Failed -> null
+        outcome.detail == ProviderConnectionCheck.CATALOG_UNSUPPORTED -> R.string.provider_directory_unsupported
+        else -> R.string.provider_account_operation_failed
+    }
+
 private fun sameAccountTarget(
     target: ProviderRowUi?,
     current: ProviderRowUi,
@@ -125,7 +144,7 @@ private fun AccountDialogContent(
     enabled: Boolean,
     testing: Boolean,
     unavailable: Boolean,
-    failed: Boolean,
+    failureLabel: Int?,
     onLogin: () -> Unit,
     onTest: () -> Unit,
 ) {
@@ -165,9 +184,10 @@ private fun AccountDialogContent(
             )
         }
         if (unavailable) Text(stringResource(R.string.provider_subscription_runtime_unavailable))
-        if (failed) {
+        val unsupportedShown = (current.status as? ConnectionTestStatus.Failed)?.catalogUnsupported == true
+        if (failureLabel != null && !(unsupportedShown && failureLabel == R.string.provider_directory_unsupported)) {
             Text(
-                stringResource(R.string.provider_account_operation_failed),
+                stringResource(failureLabel),
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("provider-account-operation-failed"),
             )
@@ -195,11 +215,15 @@ private fun AccountConnectionStatus(status: ConnectionTestStatus) {
             }
 
             is ConnectionTestStatus.Failed -> {
-                stringResource(
-                    R.string.provider_account_failure,
-                    stringResource(ConnectionTestMapping.phaseLabel(status.phase)),
-                    stringResource(ConnectionTestMapping.codeLabel(status.code)),
-                )
+                if (status.catalogUnsupported) {
+                    stringResource(R.string.provider_directory_unsupported)
+                } else {
+                    stringResource(
+                        R.string.provider_account_failure,
+                        stringResource(ConnectionTestMapping.phaseLabel(status.phase)),
+                        stringResource(ConnectionTestMapping.codeLabel(status.code)),
+                    )
+                }
             }
         }
     Surface(

@@ -18,9 +18,9 @@ internal object SubscriptionProviderContractCheck {
     ) {
         val events =
             container.providerService
-                .modelProviderFor(providerId)
+                .modelProviderFor(providerId, model)
                 .stream(
-                    ModelRequest("helix-fixture", listOf(ModelMessage(ModelRole.USER, "hello"))),
+                    ModelRequest(model, listOf(ModelMessage(ModelRole.USER, "hello"))),
                 ).toList()
         assertEquals(
             listOf<ModelEvent>(

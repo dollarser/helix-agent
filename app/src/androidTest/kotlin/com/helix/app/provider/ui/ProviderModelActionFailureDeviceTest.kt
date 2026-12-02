@@ -34,6 +34,7 @@ class ProviderModelActionFailureDeviceTest {
     @Test fun loggedOutSubscriptionShowsEarlyFailureWithoutInventingGenerationEvidence() =
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { fixture ->
+                fixture.service.saveSelectedModels("p", listOf("a"))
                 fixture.login = fixture.login.copy(state = ManagedAccountSnapshot.State.LOGGED_OUT)
                 fixture.service.refreshManagedAccounts()
                 showModels(fixture)
@@ -90,6 +91,7 @@ class ProviderModelActionFailureDeviceTest {
     @Test fun supersededSubscriptionCheckDoesNotShowAnErrorForTheNewAccount() =
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { fixture ->
+                fixture.service.saveSelectedModels("p", listOf("a"))
                 fixture.service.refreshManagedAccounts()
                 val release = CompletableDeferred<Unit>()
                 fixture.catalogPause = { release.await() }
@@ -113,6 +115,7 @@ class ProviderModelActionFailureDeviceTest {
     @Test fun subscriptionCapabilityFailureShowsOperationErrorAndRetryClearsIt() =
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { fixture ->
+                fixture.service.saveSelectedModels("p", listOf("a"))
                 fixture.service.runConnectionTest("p")
                 fixture.capabilityFailure = ModelErrorCode.TRANSPORT
                 showModels(fixture)

@@ -96,7 +96,6 @@ class MobileUsePlugin(
                 }
             },
             origin,
-            originatingHelixPackage = context.applicationContext.packageName,
         )
 
     private val appContext = context.applicationContext

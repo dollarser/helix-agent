@@ -6,6 +6,7 @@ import com.helix.core.model.ProviderConnectionCodec
 import com.helix.core.model.ProviderHeaders
 import com.helix.core.model.ProviderId
 import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.ProviderProvisioningKind
 import com.helix.core.model.ProviderResidence
 import com.helix.core.model.ProviderTransport
 import com.helix.core.model.SecretAlias
@@ -50,8 +51,9 @@ data class ProviderConfigSpec(
                 secretAlias,
             )
         val network = connection.transport as? ProviderTransport.Network
-        require(model.isNotBlank() && model.length <= MAX_MODEL_LENGTH) {
-            "model must be 1..$MAX_MODEL_LENGTH non-blank chars"
+        val modelAbsent = model.isEmpty() && connection.provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT
+        require(modelAbsent || (model.isNotBlank() && model.length <= MAX_MODEL_LENGTH)) {
+            "model must be 1..$MAX_MODEL_LENGTH non-blank chars or absent for a managed account"
         }
         require(model.none { it <= ' ' || it == '\u007F' }) { "model contains control characters" }
         val headers = ProviderHeaders.parse(headersJson)

@@ -108,7 +108,7 @@ class AutomationTools(
                             }
 
                             FIND -> {
-                                ToolExecutorResult.Completed(findJson(boundPort.snapshot(), query(call.args)))
+                                ToolExecutorResult.Completed(findJson(boundPort.snapshot(), call.args))
                             }
 
                             CLICK -> {
@@ -332,9 +332,11 @@ class AutomationTools(
 
     private fun findJson(
         result: AutomationSnapshotResult,
-        query: AutomationFindQuery,
+        args: JsonObject,
     ): JsonObject {
-        val found = find(result, query)
+        val packageName = args["packageName"]?.jsonPrimitive?.content
+        packageMismatch(result, packageName)?.let { return it }
+        val found = find(result, query(args))
         val nodeIndex =
             result.snapshot
                 ?.nodes
@@ -343,7 +345,7 @@ class AutomationTools(
         return buildJsonObject {
             put("status", JsonPrimitive(if (result.snapshot == null) result.status.name else found.status.name))
             put("nodes", JsonArray(found.nodes.map { AutomationNodeJson.full(it, nodeIndex) }))
-            recoveryJson(result).forEach { (key, value) -> put(key, value) }
+            recoveryJson(result, packageName).forEach { (key, value) -> put(key, value) }
             put("matchCount", JsonPrimitive(found.matchCount))
             put("ambiguous", JsonPrimitive(found.matchCount > 1))
             put("truncated", JsonPrimitive(found.truncated))
@@ -417,7 +419,10 @@ class AutomationTools(
             }
         }
 
-    private fun recoveryJson(result: AutomationSnapshotResult): JsonObject =
+    private fun recoveryJson(
+        result: AutomationSnapshotResult,
+        packageName: String? = null,
+    ): JsonObject =
         buildJsonObject {
             missingTargetHint(result.status.name)?.let { put("recoveryHint", JsonPrimitive(it)) }
             result.snapshot?.let { snapshot ->
@@ -446,7 +451,9 @@ class AutomationTools(
                     ),
                 )
             }
-            result.targetPackage?.let { put("targetPackage", JsonPrimitive(it)) }
+            if (packageName == null || packageName == result.targetPackage) {
+                result.targetPackage?.let { put("targetPackage", JsonPrimitive(it)) }
+            }
             result.pauseReason?.let { put("pauseReason", JsonPrimitive(it.name)) }
             if (result.pauseReason != null || result.status == AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED) {
                 put(
@@ -525,28 +532,6 @@ class AutomationTools(
             "right" -> AutomationNodeAction.SCROLL_RIGHT
             else -> throw IllegalArgumentException("AUTOMATION_DIRECTION_INVALID")
         }
-
-    private fun query(args: JsonObject) =
-        AutomationFindQuery(
-            text = args["text"]?.jsonPrimitive?.contentOrNull,
-            contentDescription = args["contentDescription"]?.jsonPrimitive?.contentOrNull,
-            viewId = args["viewId"]?.jsonPrimitive?.contentOrNull,
-            className = args["className"]?.jsonPrimitive?.contentOrNull,
-            clickable = args["clickable"]?.jsonPrimitive?.booleanOrNull,
-            checkable = args["checkable"]?.jsonPrimitive?.booleanOrNull,
-            checked = args["checked"]?.jsonPrimitive?.booleanOrNull,
-            scrollable = args["scrollable"]?.jsonPrimitive?.booleanOrNull,
-            editable = args["editable"]?.jsonPrimitive?.booleanOrNull,
-            match =
-                if (args["match"]?.jsonPrimitive?.contentOrNull ==
-                    "contains"
-                ) {
-                    AutomationTextMatch.CONTAINS
-                } else {
-                    AutomationTextMatch.EXACT
-                },
-            maxResults = optionalInt(args, "maxResults", 20),
-        )
 
     private fun descriptor(
         name: String,
@@ -697,6 +682,8 @@ class AutomationTools(
                     put("enum", JsonArray(listOf("present", "absent", "changed", "stable").map(::JsonPrimitive)))
                 }
             fields["pollMillis"] = pollIntervalSchema()
+        } else {
+            fields["packageName"] = str(255)
         }
         return obj(fields, emptyList())
     }
@@ -778,6 +765,40 @@ class AutomationTools(
         const val MAX_OUTPUT_BYTES = 512L * 1024L
     }
 }
+
+private fun packageMismatch(
+    result: AutomationSnapshotResult,
+    packageName: String?,
+): JsonObject? {
+    val snapshot = result.snapshot
+    if (snapshot == null || packageName == null || snapshot.packageName == packageName) return null
+    return buildJsonObject {
+        put("status", JsonPrimitive("PACKAGE_MISMATCH"))
+        put("nodes", JsonArray(emptyList()))
+    }
+}
+
+private fun query(args: JsonObject) =
+    AutomationFindQuery(
+        text = args["text"]?.jsonPrimitive?.contentOrNull,
+        contentDescription = args["contentDescription"]?.jsonPrimitive?.contentOrNull,
+        viewId = args["viewId"]?.jsonPrimitive?.contentOrNull,
+        className = args["className"]?.jsonPrimitive?.contentOrNull,
+        clickable = args["clickable"]?.jsonPrimitive?.booleanOrNull,
+        checkable = args["checkable"]?.jsonPrimitive?.booleanOrNull,
+        checked = args["checked"]?.jsonPrimitive?.booleanOrNull,
+        scrollable = args["scrollable"]?.jsonPrimitive?.booleanOrNull,
+        editable = args["editable"]?.jsonPrimitive?.booleanOrNull,
+        match =
+            if (args["match"]?.jsonPrimitive?.contentOrNull ==
+                "contains"
+            ) {
+                AutomationTextMatch.CONTAINS
+            } else {
+                AutomationTextMatch.EXACT
+            },
+        maxResults = optionalInt(args, "maxResults", 20),
+    )
 
 private fun requiredString(
     args: JsonObject,

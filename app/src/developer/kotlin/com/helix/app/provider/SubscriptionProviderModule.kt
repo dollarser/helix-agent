@@ -4,11 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ProviderProtocol
+import com.helix.core.model.NormalizedEndpoint
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.ProviderConfigSpec
 import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelCatalogResult
 import com.helix.provider.api.ModelProvider
 import com.helix.provider.api.ProbeOutcome
 import com.helix.provider.api.ProviderCapabilities
@@ -17,7 +16,6 @@ import com.helix.provider.api.ProviderConfig
 import com.helix.provider.api.SubscriptionRecoveredOutput
 import com.helix.provider.api.SubscriptionRecoveryStatus
 import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliRuntimeProtocol
 import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.helix.runtime.cli.client.CliRuntimeVerification
 
@@ -74,26 +72,28 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
     override fun ensureRegistered(storage: HelixStorage) {
         ManagedSubscriptionCatalog.entries.forEach { entry ->
             val existing = storage.providerConfigs.find(entry.id)
+            val endpoint = NormalizedEndpoint.parse(entry.endpoint).full
+            val sameEndpoint = existing?.endpoint == endpoint
             val spec =
                 ProviderConfigSpec(
                     id = entry.id,
                     displayName = entry.label,
                     protocol = entry.protocol,
-                    endpoint = entry.endpoint,
-                    model =
-                        existing?.model?.takeUnless { entry.id == COPILOT_ID && it == "auto" }
-                            ?: entry.initialModel,
+                    endpoint = endpoint,
+                    model = "",
                     headersJson = "{}",
                     secretAlias = null,
                     provisioningKind = "MANAGED_ACCOUNT",
                     authKind = "MANAGED_ACCOUNT",
                     capabilitySnapshot =
-                        existing?.capabilitySnapshot
+                        existing?.capabilitySnapshot?.takeIf { sameEndpoint }
                             ?: ProviderCapabilities.toJsonString(capabilities.copy(streaming = false)),
                 )
             if (existing == null) {
                 storage.providerConfigs.save(spec)
-            } else if (existing.displayName != entry.label || existing.model != spec.model) {
+            } else if (existing.displayName != entry.label || existing.model != spec.model ||
+                !sameEndpoint
+            ) {
                 storage.providerConfigs.overwrite(spec)
             }
         }
@@ -118,24 +118,35 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
     override suspend fun probe(
         config: ProviderConfig,
         provider: ModelProvider,
-    ): ProbeOutcome? {
-        // Google uses the shared synthetic tool/vision probe, not the text-only legacy override.
-        if (!isManaged(config.id) || config.id == ANTIGRAVITY_ID) return null
-        return if (config.id == CODEX_ID && provider is CodexSubscriptionProvider) {
-            CodexCapabilityProbe(provider, allReasoningEfforts = false) { phase ->
-                android.util.Log.d("HelixCapabilityProbe", phase)
-            }.run()
-        } else {
-            probeText(config, provider)
-        }
-    }
+    ): ProbeOutcome? =
+        when {
+            !isManaged(config.id) -> {
+                null
+            }
 
-    private suspend fun probeText(
-        config: ProviderConfig,
-        provider: ModelProvider,
-    ): ProbeOutcome =
+            config.model.isEmpty() -> {
+                ProbeOutcome.Failed(1, ModelErrorCode.PROTOCOL, "MODEL_REQUIRED", false)
+            }
+
+            // Google uses the shared synthetic tool/vision probe.
+            config.id == ANTIGRAVITY_ID -> {
+                null
+            }
+
+            config.id == CODEX_ID && provider is CodexSubscriptionProvider -> {
+                CodexCapabilityProbe(provider, allReasoningEfforts = false) { phase ->
+                    android.util.Log.d("HelixCapabilityProbe", phase)
+                }.run()
+            }
+
+            else -> {
+                probeText(provider)
+            }
+        }
+
+    private suspend fun probeText(provider: ModelProvider): ProbeOutcome =
         when (val result = provider.validateConfiguration()) {
-            ProviderCheckResult.Ok -> ProbeOutcome.Ok(capabilities, listOf(config.model))
+            ProviderCheckResult.Ok -> ProbeOutcome.Ok(capabilities, models = null)
             is ProviderCheckResult.Failed -> ProbeOutcome.Failed(1, result.code, result.detail, result.retryable)
         }
 

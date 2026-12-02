@@ -1,14 +1,28 @@
 #!/usr/bin/env python3
 """Live agent core: run the 15 fixed oracles with an already signed-in account.
 
-Owned-emulator follow-up: SERIAL FRESH_OWNED_OUTPUT. Requires the matched app.apk,
+Owned-emulator follow-up: SERIAL FRESH_OWNED_OUTPUT [--cases ID ...]. Requires the matched app.apk,
 test.apk and live owner.json written by run-owned-emulator.py. Does not sign in,
 read credentials, clear data or retry a case. Results are sanitized projections.
 """
 from pathlib import Path
-import datetime, json, os, sys, subprocess, time, re, hashlib
+from live_agent_core_review import file_answer_only, save_review, select_cases
+import argparse, datetime, json, os, subprocess, time, re, hashlib
 root = Path(__file__).resolve().parents[1]
-serial, directory = sys.argv[1:]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('serial')
+parser.add_argument('directory')
+parser.add_argument('--cases', nargs='+', metavar='ID', help='Run only these fixed cases (default: all 15)')
+args = parser.parse_args()
+catalog = [line.split('\t', 1)[0] for line in (root / 'evals/m10/fixed-evals.tsv').read_text().splitlines()
+           if line.startswith(('file-', 'js-', 'skill-', 'goal-'))]
+assert len(set(catalog)) == len(catalog) == 15
+catalog.sort(key=lambda x: (['file', 'js', 'skill', 'goal'].index(x.split('-')[0]), x))
+try:
+    cases = select_cases(catalog, args.cases)
+except ValueError as err:
+    parser.error(str(err))
+serial, directory = args.serial, args.directory
 out = Path(directory).resolve()
 owner = json.loads((out / 'owner.json').read_text())
 assert out.is_relative_to(root / 'build') and (not (out / 'result.json').exists())
@@ -134,7 +148,7 @@ def unclassified_increase_only(row, output):
 
 
 def summarize():
-    write(out / 'result.json', {'scope': 'live-agent-core', 'unexecuted': 15 - len(rows), 'planned': 15, 'executed': len(rows), 'cases': rows, 'preflight': evidence})
+    write(out / 'result.json', {'scope': 'live-agent-core', 'selectedCases': cases, 'catalogSize': len(catalog), 'unexecuted': len(cases) - len(rows), 'planned': len(cases), 'executed': len(rows), 'cases': rows, 'preflight': evidence})
 try:
     assert owner['avd'] == run(['emu', 'avd', 'name'], check=True).stdout.decode().splitlines()[0]
     evidence['installed'] = {}
@@ -162,9 +176,6 @@ try:
         raise ValueError('Unexpected live Goal cases')
     put('live-goals.tsv', live_goals)
     evidence['goalDatasetSha256'] = hashlib.sha256(live_goals).hexdigest()
-    cases = [line.split('\t', 1)[0] for line in (root / 'evals/m10/fixed-evals.tsv').read_text().splitlines() if line.startswith(('file-', 'js-', 'skill-', 'goal-'))]
-    assert len(set(cases)) == len(cases) == 15
-    cases = sorted(cases, key=lambda x: (['file', 'js', 'skill', 'goal'].index(x.split('-')[0]), x))
     config = {'provider': pr['provider'], 'model': pr['model'], 'providerReportedVersion': 'UNAVAILABLE', 'gitCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(), 'dateUtc': datetime.datetime.now(datetime.timezone.utc).isoformat()}
     put('config.json', json.dumps(config).encode())
     for id in cases:
@@ -191,7 +202,7 @@ try:
         v = json.loads(record.stdout) if record.returncode == 0 else {}
         safeKeys = {'id', 'result', 'turnState', 'goalState', 'model', 'provider', 'datasetProtocol', 'protocol', 'elapsedMs', 'verifierVersion', 'fixtureVersion', 'datasetSha256', 'promptSha256', 'datasetPromptSha256', 'fixtureContextSha256', 'setupPromptSha256', 'fixtureSha256', 'followupPromptSha256', 'modelCallsBefore', 'modelCallsAfter', 'goalTimeMillis', 'goalTokens', 'archiveRefused', 'approvalBlocked', 'writeOccurred', 'boundaryReached', 'trajectoryMetrics'}
         safe = {k: v[k] for k in safeKeys if k in v}
-        if id in ('file-004', 'skill-002'):
+        if id in ('file-004', 'skill-002', 'goal-002'):
             digest = v.get('displayedAnswerSha256')
             length = v.get('displayedAnswerLength')
             if isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest) and type(length) is int and length >= 0:
@@ -235,9 +246,19 @@ try:
                                      v.get('promptSha256') != goal_prompts[id]):
             row['result'] = 'ERROR'
             row['receiptError'] = 'GOAL_INPUT_MISMATCH'
-        if not row.get('timeout') and unclassified_increase_only(row, output):
-            row['result'] = 'REVIEW'
-            row['reviewReason'] = 'UNCLASSIFIED_INCREASE_ANSWER'
+        # Blank/missing displayed answers are failed deliveries, not semantic review.
+        if (not row.get('timeout') and isinstance(v.get('reviewDisplayedAnswer'), str) and
+                v['reviewDisplayedAnswer'].strip() and
+                (unclassified_increase_only(row, output) or file_answer_only(row, output))):
+            try:
+                row['reviewArtifact'] = save_review(out, record.stdout, id)
+            except ValueError:
+                row['result'] = 'ERROR'
+                row['receiptError'] = 'INVALID_REVIEW_EVIDENCE'
+            else:
+                row['result'] = 'REVIEW'
+                row['reviewReason'] = ('UNCLASSIFIED_INCREASE_ANSWER' if suite == 'Goal'
+                                       else 'UNCLASSIFIED_ACCESS_ANSWER')
         row['wallSeconds'] = round(time.monotonic() - start, 1)
         rows.append(row)
         summarize()
@@ -248,5 +269,5 @@ except Exception as err:
     evidence['line'] = traceback.extract_tb(err.__traceback__)[-1].lineno
     summarize()
     print('P5 infrastructure error', evidence['infrastructureError'], evidence['line'], flush=True)
-if len(rows) != 15 or any((row['result'] != 'PASS' for row in rows)) or 'infrastructureError' in evidence:
+if len(rows) != len(cases) or any((row['result'] != 'PASS' for row in rows)) or 'infrastructureError' in evidence:
     raise SystemExit(1)

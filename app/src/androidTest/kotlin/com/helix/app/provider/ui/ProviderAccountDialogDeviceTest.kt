@@ -3,15 +3,18 @@ package com.helix.app.provider.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.provider.ConnectionTestStatus
 import com.helix.app.provider.ManagedAccountSnapshot
 import com.helix.app.provider.ProviderModelsIntegrationDeviceTest
 import com.helix.core.model.ModelErrorCode
+import com.helix.provider.api.ModelCatalogResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,6 +25,38 @@ import org.junit.Test
 /** The production dialog and service, with an isolated Room store and synthetic model. */
 class ProviderAccountDialogDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun subscriptionModelsFollowLoginAndKeepSavedSelection() =
+        runBlocking {
+            ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { f ->
+                val signedIn = f.login
+                f.login = ManagedAccountSnapshot(ManagedAccountSnapshot.State.LOGGED_OUT)
+                f.service.refreshManagedAccounts()
+                compose.setContent {
+                    val rows = f.service.rows.collectAsStateWithLifecycle()
+                    ProviderRow(rows.value.single(), false, ProviderRowActions({}, {}, {}, {}), false)
+                }
+                compose.onNodeWithTag("provider-manage-models-p").assertIsNotEnabled()
+                compose.onNodeWithTag("provider-selected-models-p").assertDoesNotExist()
+                compose.onNodeWithTag("provider-manage-account").assertExists()
+                f.login = signedIn
+                f.service.refreshManagedAccounts()
+                f.service.saveSelectedModels("p", listOf("a"))
+                compose.onNodeWithTag("provider-selected-model-a").assertExists()
+                f.login = ManagedAccountSnapshot(ManagedAccountSnapshot.State.UNAVAILABLE)
+                f.service.refreshManagedAccounts()
+                compose.onNodeWithTag("provider-selected-models-p").assertDoesNotExist()
+                f.login = ManagedAccountSnapshot(ManagedAccountSnapshot.State.LOGGED_OUT)
+                f.service.refreshManagedAccounts()
+                compose.onNodeWithTag("provider-account-state").assertTextContains(
+                    f.context.getString(com.helix.app.R.string.provider_models_sign_in_again),
+                )
+                f.login = signedIn
+                f.service.refreshManagedAccounts()
+                compose.onNodeWithTag("provider-selected-model-a").assertExists()
+                assertEquals(0, f.catalogCalls)
+            }
+        }
 
     @Test fun checkPersistsAndReopeningDoesNotRunAnotherCheck() =
         runBlocking {
@@ -44,6 +79,7 @@ class ProviderAccountDialogDeviceTest {
                 compose.onNodeWithTag("provider-account-passed").assertExists()
                 val checked = fixture.status.statusFor("p")
                 val requests = fixture.generations
+                assertEquals(0, requests)
                 click("provider-account-close")
                 compose.onNodeWithTag("provider-account-dialog").assertDoesNotExist()
                 compose.runOnIdle { open.value = true }
@@ -63,13 +99,14 @@ class ProviderAccountDialogDeviceTest {
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = true).use { fixture ->
                 fixture.service.refreshManagedAccounts()
-                fixture.generationFailure = ModelErrorCode.AUTH
+                val directory = fixture.catalog
+                fixture.catalog = ModelCatalogResult.Failed(ModelErrorCode.AUTH, "HTTP 401", false)
                 show(fixture)
                 click("provider-account-test")
                 compose.waitUntil(5000) { fixture.status.statusFor("p") is ConnectionTestStatus.Failed }
                 compose.waitForIdle()
                 compose.onNodeWithTag("provider-account-failed").assertExists()
-                fixture.generationFailure = null
+                fixture.catalog = directory
                 click("provider-account-test")
                 compose.waitUntil(5000) { fixture.status.statusFor("p") is ConnectionTestStatus.Passed }
                 compose.waitForIdle()

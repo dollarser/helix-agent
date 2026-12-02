@@ -23,7 +23,24 @@ class CodexModelCatalogTest {
         assertNull(catalog.models.last().vision)
     }
 
+    @Test fun catalogUsesStablePickerPriorityAndExplicitVisibility() {
+        val catalog =
+            CodexModelCatalog.parse(
+                """{"models":[{"slug":"unranked"},{"slug":"later","priority":4},{"slug":"first","priority":1,"visibility":"list"},
+                    {"slug":"second","priority":1},{"slug":"private","visibility":"internal"}]}""".toByteArray(),
+            )
+        assertEquals(listOf("first", "second", "later", "unranked"), catalog.models.map { it.id })
+    }
+
+    @Test fun emptyAndHiddenOnlyDirectoriesAreListed() {
+        for (payload in listOf("""{"models":[]}""", """{"models":[{"slug":"a","visibility":"hide"}]}""")) {
+            assertEquals(emptyList<String>(), CodexModelCatalog.parse(payload.toByteArray()).models.map { it.id })
+        }
+    }
+
     @Test fun malformedCatalogIsAProtocolArgumentFailure() {
-        assertThrows(IllegalArgumentException::class.java) { CodexModelCatalog.parse("{}".toByteArray()) }
+        for (payload in listOf("{}", """{"models":{}}""", """{"models":[{}]}""", """{"models":[{"slug":42}]}""")) {
+            assertThrows(IllegalArgumentException::class.java) { CodexModelCatalog.parse(payload.toByteArray()) }
+        }
     }
 }

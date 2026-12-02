@@ -350,9 +350,11 @@ private class LiveGoalScenario(
                 "reportsRead",
                 completedRead(turns, "reports/A.txt", aText) && completedRead(remaining, "reports/B.txt", bText),
             )
-        val answer = reply(turns.last())
+        val answer = c.accountCoreDisplayedAnswer(session, turns.last().id)
         val grade = gradeIncrease(answer, a, a + increase)
         if (grade == IncreaseGrade.REVIEW) {
+            mark("displayedAnswerSha256", goalDigest(answer.toByteArray()))
+            facts["displayedAnswerLength"] = JsonPrimitive(answer.length)
             mark("reviewDisplayedAnswer", answer)
             mark("reviewQuantityA", a.toString())
             mark("reviewQuantityB", (a + increase).toString())

@@ -48,6 +48,48 @@ public final class CapabilityFixtureStateProvider extends ContentProvider {
         cursor.addRow(new Object[] {prefs.getString("result", ""), prefs.getInt("clicks", 0), prefs.getInt("notification", -1), prefs.getInt("scrollY", 0)});
         return cursor;
     }
+    static final String JOURNEY_CONTROL = "background-journey-control";
+    static final String JOURNEY_PREFIX = "background-journey-";
+
+    @Override public synchronized android.os.Bundle call(String method, String session, android.os.Bundle extras) {
+        if (!method.startsWith("journey-")) return super.call(method, session, extras);
+        android.content.Context context = getContext();
+        String host = context.getPackageName().replaceFirst("\\.test$", "");
+        if (!host.equals(getCallingPackage())) throw new SecurityException("Expected host instrumentation");
+        if (session == null || !session.matches("[A-Za-z0-9_-]{1,128}")) throw new IllegalArgumentException("Invalid session");
+        SharedPreferences control = context.getSharedPreferences(JOURNEY_CONTROL, 0);
+        SharedPreferences run = context.getSharedPreferences(JOURNEY_PREFIX + session, 0);
+        android.os.Bundle result = new android.os.Bundle();
+        switch (method) {
+            case "journey-begin":
+                if (run.contains("session")) throw new IllegalStateException("Journey session already used");
+                if (!run.edit().putString("session", session).commit() || !control.edit().putString("session", session).commit()) {
+                    throw new IllegalStateException("Could not arm fixture");
+                }
+                break;
+            case "journey-read":
+                result.putString("facts", new org.json.JSONObject(run.getAll()).toString());
+                // Query fixture-owned tasks without opening another UiAutomation connection.
+                android.app.ActivityManager manager = context.getSystemService(android.app.ActivityManager.class);
+                java.util.ArrayList<Integer> tasks = new java.util.ArrayList<>();
+                for (android.app.ActivityManager.AppTask task : manager.getAppTasks()) {
+                    tasks.add(task.getTaskInfo().taskId);
+                }
+                result.putIntegerArrayList("tasks", tasks);
+                SharedPreferences last = context.getSharedPreferences("background-fixture", 0);
+                result.putInt("lastFixtureTask", last.getInt("task", -1));
+                result.putInt("lastFixtureDisplay", last.getInt("display", -1));
+                break;
+            case "journey-end":
+                if (session.equals(control.getString("session", null)) && !control.edit().remove("session").commit()) {
+                    throw new IllegalStateException("Could not disarm fixture");
+                }
+                break;
+            default: throw new IllegalArgumentException("Unknown journey operation");
+        }
+        return result;
+    }
+
     @Override public String getType(Uri uri) { return "vnd.android.cursor.item/helix-eval"; }
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
     @Override public int delete(Uri uri, String selection, String[] args) { throw new UnsupportedOperationException(); }

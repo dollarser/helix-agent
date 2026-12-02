@@ -71,6 +71,9 @@ class MobileUseToolContractsTest {
         listOf("MAIN_DISPLAY_IN_USE", "original conversation", "main screen", "external effects").forEach {
             assertTrue("Missing display boundary: $it", (entry + display).contains(it))
         }
+        for (surface in listOf(entry, semantic, display)) {
+            assertTrue(surface.contains("leave the current screen in place"))
+        }
         val changed = resources + ("references/vision-and-gestures.md" to vision + "\nExtra fact.")
         val updated =
             com.helix.extensions.skills
@@ -115,8 +118,9 @@ class MobileUseToolContractsTest {
             "Check save status separately",
             "ACTION_OUTCOME_UNKNOWN",
             "actual attached pixels",
-            "originatingHelixPackage",
-            "background mode",
+            "both main and background displays",
+            "leave the current screen in place",
+            "bounded read",
         ).forEach { assertTrue("Missing immediate boundary: $it", required.contains(it)) }
         listOf(
             "submit=true",

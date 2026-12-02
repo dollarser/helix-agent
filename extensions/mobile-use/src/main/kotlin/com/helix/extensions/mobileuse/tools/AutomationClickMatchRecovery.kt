@@ -1,6 +1,39 @@
 package com.helix.extensions.mobileuse.tools
 
+import com.helix.extensions.mobileuse.automation.AutomationSnapshotNode
 import com.helix.tools.framework.ToolExecutorResult
+
+private const val MAX_HINT_IDS = 3
+private val resourceId = Regex("[A-Za-z0-9_.:/]{1,96}")
+
+internal fun observedClickRefusal(
+    matches: List<AutomationSnapshotNode>,
+    targets: List<AutomationSnapshotNode>,
+): ToolExecutorResult.Failed {
+    val status = if (targets.isEmpty()) "TARGET_NOT_CLICKABLE" else "TARGET_AMBIGUOUS"
+    val detail =
+        buildString {
+            append("$status: No click dispatched. Observed ${matches.size} matching nodes and ")
+            append("${targets.size} distinct actionable click targets. ")
+            if (targets.isEmpty()) {
+                append("No enabled visible clickable match or ancestor resolved. ")
+                append("Inspect ui_find/ui_snapshot for a visible control with a clickTargetToken.")
+            } else {
+                val ids =
+                    targets
+                        .asSequence()
+                        .filterNot { it.redacted }
+                        .mapNotNull { it.viewId }
+                        .filter(resourceId::matches)
+                        .distinct()
+                        .take(MAX_HINT_IDS)
+                        .toList()
+                if (ids.isNotEmpty()) append("Observed target viewId examples: ${ids.joinToString()}. ")
+                append("Use ui_find to narrow the selector to the intended target. Do not choose by order.")
+            }
+        }
+    return ToolExecutorResult.Failed(detail, sideEffectFree = true)
+}
 
 /** Pre-dispatch selector refusals only. Never use this helper for an uncertain input outcome. */
 internal fun clickMatchRefusal(status: String): ToolExecutorResult.Failed {
@@ -21,6 +54,11 @@ internal fun clickMatchRefusal(status: String): ToolExecutorResult.Failed {
             "TARGET_NOT_CLICKABLE" -> {
                 "No click dispatched. Inspect the latest ui_find/ui_snapshot for " +
                     "an actionable parent via clickTargetToken; scroll a fresh container for offscreen targets."
+            }
+
+            "STALE_TOKEN", "TOKEN_UNKNOWN" -> {
+                "No click dispatched. The token resolved internally by ui_click_match was no longer actionable. " +
+                    "Inspect the selected display with ui_snapshot or ui_find before deciding whether to click."
             }
 
             "INVALID_QUERY" -> {

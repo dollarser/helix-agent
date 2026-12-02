@@ -53,8 +53,9 @@ public data class ProviderDescriptor(
         require(displayName.isNotBlank() && displayName.length <= MAX_DISPLAY_NAME_LENGTH) {
             "displayName must be 1..$MAX_DISPLAY_NAME_LENGTH non-blank chars"
         }
-        require(model.isNotBlank() && model.length <= MAX_MODEL_LENGTH) {
-            "model must be 1..$MAX_MODEL_LENGTH non-blank chars"
+        val modelAbsent = model.isEmpty() && connection.provisioning == ProviderProvisioningKind.MANAGED_ACCOUNT
+        require(modelAbsent || (model.isNotBlank() && model.length <= MAX_MODEL_LENGTH)) {
+            "model must be 1..$MAX_MODEL_LENGTH non-blank chars or absent for a managed account"
         }
     }
 
