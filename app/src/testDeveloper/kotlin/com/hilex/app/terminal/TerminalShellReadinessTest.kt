@@ -16,7 +16,7 @@ class TerminalShellReadinessTest {
         ).started(PtyProcessIdentity(123, 42))
 
     @Test fun newRunningShellRequiresActualPromptAndPreservesReadCursor() {
-        val pages = ArrayDeque(listOf(page("hel", "1"), page("ix> ", "2")))
+        val pages = ArrayDeque(listOf(page("/work", "1"), page("space> ", "2")))
         val cursors = mutableListOf<String?>()
         val reply =
             awaitShellPrompt({ PtySessionReply(running) }, {
@@ -28,7 +28,7 @@ class TerminalShellReadinessTest {
     }
 
     @Test fun statusAloneAndLostOutputCannotPretendInteractiveReadiness() {
-        val pages = ArrayDeque(listOf(page("hel", "1"), page("ix> ", "2", gap = true)))
+        val pages = ArrayDeque(listOf(page("/work", "1"), page("space> ", "2", gap = true)))
         var time = 0L
         val failure =
             assertThrows(IllegalStateException::class.java) {

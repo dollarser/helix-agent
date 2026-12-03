@@ -19,7 +19,7 @@ internal fun awaitShellPrompt(
         check(record.phase.name !in setOf("UNKNOWN", "STOPPED", "ACKNOWLEDGED")) { "SHELL_START_FAILED" }
         val page = read(cursor)
         tail = ((if (page.gapBefore) "" else tail) + page.bytes.toString(Charsets.UTF_8)).takeLast(256)
-        if (record.phase.name == "RUNNING" && tail.contains("helix> ")) return reply
+        if (record.phase.name == "RUNNING" && tail.contains("/workspace> ")) return reply
         check(!page.eof) { "SHELL_START_FAILED" }
         cursor = page.cursor
         pause()

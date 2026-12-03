@@ -36,6 +36,7 @@ internal fun TerminalHelp(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.terminal_initial_help))
+                Text(stringResource(R.string.terminal_help_android_shell))
                 Text(stringResource(R.string.terminal_help_background))
                 Text(stringResource(R.string.terminal_help_directory))
                 Text(stringResource(R.string.terminal_help_jobs))

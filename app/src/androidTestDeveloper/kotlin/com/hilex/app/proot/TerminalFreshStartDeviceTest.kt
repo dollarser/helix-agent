@@ -151,7 +151,7 @@ class TerminalFreshStartDeviceTest {
                         if (!text.contains(expected)) delay(25)
                     }
                 }
-            awaitOutput("helix> ")
+            awaitOutput("/workspace> ")
             assertEquals("ACCEPTED", connection.write("printf 'FRESH_%s\\n' SHELL_OK\n".toByteArray()))
             awaitOutput("FRESH_SHELL_OK")
         } finally {

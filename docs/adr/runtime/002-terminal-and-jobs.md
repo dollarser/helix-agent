@@ -107,6 +107,8 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 
 ## Decision history
 
+- 2026-12-03：Advanced 人工终端从普通 PRoot 开始。用户可输入 `su` 调用设备的 Root 管理器，或输入 `rish` 进入 Shizuku 系统 shell，`exit` 或 Ctrl-D 返回原 shell 和工作目录。系统授权归 Helix 应用，其他进程保持各自当前身份，QuickJS 沿用 isolated UID。子 shell 使用 Android 环境与实际 UID，授权拒绝、工具缺失或服务断开时显示实际错误，原命令不会自动重试。既有工具调用审批、单写者和终端恢复规则继续适用。Termux 在 PTY 中运行设备提供的 `su`，Shizuku 的 rish 支持 PTY 和窗口变化；其公开接口没有用旧会话 ID 重连已失联远端 shell 的保证，部分信号退出映射为 0。外层 `$?` 记录本地加载器状态：API 36 上的官方 Shizuku 13.6.0 加载器在子 shell 主动 `exit 37` 后也返回 0。需要命令状态时应在 Android 子 shell 内读取，操作效果须另行核对。[Termux PTY](https://github.com/termux/termux-app/blob/8629e632fcb95da272221be327db653fb24befe9/terminal-emulator/src/main/jni/termux.c) · [rish 环境与终端](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/README.md) · [rish 退出处理](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/src/main/cpp/rikka_rish_RishHost.cpp#L255-L279)
+
 - 2026-10-27：PLC110 覆盖安装后实测，运行制品字节未变，仅 URL/来源元数据更新却触发 `UPDATE_REQUIRED`。安装可用性按 schema、ABI、组件集合、版本、大小、哈希及包清单判定；来源与许可仍保留在原安装凭据及当前随包说明中，不改写旧凭据，不因来源说明变化重装环境。实际文件检查和制品变化更新要求保留。旧内部格式残留用经验证的一次性外部转换处理，不添加 App 兼容读取链；后续所有者批准统一旧状态重置：启动只检测，明确确认后处理主库与不兼容插件/终端控制文件；确认前再次核实运行进程与文件身份，无法证明旧执行退出时保留记录并要求重启核查，不删除 Linux 环境或共享内容。实现与设备验收分别记录，不以检测页出现代替实际重置验证。
 
 - 2026-10-22：将产物发布说明明确限定到显式 snapshot，原位模式仍只登记原文件引用；移除正文中过时的“设备验收仍待”状态，以当前有界证据表达范围，不改变执行和授权契约。

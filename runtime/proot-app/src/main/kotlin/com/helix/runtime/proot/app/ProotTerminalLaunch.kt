@@ -27,7 +27,12 @@ internal class ProotTerminalLaunch(
         val temporary = File(install, "tmp/pty-$sessionId").apply { check(isDirectory || mkdirs()) }
         val home = File(install, "home").apply { check(isDirectory || mkdirs()) }
         val media = ProotGuestMedia.prepare(context, temporary)
-        argv =
+        val bridge = File(context.applicationInfo.nativeLibraryDir, "libhelix_terminal_bridge.so")
+        check(bridge.canExecute()) { "Missing packaged manual terminal bridge" }
+        val commands = AndroidTerminalCommands.resolve(context)
+        val hostEnvironment =
+            androidRuntimeVariables.mapNotNull { key -> System.getenv(key)?.let { "$key=$it" } } + "TERM=xterm-256color"
+        val guest =
             listOf(
                 "/system/bin/linker64",
                 File(install, "bin/proot").path,
@@ -44,20 +49,32 @@ internal class ProotTerminalLaunch(
                 "${temporary.path}:/tmp",
                 "-b",
                 "${home.path}:/root",
+                "-b",
+                "${bridge.path}:/helix-manual/bin/su",
+                "-b",
+                "${bridge.path}:/helix-manual/bin/rish",
             ) + media.bindings +
-            listOf(
-                "-w",
-                "/workspace",
-                "/bin/sh",
-                "-i",
-            )
+                listOf(
+                    "-w",
+                    "/workspace",
+                    "/bin/sh",
+                    "-i",
+                )
+        argv =
+            listOf(bridge.path, "--manual-pty") +
+            listOf(hostEnvironment, commands.getValue("su"), commands.getValue("rish")).flatMap {
+                listOf(it.size.toString()) +
+                    it
+            } +
+            guest
         environment =
             mapOf(
-                "PATH" to media.path("/usr/local/bin:/usr/bin:/bin"),
+                "HELIX_TERMINAL_ID" to sessionId,
+                "PATH" to "/helix-manual/bin:" + media.path("/usr/local/bin:/usr/bin:/bin"),
                 "HELIX_FFMPEG_BRIDGE" to if (media.available) "ready-av1-bionic" else "unavailable",
                 "TERM" to "xterm-256color",
                 "HOME" to "/root",
-                "PS1" to "helix> ",
+                "PS1" to DIRECTORY_PROMPT,
                 "LD_LIBRARY_PATH" to File(install, "bin/lib").path,
                 "PROOT_LOADER" to loader.path,
                 "PROOT_TMP_DIR" to temporary.path,
@@ -65,4 +82,25 @@ internal class ProotTerminalLaunch(
     }
 
     fun spawn(): ProotPtyProcess = ProotPtyProcess.spawn(argv, environment)
+
+    private companion object {
+        // Interactive ash expands PS1 for each prompt. Keep the last three components at any name length.
+        const val DIRECTORY_PROMPT =
+            "\$(p=\${PWD#/}; prefix=/; while [ \"\${p#*/*/*/}\" != \"\$p\" ]; do " +
+                "p=\${p#*/}; prefix=.../; done; printf '%s%s' \"\$prefix\" \"\$p\")> "
+
+        val androidRuntimeVariables =
+            listOf(
+                "PATH",
+                "ANDROID_ROOT",
+                "ANDROID_DATA",
+                "ANDROID_STORAGE",
+                "ANDROID_RUNTIME_ROOT",
+                "ANDROID_ART_ROOT",
+                "ANDROID_I18N_ROOT",
+                "ANDROID_TZDATA_ROOT",
+                "BOOTCLASSPATH",
+                "DEX2OATBOOTCLASSPATH",
+            )
+    }
 }

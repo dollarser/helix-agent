@@ -28,6 +28,7 @@ import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.app.terminal.ManualTerminal
 import com.hilex.app.terminal.ManualTerminalActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -213,6 +214,111 @@ class ProotTerminalUiDeviceTest {
             }
             workspace.deleteRecursively()
         }
+    }
+
+    /** External manager policy belongs to the owned device, never to this instrumentation. */
+    @Test
+    @Suppress("LongMethod")
+    fun androidShellReturnsToOriginalForegroundGuest() {
+        val mode = InstrumentationRegistry.getArguments().getString("manualAndroidShell")
+        org.junit.Assume.assumeTrue("Requires an explicitly prepared Android shell fixture", mode != null)
+        require(mode in setOf("su-absent", "su-root", "rish-missing", "rish-denied", "rish-shell"))
+        val command = checkNotNull(mode).substringBefore('-')
+        ensureInstalledRuntime(context)
+        val terminal = checkNotNull(container.manualTerminal)
+        check(!runBlocking { terminal.hasSession() })
+        val relative = "android-shell-${UUID.randomUUID()}"
+        val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
+        val intent =
+            Intent(context, ManualTerminalActivity::class.java)
+                .putExtra(ManualTerminalActivity.DIRECTORY, relative)
+        try {
+            ActivityScenario.launch<ManualTerminalActivity>(intent).use { scenario ->
+                awaitNode("terminal-viewport")
+                awaitPhase("RUNNING")
+                send(
+                    scenario,
+                    "mkdir nested && cd nested && export KEEP=preserved; " +
+                        "printf '%s' \"$$:\$PWD:\$KEEP\" > before; $command; printf '%s' \"$?\" > status\n",
+                )
+                compose.waitUntil(10_000) { File(workspace, "nested/before").length() > 0 }
+            }
+            runBlocking {
+                val connection = terminal.attach()
+                try {
+                    verifyAndroidCommand(connection, mode)
+                    verifyGuestReturn(connection, workspace, mode)
+                } finally {
+                    connection.detach()
+                }
+            }
+        } finally {
+            runBlocking {
+                if (terminal.hasSession()) {
+                    terminal.stop()
+                    withTimeout(15_000) { while (!terminal.query().canSettle) delay(50) }
+                    terminal.settle()
+                }
+            }
+            workspace.deleteRecursively()
+        }
+    }
+
+    private suspend fun verifyAndroidCommand(
+        connection: ManualTerminal.Connection,
+        mode: String,
+    ) {
+        val transcript = StringBuilder()
+        var cursor: String? = null
+
+        suspend fun awaitOutput(pattern: Regex) {
+            val matched =
+                kotlinx.coroutines.withTimeoutOrNull(45_000) {
+                    while (!pattern.containsMatchIn(transcript)) {
+                        val batch = connection.read(cursor)
+                        cursor = batch.cursor
+                        transcript.append(batch.bytes.toString(Charsets.UTF_8))
+                        check(!batch.gapBefore && !batch.eof) { transcript.toString() }
+                        delay(50)
+                    }
+                    true
+                }
+            assertTrue("Expected $pattern; terminal output:\n$transcript", matched == true)
+        }
+        if (mode == "su-root" || mode == "rish-shell") {
+            awaitOutput(Regex("[:/][^\\r\\n]{0,40}[#$] ?(?:\\u001b\\[[0-9;]*m)*$"))
+            val uid = if (mode == "su-root") "0" else "2000"
+            val inspect =
+                "printf 'HOST_%s:%s:%s\\n' \"$(/system/bin/id -u)\" \"$(/system/bin/tty)\" " +
+                    "\"$(/system/bin/getprop ro.build.version.sdk)\"\n"
+            assertEquals("ACCEPTED", connection.write(inspect.toByteArray()))
+            awaitOutput(Regex("HOST_$uid:/dev/[^\\s:]+:[0-9]+"))
+            assertEquals("ACCEPTED", connection.write("exit 0\n".toByteArray()))
+        } else {
+            val error =
+                when (mode) {
+                    "su-absent" -> "Android su was not found"
+                    "rish-missing" -> "Install and start Shizuku"
+                    else -> "(?i)(permission.*denied|permission.*not granted|authorization.*denied)"
+                }
+            awaitOutput(Regex(error))
+        }
+    }
+
+    private suspend fun verifyGuestReturn(
+        connection: ManualTerminal.Connection,
+        workspace: File,
+        mode: String,
+    ) {
+        val nested = File(workspace, "nested")
+        val status = File(nested, "status")
+        withTimeout(10_000) { while (status.length() == 0L) delay(50) }
+        when (mode) {
+            "su-root", "rish-shell" -> assertEquals("0", status.readText())
+            "su-absent", "rish-missing" -> assertEquals("127", status.readText())
+        }
+        assertEquals("ACCEPTED", connection.write("printf '%s' \"$$:\$PWD:\$KEEP\" > after\n".toByteArray()))
+        awaitFile(nested, "after", File(nested, "before").readText())
     }
 
     private fun awaitPhase(phase: String) {

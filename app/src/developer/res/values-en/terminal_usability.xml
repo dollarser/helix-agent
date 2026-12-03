@@ -15,6 +15,7 @@
     <string name="terminal_key_down">Down arrow</string>
     <string name="terminal_key_left">Left arrow</string>
     <string name="terminal_key_right">Right arrow</string>
+    <string name="terminal_help_android_shell">Enter su for a root shell or rish for a Shizuku shell. Use id -u to check its Android UID. Type exit or press Ctrl-D to return to your Linux shell.</string>
     <string name="terminal_help_input">Tap the terminal to show the keyboard; hide it from the toolbar for more reading space. Scrolling and text selection do not request the keyboard. Expand More keys for editing shortcuts and symbols. Read-only connections cannot send input.</string>
     <string name="terminal_help_font">Uses the compact Inconsolata monospace font with pinch-to-zoom. The system supplies missing glyphs, including Chinese; terminal cells remain aligned. Font attribution is under Component licenses.</string>
 </resources>

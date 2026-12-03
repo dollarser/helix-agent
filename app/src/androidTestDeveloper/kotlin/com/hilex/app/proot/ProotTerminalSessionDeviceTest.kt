@@ -129,7 +129,7 @@ class ProotTerminalSessionDeviceTest {
                     terminal.start(relative, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
-                        awaitText(connection, "helix> ")
+                        awaitText(connection, "/workspace> ")
                         // Publish only after echo has closed the file; exists() alone can see an empty redirection.
                         assertEquals(
                             "ACCEPTED",
@@ -175,7 +175,8 @@ class ProotTerminalSessionDeviceTest {
     ) {
         val first = terminal.attach()
         try {
-            awaitText(first, "helix> ")
+            awaitText(first, "/workspace> ")
+            verifyDirectoryPrompt(first)
             assertTrue(runCatching { terminal.attach() }.isFailure)
             assertEquals(
                 "ACCEPTED",
@@ -203,6 +204,23 @@ class ProotTerminalSessionDeviceTest {
         } finally {
             second.detach()
         }
+    }
+
+    private suspend fun verifyDirectoryPrompt(connection: ManualTerminal.Connection) {
+        val name = "long directory name that should remain completely visible"
+        val path = "one/two/$name"
+
+        suspend fun command(
+            text: String,
+            prompt: String,
+        ) {
+            assertEquals("ACCEPTED", connection.write("$text\n".toByteArray()))
+            awaitText(connection, prompt)
+        }
+        command("mkdir -p '$path' && cd one/two", "/workspace/one/two> ")
+        command("cd '$name'", ".../one/two/$name> ")
+        command("cd /", "/> ")
+        command("cd /workspace", "/workspace> ")
     }
 
     private fun verifyRetainedAdmission() {

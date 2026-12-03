@@ -98,7 +98,15 @@ developer 的侧栏提供独立终端入口，无需创建或选择聊天；默�
 
 ### 使用与停止
 
+在普通终端输入 `su` 可进入设备 Root 管理器提供的 Android shell；输入 `rish` 可进入已安装的官方 Shizuku 管理器提供的 shell。输入 `id -u` 核对执行身份（通常为 ADB shell 的 `2000` 或 Root 的 `0`），输入 `exit` 或 Ctrl-D 回到原 Linux shell。两条命令仅支持交互式调用，启动 Android 子 shell 时采用系统环境；子 shell 中的 `cd` 不影响外层目录。Root 或 Shizuku 的授权按设备管理器实际提示处理。如果打开终端后才安装 Shizuku，请新建终端以发现启动器。如果 `rish` 返回 255，终端会另起一行提示检查 Shizuku 服务，并核对已发出命令的结果。API 36 上主动停止运行中的 Shizuku 服务会出现这个状态。单凭 255 无法确认具体原因或远端命令的效果。
+
+在 `rish` 中需要获取某条 Android 命令的退出码时，请在子 shell 内紧接着读取 `$?`。回到外层 shell 后，`$?` 表示本地加载器的退出状态。API 36 上的 Shizuku 13.6.0 实测中，输入 `exit 37` 后外层读到 `0`；单独启动同一官方加载器也得到 `0`。
+
+2026-12-03 的 Advanced Debug 模拟器验收覆盖 API 34 的 Magisk 30.7（`su`、UID 0）与 API 36 的 Shizuku 13.6.0（`rish`、UID 2000）。两条路径均取得 Android PTY，`exit 0` 后保留原 Linux shell 的 PID、工作目录和环境。API 36 另验证了拒绝授权后返回、缺少可用 `su` 或 Shizuku 时返回 127，以及在普通终端页面按 Ctrl-D 从 Android `/` 返回原 `/workspace`。在已授权的交互会话中终止 Shizuku 服务后，修复版实测返回 255，检查服务的说明和外层提示符各自另起一行。原 shell 的 PID、目录和环境均保留，仍可执行命令和写文件；服务保持停止。
+
 HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收起键盘”扩大阅读区域；滚动/选字不请求键盘，只读连接不可输入。静态环境/共享 UID/租期说明与许可证在“帮助”中，错误与执行状态不隐藏。底部默认提供 Esc/Tab/Ctrl-C/Ctrl-D 和方向键，“更多键”展开 Home/End/PgUp/PgDn/Del、常用 Ctrl 编辑组合和 shell 符号；方向键经原模拟器处理应用光标模式，输入仍受原有队列和归属限制。字体为 Inconsolata Regular（初始 13sp，可双指缩放），CJK 缺字使用系统回退，不改终端网格语义；设备效果按本任务实际验收单列。
+
+普通 Linux shell 的 `>` 前显示当前目录，随 `cd` 更新。根目录显示为 `/> `，不超过三级时显示完整路径；四级及以上保留最后三级，例如 `/workspace/src/app/main` 显示为 `.../src/app/main> `。单个目录名完整显示。按层级保留末尾目录的做法与 [Bash 的 PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM) 一致。API 36 的 Advanced Debug 已在真实 PRoot 会话中验证启动目录、`cd` 到三级与四级目录、保留含空格的长目录名和返回根目录。
 
 从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
 

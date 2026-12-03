@@ -358,6 +358,9 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
         for asset in ("NOTICE.txt", "Apache-2.0.txt", "libvterm-MIT.txt"):
             assert ("assets/terminal-licenses/" + asset in names) == developer
         assert any(name.endswith("/libjni_cb_term.so") for name in names) == developer
+        for abi in abis:
+            bridge = f'lib/{abi}/libhelix_terminal_bridge.so'
+            assert (bridge in names) == developer, f'wrong {flavor} manual terminal bridge: {abi}'
         native = [name for name in names if name.endswith("/libhelix_loader.so")]
         assert bool(native) == (developer and 'arm64-v8a' in abis), f"wrong {flavor} PRoot native payload"
         if developer:

@@ -860,3 +860,7 @@ API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回�
 语义点击按可操作祖先去重。多个不同目标仍拒绝（参见 [Playwright 严格匹配](https://playwright.dev/docs/locators#strictness)），不猜第一项或坐标；当前观察没有可点击节点／祖先、选择器内部重新核对发现令牌失效分别说明。诊断不放开敏感节点、截断与授权限制，不替代新观察，不自动重放输入。
 
 本次通过 Debug 宿主门禁和 Mobile Use 的 489 项单测。API 36 Developer Debug 模拟器上，真实模型在默认收尾和显式停留两次主屏旅程中分别完成一次点击、观察到目标结果、保留目标页并在原会话回复，两次均无 `ui_launch`。后台真实模型旅程仅启动一次目标测试包，独立目标记录确认任务屏上的滚动和一次点击，模型获取了含结果计数和输入文字的动作后观察。主屏无障碍、ADB 任务屏生产工具以及两种屏幕的收尾规划分别通过设备回归。[主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCompletionModelDeviceTest.kt) · [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)
+
+### Decision history — 2026-12-03：手动终端按需使用应用授权
+
+所有者确认 Root 管理器与 Shizuku 向 Helix 应用授权。获得授权后，各进程保留当前身份；人工终端显式调用设备的 `su` 或官方管理器的 `rish` 时，才按实际后端身份运行 Android 子 shell。模型工具继续按原调用的授权、范围与审计执行，QuickJS 保持原隔离 UID。[手动终端契约](../runtime/002-terminal-and-jobs.md)
