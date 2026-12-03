@@ -4,6 +4,16 @@
 
 面向用户整理重要变化，最新版本在前，不直接堆叠 Git 提交记录；分类方式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。开发预览不承诺稳定的数据或 API 兼容性。下列已发布日期采用 UTC；未发布候选不填写发布日期。
 
+## [0.0.16](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16) - 2026-12-03 (开发预览)
+
+[版本说明](docs/product/releases/v0.0.16.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
+
+### 改进
+
+- 此过渡版支持从同渠道 0.0.15 覆盖安装，并可发现后续同渠道的正式版。正式版独立安装。
+
 ## [0.0.15](https://github.com/dollarser/helix-agent/releases/tag/v0.0.15) - 2026-12-02 (开发预览)
 
 [版本说明](docs/product/releases/v0.0.15.md)

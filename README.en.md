@@ -14,11 +14,11 @@ Helix brings mobile interaction, a browser, files and tools into one conversatio
 
 Choose **Standard** for chat, browsing, documents and your local library. Choose **Advanced** if you also want Helix to operate other apps or use a Linux terminal. Both support custom APIs and on-device models. Model and offline speech downloads are separate from the APK.
 
-**v0.0.15 Development preview · 2026-12-02 UTC**
+**v0.0.16 Development preview · 2026-12-03 UTC**
 
-In Advanced, refresh the models available to a subscription account and use Mobile Use to find controls in a specific app. [Release notes](docs/product/releases/v0.0.15.en.md)
+Install this preview over 0.0.15 in the same channel. It detects future compatible stable releases, which install as separate apps. [Release notes](docs/product/releases/v0.0.16.en.md)
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
 
 ## First task: save and check a to-do list
 

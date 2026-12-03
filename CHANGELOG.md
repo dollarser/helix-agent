@@ -4,6 +4,16 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
+## [0.0.16](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16) - 2026-12-03 (Development preview)
+
+[Release notes](docs/product/releases/v0.0.16.en.md)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
+
+### Improvements
+
+- Install this preview over 0.0.15 in the same channel. It detects future compatible stable releases, which install as separate apps.
+
 ## [0.0.15](https://github.com/dollarser/helix-agent/releases/tag/v0.0.15) - 2026-12-02 (Development preview)
 
 [Release notes](docs/product/releases/v0.0.15.en.md)
