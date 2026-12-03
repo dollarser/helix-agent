@@ -21,7 +21,7 @@ os.kill(owner['pid'], 0)
 package = os.environ['HXA215_PACKAGE']
 assert package in ('com.helix.agent', 'com.helix.agent.developer')
 base = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
-runner = package + '.test/com.helix.app.HelixAndroidJUnitRunner'
+runner = package + '.test/com.hilex.app.HelixAndroidJUnitRunner'
 
 def adb(*args):
     return subprocess.check_output(base + list(args), text=True, timeout=40)
@@ -74,7 +74,7 @@ def find_session(title, label):
 def open_session(title, restored_text=None):
     failure = None
     for attempt in range(2):
-        adb('shell', 'am', 'start', '-W', '-n', package + '/com.helix.app.MainActivity')
+        adb('shell', 'am', 'start', '-W', '-n', package + '/com.hilex.app.MainActivity')
         time.sleep(1)
         try:
             # Conversation-first startup may restore this editor immediately. Its modal
@@ -141,7 +141,7 @@ assert not any(n.get('text') == 'OLD-ACCEPTED' for n in nodes('accepted-effectiv
     'normalActivity':True, 'draftRestored':True, 'acceptedHistoryVisible':True}, indent=2))
 adb('logcat', '-c')
 result = adb('shell', 'am', 'instrument', '-w', '-e', 'class',
-    'com.helix.app.ui.MessageEditRecoveryDeviceTest#verifyRevisionRecovery', runner)
+    'com.hilex.app.ui.MessageEditRecoveryDeviceTest#verifyRevisionRecovery', runner)
 (output / 'verify-instrumentation.txt').write_text(result)
 assert 'OK (1 test)' in result and 'FAILURES!!!' not in result, result
 (output / 'verify-logcat.txt').write_text(adb('logcat', '-d', '-s', 'TestRunner'))

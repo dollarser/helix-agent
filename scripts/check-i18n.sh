@@ -233,7 +233,7 @@ for path in scanned:
 display_paths = (
     "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
     "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
-    "app/src/main/kotlin/com/helix/app/infrastructure/conversation/ConversationToolDisplay.kt",
+    "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
 )
 for display_path in display_paths:
     display_text = (root / display_path).read_text(encoding="utf-8")

@@ -39,8 +39,8 @@ def main():
     for phase in ['prepare', *(['dual-recover', 'dual-final'] if args.kill_runtime else ['recover', 'recover-final'])]:
         log = args.output / f'proot-owner-{phase}.log'
         cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.proot.ProotOwnerProcessKillDeviceTest', '-e', 'proot.owner.phase', phase,
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            'com.hilex.app.proot.ProotOwnerProcessKillDeviceTest', '-e', 'proot.owner.phase', phase,
+            'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
         with log.open('w') as output:
             proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
             if phase == 'prepare':

@@ -41,15 +41,15 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 两渠道在手机本地自然日首次进入前台主界面时异步读取 ModelScope 公开更新清单。检查不阻塞启动，只有发现匹配本包名和 ABI 的更高版本才显示提示。自动检查失败时当天仍可在「设置 → 关于 Helix」手动重试；应用关闭时不定时唤醒。关于页「下载」直接打开清单中匹配当前包名和设备 ABI 的最新 APK，即使当前已安装同一版本也可下载。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
 
-固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，清单入口为该仓库的 `resolve/master/update-manifest.json`。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
+固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/official/update-manifest.json`。原 `resolve/master/update-manifest.json` 固定保留给最后的 `0.0.15` 预览版，正式版不回退到该入口。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
 
 清单格式固定 `schemaVersion: 1`，`releases` 为 1–32 项数组。每项包含：
 
 - `versionName`：语义版本（主/次/补丁与可选预发布、构建标签）；检测按其优先级比较，忽略构建标签，不以字符串字典序或固定的 Android versionCode 代替。
 - `versionCode`：APK 的真实正整数版本号，当前仍为 1；清单和实现不得擅自递增。新版本名而 versionCode 不大于当前安装时，提示系统可能拒绝覆盖，不引导卸载/清除数据。
-- `packageName`：当前支持的 `com.helix.agent`（Standard）或 `com.helix.agent.developer`（Advanced），只匹配本机安装身份。
+- `packageName`：当前支持的 `com.hilex.agent`（Standard）或 `com.hilex.agent.advanced`（Advanced），只匹配本机安装身份。正式清单出现预览或未知包名时整份无效。
 - `abis`：非空且不重复的 `arm64-v8a` / `x86_64` 列表，按本机支持的 ABI 选择。包名、版本名和 ABI 不允许重复歧义制品；优先最高版本，再按设备 ABI 优先级选择。
-- `apkUrl`：固定仓库 `resolve/<revision>/<path>.apk` 的 HTTPS 直链；禁止其他仓库、查询/片段、用户信息、编码路径、路径穿越或非 APK 目标。发布使用 `releases/v<versionName>/` 下不可覆盖的制品路径，清单只在 APK 上传并核验后最后发布。入口不锁定某个版本，不把 README 等非 APK 文件的上传时间作为更新依据。
+- `apkUrl`：固定仓库 `resolve/master/releases/v<versionName>/<filename>.apk` 的 HTTPS 直链；禁止其他仓库、查询/片段、用户信息、编码路径、路径穿越或非 APK 目标。发布使用 `releases/v<versionName>/` 下不可覆盖的制品路径，清单只在 APK 上传并核验后最后发布。入口不锁定某个版本，不把 README 等非 APK 文件的上传时间作为更新依据。
 - `sha256` / `sizeBytes`：从实际最终 APK 计算的 64 位小写十六进制摘要和字节大小，用于发布校验及显示；清单本身不是 APK 签名证明，当前浏览器下载方案不冒充应用内哈希/签名验证。
 
 正式商店渠道必须在上架前按该商店更新政策审查/接入其更新机制，不能把当前直接分发入口视为 Google Play 已合规的证明；不为预览功能提前引入新的构建渠道或 `REQUEST_INSTALL_PACKAGES` 权限。
@@ -84,6 +84,7 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 ## Decision history
 
+- 2026-12-03：正式版的前台检查、手动检查与关于页下载共用独立清单，按正式包名和 ABI 选择制品并显示对应渠道名。预览清单入口及其最后发布内容保持冻结。
 - 2026-12-03：Owner 确定首个正式版版本名为 `0.1.0`，并为 Standard、Advanced 指定独立于开发预览的安装身份，以支持与 `0.0.15` 共存。
 
 - 2026-12-01：关于页仅保留项目主页和源码、下载、检查更新和反馈问题。下载直接打开最新兼容 APK，具体版本的 GitHub Release 继续由更新弹窗打开。

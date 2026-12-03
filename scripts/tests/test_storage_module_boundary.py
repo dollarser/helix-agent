@@ -31,7 +31,7 @@ class StorageModuleBoundaryTest(unittest.TestCase):
         for path in (MODULE / 'src/main/kotlin').rglob('*.kt'):
             with self.subTest(source=path.relative_to(ROOT)):
                 source = path.read_text()
-                for forbidden in ('com.helix.app', 'com.helix.feature', 'com.helix.ui', 'androidx.compose'):
+                for forbidden in ('com.hilex.app', 'com.helix.feature', 'com.helix.ui', 'androidx.compose'):
                     self.assertNotIn(forbidden, source)
 
 

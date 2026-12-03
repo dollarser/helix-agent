@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ProotDetachedJobDeviceTest",
+  "test_class": "com.hilex.app.proot.ProotDetachedJobDeviceTest",
   "test_method": "budgetTightensLeaseAndTerminatesTheProcess",
   "status": "passed",
   "metrics": {

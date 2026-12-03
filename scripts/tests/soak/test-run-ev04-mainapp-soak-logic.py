@@ -256,7 +256,7 @@ def t_fixed_identity():
           ident["installedArtifacts"]["app"]["sha256"] == raw["installedApp"]["sha256"]
           and ident["installedArtifacts"]["test"]["sha256"] == raw["installedTest"]["sha256"])
     check("identity component = <test_pkg>/<runner> and testClass placeholder recorded",
-          ident["component"] == "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
+          ident["component"] == "com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner"
           and ident["testClass"] == m.TARGET_CLASS
           and "MainAppCombinedSoakDeviceTest" in ident["testClass"])
     check("identity records flavor + config (attribution to specific artifacts)",

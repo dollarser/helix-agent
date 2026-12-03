@@ -61,10 +61,11 @@ class ComputerHelperProcessTest(unittest.TestCase):
 
     def test_split_or_missing_package_never_spawns_a_helper(self):
         for result in ("", "package:/first.apk\npackage:/split.apk\n"):
-            with patch.object(helper, "shell", side_effect=["36\n", result]), \
+            with patch.object(helper, "shell", side_effect=["36\n", result]) as shell, \
                     patch.object(helper.subprocess, "run") as run:
                 with self.assertRaisesRegex(RuntimeError, "monolithic Advanced"):
                     helper.start_helper(["adb"], "emulator-5554", Path("unused.json"))
+                shell.assert_called_with(["adb"], "pm", "path", "com.hilex.agent.advanced", text=True)
                 run.assert_not_called()
 
     def test_failed_stop_still_cleans_all_owned_files_without_masking_startup_failure(self):

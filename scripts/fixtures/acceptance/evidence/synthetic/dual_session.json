@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ProotMultiSessionDeviceTest",
+  "test_class": "com.hilex.app.proot.ProotMultiSessionDeviceTest",
   "test_method": "dualSessionsRunConcurrentlyAndIsolateWorkspaces",
   "status": "passed",
   "metrics": {

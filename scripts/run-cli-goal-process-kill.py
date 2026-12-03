@@ -37,9 +37,9 @@ def main():
     for phase in ['prepare', 'recover', 'recover-final']:
         log = args.output / f'cli-owner-{phase}.log'
         cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.provider.CliGoalProcessKillDeviceTest', '-e', 'cli.owner.phase', phase,
+            'com.hilex.app.provider.CliGoalProcessKillDeviceTest', '-e', 'cli.owner.phase', phase,
             '-e', 'cli.owner.provider', args.provider, '-e', 'cli.owner.successful', str(args.successful).lower(),
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
         with log.open('w') as output:
             proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
             if phase == 'prepare':

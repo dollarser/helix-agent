@@ -5,7 +5,7 @@
     <string name="about_download">下载</string>
     <string name="update_available">发现新版本 %1$s</string>
     <string name="update_variant">%1$s · %2$s · %3$s</string>
-    <string name="update_preview_code">此预览版的 Android 版本号未递增，系统可能拒绝覆盖安装。请勿为此卸载应用或清除数据。</string>
+    <string name="update_version_code_warning">此版本的 Android 版本号未递增，系统可能拒绝覆盖安装。请勿为此卸载应用或清除数据。</string>
     <string name="update_browser_handoff">将在浏览器中下载，安装需你另行确认。Android 安装器会检查包名和签名，Helix 尚未验证下载文件。</string>
     <string name="update_open_failed">无法打开浏览器。</string>
     <string name="update_details">查看更新详情</string>

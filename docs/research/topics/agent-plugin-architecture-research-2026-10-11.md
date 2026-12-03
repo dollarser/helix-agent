@@ -213,7 +213,7 @@ MCP 规范将工具名称唯一性的范围限定在单个 server，聚合客户
 
 ### 4.5 Mobile Use 的原生注册路径
 
-同日补充核验时，Developer 变体的 [AutomationModule](../../../app/src/developer/kotlin/com/helix/app/automation/AutomationModule.kt) 构造 `MobileUsePlugin`，再调用 `plugins.register(plugin)`。[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) 实现 `HelixPlugin`，使用 `ToolOrigin.PluginOrigin`，将描述符和执行器组成 `List<ToolBinding>`；设备工具复用 `AutomationPermissionCenter`。这是 APK 已知 native contribution 的注册路径，没有通过 MCP server 发现这些工具。
+同日补充核验时，Developer 变体的 [AutomationModule](../../../app/src/developer/kotlin/com/hilex/app/automation/AutomationModule.kt) 构造 `MobileUsePlugin`，再调用 `plugins.register(plugin)`。[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) 实现 `HelixPlugin`，使用 `ToolOrigin.PluginOrigin`，将描述符和执行器组成 `List<ToolBinding>`；设备工具复用 `AutomationPermissionCenter`。这是 APK 已知 native contribution 的注册路径，没有通过 MCP server 发现这些工具。
 
 注册关系可以概括为：`AutomationModule → MobileUsePlugin → PluginRegistry → ToolBinding / ToolRegistry`；实际调用进入既有 Dispatcher 链。相对地，外部 MCP 能力通过 [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpDynamicToolBridge.kt) 适配进同一工具执行体系。设备后端内部采用什么 Android 服务或 IPC，不改变上层工具来源的分类。
 
@@ -267,13 +267,13 @@ MCP 规范将工具名称唯一性的范围限定在单个 server，聚合客户
 | [PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) | scope、图像范围与 bundled Skill 注入逻辑 |
 | [SkillDocument](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillDocument.kt) / [SkillLoader](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt) | 当前元数据及附加字段，尚未类型化用户/模型调用资格；allowed-tools 不授予权限 |
 | [SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) / [SkillTools](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillTools.kt) | 现有 source/name/snapshotHash 身份、会话/全局启停和资源读取 |
-| [PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt) / [PluginInstallationService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginInstallationService.kt) | 已有安装、选择、启停、修复及连接配置 |
-| [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt) / [CapabilityReadiness](../../../app/src/main/kotlin/com/helix/app/readiness/Readiness.kt) | 现有就绪投影，不能等同具体请求的执行批准 |
+| [PluginService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginService.kt) / [PluginInstallationService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginInstallationService.kt) | 已有安装、选择、启停、修复及连接配置 |
+| [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginReadinessSnapshot.kt) / [CapabilityReadiness](../../../app/src/main/kotlin/com/hilex/app/readiness/Readiness.kt) | 现有就绪投影，不能等同具体请求的执行批准 |
 | [BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt) / [BrowserOutputTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserOutputTools.kt) | 12 工具与 built-in 来源；截图 VisualArtifact |
-| [ToolVisionServices](../../../app/src/main/kotlin/com/helix/app/vision/ToolVisionServices.kt) / [ToolVisualFeedback](../../../app/src/main/kotlin/com/helix/app/chat/ToolVisualFeedback.kt) | 生产浏览器视觉注册及请求历史图像恢复 |
+| [ToolVisionServices](../../../app/src/main/kotlin/com/hilex/app/vision/ToolVisionServices.kt) / [ToolVisualFeedback](../../../app/src/main/kotlin/com/hilex/app/chat/ToolVisualFeedback.kt) | 生产浏览器视觉注册及请求历史图像恢复 |
 | [BrowserController](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) / [Browser 生命周期 ADR](../../adr/platform/002-browser-lifecycle.md) | Activity-owned WebView 与逻辑 tab 的分工 |
 | [MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) / [android-ui-task](../../../extensions/mobile-use/src/main/assets/plugins/mobile-use/skills/android-ui-task/SKILL.md) | Android 工具、截图/手势指导、接管与收尾 |
-| [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt) | 跨来源检索、精确名称优先、零命中与窗口行为 |
+| [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) | 跨来源检索、精确名称优先、零命中与窗口行为 |
 | [ToolBindingStore](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) / [McpToolSource](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolSource.kt) | 精确绑定冲突拒绝和 MCP 来源命名空间；不等于语义去重 |
 | [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpDynamicToolBridge.kt) | MCP 执行进入 Dispatcher 后调用；endpoint/schema 变化、取消和期限保留原事实 |
 | [HXA-252](../../completion-records/HXA-252.md) | 通用发现提示已交付；有限模型对照不代表其他任务或模型的普遍收益 |

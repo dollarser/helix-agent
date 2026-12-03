@@ -91,7 +91,7 @@ python3 scripts/verify-integrated-runtimes.py --avd Helix_API_36 --port 5620 --o
 python3 scripts/run-owned-emulator.py --help
 ```
 
-前两行执行既有 Runtime 回归，包括脚本 CASES 和随后按原 Job 身份核验的私有进程死亡两阶段；只验后者可用 `--proot-death-only`（仍先检查集成安装）。该驱动在提交 Job 前一次性停止 Developer 包；测试确认本地检查后 `:proot` 未启动，首个冷绑定 Job 成功。第二个 Job 写入启动标记并确认 RUNNING 后，宿主保存八份 `dumpsys power` 活动锁清单，逐份排除 Developer UID 持有的锁，再只终止原 `:proot` PID。按原 Job 查询 ORPHANED、无退出码、启动标记未重复。唤醒锁证据只覆盖采样时刻，不是持续无锁或整机耗电证明。这些检查不包含各 HXA 全部新增测试，不能充作新增功能验收。模型按 help 的实际参数为本 HXA 新类准备启动脚本到 `scripts/local/debug/YYYY-MM-DD/`，交付 developer 主 APK 与 androidTest APK、`com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner` 的人工步骤。用户手动运行时使用新 output、未占用端口和自有独占模拟器进程；默认不借现存 serial，只关闭自己启动的进程。所有者指定已有设备时明确记录使用边界，不套用 owned runner 的自动关闭流程。AVD 名/端口不适用时按本机状态显式替换并记录。
+前两行执行既有 Runtime 回归，包括脚本 CASES 和随后按原 Job 身份核验的私有进程死亡两阶段；只验后者可用 `--proot-death-only`（仍先检查集成安装）。该驱动在提交 Job 前一次性停止 Developer 包；测试确认本地检查后 `:proot` 未启动，首个冷绑定 Job 成功。第二个 Job 写入启动标记并确认 RUNNING 后，宿主保存八份 `dumpsys power` 活动锁清单，逐份排除 Developer UID 持有的锁，再只终止原 `:proot` PID。按原 Job 查询 ORPHANED、无退出码、启动标记未重复。唤醒锁证据只覆盖采样时刻，不是持续无锁或整机耗电证明。这些检查不包含各 HXA 全部新增测试，不能充作新增功能验收。模型按 help 的实际参数为本 HXA 新类准备启动脚本到 `scripts/local/debug/YYYY-MM-DD/`，交付 developer 主 APK 与 androidTest APK、`com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner` 的人工步骤。用户手动运行时使用新 output、未占用端口和自有独占模拟器进程；默认不借现存 serial，只关闭自己启动的进程。所有者指定已有设备时明确记录使用边界，不套用 owned runner 的自动关闭流程。AVD 名/端口不适用时按本机状态显式替换并记录。
 
 复核低配运行时，`emulator-config.json` 记录启动请求，`emulator.log` 可核对模拟器对 RAM 的调整。`device-properties.json` 中的 `onlineCpus` 是来宾内核报告的在线 CPU 编号列表，`memTotalKiB` 是 `/proc/meminfo` 中的总内存（KiB）。
 

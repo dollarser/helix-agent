@@ -24,7 +24,7 @@ class OwnerBuiltinLiveUiTest {
 
     private fun nodes(): List<AccessibilityNodeInfo> {
         require(arguments.getString("ownerBuiltinLive") == "synthetic-draft-only")
-        require(target in setOf("com.helix.agent", "com.helix.agent.developer"))
+        require(target in setOf("com.hilex.agent", "com.hilex.agent.advanced"))
         if (Build.VERSION.SDK_INT >= 33) automation.clearCache()
 
         fun flatten(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =

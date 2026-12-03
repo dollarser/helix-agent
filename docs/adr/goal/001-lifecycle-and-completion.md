@@ -135,7 +135,7 @@ Owner 授权统一成组工具命名，采用 `goal_create/get/update/report`，
 
 每次组装请求读取当前会话的持久状态。PLAN、只读恢复、禁用选择和调用时的真实用户请求、修订及结算检查继续生效。普通任务提到“目标”不会自动创建持久记录。
 
-验证：Developer Debug / API 36 的真实模型从普通 ACT 发现工具，随后读取并创建指定的一轮 Goal。另一次确定性生命周期测试中，模拟服务曾把 `goal_get` 结果后的 `Delivery facts` 说明当作 JSON 解析，导致后继轮失败；修正测试对业务载荷的读取后，[设备回归](../../../app/src/androidTest/kotlin/com/helix/app/ui/GoalLifecycleFlowDeviceTest.kt)验证了绑定后继轮可将 Goal 结算为 `COMPLETED`。这是测试夹具修复，不是生产授权或结算逻辑变更。
+验证：Developer Debug / API 36 的真实模型从普通 ACT 发现工具，随后读取并创建指定的一轮 Goal。另一次确定性生命周期测试中，模拟服务曾把 `goal_get` 结果后的 `Delivery facts` 说明当作 JSON 解析，导致后继轮失败；修正测试对业务载荷的读取后，[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/ui/GoalLifecycleFlowDeviceTest.kt)验证了绑定后继轮可将 Goal 结算为 `COMPLETED`。这是测试夹具修复，不是生产授权或结算逻辑变更。
 
 ## Decision history — 2026-11-26：由宿主绑定请求可见的 Goal 读取
 

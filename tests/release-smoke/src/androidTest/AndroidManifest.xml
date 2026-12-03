@@ -10,8 +10,8 @@
         </activity>
     </application>
     <queries>
-        <provider android:authorities="com.helix.agent.developer.adb-helper" />
+        <provider android:authorities="com.hilex.agent.advanced.adb-helper" />
         <package android:name="${smokeTarget}" />
-        <package android:name="${smokeTarget}.developer" />
+        <package android:name="${smokeTarget}.advanced" />
     </queries>
 </manifest>

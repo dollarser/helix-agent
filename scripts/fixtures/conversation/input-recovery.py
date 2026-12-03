@@ -27,16 +27,16 @@ VERIFY_METHODS = {
 }
 BREAKPOINTS = {
     "appended": {
-        "source": ROOT / "app/src/main/kotlin/com/helix/app/chat/ChatService.kt",
+        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
         # TurnCoordinator.start is nested inside launchTurn's transaction. Stop only after
         # the OUTERMOST transaction returned, before the worker can start a model request.
         "marker": "val coordinator = started.coordinator",
-        "class": "com.helix.app.chat.ChatService",
+        "class": "com.hilex.app.chat.ChatService",
     },
     "cancelling": {
-        "source": ROOT / "app/src/main/kotlin/com/helix/app/chat/ChatService.kt",
+        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
         "marker": "publishTurn(TurnUi(turnId, TurnState.CANCELLING",
-        "class": "com.helix.app.chat.ChatService$cancelRuntimeTurn$2",
+        "class": "com.hilex.app.chat.ChatService$cancelRuntimeTurn$2",
     },
 }
 
@@ -58,8 +58,8 @@ if flavor not in ("consumer", "developer"):
     raise RuntimeError("Unknown debug flavor: " + flavor)
 adb_path = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
 base = [adb_path, "-s", serial]
-runner = package + ".test/com.helix.app.HelixAndroidJUnitRunner"
-test_class = "com.helix.app.chat.SessionInputProcessRecoveryDeviceTest"
+runner = package + ".test/com.hilex.app.HelixAndroidJUnitRunner"
+test_class = "com.hilex.app.chat.SessionInputProcessRecoveryDeviceTest"
 
 
 def adb(*args, timeout=40):
@@ -127,7 +127,7 @@ def tap(node):
 
 
 def open_session(title):
-    adb("shell", "am", "start", "-W", "-n", package + "/com.helix.app.MainActivity")
+    adb("shell", "am", "start", "-W", "-n", package + "/com.hilex.app.MainActivity")
     navigation = wait_node(lambda node: node.get("content-desc") in ("应用导航", "App navigation"), "navigation")
     tap(navigation)
     history = wait_node(lambda node: node.get("text") in ("全部会话", "All conversations"), "history")

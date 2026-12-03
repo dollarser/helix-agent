@@ -107,8 +107,8 @@ def commit_before_kill(base, pid, job, output):
 def phase(base, port, name, output):
     path = output / f'proot-goal-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-        'com.helix.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(port),
-        '-e', 'proot.goal.kill.phase', name, '-e', 'proot.goal.result.boundary', Fixture.result_boundary, '-e', 'proot.goal.kill.offline', str(Fixture.offline_final and name == 'recover-final').lower(), '-e', 'proot.goal.kill.successful', str(Fixture.successful).lower(), '-e', 'proot.goal.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+        'com.hilex.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(port),
+        '-e', 'proot.goal.kill.phase', name, '-e', 'proot.goal.result.boundary', Fixture.result_boundary, '-e', 'proot.goal.kill.offline', str(Fixture.offline_final and name == 'recover-final').lower(), '-e', 'proot.goal.kill.successful', str(Fixture.successful).lower(), '-e', 'proot.goal.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'result-boundary':

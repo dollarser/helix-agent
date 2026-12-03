@@ -9,7 +9,7 @@ import sys
 
 PACKAGE = 'com.helix.agent.developer'
 SERVICE = PACKAGE + ':helix_js:com.helix.runtime.quickjs.JsExecutionService:'
-CASE = 'com.helix.app.CodeJavascriptRunDeviceTest#gatewayDeliversOmittedNullAndStructuredInputToJavascript'
+CASE = 'com.hilex.app.CodeJavascriptRunDeviceTest#gatewayDeliversOmittedNullAndStructuredInputToJavascript'
 EVENT = re.compile(r'^\s*(\d+\.\d+).*?\b(am_proc_start|am_proc_bound|am_proc_died|am_anr)\s*:\s*\[\d+,(\d+),')
 
 
@@ -142,7 +142,7 @@ def measure(serial, out):
         run('shell', 'atrace', '--async_start', '-b', '32768', 'am', 'sched')
         try:
             result = run('shell', 'am', 'instrument', '-w', '-e', 'class', CASE,
-                         PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner')
+                         PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner')
             passed = 'OK (1 test)' in result
             measurement = 'completed'
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:

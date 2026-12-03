@@ -10,7 +10,7 @@ internal class ReleaseDatabaseProbe(
     private val target: String,
 ) {
     init {
-        require(target.matches(Regex("com\\.helix\\.validation\\.[a-z][a-z0-9]*\\.developer")))
+        require(target.matches(Regex("com\\.helix\\.validation\\.[a-z][a-z0-9]*\\.advanced")))
         check(shell("su 0 id -u").trim() == "0") { "This boundary fixture requires emulator read-only SQLite access" }
     }
 

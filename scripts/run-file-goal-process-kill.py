@@ -56,10 +56,10 @@ class Fixture(ModelFixture):
 def phase(base, boundary, name, output, unsettled=False):
     path = output / f'{boundary}-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                  'com.helix.app.eval.FileGoalProcessKillDeviceTest',
+                  'com.hilex.app.eval.FileGoalProcessKillDeviceTest',
                   '-e', 'file.goal.kill.boundary', 'unsettled' if unsettled else 'backfill',
                   '-e', 'file.goal.kill.phase', name, '-e', 'file.goal.kill.port', str(boundary),
-                  PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner']
+                  PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':

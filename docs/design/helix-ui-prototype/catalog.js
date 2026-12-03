@@ -1,5 +1,5 @@
 /* 页面清单是评审目录和覆盖文档的共同数据源；source 相对仓库根目录。 */
-const UI='app/src/main/kotlin/com/helix/app/ui/';
+const UI='app/src/main/kotlin/com/hilex/app/ui/';
 const PAGES=[
 ['startup','启动与恢复','AppStartupScreen.kt','启动、失败、预览库重建确认','设置'],
 ['question-input','请求用户输入','UserQuestionDialog.kt','单选、多选、自填、取消','会话'],
@@ -32,7 +32,7 @@ const PAGES=[
 ['files','文件管理器','FilesScreen.kt','位置、选择、预览、编辑、恢复、引用','工具'],
 ['file','文件编辑与预览','FilesScreen.kt','直接编辑、保存冲突、恢复','工具'],
 ['location','文件位置','FileLocationNavigation.kt','应用工作区、授权目录','工具'],
-['terminal','终端','app/src/developer/kotlin/com/helix/app/terminal/ManualTerminalScreen.kt','命令、运行、停止、会话','工具'],
+['terminal','终端','app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalScreen.kt','命令、运行、停止、会话','工具'],
 ['browser','浏览器','feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt','地址、后退、标签、网页边界','工具'],
 ['git','Git 状态','GitStatusScreen.kt','当前会话仓库、差异、边界','工具'],
 ['extensions','插件','ExtensionsScreen.kt','已添加/发现/添加；配置/提示与工具/详情','扩展'],
@@ -54,7 +54,7 @@ const PAGES=[
 ['setup','首次配置','FirstLaunchNoticeScreen.kt','告知、选择模型、就绪','设置'],
 ['speech','语音设置','CloudSpeechSettings.kt','本地/云端、资源、上传说明','设置'],
 ['network','网络设置','network/NetworkSettingsActivity.kt','代理、DNS、保存、校验','设置'],
-['mobile','设备自动化','app/src/developer/kotlin/com/helix/app/automation/MobileUseSettings.kt','Advanced、授权、可用性','设置'],
+['mobile','设备自动化','app/src/developer/kotlin/com/hilex/app/automation/MobileUseSettings.kt','Advanced、授权、可用性','设置'],
 ['about','关于 Helix','AboutHelixSection.kt','渠道、版本、许可','设置']
-].map(([id,title,source,interactions,group])=>({id,title,source:source.startsWith('runtime/')||source.startsWith('feature/')||source.startsWith('app/')?source:source==='AppStartupScreen.kt'?'app/src/main/kotlin/com/helix/app/'+source:source.includes('/')?'app/src/main/kotlin/com/helix/app/'+source:UI+source,interactions,group}));
+].map(([id,title,source,interactions,group])=>({id,title,source:source.startsWith('runtime/')||source.startsWith('feature/')||source.startsWith('app/')?source:source==='AppStartupScreen.kt'?'app/src/main/kotlin/com/hilex/app/'+source:source.includes('/')?'app/src/main/kotlin/com/hilex/app/'+source:UI+source,interactions,group}));
 const SCENARIOS=[['blank','新会话 / 空白'],['login-return','模型 → 登录 → 返回'],['expired','账号过期 / 保留草稿'],['stream','生成中 / 停止'],['voice','语音 → 输入框实时识别 → 原处编辑'],['approval','工具审批 / 拒绝'],['unknown','副作用未知 / 不重放'],['blocked','Goal 阻塞 / 恢复'],['permission','麦克风拒绝'],['error','加载错误 / 重试'],['empty','检索空结果'],['loading','加载中 / 取消'],['conflict','文件版本冲突'],['first','首次启动'],['voice-timeout','录音达到 120 秒'],['voice-focus-loss','音频焦点丢失 / 停止'],['source-failure','来源提取失败 / 保留原件'],['catalog-signature','目录签名失败 / 禁止安装'],['context-save-failure','上下文保存失败 / 重试'],['system-picker','系统选择器模拟 / 拒绝 URI'],['restart-review','重启恢复 / 未知效果核对']];

@@ -597,7 +597,7 @@ OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可�
 
 同一会话在主页面与浮动聊天窗口共用待答入口。按返回键、点弹窗外部或选择稍后回答只收起面板；待答问题继续由 Room 提供，用户可从聊天界面点开再答。显式“跳过”才写入该题的忽略记录；“发送回答”沿用普通消息投递。收起不构成答案，不改变原轮次的权限或排队规则。按请求标识区分展示、提交和拒绝的参考见上节。
 
-API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/helix/app/chat/PendingQuestionHostsDeviceTest.kt)
+API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/hilex/app/chat/PendingQuestionHostsDeviceTest.kt)
 
 ## Decision history — 2026-12-01：主动再次提交与请求重投
 

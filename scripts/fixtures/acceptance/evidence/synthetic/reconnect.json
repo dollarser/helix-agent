@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ProotTerminalUiDeviceTest",
+  "test_class": "com.hilex.app.proot.ProotTerminalUiDeviceTest",
   "test_method": "pageSwitchReconnectPreservesSession",
   "status": "passed",
   "metrics": {

@@ -24,7 +24,10 @@
     <string name="knowledge_share_target">收集到 Helix</string>
     <string name="knowledge_visual_reading_hint">在会话中添加图片，或用文档工具查看扫描 PDF，即可让视觉模型识别。核对后再保存为知识。</string>
     <string name="knowledge_pending_title">未完成的保存</string>
-    <string name="knowledge_pending_message">原文件已保留。将未保存的文字另存为笔记？</string>
+    <string name="knowledge_pending_missing">未找到保存记录 %1$s 的文档。可以移除此提醒。</string>
+    <string name="knowledge_pending_changed">文档 %1$s 与保存记录不符。请恢复原始内容后重新检查。</string>
+    <string name="knowledge_pending_acknowledge">移除提醒</string>
+    <string name="knowledge_pending_recheck">重新检查</string>
     <string name="knowledge_pending_recover">另存文字为笔记</string>
     <string name="knowledge_pending_close">暂不处理</string>
     <string name="knowledge_note_save_failed">暂时无法确认保存结果，或文件已发生变化。编辑内容仍在，请重新打开资料核对后再操作。</string>

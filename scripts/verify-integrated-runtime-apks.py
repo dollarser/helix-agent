@@ -11,7 +11,11 @@ import hashlib
 import json
 import lzma
 
+import sys
+
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import require_candidate_package
 SDK = Path(os.environ.get("ANDROID_HOME", str(Path.home() / "Library/Android/sdk")))
 ANALYZER = SDK / "cmdline-tools/latest/bin/apkanalyzer"
 A = "{http://schemas.android.com/apk/res/android}"
@@ -62,7 +66,7 @@ def verify_http_network_config(app, config, resource_table=""):
 def verify_document_reader(app, package):
     """HXA-284: both channels parse untrusted PDF/DOCX only in a private isolated UID."""
     matches = [item for item in app.findall("service")
-               if item.get(A + "name") == "com.helix.app.documents.DocumentReaderService"]
+               if item.get(A + "name") == "com.hilex.app.documents.DocumentReaderService"]
     if len(matches) != 1:
         raise RuntimeError("Missing or duplicate Document parser service")
     service = matches[0]
@@ -270,7 +274,7 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
     verify_mobile_use(app, developer, mobile_config, resources)
     verify_shizuku(app, developer)
     verify_document_reader(app, package)
-    assert package == "com.helix.agent" + (".developer" if developer else "")
+    require_candidate_package("developer" if developer else "consumer", package)
     components = {element.get(A + "name"): element for element in app}
     # Network configuration belongs to global settings; the retired subscription entry must not return.
     assert "com.helix.runtime.cli.app.SubscriptionNetworkSettingsActivity" not in components
@@ -283,7 +287,7 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
         assert component.get(A + "exported") == "false", f"exported {name}"
         assert component.get(A + "process") in (suffix, package + suffix), f"wrong process {name}"
         assert component.get(A + "isolatedProcess", "false") == "false", f"unsupported isolated runtime {name}"
-    terminal = components.get("com.helix.app.terminal.ManualTerminalActivity")
+    terminal = components.get("com.hilex.app.terminal.ManualTerminalActivity")
     assert (terminal is not None) == developer
     if terminal is not None:
         assert terminal.get(A + "exported") == "false"
@@ -292,7 +296,7 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
     assert quickjs and all(element.get(A + "exported") == "false" for element in quickjs)
     permissions = {element.get(A + "name") for element in manifest.findall("uses-permission")}
     assert ("android.permission.FOREGROUND_SERVICE_SPECIAL_USE" in permissions) == developer
-    probe = "com.helix.app.proot.DetachedOwnerProbeActivity"
+    probe = "com.hilex.app.proot.DetachedOwnerProbeActivity"
     assert (probe in components) == (developer and build_type == "debug"), "debug owner-death probe leaked"
     pty_probe = "com.helix.runtime.proot.app.PtyNativeProbeService"
     assert (pty_probe in components) == (developer and build_type == "debug"), "debug PTY probe leaked"
@@ -341,12 +345,12 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
             assert (namespace in dex) == developer, f"wrong {flavor} Root dex {namespace}"
         assert "com.helix.extensions.mobileuse.automation.backend.RootAutomationService" not in components, "libsu service is not an Android component"
         for retired in (b"Lcom/helix/provider/api/CleartextAuthorization;",
-                        b"Lcom/helix/app/provider/CleartextBindingStore;"):
+                        b"Lcom/hilex/app/provider/CleartextBindingStore;"):
             if retired in dex:
                 raise RuntimeError("Obsolete HTTP consent implementation remains in APK")
         if b'Lcom/helix/runtime/media/' in dex:
             raise RuntimeError('Retired independent media Runtime is still packaged')
-        assert (b"Lcom/helix/app/proot/DetachedOwnerProbeActivity;" in dex) == (developer and build_type == "debug")
+        assert (b"Lcom/hilex/app/proot/DetachedOwnerProbeActivity;" in dex) == (developer and build_type == "debug")
         assert (b"Lcom/helix/runtime/proot/app/PtyNativeProbeService;" in dex) == (developer and build_type == "debug")
         for namespace in (b"Lcom/helix/runtime/cli/", b"Lcom/helix/runtime/proot/"):
             assert (namespace in dex) == developer, f"wrong {flavor} dex {namespace}"

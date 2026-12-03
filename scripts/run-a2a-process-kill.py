@@ -113,8 +113,8 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 def phase(base, port, name, output):
     path = output / f'a2a-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-        'com.helix.app.eval.A2aProcessKillDeviceTest', '-e', 'a2a.kill.port', str(port),
-        '-e', 'a2a.kill.phase', name, '-e', 'a2a.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+        'com.hilex.app.eval.A2aProcessKillDeviceTest', '-e', 'a2a.kill.port', str(port),
+        '-e', 'a2a.kill.phase', name, '-e', 'a2a.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':

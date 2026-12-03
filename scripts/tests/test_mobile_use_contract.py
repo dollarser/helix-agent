@@ -13,17 +13,17 @@ A = GUARD.A
 
 class MobileUseContractTest(unittest.TestCase):
     def test_system_permission_ui_is_independent_of_mobile_use(self):
-        host = ROOT / 'app/src/developer/kotlin/com/helix/app/deviceaccess'
+        host = ROOT / 'app/src/developer/kotlin/com/hilex/app/deviceaccess'
         for path in host.glob('*.kt'):
             source = path.read_text()
             self.assertNotIn('com.helix.extensions.mobileuse', source, path.name)
-            self.assertNotIn('com.helix.app.automation', source, path.name)
+            self.assertNotIn('com.hilex.app.automation', source, path.name)
             self.assertNotIn('.root("mobile-use")', source, path.name)
             self.assertNotIn('R.string.mobile_', source, path.name)
             self.assertNotIn('R.string.automation_', source, path.name)
-        screen = (ROOT / 'app/src/main/kotlin/com/helix/app/ui/SystemPermissionsScreen.kt').read_text()
+        screen = (ROOT / 'app/src/main/kotlin/com/hilex/app/ui/SystemPermissionsScreen.kt').read_text()
         self.assertNotIn('automationPermissions', screen)
-        self.assertFalse((ROOT / 'app/src/developer/kotlin/com/helix/app/automation/ShizukuSettings.kt').exists())
+        self.assertFalse((ROOT / 'app/src/developer/kotlin/com/hilex/app/automation/ShizukuSettings.kt').exists())
 
     def setUp(self):
         self.app = ET.Element('application')

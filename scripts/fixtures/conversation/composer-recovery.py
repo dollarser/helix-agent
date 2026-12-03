@@ -22,7 +22,7 @@ os.kill(owner["pid"], 0)
 package = os.environ["HXA214_PACKAGE"]
 assert package in ("com.helix.agent", "com.helix.agent.developer")
 base = [str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb"), "-s", serial]
-runner = package + ".test/com.helix.app.HelixAndroidJUnitRunner"
+runner = package + ".test/com.hilex.app.HelixAndroidJUnitRunner"
 
 
 def adb(*args):
@@ -64,7 +64,7 @@ def wait_text(text, label):
 
 
 def open_session(title):
-    adb("shell", "am", "start", "-n", package + "/com.helix.app.MainActivity")
+    adb("shell", "am", "start", "-n", package + "/com.hilex.app.MainActivity")
     time.sleep(1)
     select_session(title)
 
@@ -145,7 +145,7 @@ result = adb(
     "-w",
     "-e",
     "class",
-    "com.helix.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
+    "com.hilex.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
     runner,
 )
 (output / "verify-instrumentation.txt").write_text(result)

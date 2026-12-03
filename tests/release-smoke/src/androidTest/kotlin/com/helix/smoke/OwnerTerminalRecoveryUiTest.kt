@@ -60,7 +60,7 @@ class OwnerTerminalRecoveryUiTest {
     }
 
     private fun nodes(): List<AccessibilityNodeInfo> {
-        require(arguments.getString("targetPackage") == "com.helix.agent.developer")
+        require(arguments.getString("targetPackage") == "com.hilex.agent.advanced")
         if (Build.VERSION.SDK_INT >= 33) automation.clearCache()
 
         fun flatten(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
@@ -68,7 +68,7 @@ class OwnerTerminalRecoveryUiTest {
         return automation.rootInActiveWindow
             ?.let(::flatten)
             .orEmpty()
-            .filter { it.packageName?.toString() == "com.helix.agent.developer" && it.isVisibleToUser }
+            .filter { it.packageName?.toString() == "com.hilex.agent.advanced" && it.isVisibleToUser }
     }
 
     private fun await(label: String): AccessibilityNodeInfo {

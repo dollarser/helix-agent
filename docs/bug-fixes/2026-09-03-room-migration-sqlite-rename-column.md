@@ -124,5 +124,5 @@ do not prove all supported devices or OEM SQLite builds.
 - [HXA-034 完成记录](../completion-records/HXA-034.md)（引入 `MIGRATION_1_2`）
 - [HXA-048 完成记录](../completion-records/HXA-048.md)（设备验证发现本缺陷）
 - `core/storage/src/main/kotlin/com/helix/core/storage/HelixDatabase.kt`（`MIGRATION_1_2`）
-- `app/src/androidTest/kotlin/com/helix/app/ProductionMigrationDeviceTest.kt`（生产入口迁移回归）
+- `app/src/androidTest/kotlin/com/hilex/app/ProductionMigrationDeviceTest.kt`（生产入口迁移回归）
 - `core/storage/src/androidTest/kotlin/com/helix/core/storage/RoomMigrationFixtureTest.kt`（`v1ToV2MigrationRenamesBindingHashAndExpiresLegacyApprovals`）

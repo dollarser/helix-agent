@@ -60,10 +60,23 @@ interface DocumentStorage : DocumentReadAccess {
 
 /** Failed-publication drafts are not committed content; explicit recovery consumes them. */
 interface DocumentDraftRecovery {
-    data class Draft(
-        val token: String,
-        val file: DocumentStorage.File,
-    )
+    sealed interface Draft {
+        val token: String
+
+        data class Available(
+            override val token: String,
+            val file: DocumentStorage.File,
+        ) : Draft
+
+        data class Conflict(
+            override val token: String,
+            val reference: String,
+            val missing: Boolean,
+        ) : Draft
+    }
+
+    /** Removes only the receipt after confirming the draft and any archive row are still absent. */
+    fun acknowledgeMissing(token: String)
 
     fun drafts(): List<Draft>
 

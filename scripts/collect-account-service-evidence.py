@@ -56,12 +56,12 @@ setting = subprocess.check_output([adb, '-s', serial, 'shell', 'settings', 'get'
 if setting != '1':
     raise RuntimeError('Owned emulator keyboard preference not applied')
 # Bounded UI/capture checks use injected PCM and synthetic engines, never the microphone.
-classes = ','.join(('com.helix.app.voice.VoiceCaptureDeviceTest',
-                    'com.helix.app.ui.ReadAloudUiDeviceTest',
-                    'com.helix.app.ui.OfflineVoiceDialogDeviceTest'))
+classes = ','.join(('com.hilex.app.voice.VoiceCaptureDeviceTest',
+                    'com.hilex.app.ui.ReadAloudUiDeviceTest',
+                    'com.hilex.app.ui.OfflineVoiceDialogDeviceTest'))
 run = subprocess.run([adb, '-s', serial, 'shell', 'am', 'instrument', '-w', '-r',
                       '-e', 'class', classes,
-                      package + '.test/com.helix.app.HelixAndroidJUnitRunner'],
+                      package + '.test/com.hilex.app.HelixAndroidJUnitRunner'],
                      capture_output=True, text=True, timeout=180)
 (root / 'voice-boundaries-instrumentation.txt').write_text(run.stdout + run.stderr)
 run.check_returncode()

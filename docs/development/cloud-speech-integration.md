@@ -85,7 +85,7 @@ bash scripts/check-i18n.sh
 HELIX_SPEECH_HOST_ASR_URL=http://127.0.0.1:18767/v1/audio/transcriptions \
 HELIX_SPEECH_HOST_TTS_URL=http://127.0.0.1:18768/v1/audio/speech \
 ./gradlew :app:testConsumerDebugUnitTest \
-  --tests com.helix.app.voice.HttpSpeechTest.configuredHostServiceRoundTripUsesOnlyGeneratedSpeech \
+  --tests com.hilex.app.voice.HttpSpeechTest.configuredHostServiceRoundTripUsesOnlyGeneratedSpeech \
   --offline --max-workers=1
 ```
 
@@ -111,28 +111,28 @@ HTTP 与 WS 的地址、双头认证、ready、PCM、end、final/done、错误�
 
 | 路径 | 关键内容 |
 | --- | --- |
-| `app/src/main/kotlin/com/helix/app/voice/CloudSpeech.kt` | 配置、ASR/TTS 端口、可中断云端引擎 |
-| `app/src/main/kotlin/com/helix/app/voice/StreamingAsr.kt` | 网络上传目标、partial 能力与中断接口 |
-| `app/src/main/kotlin/com/helix/app/voice/VoiceCapture.kt` | 网络取消所有权、连接失败状态 |
-| `app/src/main/kotlin/com/helix/app/voice/ReadAloudService.kt` | 活动文本输入、音频输出、取消/容量 |
-| `app/src/main/kotlin/com/helix/app/voice/LiveReplySpeech.kt` | 可见回答帧、游标、持续文本端口 |
-| `app/src/main/kotlin/com/helix/app/voice/SpeechTextStream.kt` | 持续输入和逐段引擎的选择 |
-| `app/src/main/kotlin/com/helix/app/voice/HttpSpeech.kt` | 真实文件 ASR、WAV TTS、HTTP 生命周期 |
-| `app/src/main/kotlin/com/helix/app/voice/SpeechWav.kt` | 有界 PCM16 RIFF/WAVE 编解码 |
-| `app/src/main/kotlin/com/helix/app/voice/SpeechSettingsStore.kt` | 独立显式服务设置，不存凭据 |
-| `app/src/main/kotlin/com/helix/app/HelixApplication.kt` | 服务构建、配置更新、共享播放容量 |
-| `app/src/main/kotlin/com/helix/app/ui/InlineVoiceInput.kt` | 上传确认、目标、HTTP 无 partial 提示；转写在 composer 预览，完成后原处编辑，取消恢复旧稿，不自动发送 |
-| `app/src/main/kotlin/com/helix/app/ui/ReadAloudAction.kt` | 完整/增量朗读的用户入口与上传确认 |
-| `app/src/main/kotlin/com/helix/app/ui/LiveReplyReadAloud.kt` | 严格可见输出投影及最终消息等待 |
-| `app/src/main/kotlin/com/helix/app/ui/ConversationSection.kt` | 活动回答增量观察与显式朗读入口 |
-| `app/src/main/kotlin/com/helix/app/ui/ConversationMessage.kt` | 最终消息绑定活动回答的停止入口 |
-| `app/src/main/kotlin/com/helix/app/ui/CloudSpeechSettings.kt` | HTTP 配置与能力说明 |
-| `app/src/main/kotlin/com/helix/app/ui/SettingsScreen.kt` | 沿用现有设置结构 |
+| `app/src/main/kotlin/com/hilex/app/voice/CloudSpeech.kt` | 配置、ASR/TTS 端口、可中断云端引擎 |
+| `app/src/main/kotlin/com/hilex/app/voice/StreamingAsr.kt` | 网络上传目标、partial 能力与中断接口 |
+| `app/src/main/kotlin/com/hilex/app/voice/VoiceCapture.kt` | 网络取消所有权、连接失败状态 |
+| `app/src/main/kotlin/com/hilex/app/voice/ReadAloudService.kt` | 活动文本输入、音频输出、取消/容量 |
+| `app/src/main/kotlin/com/hilex/app/voice/LiveReplySpeech.kt` | 可见回答帧、游标、持续文本端口 |
+| `app/src/main/kotlin/com/hilex/app/voice/SpeechTextStream.kt` | 持续输入和逐段引擎的选择 |
+| `app/src/main/kotlin/com/hilex/app/voice/HttpSpeech.kt` | 真实文件 ASR、WAV TTS、HTTP 生命周期 |
+| `app/src/main/kotlin/com/hilex/app/voice/SpeechWav.kt` | 有界 PCM16 RIFF/WAVE 编解码 |
+| `app/src/main/kotlin/com/hilex/app/voice/SpeechSettingsStore.kt` | 独立显式服务设置，不存凭据 |
+| `app/src/main/kotlin/com/hilex/app/HelixApplication.kt` | 服务构建、配置更新、共享播放容量 |
+| `app/src/main/kotlin/com/hilex/app/ui/InlineVoiceInput.kt` | 上传确认、目标、HTTP 无 partial 提示；转写在 composer 预览，完成后原处编辑，取消恢复旧稿，不自动发送 |
+| `app/src/main/kotlin/com/hilex/app/ui/ReadAloudAction.kt` | 完整/增量朗读的用户入口与上传确认 |
+| `app/src/main/kotlin/com/hilex/app/ui/LiveReplyReadAloud.kt` | 严格可见输出投影及最终消息等待 |
+| `app/src/main/kotlin/com/hilex/app/ui/ConversationSection.kt` | 活动回答增量观察与显式朗读入口 |
+| `app/src/main/kotlin/com/hilex/app/ui/ConversationMessage.kt` | 最终消息绑定活动回答的停止入口 |
+| `app/src/main/kotlin/com/hilex/app/ui/CloudSpeechSettings.kt` | HTTP 配置与能力说明 |
+| `app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt` | 沿用现有设置结构 |
 | `app/src/main/res/values/strings.xml`、`values-en/strings.xml`、`values-zh-rCN/strings.xml` | 对应三套提示文案 |
-| `app/src/test/kotlin/com/helix/app/voice/CloudSpeechTest.kt` | 原 11 项端口边界测试 |
-| `app/src/test/kotlin/com/helix/app/voice/LiveReplySpeechTest.kt` | 增量、身份、取消、文本提交测试 |
-| `app/src/test/kotlin/com/helix/app/voice/HttpSpeechTest.kt` | HTTP/格式/取消及显式真实服务 profile |
-| `app/src/test/kotlin/com/helix/app/ui/LiveReplyProjectionTest.kt` | 现有可见投影边界 |
+| `app/src/test/kotlin/com/hilex/app/voice/CloudSpeechTest.kt` | 原 11 项端口边界测试 |
+| `app/src/test/kotlin/com/hilex/app/voice/LiveReplySpeechTest.kt` | 增量、身份、取消、文本提交测试 |
+| `app/src/test/kotlin/com/hilex/app/voice/HttpSpeechTest.kt` | HTTP/格式/取消及显式真实服务 profile |
+| `app/src/test/kotlin/com/hilex/app/ui/LiveReplyProjectionTest.kt` | 现有可见投影边界 |
 | `provider/api/src/main/kotlin/com/helix/provider/api/wire/OkHttpWireClient.kt` | 正确设置显式请求体 Content-Type |
 | `provider/api/src/test/kotlin/com/helix/provider/api/wire/OkHttpWireClientTest.kt` | multipart socket 回归 |
 | `docs/adr/platform/004-offline-voice-input.md`、`docs/development/status.md`、本说明 | 同一 ADR、实施事实与证据 |
@@ -141,7 +141,7 @@ HTTP 与 WS 的地址、双头认证、ready、PCM、end、final/done、错误�
 
 Owner 明确请求模拟器测试。使用现有 API36 ARM64 AVD 的独立 `-read-only -no-snapshot -no-window -no-audio` 实例，端口 5598，由 `scripts/run-owned-emulator.py` 校验 APK 包/runner、冻结安装件、记录系统与哈希并只关闭自建进程组；保留既有 emulator-5554。键盘与 IME 由现有 helper 设置。使用注入 PCM、合成文字和合成音频，不采集环境声音或读取用户录音。最终客户端模拟器范围 `passed`；真实服务范围 `failed`（401，等待现行鉴权契约），详见本节末。
 
-首轮在安装前因 runner 参数错误被校验拒绝，没有启动设备；纠正为 APK 实际的 `com.helix.app.HelixAndroidJUnitRunner` 后执行 12 项，8 通过、4 个已有录音 UI 测试超时。原因是“已授权”夹具没有授予新安装应用录音权限，现增加仅 sdk_gphone 模拟器的显式权限准备，保留注入 PCM 与原断言，重跑后的这 12 项全部通过。新增 `CloudSpeechDeviceTest` 两项分别检查 Android 实际 HTTP 合成/上传（传输断言，非严格质量验收）及增量重复/停止/跨会话不再播放。实际服务地址通过 instrumentation 参数明确提供 `speechAsrUrl` / `speechTtsUrl`，不作为应用默认值；Android 模拟器使用 `10.0.2.2` 宿主桥，避免混淆设备自身 127.0.0.1。
+首轮在安装前因 runner 参数错误被校验拒绝，没有启动设备；纠正为 APK 实际的 `com.hilex.app.HelixAndroidJUnitRunner` 后执行 12 项，8 通过、4 个已有录音 UI 测试超时。原因是“已授权”夹具没有授予新安装应用录音权限，现增加仅 sdk_gphone 模拟器的显式权限准备，保留注入 PCM 与原断言，重跑后的这 12 项全部通过。新增 `CloudSpeechDeviceTest` 两项分别检查 Android 实际 HTTP 合成/上传（传输断言，非严格质量验收）及增量重复/停止/跨会话不再播放。实际服务地址通过 instrumentation 参数明确提供 `speechAsrUrl` / `speechTtsUrl`，不作为应用默认值；Android 模拟器使用 `10.0.2.2` 宿主桥，避免混淆设备自身 127.0.0.1。
 
 Standard 随后真实 profile 运行 14 项，13 通过、实际 TTS 请求因 `SPEECH_HTTP_401` 失败，没有进入 ASR 上传，不能声称完成 Android 云端往返。主机同路径无鉴权合成请求也返回 `401 Unauthorized` / `WWW-Authenticate: ClientID`，证据 `build/speech-emulator-host-tts-headers.txt`；服务契约已与最初“无鉴权”描述不同。已向 Owner 请求现行鉴权头与测试 ClientID 或恢复无鉴权。未猜测凭据、绕过拒绝或修改防火墙。未提供真实 profile 的通用设备套件会明确 skip 该项；提供 profile 后的 401 始终失败，原失败结果不被离线 skip 覆盖。
 
@@ -152,8 +152,8 @@ python3 scripts/run-owned-emulator.py \
   --avd Helix_Validation_API36_20261012 --port 5598 \
   --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk \
   --test-apk app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk \
-  --classes com.helix.app.voice.CloudSpeechDeviceTest,com.helix.app.voice.VoiceCaptureDeviceTest,com.helix.app.ui.ReadAloudUiDeviceTest,com.helix.app.ui.OfflineVoiceDialogDeviceTest \
-  --runner com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner \
+  --classes com.hilex.app.voice.CloudSpeechDeviceTest,com.hilex.app.voice.VoiceCaptureDeviceTest,com.hilex.app.ui.ReadAloudUiDeviceTest,com.hilex.app.ui.OfflineVoiceDialogDeviceTest \
+  --runner com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner \
   --output build/speech-emulator-consumer-20261021-hermetic \
   --raw-results --gpu swiftshader --timeout 600
 ```

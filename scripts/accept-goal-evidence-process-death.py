@@ -13,8 +13,8 @@ import subprocess
 import time
 
 PACKAGE = 'com.helix.agent.developer'
-RUNNER = PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner'
-TEST = 'com.helix.app.goal.GoalEvidenceProcessKillDeviceTest'
+RUNNER = PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner'
+TEST = 'com.hilex.app.goal.GoalEvidenceProcessKillDeviceTest'
 
 
 def exercise(prefix, output, boundary):

@@ -55,7 +55,7 @@ def collect(serial, destination):
     (output / 'projection-load.json').write_text(json.dumps(report, indent=2))
     # Instrumentation normally ends its application process. Establish an unmeasured
     # launch before diagnostics and the five separately verified new-PID samples.
-    warmup = adb('shell', 'am', 'start', '-W', '-n', package + '/com.helix.app.MainActivity')
+    warmup = adb('shell', 'am', 'start', '-W', '-n', package + '/com.hilex.app.MainActivity')
     assert re.search(r'^Status: ok$', warmup, re.MULTILINE)
     (output / 'warmup-launch.txt').write_text(warmup)
     time.sleep(1)
@@ -66,7 +66,7 @@ def collect(serial, destination):
         current = adb('shell', 'pidof', package).split()
         assert len(current) == 1 and current[0].isdigit()
         kill_emulator_app(base, package, int(current[0]))
-        raw = adb('shell', 'am', 'start', '-W', '-n', package + '/com.helix.app.MainActivity')
+        raw = adb('shell', 'am', 'start', '-W', '-n', package + '/com.hilex.app.MainActivity')
         (output / f'startup-{i}.txt').write_text(raw)
         after = adb('shell', 'pidof', package).split()
         assert len(after) == 1 and after[0].isdigit()

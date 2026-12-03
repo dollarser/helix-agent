@@ -16,7 +16,7 @@
 | Skill 正文 | 模型通过 `skills_read` 按需读取，或本次可信用户显式调用的持久激活 | 任务流程、决策与完成条件；用户参数单独标记 |
 | 参考资料 | `skills_read_resource`，沿用同一快照 hash、来源及调用资格 | 详细规则、例子和长参考；内容变化使旧身份失效 |
 
-当前入口：[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)、[PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)。工具执行、权限、历史和压缩继续由既有宿主负责。Skill/MCP 文本不授予 capability、屏幕共享或跨会话权限；管理预览不等同执行读取。
+当前入口：[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)、[PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)。工具执行、权限、历史和压缩继续由既有宿主负责。Skill/MCP 文本不授予 capability、屏幕共享或跨会话权限；管理预览不等同执行读取。
 
 Mobile Use 的 `required.md`、短 `SKILL.md` 与 Android 参考资料均随插件打包，运行引擎仍属于 `extensions/mobile-use`。Browser 使用同样模式；Documents 本轮将 Kotlin 中的短指导归入自身 `required.md`；Chat Reply 是零工具指导插件，操作手机依赖当前会话另行选用和授权的 Mobile Use。
 

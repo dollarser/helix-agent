@@ -79,9 +79,9 @@ class ModelFixture(http.server.BaseHTTPRequestHandler):
 def run_phase(base, port, phase, output, protocol, boundary):
     path = output / f"model-kill-{phase}.log"
     command = base + ["shell", "am", "instrument", "-w", "-r", "-e", "class",
-        "com.helix.app.chat.ModelStreamProcessKillDeviceTest", "-e", "model.kill.port", str(port),
+        "com.hilex.app.chat.ModelStreamProcessKillDeviceTest", "-e", "model.kill.port", str(port),
         "-e", "model.kill.phase", phase, "-e", "model.kill.protocol", protocol, "-e", "model.kill.boundary", boundary,
-        "com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner"]
+        "com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner"]
     with path.open("w") as log:
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
         if phase == "prepare":

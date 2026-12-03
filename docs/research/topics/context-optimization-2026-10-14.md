@@ -23,9 +23,9 @@
 
 ### 2.1 当前路径
 
-1. [ConversationReferenceResolver.prepare](../../../app/src/main/kotlin/com/helix/app/infrastructure/chat/ConversationReferenceResolver.kt) 在输入接受时生成有界引用快照。后续引用的是已保存内容，不是源会话的实时链接。
-2. [ChatRequestAssembler.persistedRow / referenceContext](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt) 将消息正文与保存的引用合并，并附上 `UNTRUSTED_CONVERSATION_REFERENCE` 标记，随后构建模型消息。
-3. [ContextCompaction.plan](../../../app/src/main/kotlin/com/helix/app/agent/ContextCompaction.kt) 另读历史；[ContextHistoryMapping.rows](../../../app/src/main/kotlin/com/helix/app/agent/ContextHistoryMapping.kt) 只读 `ContextHistory.read` 的消息正文，未追加引用。
+1. [ConversationReferenceResolver.prepare](../../../app/src/main/kotlin/com/hilex/app/infrastructure/chat/ConversationReferenceResolver.kt) 在输入接受时生成有界引用快照。后续引用的是已保存内容，不是源会话的实时链接。
+2. [ChatRequestAssembler.persistedRow / referenceContext](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) 将消息正文与保存的引用合并，并附上 `UNTRUSTED_CONVERSATION_REFERENCE` 标记，随后构建模型消息。
+3. [ContextCompaction.plan](../../../app/src/main/kotlin/com/hilex/app/agent/ContextCompaction.kt) 另读历史；[ContextHistoryMapping.rows](../../../app/src/main/kotlin/com/hilex/app/agent/ContextHistoryMapping.kt) 只读 `ContextHistory.read` 的消息正文，未追加引用。
 4. [ContextSegments.remainingRequest](../../../core/agent/src/main/kotlin/com/helix/core/agent/ContextSegments.kt) 验证实际历史与物化历史的数量、顺序及规范消息一致性；这里只排除类型化视觉投影的差异。正文不同会返回 `null`，上层因此得不到压缩计划。
 
 触发需要压缩被请求／达到条件、存在可压缩组，并且参与一致性检查的历史仍包含引用。**引用位于保留尾部也会阻断旧前缀的压缩**，不要求引用本身正在被压缩。这不是“所有带引用的发送都会失败”，也没有证据表明它必然导致提前结束。
@@ -49,15 +49,15 @@
 
 - 同一个编译批次共享已读取的数据。只提取公共拼接函数、随后两次独立读取数据库，不能完全解决不同版本混用；明确读取一致性边界，文件内容以冻结引用和 hash 验证。
 - 同一规范内容同时产生 `ContextSourceRow.messages` 和 `content`。[ContextCompiler.serializeRow](../../../core/agent/src/main/kotlin/com/helix/core/agent/ContextCompiler.kt) 实际把 `content` 送给摘要模型；二者不能各自拼接。
-- 展开的引用及边界标记也要计入物化字节限制、输入估算和摘要预算。[ContextHistory](../../../app/src/main/kotlin/com/helix/app/agent/ContextHistory.kt) 目前在读取正文前按 contentRef 计量；不能在该上限之外无限追加引用。
+- 展开的引用及边界标记也要计入物化字节限制、输入估算和摘要预算。[ContextHistory](../../../app/src/main/kotlin/com/hilex/app/agent/ContextHistory.kt) 目前在读取正文前按 contentRef 计量；不能在该上限之外无限追加引用。
 - 保留严格相等检查及原身份核验。不要删除引用来“让两边相等”，不要按文本相似度、位置猜测或忽略任意正文差异来放行。
 - send、backfill、retry、fork、recovery 复用物化规则，但不要求所有未来请求永久复用同一快照。输入接受快照保持原内容；新请求可依据当前合法状态重建；每次请求内部版本一致。重试／恢复仍重验权限、绑定、附件字节与目标配置。
 - 视觉像素是经披露和能力检查后的请求投影，不应复制进压缩正文；保留现有 `withoutVisualProjection` 的窄边界。
-- 现有 [RoomTurnRoundStore.commitCompaction](../../../app/src/main/kotlin/com/helix/app/infrastructure/agent/RoomTurnRoundStore.kt) 已在事务内检查取消并提交摘要及调用结算；新增一致性身份应接入这一 owner。测试摘要生成期间历史／checkpoint 变化的提交与拒绝条件，不能另造一个 checkpoint 提交者。这里是需补验证的契约，尚未证明存在并发漏洞。
+- 现有 [RoomTurnRoundStore.commitCompaction](../../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnRoundStore.kt) 已在事务内检查取消并提交摘要及调用结算；新增一致性身份应接入这一 owner。测试摘要生成期间历史／checkpoint 变化的提交与拒绝条件，不能另造一个 checkpoint 提交者。这里是需补验证的契约，尚未证明存在并发漏洞。
 
 ## 3. 统一预算：共享容量计算，分开硬限制与选择策略
 
-[ModelInputEstimate](../../../core/agent/src/main/kotlin/com/helix/core/agent/ModelInputEstimate.kt) 已把 instructions、history／工具参数、schemas、images 汇总；单张图片的估算仍是通用余量，不是 Provider 实际精确计费。[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/helix/app/mcp/ToolDiscoveryWorkset.kt) 的近期 schema 预算为 64 KiB、小 MCP 提前曝光预算为 16 KiB；新发现组及其前置工具优先完整保留，64 KiB 不是全部模型工具的统一硬上限。[PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) 分别装入 required instructions、目录和本 Turn 激活内容。
+[ModelInputEstimate](../../../core/agent/src/main/kotlin/com/helix/core/agent/ModelInputEstimate.kt) 已把 instructions、history／工具参数、schemas、images 汇总；单张图片的估算仍是通用余量，不是 Provider 实际精确计费。[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) 的近期 schema 预算为 64 KiB、小 MCP 提前曝光预算为 16 KiB；新发现组及其前置工具优先完整保留，64 KiB 不是全部模型工具的统一硬上限。[PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) 分别装入 required instructions、目录和本 Turn 激活内容。
 
 建议在现有编译器上增加一次全请求分配，不再在每个装配器内独立推测“还有多少空间”：
 
@@ -84,11 +84,11 @@
 
 首先改善 1,000 字符硬切：按完整条目／段落和 Unicode 边界截取，给出截断及继续读取入口；把真实内容 hash 与 scope 带入选择记录，区分缺失、未启用、权限不足和超预算。若检索质量有证据不足，再比较固定摘要、短索引、确定性关键词候选三种方式；不默认增加一次模型检索调用，也不引入向量库或后台 Memory Agent。
 
-继续保持 [ADR-AGENT-013](../../adr/agent/013-markdown-memory.md) 的默认关闭、独立自动维护开关、可信 Project 成员关系、expectedHash 冲突与不可信内容边界。[SystemPromptContext.registerMemory](../../../app/src/main/kotlin/com/helix/app/application/context/SystemPromptContext.kt) 当前先检查外部读取权限；新的“相关性”不能越过权限加载正文。仓库 `MEMORY.md` 与应用的 global／project Memory 不能因同名或相似内容合并来源。
+继续保持 [ADR-AGENT-013](../../adr/agent/013-markdown-memory.md) 的默认关闭、独立自动维护开关、可信 Project 成员关系、expectedHash 冲突与不可信内容边界。[SystemPromptContext.registerMemory](../../../app/src/main/kotlin/com/hilex/app/application/context/SystemPromptContext.kt) 当前先检查外部读取权限；新的“相关性”不能越过权限加载正文。仓库 `MEMORY.md` 与应用的 global／project Memory 不能因同名或相似内容合并来源。
 
 ### 4.2 连续性：事实投影、语义摘要和操作凭据分开
 
-已有 [JobObservationContext](../../../app/src/main/kotlin/com/helix/app/chat/JobObservationContext.kt) 从持久审计读取并按当前工具绑定／策略过滤，`ContextCompiler.withJobObservations` 有界注入观察时间、原身份和审计来源，并明确 terminal 不等于任务成功。应复用这些结构，补齐一般对话压缩所需的原用户约束、后续纠正和来源，而非从零再写一个 Job／任务摘要系统。
+已有 [JobObservationContext](../../../app/src/main/kotlin/com/hilex/app/chat/JobObservationContext.kt) 从持久审计读取并按当前工具绑定／策略过滤，`ContextCompiler.withJobObservations` 有界注入观察时间、原身份和审计来源，并明确 terminal 不等于任务成功。应复用这些结构，补齐一般对话压缩所需的原用户约束、后续纠正和来源，而非从零再写一个 Job／任务摘要系统。
 
 每项“关键约束”保留消息来源和适用范围；后来的用户纠正可以替代旧要求。未经确认的模型推断始终标为推断，工具已退出、命令已成功和用户任务已验收分开。摘要不能生成权限、把 UNKNOWN 改成成功，或直接修改 durable 任务状态。也不把所有历史工具结果都永久钉住；重要结果保留可核验引用。
 
@@ -96,17 +96,17 @@ Mobile Use 的长期会话授权与短期 node／gesture 凭据是不同事实�
 
 ### 4.3 结果与视觉：先保证可找回，再优化相关性
 
-[ToolModelResult](../../../app/src/main/kotlin/com/helix/app/chat/ToolModelResult.kt) 对符合条件、超过 16 KiB 的成功结果生成 2,048 个 Unicode code point 预览和 `resultRef`，并非所有结果固定截断。[ToolResultReadTool](../../../app/src/main/kotlin/com/helix/app/chat/ToolResultReadTool.kt) 只读同一会话已结算成功结果，逐页读取不重执行原工具；原始完整输出仍是事实来源。
+[ToolModelResult](../../../app/src/main/kotlin/com/hilex/app/chat/ToolModelResult.kt) 对符合条件、超过 16 KiB 的成功结果生成 2,048 个 Unicode code point 预览和 `resultRef`，并非所有结果固定截断。[ToolResultReadTool](../../../app/src/main/kotlin/com/hilex/app/chat/ToolResultReadTool.kt) 只读同一会话已结算成功结果，逐页读取不重执行原工具；原始完整输出仍是事实来源。
 
 建议由领域提供有界、类型明确的模型投影：保留操作状态、错误／部分完成、关键定位、范围／分页信息和结果来源，再选预览正文。先覆盖实际会丢掉关键信息的尾部错误、跨页表格、搜索命中等场景；未知格式保留现有安全回退，不能递归删除同名用户字段或截破 JSON。复用原结果存储／审计，不为上下文建立第二份业务输出。
 
-[ToolImageWindow](../../../app/src/main/kotlin/com/helix/app/vision/ToolImageWindow.kt) 的两张窗口与 [ToolVisualFeedback](../../../app/src/main/kotlin/com/helix/app/chat/ToolVisualFeedback.kt) 的来源／披露复核有明确价值。应分别比较文档跨页对照、图表比较和 Mobile Use 连续动作：前者可能需要明确保留两页，后者更需要新鲜屏幕；不能统一扩大历史图片数量。
+[ToolImageWindow](../../../app/src/main/kotlin/com/hilex/app/vision/ToolImageWindow.kt) 的两张窗口与 [ToolVisualFeedback](../../../app/src/main/kotlin/com/hilex/app/chat/ToolVisualFeedback.kt) 的来源／披露复核有明确价值。应分别比较文档跨页对照、图表比较和 Mobile Use 连续动作：前者可能需要明确保留两页，后者更需要新鲜屏幕；不能统一扩大历史图片数量。
 
 重读必须验证引用仍存在、属于可访问会话／scope、hash 与内容一致；失效或回收给出事实，不能悄悄拿当前文件冒充旧快照。保留文档／页码／版本／截图时间，记录真正送入哪次请求的像素；有本地图片文件、有模型引用、成功编码、Provider 收到和模型正确理解是不同验证层。改变窗口或跨 Turn 选择需更新 [ADR-AGENT-011](../../adr/agent/011-tool-multimodal-vision-feedback.md)，继续遵守对应截图／普通图片的有效披露契约。
 
 ### 4.4 诊断：解释这一次请求，避免复制敏感正文
 
-[PromptSnapshotRecord](../../../app/src/main/kotlin/com/helix/app/agent/PromptSnapshotRecord.kt) 已保存段名、顺序、scope、来源、信任级别和 hash；[ADR-AGENT-006](../../adr/agent/006-model-data-budget-boundaries.md) 已有 `budget.request/admitted/result` 与 `context.compaction`。建议在同一审计／manifest 体系增加有界元数据：
+[PromptSnapshotRecord](../../../app/src/main/kotlin/com/hilex/app/agent/PromptSnapshotRecord.kt) 已保存段名、顺序、scope、来源、信任级别和 hash；[ADR-AGENT-006](../../adr/agent/006-model-data-budget-boundaries.md) 已有 `budget.request/admitted/result` 与 `context.compaction`。建议在同一审计／manifest 体系增加有界元数据：
 
 | 诊断维度 | 建议记录 |
 | --- | --- |

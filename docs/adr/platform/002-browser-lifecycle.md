@@ -81,7 +81,7 @@ Browser 进入统一插件选择与工具治理，手动浏览继续按 Activity
 
 HXA-276 已完成单一贡献、选择与手动浏览的主机/API36 有界验收，见[276证据](../../evidence/development/hxa276-browser-contribution-2026-10-12.md)。HXA-277 资源接线与授权 API36 有界验收见[277证据](../../evidence/development/hxa277-native-resource-lifetime-2026-10-12.md)；HXA-279已接入14工具，实际验收见[279证据](../../evidence/development/hxa279-browser-observation-2026-10-12.md)；覆盖工具唯一来源、选择撤销、无 host、空列表与 scope 过滤、等待 deadline/取消、导航失效、owner 替换、迟到回调、共享引用及清理失败。设备/模型对照固定已有标签、延迟条件、旧 token、同名控件歧义、截图未披露、动作结果未知六类旅程，并记录手动浏览及图像回流是否保持；具体授权和入口由对应 HXA 管理。
 
-2026-11-04 的首页预热、明确关闭和普通标签恢复通过 `scripts/check-all.sh --debug` 与本地 `Helix_API_36` / API 36 / arm64 Developer Debug 有界验收。[界面用例](../../../app/src/androidTest/kotlin/com/helix/app/ui/BrowserLifecycleUiDeviceTest.kt)覆盖原生首页、保留实际页面及未提交输入、关闭/取消、历史与 Cookie 保留、只保存普通标签、内存回收和保存失败；[进程用例](../../../app/src/androidTest/kotlin/com/helix/app/ui/BrowserSessionRestartDeviceTest.kt)分三次进程验证普通恢复、关闭后恢复、新身份及不自动重放。真实 MainActivity 后台/锁屏返回、重建、任务页面像素与旧 owner 回调回归通过。设备测试等待异步会话读取及 owner 绑定，并以系统返回键验证新弹窗取消，不把发出输入事件当作界面已处理。
+2026-11-04 的首页预热、明确关闭和普通标签恢复通过 `scripts/check-all.sh --debug` 与本地 `Helix_API_36` / API 36 / arm64 Developer Debug 有界验收。[界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserLifecycleUiDeviceTest.kt)覆盖原生首页、保留实际页面及未提交输入、关闭/取消、历史与 Cookie 保留、只保存普通标签、内存回收和保存失败；[进程用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserSessionRestartDeviceTest.kt)分三次进程验证普通恢复、关闭后恢复、新身份及不自动重放。真实 MainActivity 后台/锁屏返回、重建、任务页面像素与旧 owner 回调回归通过。设备测试等待异步会话读取及 owner 绑定，并以系统返回键验证新弹窗取消，不把发出输入事件当作界面已处理。
 
 此结论不包含真机、其他 API/OEM、Release/R8、外部账号或固定性能增益；没有把页面销毁解释为进程 RSS 归零。其他实现范围仍以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
 
@@ -138,7 +138,7 @@ Owner 要求完成浏览器任务页面归属、恢复与返回原会话闭环�
 
 Owner 授权浏览器优化与模拟器验证，暂不使用真机或发布。采用项目已锁定的 WebKit 官方异步启动接口，不升级依赖、不创建预热空页。将原生首页与网页导航分开，普通退出保留实例，明确关闭才释放页面；普通手动标签地址/标题可持久恢复，但使用新身份且由用户重新打开。任务来源与不记录历史标签不持久化，继续保留活动调用的原身份、取消/未知结果和 URL 策略。此决定扩展 11-02 阶段未实现的普通标签恢复，不恢复旧页面执行、授权或未提交状态。验收按实际成功候选、合成页面/进程重启与资源释放证据结算，不外推到所有设备或网站。
 
-同日设备复核实际复现：隐藏网页的延迟 alert 仍覆盖原生首页及其他界面，离开时已显示的确认框也未结束回调。修正为页面状态和实际 View 可见性共同限制弹窗，网页脱离窗口时取消已有结果，销毁时移除新增监听；不销毁为普通返回保留的页面。[延迟弹窗用例](../../../app/src/androidTest/kotlin/com/helix/app/ui/BrowserDialogVisibilityDeviceTest.kt)验证隐藏页三种弹窗均完成取消、可见页三种弹窗正常交互，以及隐藏时已有结果只完成一次。
+同日设备复核实际复现：隐藏网页的延迟 alert 仍覆盖原生首页及其他界面，离开时已显示的确认框也未结束回调。修正为页面状态和实际 View 可见性共同限制弹窗，网页脱离窗口时取消已有结果，销毁时移除新增监听；不销毁为普通返回保留的页面。[延迟弹窗用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserDialogVisibilityDeviceTest.kt)验证隐藏页三种弹窗均完成取消、可见页三种弹窗正常交互，以及隐藏时已有结果只完成一次。
 
 
 ## Decision history — 2026-11-11：高频表单动作

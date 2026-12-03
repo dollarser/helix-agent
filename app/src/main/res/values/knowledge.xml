@@ -24,7 +24,10 @@
     <string name="knowledge_share_target">收集到 Helix</string>
     <string name="knowledge_visual_reading_hint">Attach an image in chat, or view scanned PDF pages with document tools, to use the vision model. Review the result before saving it as knowledge.</string>
     <string name="knowledge_pending_title">Unfinished saves</string>
-    <string name="knowledge_pending_message">The original file is kept. Save the unsaved text as a new note?</string>
+    <string name="knowledge_pending_missing">The document for save %1$s is missing. You can dismiss this notice.</string>
+    <string name="knowledge_pending_changed">Document %1$s no longer matches the save record. Restore the expected document and check again.</string>
+    <string name="knowledge_pending_acknowledge">Dismiss missing save</string>
+    <string name="knowledge_pending_recheck">Check again</string>
     <string name="knowledge_pending_recover">Save as note</string>
     <string name="knowledge_pending_close">Later</string>
     <string name="knowledge_note_save_failed">Could not confirm the save, or the file changed. Your edits are still here. Reopen the document to check before trying again.</string>

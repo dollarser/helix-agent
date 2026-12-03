@@ -103,10 +103,10 @@ def main():
                 age_owned_result(base, job, args.output)
             log = args.output / f'cli-owner-{phase}.log'
             cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                'com.helix.app.provider.CliResultOwnerKillDeviceTest', '-e', 'cli.result.phase', phase,
+                'com.hilex.app.provider.CliResultOwnerKillDeviceTest', '-e', 'cli.result.phase', phase,
                 '-e', 'cli.result.expired', str(args.expired).lower(),
                 '-e', 'cli.result.boundary', args.boundary, '-e', 'cli.result.localOnly', str(args.local_only).lower(),
-                'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+                'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
             with log.open('w') as output:
                 proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
                 if phase == 'prepare':

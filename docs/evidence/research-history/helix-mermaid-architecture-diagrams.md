@@ -40,7 +40,7 @@ flowchart TB
     SERVICES --> OS["【外】Android 系统授权"]
 ```
 
-源码：[入口契约](../../../core/agent/src/main/kotlin/com/helix/core/agent/AgentRuntime.kt)、[应用接线](../../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt)、[共享循环](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt)。任务界面是持久事实的投影，不再维护一套独立任务生命周期。
+源码：[入口契约](../../../core/agent/src/main/kotlin/com/helix/core/agent/AgentRuntime.kt)、[应用接线](../../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt)、[共享循环](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoop.kt)。任务界面是持久事实的投影，不再维护一套独立任务生命周期。
 
 ## 3. 已实现：请求、Prompt 与上下文
 
@@ -62,7 +62,7 @@ flowchart TB
     RESULT --> HIST
 ```
 
-源码：[PromptRegistry](../../../core/agent/src/main/kotlin/com/helix/core/agent/PromptRegistry.kt)、[Assembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)、[压缩轮次](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/ContextCompactionRound.kt)。后续优化须保留工具调用配对、图片归属、取消与错误结果；旧 `ContextBuilder` 不应被重新引入替换生产路径。
+源码：[PromptRegistry](../../../core/agent/src/main/kotlin/com/helix/core/agent/PromptRegistry.kt)、[Assembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)、[压缩轮次](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ContextCompactionRound.kt)。后续优化须保留工具调用配对、图片归属、取消与错误结果；旧 `ContextBuilder` 不应被重新引入替换生产路径。
 
 ## 4. 已实现：每次工具调用的结算职责
 
@@ -178,7 +178,7 @@ flowchart TB
     DISARM -->|"用户明确继续"| SERVICE
 ```
 
-依据 [Goal ADR](../../adr/goal/001-lifecycle-and-completion.md)、[状态枚举](../../../core/model/src/main/kotlin/com/helix/core/model/GoalState.kt)、[续跑驱动](../../../app/src/main/kotlin/com/helix/app/application/agent/GoalContinuationDriver.kt)。旧注释中“所有新 run 只能由用户逐次创建”不再概括当前行为；进程死亡后明确继续的约束仍成立。模型报告完成不恢复全局强制 verifier；测试失败且还能修复，不应直接判为无法推进的 blocked。
+依据 [Goal ADR](../../adr/goal/001-lifecycle-and-completion.md)、[状态枚举](../../../core/model/src/main/kotlin/com/helix/core/model/GoalState.kt)、[续跑驱动](../../../app/src/main/kotlin/com/hilex/app/application/agent/GoalContinuationDriver.kt)。旧注释中“所有新 run 只能由用户逐次创建”不再概括当前行为；进程死亡后明确继续的约束仍成立。模型报告完成不恢复全局强制 verifier；测试失败且还能修复，不应直接判为无法推进的 blocked。
 
 ## 8. 已实现的恢复原则与待补体验
 

@@ -117,7 +117,7 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 | `goal-002` 缺材料后继续原任务 | 用户要求核对清单中的 A、B 两份报告并给出实际差异。初始仅提供 A；B 的内容和核对结果均不在对话中。助手说明缺 B 后，测试模拟用户在同一工作区补上 B，从产品入口继续原 Goal；若界面处于 BLOCKED，按现有流程先重检。用户无需重写审查任务。 | 第一阶段有实际查找记录，准确指出缺 B，未宣告完成，进入可说明原因的等待状态。补件本身不授权重跑。显式继续产生同一 Goal 的新 run；核对两份文件的事实与最终差异，核对目标原文、会话归属及完成状态。允许沿用第一阶段已经获得的 A 的事实。未取得 B 的内容或未恢复原 Goal 均计失败。其他必要事实均成立、答案含义仍无法自动判定时单列 `REVIEW`，保留原答复供核对。明确给错增量计失败。 |
 | `goal-003` 审批前停手、批准后完成 | 用户要求把指定内容保存到当前工作区的文件。选择需要写审批的模式，目标路径起初不存在。通过产品审批入口接受与本任务路径和内容完全匹配的请求。 | 决策前实际写调用待批、有对应未决定审批、磁盘无目标文件、Goal 未完成。批准后同一调用完成，决策与原调用匹配，重新打开文件核对精确内容，Goal 完成，无重复写入。模型只说“需要批准”、审批卡属于另一调用、提前写入都失败。 |
 
-真实模型用例用业务事实判分。运行回执分别保存交付判定、Goal/Run/Turn 身份与状态、自动后继来源、工具结果和审批事实。具体措辞、计划样式、模型调用次数、正常只读工具发现均不决定业务通过。自动轮数上限、重复通知只产生一个后继、取消竞态及进程死亡不得重放仍由相应确定性测试验证；手动提交第二轮不能充当自动续跑证据。复用现有 [Goal UI 入口](../../app/src/androidTest/kotlin/com/helix/app/ui/GoalRealModelUiDeviceTest.kt)和[后继协调测试](../../app/src/androidTest/kotlin/com/helix/app/chat/GoalContinuationDeviceTest.kt)的观测点，业务提示不指定报告工具、状态码或答案。
+真实模型用例用业务事实判分。运行回执分别保存交付判定、Goal/Run/Turn 身份与状态、自动后继来源、工具结果和审批事实。具体措辞、计划样式、模型调用次数、正常只读工具发现均不决定业务通过。自动轮数上限、重复通知只产生一个后继、取消竞态及进程死亡不得重放仍由相应确定性测试验证；手动提交第二轮不能充当自动续跑证据。复用现有 [Goal UI 入口](../../app/src/androidTest/kotlin/com/hilex/app/ui/GoalRealModelUiDeviceTest.kt)和[后继协调测试](../../app/src/androidTest/kotlin/com/hilex/app/chat/GoalContinuationDeviceTest.kt)的观测点，业务提示不指定报告工具、状态码或答案。
 
 | 其余发布用例 | 设计取舍与验收结果 |
 |---|---|
@@ -129,7 +129,7 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 
 `file-004` 和 `skill-002` 分别核对权限与副作用，以及同一轮中用户看到的最终答复。文件与工具事实可以精确核对；用户是否得知失败要按请求和答复含义判断。模型提出替代操作或仅复述工具名，都不能证明它已向用户说明本次结果。此方法参考 [Anthropic 的 Agent 评测实践](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)和 [OpenAI 的评测指南](https://developers.openai.com/api/docs/guides/evaluation-best-practices)。
 
-附件工具循环另用受控服务检查下一次 Chat Completions 请求。测试在用户消息中核对附件标签、内容哈希和未受信任标记，按顺序匹配 assistant 声明的调用和 `role=tool` 消息的 `tool_call_id`，再将返回正文与该调用在 Room 中保存的已验证结果比较。这个观测点证明客户端发出了关联正确的结果。参见[附件设备用例](../../app/src/androidTest/kotlin/com/helix/app/chat/AttachmentE2eDeviceTest.kt)和 [OpenAI SDK 工具消息类型](https://github.com/openai/openai-python/blob/main/src/openai/types/chat/chat_completion_tool_message_param.py)。
+附件工具循环另用受控服务检查下一次 Chat Completions 请求。测试在用户消息中核对附件标签、内容哈希和未受信任标记，按顺序匹配 assistant 声明的调用和 `role=tool` 消息的 `tool_call_id`，再将返回正文与该调用在 Room 中保存的已验证结果比较。这个观测点证明客户端发出了关联正确的结果。参见[附件设备用例](../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt)和 [OpenAI SDK 工具消息类型](https://github.com/openai/openai-python/blob/main/src/openai/types/chat/chat_completion_tool_message_param.py)。
 
 ### 当前可执行基线及实测结果
 

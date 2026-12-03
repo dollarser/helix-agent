@@ -12,21 +12,21 @@ args = parser.parse_args()
 output = Path(args.output)
 output.mkdir(parents=True, exist_ok=False)
 classes = ','.join([
-    'com.helix.app.connector.ConnectorLifecycleDeviceTest',
-    'com.helix.app.connector.ConnectorSnapshotReferenceDeviceTest',
-    'com.helix.app.connector.ConnectorCatalogDeviceTest',
-    'com.helix.app.connector.ConnectorSendBoundaryDeviceTest',
-    'com.helix.app.connector.ConnectorDispatchDeviceTest',
-    'com.helix.app.connector.ConnectorSessionPanelDeviceTest',
-    'com.helix.app.connector.ConnectorDeviceTest',
-    'com.helix.app.ConnectorInstallationDeviceTest',
-    'com.helix.app.marketplace.MarketplaceDeviceTest',
-    'com.helix.app.SkillInstallationDeviceTest',
-    'com.helix.app.SkillToolsDeviceTest',
-    'com.helix.app.McpToolDiscoveryDeviceTest',
-    'com.helix.app.SessionPermissionDeviceTest',
-    'com.helix.app.chat.SessionForkDeviceTest',
-    'com.helix.app.connector.ConnectorUiDeviceTest',
+    'com.hilex.app.connector.ConnectorLifecycleDeviceTest',
+    'com.hilex.app.connector.ConnectorSnapshotReferenceDeviceTest',
+    'com.hilex.app.connector.ConnectorCatalogDeviceTest',
+    'com.hilex.app.connector.ConnectorSendBoundaryDeviceTest',
+    'com.hilex.app.connector.ConnectorDispatchDeviceTest',
+    'com.hilex.app.connector.ConnectorSessionPanelDeviceTest',
+    'com.hilex.app.connector.ConnectorDeviceTest',
+    'com.hilex.app.ConnectorInstallationDeviceTest',
+    'com.hilex.app.marketplace.MarketplaceDeviceTest',
+    'com.hilex.app.SkillInstallationDeviceTest',
+    'com.hilex.app.SkillToolsDeviceTest',
+    'com.hilex.app.McpToolDiscoveryDeviceTest',
+    'com.hilex.app.SessionPermissionDeviceTest',
+    'com.hilex.app.chat.SessionForkDeviceTest',
+    'com.hilex.app.connector.ConnectorUiDeviceTest',
 ])
 storage_classes = ','.join([
     'com.helix.core.storage.FreshSchemaDeviceTest',
@@ -38,7 +38,7 @@ port = 5660
 for api in (29, 36):
     for flavor in ('consumer', 'developer'):
         package = 'com.helix.agent' + ('.developer' if flavor == 'developer' else '')
-        runner = package + '.test/com.helix.app.HelixAndroidJUnitRunner'
+        runner = package + '.test/com.hilex.app.HelixAndroidJUnitRunner'
         batch = f'api{api}-{flavor}'
         command = [sys.executable, 'scripts/run-owned-emulator.py',
                    '--avd', f'Helix191_API{api}', '--port', str(port),

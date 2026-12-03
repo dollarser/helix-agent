@@ -35,62 +35,59 @@ class MediaStoreDocuments(
         namespaceLock = locks.computeIfAbsent(receipt) { Any() }
     }
 
-    @Synchronized
-    override fun list(directory: String): List<DocumentStorage.File> {
-        var total = 0L
-        return references(directory).mapNotNull { id ->
-            val file =
-                try {
-                    read(id, MAX_TEXT_BYTES)
-                } catch (missing: java.io.FileNotFoundException) {
-                    if (exists(uri(id))) throw missing
-                    null
+    override fun list(directory: String): List<DocumentStorage.File> =
+        operation {
+            var total = 0L
+            listEntries(directory).mapNotNull { entry ->
+                readIfPresent(entry.reference, MAX_TEXT_BYTES)?.also {
+                    total += it.bytes.size
+                    check(total <= MAX_CATALOG_BYTES) { "DOCUMENT_CATALOG_SIZE_LIMIT" }
                 }
-            file?.also {
-                total += it.bytes.size
-                check(total <= MAX_CATALOG_BYTES) { "DOCUMENT_CATALOG_SIZE_LIMIT" }
+            }
+        }
+
+    override fun references(directory: String): List<String> = entries(directory).map { it.reference }
+
+    override fun entries(directory: String): List<DocumentStorage.Entry> = operation { listEntries(directory) }
+
+    private fun listEntries(directory: String): List<DocumentStorage.Entry> {
+        recover()
+        val relative = directory(directory)
+        val unpublished = draftRecords().map { it.second.getProperty("new") }.toSet()
+        return requireNotNull(
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                    "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
+                    "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+                arrayOf(relative, owner),
+                "${MediaStore.MediaColumns._ID} ASC",
+            ),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    check(size < MAX_FILES) { "DOCUMENT_CATALOG_LIMIT" }
+                    val id = cursor.getLong(0).toString()
+                    if (id !in unpublished) add(DocumentStorage.Entry(id, cursor.getString(1)))
+                }
             }
         }
     }
 
-    @Synchronized
-    override fun references(directory: String): List<String> = entries(directory).map { it.reference }
-
-    @Synchronized
-    override fun entries(directory: String): List<DocumentStorage.Entry> =
-        operation {
-            recover()
-            val relative = directory(directory)
-            val unpublished = draftRecords().map { it.second.getProperty("new") }.toSet()
-            requireNotNull(
-                resolver.query(
-                    collection,
-                    arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-                        "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
-                        "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                    arrayOf(relative, owner),
-                    "${MediaStore.MediaColumns._ID} ASC",
-                ),
-            ).use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) {
-                        check(size < MAX_FILES) { "DOCUMENT_CATALOG_LIMIT" }
-                        val id = cursor.getLong(0).toString()
-                        if (id !in unpublished) add(DocumentStorage.Entry(id, cursor.getString(1)))
-                    }
-                }
-            }
-        }
-
-    @Synchronized
     override fun read(
         reference: String,
         maxBytes: Int,
+    ): DocumentStorage.File = operation { readFile(reference, maxBytes) }
+
+    private fun readFile(
+        reference: String,
+        maxBytes: Int,
+        expectedDirectory: String? = null,
     ): DocumentStorage.File {
         require(maxBytes in 1..MAX_FILE_BYTES)
         val uri = uri(reference)
-        val name = metadata(uri).first
+        val name = metadata(uri, expectedDirectory).first
         val bytes =
             requireNotNull(resolver.openInputStream(uri)).use { input ->
                 val output = ByteArrayOutputStream()
@@ -98,7 +95,7 @@ class MediaStoreDocuments(
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    check(output.size() + count <= maxBytes) { "DOCUMENT_SIZE_LIMIT" }
+                    if (output.size() + count > maxBytes) throw RowConflict(reference, "DOCUMENT_SIZE_LIMIT")
                     output.write(buffer, 0, count)
                 }
                 output.toByteArray()
@@ -106,7 +103,6 @@ class MediaStoreDocuments(
         return DocumentStorage.File(reference, name, bytes, DocumentStorage.hash(bytes))
     }
 
-    @Synchronized
     override fun save(
         directory: String,
         name: String,
@@ -118,14 +114,14 @@ class MediaStoreDocuments(
             recover()
             val values = values(directory, name, bytes.size, mimeType)
             previous?.let {
-                check(read(it.reference, MAX_FILE_BYTES).hash == it.hash) { "DOCUMENT_CONFLICT_RELOAD" }
+                check(readFile(it.reference, MAX_FILE_BYTES).hash == it.hash) { "DOCUMENT_CONFLICT_RELOAD" }
             }
             val target = requireNotNull(resolver.insert(collection, values)) { "DOCUMENT_CREATE_FAILED" }
             val reference = ContentUris.parseId(target).toString()
             var prepared = false
             try {
                 requireNotNull(resolver.openOutputStream(target, "w")).use { it.write(bytes) }
-                val written = read(reference, MAX_FILE_BYTES)
+                val written = readFile(reference, MAX_FILE_BYTES)
                 check(written.hash == DocumentStorage.hash(bytes)) { "DOCUMENT_WRITE_UNVERIFIED" }
                 val record =
                     Properties().apply {
@@ -141,7 +137,7 @@ class MediaStoreDocuments(
                 prepared = true
                 recover()
                 check(draftRecords().none { it.second.getProperty("new") == reference }) { "DOCUMENT_CONFLICT_RELOAD" }
-                read(reference, MAX_FILE_BYTES)
+                readFile(reference, MAX_FILE_BYTES)
             } catch (failure: Exception) {
                 if (!prepared) {
                     try {
@@ -174,11 +170,10 @@ class MediaStoreDocuments(
         }
     }
 
-    @Synchronized
     override fun delete(previous: DocumentStorage.File) =
         operation {
             recover()
-            check(read(previous.reference, MAX_FILE_BYTES).hash == previous.hash) { "DOCUMENT_CONFLICT_RELOAD" }
+            check(readFile(previous.reference, MAX_FILE_BYTES).hash == previous.hash) { "DOCUMENT_CONFLICT_RELOAD" }
             check(resolver.delete(uri(previous.reference), null, null) == 1) { "DOCUMENT_DELETE_UNCONFIRMED" }
         }
 
@@ -206,7 +201,6 @@ class MediaStoreDocuments(
             }
         }
 
-    @Synchronized
     override fun discardOwnedPending(
         directory: String,
         expectedName: String,
@@ -242,12 +236,16 @@ class MediaStoreDocuments(
         val record = Properties().apply { Files.newInputStream(receipt).use { load(it) } }
         check(record.getProperty("format") == "1")
         val next = record.getProperty("new")
-        val nextFile = read(next, MAX_FILE_BYTES)
-        if (nextFile.hash != record.getProperty("hash")) {
+        try {
+            val nextFile = readIfPresent(next)
+            if (nextFile == null || nextFile.hash != record.getProperty("hash")) {
+                retainDraft()
+            } else {
+                reconcile(record, nextFile)
+            }
+        } catch (_: RowConflict) {
             retainDraft()
-            return
         }
-        reconcile(record, nextFile)
     }
 
     private fun reconcile(
@@ -257,7 +255,7 @@ class MediaStoreDocuments(
         val next = nextFile.reference
         val old = record.getProperty("old")
         val pending = metadata(uri(next)).second
-        val previous = if (old.isNotEmpty() && exists(uri(old))) read(old, MAX_FILE_BYTES) else null
+        val previous = if (old.isNotEmpty()) readIfPresent(old) else null
         val changed = previous != null && previous.hash != record.getProperty("oldHash")
         val missing = pending && old.isNotEmpty() && previous == null
         if (changed || missing) {
@@ -274,15 +272,19 @@ class MediaStoreDocuments(
                 ) == 1,
             ) { "DOCUMENT_PUBLICATION_UNCONFIRMED" }
         }
-        check(!metadata(uri(next)).second && read(next, MAX_FILE_BYTES).hash == nextFile.hash)
-        if (previous != null) {
-            if (read(previous.reference, MAX_FILE_BYTES).hash != previous.hash) {
-                retainDraft()
-                return
-            }
-            check(resolver.delete(uri(old), null, null) == 1) { "DOCUMENT_REPLACEMENT_UNCONFIRMED" }
+        if (readIfPresent(next)?.hash != nextFile.hash) {
+            retainDraft()
+            return
         }
-        Files.delete(receipt)
+        check(!metadata(uri(next)).second)
+        if (previous != null && readIfPresent(previous.reference)?.hash != previous.hash) {
+            retainDraft()
+        } else {
+            if (previous != null) {
+                check(resolver.delete(uri(old), null, null) == 1) { "DOCUMENT_REPLACEMENT_UNCONFIRMED" }
+            }
+            Files.delete(receipt)
+        }
     }
 
     private fun retainDraft() {
@@ -318,9 +320,16 @@ class MediaStoreDocuments(
         operation {
             recover()
             draftRecords().map { (token, record) ->
-                val file = draftFile(record)
-                DocumentDraftRecovery.Draft(token, file)
+                inspectDraft(token, record)
             }
+        }
+
+    override fun acknowledgeMissing(token: String) =
+        operation {
+            val record = draftRecords().single { it.first == token }.second
+            val draft = inspectDraft(token, record)
+            check(draft is DocumentDraftRecovery.Draft.Conflict && draft.missing) { "DOCUMENT_RECOVERY_CONFLICT" }
+            Files.delete(conflicts.resolve("$token.properties"))
         }
 
     override fun completeDraft(
@@ -328,7 +337,9 @@ class MediaStoreDocuments(
         expectedHash: String,
     ) = operation {
         val record = draftRecords().single { it.first == token }.second
-        val file = draftFile(record)
+        val draft = inspectDraft(token, record)
+        check(draft is DocumentDraftRecovery.Draft.Available) { "DOCUMENT_RECOVERY_CONFLICT" }
+        val file = draft.file
         check(file.hash == expectedHash) { "DOCUMENT_RECOVERY_CONFLICT" }
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q || record.containsKey("archive")) {
             archiveByCopy(token, record, file)
@@ -338,12 +349,54 @@ class MediaStoreDocuments(
         Files.delete(conflicts.resolve("$token.properties"))
     }
 
-    private fun draftFile(record: Properties): DocumentStorage.File {
+    private fun readIfPresent(
+        reference: String,
+        maxBytes: Int = MAX_FILE_BYTES,
+        expectedDirectory: String? = null,
+    ): DocumentStorage.File? =
+        try {
+            readFile(reference, maxBytes, expectedDirectory)
+        } catch (missing: java.io.FileNotFoundException) {
+            if (exists(uri(reference))) throw missing
+            null
+        }
+
+    private fun inspectDraft(
+        token: String,
+        record: Properties,
+    ): DocumentDraftRecovery.Draft {
         val original = record.getProperty("new")
         val archive = record.getProperty("archive")
-        val reference = if (archive != null && !exists(uri(original))) archive else original
-        return read(reference, MAX_FILE_BYTES).also {
-            check(it.hash == record.getProperty("hash")) { "DOCUMENT_RECOVERY_CONFLICT" }
+        val file: DocumentStorage.File?
+        val copy: DocumentStorage.File?
+        try {
+            file = readIfPresent(original)
+            copy = archive?.let { readIfPresent(it, expectedDirectory = directory("recovered")) }
+        } catch (conflict: RowConflict) {
+            return DocumentDraftRecovery.Draft.Conflict(token, conflict.reference, missing = false)
+        }
+        val candidate = file ?: copy
+        val hash = record.getProperty("hash")
+        return when {
+            candidate == null -> {
+                DocumentDraftRecovery.Draft.Conflict(token, original, missing = true)
+            }
+
+            archive != null && copy?.hash != hash -> {
+                DocumentDraftRecovery.Draft.Conflict(
+                    token,
+                    archive,
+                    missing = false,
+                )
+            }
+
+            candidate.hash != hash -> {
+                DocumentDraftRecovery.Draft.Conflict(token, candidate.reference, missing = false)
+            }
+
+            else -> {
+                DocumentDraftRecovery.Draft.Available(token, candidate)
+            }
         }
     }
 
@@ -357,16 +410,16 @@ class MediaStoreDocuments(
         val archive = record.getProperty("archive") ?: prepareArchive(token, record, file)
         val target = uri(archive)
         val pending = metadata(target, directory("recovered")).second
-        check(read(archive, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
+        check(readFile(archive, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
         if (pending) {
             val publish = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             check(resolver.update(target, publish, null, null) == 1) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
         }
-        check(!metadata(target, directory("recovered")).second && read(archive, MAX_FILE_BYTES).hash == file.hash)
+        check(!metadata(target, directory("recovered")).second && readFile(archive, MAX_FILE_BYTES).hash == file.hash)
         val original = record.getProperty("new")
         check(original != archive)
         if (exists(uri(original))) {
-            check(read(original, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
+            check(readFile(original, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
             check(resolver.delete(uri(original), null, null) == 1) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
         }
     }
@@ -381,7 +434,7 @@ class MediaStoreDocuments(
         val reference = ContentUris.parseId(target).toString()
         try {
             requireNotNull(resolver.openOutputStream(target, "w")).use { it.write(file.bytes) }
-            check(read(reference, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_WRITE_UNVERIFIED" }
+            check(readFile(reference, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_WRITE_UNVERIFIED" }
             record.setProperty("archive", reference)
             val output = ByteArrayOutputStream().also { record.store(it, null) }
             AtomicFileWriter.writeAtomic(conflicts.resolve("$token.properties"), output.toByteArray())
@@ -408,7 +461,7 @@ class MediaStoreDocuments(
                 null,
             ) == 1,
         ) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
-        check(read(file.reference, MAX_FILE_BYTES).hash == file.hash)
+        check(readFile(file.reference, MAX_FILE_BYTES).hash == file.hash)
     }
 
     private fun metadata(
@@ -431,12 +484,21 @@ class MediaStoreDocuments(
         ).use { cursor ->
             if (!cursor.moveToFirst()) throw java.io.FileNotFoundException("Document is unavailable")
             val relative = cursor.getString(1)
-            check(relative.startsWith(root) && (expectedDirectory == null || relative == expectedDirectory)) {
-                "DOCUMENT_OUTSIDE_LIBRARY"
+            if (!relative.startsWith(root) || (expectedDirectory != null && relative != expectedDirectory)) {
+                throw RowConflict(ContentUris.parseId(uri).toString(), "DOCUMENT_OUTSIDE_LIBRARY")
             }
-            check(cursor.getString(3) == owner) { "DOCUMENT_REQUIRES_ADOPTION" }
+            if (cursor.getString(3) !=
+                owner
+            ) {
+                throw RowConflict(ContentUris.parseId(uri).toString(), "DOCUMENT_REQUIRES_ADOPTION")
+            }
             cursor.getString(0) to (cursor.getInt(2) != 0)
         }
+
+    private class RowConflict(
+        val reference: String,
+        message: String,
+    ) : IllegalStateException(message)
 
     private fun exists(uri: Uri): Boolean =
         requireNotNull(resolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)).use {

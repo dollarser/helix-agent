@@ -25,13 +25,14 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from device_baseline.summary import (
     KNOWN_PHASE_RUNNER_CLASSES, KNOWN_EXISTING_FAILURES,
     KNOWN_ENVIRONMENT_LIMITATIONS, summarize,
 )
 from instrumentation_junit import parse as parse_status_records
 
-HEALTH_PROBE_CLASS = "com.helix.app.infrastructure.agent.TurnReviewResolutionDeviceTest#deterministicReviewClosesOldTurnAndGoalRunWithoutOpeningAnotherModelCall"
+HEALTH_PROBE_CLASS = "com.hilex.app.infrastructure.agent.TurnReviewResolutionDeviceTest#deterministicReviewClosesOldTurnAndGoalRunWithoutOpeningAnotherModelCall"
 
 
 def get_git_commit() -> str:
@@ -263,13 +264,9 @@ def main():
     run_id = f"run-{int(time.time())}"
 
     # Target packages
-    if args.flavor == "consumer":
-        target_pkg = "com.helix.agent"
-    else:
-        target_pkg = "com.helix.agent.developer"
-    target_pkg = args.application_id or target_pkg
+    target_pkg = args.application_id or APPLICATION_IDS[args.flavor]
     test_pkg = f"{target_pkg}.test"
-    runner = f"{test_pkg}/com.helix.app.HelixAndroidJUnitRunner"
+    runner = instrumentation_runner(target_pkg)
 
     # Setup output directory
     if args.out_dir:

@@ -17,9 +17,9 @@ PACKAGE = 'com.helix.agent.developer'
 def phase(base, boundary, name, output):
     path = output / f'{boundary}-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                  'com.helix.app.chat.FilePublishProcessKillDeviceTest',
+                  'com.hilex.app.chat.FilePublishProcessKillDeviceTest',
                   '-e', 'file.kill.phase', name, '-e', 'file.kill.boundary', boundary,
-                  PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner']
+                  PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':

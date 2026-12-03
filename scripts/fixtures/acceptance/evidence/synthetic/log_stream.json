@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ProotLogStreamDeviceTest",
+  "test_class": "com.hilex.app.proot.ProotLogStreamDeviceTest",
   "test_method": "logStreamDeliversBoundedChunksAndHonorsCancel",
   "status": "passed",
   "metrics": {

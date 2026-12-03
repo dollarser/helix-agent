@@ -15,18 +15,20 @@ readonly developer_apk="$project_root/app/build/outputs/apk/developer/debug/app-
 readonly sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 readonly apkanalyzer_bin="$sdk_root/cmdline-tools/latest/bin/apkanalyzer"
 
-readonly helper_provider="com.helix.app.automation.adb.AdbHelperProvider"
+readonly helper_provider="com.hilex.app.automation.adb.AdbHelperProvider"
 if [[ "${1:-}" == "--helper-release-boundary" ]]; then
-    python3 - "$apkanalyzer_bin" "$project_root" <<'PYTHON'
+    PYTHONPATH="$project_root/scripts" python3 - "$apkanalyzer_bin" "$project_root" <<'PYTHON'
 import subprocess, sys, xml.etree.ElementTree as ET
+from candidate_identity import APPLICATION_IDS, require_candidate_package
 from pathlib import Path
 analyzer, root = sys.argv[1:]
 android = "{http://schemas.android.com/apk/res/android}"
-provider = "com.helix.app.automation.adb.AdbHelperProvider"
-main = "com.helix.app.automation.adb.AdbHelperMain"
+provider = "com.hilex.app.automation.adb.AdbHelperProvider"
+main = "com.hilex.app.automation.adb.AdbHelperMain"
 for channel in ("consumer", "developer"):
     apk = Path(root) / f"app/build/outputs/apk/{channel}/release/app-{channel}-release-unsigned.apk"
     manifest = ET.fromstring(subprocess.check_output([analyzer, "manifest", "print", str(apk)], text=True))
+    require_candidate_package(channel, manifest.get("package"))
     app = manifest.find("application")
     assert app is not None and app.get(android + "debuggable", "false") == "false"
     entries = [p for p in app.findall("provider") if p.get(android + "name") == provider]
@@ -35,7 +37,7 @@ for channel in ("consumer", "developer"):
     else:
         assert len(entries) == 1
         entry = entries[0]
-        assert entry.get(android + "authorities") == "com.helix.agent.developer.adb-helper"
+        assert entry.get(android + "authorities") == APPLICATION_IDS[channel] + ".adb-helper"
         assert entry.get(android + "exported") == "true"
         assert entry.get(android + "permission") == "android.permission.INTERACT_ACROSS_USERS_FULL"
         subprocess.run([analyzer, "dex", "code", "--class", main, "--method", "main([Ljava/lang/String;)V", str(apk)],
@@ -53,26 +55,15 @@ for required_file in "$consumer_apk" "$developer_apk" "$apkanalyzer_bin"; do
     fi
 done
 
-assert_application_id() {
-    local apk="$1"
-    local expected="$2"
-    local actual
-    actual="$($apkanalyzer_bin manifest application-id "$apk")"
-    if [[ "$actual" != "$expected" ]]; then
-        printf 'Unexpected applicationId for %s: expected %s, got %s\n' "$apk" "$expected" "$actual" >&2
-        exit 1
-    fi
-}
-
-assert_application_id "$consumer_apk" "com.helix.agent"
-assert_application_id "$developer_apk" "com.helix.agent.developer"
 # Both installed channels must be able to request the same platform grant. Check the
 # packaged manifests, not permission-name strings (the latter also occur in tool code).
-python3 - "$apkanalyzer_bin" "$consumer_apk" "$developer_apk" <<'PYTHON'
+PYTHONPATH="$project_root/scripts" python3 - "$apkanalyzer_bin" "$consumer_apk" "$developer_apk" <<'PYTHON'
 import subprocess, sys, xml.etree.ElementTree as ET
+from candidate_identity import require_candidate_package
 android = "{http://schemas.android.com/apk/res/android}"
-for apk in sys.argv[2:]:
+for channel, apk in zip(("consumer", "developer"), sys.argv[2:]):
     manifest = ET.fromstring(subprocess.check_output([sys.argv[1], "manifest", "print", apk], text=True))
+    require_candidate_package(channel, manifest.get("package"))
     permissions = manifest.findall("uses-permission")
     for name, limit in (("MANAGE_EXTERNAL_STORAGE", None), ("READ_EXTERNAL_STORAGE", "29"), ("WRITE_EXTERNAL_STORAGE", "29")):
         entries = [p for p in permissions if p.get(android + "name") == "android.permission." + name]

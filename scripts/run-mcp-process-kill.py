@@ -101,8 +101,8 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 def phase(base, port, name, output):
     path = output / f'mcp-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-        'com.helix.app.eval.McpProcessKillDeviceTest', '-e', 'mcp.kill.port', str(port),
-        '-e', 'mcp.kill.phase', name, 'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+        'com.hilex.app.eval.McpProcessKillDeviceTest', '-e', 'mcp.kill.port', str(port),
+        '-e', 'mcp.kill.phase', name, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':

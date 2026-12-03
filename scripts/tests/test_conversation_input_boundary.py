@@ -34,18 +34,18 @@ class ConversationInputBoundaryTest(unittest.TestCase):
             with self.subTest(source=path.relative_to(ROOT)):
                 source = path.read_text()
                 self.assertIn('package com.helix.feature.conversation', source)
-                self.assertNotIn('com.helix.app', source)
+                self.assertNotIn('com.hilex.app', source)
                 self.assertNotIn('com.helix.core.storage', source)
                 self.assertNotIn('androidx.room', source)
 
     def test_app_uses_moved_state_machine_and_receipt_contract(self):
-        screen = (ROOT / 'app/src/main/kotlin/com/helix/app/ui/AppConversationRoute.kt').read_text()
+        screen = (ROOT / 'app/src/main/kotlin/com/hilex/app/ui/AppConversationRoute.kt').read_text()
         service = (MODULE / 'src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt').read_text()
         self.assertIn(f'import {PACKAGE}.ConversationDraftBuffer', screen)
         self.assertTrue(f'import {PACKAGE}.ChatSubmissionReceipt' in service,
                         'ChatService must consume the feature receipt contract')
-        self.assertFalse((ROOT / 'app/src/main/kotlin/com/helix/app/ui/ConversationDraftBuffer.kt').exists())
-        self.assertFalse((ROOT / 'app/src/main/kotlin/com/helix/app/chat/ChatSubmission.kt').exists())
+        self.assertFalse((ROOT / 'app/src/main/kotlin/com/hilex/app/ui/ConversationDraftBuffer.kt').exists())
+        self.assertFalse((ROOT / 'app/src/main/kotlin/com/hilex/app/chat/ChatSubmission.kt').exists())
 
     def test_queue_ui_consumes_only_pending_presentation_values(self):
         for name in ('SessionInputQueuePanel', 'SessionInputQueuePreview', 'SessionInputQueueActions'):
@@ -55,13 +55,13 @@ class ConversationInputBoundaryTest(unittest.TestCase):
         service = (MODULE / 'src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt').read_text()
         self.assertIn('fun pendingInputViews(', service)
         self.assertIn('inputCommands.pendingViews(sessionId)', service)
-        adapter = (ROOT / 'app/src/main/kotlin/com/helix/app/infrastructure/chat/RoomSessionInputCommands.kt').read_text()
+        adapter = (ROOT / 'app/src/main/kotlin/com/hilex/app/infrastructure/chat/RoomSessionInputCommands.kt').read_text()
         self.assertIn('mapNotNull(SessionInputRecord::toPendingInputView)', adapter)
         self.assertNotIn('SessionInputRecord', service)
         self.assertNotIn('fun sessionInputDeliveryStatus(', service)
 
     def test_storage_adaptation_stays_outside_input_module(self):
-        mapper = (ROOT / 'app/src/main/kotlin/com/helix/app/infrastructure/conversation/ChatSubmissionStorageMapper.kt').read_text()
+        mapper = (ROOT / 'app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ChatSubmissionStorageMapper.kt').read_text()
         self.assertIn('ComposerInputSnapshot', mapper)
         self.assertIn(f'import {PACKAGE}.ChatSubmission', mapper)
         codec = (ROOT / 'core/model/src/main/kotlin/com/helix/core/model/input/KnowledgeReferenceCodec.kt').read_text()

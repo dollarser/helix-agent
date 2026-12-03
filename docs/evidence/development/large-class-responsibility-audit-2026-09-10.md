@@ -28,12 +28,12 @@ A/B/C/D 是维护建议，不是缺陷严重度；没有仅凭体积判定的紧
 | 文件 / 行数 | 实际形态与职责 | 建议与不应改变的边界 |
 | --- | --- | --- |
 | [ChatService.kt](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt) · 1811 | 单个服务类：草稿/会话、模型切换、附件/出网确认、发送重试、Turn 生命期 | 先抽会话/草稿管理和附件发送准备；沿用现有 StagedAttachmentProcessor、ChatRequestAssembler，不再造重叠组件。保留唯一准入和活动 Turn 状态。 |
-| [LinuxRunTool.kt](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxRunTool.kt) · 1038 | Tool object＋嵌套生产执行器：schema、参数解析、快照、环境审查、提交/等待、结果导入 | 先分离 Tool 合约与 ProductionLinuxExecutor；再提取快照/导入。保持提交前持久关联、按原 jobId 对账及精确审批。 |
+| [LinuxRunTool.kt](../../../app/src/developer/kotlin/com/hilex/app/proot/LinuxRunTool.kt) · 1038 | Tool object＋嵌套生产执行器：schema、参数解析、快照、环境审查、提交/等待、结果导入 | 先分离 Tool 合约与 ProductionLinuxExecutor；再提取快照/导入。保持提交前持久关联、按原 jobId 对账及精确审批。 |
 | [ProotJobRunner.kt](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt) · 1028 | Runner＋输出捕获辅助类：输入解包、进程启动、输出捕获、终态、归档、进程组/孤儿清理 | 先抽输出捕获/归档和进程组控制，再抽输入准备；终态写入与取消/超时裁决仍集中，不能拆成互相竞争的 owner。 |
-| [ChatScreen.kt](../../../app/src/main/kotlin/com/helix/app/ui/AppConversationRoute.kt) · 842 | 多个 Compose 函数：会话列表、会话主体、模式说明、工具行/恢复入口和回调接线 | 拆 SessionListSection、ConversationSection 和恢复/工具展示；复用已有 composer/timeline，不在 UI 新增执行状态机。 |
-| [ProviderScreen.kt](../../../app/src/main/kotlin/com/helix/app/provider/ui/ProviderScreen.kt) · 832 | 多个 Compose 函数和表单类型：列表管理、模板选择、配置表单、行操作、状态文案、endpoint 解析 | 拆表单状态/校验、模板对话框、Provider 行和状态展示；保存/连接测试仍经 ProviderService。 |
-| [FileManagerServiceTransfers.kt](../../../app/src/main/kotlin/com/helix/app/files/FileManagerServiceTransfers.kt) · 831 | 传输合约＋FileManagerTransfers：单文件/目录导入、导出目标、冲突命名、拒绝与结果映射 | 拆导入、导出、结果映射；共用冲突命名规则。不能混淆原 picker 管线与新手动恢复日志。 |
-| [ChatToolCalls.kt](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt) · 685 | 工具调用编排类：审批动作、模型工具消息转换、调用准备、批调度/单调度 | 先抽模型工具消息编码和 DispatchRequest 准备；保留 dispatchFacts、结果顺序、取消/未执行项结算的唯一归属，避免刚拆出又长成新大类。 |
+| [ChatScreen.kt](../../../app/src/main/kotlin/com/hilex/app/ui/AppConversationRoute.kt) · 842 | 多个 Compose 函数：会话列表、会话主体、模式说明、工具行/恢复入口和回调接线 | 拆 SessionListSection、ConversationSection 和恢复/工具展示；复用已有 composer/timeline，不在 UI 新增执行状态机。 |
+| [ProviderScreen.kt](../../../app/src/main/kotlin/com/hilex/app/provider/ui/ProviderScreen.kt) · 832 | 多个 Compose 函数和表单类型：列表管理、模板选择、配置表单、行操作、状态文案、endpoint 解析 | 拆表单状态/校验、模板对话框、Provider 行和状态展示；保存/连接测试仍经 ProviderService。 |
+| [FileManagerServiceTransfers.kt](../../../app/src/main/kotlin/com/hilex/app/files/FileManagerServiceTransfers.kt) · 831 | 传输合约＋FileManagerTransfers：单文件/目录导入、导出目标、冲突命名、拒绝与结果映射 | 拆导入、导出、结果映射；共用冲突命名规则。不能混淆原 picker 管线与新手动恢复日志。 |
+| [ChatToolCalls.kt](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/chat/ChatToolCalls.kt) · 685 | 工具调用编排类：审批动作、模型工具消息转换、调用准备、批调度/单调度 | 先抽模型工具消息编码和 DispatchRequest 准备；保留 dispatchFacts、结果顺序、取消/未执行项结算的唯一归属，避免刚拆出又长成新大类。 |
 
 ## B：谨慎提取独立职责（11 份）
 
@@ -41,13 +41,13 @@ A/B/C/D 是维护建议，不是缺陷严重度；没有仅凭体积判定的紧
 | --- | --- | --- |
 | [ToolDispatcher.kt](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDispatcher.kt) · 1032 | 请求/结果类型＋调度类：校验、策略、审批、deadline、执行、结果绑定与审计 | 可提取 deadline 执行器、绑定/结果转换；保留可见的串行主流程，审批消费与拒绝记忆只能有一个所有者。 |
 | [WorkspaceArtifactStore.kt](../../../core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt) · 895 | 存储类＋结果类型：读写/查找、配额、复制移动、回收站、隐私删除 | 可抽回收站、隐私清除和检索；共用原路径约束/配额/原子写入，避免两套访问规则。 |
-| [FileManagerService.kt](../../../app/src/main/kotlin/com/helix/app/files/FileManagerService.kt) · 750 | facade＋公共结果类型：来源/目录、手动变更委托、批处理和结果汇总 | 预览/回收站已抽出；下一步仅抽 BatchOperations、来源/目录读取。facade 保持统一，不把每个委托包装成新类。 |
+| [FileManagerService.kt](../../../app/src/main/kotlin/com/hilex/app/files/FileManagerService.kt) · 750 | facade＋公共结果类型：来源/目录、手动变更委托、批处理和结果汇总 | 预览/回收站已抽出；下一步仅抽 BatchOperations、来源/目录读取。facade 保持统一，不把每个委托包装成新类。 |
 | [JsExecutionClient.kt](../../../runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionClient.kt) · 674 | 参数类型＋客户端：请求预检、PFD 准备、隔离服务绑定、执行等待、取消和结果分类 | 可抽请求预检/传输准备；绑定句柄和释放在一个生命周期组件，不能散到多个调用方。 |
 | [BrowserController.kt](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) · 661 | 浏览器控制器：Tab 导航、snapshot、宿主绑定、下载/导出、清理 | 优先抽下载队列/保存；延续既有 TabController/Owner，暂不改变 Activity/WebView 归属或回调失效机制。 |
 | [JsExecutionService.kt](../../../runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionService.kt) · 641 | Service 外壳＋嵌套 Binder：Binder 事务、请求验证、运行准备、执行限制和结果封送 | 实际热点是 ExecutionBinder；抽纯请求验证/执行辅助，不把每实例单次执行 slot 和 interrupt 标志拆散。 |
-| [A2aTaskRunner.kt](../../../app/src/main/kotlin/com/helix/app/a2a/A2aTaskRunner.kt) · 608 | 持久远端任务编排类：提交/订阅/轮询/取消、持久更新、artifact 编解码/导入 | 先抽 artifact 与结果映射；远端任务恢复维持原 taskId，不在拆分后重新发送未决任务。 |
+| [A2aTaskRunner.kt](../../../app/src/main/kotlin/com/hilex/app/a2a/A2aTaskRunner.kt) · 608 | 持久远端任务编排类：提交/订阅/轮询/取消、持久更新、artifact 编解码/导入 | 先抽 artifact 与结果映射；远端任务恢复维持原 taskId，不在拆分后重新发送未决任务。 |
 | [BrowserToolBridgeImpl.kt](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserToolBridgeImpl.kt) · 556 | 工具到浏览器桥：动作调用、snapshot/result 映射、主线程调度和超时 | 可抽结果映射；主线程回调、超时与失效判定仍共用一个适配层。 |
-| [ProviderService.kt](../../../app/src/main/kotlin/com/helix/app/provider/ProviderService.kt) · 494 | Provider 应用服务：配置/密钥写入、连接测试、能力/窗口发现、运行时 Provider 获取 | 先评估配置写入与探测协调分离；窗口已有 ProviderContextSettings，避免重复抽象；密钥和授权关联不得漂移。 |
+| [ProviderService.kt](../../../app/src/main/kotlin/com/hilex/app/provider/ProviderService.kt) · 494 | Provider 应用服务：配置/密钥写入、连接测试、能力/窗口发现、运行时 Provider 获取 | 先评估配置写入与探测协调分离；窗口已有 ProviderContextSettings，避免重复抽象；密钥和授权关联不得漂移。 |
 | [HttpFetchBridgeImpl.kt](../../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchBridgeImpl.kt) · 472 | 策略/解析器类型＋HTTP 桥：DNS/SSRF 门、跳转、socket/TLS、HTTP 头/body/chunk 解析 | 先抽有界 HTTP 解析；连接仍使用审查过的地址，不能让重定向或新 HTTP 库绕过 DNS/SSRF 约束。 |
 | [WireModelProvider.kt](../../../provider/api/src/main/kotlin/com/helix/provider/api/WireModelProvider.kt) · 434 | 共享 Provider 基类：流式请求、配置检查、模型目录/上下文发现、凭据/网络失败映射 | 可提取 catalog 与 probe 请求支持；共享取消、凭据查找和连接释放保持一致，不复制网络底座。 |
 
@@ -56,7 +56,7 @@ A/B/C/D 是维护建议，不是缺陷严重度；没有仅凭体积判定的紧
 | 文件 / 行数 | 实际形态与职责 | 建议与不应改变的边界 |
 | --- | --- | --- |
 | [ConversationRepositories.kt](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/repository/ConversationRepositories.kt) · 854 | 多个独立 Repository：Session、Message、Turn、审批、回执、执行、Artifact、Audit 仓储 | 按现有类型拆文件即可；已有职责边界，不需把多个 Repository 重新合成服务。 |
-| [AppContainer.kt](../../../app/src/main/kotlin/com/helix/app/AppContainer.kt) · 736 | 接口＋装配根：构造依赖、连接服务和回调、持有单例 | 按文件/聊天/运行时等领域整理装配组件即可；先复用 AppFileServices 等现有装配，避免服务定位器或新 DI 框架。 |
+| [AppContainer.kt](../../../app/src/main/kotlin/com/hilex/app/AppContainer.kt) · 736 | 接口＋装配根：构造依赖、连接服务和回调、持有单例 | 按文件/聊天/运行时等领域整理装配组件即可；先复用 AppFileServices 等现有装配，避免服务定位器或新 DI 框架。 |
 | [ArchiveTools.kt](../../../tools/files/src/main/kotlin/com/helix/tools/files/ArchiveTools.kt) · 694 | 两个 Tool object＋辅助函数：归档/解压合约、成员收集、执行与错误映射 | 按 FilesArchiveTool、FilesExtractTool 分文件，共用最小格式/成员帮助函数；不是一个 694 行的单类。 |
 | [ApprovalCardUi.kt](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ApprovalCardUi.kt) · 572 | UI 数据类型＋mapper：审批卡数据、风险/来源/状态文案、代码和限额显示 | 可按普通审批/代码执行/规则展示整理 mapper；无须改变审批机制，不是单个 UI 大类。 |
 | [FilesMetaTools.kt](../../../tools/files/src/main/kotlin/com/helix/tools/files/FilesMetaTools.kt) · 505 | 多个文件 Tool object：文件元数据相关工具合约和执行 | 按已有 Tool 边界拆文件，避免为 schema 行数创造继承框架。 |
@@ -69,7 +69,7 @@ A/B/C/D 是维护建议，不是缺陷严重度；没有仅凭体积判定的紧
 | [SdkMcpClientFacade.kt](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/SdkMcpClientFacade.kt) · 411 | 多个 SDK 适配类＋转换函数：连接、协议协商 transport、session、content 映射 | 按已有 facade/transport/session/conversion 分文件；无需重新设计 MCP。 |
 | [AutomationSnapshotEngine.kt](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationSnapshotEngine.kt) · 407 | 平台节点适配＋快照组件：节点封装、代际跟踪、指纹、遍历/回收 | 可按已存在的节点适配与捕获引擎分文件；节点 recycle 和 generation 验证不能丢失。 |
 | [ConversationDaos.kt](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/dao/SessionDao.kt) · 402 | 多个 DAO interface：会话、消息、Turn、审批等 SQL 接口 | 按现有 DAO 类型拆文件，保持 SQL 与事务合同；不是大类。 |
-| [SettingsScreen.kt](../../../app/src/main/kotlin/com/helix/app/ui/SettingsScreen.kt) · 400 | 多个 Compose 函数：设置页、PRoot 状态与修复、语言选择 | 可拆 RuntimeSection/LanguageSection；仍由服务执行业务，低风险组织清理。 |
+| [SettingsScreen.kt](../../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt) · 400 | 多个 Compose 函数：设置页、PRoot 状态与修复、语言选择 | 可拆 RuntimeSection/LanguageSection；仍由服务执行业务，低风险组织清理。 |
 
 ## D：保留集中实现（10 份）
 

@@ -41,9 +41,9 @@ def main():
     thread.start()
     try:
         command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(server.server_port),
+            'com.hilex.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(server.server_port),
             '-e', 'proot.goal.kill.phase', 'normal-result' if args.normal_completion else 'delivery-failure', '-e', 'proot.goal.kill.successful', 'true',
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
         with (args.output / 'instrumentation.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=100, check=True)
         output = (args.output / 'instrumentation.log').read_text()

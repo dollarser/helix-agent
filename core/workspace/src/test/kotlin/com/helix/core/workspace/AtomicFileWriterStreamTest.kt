@@ -26,6 +26,21 @@ class AtomicFileWriterStreamTest {
     val tmp = TemporaryFolder()
 
     @Test
+    fun reclaimDuringStagingRemovesOnlyAbandonedTemps() {
+        val root = tmp.newFolder("scope").toPath()
+        val dir = Files.createDirectory(root.resolve("work"))
+        Files.createFile(dir.resolve(".helix-tmp-abandoned"))
+        val target = dir.resolve("report")
+        AtomicFileWriter.writeAtomicStream(target) { out ->
+            out.write(1)
+            assertEquals(1, AtomicFileWriter.cleanupRecursively(root))
+            out.write(2)
+        }
+        assertEquals(listOf<Byte>(1, 2), Files.readAllBytes(target).toList())
+        assertEquals(0, AtomicFileWriter.cleanupRecursively(root))
+    }
+
+    @Test
     fun cleanStreamIsPublishedAtomicallyWithExactBytes() {
         val dir = tmp.newFolder("scope").toPath()
         val target = dir.resolve("data.bin")

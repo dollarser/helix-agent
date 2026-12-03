@@ -114,12 +114,22 @@ class KnowledgeStore(
         return "$id.md"
     }
 
-    data class PendingSave(
-        val token: String,
-        val title: String,
-        val body: String,
-        val hash: String,
-    )
+    sealed interface PendingSave {
+        val token: String
+
+        data class Recoverable(
+            override val token: String,
+            val title: String,
+            val body: String,
+            val hash: String,
+        ) : PendingSave
+
+        data class Conflict(
+            override val token: String,
+            val reference: String,
+            val missing: Boolean,
+        ) : PendingSave
+    }
 
     private val pendingState = MutableStateFlow(emptyList<PendingSave>())
     val pendingSaves = pendingState.asStateFlow()
@@ -213,6 +223,10 @@ class KnowledgeStore(
         return recovery
             .drafts()
             .mapNotNull { draft ->
+                if (draft is DocumentDraftRecovery.Draft.Conflict) {
+                    return@mapNotNull PendingSave.Conflict(draft.token, draft.reference, draft.missing)
+                }
+                check(draft is DocumentDraftRecovery.Draft.Available)
                 parseDocument {
                     val text = draft.file.bytes.decodeToString(throwOnInvalidSequence = true)
                     val document = KnowledgeDocumentCodec.decode(text)
@@ -220,14 +234,22 @@ class KnowledgeStore(
                         document.metadata
                             .getValue("title")
                             .jsonPrimitive.content
-                    PendingSave(draft.token, title, document.body, draft.file.hash)
+                    PendingSave.Recoverable(draft.token, title, document.body, draft.file.hash)
                 }
             }.also { pendingState.value = it }
     }
 
+    suspend fun acknowledgeMissingSave(token: String) =
+        mutation.withLock {
+            requireNotNull(documents as? DocumentDraftRecovery).acknowledgeMissing(token)
+            pendingDocuments()
+            Unit
+        }
+
     suspend fun recoverSaveAsNote(token: String): String =
         mutation.withLock {
             val pending = pendingDocuments().single { it.token == token }
+            check(pending is PendingSave.Recoverable) { "DOCUMENT_RECOVERY_CONFLICT" }
             val id =
                 java.util.UUID
                     .nameUUIDFromBytes("recovered-document:$token".toByteArray())

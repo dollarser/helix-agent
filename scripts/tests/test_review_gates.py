@@ -150,7 +150,7 @@ class ReviewGatesTest(unittest.TestCase):
             for display in (
                 "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
                 "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
-                "app/src/main/kotlin/com/helix/app/infrastructure/conversation/ConversationToolDisplay.kt",
+                "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
             ):
                 path = root / display
                 path.parent.mkdir(parents=True, exist_ok=True)

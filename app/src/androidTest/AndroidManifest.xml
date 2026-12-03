@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <service android:name="com.helix.app.test.BlockedObservationService"
+        <service android:name="com.hilex.app.test.BlockedObservationService"
             android:process=":blocked_observation" android:exported="true" />
-        <activity android:name="com.helix.app.test.KnowledgeSenderActivity" android:exported="true" />
-        <provider android:name="com.helix.app.test.KnowledgeFixtureProvider"
+        <activity android:name="com.hilex.app.test.KnowledgeSenderActivity" android:exported="true" />
+        <provider android:name="com.hilex.app.test.KnowledgeFixtureProvider"
             android:authorities="${applicationId}.knowledgefixture" android:exported="false"
             android:grantUriPermissions="true" />
-        <activity android:name="com.helix.app.test.ShareReceiptActivity" android:exported="true" />
+        <activity android:name="com.hilex.app.test.ShareReceiptActivity" android:exported="true" />
         <!-- HXA-058: the document fixtures for the file-manager import/export device tests.
              exported=true is REQUIRED and safe here: the app module's instrumentation runs in
-             the APP process (com.helix.agent), while this provider belongs to the TEST package
-             (com.helix.agent.test) — a DIFFERENT uid, so an exported=false provider is
+             the APP process (com.hilex.agent), while this provider belongs to the TEST package
+             (com.hilex.agent.test) — a DIFFERENT uid, so an exported=false provider is
              unreachable from the app process (device-verified: "Permission Denial ... not
              exported from UID ..."). The test APK is never shipped (connectedAndroidTest
              installs it only on dev machines), so exporting a dev-only synthetic-data provider
@@ -19,17 +19,17 @@
              ContentResolver.registerContentProvider is not possible: the method is absent from
              the SDK stubs — framework-internal only.) -->
         <provider
-            android:name="com.helix.app.test.TransferTestDocumentsProvider"
+            android:name="com.hilex.app.test.TransferTestDocumentsProvider"
             android:authorities="${applicationId}.transfersink"
             android:exported="true" />
-        <provider android:name="com.helix.app.test.ManualFilesTestProvider"
+        <provider android:name="com.hilex.app.test.ManualFilesTestProvider"
             android:authorities="${applicationId}.manualfiles" android:exported="true" />
-        <provider android:name="com.helix.app.test.SessionExportTestProvider"
+        <provider android:name="com.hilex.app.test.SessionExportTestProvider"
             android:authorities="${applicationId}.sessionexport" android:exported="true"
             android:permission="android.permission.MANAGE_DOCUMENTS" android:grantUriPermissions="true">
             <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
         </provider>
-        <provider android:name="com.helix.app.test.SessionExportControlProvider"
+        <provider android:name="com.hilex.app.test.SessionExportControlProvider"
             android:authorities="${applicationId}.sessionexportcontrol" android:exported="true" />
     </application>
 </manifest>

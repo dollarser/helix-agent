@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ApkReplacementUpgradeDeviceTest",
+  "test_class": "com.hilex.app.proot.ApkReplacementUpgradeDeviceTest",
   "test_method": "apkReplacementPreservesStoredResults",
   "status": "passed",
   "metrics": {

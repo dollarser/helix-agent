@@ -196,7 +196,7 @@ Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动�
 
 追加沿用覆盖写的权限、目标版本检查和发布路径。脚本须在同一父执行中收到该目标的有效读取结果。版本冲突时重读目标；追加后文件大小受现有整文件哈希上限 32 MiB 约束。追加是非幂等操作，结果未知时须先核对已写内容再决定是否重试。
 
-本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/ScriptPagedDeliveryDeviceTest.kt)
+本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/ScriptPagedDeliveryDeviceTest.kt)
 
 同一冻结候选通过 `scripts/check-all.sh --debug`，门禁前后源码输入一致，双渠道应用与测试 APK 均与冻结件逐字节相同。日用 `Helix_API_36` 已覆盖安装 Developer APK，设备端摘要与验收候选一致。
 

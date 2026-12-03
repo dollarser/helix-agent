@@ -50,8 +50,8 @@ def main():
     adb('push', str(binary), remote)
     adb('shell', 'chmod', '700', remote)
     command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                     'com.helix.app.runcontrol.ResourcePressureDeviceTest', '-e', 'resource.pressure.runId', run_id,
-                     package + '.test/com.helix.app.HelixAndroidJUnitRunner']
+                     'com.hilex.app.runcontrol.ResourcePressureDeviceTest', '-e', 'resource.pressure.runId', run_id,
+                     package + '.test/com.hilex.app.HelixAndroidJUnitRunner']
     result = {'serial': args.serial, 'apks': apks, 'command': command, 'compiler': compiler,
               'maxMiB': args.max_mib, 'allocationSecondsLimit': 45, 'runId': run_id}
     pressure = None

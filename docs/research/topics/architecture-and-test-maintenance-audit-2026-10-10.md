@@ -57,7 +57,7 @@ flowchart TD
 
 ### A. 收敛 ChatService 的应用层职责（高价值，较高回归风险）
 
-[`ChatService.kt`](https://github.com/dollarser/helix-agent/blob/5d3f89e0765d4adb255a21c4fdd0da967d64606e/app/src/main/kotlin/com/helix/app/chat/ChatService.kt) 当前 4,612 行。它同时持有会话列表/搜索、草稿/附件/分享、会话配置、Goal 和恢复、活动/工具/计划等界面状态、提交与运行协调。已经存在 `ChatScreenProjection`、`SessionActionQueue`、`ChatToolCalls`、附件辅助和 `AgentLoopHost`；这些是真实拆分基础，不能重新实现已有功能。
+[`ChatService.kt`](https://github.com/dollarser/helix-agent/blob/5d3f89e0765d4adb255a21c4fdd0da967d64606e/app/src/main/kotlin/com/hilex/app/chat/ChatService.kt) 当前 4,612 行。它同时持有会话列表/搜索、草稿/附件/分享、会话配置、Goal 和恢复、活动/工具/计划等界面状态、提交与运行协调。已经存在 `ChatScreenProjection`、`SessionActionQueue`、`ChatToolCalls`、附件辅助和 `AgentLoopHost`；这些是真实拆分基础，不能重新实现已有功能。
 
 建议逐个迁移完整状态与操作所有权：
 
@@ -70,15 +70,15 @@ flowchart TD
 
 ### B. 整理 UI 数据接口和文件归属（高价值，适合先做小切片）
 
-审查时 `EgressRuleSection.kt` 接收 `HighSensitivityRuleRepository`，在 Composable 内构造授权规则并读/存/撤销；`SettingsScreen` 和 `MainActivity` 沿链传递仓储。它实际使用 `Dispatchers.IO`，不能把它描述为已证实的主线程数据库阻塞或直接 DAO 访问。问题是页面同时承担业务校验与持久操作编排，测试和变更边界不清晰。HXA-255 的迁移入口为当前 [`permissions/ui/EgressRuleSection.kt`](../../../app/src/main/kotlin/com/helix/app/permissions/ui/EgressRuleSection.kt)，验收状态以 status 为准。
+审查时 `EgressRuleSection.kt` 接收 `HighSensitivityRuleRepository`，在 Composable 内构造授权规则并读/存/撤销；`SettingsScreen` 和 `MainActivity` 沿链传递仓储。它实际使用 `Dispatchers.IO`，不能把它描述为已证实的主线程数据库阻塞或直接 DAO 访问。问题是页面同时承担业务校验与持久操作编排，测试和变更边界不清晰。HXA-255 的迁移入口为当前 [`permissions/ui/EgressRuleSection.kt`](../../../app/src/main/kotlin/com/hilex/app/permissions/ui/EgressRuleSection.kt)，验收状态以 status 为准。
 
-审查时 [`ProjectSessions.kt`](../../../app/src/main/kotlin/com/helix/app/projects/ui/ProjectSessions.kt) 已通过 `ProjectService` 操作，但显示状态仍是 `List<SessionEntity>`，泄露 Room 层类型。建议提供必要字段组成的会话读模型；权限页面通过应用 service/state/action 接口保留 fail-closed 校验、错误反馈和取消语义。
+审查时 [`ProjectSessions.kt`](../../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectSessions.kt) 已通过 `ProjectService` 操作，但显示状态仍是 `List<SessionEntity>`，泄露 Room 层类型。建议提供必要字段组成的会话读模型；权限页面通过应用 service/state/action 接口保留 fail-closed 校验、错误反馈和取消语义。
 
 文件布局先在现有 app 模块内按功能归属 `chat/ui`、`projects/ui`、`permissions/ui`、`provider/ui`、`extensions/ui`；把通用布局留在共享 UI 包。这是目标示例，不要求一次性重命名所有文件，也不新建几十个 Gradle 模块。迁移检查内部可见性、字符串/Compose testTag、导航和 consumer/developer 调用者。禁止把重排目录说成性能修复。
 
 ### C. 移除生产代码中的测试专用结算桥（中高价值，中风险）
 
-[`TurnCoordinator.kt`](https://github.com/dollarser/helix-agent/blob/5d3f89e0765d4adb255a21c4fdd0da967d64606e/app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt) 的 `settleFixtureTerminal`、`parkFixtureForReview`、`completeResponseOrContinueFixture` 明确 deprecated 为 fixture-only，但当前多个设备测试仍调用它们。它们直接创建 `TurnSettlement` / `TurnReviewParking`，是已知测试迁移债，不是无人使用的死代码。
+[`TurnCoordinator.kt`](https://github.com/dollarser/helix-agent/blob/5d3f89e0765d4adb255a21c4fdd0da967d64606e/app/src/main/kotlin/com/hilex/app/agent/TurnCoordinator.kt) 的 `settleFixtureTerminal`、`parkFixtureForReview`、`completeResponseOrContinueFixture` 明确 deprecated 为 fixture-only，但当前多个设备测试仍调用它们。它们直接创建 `TurnSettlement` / `TurnReviewParking`，是已知测试迁移债，不是无人使用的死代码。
 
 先区分两类：验证完整 admission/terminal/review 的旅程应走真实 TurnEngine；仅需准备持久状态的测试使用命名清晰的测试源集夹具。复用现有测试提交辅助，不让所有 repository 单测启动完整 Engine。迁移后核对所有调用者、原断言和失败/恢复路径，再移除生产桥；不得直接删掉调用它们的测试或用简单内存标志替代真实 Room 事实。
 

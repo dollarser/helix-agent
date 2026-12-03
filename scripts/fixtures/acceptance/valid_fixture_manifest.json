@@ -22,7 +22,7 @@
   "scenes": [
     {
       "scene_id": "read_modify_artifact",
-      "test_class": "com.helix.app.TaskJourneyDeviceTest",
+      "test_class": "com.hilex.app.TaskJourneyDeviceTest",
       "test_method": "taskArtifactsDialogListsByRealOwnership",
       "status": "passed",
       "source_ref": "evidence/synthetic/read_modify.json",
@@ -35,7 +35,7 @@
     },
     {
       "scene_id": "authorization_presets_custom",
-      "test_class": "com.helix.app.PermissionAtomicityDeviceTest",
+      "test_class": "com.hilex.app.PermissionAtomicityDeviceTest",
       "test_method": "customPolicyRulesEvaluateWithoutSideEffects",
       "status": "passed",
       "source_ref": "evidence/synthetic/auth.json",
@@ -48,7 +48,7 @@
     },
     {
       "scene_id": "cancel_reboot_recovery",
-      "test_class": "com.helix.app.RecoveryJourneyDeviceTest",
+      "test_class": "com.hilex.app.RecoveryJourneyDeviceTest",
       "test_method": "recoveryFactsSurviveProcessDeathWithoutReexecution",
       "status": "passed",
       "source_ref": "evidence/synthetic/recovery.json",
@@ -61,7 +61,7 @@
     },
     {
       "scene_id": "plan_search_theme_mcp",
-      "test_class": "com.helix.app.ExtensionJourneyDeviceTest",
+      "test_class": "com.hilex.app.ExtensionJourneyDeviceTest",
       "test_method": "mcpToolWorkflowFollowsStandardLifecycle",
       "status": "passed",
       "source_ref": "evidence/synthetic/extensions.json",
@@ -74,7 +74,7 @@
     },
     {
       "scene_id": "session_export_jsonl",
-      "test_class": "com.helix.app.export.SessionExportJourneyDeviceTest",
+      "test_class": "com.hilex.app.export.SessionExportJourneyDeviceTest",
       "test_method": "writesAndClosesActualDocumentWithCompleteTailAndStableMessageIdentity",
       "status": "passed",
       "source_ref": "evidence/synthetic/export.json",
@@ -87,7 +87,7 @@
     },
     {
       "scene_id": "git_r1_readonly",
-      "test_class": "com.helix.app.files.ImportExportFacadeDeviceTest",
+      "test_class": "com.hilex.app.files.ImportExportFacadeDeviceTest",
       "test_method": "gitStatusDiffRejectsMaliciousConfig",
       "status": "passed",
       "source_ref": "evidence/synthetic/git.json",

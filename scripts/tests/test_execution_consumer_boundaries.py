@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / 'app/src/main/kotlin/com/helix/app'
+APP = ROOT / 'app/src/main/kotlin/com/hilex/app'
 
 
 class ExecutionConsumerBoundariesTest(unittest.TestCase):
@@ -16,7 +16,7 @@ class ExecutionConsumerBoundariesTest(unittest.TestCase):
 
     def test_submission_preparation_reads_narrow_facts(self):
         source = (APP / 'application/agent/TurnSubmissionCommandHandler.kt').read_text()
-        for dependency in ('HelixStorage', 'ProviderService', 'com.helix.app.infrastructure.'):
+        for dependency in ('HelixStorage', 'ProviderService', 'com.hilex.app.infrastructure.'):
             self.assertNotIn(dependency, source)
         self.assertIn('SubmissionAdmissionFacts', source)
         self.assertIn('SubmissionProviderSnapshots', source)
@@ -30,7 +30,7 @@ class ExecutionConsumerBoundariesTest(unittest.TestCase):
             self.assertEqual(1, composition.count(constructor), constructor)
         self.assertNotIn('createRoomTurnEngine(', facade)
         self.assertIn('val agentRuntime: AgentRuntime', facade)
-        self.assertNotIn('com.helix.app', facade)
+        self.assertNotIn('com.hilex.app', facade)
         self.assertNotIn('com.helix.core.storage', facade)
         self.assertIn('agentRuntime = agentRuntime', composition)
         self.assertIn('turnEngine = turnEngine', composition)
@@ -45,7 +45,7 @@ class ExecutionConsumerBoundariesTest(unittest.TestCase):
                              (APP / f'application/agent/{name}.kt').read_text())
         configuration = (ROOT / 'core/agent/src/main/kotlin/com/helix/core/agent/SessionInputConfiguration.kt').read_text()
         self.assertNotIn('com.helix.core.storage', configuration)
-        self.assertNotIn('com.helix.app', configuration)
+        self.assertNotIn('com.hilex.app', configuration)
         for path in (ROOT / 'core/model/src/main/kotlin/com/helix/core/model/input').glob('*.kt'):
             self.assertNotIn('com.helix.core.storage', path.read_text(), str(path))
         storage = (ROOT / 'infrastructure/storage/src/main/kotlin/com/helix/core/storage/repository/SessionInputModels.kt').read_text()

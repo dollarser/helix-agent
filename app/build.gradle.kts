@@ -16,7 +16,7 @@ require(distributionAbi == null || distributionAbi in setOf("arm64-v8a", "x86_64
 }
 
 android {
-    namespace = "com.helix.app"
+    namespace = "com.hilex.app"
     compileSdk = 37
     ndkVersion = "28.2.13676358"
     externalNativeBuild.cmake {
@@ -36,9 +36,9 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner =
             if (isolatedRoomValidation) {
-                "com.helix.app.HelixIsolatedRoomTestRunner"
+                "com.hilex.app.HelixIsolatedRoomTestRunner"
             } else {
-                "com.helix.app.HelixAndroidJUnitRunner"
+                "com.hilex.app.HelixAndroidJUnitRunner"
             }
     }
 
@@ -74,6 +74,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
         aidl = true
     }

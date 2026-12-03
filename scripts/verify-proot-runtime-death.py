@@ -9,11 +9,12 @@ import sys
 import time
 import uuid
 
+from candidate_identity import APPLICATION_IDS
 from instrumentation_junit import require_passed
 
-PACKAGE = 'com.helix.agent.developer'
-RUNNER = PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner'
-CLASS = 'com.helix.app.proot.ProotLifecycleE2eDeviceTest'
+PACKAGE = APPLICATION_IDS["developer"]
+RUNNER = PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner'
+CLASS = 'com.hilex.app.proot.ProotLifecycleE2eDeviceTest'
 SETUP = 'coldJobSucceedsThenRunningJobObservesPrivateProcessDeath'
 VERIFY = 'phaseQueryTheOrphanedJobByJobId'
 PROCESS = PACKAGE + ':proot'

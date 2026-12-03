@@ -1,4 +1,4 @@
-package com.helix.app.voice
+package com.hilex.app.voice
 
 import ai.moonshine.voice.JNI
 import ai.moonshine.voice.Transcriber

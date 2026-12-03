@@ -323,16 +323,16 @@ Mobile Use 来源
 
 | 编号 | 文件与读取范围 | 支持内容 |
 | --- | --- | --- |
-| C1 | [ModelToolExposureOrder.kt](../../../app/src/main/kotlin/com/helix/app/chat/ModelToolExposureOrder.kt)，13–75行 | 7+4+11默认候选、10UI、排序 |
-| C2 | [McpToolDiscovery.kt](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt)，24–160行 | AND检索、替换窗口、全体MCP阈值、8/16/128、下一请求加载 |
-| C3 | [ChatRequestAssembler.kt](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)，289–330行 | 实际选择链、共享禁用、截取与schema投影顺序 |
+| C1 | [ModelToolExposureOrder.kt](../../../app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt)，13–75行 | 7+4+11默认候选、10UI、排序 |
+| C2 | [McpToolDiscovery.kt](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt)，24–160行 | AND检索、替换窗口、全体MCP阈值、8/16/128、下一请求加载 |
+| C3 | [ChatRequestAssembler.kt](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)，289–330行 | 实际选择链、共享禁用、截取与schema投影顺序 |
 | C4 | [ModelRequest.kt](../../../core/model/src/main/kotlin/com/helix/core/model/ModelRequest.kt)，256–280行 | 硬上限64与重复名称拒绝 |
 | C5 | [SkillTools.kt](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillTools.kt)，25–167行 | 六类管理操作、分页元数据、hash固定正文读取 |
 | C6 | [PluginRegistry.kt](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)，9–77行 | bundled插件、来源校验、描述符/实现双写 |
-| C7 | [McpAppService.kt](../../../app/src/main/kotlin/com/helix/app/mcp/McpAppService.kt)，94–151行 | 用户选工具、bridge检查与双表停用 |
-| C8 | [GoalLifecycleTools.kt](../../../app/src/main/kotlin/com/helix/app/goal/GoalLifecycleTools.kt)，19–21行 | 四个默认Goal名称 |
-| C9 | [MarketplaceService.kt](../../../app/src/main/kotlin/com/helix/app/marketplace/MarketplaceService.kt)，12–86行 | SKILL/CONNECTOR/MCP状态及包安装 |
-| C10 | [ConnectorService.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/connector/ConnectorService.kt)，19–97行 | 安装/连接入口与会话选择 |
+| C7 | [McpAppService.kt](../../../app/src/main/kotlin/com/hilex/app/mcp/McpAppService.kt)，94–151行 | 用户选工具、bridge检查与双表停用 |
+| C8 | [GoalLifecycleTools.kt](../../../app/src/main/kotlin/com/hilex/app/goal/GoalLifecycleTools.kt)，19–21行 | 四个默认Goal名称 |
+| C9 | [MarketplaceService.kt](../../../app/src/main/kotlin/com/hilex/app/marketplace/MarketplaceService.kt)，12–86行 | SKILL/CONNECTOR/MCP状态及包安装 |
+| C10 | [ConnectorService.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/connector/ConnectorService.kt)，19–97行 | 安装/连接入口与会话选择 |
 
 历史读取哈希清单可从本文件 Git 历史恢复；这里保留源码基线、职责和符号入口，不维护随工作树漂移的逐文件哈希。
 
@@ -456,9 +456,9 @@ Mobile Use 首个保守候选只将 ui_device 延迟；后续再单独比较 scr
 
 Helix 当前事实：
 
-- [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt)：来源准入、关键词排序、替换窗口、小 MCP 全量及搜索输出。
-- [ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)、[ModelToolExposureOrder](../../../app/src/main/kotlin/com/helix/app/chat/ModelToolExposureOrder.kt)：最终过滤、重排、hard cap 与 bindingRef。
-- [ToolRegistry](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolRegistry.kt)、[PluginCatalog](../../../app/src/main/kotlin/com/helix/app/plugin/PluginCatalog.kt)：原子贡献与会话来源。
+- [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt)：来源准入、关键词排序、替换窗口、小 MCP 全量及搜索输出。
+- [ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)、[ModelToolExposureOrder](../../../app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt)：最终过滤、重排、hard cap 与 bindingRef。
+- [ToolRegistry](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolRegistry.kt)、[PluginCatalog](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginCatalog.kt)：原子贡献与会话来源。
 - [PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)：目录、短规则、显式 Skill 内容与 preferred。
 - [MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt)、[BrowserPlugin](../../../extensions/browser/src/main/kotlin/com/helix/extensions/browser/BrowserPlugin.kt)：当前默认组。
 - [ModelInputEstimate](../../../core/agent/src/main/kotlin/com/helix/core/agent/ModelInputEstimate.kt)、[RequestBudgetDiagnostics](../../../core/agent/src/main/kotlin/com/helix/core/agent/RequestBudgetDiagnostics.kt)：现有上下文工具成本估计。

@@ -11,7 +11,7 @@
 |Mobile Use（android-ui-task）|Developer，ui_: snapshot/find/click/click_match/long_click/set_text/ime_enter/set_progress/scroll/back/home/wait/device/apps/launch/system/gesture/screenshot/workflow_lookup/workflow_save|在当前节点或实际图像选目标，处理屏幕交还与效果未知|授权屏幕绑定、图帧坐标映射、手势执行及取消|
 |Chat Reply（chat-reply）|Developer，无自有工具|理解消息、给草稿，按要求填入并核验|读写界面借用已授权的 Mobile Use|
 
-[浏览器绑定](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt) · [应用装配](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt) · [Developer 注册](../../../app/src/developer/kotlin/com/helix/app/automation/AutomationModule.kt)
+[浏览器绑定](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt) · [应用装配](../../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt) · [Developer 注册](../../../app/src/developer/kotlin/com/hilex/app/automation/AutomationModule.kt)
 
 九个独立技能均随两渠道提供。[生成入口](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/BuiltInSkills.kt)
 
@@ -147,7 +147,7 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 | --- | --- | --- |
 | 在聊天中选文件或拍照 | `OpenDocument` 返回所选 URI，`TakePicture` 成功后取得相机文件的 FileProvider URI。回调核对发起选择的会话，取消或切换会话不会把文件加入另一会话。导入器流式复制到私有 `input/attachments/<id>/`，按实际字节限额、计算摘要、核对已知长度并探测类型。 | 此时附件在本地待发。用户可以移除或发送；模型请求尚未发生。[聊天入口](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatScreen.kt) · [导入器](../../../feature/files/src/main/kotlin/com/helix/feature/files/AttachmentImporter.kt) · [流式复制](../../../feature/files/src/main/kotlin/com/helix/feature/files/SafImportPipeline.kt) |
 | 发送或重试普通附件 | 消息按顺序绑定 Artifact 和摘要。宿主重新读取快照并校验内容，缺失、变更或类型不支持时阻止发送。发送门禁在本地使用文本或提取结果做检查，实际用户消息由 `AttachmentContext` 组装。 | 模型收到名称、类型、字节数、摘要和已绑定的文件引用。普通文本按需 `read`；PDF/DOCX 按需通过 Documents 插件读取页、结构块或页图。宿主即使已在本地提取文本，首个请求仍写明“正文未载入”。[物化器](../../../feature/files/src/main/kotlin/com/helix/feature/files/AttachmentMaterializer.kt) · [发送门禁](../../../feature/files/src/main/kotlin/com/helix/feature/files/AttachmentSendGate.kt) · [请求中的附件块](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/attachment/AttachmentContext.kt) |
-| 发送图片 | 宿主端上规范化、剥离元数据，分别复核原件和派生件；按出网授权、请求视觉能力及预算选择实际图像。 | 消息可以保留图像元数据。判断模型本次能否看图要核对本次请求的图像输入；历史图像因能力或预算省略时，请求说明省略数量。[图片准备](../../../app/src/main/kotlin/com/helix/app/infrastructure/chat/StagedAttachmentProcessor.kt) · [请求选择及披露契约](../../adr/agent/003-attachments.md) |
+| 发送图片 | 宿主端上规范化、剥离元数据，分别复核原件和派生件；按出网授权、请求视觉能力及预算选择实际图像。 | 消息可以保留图像元数据。判断模型本次能否看图要核对本次请求的图像输入；历史图像因能力或预算省略时，请求说明省略数量。[图片准备](../../../app/src/main/kotlin/com/hilex/app/infrastructure/chat/StagedAttachmentProcessor.kt) · [请求选择及披露契约](../../adr/agent/003-attachments.md) |
 | 要求把附件用于项目或终端 | 用户需要在工作区处理跨目录附件时，`files_copy` 可以将其复制到当前请求目录。Developer 终端在可映射的工作区原位执行。 | 文件工具使用附件块的来源引用；shell/Python 使用工作区副本的实际文件名。修改副本保留会话原件。[项目与执行路径](../../adr/agent/003-attachments.md#来源执行路径与恢复) |
 
 ### 官方同层对照与平台约束
@@ -162,9 +162,9 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 
 HXA-049 的历史设备记录覆盖项目显式复制与跨会话复用、shell/Python 读取副本及修改隔离、重启与备份恢复，也实际在快照发布后、Artifact 登记前杀进程，重启后回收并恢复原字节。该批还有一次真实模型文本用例，核对了模型发起读取、工具结果持久化以及最终回答包含仅存在于附件的随机标记。这一例支持文本附件按需读取，图片理解、所有第三方文档提供方以及 API 31–34/S Extensions 13+ 的 `PdfRendererPreV` 正向提取均超出这组证据。本次仅复核源码、官方资料及历史记录，未重跑设备或模型。[HXA-049 收尾与证据边界](../../completion-records/HXA-049.md#2026-11-18-后续收尾)
 
-**当前模型调用示例。** 假设附件块给出的来源是 `scope:app:input/attachments/abc/report.csv`，用户要求在当前工作区用程序处理它。模型调用 `files_copy`，参数为 `{"source":"scope:app:input/attachments/abc/report.csv","destination":"report.csv"}`。实际使用时逐字取本次附件引用；`destination` 是文件名，按发起请求时的目录绑定。源可读、目标可写且工具获准时，可跨作用域复制；省略 `overwrite` 遇重名会失败。核对成功回执中的目标、长度和摘要后，在同一绑定目录用 `bash` 的 `{"script":"wc -c ./report.csv"}` 核对长度。示例以工作区根为 cwd；切换目录后须重新核对目标。无可挂载 POSIX 目录时，原生文件复制的成功回执只能证明目标有了副本；Linux 在提交命令前报告目录不可用。`files` 只校验工作区内输入，跨作用域来源不能靠这一字段自动复制。[参数绑定](../../../app/src/main/kotlin/com/helix/app/application/tools/FileToolArguments.kt) · [复制执行与回执](../../../tools/files/src/main/kotlin/com/helix/tools/files/FilesCopyTool.kt) · [Linux 工作区检查](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxLiveWorkspace.kt)
+**当前模型调用示例。** 假设附件块给出的来源是 `scope:app:input/attachments/abc/report.csv`，用户要求在当前工作区用程序处理它。模型调用 `files_copy`，参数为 `{"source":"scope:app:input/attachments/abc/report.csv","destination":"report.csv"}`。实际使用时逐字取本次附件引用；`destination` 是文件名，按发起请求时的目录绑定。源可读、目标可写且工具获准时，可跨作用域复制；省略 `overwrite` 遇重名会失败。核对成功回执中的目标、长度和摘要后，在同一绑定目录用 `bash` 的 `{"script":"wc -c ./report.csv"}` 核对长度。示例以工作区根为 cwd；切换目录后须重新核对目标。无可挂载 POSIX 目录时，原生文件复制的成功回执只能证明目标有了副本；Linux 在提交命令前报告目录不可用。`files` 只校验工作区内输入，跨作用域来源不能靠这一字段自动复制。[参数绑定](../../../app/src/main/kotlin/com/hilex/app/application/tools/FileToolArguments.kt) · [复制执行与回执](../../../tools/files/src/main/kotlin/com/helix/tools/files/FilesCopyTool.kt) · [Linux 工作区检查](../../../app/src/developer/kotlin/com/hilex/app/proot/LinuxLiveWorkspace.kt)
 
-**证据边界。** 既有脚本模型设备用例传入完整源和显式目标引用，断言项目副本字节、重复复制冲突和原件摘要。2026-11-27 在 API 36 Developer、Full Access 下补测了真实模型连续处理附件的旅程。首次完整尝试中 `files_copy` 进入 `NEEDS_REVIEW`，Turn 中断，目标未写入。成功样本中，`gpt-6-luna` 自行发现工具、建立目录、调用 `files_copy`，随后调用 `code_linux_run`。源与副本逐字节一致，原件和脚本保持不变；脚本在绑定项目目录中生成的随机回执与工具结果和最终回答均一致。这一例证明整条路径可走通，未测量成功率。HXA-049 的旧终端副本运行记录只证明当时的实现；本轮移除 `workspaceMode=snapshot`，其跨来源暂存与目录层级不再是当前接口或候选功能。[项目复制设备用例](../../../app/src/androidTest/kotlin/com/helix/app/chat/AttachmentE2eDeviceTest.kt) · [当前附件契约](../../adr/agent/003-attachments.md#来源执行路径与恢复)
+**证据边界。** 既有脚本模型设备用例传入完整源和显式目标引用，断言项目副本字节、重复复制冲突和原件摘要。2026-11-27 在 API 36 Developer、Full Access 下补测了真实模型连续处理附件的旅程。首次完整尝试中 `files_copy` 进入 `NEEDS_REVIEW`，Turn 中断，目标未写入。成功样本中，`gpt-6-luna` 自行发现工具、建立目录、调用 `files_copy`，随后调用 `code_linux_run`。源与副本逐字节一致，原件和脚本保持不变；脚本在绑定项目目录中生成的随机回执与工具结果和最终回答均一致。这一例证明整条路径可走通，未测量成功率。HXA-049 的旧终端副本运行记录只证明当时的实现；本轮移除 `workspaceMode=snapshot`，其跨来源暂存与目录层级不再是当前接口或候选功能。[项目复制设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt) · [当前附件契约](../../adr/agent/003-attachments.md#来源执行路径与恢复)
 
 ## 一手对照
 

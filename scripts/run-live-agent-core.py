@@ -6,6 +6,7 @@ test.apk and live owner.json written by run-owned-emulator.py. Does not sign in,
 read credentials, clear data or retry a case. Results are sanitized projections.
 """
 from pathlib import Path
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from live_agent_core_review import file_answer_only, save_review, select_cases
 import argparse, datetime, json, os, subprocess, time, re, hashlib
 root = Path(__file__).resolve().parents[1]
@@ -28,10 +29,10 @@ owner = json.loads((out / 'owner.json').read_text())
 assert out.is_relative_to(root / 'build') and (not (out / 'result.json').exists())
 assert owner['serial'] == serial and owner['avd'] != 'Helix_API_36' and serial.startswith('emulator-')
 os.kill(int(owner['pid']), 0)
-pkg = 'com.helix.agent.developer'
-component = pkg + '.test/com.helix.app.HelixAndroidJUnitRunner'
+pkg = APPLICATION_IDS["developer"]
+component = instrumentation_runner(pkg)
 adb = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
-runner = 'com.helix.app.eval.'
+runner = 'com.hilex.app.eval.'
 evidence = {}
 rows = []
 

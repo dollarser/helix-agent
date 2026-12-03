@@ -69,18 +69,18 @@ FLAVORS = {
     "developer": {"app_pkg": "com.helix.agent.developer", "test_pkg": "com.helix.agent.developer.test"},
 }
 
-# The instrumented test runner (scoping §3: testInstrumentationRunner = com.helix.app.HelixAndroidJUnitRunner,
+# The instrumented test runner (scoping §3: testInstrumentationRunner = com.hilex.app.HelixAndroidJUnitRunner,
 # which also pins the UI language to 简体中文 -- the assertions rely on that deterministic locale).
-RUNNER_CLASS = "com.helix.app.HelixAndroidJUnitRunner"
+RUNNER_CLASS = "com.hilex.app.HelixAndroidJUnitRunner"
 
 # The combined-soak fixture (U4): one instrumented method that loops in-process over the 12-block
 # grid. The class/method below are the REAL, implemented targets (confirmed against
-# app/src/androidTest/kotlin/com/helix/app/MainAppCombinedSoakDeviceTest.kt). It drives the real
+# app/src/androidTest/kotlin/com/hilex/app/MainAppCombinedSoakDeviceTest.kt). It drives the real
 # HelixApplication.appContainer / ChatService / ToolDispatcher programmatically (MainActivity is
 # launched once for the real process + container) and writes progress.json / cycles.jsonl /
 # heartbeat.jsonl / soak-done.json under the test package's external files dir, logging
 # `HelixSoak:pid=<pid>` per cycle (grepped below by FIXTURE_PID_RE).
-TARGET_CLASS = "com.helix.app.MainAppCombinedSoakDeviceTest"
+TARGET_CLASS = "com.hilex.app.MainAppCombinedSoakDeviceTest"
 TARGET_METHOD = "mainAppCombinedSoak"
 
 # Device-side evidence files the fixture writes under the APP package's external files dir.

@@ -96,11 +96,11 @@ def clicks(base):
 def phase(base, boundary, name, output):
     path = output / f'{boundary}-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                  'com.helix.app.eval.UiGoalProcessKillDeviceTest',
+                  'com.hilex.app.eval.UiGoalProcessKillDeviceTest',
                   '-e', 'ui.goal.kill.phase', name, '-e', 'ui.goal.kill.port', str(boundary),
                   '-e', 'ui.goal.kill.host', getattr(Fixture, 'host', '10.0.2.2'),
                   '-e', 'ui.goal.kill.boundary', 'unsettled' if Fixture.unsettled else 'backfill',
-                  PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner']
+                  PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner']
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -111,7 +111,7 @@ def phase(base, boundary, name, output):
             enabled_at = 0
             while time.monotonic() < deadline:
                 if not enabled and 'UI_SERVICE_READY' in path.read_text():
-                    subprocess.run(base + ['shell', 'am', 'start', '-W', '-n', PACKAGE + '/com.helix.app.MainActivity'], check=True, stdout=subprocess.DEVNULL)
+                    subprocess.run(base + ['shell', 'am', 'start', '-W', '-n', PACKAGE + '/com.hilex.app.MainActivity'], check=True, stdout=subprocess.DEVNULL)
                     subprocess.run(base + ['shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', Fixture.services], check=True)
                     subprocess.run(base + ['shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1'], check=True)
                     enabled = True

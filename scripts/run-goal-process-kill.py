@@ -20,8 +20,8 @@ adb=args.adb
 base=[adb,'-s',args.serial]
 verify_emulator_signal_control(base)
 api=int(subprocess.check_output(base+['shell','getprop','ro.build.version.sdk'], text=True).strip())
-cls='com.helix.app.chat.GoalProcessKillDeviceTest'
-runner=args.package+'.test/com.helix.app.HelixAndroidJUnitRunner'
+cls='com.hilex.app.chat.GoalProcessKillDeviceTest'
+runner=args.package+'.test/com.hilex.app.HelixAndroidJUnitRunner'
 records=[]
 for phase in ['control','prepare','recover-prepare','recover-final']:
     cmd=base+['shell','am','instrument','-w','-r','-e','class',cls,'-e','goal.kill.phase',phase,runner]

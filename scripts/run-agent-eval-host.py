@@ -19,7 +19,7 @@ SOURCES = ['app', 'core', 'infrastructure', 'ui', 'provider', 'tools', 'extensio
 # Module paths and runtime package identities are independent, especially after
 # storage relocation. Keep task, package and JUnit variant in one explicit map.
 HOST_TEST_MODULES = {
-    'app': ('com.helix.app.', ':app:testConsumerDebugUnitTest', 'testConsumerDebugUnitTest'),
+    'app': ('com.hilex.app.', ':app:testConsumerDebugUnitTest', 'testConsumerDebugUnitTest'),
     'infrastructure/storage': ('com.helix.core.storage.', ':infrastructure:storage:testDebugUnitTest', 'testDebugUnitTest'),
     'core/agent': ('com.helix.core.agent.', ':core:agent:test', 'test'),
     'core/workspace': ('com.helix.core.workspace.', ':core:workspace:test', 'test'),

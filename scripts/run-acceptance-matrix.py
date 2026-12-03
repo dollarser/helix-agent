@@ -15,6 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from owned_acceptance import collect_owned, sha256
 
 PRODUCT = {
@@ -99,15 +100,15 @@ def main():
         runtime = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runtime)
         groups = {
-            "runtime": (runtime.CASES + ["com.helix.app.proot.ProotTerminalUiDeviceTest"], None),
-            "logs-jobs": (["com.helix.app.proot.ProotLogStreamDeviceTest", "com.helix.app.proot.ProotDetachedJobDeviceTest"], None),
-            "dual-terminal": (["com.helix.app.proot.ProotMultiSessionDeviceTest"], None),
+            "runtime": (runtime.CASES + ["com.hilex.app.proot.ProotTerminalUiDeviceTest"], None),
+            "logs-jobs": (["com.hilex.app.proot.ProotLogStreamDeviceTest", "com.hilex.app.proot.ProotDetachedJobDeviceTest"], None),
+            "dual-terminal": (["com.hilex.app.proot.ProotMultiSessionDeviceTest"], None),
         }
         flavors = args.flavor or ["developer"]
         if flavors != ["developer"]:
             raise ValueError("199 Runtime instrumentation is developer-only; consumer exclusion is an APK gate")
     else:
-        groups = {name: (["com.helix.app." + cls for cls in classes], "com.helix.app." + setup if setup else None)
+        groups = {name: (["com.hilex.app." + cls for cls in classes], "com.hilex.app." + setup if setup else None)
                   for name, (classes, setup) in PRODUCT.items()}
         flavors = args.flavor or ["consumer", "developer"]
     selected = args.group or list(groups)
@@ -127,7 +128,7 @@ def main():
                     waiting_for = None
                 classes, recovery = groups[name]
                 if name.startswith("theme-") and flavor == "developer":
-                    classes = classes + ["com.helix.app.proot.SubscriptionThemeDeviceTest"]
+                    classes = classes + ["com.hilex.app.proot.SubscriptionThemeDeviceTest"]
                 expected, sources = methods_for(classes, flavor)
                 plan = {"methods": expected, "source_sha256": sources,
                         "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()}
@@ -135,7 +136,7 @@ def main():
                 if args.plan_only:
                     print(f"{label}: {len(expected)} expected methods", flush=True)
                     continue
-                suffix = ".developer" if flavor == "developer" else ""
+                package = APPLICATION_IDS[flavor]
                 target = args.output / label
                 app = (args.app_directory / f"app-{flavor}-debug.apk" if args.app_directory else
                        Path(f"app/build/outputs/apk/{flavor}/debug/app-{flavor}-debug.apk"))
@@ -143,7 +144,7 @@ def main():
                            "--avd", args.avd or f"Helix191_API{api}", "--port", str(port), "--memory-mb", "4096", "--cores", "4",
                            "--apk", str(app),
                            "--test-apk", f"app/build/outputs/apk/androidTest/{flavor}/debug/app-{flavor}-debug-androidTest.apk",
-                           "--runner", f"com.helix.agent{suffix}.test/com.helix.app.HelixAndroidJUnitRunner",
+                           "--runner", instrumentation_runner(package),
                            "--classes", ",".join(classes), "--output", str(target), "--timeout", "1200"]
                 if args.clear_app_data:
                     command.append("--clear-app-data")
@@ -155,15 +156,15 @@ def main():
                 if name == "extensions-restart":
                     command.extend(["--instrument-arg", "extensionJourneyPhase=seed", "--after-script",
                                     "scripts/fixtures/extensions/restart-recovery.py"])
-                    environment.update(HXA207_RUNNER=f"com.helix.agent{suffix}.test/com.helix.app.HelixAndroidJUnitRunner",
-                                       HXA207_APP_PACKAGE=f"com.helix.agent{suffix}")
+                    environment.update(HXA207_RUNNER=instrumentation_runner(package),
+                                       HXA207_APP_PACKAGE=package)
                 if name.startswith("theme-"):
                     night = "yes" if name == "theme-dark" else "no"
                     command.extend(["--night-mode", night, "--instrument-arg", f"expectedNight={night}"])
                     command.extend(["--recovery-pid-file", "no_backup/theme-recovery-pid"])
                 if name.startswith("theme-") or name == "export":
                     command.extend(["--after-script", "scripts/fixtures/product/collect-artifacts.py"])
-                    environment.update(HELIX_FIXTURE_PACKAGE=f"com.helix.agent{suffix}", HELIX_FIXTURE_GROUP=name)
+                    environment.update(HELIX_FIXTURE_PACKAGE=package, HELIX_FIXTURE_GROUP=name)
                 print(f"Starting {label}: {len(expected)} expected methods", flush=True)
                 with (args.output / f"{label}.log").open("w") as log:
                     result = subprocess.run(command, cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)

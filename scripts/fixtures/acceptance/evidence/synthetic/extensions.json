@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.ExtensionJourneyDeviceTest",
+  "test_class": "com.hilex.app.ExtensionJourneyDeviceTest",
   "test_method": "mcpToolWorkflowFollowsStandardLifecycle",
   "status": "passed",
   "metrics": {

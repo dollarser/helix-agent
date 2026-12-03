@@ -37,8 +37,8 @@ Affected modules: core/model, core/policy, tools/automation, extensions/mobile-u
 ```bash
 ./gradlew :core:model:test :core:policy:test :tools:framework:test \
   :tools:automation:testDebugUnitTest :extensions:mobile-use:testDebugUnitTest \
-  :app:testDeveloperDebugUnitTest --tests 'com.helix.app.automation.shizuku.*' \
-  --tests 'com.helix.app.chat.DurableToolLoopProgressTest' \
+  :app:testDeveloperDebugUnitTest --tests 'com.hilex.app.automation.shizuku.*' \
+  --tests 'com.hilex.app.chat.DurableToolLoopProgressTest' \
   :app:assembleDeveloperDebug :app:assembleConsumerDebug \
   :app:assembleDeveloperDebugAndroidTest :app:assembleConsumerDebugAndroidTest \
   :tools:automation:assembleDebugAndroidTest :app:lintDeveloperDebug :app:lintConsumerDebug \

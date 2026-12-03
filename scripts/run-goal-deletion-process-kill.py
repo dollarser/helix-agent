@@ -26,9 +26,9 @@ def main():
     for phase in ["control", "prepare", "recover-commit", "recover-final"]:
         path = args.output / f"goal-delete-kill-{phase}.log"
         command = base + ["shell", "am", "instrument", "-w", "-r", "-e", "class",
-                          "com.helix.app.GoalDeletionProcessKillDeviceTest", "-e",
+                          "com.hilex.app.GoalDeletionProcessKillDeviceTest", "-e",
                           "goal.delete.kill.phase", phase,
-                          "com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner"]
+                          "com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner"]
         with path.open("w") as output:
             process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
             if phase in ("prepare", "recover-commit"):

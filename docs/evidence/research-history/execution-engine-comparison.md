@@ -91,13 +91,13 @@ flowchart TD
 | 组件 | 负责什么 |
 | --- | --- |
 | `AgentTurnHost`（历史路径，HXA-220 E1-B5 已删除）、[ChatService](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt) | 当时的 start/cancel/observe 接缝；当前 live execution/observation 已收敛到 TurnEngine，ChatService 保留应用投影 |
-| [AgentLoop](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt) | 模型请求—工具批—上下文回填循环，以及 Goal 时间约束 |
-| [TurnCoordinator](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt) | 当前 ModelCall/stream 身份、批次聚合 phase、持久事务和终局 |
-| [ModelLoopAdmission](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/ModelLoopAdmission.kt)、[TurnBudgetTracker](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/TurnBudgetTracker.kt) | 每次请求的预算准入、输出上限与用量结算 |
-| [ContextCompactionRound](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/ContextCompactionRound.kt) | 压缩规划、收益与失败判断、有限重试、checkpoint 发布 |
+| [AgentLoop](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoop.kt) | 模型请求—工具批—上下文回填循环，以及 Goal 时间约束 |
+| [TurnCoordinator](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/agent/TurnCoordinator.kt) | 当前 ModelCall/stream 身份、批次聚合 phase、持久事务和终局 |
+| [ModelLoopAdmission](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ModelLoopAdmission.kt)、[TurnBudgetTracker](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/TurnBudgetTracker.kt) | 每次请求的预算准入、输出上限与用量结算 |
+| [ContextCompactionRound](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ContextCompactionRound.kt) | 压缩规划、收益与失败判断、有限重试、checkpoint 发布 |
 | [SessionPermissionResolver](../../../core/policy/src/main/kotlin/com/helix/core/policy/SessionPermissionResolver.kt) | 汇总操作效果，得出免确认、精确审批或拒绝 |
-| [TurnRecovery（原 RecoveryCoordinatorApp）](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/engine/TurnRecovery.kt) | 启动时处理持久中断事实，停泊 Turn/Goal、结算模型调用 |
-| [DataSyncForegroundController](../../../app/src/main/kotlin/com/helix/app/foreground/DataSyncForegroundController.kt) | 活动传输阶段的前台服务决策，等待用户或不再推进时停止 |
+| [TurnRecovery（原 RecoveryCoordinatorApp）](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/engine/TurnRecovery.kt) | 启动时处理持久中断事实，停泊 Turn/Goal、结算模型调用 |
+| [DataSyncForegroundController](../../../app/src/main/kotlin/com/hilex/app/foreground/DataSyncForegroundController.kt) | 活动传输阶段的前台服务决策，等待用户或不再推进时停止 |
 
 生产 `BatchTurnRuntime` 明确不复用早期 M1 串行 `TurnReducer`：一批工具可以分别运行、结算和进入未知状态。核心 reducer 有纯函数测试价值，但不能据此宣称生产执行只由它驱动、应用层只是薄宿主。生产职责见[ADR-AGENT-001](../../adr/agent/001-turn-coordination.md)。
 
@@ -155,7 +155,7 @@ Room 与内容存储保存事实；模型请求和 UI 从这些事实产生不�
 | 审批证明、内部审计、预算诊断、Runtime 原始实时日志 | 不自动整库注入；工具返回的必要拒绝/错误/输出仍可进入模型 | 供授权执行、排障和详情展示，不是额外的用户指令 |
 | Provider 凭据与完整配置 | 认证层使用凭据，不作为对话正文 | 不应出现在聊天、导出或审计正文 |
 
-当前大结果策略：成功输出超过 16 KiB，且该会话可用 `tool.result.read` 时，模型先收到 2048 个 Unicode code point 的预览及 `resultRef/nextOffset`。读取仍通过工具管线、验证同会话归属；禁用读取工具时不能生成不可读取的引用。当前分页每次仍校验完整原内容，不是文件随机读取性能保证。具体实现见 [ToolModelResult](../../../app/src/main/kotlin/com/helix/app/chat/ToolModelResult.kt)、[请求装配](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)和[数据边界契约](../../adr/agent/006-model-data-budget-boundaries.md)。
+当前大结果策略：成功输出超过 16 KiB，且该会话可用 `tool.result.read` 时，模型先收到 2048 个 Unicode code point 的预览及 `resultRef/nextOffset`。读取仍通过工具管线、验证同会话归属；禁用读取工具时不能生成不可读取的引用。当前分页每次仍校验完整原内容，不是文件随机读取性能保证。具体实现见 [ToolModelResult](../../../app/src/main/kotlin/com/hilex/app/chat/ToolModelResult.kt)、[请求装配](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)和[数据边界契约](../../adr/agent/006-model-data-budget-boundaries.md)。
 
 例如 `code.javascript.run` 返回数据和 expected 两个数组，即使工具状态为 SUCCEEDED，模型仍需要读取结果才能判断数组是否符合预期。工具成功只说明调用完成，不证明两个数组一致。隐藏聊天中的外层调用 JSON，不能顺带删除模型所需的业务结果；同样不能因为一段用户正文看起来像 JSON 就隐藏它。
 

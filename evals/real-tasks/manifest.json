@@ -4,7 +4,7 @@
   "cases": [
     {
       "id": "file-location",
-      "test": "com.helix.app.eval.FileLocationModelDeviceTest#autonomouslyLocatesCurrentReleaseEvidence",
+      "test": "com.hilex.app.eval.FileLocationModelDeviceTest#autonomouslyLocatesCurrentReleaseEvidence",
       "arguments": {
         "fileLocationModelAcceptance": "true"
       },
@@ -13,7 +13,7 @@
     },
     {
       "id": "log-diagnosis",
-      "test": "com.helix.app.proot.NaturalFailureLogTaskDeviceTest#modelDiagnosesOriginalFailureThroughProductionRequestContext",
+      "test": "com.hilex.app.proot.NaturalFailureLogTaskDeviceTest#modelDiagnosesOriginalFailureThroughProductionRequestContext",
       "arguments": {
         "naturalDiscovery": "true"
       },
@@ -22,7 +22,7 @@
     },
     {
       "id": "web-citation",
-      "test": "com.helix.app.eval.BrowserSearchModelDeviceTest#modelSearchesReadsOpensAndCitesPublicSource",
+      "test": "com.hilex.app.eval.BrowserSearchModelDeviceTest#modelSearchesReadsOpensAndCitesPublicSource",
       "arguments": {
         "browserSearchModelAcceptance": "true"
       },
@@ -32,7 +32,7 @@
     },
     {
       "id": "cross-session-recall",
-      "test": "com.helix.app.chat.ResourceReferenceConsumptionDeviceTest#crossSessionNaturalDiscoveryUsesGrantedHistory",
+      "test": "com.hilex.app.chat.ResourceReferenceConsumptionDeviceTest#crossSessionNaturalDiscoveryUsesGrantedHistory",
       "acceptance": "Find an earlier synthetic session through production search/read, consume source and answer current user; no answer injection",
       "constraint": "Uses candidate BuiltInModel identity, identical to the other three tasks; no overrides or credential setup.",
       "arguments": {

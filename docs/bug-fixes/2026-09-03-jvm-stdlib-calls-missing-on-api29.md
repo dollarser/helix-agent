@@ -119,4 +119,4 @@ Affected modules: `core:workspace`, `app`
 - [Room 迁移 `RENAME COLUMN` 记录](2026-09-03-room-migration-sqlite-rename-column.md)（同缺陷类）
 - `core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt`（`listDir`）
 - `core/workspace/src/main/kotlin/com/helix/core/workspace/ReadWindow.kt`（`read`）
-- `app/src/androidTest/kotlin/com/helix/app/ui/FilesScreenTest.kt`（设备级回归 ×6 + 预算常量）
+- `app/src/androidTest/kotlin/com/hilex/app/ui/FilesScreenTest.kt`（设备级回归 ×6 + 预算常量）

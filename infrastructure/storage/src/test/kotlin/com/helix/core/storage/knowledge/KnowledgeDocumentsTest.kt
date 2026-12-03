@@ -396,7 +396,21 @@ class KnowledgeDocumentsTest {
             val bad = shared.save("drafts", "bad", "broken".toByteArray())
             val recovery =
                 object : DocumentStorage by shared, DocumentDraftRecovery {
-                    override fun drafts() = shared.list("drafts").map { DocumentDraftRecovery.Draft(it.name, it) }
+                    val missing = DocumentDraftRecovery.Draft.Conflict("missing", "17", true)
+                    val changed = DocumentDraftRecovery.Draft.Conflict("changed", "18", false)
+                    var acknowledged = false
+
+                    override fun drafts() =
+                        buildList {
+                            if (!acknowledged) add(missing)
+                            add(changed)
+                            addAll(shared.list("drafts").map { DocumentDraftRecovery.Draft.Available(it.name, it) })
+                        }
+
+                    override fun acknowledgeMissing(token: String) {
+                        check(token == missing.token)
+                        acknowledged = true
+                    }
 
                     override fun completeDraft(
                         token: String,
@@ -407,10 +421,18 @@ class KnowledgeDocumentsTest {
                 }
             val reopened = KnowledgeStore(recovery, history)
             reopened.refresh()
-            assertEquals(listOf("good"), reopened.pendingSaves.value.map { it.token })
+            assertEquals(listOf("missing", "changed", "good"), reopened.pendingSaves.value.map { it.token })
+            expectFailure { reopened.recoverSaveAsNote("changed") }
+            expectFailure { reopened.recoverSaveAsNote("missing") }
+            assertTrue(shared.list("notes").isEmpty())
+            reopened.acknowledgeMissingSave("missing")
             val id = reopened.recoverSaveAsNote("good")
             assertEquals("draft body", reopened.note(id)!!.body)
             assertEquals(bad.hash, shared.list("drafts").single().hash)
+            assertEquals(
+                listOf(KnowledgeStore.PendingSave.Conflict("changed", "18", false)),
+                reopened.pendingSaves.value,
+            )
         }
 
     @Test fun ambiguousSavedNoteNeverCreatesAnotherNoteOnRetry() =

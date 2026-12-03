@@ -40,7 +40,7 @@ flowchart TD
   Provider --> Subscription[可选订阅客户端与私有进程]
 ```
 
-图表示职责与调用方向，不表示每层一个进程或 Server。当前由 [ConversationComposition](../../app/src/main/kotlin/com/helix/app/composition/ConversationComposition.kt) 统一装配唯一 Engine、runtime、AgentLoopHost、gateway 及提交/停止命令，再注入 `ChatService`；[AppAgentRuntime](../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt) 位于 application/agent，submit 调提交准备，cancel 调 Core 停止命令。`DefaultAppContainer` 显式接收 account/knowledge，构造不启动观察；一次性 `start()` 才启动会话、screen/foreground collectors 与恢复。这里调整的是装配与启动边界，不是独立部署的 Harness。Engine 持久结算后才释放 live owner 并发布相应观察；UI 投影不反向提交终态。
+图表示职责与调用方向，不表示每层一个进程或 Server。当前由 [ConversationComposition](../../app/src/main/kotlin/com/hilex/app/composition/ConversationComposition.kt) 统一装配唯一 Engine、runtime、AgentLoopHost、gateway 及提交/停止命令，再注入 `ChatService`；[AppAgentRuntime](../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt) 位于 application/agent，submit 调提交准备，cancel 调 Core 停止命令。`DefaultAppContainer` 显式接收 account/knowledge，构造不启动观察；一次性 `start()` 才启动会话、screen/foreground collectors 与恢复。这里调整的是装配与启动边界，不是独立部署的 Harness。Engine 持久结算后才释放 live owner 并发布相应观察；UI 投影不反向提交终态。
 
 输入 delivery/config/spec/reference 值归 `core:model/input`，持久 Record、状态与正文引用继续由 storage 持有；提交准备通过 `PendingSubmissionInput` 消费所需事实，队列 UI 通过 `PendingInputView` 消费展示值，均不接收整条持久输入行。原 `feature:conversation-input` 已并入 `feature:conversation`：会话 presentation/application、草稿、提交与回执状态机共用真实编译边界，通过窄端口取得宿主事实，不依赖 App、Room 或 storage 模块。共享呈现与离线预览资源由 `ui:shared` 持有；Room/ContentStore 已迁至 `infrastructure:storage`。设置、语音等 UI 的 `HelixApplication` 查询已替换为显式依赖。迁移与后续 SAF 修复的 Debug 主机、API36 有界设备验收按不同候选分别记录，不能推导新 Release 或整个产品通过，详见[实施范围与验证状态](harness-refactor-plan.md#241-结论基线与范围)。
 

@@ -99,7 +99,7 @@ class IntegratedRuntimeDeathTest(unittest.TestCase):
                 self.assertEqual(args[args.index('--after-script') + 1], str(SCRIPTS / 'verify-proot-runtime-death.py'))
                 classes = args[args.index('--classes') + 1].split(',')
                 self.assertIn('--raw-results', args)
-                self.assertEqual(args[args.index('--runner') + 1], driver.PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner')
-                missing = 'com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported'
+                self.assertEqual(args[args.index('--runner') + 1], driver.PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner')
+                missing = 'com.hilex.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported'
                 self.assertEqual(missing in classes, not flags)
                 self.assertEqual(len(classes) == 1, bool(flags))

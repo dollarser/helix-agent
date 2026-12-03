@@ -10,8 +10,8 @@ import subprocess
 import sys
 import time
 
-PACKAGE = "com.helix.agent.developer"
-MAIN = "com.helix.app.automation.adb.AdbHelperMain"
+PACKAGE = "com.hilex.agent.advanced"
+MAIN = "com.hilex.app.automation.adb.AdbHelperMain"
 
 
 def shell(adb, *args, **kwargs):

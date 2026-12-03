@@ -22,7 +22,7 @@
   "scenes": [
     {
       "scene_id": "realtime_logs_and_stop",
-      "test_class": "com.helix.app.proot.ProotLogStreamDeviceTest",
+      "test_class": "com.hilex.app.proot.ProotLogStreamDeviceTest",
       "test_method": "logStreamDeliversBoundedChunksAndHonorsCancel",
       "status": "passed",
       "source_ref": "evidence/synthetic/log_stream.json",
@@ -33,7 +33,7 @@
     },
     {
       "scene_id": "background_reclaim",
-      "test_class": "com.helix.app.proot.ProotDetachedJobDeviceTest",
+      "test_class": "com.hilex.app.proot.ProotDetachedJobDeviceTest",
       "test_method": "budgetTightensLeaseAndTerminatesTheProcess",
       "status": "passed",
       "source_ref": "evidence/synthetic/reclaim.json",
@@ -43,7 +43,7 @@
     },
     {
       "scene_id": "single_terminal_repl",
-      "test_class": "com.helix.app.proot.TerminalHostJourneyDeviceTest",
+      "test_class": "com.hilex.app.proot.TerminalHostJourneyDeviceTest",
       "test_method": "prepareOrdinaryProcessJourney",
       "status": "passed",
       "source_ref": "evidence/synthetic/single_terminal.json",
@@ -53,7 +53,7 @@
     },
     {
       "scene_id": "dual_session_pty",
-      "test_class": "com.helix.app.proot.ProotMultiSessionDeviceTest",
+      "test_class": "com.hilex.app.proot.ProotMultiSessionDeviceTest",
       "test_method": "dualSessionsRunConcurrentlyAndIsolateWorkspaces",
       "status": "passed",
       "source_ref": "evidence/synthetic/dual_session.json",
@@ -64,7 +64,7 @@
     },
     {
       "scene_id": "page_switch_reconnect",
-      "test_class": "com.helix.app.proot.ProotTerminalUiDeviceTest",
+      "test_class": "com.hilex.app.proot.ProotTerminalUiDeviceTest",
       "test_method": "pageSwitchReconnectPreservesSession",
       "status": "passed",
       "source_ref": "evidence/synthetic/reconnect.json",
@@ -74,7 +74,7 @@
     },
     {
       "scene_id": "process_death_reconciliation",
-      "test_class": "com.helix.app.proot.ProotOwnerProcessKillDeviceTest",
+      "test_class": "com.hilex.app.proot.ProotOwnerProcessKillDeviceTest",
       "test_method": "processDeathReconcilesWithoutReplay",
       "status": "passed",
       "source_ref": "evidence/synthetic/process_death.json",
@@ -84,7 +84,7 @@
     },
     {
       "scene_id": "legacy_data_upgrade",
-      "test_class": "com.helix.app.proot.ApkReplacementUpgradeDeviceTest",
+      "test_class": "com.hilex.app.proot.ApkReplacementUpgradeDeviceTest",
       "test_method": "apkReplacementPreservesStoredResults",
       "status": "passed",
       "source_ref": "evidence/synthetic/upgrade.json",
@@ -94,7 +94,7 @@
     },
     {
       "scene_id": "consumer_exclusion",
-      "test_class": "com.helix.app.proot.IntegratedRuntimeDeviceTest",
+      "test_class": "com.hilex.app.proot.IntegratedRuntimeDeviceTest",
       "test_method": "consumerExcludesProotAndCli",
       "status": "passed",
       "source_ref": "evidence/synthetic/consumer.json",
@@ -104,7 +104,7 @@
     },
     {
       "scene_id": "detach_idle_30m",
-      "test_class": "com.helix.app.proot.DetachedJobControlDeviceTest",
+      "test_class": "com.hilex.app.proot.DetachedJobControlDeviceTest",
       "test_method": "detachIdle30m",
       "status": "skipped",
       "source_ref": "evidence/synthetic/stress_detach.json",
@@ -112,7 +112,7 @@
     },
     {
       "scene_id": "full_lease_2h",
-      "test_class": "com.helix.app.proot.DetachedJobControlDeviceTest",
+      "test_class": "com.hilex.app.proot.DetachedJobControlDeviceTest",
       "test_method": "fullLease2h",
       "status": "skipped",
       "source_ref": "evidence/synthetic/stress_lease.json",
@@ -120,7 +120,7 @@
     },
     {
       "scene_id": "runtime_lease_expiration",
-      "test_class": "com.helix.app.proot.DetachedJobControlDeviceTest",
+      "test_class": "com.hilex.app.proot.DetachedJobControlDeviceTest",
       "test_method": "runtimeLeaseExpiration",
       "status": "skipped",
       "source_ref": "evidence/synthetic/stress_expire.json",
@@ -128,7 +128,7 @@
     },
     {
       "scene_id": "oem_doze_thermal_pressure",
-      "test_class": "com.helix.app.runcontrol.ResourcePressureDeviceTest",
+      "test_class": "com.hilex.app.runcontrol.ResourcePressureDeviceTest",
       "test_method": "oemDozeThermalPressure",
       "status": "skipped",
       "source_ref": "evidence/synthetic/stress_thermal.json",
@@ -136,7 +136,7 @@
     },
     {
       "scene_id": "real_16k_pagesize",
-      "test_class": "com.helix.app.proot.IntegratedRuntimeDeviceTest",
+      "test_class": "com.hilex.app.proot.IntegratedRuntimeDeviceTest",
       "test_method": "real16kPageSize",
       "status": "skipped",
       "source_ref": "evidence/synthetic/stress_16k.json",

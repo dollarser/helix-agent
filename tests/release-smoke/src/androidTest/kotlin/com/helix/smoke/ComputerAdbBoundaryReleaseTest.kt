@@ -14,7 +14,7 @@ import org.junit.Test
 class ComputerAdbBoundaryReleaseTest {
     @Test fun ordinaryApplicationCannotBeginOrAttachToTheInstalledAdvancedRelease() {
         val context = InstrumentationRegistry.getInstrumentation().context
-        val authority = "com.helix.agent.developer.adb-helper"
+        val authority = "com.hilex.agent.advanced.adb-helper"
         val provider = requireNotNull(context.packageManager.resolveContentProvider(authority, 0))
         assertEquals(0, provider.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)
         assertNotEquals(provider.applicationInfo.uid, Process.myUid())

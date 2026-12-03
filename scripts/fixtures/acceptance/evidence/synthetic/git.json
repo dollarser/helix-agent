@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.files.ImportExportFacadeDeviceTest",
+  "test_class": "com.hilex.app.files.ImportExportFacadeDeviceTest",
   "test_method": "gitStatusDiffRejectsMaliciousConfig",
   "status": "passed",
   "metrics": {

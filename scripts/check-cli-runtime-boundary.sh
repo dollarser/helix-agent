@@ -90,12 +90,12 @@ rg -F 'context.unbindService(connection)' "$supervisor" >/dev/null
 rg -F 'ApplicationInfo.FLAG_STOPPED' "$supervisor" >/dev/null
 app_manifest="$repo_root/app/src/developer/AndroidManifest.xml"
 
-developer_provider="$repo_root/app/src/developer/kotlin/com/helix/app/provider/CodexSubscriptionProvider.kt"
-developer_module="$repo_root/app/src/developer/kotlin/com/helix/app/provider/SubscriptionProviderModule.kt"
-consumer_module="$repo_root/app/src/consumer/kotlin/com/helix/app/provider/SubscriptionProviderModule.kt"
+developer_provider="$repo_root/app/src/developer/kotlin/com/hilex/app/provider/CodexSubscriptionProvider.kt"
+developer_module="$repo_root/app/src/developer/kotlin/com/hilex/app/provider/SubscriptionProviderModule.kt"
+consumer_module="$repo_root/app/src/consumer/kotlin/com/hilex/app/provider/SubscriptionProviderModule.kt"
 rg -F 'CodexSubscriptionProvider(context, config, imageSource = imageSource)' "$developer_module" >/dev/null
 # Registration and UI routing now share one ordered catalog; retain exact activity/platform checks.
-catalog="$repo_root/app/src/developer/kotlin/com/helix/app/provider/ManagedSubscriptionCatalog.kt"
+catalog="$repo_root/app/src/developer/kotlin/com/hilex/app/provider/ManagedSubscriptionCatalog.kt"
 rg -F 'ManagedSubscriptionCatalog.find(providerId)' "$developer_module" >/dev/null
 rg -F '"com.helix.runtime.cli.app."' "$developer_module" >/dev/null
 rg -F '"CodexLoginActivity"' "$catalog" >/dev/null

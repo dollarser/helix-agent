@@ -27,6 +27,10 @@ object AtomicFileWriter {
     /** A temp file the writer owns that may be left behind by a crash and reclaimed. */
     private const val TEMP_PREFIX = ".helix-tmp-"
 
+    // Managed workspace staging and its import-time reclaimer run in the host process.
+    // Only temp-name acquisition/reclamation is coordinated, never content IO or publication.
+    private val stagingNames = mutableSetOf<Path>()
+
     /**
      * Publishes [bytes] to [target] after staging and syncing them.
      *
@@ -81,7 +85,11 @@ object AtomicFileWriter {
         require(directory != null) { "target must have a parent directory" }
         require(Files.isDirectory(directory)) { "target parent must be a directory" }
 
-        val temp = Files.createTempFile(directory, TEMP_PREFIX, null)
+        val stagingDirectory = directory.toRealPath()
+        val temp =
+            synchronized(stagingNames) {
+                Files.createTempFile(stagingDirectory, TEMP_PREFIX, null).also(stagingNames::add)
+            }
         try {
             FileChannel
                 .open(temp, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
@@ -108,6 +116,8 @@ object AtomicFileWriter {
                 Files.deleteIfExists(temp)
             } catch (_: IOException) {
                 // Orphan cleanup can retry without masking the publish outcome.
+            } finally {
+                synchronized(stagingNames) { stagingNames.remove(temp) }
             }
         }
     }
@@ -161,9 +171,12 @@ object AtomicFileWriter {
         // The stream predicate receives the resolved Path, not the file name, so compare the
         // final component explicitly — Path.startsWith(String) would match from the root and
         // never match a temp prefix in a nested directory.
-        Files.newDirectoryStream(directory) { p -> p.fileName.toString().startsWith(TEMP_PREFIX) }.use { stream ->
+        val temps = Files.newDirectoryStream(directory.toRealPath()) { it.fileName.toString().startsWith(TEMP_PREFIX) }
+        temps.use { stream ->
             for (temp in stream) {
-                if (Files.deleteIfExists(temp)) removed++
+                synchronized(stagingNames) {
+                    if (temp !in stagingNames && Files.deleteIfExists(temp)) removed++
+                }
             }
         }
         return removed

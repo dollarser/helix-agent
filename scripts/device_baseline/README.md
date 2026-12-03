@@ -105,13 +105,13 @@ batch pass. New sign-in and credential transmission require the applicable appro
 
 ### Daily-installation subset
 
-On an already authenticated `com.helix.agent.developer` daily installation,
+On an already authenticated `com.hilex.agent.advanced` daily installation,
 explicitly select only the file-location, browser or cross-session methods allowed
 by their existing guards. The browser case additionally requires
 `browserSearchDailyAcceptance=true`. Retain `helix.preserveUserSettings=true` and
 serialize each device run with `scripts/with-host-slot.py --`. Do not run the
 complete four-method list against the daily package: natural log diagnosis still
-requires `com.helix.agent.developer.asrvalidation` with its own normally authorized
+requires `com.hilex.agent.advanced.asrvalidation` with its own normally authorized
 sign-in. Never transfer credentials/tokens or relax that package guard.
 
 If a current real request establishes a shared service dependency failure, stop
@@ -126,7 +126,7 @@ rename or synthesize a passing evidence artifact.
 
 Prerequisites: a verified, explicitly selected emulator serial, the successful
 Developer APK and matching AndroidTest APK already installed as
-`com.helix.agent.developer.asrvalidation`, an existing signed-in model account,
+`com.hilex.agent.advanced.asrvalidation`, an existing signed-in model account,
 empty global Memory, no active turn/draft or conflicting `session` fixture. The
 baseline runner does not install, launch an emulator, configure permissions or
 prepare credentials. Preserve APK hashes and source diff with the candidate's
@@ -155,12 +155,12 @@ m = json.loads((root / 'manifest.json').read_text())
 assert all(c['test'] for c in m['cases']), 'All four test entries must be wired'
 (root / 'classes.txt').write_text('\n'.join(c['test'] for c in m['cases']) + '\n')
 PY
-adb -s "$SERIAL" shell run-as com.helix.agent.developer.asrvalidation \
+adb -s "$SERIAL" shell run-as com.hilex.agent.advanced.asrvalidation \
   find cache -name result.json > "$BATCH/before.txt"
 run_status=0
 python3 scripts/device_baseline/run.py "$BATCH/classes.txt" \
   --serial "$SERIAL" --flavor developer \
-  --application-id com.helix.agent.developer.asrvalidation \
+  --application-id com.hilex.agent.advanced.asrvalidation \
   --out-dir "$BATCH/instrumentation" --timeout 420 \
   --instrument-arg helix.preserveUserSettings=true \
   --instrument-arg fileLocationModelAcceptance=true \
@@ -169,7 +169,7 @@ python3 scripts/device_baseline/run.py "$BATCH/classes.txt" \
   --instrument-arg helixCrossSessionModel=true || run_status=$?
 printf '%s\n' "$run_status" > "$BATCH/instrumentation-exit-code.txt"
 # Preserve nonzero results; do not rerun failed methods.
-adb -s "$SERIAL" shell run-as com.helix.agent.developer.asrvalidation \
+adb -s "$SERIAL" shell run-as com.hilex.agent.advanced.asrvalidation \
   find cache -name result.json > "$BATCH/after.txt"
 ```
 
@@ -179,7 +179,7 @@ or a success-selected previous run. For each such directory:
 
 ```sh
 # CASE_DIR is the exact new cache-relative directory, not account/database paths.
-adb -s "$SERIAL" exec-out run-as com.helix.agent.developer.asrvalidation \
+adb -s "$SERIAL" exec-out run-as com.hilex.agent.advanced.asrvalidation \
   tar -cf - "$CASE_DIR" > "$BATCH/CASE_ID.tar"
 ```
 

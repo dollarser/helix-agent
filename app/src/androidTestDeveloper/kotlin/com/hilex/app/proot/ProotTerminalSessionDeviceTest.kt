@@ -1,0 +1,243 @@
+package com.hilex.app.proot
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.core.model.SafetyProfile
+import com.hilex.app.HelixApplication
+import com.hilex.app.MainActivity
+import com.hilex.app.terminal.ManualTerminal
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.UUID
+
+/** Product facade -> private foreground service -> actual PRoot. Renderer acceptance remains separate. */
+class ProotTerminalSessionDeviceTest {
+    @org.junit.Before fun settleOnlyOwnedTemporaryPackageSessions() =
+        runBlocking {
+            check(
+                context.packageName.endsWith(".asrvalidation"),
+            ) { "This lifecycle fixture requires the owned temporary package" }
+            ensureInstalledRuntime(context)
+            val terminal = checkNotNull(container.manualTerminal)
+            assertTrue(
+                com.hilex.app.terminal
+                    .resetTerminalSessions(terminal)
+                    .isEmpty(),
+            )
+        }
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val container get() = (context.applicationContext as HelixApplication).appContainer
+
+    @Test
+    fun manualSessionMapsRealWorkspaceReconnectsAndSettlesOriginalOwner() {
+        ensureInstalledRuntime(context)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            runBlocking {
+                container.chatService.closeSession()
+                withTimeout(5_000) {
+                    while (container.chatService.screen.value.openSessionId != null) delay(25)
+                }
+
+                val terminal = checkNotNull(container.manualTerminal)
+                val relative = "terminal-test-${UUID.randomUUID()}"
+                val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
+                try {
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    terminal.start(relative, 30_000)
+                    assertTrue(terminal.hasSession())
+                    verifyRetainedAdmission()
+                    val extras = (1 until terminal.maxSessions).map { terminal.start(relative, 30_000) }
+                    assertTrue(runCatching { terminal.start(relative) }.isFailure)
+                    extras.forEach { extra ->
+                        terminal.stop(extra.sessionId)
+                        withTimeout(10_000) {
+                            while (!terminal.query(extra.sessionId).canSettle) delay(25)
+                        }
+                        terminal.settle(extra.sessionId)
+                    }
+                    assertTrue(runCatching { terminal.settle() }.isFailure)
+                    exerciseConnections(terminal, directory)
+                    terminal.stop()
+                    val stopped = awaitStopped(terminal)
+                    assertEquals("USER", stopped.stopReason)
+                    assertTrue(stopped.canSettle)
+                    terminal.settle()
+                    assertFalse(terminal.hasSession())
+                } finally {
+                    assertTrue(
+                        com.hilex.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
+                    directory.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun manualLeaseExpiresWithoutGoalBudgetAndReleasesOnlyAfterSettlement() {
+        ensureInstalledRuntime(context)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            runBlocking {
+                val terminal = checkNotNull(container.manualTerminal)
+                try {
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    val start = runCatching { terminal.start(leaseMs = 1500) }
+                    // A lease shorter than foreground handoff may expire before the shell is ready.
+                    // That must be an explicit failed start, never a fabricated ready terminal or replay.
+                    start.exceptionOrNull()?.let { assertEquals("SHELL_START_FAILED", it.message) }
+                    assertEquals(1, terminal.sessions().size)
+                    val stopped = awaitStopped(terminal)
+                    start.getOrNull()?.let { assertEquals(it.sessionId, stopped.sessionId) }
+                    assertEquals("LEASE_EXPIRED", stopped.stopReason)
+                    assertTrue(terminal.hasSession())
+                    terminal.settle()
+                    assertFalse(terminal.hasSession())
+                } finally {
+                    assertTrue(
+                        com.hilex.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun leaseTerminatesAnAlreadyRunningLongCommandBeforeSettlement() {
+        ensureInstalledRuntime(context)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            runBlocking {
+                val terminal = checkNotNull(container.manualTerminal)
+                val relative = "terminal-lease-${UUID.randomUUID()}"
+                val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
+                try {
+                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    terminal.start(relative, leaseMs = 7000)
+                    val connection = terminal.attach()
+                    try {
+                        awaitText(connection, "helix> ")
+                        // Publish only after echo has closed the file; exists() alone can see an empty redirection.
+                        assertEquals(
+                            "ACCEPTED",
+                            connection.write(
+                                "sh -c 'echo $$ > child.pid.tmp; mv child.pid.tmp child.pid; exec sleep 120'\n"
+                                    .toByteArray(),
+                            ),
+                        )
+                        val pidFile = File(directory, "child.pid")
+                        withTimeout(4000) { while (!pidFile.exists()) delay(25) }
+                        val pid = pidFile.readText().trim().toInt()
+                        require(pid > 1)
+                        val cmdline = File("/proc/$pid/cmdline")
+                        withTimeout(4000) { while (!cmdline.readText().contains("sleep")) delay(25) }
+                        assertEquals("RUNNING", terminal.query().phase)
+                        verifyRetainedAdmission()
+                        val stopped = awaitStopped(terminal)
+                        assertEquals("LEASE_EXPIRED", stopped.stopReason)
+                        assertTrue(stopped.canSettle)
+                        assertFalse("Lease left the long command alive", File("/proc/$pid").exists())
+                        assertTrue(terminal.hasSession())
+                        verifyRetainedAdmission()
+                    } finally {
+                        connection.detach()
+                    }
+                    terminal.settle()
+                    assertFalse(terminal.hasSession())
+                } finally {
+                    assertTrue(
+                        com.hilex.app.terminal
+                            .resetTerminalSessions(terminal)
+                            .isEmpty(),
+                    )
+                    directory.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    private suspend fun exerciseConnections(
+        terminal: ManualTerminal,
+        directory: File,
+    ) {
+        val first = terminal.attach()
+        try {
+            awaitText(first, "helix> ")
+            assertTrue(runCatching { terminal.attach() }.isFailure)
+            assertEquals(
+                "ACCEPTED",
+                first.write("export KEEP=present; printf real > bound.txt\n".toByteArray()),
+            )
+            withTimeout(10_000) { while (!File(directory, "bound.txt").exists()) delay(25) }
+            assertEquals("real", File(directory, "bound.txt").readText())
+        } finally {
+            coroutineScope {
+                launch {
+                    currentCoroutineContext().cancel()
+                    first.detach()
+                }.join()
+            }
+        }
+        val second = terminal.attach()
+        try {
+            second.resize(33, 99)
+            assertEquals(
+                "ACCEPTED",
+                second.write("printf 'STATE_%s\\n' \"\$KEEP\"; stty size\n".toByteArray()),
+            )
+            awaitText(second, "STATE_present")
+            awaitText(second, "33 99")
+        } finally {
+            second.detach()
+        }
+    }
+
+    private fun verifyRetainedAdmission() {
+        val store = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
+        check(store.owners().isNotEmpty())
+        val competing =
+            com.helix.tools.framework
+                .ExecutionOwnership(store)
+        checkNotNull(competing.acquire("competing-local-write")).close()
+    }
+
+    private suspend fun awaitText(
+        connection: ManualTerminal.Connection,
+        expected: String,
+    ) {
+        withTimeout(10_000) {
+            while (!connection
+                    .read(null)
+                    .bytes
+                    .toString(Charsets.UTF_8)
+                    .contains(expected)
+            ) {
+                delay(25)
+            }
+        }
+    }
+
+    private suspend fun awaitStopped(terminal: ManualTerminal): ManualTerminal.State =
+        withTimeout(10_000) {
+            var state = terminal.query()
+            while (!state.canSettle) {
+                check(state.phase != "UNKNOWN") { "Unexpected unknown terminal" }
+                delay(25)
+                state = terminal.query()
+            }
+            state
+        }
+}

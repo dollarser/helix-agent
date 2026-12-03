@@ -51,7 +51,7 @@ class FixedEvalCatalogTest(unittest.TestCase):
             self.assertNotEqual(previous[5], current[5])
 
     def test_live_goal_device_verifier_accepts_current_dataset_digest(self):
-        verifier = (ROOT.parents[1] / 'app/src/androidTestDeveloper/kotlin/com/helix/app/eval'
+        verifier = (ROOT.parents[1] / 'app/src/androidTestDeveloper/kotlin/com/hilex/app/eval'
                     / 'LiveGoalEvaluation.kt').read_text(encoding='utf-8')
         digest = hashlib.sha256((ROOT / 'live-goals.tsv').read_bytes()).hexdigest()
         self.assertIn(f'require(digest == "{digest}")', verifier)

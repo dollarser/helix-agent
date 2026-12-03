@@ -13,10 +13,10 @@ A = GUARD.A
 
 class DocumentReaderBoundaryTest(unittest.TestCase):
     def test_both_channels_require_an_isolated_non_exported_parser(self):
-        for package in ('com.helix.agent', 'com.helix.agent.developer'):
+        for package in ('com.hilex.agent', 'com.hilex.agent.advanced'):
             for process in (':document_reader', package + ':document_reader'):
                 app = ET.Element('application')
-                service = ET.SubElement(app, 'service', {A + 'name': 'com.helix.app.documents.DocumentReaderService',
+                service = ET.SubElement(app, 'service', {A + 'name': 'com.hilex.app.documents.DocumentReaderService',
                     A + 'exported': 'false', A + 'isolatedProcess': 'true', A + 'process': process})
                 GUARD.verify_document_reader(app, package)
                 for key, wrong in (('exported', 'true'), ('isolatedProcess', 'false'), ('process', package)):
@@ -32,8 +32,8 @@ class DocumentReaderBoundaryTest(unittest.TestCase):
     def test_source_manifest_declares_the_same_boundary(self):
         app = ET.parse(ROOT / 'app/src/main/AndroidManifest.xml').getroot().find('application')
         service = app.find("service[@" + A + "name='.documents.DocumentReaderService']")
-        service.set(A + 'name', 'com.helix.app.documents.DocumentReaderService')
-        GUARD.verify_document_reader(app, 'com.helix.agent')
+        service.set(A + 'name', 'com.hilex.app.documents.DocumentReaderService')
+        GUARD.verify_document_reader(app, 'com.hilex.agent')
 
 
 if __name__ == '__main__':

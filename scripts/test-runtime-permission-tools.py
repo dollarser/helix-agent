@@ -7,7 +7,7 @@ from instrumentation_junit import require_passed
 
 
 PACKAGE = 'com.helix.agent.developer'
-CLASS = 'com.helix.app.deviceaccess.RuntimePermissionToolsDeviceTest'
+CLASS = 'com.hilex.app.deviceaccess.RuntimePermissionToolsDeviceTest'
 METHODS = {
     'queriesReadLiveStateWithoutLaunchingAndroidUi',
     'runtimeGrantIsObservedThroughTheStatusTool',
@@ -40,7 +40,7 @@ def main():
             rearm_permissions()
             raw = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'runtimePermissionFixture', 'true',
                       '-e', 'helix.preserveUserSettings', 'true', '-e', 'class', CLASS,
-                      f'{PACKAGE}.test/com.helix.app.HelixAndroidJUnitRunner', timeout=240)
+                      f'{PACKAGE}.test/com.hilex.app.HelixAndroidJUnitRunner', timeout=240)
             print(raw, flush=True)
             if set(require_passed(raw)) != {(CLASS, method) for method in METHODS}:
                 raise ValueError('Unexpected instrumentation methods')

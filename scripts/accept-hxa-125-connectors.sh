@@ -17,8 +17,8 @@ for connector_phase in seedRealConnectionAndDispatch recoverRealConnectionInNewP
   "$connector_adb" -s "$connector_serial" shell am force-stop com.helix.agent
   connector_log="$connector_output/${connector_serial//[^a-zA-Z0-9_-]/_}-$connector_phase.log"
   "$connector_adb" -s "$connector_serial" shell am instrument -w -r \
-    -e connectorExternal true -e class "com.helix.app.connector.ConnectorExternalDeviceTest#$connector_phase" \
-    com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner | tee "$connector_log"
+    -e connectorExternal true -e class "com.hilex.app.connector.ConnectorExternalDeviceTest#$connector_phase" \
+    com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner | tee "$connector_log"
 python3 "$connector_root/scripts/instrumentation_junit.py" "$connector_log"
   if rg 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[234]' "$connector_log"; then
     exit 1

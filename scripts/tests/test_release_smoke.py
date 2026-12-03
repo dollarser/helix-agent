@@ -50,7 +50,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
         for serial, boundary in (("physical-fixture", "cancel"), ("emulator-5554", None)):
             with self.subTest(serial=serial), tempfile.TemporaryDirectory() as directory:
                 arguments = ["run-release-smoke.py", "--serial", serial, "--application-id",
-                             "com.helix.validation.smoke.developer", "--suite", "mobile-use-execution",
+                             "com.helix.validation.smoke.advanced", "--suite", "mobile-use-execution",
                              "--apk", "unused.apk", "--test-apk", "unused-test.apk",
                              "--out-dir", str(Path(directory) / "out"),
                              "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
@@ -73,12 +73,13 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
             command.assert_not_called()
 
     def test_daily_packages_and_shell_fragments_are_rejected(self):
-        for value in ("com.helix.agent", "com.helix.agent.developer", "com.helix.validation", "com.helix.validation.x;id"):
+        for value in ("com.hilex.agent", "com.hilex.agent.advanced", "com.helix.agent", "com.helix.agent.developer",
+                      "com.helix.validation.smoke.developer", "com.helix.validation", "com.helix.validation.x;id"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 runner.isolated_package(value)
 
     def test_both_isolated_flavors_are_accepted(self):
-        for value in ("com.helix.validation.smoke", "com.helix.validation.smoke.developer"):
+        for value in ("com.helix.validation.smoke", "com.helix.validation.smoke.advanced"):
             self.assertEqual(value, runner.isolated_package(value))
 
     def test_accessibility_cleanup_preserves_other_services_and_removes_only_owned_service(self):
@@ -118,7 +119,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
                     if "application-id" in command:
                         if command[-1] == str(test_apk):
                             return "com.helix.validation.orderedchecks.test"
-                        return "com.helix.agent" if wrong_apk else "com.helix.validation.smoke"
+                        return "com.hilex.agent" if wrong_apk else "com.helix.validation.smoke"
                     if "list" in command:
                         return "package:com.helix.validation.smoke"
                     self.fail(f"Unexpected mutation: {command}")
@@ -144,7 +145,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
         self.assertTrue(sources)
         for path in sources:
             content = path.read_text()
-            self.assertNotIn("import com.helix.app", content)
+            self.assertNotIn("import com.hilex.app", content)
             self.assertNotIn("Class.forName", content)
             self.assertNotIn("clearApplicationUserData", content)
 

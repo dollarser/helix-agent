@@ -28,7 +28,7 @@ def main():
     with (a.output / 'logcat.log').open('w') as output:
         logcat = subprocess.Popen(prefix + ['logcat', '-T', '1', '-v', 'threadtime'], stdout=output, stderr=subprocess.STDOUT)
         try:
-            (a.output / 'launch.log').write_text(shell('am', 'start', '-W', '-n', 'com.helix.agent/com.helix.app.diagnostics.DiagnosticFailureActivity', '--es', 'phase', a.phase))
+            (a.output / 'launch.log').write_text(shell('am', 'start', '-W', '-n', 'com.helix.agent/com.hilex.app.diagnostics.DiagnosticFailureActivity', '--es', 'phase', a.phase))
             pid = shell('pidof', 'com.helix.agent').strip()
             time.sleep(6)
             if a.phase == 'anr':
@@ -65,7 +65,7 @@ def main():
                     raise RuntimeError('ANR dialog did not terminate the affected PID')
             time.sleep(2)
             (a.output / 'exit-info.txt').write_text(shell('dumpsys', 'activity', 'exit-info', 'com.helix.agent'))
-            result = shell('am', 'instrument', '-w', '-r', '-e', 'class', 'com.helix.app.diagnostics.ProcessDeathEvidenceDeviceTest#verifyPreviousProcessEvidence', '-e', 'helix.diagnostics.phase', 'verify-' + a.phase, '-e', 'helix.diagnostics.since', since, 'com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner', timeout=90)
+            result = shell('am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.diagnostics.ProcessDeathEvidenceDeviceTest#verifyPreviousProcessEvidence', '-e', 'helix.diagnostics.phase', 'verify-' + a.phase, '-e', 'helix.diagnostics.since', since, 'com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner', timeout=90)
             (a.output / 'verification.log').write_text(result)
             subprocess.run(prefix + ['pull', '/sdcard/Android/data/com.helix.agent/files/hxa104-preview.json', str(a.output / 'preview.json')], check=True, stdout=subprocess.DEVNULL)
             passed = 'OK (1 test)' in result and 'INSTRUMENTATION_STATUS_CODE: 0' in result and 'INSTRUMENTATION_STATUS_CODE: -4' not in result

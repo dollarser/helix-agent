@@ -809,7 +809,7 @@ Owner 要求两渠道复用系统授权与卷能力。查询在缺权时仍可�
 
 VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同一会话。Android 的会话气泡也采用可收起的跨应用会话窗口，系统通知气泡受用户通知设置及会话资格控制。Helix 用户已可通过无障碍悬浮窗进入手机操作，因此在已有入口提供对话，不把启用系统通知气泡作为前提。[VS Code Chat sessions](https://code.visualstudio.com/docs/copilot/chat/chat-sessions) · [Android Bubbles](https://developer.android.com/develop/ui/views/notifications/bubbles)
 
-2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)
+2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
 
 另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。本地验收回执保存在 `build/floating-journey/` 下的 `accepted-fixed-api36/instrumentation.txt`、`asr-cold-api36/instrumentation.txt` 和 `daily-install.json`。
 
@@ -849,7 +849,7 @@ Codex SDK 用 `resumeThread(savedThreadId)` 续接指定线程。Claude Code 用
 
 Helix 主界面与浮窗共享会话选择，历史内容异步发布。用户打开浮窗时，宿主记录目标会话和该次导航版本。等待期间如有新导航，旧启动结束并保留新选择；即使随后又切回原会话，也不能用新导航完成旧启动。Activity 恢复时再次核对导航版本与屏幕会话，两者匹配才展示并回报 `OPENED`。已展示后，用户仍可在抽屉里切换会话，旋转后继续查看当前选择。该版本检查是 Helix 对共享导航和 Android 窗口生命周期的本地处理。
 
-API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回归。其中一项在 Activity 创建与恢复之间切换会话，验证旧启动只回报一次失败、浮窗关闭且新选择保留。[浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt)
+API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回归。其中一项在 Activity 创建与恢复之间切换会话，验证旧启动只回报一次失败、浮窗关闭且新选择保留。[浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
 
 ### Decision history — 2026-12-02：在目标界面完成手机操作
 
@@ -859,4 +859,4 @@ API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回�
 
 语义点击按可操作祖先去重。多个不同目标仍拒绝（参见 [Playwright 严格匹配](https://playwright.dev/docs/locators#strictness)），不猜第一项或坐标；当前观察没有可点击节点／祖先、选择器内部重新核对发现令牌失效分别说明。诊断不放开敏感节点、截断与授权限制，不替代新观察，不自动重放输入。
 
-本次通过 Debug 宿主门禁和 Mobile Use 的 489 项单测。API 36 Developer Debug 模拟器上，真实模型在默认收尾和显式停留两次主屏旅程中分别完成一次点击、观察到目标结果、保留目标页并在原会话回复，两次均无 `ui_launch`。后台真实模型旅程仅启动一次目标测试包，独立目标记录确认任务屏上的滚动和一次点击，模型获取了含结果计数和输入文字的动作后观察。主屏无障碍、ADB 任务屏生产工具以及两种屏幕的收尾规划分别通过设备回归。[主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/MobileUseCompletionModelDeviceTest.kt) · [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)
+本次通过 Debug 宿主门禁和 Mobile Use 的 489 项单测。API 36 Developer Debug 模拟器上，真实模型在默认收尾和显式停留两次主屏旅程中分别完成一次点击、观察到目标结果、保留目标页并在原会话回复，两次均无 `ui_launch`。后台真实模型旅程仅启动一次目标测试包，独立目标记录确认任务屏上的滚动和一次点击，模型获取了含结果计数和输入文字的动作后观察。主屏无障碍、ADB 任务屏生产工具以及两种屏幕的收尾规划分别通过设备回归。[主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCompletionModelDeviceTest.kt) · [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)

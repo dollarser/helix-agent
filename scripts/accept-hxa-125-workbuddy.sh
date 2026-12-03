@@ -17,8 +17,8 @@ for sample_name in github kling-ai-plugin; do
 done
 sample_log="$sample_out/${sample_serial//[^a-zA-Z0-9_-]/_}.log"
 "$sample_adb" -s "$sample_serial" shell am instrument -w -r \
-  -e workBuddySample true -e class com.helix.app.connector.WorkBuddySuppliedArchiveDeviceTest \
-  com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner | tee "$sample_log"
+  -e workBuddySample true -e class com.hilex.app.connector.WorkBuddySuppliedArchiveDeviceTest \
+  com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner | tee "$sample_log"
 python3 "$sample_root/scripts/instrumentation_junit.py" "$sample_log"
 if rg 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[234]' "$sample_log"; then
   exit 1

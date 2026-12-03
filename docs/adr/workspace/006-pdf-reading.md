@@ -44,7 +44,7 @@ HXA-284要求源码、JVM、静态检查、双渠道lint与Debug/Release APK、A
 
 同日，统一 `documents_edit` 后通过双渠道完整 Debug 门禁。在 `Helix_API_36` 覆盖安装 Developer Debug 并核对应用和测试 APK 摘要，19 项设备用例全部通过，主界面启动成功。覆盖 PDF 阅读 4 项、HTML 排版 4 项、PDF 成果交付 3 项、Office 阅读和编辑 7 项、来源 MIME 1 项。共享 `Download` 目录用例通过生产事务同步会话目录与工作区绑定，验证授权后写回并重开实际 DOCX，以及拒绝读取时保护原件。另存用例核对原件摘要、成品内容和同名冲突。测试后共享存储 AppOp 恢复为 `default`。本轮覆盖实际工具分发；真实模型对话、Office 图形界面版式及第三方 SAF 提供方未做现场验证。
 
-2026-11-30，API 36 双渠道普通 Debug 候选各通过 17 项文档与资料回归。隔离编辑器重开 PPTX 后核对替换值仍在第三列；Dispatcher 在同页原文重复时拒绝覆盖和另存，原件字节不变，也没有生成输出文件或成果记录。知识库引用读回保留中间空列。HTML 导出的 PDF 经 `PdfRenderer` 重绘，正文和半透明色块的像素均符合预期。[PPTX 编辑](../../../app/src/androidTest/kotlin/com/helix/app/documents/PptxTableEditingDeviceTest.kt) · [保存行为](../../../app/src/androidTest/kotlin/com/helix/app/documents/PresentationReadingDeviceTest.kt) · [资料引用](../../../app/src/androidTest/kotlin/com/helix/app/knowledge/OfficeKnowledgeDeviceTest.kt) · [PDF 像素](../../../app/src/androidTest/kotlin/com/helix/app/documents/HtmlPdfRendererDeviceTest.kt)
+2026-11-30，API 36 双渠道普通 Debug 候选各通过 17 项文档与资料回归。隔离编辑器重开 PPTX 后核对替换值仍在第三列；Dispatcher 在同页原文重复时拒绝覆盖和另存，原件字节不变，也没有生成输出文件或成果记录。知识库引用读回保留中间空列。HTML 导出的 PDF 经 `PdfRenderer` 重绘，正文和半透明色块的像素均符合预期。[PPTX 编辑](../../../app/src/androidTest/kotlin/com/hilex/app/documents/PptxTableEditingDeviceTest.kt) · [保存行为](../../../app/src/androidTest/kotlin/com/hilex/app/documents/PresentationReadingDeviceTest.kt) · [资料引用](../../../app/src/androidTest/kotlin/com/hilex/app/knowledge/OfficeKnowledgeDeviceTest.kt) · [PDF 像素](../../../app/src/androidTest/kotlin/com/hilex/app/documents/HtmlPdfRendererDeviceTest.kt)
 
 ## Reconsider when
 

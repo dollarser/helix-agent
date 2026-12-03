@@ -41,8 +41,8 @@ Helix 已区分应用服务与 Agent 工具，业务扩展可通过 MCP/Connecto
 
 ## 来源
 
-- [MCP发现窗口](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt)
-- [模型请求装配](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)
-- [工具组合根](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt)
+- [MCP发现窗口](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt)
+- [模型请求装配](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)
+- [工具组合根](../../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt)
 - [Connector能力包](../../adr/connectors/001-portable-bundles.md)
 - [任务路线](../../development/roadmap.md)

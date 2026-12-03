@@ -30,7 +30,7 @@ class DeviceBaselineClassificationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             classes = root / "classes.txt"
-            classes.write_text("com.helix.app.Fixture#method\n")
+            classes.write_text("com.hilex.app.Fixture#method\n")
             output = root / "run"
             argv = ["run.py", str(classes), "--serial", "fixture-serial", "--out-dir", str(output),
                     "--instrument-arg", "helix.preserveUserSettings=true",
@@ -101,7 +101,7 @@ class DeviceBaselineClassificationTest(unittest.TestCase):
             'chat.WorkspaceProcessRecoveryDeviceTest', 'ui.MessageEditRecoveryDeviceTest',
         )
         for suffix in classes:
-            name = 'com.helix.app.' + suffix
+            name = 'com.hilex.app.' + suffix
             with self.subTest(name=name):
                 self.assertIn(name, runner.KNOWN_PHASE_RUNNER_CLASSES)
                 self.assertEqual('PHASE_RUNNER_REQUIRED', summarizer.classify_result(name, 'PHASE_RUNNER_REQUIRED', ''))
@@ -109,11 +109,11 @@ class DeviceBaselineClassificationTest(unittest.TestCase):
     def test_recovery_driver_registration_does_not_hide_actual_failures(self):
         for suffix in ('chat.MemoryProcessRecoveryDeviceTest', 'localmodel.ModelPublicationRecoveryDeviceTest',
                        'localmodel.FirstSuccessJourneyDeviceTest'):
-            name = 'com.helix.app.' + suffix
+            name = 'com.hilex.app.' + suffix
             self.assertEqual('NEW_REGRESSION', summarizer.classify_result(name, 'FAIL', 'a new product failure'))
 
     def test_soak_requires_its_authoritative_host_verifier(self):
-        self.assertIn("com.helix.app.MainAppCombinedSoakDeviceTest", runner.KNOWN_PHASE_RUNNER_CLASSES)
+        self.assertIn("com.hilex.app.MainAppCombinedSoakDeviceTest", runner.KNOWN_PHASE_RUNNER_CLASSES)
 
     def test_timeout_preserves_partial_bytes_as_text_and_cannot_pass(self):
         failure = subprocess.TimeoutExpired(["fixture"], 1, output=b"partial\xff", stderr=b"diagnostic")
@@ -132,7 +132,7 @@ Tests run: 3,  Failures: 1
 """
         self.assertEqual(
             "KNOWN_EXISTING_FAILURE",
-            summarizer.classify_result("com.helix.app.ApprovalFlowDeviceTest", "FAIL", log),
+            summarizer.classify_result("com.hilex.app.ApprovalFlowDeviceTest", "FAIL", log),
         )
 
     def test_known_class_with_new_failure_is_a_regression(self):
@@ -149,7 +149,7 @@ Tests run: 3,  Failures: 1
         for log in (changed_count, changed_reason):
             self.assertEqual(
                 "NEW_REGRESSION",
-                summarizer.classify_result("com.helix.app.ApprovalFlowDeviceTest", "FAIL", log),
+                summarizer.classify_result("com.hilex.app.ApprovalFlowDeviceTest", "FAIL", log),
             )
 
     def test_environment_limit_requires_exact_signature(self):
@@ -163,7 +163,7 @@ java.lang.AssertionError: product state changed unexpectedly
 FAILURES!!!
 Tests run: 4,  Failures: 4
 """
-        cls = "com.helix.app.ui.ProductFileJourneyDeviceTest"
+        cls = "com.hilex.app.ui.ProductFileJourneyDeviceTest"
         self.assertEqual("ENVIRONMENT_LIMITATION", summarizer.classify_result(cls, "FAIL", historical))
         self.assertEqual("NEW_REGRESSION", summarizer.classify_result(cls, "FAIL", different))
 
@@ -171,7 +171,7 @@ Tests run: 4,  Failures: 4
         self.assertEqual(
             "PHASE_RUNNER_REQUIRED",
             summarizer.classify_result(
-                "com.helix.app.chat.ComposerProcessRecoveryDeviceTest",
+                "com.hilex.app.chat.ComposerProcessRecoveryDeviceTest",
                 "PHASE_RUNNER_REQUIRED",
                 "",
             ),
@@ -179,27 +179,27 @@ Tests run: 4,  Failures: 4
         self.assertEqual(
             "NO_VERDICT / PROCESS_CRASH",
             summarizer.classify_result(
-                "com.helix.app.ApprovalFlowDeviceTest",
+                "com.hilex.app.ApprovalFlowDeviceTest",
                 "NO_VERDICT / PROCESS_CRASH",
                 "production state must settle",
             ),
         )
 
 
-def status_event(code, cls='com.helix.app.Fixture', method='method'):
+def status_event(code, cls='com.hilex.app.Fixture', method='method'):
     return (f'INSTRUMENTATION_STATUS: class={cls}\n'
             f'INSTRUMENTATION_STATUS: test={method}\n'
             f'INSTRUMENTATION_STATUS_CODE: {code}\n')
 
 
-def completed_log(code=0, cls='com.helix.app.Fixture', method='method'):
+def completed_log(code=0, cls='com.hilex.app.Fixture', method='method'):
     start = '' if code == -3 else status_event(1, cls, method)
     summary = 'FAILURES!!!\nTests run: 1,  Failures: 1\n' if code in (-1, -2) else 'OK (1 test)\n'
     return start + status_event(code, cls, method) + summary + 'INSTRUMENTATION_CODE: -1\n'
 
 
 class DeviceBaselineVerdictTest(unittest.TestCase):
-    def verdict(self, raw, code=0, cls='com.helix.app.Fixture'):
+    def verdict(self, raw, code=0, cls='com.hilex.app.Fixture'):
         return runner.parse_instrumentation_log(cls, raw, code)[0]
 
     def test_pass_requires_complete_status_evidence(self):
@@ -214,7 +214,7 @@ class DeviceBaselineVerdictTest(unittest.TestCase):
                 self.assertEqual('NO_VERDICT / PROCESS_CRASH', self.verdict(completed_log(), code))
 
     def test_phase_keywords_do_not_hide_real_failures(self):
-        for name in ('com.helix.app.Fixture', 'com.helix.app.chat.MemoryProcessRecoveryDeviceTest'):
+        for name in ('com.hilex.app.Fixture', 'com.hilex.app.chat.MemoryProcessRecoveryDeviceTest'):
             raw = completed_log(-2, cls=name) + 'recoveryPhase: Use the two-phase owned runner\n'
             with self.subTest(name=name):
                 self.assertEqual('FAIL', self.verdict(raw, cls=name))
@@ -235,13 +235,13 @@ class DeviceBaselineVerdictTest(unittest.TestCase):
             self.assertEqual('SKIP / ASSUMPTION', self.verdict(completed_log(code)))
         raw = (status_event(1) + status_event(0) + status_event(-3, method='ignored') +
                'OK (1 test)\nINSTRUMENTATION_CODE: -1\n')
-        verdict, detail = runner.parse_instrumentation_log('com.helix.app.Fixture', raw, 0)
+        verdict, detail = runner.parse_instrumentation_log('com.hilex.app.Fixture', raw, 0)
         self.assertEqual('PASS', verdict)
         self.assertIn('1 skipped', detail)
 
     def test_wrong_test_identity_does_not_validate_requested_class(self):
-        self.assertEqual('UNRESOLVED', self.verdict(completed_log(cls='com.helix.app.Other')))
-        self.assertEqual('UNRESOLVED', self.verdict(completed_log(), cls='com.helix.app.Fixture#otherMethod'))
+        self.assertEqual('UNRESOLVED', self.verdict(completed_log(cls='com.hilex.app.Other')))
+        self.assertEqual('UNRESOLVED', self.verdict(completed_log(), cls='com.hilex.app.Fixture#otherMethod'))
 
     def test_duplicate_or_unfinished_status_cannot_pass(self):
         for raw in (completed_log() + status_event(0), completed_log() + status_event(1, method='unfinished')):
@@ -284,7 +284,7 @@ class DeviceBaselineSummaryIntegrityTest(unittest.TestCase):
         self.assert_invalid_evidence_preserves_previous_summary(missing_manifest=True)
 
     def test_manifest_requires_a_real_class_list(self):
-        for value in ({}, {'classes': 'com.helix.app.Fixture'}, {'classes': [None]}, {'classes': ['']}):
+        for value in ({}, {'classes': 'com.hilex.app.Fixture'}, {'classes': [None]}, {'classes': ['']}):
             with self.subTest(value=value):
                 self.assert_invalid_evidence_preserves_previous_summary(manifest=value)
 
