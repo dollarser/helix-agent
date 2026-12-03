@@ -26,7 +26,7 @@ import com.helix.ui.shared.R as SharedR
 internal fun FilesExportDialog(
     state: FilesScreenState,
     actions: FilesScreenActions,
-    onPickDocument: (String) -> Unit,
+    onPickDocument: (filename: String) -> Unit,
 ) {
     with(actions) {
         with(state) {
@@ -199,9 +199,7 @@ internal fun FilesExportDialog(
                                     onClick = {
                                         when (exportMode) {
                                             ExportMode.NEW_DOC -> {
-                                                val mime =
-                                                    fileInfo?.mimeType?.ifEmpty { null } ?: "application/octet-stream"
-                                                onPickDocument(mime)
+                                                exportFileEntry?.let { onPickDocument(it.name) }
                                             }
 
                                             ExportMode.TREE -> {

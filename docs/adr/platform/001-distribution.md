@@ -41,7 +41,7 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 两渠道在手机本地自然日首次进入前台主界面时异步读取 ModelScope 公开更新清单。检查不阻塞启动，只有发现匹配本包名和 ABI 的更高版本才显示提示。自动检查失败时当天仍可在「设置 → 关于 Helix」手动重试；应用关闭时不定时唤醒。关于页「下载」直接打开清单中匹配当前包名和设备 ABI 的最新 APK，即使当前已安装同一版本也可下载。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
 
-固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/official/update-manifest.json`。原 `resolve/master/update-manifest.json` 固定保留给最后的 `0.0.15` 预览版，正式版不回退到该入口。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
+固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/releases/update-manifest.json`。`0.0.15` 固定读取根 `resolve/master/update-manifest.json`：迁移时该清单只列真实旧包名的 `0.0.16` APK。`0.0.16` 读取正式清单，以预览包名选择同渠道正式包（`com.helix.agent` → `com.hilex.agent`；`com.helix.agent.developer` → `com.hilex.agent.advanced`）。正式包是独立安装，不是覆盖升级。`0.1.0` 及以后仅按自身正式包名选择，不回退到根入口。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
 
 清单格式固定 `schemaVersion: 1`，`releases` 为 1–32 项数组。每项包含：
 
@@ -83,6 +83,8 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - [Google Play 自更新约束](https://support.google.com/googleplay/android-developer/answer/16559646)
 
 ## Decision history
+
+- 2026-12-03：Owner 将正式入口定为 `releases/update-manifest.json`。根清单从冻结 `0.0.15` 改为仅提供同旧包名的 `0.0.16` 过渡包；跨包名的渠道映射只在过渡客户端完成，不在任一清单冒用包名。
 
 - 2026-12-03：正式版的前台检查、手动检查与关于页下载共用独立清单，按正式包名和 ABI 选择制品并显示对应渠道名。预览清单入口及其最后发布内容保持冻结。
 - 2026-12-03：Owner 确定首个正式版版本名为 `0.1.0`，并为 Standard、Advanced 指定独立于开发预览的安装身份，以支持与 `0.0.15` 共存。

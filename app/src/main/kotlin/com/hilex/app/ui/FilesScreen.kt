@@ -59,8 +59,15 @@ fun FilesScreen(
                 rememberLauncherForActivityResult(WorkspaceTreePicker()) { result ->
                     result?.data?.let { uri -> grantTree(uri, result.flags) }
                 }
+            val exportMime =
+                fileInfo?.mimeType?.takeUnless { it == "application/octet-stream" }
+                    ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                        exportFile?.name?.substringAfterLast('.', "")?.lowercase(),
+                    )
+                    ?: if (fileInfo?.isText == true) "text/plain" else "application/octet-stream"
+            val exportContract = remember(exportMime) { ActivityResultContracts.CreateDocument(exportMime) }
             val exportDocPicker =
-                rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument()) { uri ->
+                rememberLauncherForActivityResult(exportContract) { uri ->
                     if (uri != null) {
                         exportFile?.let { file ->
                             val label = uri.lastPathSegment ?: str(R.string.files_new_document_fallback)

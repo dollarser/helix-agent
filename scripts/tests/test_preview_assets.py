@@ -53,12 +53,15 @@ class PreviewAssetsTest(unittest.TestCase):
 
         svg = self.root / "ui/shared/src/main/assets/svg/purify.min.js"
         svg.parent.mkdir(parents=True)
-        svg.write_bytes(b"synthetic sanitizer")
+        svg.write_bytes(b"/*! @license DOMPurify 1.2.3 | synthetic sanitizer */")
+        self.svg_license = self.license.parent / "DOMPurify-LICENSE.txt"
+        self.svg_license.write_bytes(b"synthetic Apache license")
         (svg.parent / "sanitize.js").write_bytes(b"owned policy")
         svg_lock = self.root / "config/svg/dompurify.lock.json"
         svg_lock.parent.mkdir(parents=True)
-        svg_lock.write_text(json.dumps({"files": {
-            svg.relative_to(self.root).as_posix(): hashlib.sha256(svg.read_bytes()).hexdigest()}}))
+        svg_lock.write_text(json.dumps({"version": "1.2.3", "files": {
+            p.relative_to(self.root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (svg, self.svg_license)}}))
 
     def test_integrity_and_license_are_checked(self):
         module.verify(self.root)
@@ -108,3 +111,19 @@ class PreviewAssetsTest(unittest.TestCase):
         (svg.parent / "remote.js").write_bytes(b"unreviewed")
         with self.assertRaisesRegex(ValueError, "SVG.*inventory"):
             module.verify(self.root)
+
+    def test_svg_lock_version_and_license_are_checked(self):
+        path = self.root / "config/svg/dompurify.lock.json"
+        lock = json.loads(path.read_text())
+        self.svg_license.write_bytes(b"changed license")
+        with self.assertRaisesRegex(ValueError, "license hash mismatch"):
+            module.verify_svg(self.root)
+        self.svg_license.write_bytes(b"synthetic Apache license")
+        lock["version"] = "1.2.4"
+        path.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(ValueError, "DOMPurify version"):
+            module.verify_svg(self.root)
+        del lock["files"][self.svg_license.relative_to(self.root).as_posix()]
+        path.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(ValueError, "lock inventory"):
+            module.verify_svg(self.root)

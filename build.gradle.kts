@@ -745,7 +745,7 @@ subprojects {
                 dependencies.add("implementation", mcpClientDependency.get())
                 dependencies.add("implementation", ktorClientOkhttpDependency.get())
                 dependencies.add("implementation", coroutinesCoreDependency.get())
-                // Ktor 3.5.2 requests OkHttp 5.3.2; Helix already pins/verifies 5.5.0.
+                // Ktor 3.5.2 requests OkHttp 5.3.2; Helix already pins/verifies 5.5.1.
                 // Resolve the MCP lane to that single project-wide wire version.
                 dependencies.add("implementation", okhttpDependency.get())
             }

@@ -130,16 +130,16 @@ release and validation boundary.
 
 - Official fixed `@mermaid-js/tiny` browser distribution, MIT; unmodified script.
 - [Source/release](https://github.com/mermaid-js/mermaid/tree/mermaid%4012.2.0/packages/tiny).
-- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; conservative runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. DOMPurify is used under its Apache-2.0 alternative, not MPL-2.0.
+- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; conservative runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. Tiny embeds DOMPurify 3.4.12 under its Apache-2.0 alternative.
 - Tiny excludes ELK and KaTeX rendering; no diagram-triggered downloads, callbacks or external navigation.
 - Reviewed archive integrity, asset/notice hashes and dependency provenance: `config/mermaid/mermaid.lock.json`.
 
-## DOMPurify 3.4.12 (standalone SVG input)
+## DOMPurify 3.5.1 (standalone SVG sanitizer)
 
 - Official unmodified npm `dompurify` browser distribution; used under its Apache-2.0 alternative.
-- Source/license: <https://github.com/cure53/DOMPurify/tree/3.4.12>.
+- Source/license: <https://github.com/cure53/DOMPurify/tree/3.5.1>.
 - Original license: `ui/shared/src/main/assets/licenses/DOMPurify-LICENSE.txt`; pinned distribution integrity: `config/svg/dompurify.lock.json`.
-- Used with independent SVG/CSS/resource limits and no network or native bridge; not an arbitrary HTML renderer.
+- Sanitizes explicit SVG input and the SVG returned by Mermaid before display. Mermaid’s internal rendering uses the copy bundled in Tiny.
 
 ## core-js-bundle 3.51.0
 

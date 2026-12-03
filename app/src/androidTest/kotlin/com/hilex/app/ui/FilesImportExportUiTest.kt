@@ -1,6 +1,9 @@
 package com.hilex.app.ui
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -15,10 +18,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.test.TransferTestDocumentsProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -159,6 +164,44 @@ class FilesImportExportUiTest {
     }
 
     // ── 导出 entry + dialog: 目标选择 (新建文档 / 已授权 SAF 目录) ────────────────────────
+
+    @Test
+    fun newDocumentExportRequestsFileMimeAndOriginalFilename() {
+        val filename = "会议 notes.txt"
+        seed("work/$filename", "meeting notes")
+        composeRule.navigateTo("files")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-entry-work").performClick()
+        waitTag("files-entry-$filename")
+        composeRule.onNodeWithTag("files-entry-$filename").performClick()
+        waitTag("files-preview-text")
+        composeRule.onNodeWithTag("files-viewer-actions").performClick()
+        composeRule.onNodeWithTag("files-action-export").performClick()
+        waitTag("files-export-dialog")
+        composeRule.onNodeWithTag("files-export-newdoc").performClick()
+
+        val monitor =
+            object : Instrumentation.ActivityMonitor() {
+                var request: Intent? = null
+
+                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
+                    request = Intent(intent)
+                    return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                }
+            }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.addMonitor(monitor)
+        try {
+            composeRule.onNodeWithTag("files-export-confirm").performClick()
+            val request = composeRule.runOnIdle { requireNotNull(monitor.request) { "No picker request" } }
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, request.action)
+            assertEquals("text/plain", request.type)
+            assertEquals(filename, request.getStringExtra(Intent.EXTRA_TITLE))
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
 
     @Test
     fun exportEntryShowsTheLiveAuthorizedTreeSourcesAndPolicies() {

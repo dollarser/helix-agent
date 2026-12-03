@@ -20,6 +20,8 @@ In Advanced, refresh the models available to a subscription account and use Mobi
 
 [Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
 
+[0.1.0 candidate notes (unreleased)](docs/product/releases/v0.1.0.en.md)
+
 ## First task: save and check a to-do list
 
 1. Install the APK after checking its SHA-256 against the release notes. You can skip the optional notification, battery and overlay prompts on first launch.

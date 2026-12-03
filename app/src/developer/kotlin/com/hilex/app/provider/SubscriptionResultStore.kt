@@ -27,7 +27,8 @@ internal class SubscriptionResultStore(
         check(FileContentStore.sha256Hex(bytes) == record.outputSha256)
         val relative = ".helix/subscription-results/${record.jobId}.json"
         val file = File(workspace, relative)
-        check(file.parentFile.mkdirs() || file.parentFile.isDirectory)
+        val directory = checkNotNull(file.parentFile)
+        check(directory.mkdirs() || directory.isDirectory)
         val hash = AtomicFileWriter.writeAtomic(file.toPath(), bytes)
         val session = storage.turns.resolve(ownership.turnId).sessionId
         storage.withTransaction {

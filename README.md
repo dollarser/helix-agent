@@ -20,6 +20,8 @@ Advanced 支持刷新订阅账号的模型目录，手机操作可在指定应�
 
 [Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
 
+[0.1.0 候选说明（未发布）](docs/product/releases/v0.1.0.md)
+
 ## 第一个任务：保存并核对一份待办清单
 
 1. 对照版本说明里的 SHA-256 核对安装包并安装。首次启动时，可跳过暂时用不到的通知、省电和悬浮窗权限。

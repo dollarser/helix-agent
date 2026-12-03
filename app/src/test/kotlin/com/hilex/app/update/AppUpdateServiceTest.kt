@@ -50,7 +50,7 @@ class AppUpdateServiceTest {
                 }.check() as UpdateCheck.Available
             assertEquals("0.1.2", result.release.versionName)
             assertEquals(1, calls.size)
-            assertEquals("$MODELSCOPE_PROJECT/resolve/master/official/update-manifest.json", calls.single().toString())
+            assertEquals("$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json", calls.single().toString())
             assertTrue(response.closed)
         }
 

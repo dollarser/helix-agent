@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
 internal const val MODELSCOPE_PROJECT = "https://modelscope.cn/datasets/dollars/Helix"
-internal const val UPDATE_MANIFEST_URL = "$MODELSCOPE_PROJECT/resolve/master/official/update-manifest.json"
+internal const val UPDATE_MANIFEST_URL = "$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json"
 
 internal enum class ReleaseChannel(
     val packageName: String,
