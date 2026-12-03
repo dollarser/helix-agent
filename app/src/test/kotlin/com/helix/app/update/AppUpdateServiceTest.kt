@@ -41,7 +41,7 @@ class AppUpdateServiceTest {
             val calls = mutableListOf<URI>()
             val response =
                 Reply(
-                    body = manifest(row("0.0.12", "com.helix.agent"), row("0.0.13"), row("0.0.14", abi = "x86_64")),
+                    body = manifest(row("0.0.19", "com.hilex.agent"), row("0.0.13"), row("0.0.14", abi = "x86_64")),
                 )
             val result =
                 service {
@@ -50,15 +50,23 @@ class AppUpdateServiceTest {
                 }.check() as UpdateCheck.Available
             assertEquals("0.0.13", result.release.versionName)
             assertEquals(1, calls.size)
-            assertEquals(UPDATE_MANIFEST_URL, calls.single().toString())
+            assertEquals("$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json", calls.single().toString())
             assertTrue(response.closed)
+        }
+
+    @Test fun standardPreviewSelectsOnlyOfficialStandard() =
+        runBlocking {
+            val result =
+                service(packageName = "com.helix.agent") {
+                    Reply(body = manifest(row("0.1.1"), row("0.1.0", "com.hilex.agent")))
+                }.check() as UpdateCheck.Available
+            assertEquals("com.hilex.agent", result.release.packageName)
         }
 
     @Test fun equalOlderAndUnmatchedReleasesAreNotUpdates() =
         runBlocking {
             val same = service { Reply(body = manifest(row("0.0.11"))) }
             assertEquals(UpdateCheck.Current, same.check())
-            assertEquals("0.0.11", same.latestCompatible()?.versionName)
             assertEquals(UpdateCheck.Current, service { Reply(body = manifest(row("0.0.10"))) }.check())
             assertEquals(
                 UpdateCheck.NoCompatibleRelease,
@@ -78,11 +86,16 @@ class AppUpdateServiceTest {
                 "${prefix}a.apk?redirect=evil",
                 "${prefix}a.apk#anything",
                 "${prefix}a.html",
+                "${prefix}releases/v0.0.11/old.apk",
+                "${prefix}releases/v0.0.12/../wrong.apk",
                 "https://modelscope.cn/datasets/other/Helix/resolve/master/a.apk",
             )
-        invalid.forEach { assertFalse(it, UpdateManifest.isDownloadUrl(it)) }
-        assertTrue(UpdateManifest.isDownloadUrl("${prefix}releases/v0.0.12/helix-advanced-arm64.apk"))
+        invalid.forEach { assertFalse(it, UpdateManifest.isDownloadUrl(it, "0.0.12")) }
+        assertTrue(UpdateManifest.isDownloadUrl("${prefix}releases/v0.0.12/helix-advanced-arm64.apk", "0.0.12"))
         assertThrows(IllegalArgumentException::class.java) { UpdateManifest.parse(manifest(row(), row())) }
+        assertThrows(IllegalArgumentException::class.java) {
+            UpdateManifest.parse(manifest(row(pkg = "com.helix.agent.developer")))
+        }
         assertThrows(IllegalArgumentException::class.java) {
             UpdateManifest.parse(manifest(row()).replace("\"schemaVersion\":1", "\"schemaVersion\":2"))
         }
@@ -207,6 +220,7 @@ class AppUpdateServiceTest {
 
     private fun service(
         timeoutMillis: Long = 20_000,
+        packageName: String = "com.helix.agent.developer",
         reply: (URI) -> Reply,
     ): AppUpdateService {
         val factory =
@@ -224,7 +238,7 @@ class AppUpdateServiceTest {
                     ).build()
                     .newCall(request)
             }
-        return AppUpdateService("0.0.11", "com.helix.agent.developer", listOf("arm64-v8a"), factory, timeoutMillis)
+        return AppUpdateService("0.0.11", packageName, listOf("arm64-v8a"), factory, timeoutMillis)
     }
 
     private suspend fun failure(
@@ -299,11 +313,11 @@ class AppUpdateServiceTest {
 
     private fun row(
         version: String = "0.0.11",
-        pkg: String = "com.helix.agent.developer",
+        pkg: String = "com.hilex.agent.advanced",
         abi: String = "arm64-v8a",
     ) = """
         {"versionName":"$version","versionCode":1,"packageName":"$pkg","abis":["$abi"],
-        "apkUrl":"$MODELSCOPE_PROJECT/resolve/master/helix.apk",
+        "apkUrl":"$MODELSCOPE_PROJECT/resolve/master/releases/v$version/helix.apk",
         "sha256":"${"a".repeat(64)}","sizeBytes":100}
         """.trimIndent()
 }

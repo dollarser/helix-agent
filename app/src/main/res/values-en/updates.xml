@@ -3,10 +3,10 @@
     <string name="update_check">Check for updates</string>
     <string name="update_source">Source: ModelScope · dollars/Helix</string>
     <string name="about_download">Download</string>
-    <string name="update_available">Version %1$s is available</string>
+    <string name="update_available">Official version %1$s is available</string>
     <string name="update_variant">%1$s · %2$s · %3$s</string>
-    <string name="update_preview_code">This preview keeps the same Android version code. Android may refuse an in-place update. Do not uninstall or clear app data to work around this.</string>
-    <string name="update_browser_handoff">The browser will download the APK. Installation requires your separate confirmation. Android checks the package and signature; Helix has not verified the downloaded file.</string>
+    <string name="update_separate_install">The official app installs separately. Your preview app and its data stay in place. Its data does not transfer automatically.</string>
+    <string name="update_browser_handoff">Download opens in your browser. Helix has not verified the downloaded APK or its signer. Confirm the source before installing.</string>
     <string name="update_open_failed">Could not open the browser.</string>
     <string name="update_details">View update details</string>
     <string name="update_download">Open download</string>

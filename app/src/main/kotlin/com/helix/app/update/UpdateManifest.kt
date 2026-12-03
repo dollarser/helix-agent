@@ -5,10 +5,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import java.net.URI
 
 internal const val MODELSCOPE_PROJECT = "https://modelscope.cn/datasets/dollars/Helix"
-internal const val UPDATE_MANIFEST_URL = "$MODELSCOPE_PROJECT/resolve/master/update-manifest.json"
+internal const val UPDATE_MANIFEST_URL = "$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json"
 
 internal data class AppRelease(
     val versionName: String,
@@ -24,6 +23,12 @@ internal data class AppRelease(
 
 /** Manifest metadata is untrusted. It can offer only an APK in the owner's ModelScope repository. */
 internal object UpdateManifest {
+    private val officialPackages =
+        mapOf(
+            "com.helix.agent" to "com.hilex.agent",
+            "com.helix.agent.developer" to "com.hilex.agent.advanced",
+        )
+
     fun parse(text: String): List<AppRelease> {
         val root = Json.parseToJsonElement(text).jsonObject
         require(root.getValue("schemaVersion").jsonPrimitive.long == 1L)
@@ -51,25 +56,22 @@ internal object UpdateManifest {
     }
 
     private fun validate(release: AppRelease) {
-        require(release.packageName in setOf("com.helix.agent", "com.helix.agent.developer"))
+        require(release.packageName in officialPackages.values)
         require(release.versionCode > 0)
         require(release.abis.isNotEmpty() && release.abis.distinct().size == release.abis.size)
         require(release.abis.all { it in setOf("arm64-v8a", "x86_64") })
         require(release.sizeBytes in 1..2_000_000_000L)
         require(release.sha256.matches(Regex("[a-f0-9]{64}")))
-        require(isDownloadUrl(release.apkUrl))
+        require(isDownloadUrl(release.apkUrl, release.versionName))
     }
 
-    fun isDownloadUrl(value: String): Boolean =
-        runCatching {
-            val url = URI(value)
-            url.scheme == "https" && url.host == "modelscope.cn" && url.port == -1 &&
-                url.rawUserInfo == null && url.rawQuery == null && url.rawFragment == null &&
-                url.rawPath.matches(
-                    Regex("/datasets/dollars/Helix/resolve/[A-Za-z0-9._-]+/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\\.apk"),
-                ) &&
-                url.rawPath.split('/').none { it == "." || it == ".." }
-        }.getOrDefault(false)
+    fun isDownloadUrl(
+        value: String,
+        versionName: String,
+    ): Boolean {
+        val directory = "$MODELSCOPE_PROJECT/resolve/master/releases/v$versionName/"
+        return value.startsWith(directory) && value.removePrefix(directory).matches(Regex("[A-Za-z0-9_+.\\-]+\\.apk"))
+    }
 
     fun newestCompatible(
         releases: List<AppRelease>,
@@ -77,7 +79,7 @@ internal object UpdateManifest {
         supportedAbis: List<String>,
     ): AppRelease? =
         releases
-            .filter { it.packageName == packageName && it.abis.any(supportedAbis::contains) }
+            .filter { it.packageName == officialPackages[packageName] && it.abis.any(supportedAbis::contains) }
             .sortedWith(
                 compareByDescending<AppRelease> { it.version }
                     .thenBy { release -> supportedAbis.indexOfFirst { it in release.abis } },
