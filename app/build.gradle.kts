@@ -26,14 +26,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.helix.agent"
+        applicationId = "com.hilex.agent"
         manifestPlaceholders["helixApplicationLabel"] = "@string/app_name"
         minSdk = 29
         ndk { abiFilters += distributionAbi?.let(::listOf) ?: listOf("arm64-v8a", "x86_64") }
         externalNativeBuild.cmake { abiFilters("arm64-v8a", "x86_64") }
         targetSdk = 36
         versionCode = 1
-        versionName = "0.0.15"
+        versionName = "0.1.0"
         testInstrumentationRunner =
             if (isolatedRoomValidation) {
                 "com.helix.app.HelixIsolatedRoomTestRunner"
@@ -49,7 +49,7 @@ android {
         }
         create("developer") {
             dimension = "distribution"
-            applicationIdSuffix = ".developer"
+            applicationIdSuffix = ".advanced"
         }
     }
 
