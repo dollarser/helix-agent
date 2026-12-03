@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator app during an approved A2A HTTP call; verify no startup replay."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -114,7 +115,7 @@ def phase(base, port, name, output):
     path = output / f'a2a-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
         'com.hilex.app.eval.A2aProcessKillDeviceTest', '-e', 'a2a.kill.port', str(port),
-        '-e', 'a2a.kill.phase', name, '-e', 'a2a.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
+        '-e', 'a2a.kill.phase', name, '-e', 'a2a.kill.boundary', Fixture.boundary, instrumentation_runner(ADVANCED)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -128,7 +129,7 @@ def phase(base, port, name, output):
             if not match or not Fixture.started.is_set():
                 raise RuntimeError(f'No live A2A ready boundary: {path}; inspect owned fixture before cleanup')
             assert Fixture.calls == 1
-            kill_emulator_app(base, 'com.helix.agent.developer', match.group(1))
+            kill_emulator_app(base, ADVANCED, match.group(1))
             proc.wait(timeout=15)
             assert 'shortMsg=Process crashed.' in path.read_text()
             assert Fixture.disconnected.wait(5), 'No remote socket EOF'
@@ -151,12 +152,14 @@ def main():
         parser.error('adb is required')
     Fixture.call_id = args.call_id
     Fixture.boundary = args.boundary
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for package, relative in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for package, relative in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', package], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest(), package

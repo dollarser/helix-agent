@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file())
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from android_process_control import kill_emulator_app
 
 SCENARIOS = {"pending", "appended", "http_in_flight", "cancelling"}
@@ -50,15 +51,15 @@ package = os.environ["HXA216_PACKAGE"]
 scenario = os.environ["HXA216_SCENARIO"]
 server_port = int(os.environ["HXA216_SERVER_PORT"])
 flavor = os.environ["HXA216_FLAVOR"]
-if package not in ("com.helix.agent", "com.helix.agent.developer"):
+if package not in APPLICATION_IDS.values():
     raise RuntimeError("Refusing to operate on a non-Helix package")
 if scenario not in SCENARIOS:
     raise RuntimeError("Unknown process-recovery scenario: " + scenario)
-if flavor not in ("consumer", "developer"):
-    raise RuntimeError("Unknown debug flavor: " + flavor)
+if APPLICATION_IDS.get(flavor) != package:
+    raise RuntimeError(f"Flavor {flavor} does not match {package}")
 adb_path = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
 base = [adb_path, "-s", serial]
-runner = package + ".test/com.hilex.app.HelixAndroidJUnitRunner"
+runner = instrumentation_runner(package)
 test_class = "com.hilex.app.chat.SessionInputProcessRecoveryDeviceTest"
 
 

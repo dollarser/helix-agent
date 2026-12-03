@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bounded, opt-in emulator pressure; preserve raw failures and restore only this fixture."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import csv
 import hashlib
@@ -22,6 +23,8 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r'emulator-\d+', args.serial):
         parser.error('This fixture is restricted to an explicitly selected emulator')
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, Path('app/build/outputs/apk'))
     out = args.output
     out.mkdir(parents=True, exist_ok=False)
     base = [args.adb, '-s', args.serial]
@@ -34,7 +37,7 @@ def main():
     remote = '/data/local/tmp/helix-pressure-' + run_id
     cache = 'cache/resource-pressure-' + run_id + '.csv'
     released = 'cache/resource-pressure-' + run_id + '.released'
-    package = 'com.helix.agent.developer'
+    package = ADVANCED
     binary = out / 'resource-pressure'
     compiler = [args.compiler, '-O2', '-Wall', '-Wextra', '-Werror',
                 str(Path(__file__).parent / 'fixtures/resource-pressure.c'), '-o', str(binary)]
@@ -51,7 +54,7 @@ def main():
     adb('shell', 'chmod', '700', remote)
     command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                      'com.hilex.app.runcontrol.ResourcePressureDeviceTest', '-e', 'resource.pressure.runId', run_id,
-                     package + '.test/com.hilex.app.HelixAndroidJUnitRunner']
+                     instrumentation_runner(package)]
     result = {'serial': args.serial, 'apks': apks, 'command': command, 'compiler': compiler,
               'maxMiB': args.max_mib, 'allocationSecondsLimit': 45, 'runId': run_id}
     pressure = None

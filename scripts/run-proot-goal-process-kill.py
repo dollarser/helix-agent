@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator app during approved isolated PRoot execution; verify no startup replay."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -78,7 +79,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 
 
 def commit_before_kill(base, pid, job, output):
-    live = subprocess.check_output(base + ['shell', 'pidof', 'com.helix.agent.developer'], text=True).split()
+    live = subprocess.check_output(base + ['shell', 'pidof', ADVANCED], text=True).split()
     assert pid in live, 'Ready PID is no longer the test App'
     subprocess.run(base + ['shell', 'su', '0', 'kill', '-STOP', pid], check=True, timeout=5)
     killed = False
@@ -86,7 +87,7 @@ def commit_before_kill(base, pid, job, output):
         deadline = time.monotonic() + 10
         record = {}
         while time.monotonic() < deadline:
-            saved = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat',
+            saved = subprocess.run(base + ['shell', 'run-as', ADVANCED, 'cat',
                 f'files/runtime/jobs/{job}/record.json'], capture_output=True, text=True)
             record = json.loads(saved.stdout) if saved.returncode == 0 else {}
             if record.get('state') == 'SUCCEEDED':
@@ -94,12 +95,12 @@ def commit_before_kill(base, pid, job, output):
             time.sleep(.1)
         assert record.get('state') == 'SUCCEEDED' and record.get('terminalCommit'), record
         (output / 'terminal-before-kill.json').write_text(json.dumps(record, indent=2)+'\n')
-        kill_emulator_app(base, 'com.helix.agent.developer', pid)
+        kill_emulator_app(base, ADVANCED, pid)
         killed = True
         return record['terminalCommit']
     finally:
         if not killed:
-            live = subprocess.run(base + ['shell', 'pidof', 'com.helix.agent.developer'], capture_output=True, text=True)
+            live = subprocess.run(base + ['shell', 'pidof', ADVANCED], capture_output=True, text=True)
             if pid in live.stdout.split():
                 subprocess.run(base + ['shell', 'su', '0', 'kill', '-CONT', pid], check=True, timeout=5)
 
@@ -108,7 +109,7 @@ def phase(base, port, name, output):
     path = output / f'proot-goal-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
         'com.hilex.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(port),
-        '-e', 'proot.goal.kill.phase', name, '-e', 'proot.goal.result.boundary', Fixture.result_boundary, '-e', 'proot.goal.kill.offline', str(Fixture.offline_final and name == 'recover-final').lower(), '-e', 'proot.goal.kill.successful', str(Fixture.successful).lower(), '-e', 'proot.goal.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
+        '-e', 'proot.goal.kill.phase', name, '-e', 'proot.goal.result.boundary', Fixture.result_boundary, '-e', 'proot.goal.kill.offline', str(Fixture.offline_final and name == 'recover-final').lower(), '-e', 'proot.goal.kill.successful', str(Fixture.successful).lower(), '-e', 'proot.goal.kill.boundary', Fixture.boundary, instrumentation_runner(ADVANCED)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'result-boundary':
@@ -120,12 +121,12 @@ def phase(base, port, name, output):
                     break
                 time.sleep(.05)
             assert match, f'Result boundary was not reached: {path}'
-            record = json.loads(subprocess.check_output(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat',
+            record = json.loads(subprocess.check_output(base + ['shell', 'run-as', ADVANCED, 'cat',
                 f'files/runtime/jobs/{Fixture.job}/record.json'], text=True))
             acknowledged = record.get('reconciledAtEpochMs') is not None
             assert acknowledged == (Fixture.result_boundary == 'acknowledged'), record
             (output / 'result-boundary-record.json').write_text(json.dumps(record, indent=2)+'\n')
-            kill_emulator_app(base, 'com.helix.agent.developer', match.group(1))
+            kill_emulator_app(base, ADVANCED, match.group(1))
             proc.wait(timeout=15)
             assert 'shortMsg=Process crashed.' in path.read_text()
             return dict(phase=name, boundary=Fixture.result_boundary, pid=int(match.group(1)), signal='SIGKILL')
@@ -143,24 +144,24 @@ def phase(base, port, name, output):
             Fixture.job = job
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
-                started = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat',
+                started = subprocess.run(base + ['shell', 'run-as', ADVANCED, 'cat',
                     match.group(3)], capture_output=True, text=True, timeout=5)
                 if started.returncode == 0 and started.stdout.strip() == 'PROOT_GOAL_STARTED':
                     break
                 time.sleep(.05)
             (output / 'started-boundary.json').write_text(json.dumps(dict(marker=match.group(3), job=job, code=started.returncode, stdout=started.stdout, stderr=started.stderr)))
             if started.returncode != 0 or started.stdout.strip() != 'PROOT_GOAL_STARTED':
-                record = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat', f'files/runtime/jobs/{job}/record.json'], capture_output=True, text=True)
+                record = subprocess.run(base + ['shell', 'run-as', ADVANCED, 'cat', f'files/runtime/jobs/{job}/record.json'], capture_output=True, text=True)
                 (output / 'failed-job-record.txt').write_text(record.stdout + record.stderr)
                 raise AssertionError('Original Job start marker missing; see started-boundary.json and failed-job-record.txt')
             committed = None
             if Fixture.successful:
                 committed = commit_before_kill(base, match.group(1), job, output)
             else:
-                kill_emulator_app(base, 'com.helix.agent.developer', match.group(1))
+                kill_emulator_app(base, ADVANCED, match.group(1))
             proc.wait(timeout=15)
             assert 'shortMsg=Process crashed.' in path.read_text()
-            saved = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat',
+            saved = subprocess.run(base + ['shell', 'run-as', ADVANCED, 'cat',
                 f'files/runtime/jobs/{job}/record.json'], capture_output=True, text=True, check=True)
             record = json.loads(saved.stdout)
             allowed = {'SUCCEEDED'} if Fixture.successful else {'RUNNING', 'CANCELLED', 'ORPHANED', 'SUCCEEDED'}
@@ -200,12 +201,14 @@ def main():
     Fixture.after_recovery = args.after_recovery
     Fixture.call_id = args.call_id
     Fixture.boundary = args.boundary
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for package, relative in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for package, relative in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', package], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest(), package

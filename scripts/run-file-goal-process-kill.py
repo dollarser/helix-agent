@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a Goal during model backfill after a real completed file write."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import json
@@ -21,7 +22,7 @@ ModelFixture = _model_module.Fixture
 
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 
-PACKAGE = 'com.helix.agent.developer'
+PACKAGE = ADVANCED
 
 
 class Fixture(ModelFixture):
@@ -59,7 +60,7 @@ def phase(base, boundary, name, output, unsettled=False):
                   'com.hilex.app.eval.FileGoalProcessKillDeviceTest',
                   '-e', 'file.goal.kill.boundary', 'unsettled' if unsettled else 'backfill',
                   '-e', 'file.goal.kill.phase', name, '-e', 'file.goal.kill.port', str(boundary),
-                  PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner']
+                  instrumentation_runner(PACKAGE)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -94,6 +95,8 @@ def main():
     args = parser.parse_args()
     if not args.adb:
         parser.error('adb is required')
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)

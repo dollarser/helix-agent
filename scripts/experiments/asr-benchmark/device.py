@@ -11,7 +11,7 @@ import tarfile
 
 from verify_inputs import verify_inputs
 
-PACKAGE = 'com.helix.agent.asrvalidation'
+PACKAGE = 'com.hilex.agent.asrvalidation'
 
 
 def main():

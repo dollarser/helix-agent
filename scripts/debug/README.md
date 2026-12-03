@@ -19,8 +19,8 @@ python3 scripts/run-owned-emulator.py \
   --avd YOUR_INACTIVE_AVD --port 5598 \
   --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk \
   --test-apk app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk \
-  --classes com.helix.app.ui.SystemBarInsetsDeviceTest \
-  --runner com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner \
+  --classes com.hilex.app.ui.SystemBarInsetsDeviceTest \
+  --runner com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner \
   --output build/debug/2026-09-09/unique-run
 python3 scripts/run-host-tests.py
 ```

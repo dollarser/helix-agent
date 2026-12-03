@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify Goal deletion across two actual SIGKILL boundaries on a dedicated emulator."""
+from candidate_identity import STANDARD, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 import hashlib
@@ -20,6 +21,8 @@ def main():
     if not args.adb or not re.fullmatch(r"emulator-\d+", args.serial):
         parser.error("Pass an adb executable and dedicated emulator serial")
     args.output.mkdir(parents=True, exist_ok=False)
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('consumer', sdk, pathlib.Path(__file__).resolve().parents[1] / 'app/build/outputs/apk')
     base = [args.adb, "-s", args.serial]
     verify_emulator_signal_control(base)
     records = []
@@ -28,7 +31,7 @@ def main():
         command = base + ["shell", "am", "instrument", "-w", "-r", "-e", "class",
                           "com.hilex.app.GoalDeletionProcessKillDeviceTest", "-e",
                           "goal.delete.kill.phase", phase,
-                          "com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner"]
+                          instrumentation_runner(STANDARD)]
         with path.open("w") as output:
             process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
             if phase in ("prepare", "recover-commit"):
@@ -36,9 +39,9 @@ def main():
                 boundary, pid = match.groups()
                 expected = "before-commit" if phase == "prepare" else "after-commit"
                 assert boundary == expected, (boundary, expected)
-                active = subprocess.check_output(base + ["shell", "pidof", "com.helix.agent"], text=True).split()
+                active = subprocess.check_output(base + ["shell", "pidof", STANDARD], text=True).split()
                 assert pid in active, (pid, active)
-                kill_emulator_app(base, "com.helix.agent", pid)
+                kill_emulator_app(base, STANDARD, pid)
                 process.wait(timeout=15)
                 assert "shortMsg=Process crashed." in path.read_text(), path.read_text()
                 record = dict(phase=phase, boundary=boundary, pid=int(pid), signal="SIGKILL", signalAuthority="emulator host su 0", log=path.name)

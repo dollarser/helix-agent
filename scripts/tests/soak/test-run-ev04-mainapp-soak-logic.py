@@ -242,7 +242,7 @@ def t_fixed_identity():
         "preset": "round2h", "flavor": "developer", "runId": "r1", "serial": "emulator-5554",
         "gitCommit": "a73cb8b", "workingDiff": diff,
         "untrackedTestFiles": "?? scripts/run-ev04-mainapp-soak.py",
-        "appPkg": "com.helix.agent.developer", "testPkg": "com.helix.agent.developer.test",
+        "appPkg": "com.hilex.agent.advanced", "testPkg": "com.hilex.agent.advanced.test",
         "installedApp": {"path": "/data/app/app.apk", "sha256": "aaa" * 20 + "aa"},
         "installedTest": {"path": "/data/app/test.apk", "sha256": "bbb" * 20 + "bb"},
         "providedAppSha": "aaa" * 20 + "aa", "providedTestSha": "bbb" * 20 + "bb",
@@ -256,7 +256,7 @@ def t_fixed_identity():
           ident["installedArtifacts"]["app"]["sha256"] == raw["installedApp"]["sha256"]
           and ident["installedArtifacts"]["test"]["sha256"] == raw["installedTest"]["sha256"])
     check("identity component = <test_pkg>/<runner> and testClass placeholder recorded",
-          ident["component"] == "com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner"
+          ident["component"] == "com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner"
           and ident["testClass"] == m.TARGET_CLASS
           and "MainAppCombinedSoakDeviceTest" in ident["testClass"])
     check("identity records flavor + config (attribution to specific artifacts)",
@@ -280,8 +280,8 @@ contract = [
     ("DEVELOPER_EXTRA = proot+cli", m.DEVELOPER_EXTRA == ["proot", "cli"]),
     ("RESULT_STATES closed set (6)", m.RESULT_STATES ==
      ["PASS", "FAIL_FUNCTIONAL", "FAIL_RESOURCE", "INFRA_INTERRUPTED", "INCONCLUSIVE", "CANCELLED"]),
-    ("FLAVORS consumer/developer packages", m.FLAVORS["consumer"]["app_pkg"] == "com.helix.agent"
-     and m.FLAVORS["developer"]["app_pkg"] == "com.helix.agent.developer"),
+    ("FLAVORS consumer/developer packages", m.FLAVORS["consumer"]["app_pkg"] == "com.hilex.agent"
+     and m.FLAVORS["developer"]["app_pkg"] == "com.hilex.agent.advanced"),
 ]
 for label, ok in contract:
     check(label, ok)

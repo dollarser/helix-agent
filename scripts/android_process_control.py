@@ -2,6 +2,8 @@
 import re
 import subprocess
 
+from candidate_identity import APPLICATION_IDS
+
 
 def verify_emulator_signal_control(base):
     if len(base) != 3 or base[1] != "-s" or not re.fullmatch(r"emulator-\d+", base[2]):
@@ -12,11 +14,11 @@ def verify_emulator_signal_control(base):
 
 
 def kill_emulator_app(base, package, pid):
-    verify_emulator_signal_control(base)
-    if not re.fullmatch(r"com\.helix\.agent(?:\.developer)?", package):
+    if package not in APPLICATION_IDS.values():
         raise ValueError("Only the named Helix test app may be killed")
     if not str(pid).isdigit() or int(pid) <= 1:
         raise ValueError("A concrete positive application PID is required")
+    verify_emulator_signal_control(base)
     live = subprocess.check_output(base + ["shell", "pidof", package], text=True, timeout=5).split()
     if str(pid) not in live:
         raise RuntimeError("The ready PID no longer belongs to the target application")

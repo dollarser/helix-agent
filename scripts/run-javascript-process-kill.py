@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator app during approved isolated JavaScript execution; verify no startup replay."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -76,7 +77,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 def workers(base):
     lines = subprocess.check_output(base + ['shell', 'ps', '-A', '-o', 'PID,NAME'], text=True).splitlines()
     return [int(line.split()[0]) for line in lines if len(line.split()) == 2 and
-            line.split()[1].startswith('com.helix.agent.developer:helix_js')]
+            line.split()[1].startswith(f'{ADVANCED}:helix_js')]
 
 
 def cpu_sample(base, pid):
@@ -109,7 +110,7 @@ def phase(base, port, name, output):
     path = output / f'js-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
         'com.hilex.app.eval.JavascriptProcessKillDeviceTest', '-e', 'js.kill.port', str(port),
-        '-e', 'js.kill.phase', name, '-e', 'js.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.hilex.app.HelixAndroidJUnitRunner']
+        '-e', 'js.kill.phase', name, '-e', 'js.kill.boundary', Fixture.boundary, instrumentation_runner(ADVANCED)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -127,7 +128,7 @@ def phase(base, port, name, output):
                 worker = None
             else:
                 worker = await_executing_worker(base)
-            kill_emulator_app(base, 'com.helix.agent.developer', match.group(1))
+            kill_emulator_app(base, ADVANCED, match.group(1))
             proc.wait(timeout=15)
             assert 'shortMsg=Process crashed.' in path.read_text()
             deadline = time.monotonic() + 15
@@ -157,13 +158,15 @@ def main():
     Fixture.after_recovery = args.after_recovery
     Fixture.call_id = args.call_id
     Fixture.boundary = args.boundary
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     assert not workers(base), "Existing isolated worker must be inspected first"
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for package, relative in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for package, relative in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', package], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest(), package

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Collect only synthetic account/voice acceptance reports from an owned test instance."""
+from candidate_identity import APPLICATION_IDS, instrumentation_runner, verify_apk_target
 import hashlib
 import json
 import os
@@ -15,8 +16,11 @@ sdk = Path(os.environ.get('ANDROID_HOME', os.environ.get('ANDROID_SDK_ROOT',
 adb = str(sdk / 'platform-tools/adb')
 package = subprocess.check_output([str(sdk / 'cmdline-tools/latest/bin/apkanalyzer'),
                                    'manifest', 'application-id', str(root / 'app.apk')], text=True).strip()
-if package not in {'com.helix.agent', 'com.helix.agent.developer'}:
+if package not in APPLICATION_IDS.values():
     raise ValueError('Evidence must use the frozen integrated app identity')
+actual = verify_apk_target(sdk, root / "app.apk", root / "test.apk", instrumentation_runner(package))
+if actual != package:
+    raise ValueError(f"Expected frozen app {package}, found {actual}")
 expected = json.loads((root / 'artifacts.json').read_text())
 installed = {}
 for label, target in (('app', package), ('test', package + '.test')):
@@ -61,7 +65,7 @@ classes = ','.join(('com.hilex.app.voice.VoiceCaptureDeviceTest',
                     'com.hilex.app.ui.OfflineVoiceDialogDeviceTest'))
 run = subprocess.run([adb, '-s', serial, 'shell', 'am', 'instrument', '-w', '-r',
                       '-e', 'class', classes,
-                      package + '.test/com.hilex.app.HelixAndroidJUnitRunner'],
+                      instrumentation_runner(package)],
                      capture_output=True, text=True, timeout=180)
 (root / 'voice-boundaries-instrumentation.txt').write_text(run.stdout + run.stderr)
 run.check_returncode()

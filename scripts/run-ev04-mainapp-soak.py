@@ -51,7 +51,6 @@ No product code is added or modified; this is test-harness / evidence only (scop
 import argparse
 import hashlib
 import json
-import os
 import pathlib
 import re
 import shutil
@@ -60,13 +59,16 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from candidate_identity import ADVANCED, STANDARD, instrumentation_runner, require_candidate_package, sdk_for_adb, verify_apk_target
+
 # ---- per-flavor packages (master plan:30 "API29/36 x 两flavor"; scoping §3) --------
 # consumer base carries all five task classes (files/browser/mcp/a2a/goal, build.gradle.kts:76-98);
 # developer additionally carries PRoot/CLI (build.gradle.kts:122-132). The runner samples the APP
 # process (app_pkg) and drives the test via the test_pkg instrumentation runner.
 FLAVORS = {
-    "consumer": {"app_pkg": "com.helix.agent", "test_pkg": "com.helix.agent.test"},
-    "developer": {"app_pkg": "com.helix.agent.developer", "test_pkg": "com.helix.agent.developer.test"},
+    "consumer": {"app_pkg": STANDARD, "test_pkg": f"{STANDARD}.test"},
+    "developer": {"app_pkg": ADVANCED, "test_pkg": f"{ADVANCED}.test"},
 }
 
 # The instrumented test runner (scoping §3: testInstrumentationRunner = com.hilex.app.HelixAndroidJUnitRunner,
@@ -84,8 +86,8 @@ TARGET_CLASS = "com.hilex.app.MainAppCombinedSoakDeviceTest"
 TARGET_METHOD = "mainAppCombinedSoak"
 
 # Device-side evidence files the fixture writes under the APP package's external files dir.
-# The app's androidTest instrumentation runs in the APP process (com.helix.agent), NOT the test
-# uid (com.helix.agent.test) — see app/src/androidTest AndroidManifest — so
+# The app's androidTest instrumentation runs in the APP process, NOT the test
+# uid — see app/src/androidTest AndroidManifest — so
 # getExternalFilesDir(null) resolves to the APP package dir, hence {app_pkg} (not {test_pkg}).
 DEVICE_FILES = "/sdcard/Android/data/{app_pkg}/files"
 
@@ -460,15 +462,13 @@ class Runner:
         for label, provided, installed in (
                 ("app", raw["providedAppSha"], raw["installedApp"]["sha256"]),
                 ("test", raw["providedTestSha"], raw["installedTest"]["sha256"])):
-            if provided and installed and provided != installed:
+            if provided and provided != installed:
                 raise SystemExit(f"{label} APK sha mismatch: provided {provided} != installed {installed}")
         return self.identity
 
     def verify_environment(self):
         a = self.args
         assert re.fullmatch(r"emulator-\d+", a.serial), "requires an explicit dedicated emulator serial"
-        if not self.adb:
-            raise SystemExit("adb not found on PATH")
         if not a.no_sleep_check:
             sleep = subprocess.run(["pgrep", "-x", "caffeinate"], capture_output=True, text=True)
             if sleep.returncode != 0:
@@ -796,6 +796,12 @@ class Runner:
     # ---- main loop ----------------------------------------------------------
     def run(self):
         a = self.args
+        if not self.adb:
+            raise SystemExit("adb not found on PATH")
+        if a.app_apk and a.test_apk:
+            actual = verify_apk_target(sdk_for_adb(self.adb), a.app_apk, a.test_apk,
+                                       instrumentation_runner(self.app_pkg))
+            require_candidate_package(a.flavor, actual)
         self.out.mkdir(parents=True, exist_ok=False)
         (self.out / "meminfo").mkdir()
         signal.signal(signal.SIGTERM, _on_signal)

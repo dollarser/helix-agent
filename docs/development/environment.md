@@ -211,9 +211,9 @@ CLI Runtime library：:runtime:cli-app:assembleDebug / assembleRelease
 
 developer APK 内置 PRoot/RootFS 与订阅 Runtime 模块，通过非导出的 `:proot`、`:subscriptions` 私有进程按需运行；这些进程共享主 App UID、数据访问和网络权限，不是独立 APK，也不提供离线或凭据隔离保证。consumer 排除这些模块，QuickJS 仍使用 isolated UID。CI 验证最终 APK 的组件、进程及制品边界，契约见 [ADR-RUNTIME-001](../adr/runtime/001-execution-domains.md)。
 
-发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；当前 consumer/developer 只用于开发和边界测试，不预设哪个等于最终商店包。开发、CI 和路径继续使用现有 flavor 名，未经 HXA-122 的 applicationId/签名/channel 决定不得机械重命名。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
+发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；Standard 和 Advanced 分别使用 `consumer` 和 `developer` flavor，构建任务与 APK 路径沿用这两个名称。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
 
-applicationId 基线：`consumer=com.helix.agent`、`developer=com.helix.agent.developer`；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
+正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.advanced`（Advanced）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
 
 Release 已启用 R8 代码与资源优化，Debug 保持可调试。默认 APK 含 arm64-v8a/x86_64；分别生成未签名分发候选并验证最终边界：
 

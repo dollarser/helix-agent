@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise debug-only crash/ANR activity and verify production diagnostics in a new process."""
+from candidate_identity import STANDARD, instrumentation_runner
 import argparse
 import json
 import os
@@ -24,12 +25,12 @@ def main():
     def shell(*args, timeout=30):
         return subprocess.check_output(prefix + ['shell', *args], text=True, stderr=subprocess.STDOUT, timeout=timeout)
     since = str(int(shell('date', '+%s').strip()) * 1000)
-    shell('am', 'force-stop', 'com.helix.agent')
+    shell('am', 'force-stop', STANDARD)
     with (a.output / 'logcat.log').open('w') as output:
         logcat = subprocess.Popen(prefix + ['logcat', '-T', '1', '-v', 'threadtime'], stdout=output, stderr=subprocess.STDOUT)
         try:
-            (a.output / 'launch.log').write_text(shell('am', 'start', '-W', '-n', 'com.helix.agent/com.hilex.app.diagnostics.DiagnosticFailureActivity', '--es', 'phase', a.phase))
-            pid = shell('pidof', 'com.helix.agent').strip()
+            (a.output / 'launch.log').write_text(shell('am', 'start', '-W', '-n', f'{STANDARD}/com.hilex.app.diagnostics.DiagnosticFailureActivity', '--es', 'phase', a.phase))
+            pid = shell('pidof', STANDARD).strip()
             time.sleep(6)
             if a.phase == 'anr':
                 try:
@@ -39,7 +40,7 @@ def main():
                 deadline = time.monotonic() + 60
                 while time.monotonic() < deadline:
                     text = (a.output / 'logcat.log').read_text(errors='replace')
-                    if 'ANR in com.helix.agent' in text:
+                    if f'ANR in {STANDARD}' in text:
                         break
                     time.sleep(2)
                 else:
@@ -57,17 +58,17 @@ def main():
                 shell('input', 'keyevent', 'KEYCODE_TAB', 'KEYCODE_ENTER')
                 deadline = time.monotonic() + 20
                 while time.monotonic() < deadline:
-                    current = subprocess.run(prefix + ['shell', 'pidof', 'com.helix.agent'], capture_output=True, text=True)
+                    current = subprocess.run(prefix + ['shell', 'pidof', STANDARD], capture_output=True, text=True)
                     if pid not in current.stdout.split():
                         break
                     time.sleep(1)
                 else:
                     raise RuntimeError('ANR dialog did not terminate the affected PID')
             time.sleep(2)
-            (a.output / 'exit-info.txt').write_text(shell('dumpsys', 'activity', 'exit-info', 'com.helix.agent'))
-            result = shell('am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.diagnostics.ProcessDeathEvidenceDeviceTest#verifyPreviousProcessEvidence', '-e', 'helix.diagnostics.phase', 'verify-' + a.phase, '-e', 'helix.diagnostics.since', since, 'com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner', timeout=90)
+            (a.output / 'exit-info.txt').write_text(shell('dumpsys', 'activity', 'exit-info', STANDARD))
+            result = shell('am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.diagnostics.ProcessDeathEvidenceDeviceTest#verifyPreviousProcessEvidence', '-e', 'helix.diagnostics.phase', 'verify-' + a.phase, '-e', 'helix.diagnostics.since', since, instrumentation_runner(STANDARD), timeout=90)
             (a.output / 'verification.log').write_text(result)
-            subprocess.run(prefix + ['pull', '/sdcard/Android/data/com.helix.agent/files/hxa104-preview.json', str(a.output / 'preview.json')], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(prefix + ['pull', f'/sdcard/Android/data/{STANDARD}/files/hxa104-preview.json', str(a.output / 'preview.json')], check=True, stdout=subprocess.DEVNULL)
             passed = 'OK (1 test)' in result and 'INSTRUMENTATION_STATUS_CODE: 0' in result and 'INSTRUMENTATION_STATUS_CODE: -4' not in result
             (a.output / 'result.json').write_text(json.dumps({'phase': a.phase, 'pid': pid, 'since': since, 'passed': passed}, indent=2))
             if not passed:
@@ -75,7 +76,7 @@ def main():
         finally:
             logcat.terminate()
             logcat.wait(timeout=15)
-            shell('am', 'force-stop', 'com.helix.agent')
+            shell('am', 'force-stop', STANDARD)
     print(a.phase + ' verified on ' + a.serial)
 
 

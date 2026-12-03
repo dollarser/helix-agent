@@ -11,14 +11,16 @@ connector_output="$connector_root/app/build/outputs/hxa-125-device"
 mkdir -p "$connector_output"
 "$connector_adb" -s "$connector_serial" get-state
 "$connector_adb" -s "$connector_serial" shell getprop ro.build.version.sdk
+consumer_pkg="$(python3 "$connector_root/scripts/candidate_identity.py" consumer)"
+consumer_runner="${consumer_pkg}.test/com.hilex.app.HelixAndroidJUnitRunner"
 "$connector_adb" -s "$connector_serial" install -r "$connector_root/app/build/outputs/apk/consumer/debug/app-consumer-debug.apk"
 "$connector_adb" -s "$connector_serial" install -r "$connector_root/app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk"
 for connector_phase in seedRealConnectionAndDispatch recoverRealConnectionInNewProcess; do
-  "$connector_adb" -s "$connector_serial" shell am force-stop com.helix.agent
+  "$connector_adb" -s "$connector_serial" shell am force-stop "${consumer_pkg}"
   connector_log="$connector_output/${connector_serial//[^a-zA-Z0-9_-]/_}-$connector_phase.log"
   "$connector_adb" -s "$connector_serial" shell am instrument -w -r \
     -e connectorExternal true -e class "com.hilex.app.connector.ConnectorExternalDeviceTest#$connector_phase" \
-    com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner | tee "$connector_log"
+    "$consumer_runner" | tee "$connector_log"
 python3 "$connector_root/scripts/instrumentation_junit.py" "$connector_log"
   if rg 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[234]' "$connector_log"; then
     exit 1

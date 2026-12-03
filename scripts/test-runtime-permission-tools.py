@@ -1,4 +1,5 @@
 """Run the three permission tool tests twice on the installed Helix_API_36 Developer Debug fixture."""
+from candidate_identity import ADVANCED, instrumentation_runner
 import argparse
 import os
 import subprocess
@@ -6,7 +7,7 @@ import subprocess
 from instrumentation_junit import require_passed
 
 
-PACKAGE = 'com.helix.agent.developer'
+PACKAGE = ADVANCED
 CLASS = 'com.hilex.app.deviceaccess.RuntimePermissionToolsDeviceTest'
 METHODS = {
     'queriesReadLiveStateWithoutLaunchingAndroidUi',
@@ -40,7 +41,7 @@ def main():
             rearm_permissions()
             raw = adb('shell', 'am', 'instrument', '-w', '-r', '-e', 'runtimePermissionFixture', 'true',
                       '-e', 'helix.preserveUserSettings', 'true', '-e', 'class', CLASS,
-                      f'{PACKAGE}.test/com.hilex.app.HelixAndroidJUnitRunner', timeout=240)
+                      instrumentation_runner(PACKAGE), timeout=240)
             print(raw, flush=True)
             if set(require_passed(raw)) != {(CLASS, method) for method in METHODS}:
                 raise ValueError('Unexpected instrumentation methods')

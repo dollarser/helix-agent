@@ -35,6 +35,25 @@ class AcceptanceTargetTest(unittest.TestCase):
                 keyboard.assert_not_called()
                 launch.assert_not_called()
 
+    def test_cover_install_checks_product_target_on_the_frozen_pair(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            app, test = root / 'app-input.apk', root / 'test-input.apk'
+            app.write_bytes(b'preview fixture')
+            test.write_bytes(b'formal test fixture')
+            args = SimpleNamespace(port=5666, apk=app, test_apk=test, output=root / 'run', clean_install=False,
+                                   runner='com.hilex.agent.test/com.hilex.app.HelixAndroidJUnitRunner')
+            with patch.dict(acceptance.os.environ, ANDROID_HOME='/fixture/sdk'), \
+                    patch.object(acceptance.subprocess, 'check_output', return_value='List of devices attached\n'), \
+                    patch.object(acceptance.socket, 'socket'), \
+                    patch.object(acceptance.owned_emulator, 'verify_apk_target', return_value='com.helix.agent') as verify, \
+                    patch.object(acceptance, 'enable_hardware_keyboard') as keyboard:
+                with self.assertRaisesRegex(ValueError, 'Expected consumer package'):
+                    acceptance.run(args)
+                verify.assert_called_once_with(Path('/fixture/sdk'), args.output / 'app.apk',
+                                               args.output / 'test.apk', args.runner)
+                keyboard.assert_not_called()
+
     def test_default_keeps_independent_release_test_hosts_supported(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -13,10 +13,10 @@ import socket
 import subprocess
 import time
 import sys
-import xml.etree.ElementTree as ET
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from candidate_identity import verify_apk_target
 from instrumentation_junit import require_passed, summary_passed
 from emulator_input import enable_hardware_keyboard, enable_onscreen_keyboard
 
@@ -33,34 +33,6 @@ def guest_resources(device):
     total = re.search(r"^MemTotal:[ \t]+([1-9][0-9]*)[ \t]+kB[ \t]*$", sample("/proc/meminfo"), re.MULTILINE)
     return {"onlineCpus": online if re.fullmatch(r"[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*", online) else None,
             "memTotalKiB": int(total[1]) if total else None}
-
-
-def verify_apk_target(sdk, app_apk, test_apk, runner):
-    """Check frozen manifests before launch; library self-tests are not product acceptance."""
-    analyzer = sdk / "cmdline-tools/latest/bin/apkanalyzer"
-    manifests = [ET.fromstring(subprocess.check_output(
-        [str(analyzer), "manifest", "print", str(apk)], timeout=60,
-    )) for apk in (app_apk, test_apk)]
-    app, test = manifests
-    package = app.get("package")
-    if not package or package in {
-        "com.helix.runtime.cli", "com.helix.runtime.proot",
-        "com.helix.runtime.cli.app.test", "com.helix.runtime.proot.app.test",
-    }:
-        raise ValueError("Runtime product acceptance requires the integrated Helix APK, not a retired Runtime or library test host")
-    runner_package, separator, runner_class = runner.partition("/")
-    if not separator or not runner_class or runner_package != test.get("package"):
-        raise ValueError("Runner package does not match the frozen test APK")
-    android = "{http://schemas.android.com/apk/res/android}"
-    def qualified(name):
-        if name.startswith("."):
-            return runner_package + name
-        return name if "." in name else runner_package + "." + name
-    entries = [entry for entry in test.findall("instrumentation")
-               if qualified(entry.get(android + "name", "")) == qualified(runner_class)]
-    if len(entries) != 1 or entries[0].get(android + "targetPackage") != package:
-        raise ValueError("Instrumentation does not target the frozen application APK")
-    return package
 
 
 def clean_install_packages(device, app_package, runner_package, output):

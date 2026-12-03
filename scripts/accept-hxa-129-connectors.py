@@ -1,4 +1,5 @@
 """HXA-129 local acceptance. Run under with-host-slot; never attach to an existing emulator."""
+from candidate_identity import instrumentation_runner, verified_debug_package
 import argparse
 import json
 import os
@@ -37,8 +38,8 @@ summary = []
 port = 5660
 for api in (29, 36):
     for flavor in ('consumer', 'developer'):
-        package = 'com.helix.agent' + ('.developer' if flavor == 'developer' else '')
-        runner = package + '.test/com.hilex.app.HelixAndroidJUnitRunner'
+        package = verified_debug_package(flavor, Path(os.environ["ANDROID_HOME"]), Path.cwd() / "app/build/outputs/apk")
+        runner = instrumentation_runner(package)
         batch = f'api{api}-{flavor}'
         command = [sys.executable, 'scripts/run-owned-emulator.py',
                    '--avd', f'Helix191_API{api}', '--port', str(port),

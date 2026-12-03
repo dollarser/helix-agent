@@ -33,13 +33,14 @@ def parse_cold_start(raw, before, after):
 
 def collect(serial, destination):
     sys.path.insert(0, str((next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file()) / "scripts")))
+    from candidate_identity import APPLICATION_IDS
     from android_process_control import kill_emulator_app
 
     output = Path(destination)
     owner = json.loads((output / 'owner.json').read_text())
     assert owner['serial'] == serial
     package = os.environ['FIXTURE_PACKAGE']
-    assert package in ('com.helix.agent', 'com.helix.agent.developer')
+    assert package in APPLICATION_IDS.values()
     base = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
 
     def owned():

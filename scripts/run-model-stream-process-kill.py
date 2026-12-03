@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Drive an actual app SIGKILL while a host HTTP model stream remains open."""
+from candidate_identity import STANDARD, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -81,7 +82,7 @@ def run_phase(base, port, phase, output, protocol, boundary):
     command = base + ["shell", "am", "instrument", "-w", "-r", "-e", "class",
         "com.hilex.app.chat.ModelStreamProcessKillDeviceTest", "-e", "model.kill.port", str(port),
         "-e", "model.kill.phase", phase, "-e", "model.kill.protocol", protocol, "-e", "model.kill.boundary", boundary,
-        "com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner"]
+        instrumentation_runner(STANDARD)]
     with path.open("w") as log:
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
         if phase == "prepare":
@@ -95,9 +96,9 @@ def run_phase(base, port, phase, output, protocol, boundary):
             if not match:
                 raise RuntimeError(f"No ready marker; inspect process and {path}; do not reset fixture")
             pid = match.group(1)
-            assert pid in subprocess.check_output(base + ["shell", "pidof", "com.helix.agent"], text=True).split()
+            assert pid in subprocess.check_output(base + ["shell", "pidof", STANDARD], text=True).split()
             assert ModelFixture.held == 1
-            kill_emulator_app(base, "com.helix.agent", pid)
+            kill_emulator_app(base, STANDARD, pid)
             process.wait(timeout=15)
             assert "shortMsg=Process crashed." in path.read_text()
             assert ModelFixture.disconnected.wait(5), "Host did not observe socket EOF"
@@ -126,6 +127,8 @@ def main():
     if not args.adb or not re.fullmatch(r"emulator-\d+", args.serial):
         parser.error("Pass adb and a dedicated emulator serial")
     args.output.mkdir(parents=True, exist_ok=False)
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('consumer', sdk, pathlib.Path(__file__).resolve().parents[1] / 'app/build/outputs/apk')
     base = [args.adb, "-s", args.serial]
     verify_emulator_signal_control(base)
     ModelFixture.boundary = args.boundary

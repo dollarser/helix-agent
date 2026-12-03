@@ -145,15 +145,28 @@ Owner 明确请求模拟器测试。使用现有 API36 ARM64 AVD 的独立 `-rea
 
 Standard 随后真实 profile 运行 14 项，13 通过、实际 TTS 请求因 `SPEECH_HTTP_401` 失败，没有进入 ASR 上传，不能声称完成 Android 云端往返。主机同路径无鉴权合成请求也返回 `401 Unauthorized` / `WWW-Authenticate: ClientID`，证据 `build/speech-emulator-host-tts-headers.txt`；服务契约已与最初“无鉴权”描述不同。已向 Owner 请求现行鉴权头与测试 ClientID 或恢复无鉴权。未猜测凭据、绕过拒绝或修改防火墙。未提供真实 profile 的通用设备套件会明确 skip 该项；提供 profile 后的 401 始终失败，原失败结果不被离线 skip 覆盖。
 
-以下为当时的模拟器复现命令（先设置本机 `ANDROID_HOME`，两渠道分别使用对应 APK 和 runner；每次 output 必须新建）。2026-10-22 UI 改版后旧 `OfflineVoiceDialogDeviceTest` 已由 `InlineVoiceInputDeviceTest` 替代；运行当前代码应替换该测试类。旧结果仅证明当时构建，不是当前 UI 验收：
+当前正式包的模拟器验收使用同一次构建的主 APK 和测试 APK。以下为 Standard（`consumer`，安装包 `com.hilex.agent`）示例。将 AVD、空闲端口和新输出目录替换为本轮实际值。Advanced（安装包 `com.hilex.agent.advanced`）将两个 APK 路径中的 `consumer` 换成 `developer`，runner 换成 `com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner`。
+
+```sh
+python3 scripts/run-owned-emulator.py \
+  --avd YOUR_INACTIVE_API36_AVD --port 5598 \
+  --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk \
+  --test-apk app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk \
+  --classes com.hilex.app.voice.CloudSpeechDeviceTest,com.hilex.app.voice.VoiceCaptureDeviceTest,com.hilex.app.ui.ReadAloudUiDeviceTest,com.hilex.app.ui.InlineVoiceInputDeviceTest \
+  --runner com.hilex.agent.test/com.hilex.app.HelixAndroidJUnitRunner \
+  --output build/speech/YOUR_FRESH_ATTEMPT \
+  --raw-results --gpu swiftshader --timeout 600
+```
+
+以下为当时的模拟器复现命令（先设置本机 `ANDROID_HOME`，两渠道分别使用对应 APK 和 runner；每次 output 必须新建）。2026-10-22 UI 改版后旧 `OfflineVoiceDialogDeviceTest` 已由 `InlineVoiceInputDeviceTest` 替代。旧结果仅证明当时构建，不是当前 UI 验收：
 
 ```sh
 python3 scripts/run-owned-emulator.py \
   --avd Helix_Validation_API36_20261012 --port 5598 \
   --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk \
   --test-apk app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk \
-  --classes com.hilex.app.voice.CloudSpeechDeviceTest,com.hilex.app.voice.VoiceCaptureDeviceTest,com.hilex.app.ui.ReadAloudUiDeviceTest,com.hilex.app.ui.OfflineVoiceDialogDeviceTest \
-  --runner com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner \
+  --classes com.helix.app.voice.CloudSpeechDeviceTest,com.helix.app.voice.VoiceCaptureDeviceTest,com.helix.app.ui.ReadAloudUiDeviceTest,com.helix.app.ui.OfflineVoiceDialogDeviceTest \
+  --runner com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner \
   --output build/speech-emulator-consumer-20261021-hermetic \
   --raw-results --gpu swiftshader --timeout 600
 ```

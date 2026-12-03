@@ -24,8 +24,7 @@ class ConnectorUiDeviceTest {
     fun extensionsConnectorImportEntrySurvivesActivityRecreation() {
         composeRule.resetDeterministicUiState()
         composeRule.navigateTo("extensions")
-        composeRule.onNodeWithTag("extensions-tab-manage").performScrollTo().performClick()
-        composeRule.onNodeWithTag("extensions-add").performScrollTo().performClick()
+        composeRule.onNodeWithTag("extensions-add").performClick()
         waitForSettingsRows()
         composeRule.onNodeWithTag("connector-import").performScrollTo()
         composeRule.waitUntil(10_000) { composeRule.onNodeWithTag("connector-import").isDisplayed() }

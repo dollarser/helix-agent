@@ -18,6 +18,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import instrumentation_runner, verified_debug_package
 from owned_acceptance import collect_owned, test_records
 
 spec = importlib.util.spec_from_file_location(
@@ -254,8 +255,7 @@ def main():
                     json.dumps({"methods": expected, "sources": sources}, indent=2)
                 )
                 target = args.output / label
-                suffix = ".developer" if flavor == "developer" else ""
-                package = f"com.helix.agent{suffix}"
+                package = verified_debug_package(flavor, Path(os.environ["ANDROID_HOME"]), ROOT / "app/build/outputs/apk")
                 command = [
                     sys.executable,
                     "scripts/run-owned-acceptance-emulator.py",
@@ -272,7 +272,7 @@ def main():
                     "--test-apk",
                     f"app/build/outputs/apk/androidTest/{flavor}/debug/app-{flavor}-debug-androidTest.apk",
                     "--runner",
-                    f"{package}.test/com.hilex.app.HelixAndroidJUnitRunner",
+                    instrumentation_runner(package),
                     "--classes",
                     ",".join(selected),
                     "--clear-app-data",

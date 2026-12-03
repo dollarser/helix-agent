@@ -91,25 +91,26 @@ class ConnectorDeviceTest {
         val name = "shared-${UUID.randomUUID()}"
         val reader = PluginPackageReader()
         val first = service.install(reader.parse(fixture(name)))
-        val second =
-            service.install(
-                reader.parse(fixture(name) + mapOf("license.txt" to "second version".toByteArray())),
-            )
-        val alias = SecretAlias(first.endpoints.single().id)
+        val secondName = "$name-second"
         try {
+            val second = service.install(reader.parse(fixture(name, pluginName = secondName)))
+            val alias = SecretAlias(first.endpoints.single().id)
+            val secondAlias = SecretAlias(second.endpoints.single().id)
             assertEquals(first.skills.single().snapshotHash, second.skills.single().snapshotHash)
             assertTrue(first.skills.single() != second.skills.single())
             assertEquals(first.id, first.skills.single().ownerId)
             assertEquals(second.id, second.skills.single().ownerId)
             container.storage.secrets.put(alias, "connector-device-fixture")
+            container.storage.secrets.put(secondAlias, "second-owner-fixture")
             service.remove(first)
             assertTrue(service.skillEnabled(second.skills.single()))
-            assertThrows(Exception::class.java) { container.storage.secrets.get(alias) }
+            assertFalse(container.storage.secrets.contains(alias))
+            assertEquals("second-owner-fixture", container.storage.secrets.get(secondAlias))
             service.remove(second)
             assertFalse(service.skillEnabled(second.skills.single()))
             assertThrows(IllegalArgumentException::class.java) { service.setSkillEnabled(second.skills.single(), true) }
         } finally {
-            service.list().filter { it.id == first.id || it.id == second.id }.forEach(service::remove)
+            service.list().filter { it.id == first.id || it.name == secondName }.forEach(service::remove)
         }
     }
 
@@ -225,9 +226,12 @@ class ConnectorDeviceTest {
         }
     }
 
-    private fun fixture(name: String): Map<String, ByteArray> =
+    private fun fixture(
+        name: String,
+        pluginName: String = name,
+    ): Map<String, ByteArray> =
         mapOf(
-            ".codex-plugin/plugin.json" to """{"name":"$name"}""",
+            ".codex-plugin/plugin.json" to """{"name":"$pluginName"}""",
             ".mcp.json" to """{"mcp_servers":{"docs":{"url":"https://example.com/mcp"}}}""",
             "skills/$name/SKILL.md" to "---\nname: $name\ndescription: Device fixture\n---\nRead selected documents.\n",
             "skills/$name/references/readme.md" to "Fixture resource",

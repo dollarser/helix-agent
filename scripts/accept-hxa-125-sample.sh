@@ -10,14 +10,17 @@ sample_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 sample_adb="${ANDROID_HOME:?Set ANDROID_HOME}/platform-tools/adb"
 sample_out="$sample_root/app/build/outputs/hxa-125-supplied"
 mkdir -p "$sample_out"
+consumer_pkg="$(python3 "$sample_root/scripts/candidate_identity.py" consumer)"
+consumer_runner="${consumer_pkg}.test/com.hilex.app.HelixAndroidJUnitRunner"
 "$sample_adb" -s "$sample_serial" install -r "$sample_root/app/build/outputs/apk/consumer/debug/app-consumer-debug.apk"
 "$sample_adb" -s "$sample_serial" install -r "$sample_root/app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk"
-"$sample_adb" -s "$sample_serial" shell mkdir -p /sdcard/Android/data/com.helix.agent/files
-"$sample_adb" -s "$sample_serial" push "$2" /sdcard/Android/data/com.helix.agent/files/hxa125-sample.zip
+sample_device_dir="/sdcard/Android/data/${consumer_pkg}/files"
+"$sample_adb" -s "$sample_serial" shell mkdir -p "$sample_device_dir"
+"$sample_adb" -s "$sample_serial" push "$2" "$sample_device_dir/hxa125-sample.zip"
 sample_log="$sample_out/${sample_serial//[^a-zA-Z0-9_-]/_}.log"
 "$sample_adb" -s "$sample_serial" shell am instrument -w -r \
   -e connectorSample true -e connectorSampleSha256 "$sample_hash" -e class com.hilex.app.connector.ConnectorSuppliedArchiveDeviceTest \
-  com.helix.agent.test/com.hilex.app.HelixAndroidJUnitRunner | tee "$sample_log"
+  "$consumer_runner" | tee "$sample_log"
 python3 "$sample_root/scripts/instrumentation_junit.py" "$sample_log"
 if rg 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[234]' "$sample_log"; then
   exit 1

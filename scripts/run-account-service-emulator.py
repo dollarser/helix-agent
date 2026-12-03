@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Opt-in real account checks on a disposable emulator, using an ignored owner-supplied profile."""
+from candidate_identity import instrumentation_runner, verified_debug_package
 import argparse
 import http.server
 import json
@@ -57,10 +58,10 @@ def main():
         def log_message(self, *_args):
             pass  # Never print credential traffic.
 
+    package = verified_debug_package(args.channel, Path(os.environ["ANDROID_HOME"]), root / "app/build/outputs/apk")
     server = http.server.HTTPServer(('127.0.0.1', 19091), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    package = 'com.helix.agent' + ('.developer' if args.channel == 'developer' else '')
     test_class = 'com.hilex.app.account.AccountServiceDeviceTest'
     command = [sys.executable, str(root / 'scripts/run-owned-emulator.py'),
                '--avd', args.avd, '--port', str(args.port),
@@ -68,7 +69,7 @@ def main():
                '--test-apk', str(root / f'app/build/outputs/apk/androidTest/{args.channel}/debug/app-{args.channel}-debug-androidTest.apk'),
                '--classes', test_class + ',com.hilex.app.ui.AccountLoginFormDeviceTest,com.hilex.app.voice.CloudSpeechDeviceTest#incrementalCloudOutputStopsPermanentlyForThatAnswer',
                '--recovery-setup-class', test_class,
-               '--runner', package + '.test/com.hilex.app.HelixAndroidJUnitRunner',
+               '--runner', instrumentation_runner(package),
                '--output', str(args.output), '--timeout', '240', '--reverse-port', '19091',
                '--clear-app-data', '--raw-results',
                '--instrument-arg', 'accountAcceptance=true',
