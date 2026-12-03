@@ -31,7 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.helix.app.R
-import com.helix.app.update.AppRelease
 import com.helix.app.update.AppUpdateService
 import com.helix.app.update.DailyUpdateCheck
 import com.helix.app.update.UpdateCheck
@@ -43,9 +42,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-private val LocalManualCheck = staticCompositionLocalOf<() -> Unit> { error("Missing update host") }
-
-internal val LocalLatestRelease = staticCompositionLocalOf<suspend () -> AppRelease?> { error("Missing update host") }
+internal val LocalManualCheck = staticCompositionLocalOf<() -> Unit> { error("Missing update host") }
 
 @Composable
 internal fun AppUpdateEntry() {
@@ -67,17 +64,11 @@ internal fun AppUpdateHost(
         }
     HelixTheme {
         UpdateCheckEntry(
-            installedCode = info.longVersionCode,
             daily =
                 remember(context, automatic) {
                     if (automatic) DailyUpdateCheck(context.noBackupFilesDir.resolve("update-check-day")) else null
                 },
-            content = {
-                CompositionLocalProvider(
-                    LocalLatestRelease provides service::latestCompatible,
-                    content = content,
-                )
-            },
+            content = content,
             check = service::check,
             openUrl = { url ->
                 try {
@@ -102,7 +93,6 @@ private data class UpdateDialogState(
 /** UI owns this bounded request, not a background download or a durable installation. */
 @Composable
 internal fun UpdateCheckEntry(
-    installedCode: Long,
     check: suspend () -> UpdateCheck,
     daily: DailyUpdateCheck? = null,
     content: @Composable () -> Unit = { AppUpdateEntry() },
@@ -151,7 +141,6 @@ internal fun UpdateCheckEntry(
     state?.let { current ->
         UpdateCheckDialog(
             current,
-            installedCode,
             retry = ::start,
             openUrl = { url -> state = current.copy(openFailed = !openUrl(url)) },
             close = {
@@ -165,7 +154,6 @@ internal fun UpdateCheckEntry(
 @Composable
 private fun UpdateCheckDialog(
     state: UpdateDialogState,
-    installedCode: Long,
     retry: () -> Unit,
     openUrl: (String) -> Unit,
     close: () -> Unit,
@@ -182,12 +170,12 @@ private fun UpdateCheckDialog(
                     Text(
                         stringResource(
                             R.string.update_variant,
-                            if (release.packageName.endsWith(".developer")) "Advanced" else "Standard",
+                            if (release.packageName.endsWith(".advanced")) "Advanced" else "Standard",
                             release.abis.joinToString(" / "),
                             Formatter.formatShortFileSize(LocalContext.current, release.sizeBytes),
                         ),
                     )
-                    if (release.versionCode <= installedCode) Text(stringResource(R.string.update_preview_code))
+                    Text(stringResource(R.string.update_separate_install))
                     Text(stringResource(R.string.update_browser_handoff))
                     TextButton(
                         onClick = { openUrl("${AboutHelixLink.PROJECT.url}/releases/tag/v${release.versionName}") },

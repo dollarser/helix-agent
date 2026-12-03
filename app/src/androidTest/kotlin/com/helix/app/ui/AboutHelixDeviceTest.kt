@@ -18,24 +18,24 @@ class AboutHelixDeviceTest {
 
     @Test fun developerLinksOpenOnlyOnUserActionAndBrowserFailureIsVisible() {
         val opened = mutableListOf<String>()
-        val apk = "$MODELSCOPE_PROJECT/resolve/master/fixture.apk"
+        val apk = "$MODELSCOPE_PROJECT/resolve/master/releases/v1.0.0/fixture.apk"
         var attempts = 0
         compose.setContent {
-            UpdateCheckEntry(1, check = { UpdateCheck.Current }, content = {
-                AboutHelixContent(latestRelease = {
-                    attempts++
-                    if (attempts ==
-                        1
-                    ) {
-                        null
-                    } else {
-                        AppRelease("1.0.0", 1, "com.helix.agent", listOf("x86_64"), apk, "a".repeat(64), 100)
-                    }
-                }) { url ->
+            UpdateCheckEntry(check = {
+                attempts++
+                if (attempts == 1) {
+                    UpdateCheck.NoCompatibleRelease
+                } else {
+                    UpdateCheck.Available(
+                        AppRelease("1.0.0", 1, "com.hilex.agent", listOf("x86_64"), apk, "a".repeat(64), 100),
+                    )
+                }
+            }, content = {
+                AboutHelixContent { url ->
                     opened += url
                     url != AboutHelixLink.PROJECT.url
                 }
-            }, openUrl = { error("Unexpected update link") })
+            }, openUrl = { opened.add(it) })
         }
         compose.runOnIdle {
             assertEquals(0, attempts)
@@ -46,9 +46,11 @@ class AboutHelixDeviceTest {
         compose.onNodeWithTag("about-project").performClick()
         compose.onNodeWithTag("about-link-error").assertIsDisplayed()
         compose.onNodeWithTag("about-download").performClick()
-        compose.onNodeWithTag("about-link-error").assertIsDisplayed()
+        compose.onNodeWithTag("update-download").assertDoesNotExist()
+        compose.onNodeWithTag("update-close").performClick()
         compose.onNodeWithTag("about-download").performClick()
-        compose.onNodeWithTag("about-link-error").assertDoesNotExist()
+        compose.onNodeWithTag("update-download").performClick()
+        compose.onNodeWithTag("update-close").performClick()
         compose.onNodeWithTag("about-check-update").performClick()
         compose.onNodeWithTag("update-close").performClick()
         compose.onNodeWithTag("about-feedback").performClick()

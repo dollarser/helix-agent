@@ -37,7 +37,7 @@ class AppUpdateDeviceTest {
         val downloads = mutableListOf<String>()
         compose.setContent {
             MaterialTheme {
-                UpdateCheckEntry(1, check = {
+                UpdateCheckEntry(check = {
                     checks++
                     UpdateCheck.Available(release())
                 }) {
@@ -52,7 +52,7 @@ class AppUpdateDeviceTest {
         }
         compose.onNodeWithTag("about-check-update").performClick()
         compose.onNodeWithTag("update-download").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.update_preview_code)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.update_separate_install)).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(1, checks)
             assertEquals(0, downloads.size)
@@ -65,7 +65,7 @@ class AppUpdateDeviceTest {
         var checks = 0
         compose.setContent {
             MaterialTheme {
-                UpdateCheckEntry(1, check = {
+                UpdateCheckEntry(check = {
                     if (++checks == 1) throw UpdateCheckException(UpdateFailure.NETWORK)
                     UpdateCheck.Available(release())
                 }) { false }
@@ -85,7 +85,7 @@ class AppUpdateDeviceTest {
         var count = 0
         compose.setContent {
             MaterialTheme {
-                UpdateCheckEntry(1, check = { if (++count == 1) pending.await() else UpdateCheck.Current }) {
+                UpdateCheckEntry(check = { if (++count == 1) pending.await() else UpdateCheck.Current }) {
                     error("No download expected")
                 }
             }
@@ -113,7 +113,7 @@ class AppUpdateDeviceTest {
         try {
             compose.setContent {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                    UpdateCheckEntry(1, daily = daily, check = {
+                    UpdateCheckEntry(daily = daily, check = {
                         checks.incrementAndGet()
                         UpdateCheck.Available(release())
                     }) { opened.add(it) }
@@ -162,9 +162,9 @@ class AppUpdateDeviceTest {
         AppRelease(
             "0.0.12",
             1,
-            "com.helix.agent.developer",
+            "com.hilex.agent.advanced",
             listOf("arm64-v8a"),
-            "$MODELSCOPE_PROJECT/resolve/master/helix.apk",
+            "$MODELSCOPE_PROJECT/resolve/master/releases/v0.0.12/helix.apk",
             "a".repeat(64),
             100,
         )

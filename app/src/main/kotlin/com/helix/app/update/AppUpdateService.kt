@@ -54,7 +54,7 @@ internal class AppUpdateService(
         return if (candidate.version > installed) UpdateCheck.Available(candidate) else UpdateCheck.Current
     }
 
-    suspend fun latestCompatible(): AppRelease? =
+    private suspend fun latestCompatible(): AppRelease? =
         withContext(Dispatchers.IO) {
             val text =
                 try {

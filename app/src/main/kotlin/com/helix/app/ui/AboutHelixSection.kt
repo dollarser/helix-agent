@@ -11,9 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,25 +20,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.helix.app.R
-import com.helix.app.update.AppRelease
-import com.helix.app.update.UpdateCheckException
-import kotlinx.coroutines.launch
 
 @Composable
 @Suppress("FunctionName")
 internal fun AboutHelixSection() {
     val context = LocalContext.current
-    AboutHelixContent(LocalLatestRelease.current) { openProjectLink(context, it) }
+    AboutHelixContent { openProjectLink(context, it) }
 }
 
 @Composable
 @Suppress("FunctionName")
-internal fun AboutHelixContent(
-    latestRelease: suspend () -> AppRelease?,
-    onOpen: (String) -> Boolean,
-) {
-    val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(false) }
+internal fun AboutHelixContent(onOpen: (String) -> Boolean) {
     var error by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
     fun open(url: String) {
@@ -52,23 +42,9 @@ internal fun AboutHelixContent(
             Text(stringResource(R.string.about_helix_title), style = MaterialTheme.typography.titleMedium)
             AboutLinkButton(AboutHelixLink.PROJECT, ::open)
             TextButton(
-                onClick = {
-                    loading = true
-                    error = 0
-                    scope.launch {
-                        try {
-                            val release = latestRelease()
-                            if (release == null) error = R.string.update_no_compatible else open(release.apkUrl)
-                        } catch (failure: UpdateCheckException) {
-                            error = updateFailureMessage(failure.reason)
-                        } finally {
-                            loading = false
-                        }
-                    }
-                },
-                enabled = !loading,
+                onClick = LocalManualCheck.current,
                 modifier = Modifier.testTag("about-download"),
-            ) { Text(stringResource(if (loading) R.string.update_checking else R.string.about_download)) }
+            ) { Text(stringResource(R.string.about_download)) }
             AppUpdateEntry()
             AboutLinkButton(AboutHelixLink.FEEDBACK, ::open)
             if (error != 0) {
