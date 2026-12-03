@@ -380,6 +380,42 @@ class WorkspaceMutateOpsTest {
     }
 
     @Test
+    fun competingRestoresPublishOneFileAndKeepTheOtherEntry() {
+        val root = freshScope("competing-restores")
+        val workspace = store(root)
+        val entries =
+            listOf("first", "second").associateWith { text ->
+                write(root, "work/item", text)
+                workspace.moveToTrash(ref("work/item"))
+            }
+        val start = java.util.concurrent.CyclicBarrier(entries.size)
+        val pool =
+            java.util.concurrent.Executors
+                .newFixedThreadPool(entries.size)
+        try {
+            val attempts =
+                entries.mapValues { (_, entry) ->
+                    pool.submit<Boolean> {
+                        start.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        try {
+                            workspace.restoreFromTrash(trashRefOf(entry))
+                            true
+                        } catch (_: FileAlreadyExistsException) {
+                            false
+                        }
+                    }
+                }
+            val winner = attempts.filterValues { it.get(5, java.util.concurrent.TimeUnit.SECONDS) }.keys.single()
+            assertEquals(winner, String(Files.readAllBytes(target(root, "work/item"))))
+            entries.forEach { (text, entry) ->
+                assertEquals(text != winner, Files.exists(target(root, WorkspaceLayout.TRASH + "/" + entry.trashName)))
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
     fun purgeTrashEntryPermanentlyRemovesItAndReclaimsUsage() {
         val root = freshScope("t5")
         val s = store(root)

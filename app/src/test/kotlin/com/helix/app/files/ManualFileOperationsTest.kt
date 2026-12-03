@@ -268,7 +268,7 @@ class ManualFileOperationsTest {
         val manager = FileManagerService(store, resolver, "ws")
         put("work/folder/a", "original")
         assertTrue(manager.trash("ws", "work/folder") is FileManagerService.FileOpResult.Ok)
-        val entry = manager.listTrash("ws").single()
+        val entry = manager.trashSnapshot("ws").single()
         put("work/folder/other", "keep")
         assertEquals(FileManagerService.FileOpResult.Conflict, manager.restore("ws", entry.entryName))
         Files.delete(root.resolve("work/folder/other"))
@@ -277,9 +277,9 @@ class ManualFileOperationsTest {
         assertEquals("original", content("work/folder/a"))
         manager.trash("ws", "work/folder")
         assertTrue(
-            manager.purge("ws", manager.listTrash("ws").single().entryName) is FileManagerService.FileOpResult.Ok,
+            manager.purge("ws", manager.trashSnapshot("ws").single().entryName) is FileManagerService.FileOpResult.Ok,
         )
-        assertTrue(manager.listTrash("ws").isEmpty())
+        assertTrue(manager.trashSnapshot("ws").isEmpty())
     }
 
     @Test fun workspaceRootRegionAndInternalStateRemainProtected() {

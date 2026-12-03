@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.helix.app.R
 import com.helix.core.storage.scheduled.ScheduledAgentRule
 import com.helix.core.storage.scheduled.ScheduledOccurrence
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,7 +51,6 @@ fun ScheduledAgentScreen(
 ) {
     val rules by service.rules.collectAsStateWithLifecycle(emptyList())
     val occurrences by service.occurrences.collectAsStateWithLifecycle(emptyList())
-    val attempts by service.attempts.collectAsStateWithLifecycle(emptyList())
     val failure by service.failure.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
@@ -125,20 +125,23 @@ fun ScheduledAgentScreen(
                 }, Modifier.testTag("scheduled-pause-${rule.id}")) { Text(stringResource(R.string.scheduled_pause)) }
             }
         }
-        items(occurrences, key = { "occ:${it.ruleId}:${it.revision}:${it.dueAt}" }) { occurrence ->
+        items(occurrences, key = { row ->
+            val occurrence = row.occurrence
+            "occ:${occurrence.ruleId}:${occurrence.revision}:${occurrence.dueAt}"
+        }) { row ->
+            val occurrence = row.occurrence
             val original = remember(occurrence.ruleJson) { ScheduledRuleSnapshot.decode(occurrence.ruleJson) }
             val instant = Instant.ofEpochMilli(occurrence.dueAt).atZone(ZoneId.of(original.zone))
             Text(original.title + " · " + instant)
             Text(scheduledStatus(occurrence.outcome))
-            val attempt = attempts.firstOrNull { it.id == occurrence.lastAttemptId }
             TextButton(
                 onClick = { onOpenSession(original.sessionId) },
             ) { Text(stringResource(R.string.scheduled_result)) }
-            if (attempt?.state in ScheduledAgentService.ACTIVE || attempt?.state == "UNKNOWN") {
+            if (row.lastAttemptState in ScheduledAgentService.ACTIVE || row.lastAttemptState == "UNKNOWN") {
                 TextButton(onClick = {
                     scope.launch {
                         scheduledUiAction({ error = true }) {
-                            service.stop(requireNotNull(attempt).id)
+                            service.stop(occurrence.lastAttemptId)
                         }
                     }
                 }) { Text(stringResource(R.string.scheduled_stop)) }

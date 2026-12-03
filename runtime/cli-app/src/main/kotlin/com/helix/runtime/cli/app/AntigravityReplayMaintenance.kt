@@ -84,7 +84,7 @@ internal class AntigravityReplayMaintenance(
             CliReplayEntry(
                 key,
                 CliReplayMaintenance.hash(bytes),
-                root["owner"]?.jsonPrimitive?.content,
+                root.getValue("owner").jsonPrimitive.content,
                 bytes.size.toLong(),
             )
         } catch (_: Exception) {

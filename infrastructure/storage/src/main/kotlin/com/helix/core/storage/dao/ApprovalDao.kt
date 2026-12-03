@@ -24,7 +24,8 @@ interface ApprovalDao {
     /** One-time closed decision: affected row count is 0 for unknown or already-decided values. */
     @Query(
         "UPDATE approvals SET decision = :decision, decidedAt = :decidedAt " +
-            "WHERE id = :id AND decision IS NULL AND :decision IN ('APPROVED', 'DENIED')",
+            "WHERE id = :id AND decision IS NULL AND expiresAt > :decidedAt " +
+            "AND :decision IN ('APPROVED', 'DENIED')",
     )
     fun decide(
         id: String,

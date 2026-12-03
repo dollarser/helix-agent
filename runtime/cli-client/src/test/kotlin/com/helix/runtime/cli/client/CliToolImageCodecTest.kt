@@ -29,6 +29,7 @@ class CliToolImageCodecTest {
                 request,
                 CliModelProvider.ANTIGRAVITY,
                 listOf(CliImageSnapshot(image, base64)),
+                replayOwner = CliReplayMaintenance.EPHEMERAL,
             )
         val decoded = CliModelRequestCodec.decodeEnvelope(encoded)
         assertEquals(CliModelProvider.ANTIGRAVITY, decoded.provider)

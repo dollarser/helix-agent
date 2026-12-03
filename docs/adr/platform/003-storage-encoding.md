@@ -71,6 +71,26 @@ API 36 Developer Debug 专用包验证了两种历史状态：未知记录多于
 
 覆盖安装沿用 Android 保留的应用数据。主库可用即进入；只读检查确认 Room 结构不兼容时，用户可以保留数据并退出，或确认重建主库。此操作复核数据库及 WAL 快照，取消旧库所属提醒并重建数据库。启动维护不读取、移动或删除终端登记，不根据包内进程名或手机的开机计数决定是否可重建数据库。原执行的归属和结果由相应运行时处理，用户新开会话或终端不触发旧命令重放。数据库外的权限范围、登录凭据、模型和 Linux 文件保留。
 
+## Decision history — 2026-12-02 本机关系与历史投影
+
+主库继续保存执行身份、一次决策及已验证结果，正文按内容身份外置；不建立第二份可写会话历史。独立提醒的发生项归属于条目；定时尝试归属于完整的 `(ruleId, revision, dueAt)` 发生身份，不允许匹配到同一规则的其他修订。原规则修改不能删除历史；定时历史限制删除父记录，提醒的显式删除级联其事件。Room 使用非替换式写入，以免把更新解释成删除。覆盖安装后分别检查提醒库和定时库的 Room 身份。主库可用时仍可创建会话。提醒页面显示受影响的库，只有在用户确认且库文件和 WAL 仍与所见快照一致时才可重置该库。不可读的库只允许重新检查。内部仍为 1，不为预览数据保留兼容链，不代表正式发布。
+
+证据层次：核读 [OpenCode 会话 schema](https://github.com/anomalyco/opencode/blob/e2bdcaea9b80eb296dc709a8a02e9c96f8814a29/packages/core/src/session/sql.ts#L89-L126) 的归属外键、会话内序号及消息分段身份；[Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/76d832d38/hermes_state_schema.py#L712) 的会话子项也使用 SQLite 外键；[Codex 可见历史索引](https://github.com/openai/codex/blob/76d282ae2ee10d1f8bd297eb29ffb2a3809dd3b8/codex-rs/state/migrations/0036_threads_visible_sort_indexes.sql) 按查询条件和排序定义，而非把所有列索引化。这些证明的是关系与读取实现，不是移动端通知、后台动作或跨库 ACID 先例。Helix 本地选择是按影响区分删除规则，并为恢复中的状态查找、最近历史和发生身份建索引；不让清理一条会话撤销外部副作用。Android 应用的文件、系统权限及 OS 调度仍不是 SQLite 事务的一部分。
+
+API 29（SQLite 3.22.0）及 API 36（3.44.3）模拟器使用实际 Room schema，在提醒事件、定时发生项、定时尝试各 50,000 行的合成库上执行 DAO 查询。按提醒取最近 30 项、取最近 100 条发生项及 200 条尝试均命中对应索引，均无需临时排序。每组计 30 次，按上述顺序，两台设备的最大读数分别为 1/1/2 ms 和 1/1/10 ms。中位数均低于 shell 毫秒显示精度；测量范围限于 SQLite。原始计划与样本位于 `build/persistence-cleanup/Helix_API_{29,36}/queries.json`。
+
+## Decision history — 2026-12-03 最近历史的同刻边界
+
+提醒编辑器订阅本条目最近 30 个事件，按记录时间、修订、到期时间降序。定时发生列表取最近 100 项，按记录时间、到期时间、修订、规则 ID 降序。最近尝试取 200 项，按创建时间、尝试 ID 降序。ID 只决定同刻的稳定位置。上限仅约束读取；窗口外记录继续按原身份参与恢复和显式操作。
+
+定时列表在同一读取中按发生项保存的 lastAttemptId 和完整发生身份关联状态。其他规则或同一规则的其他发生项产生更多尝试后，列表中原发生项仍可显示其停止入口；找不到归属匹配时只显示发生事实。停止仍经服务重新核对当前状态。
+
+同层依据：[Codex 的 SQLite 列表查询](https://github.com/openai/codex/blob/76d282ae2ee10d1f8bd297eb29ffb2a3809dd3b8/codex-rs/state/src/runtime/threads.rs#L1674-L1705) 在需要同值稳定排序时将 thread ID 放在排序字段之后，再取 LIMIT。Helix 的复合身份与各窗口大小来自本机账本。Room 的[可观察查询](https://developer.android.com/training/data-storage/room/async-queries#observable)在关联表变更后重新读取，使已打开的提醒详情能反映投递与恢复结果。
+
+本轮 SQL 回执：旧索引不能覆盖新增的同刻排序键，三条查询都需临时 B-tree，发生项还需全表扫描。将三个历史索引分别扩展到对应的完整排序键后，已逐条核对两份 Room `1.json` 的索引 DDL 和数据库身份与 Debug KSP 生成实现一致。用导出 schema 建库，提醒事件、定时发生项和定时尝试各 50,000 行；在自启动只读 Helix_API_29（5690，SQLite 3.22.0）及 Helix_API_36（5692，3.44.3）上执行实际 DAO SQL。两端均按 reminderId 索引查找返回 30 行；发生项和尝试均按复合索引顺序读取至 LIMIT，分别返回 100、200 行；发生项关联按尝试主键查找。六个查询计划均无临时 B-tree。
+
+各查询预热两次后采样 30 次，中位数均显示为 0 ms（shell 毫秒精度，不表示零耗时）。按提醒、发生项、尝试顺序，API 29 实测最大值为 1/10/1 ms，API 36 为 1/2/3 ms。原始计划与样本在 `build/lifecycle-optimization/sql/Helix_API_{29,36}/queries.json`。此回执仅覆盖系统 SQLite，不代表页面或 Room Flow 端到端耗时。
+
 ## References
 
 - [实施状态](../../development/status.md)

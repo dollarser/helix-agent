@@ -16,6 +16,8 @@ internal class KnowledgeLibraryRestore(
     private val target: DocumentStorage,
     private val originalsIncluded: Boolean = true,
 ) {
+    private val catalog = KnowledgeDocumentCatalog(target)
+
     @Suppress("LongMethod", "CyclomaticComplexMethod") // Bounded preflight precedes individually verified publications.
     suspend fun restore(source: DocumentReadAccess, publish: Boolean = true): Int {
         var total = 0L
@@ -37,7 +39,6 @@ internal class KnowledgeLibraryRestore(
                 val doc = decode(file)
                 val note = KnowledgeDocumentCodec.note(doc)
                 requireId(note.id)
-                require(note.kind in setOf("NOTE", "KNOWLEDGE"))
                 Triple(note, KnowledgeDocumentCodec.sources(doc), file)
             }
         val sources =
@@ -52,7 +53,6 @@ internal class KnowledgeLibraryRestore(
         val originals = sources.associate { it.id to snapshot("originals/${it.id}") }
         // Validate every record and attachment before publishing anything.
         notes.forEach { (note, links, _) ->
-            require(links.all { it.noteId == note.id } && links.distinctBy { it.sourceId }.size == links.size)
             unchangedOrAbsent("notes", note.id, KnowledgeDocumentCodec.note(note, links))
         }
         sources.forEach { item ->
@@ -230,17 +230,7 @@ internal class KnowledgeLibraryRestore(
     private fun existing(
         directory: String,
         id: String,
-    ): DocumentStorage.File? {
-        val matches =
-            target.list(directory).filter {
-                decode(it)
-                    .metadata
-                    .getValue("id")
-                    .jsonPrimitive.content == id
-            }
-        check(matches.size <= 1) { "LIBRARY_RESTORE_CONFLICT" }
-        return matches.singleOrNull()
-    }
+    ): DocumentStorage.File? = catalog.records(directory, id)[id]?.file
 
     private fun unchangedOrAbsent(
         directory: String,

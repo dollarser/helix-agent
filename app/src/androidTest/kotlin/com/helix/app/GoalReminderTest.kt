@@ -53,10 +53,14 @@ class GoalReminderTest : ForegroundDeviceTestHost() {
                 notifications.getValue(first).notification.contentIntent,
                 notifications.getValue(second).notification.contentIntent,
             )
+            val sharedId = GoalReminderWorker.notificationIdFor(first)
+            manager.notify(sharedId, notifications.getValue(first).notification)
             scheduler.cancelReminder(first)
             awaitNotification(manager, first, false)
             assertTrue(manager.activeNotifications.any { it.tag == second })
+            assertTrue(manager.activeNotifications.any { it.tag == null && it.id == sharedId })
         } finally {
+            manager.cancel(GoalReminderWorker.notificationIdFor(first))
             scheduler.cancelReminder(first)
             scheduler.cancelReminder(second)
         }

@@ -12,4 +12,6 @@
     <string name="files_text_page">%1$d / %2$d</string>
     <string name="files_text_jump">跳转页码</string>
     <string name="files_viewer_changed">文件已变化，请关闭后重新打开。</string>
+    <string name="files_trash_retry">重试 %1$d 项删除失败的条目</string>
+    <string name="files_trash_retry_confirm">要彻底删除上次删除失败的 %1$d 个条目吗？</string>
 </resources>

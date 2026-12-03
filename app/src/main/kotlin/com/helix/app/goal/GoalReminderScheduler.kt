@@ -78,8 +78,6 @@ class GoalReminderScheduler(
                 WorkManagerReminderEnqueuer(WorkManager.getInstance(context)) { goalId ->
                     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     manager.cancel(goalId, GoalReminderWorker.notificationIdFor(goalId))
-                    // Retire a pre-tag notification left by an older build as well.
-                    manager.cancel(GoalReminderWorker.notificationIdFor(goalId))
                 },
             )
     }

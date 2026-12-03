@@ -8,6 +8,8 @@ import com.helix.app.files.FileManagerService
 import com.helix.app.files.FileSource
 import com.helix.app.files.FileSourceKind
 import com.helix.app.knowledge.KnowledgeService
+import com.helix.app.scheduled.ScheduledAgentScope
+import com.helix.app.search.WebSearchSettings
 import com.helix.core.model.ProviderProtocol
 import com.helix.core.model.SecretAlias
 import com.helix.core.model.input.ConversationReferenceKind
@@ -15,6 +17,7 @@ import com.helix.core.model.input.ConversationReferenceManifest
 import com.helix.core.model.input.ConversationReferenceSnapshotInput
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.backup.AppBackupArchive
+import com.helix.core.storage.backup.AuxiliaryBackupRepository.TurnOwner
 import com.helix.core.storage.content.DocumentStorage
 import com.helix.core.storage.content.MediaStoreDocuments
 import com.helix.core.storage.knowledge.KnowledgeNote
@@ -23,14 +26,23 @@ import com.helix.core.storage.repository.ExpertDefinition
 import com.helix.core.storage.repository.ExpertProfile
 import com.helix.core.storage.repository.MessageAttachmentRepository
 import com.helix.core.storage.repository.ProviderConfigSpec
+import com.helix.core.storage.scheduled.ScheduledAgentRule
+import com.helix.core.storage.scheduled.ScheduledAgentStore
+import com.helix.core.storage.scheduled.ScheduledAttempt
+import com.helix.core.storage.scheduled.ScheduledOccurrence
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import com.helix.core.workspace.ScopeRootResolver
 import com.helix.core.workspace.WorkspaceArtifactStore
+import com.helix.tools.android.WebSearchProvider
 import com.helix.tools.framework.ExecutionOwnership
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -119,7 +131,7 @@ class AppBackupRestoreDeviceTest {
                     source.secrets.put(SecretAlias("synthetic-key"), "FAKE_KEY_NOT_A_REAL_CREDENTIAL")
                     source.secrets.put(SecretAlias("helix-account-session"), "FAKE_ACCOUNT_SESSION_NOT_A_LOGIN")
                     source.sessions.create("session", "Synthetic chat", "provider", "synthetic-chat", 1)
-                    source.turns.start("turn", "session", 1)
+                    source.turns.start("turn", "session", 1, ScheduledAttempt.REQUEST_PREFIX + "linked")
                     source.modelCalls.append("model-call", "turn", "{}", "RUNNING")
                     source.messages.append("message", "session", "turn", "USER", "TEXT", "SYNTHETIC_BACKUP_BODY")
                     source.toolCalls.append("running", "turn", "external-running", "write", "1", "{}", "RUNNING")
@@ -140,6 +152,12 @@ class AppBackupRestoreDeviceTest {
                             }
                         }
                     val workspace = WorkspaceArtifactStore(roots).also { it.ensureLayout("app") }
+                    val userFiles = roots.resolveRoot("app").toFile()
+                    check(File(userFiles, "cache/nested/empty").mkdirs())
+                    File(userFiles, "cache/keep.txt").writeText("workspace cache content")
+                    check(File(userFiles, "cache/share").mkdir())
+                    File(userFiles, "cache/share/generated.txt").writeText("generated share copy")
+                    check(File(userFiles, "another-empty").mkdir())
                     addReferenceFixtures(source, roots)
                     addUnavailableRule(sourceContext)
                     val manager =
@@ -153,14 +171,19 @@ class AppBackupRestoreDeviceTest {
                                 )
                             }
                         })
+                    val sourceSearch = WebSearchSettings.create(sourceContext, source.secrets)
+                    sourceSearch.saveNativeOpenAi(true)
+                    sourceSearch.save(false, "FAKE_KEY_TAVILY", WebSearchProvider.TAVILY)
+                    sourceSearch.save(true, "FAKE_KEY_DEEPSEEK", WebSearchProvider.DEEPSEEK)
+                    val capture = AppBackupCapture(sourceContext, source, manager, knowledge)
+                    assertSearchConfigOnly(capture, base, root, source)
                     val stage = File(root, "capture").apply { check(mkdirs()) }
                     val captured =
-                        AppBackupCapture(sourceContext, source, manager, knowledge)
-                            .prepare(
-                                stage,
-                                AppBackupSelection(library = true, credentials = true),
-                                "synthetic-passphrase".toCharArray(),
-                            ) {}
+                        capture.prepare(
+                            stage,
+                            AppBackupSelection(library = true, workspaces = true, credentials = true),
+                            "synthetic-passphrase".toCharArray(),
+                        ) {}
                     captured.use {
                         val archive = File(root, "profile.zip")
                         archive.outputStream().use { AppBackupArchive().write(captured.archiveFiles, it) {} }
@@ -220,17 +243,7 @@ class AppBackupRestoreDeviceTest {
                             val previous = HelixStorage.create(targetContext)
                             previous.sessions.create("old", "Previous profile", null, null, 1)
                             previous.secrets.put(SecretAlias("helix-account-session"), "OLD_FAKE_ACCOUNT_NOT_A_LOGIN")
-                            val ownership =
-                                ExecutionOwnership(
-                                    object : ExecutionOwnership.Store {
-                                        override fun owners() = emptySet<ExecutionOwnership.Owner>()
-
-                                        override fun update(
-                                            expected: Set<ExecutionOwnership.Owner>,
-                                            replacement: Set<ExecutionOwnership.Owner>,
-                                        ) = false
-                                    },
-                                )
+                            val ownership = idleOwnership()
                             try {
                                 coordinator.queue(prepared, previous, ownership)
                                 assertSecondPreviewRejected(coordinator, previous, ownership, prepared)
@@ -245,10 +258,29 @@ class AppBackupRestoreDeviceTest {
                                 val call = actual.modelCalls.resolve("model-call")
                                 assertEquals("INTERRUPTED", call.state)
                                 assertTrue(requireNotNull(call.settledAt) >= call.createdAt)
+                                val clone =
+                                    File(targetContext.filesDir, "workspaces/app")
+                                        .listFiles()!!
+                                        .single { it.name.startsWith("restored-") }
+                                        .resolve("workspace")
+                                assertEquals("workspace cache content", File(clone, "cache/keep.txt").readText())
+                                for (path in listOf("cache/nested/empty", "another-empty")) {
+                                    assertTrue(File(clone, path).listFiles()?.isEmpty() == true)
+                                }
+                                assertFalse(File(clone, ".helix").exists())
+                                assertFalse(File(clone, "cache/share").exists())
                                 assertReferenceFixtures(actual, targetContext)
                                 assertUnavailableRule(targetContext)
                                 val alias = requireNotNull(actual.providerConfigs.resolve("provider").secretAlias)
                                 assertEquals("FAKE_KEY_NOT_A_REAL_CREDENTIAL", actual.secrets.get(SecretAlias(alias)))
+                                val search = WebSearchSettings.create(targetContext, actual.secrets)
+                                assertFalse(search.nativeOpenAiEnabled)
+                                assertEquals(WebSearchProvider.DEEPSEEK, search.provider)
+                                assertEquals("FAKE_KEY_DEEPSEEK", search.configuredSearch()?.key)
+                                search.save(true, "", WebSearchProvider.TAVILY)
+                                assertEquals("FAKE_KEY_TAVILY", search.configuredSearch()?.key)
+                                assertFalse(actual.secrets.contains(SecretAlias("web-search.tavily")))
+                                assertEquals(sourceSearch.backupKeys(), search.backupKeys())
                                 assertFalse(actual.secrets.contains(SecretAlias("helix-account-session")))
                                 assertEquals(null, actual.sessions.find("old"))
                                 val binding = requireNotNull(actual.workspaces.binding("session"))
@@ -277,6 +309,81 @@ class AppBackupRestoreDeviceTest {
                 }
             }
         }
+
+    private suspend fun assertSearchConfigOnly(
+        capture: AppBackupCapture,
+        context: Context,
+        root: File,
+        source: HelixStorage,
+    ) {
+        val ref = source.workspaces.defaultDirectory("session", 1)
+        val workspaceId =
+            com.helix.core.workspace.FileScopePath
+                .fromModelReference(ref)
+                .scopeId
+        val workspace = source.workspaces.managedDirectory(workspaceId).toFile()
+        val directory = File(root, "config-capture").apply { check(mkdirs()) }
+        val archive = File(root, "config-only.zip")
+        val siblings = List(501) { File(workspace, "000-synthetic-$it").apply { check(createNewFile()) } }
+        val instructions = File(workspace, "HELIX.md").apply { writeText("Synthetic root instructions") }
+        capture.prepare(directory, AppBackupSelection(), charArrayOf()) {}.use { captured ->
+            val blob = "blobs/${DocumentStorage.hash(instructions.readBytes())}"
+            assertEquals(instructions.readText(), captured.archiveFiles.getValue(blob).readText())
+            assertFalse("credentials.enc" in captured.archiveFiles)
+            assertFalse(
+                captured.archiveFiles
+                    .getValue("state.json")
+                    .readText()
+                    .contains("FAKE_KEY"),
+            )
+            archive.outputStream().use { AppBackupArchive().write(captured.archiveFiles, it) {} }
+        }
+        siblings.forEach { check(it.delete()) }
+        val target = FixtureContext(context, File(root, "config-target"))
+        try {
+            val coordinator = ProfileRestoreCoordinator(target) { FixtureDocuments() }
+            val prepared =
+                archive.inputStream().use { input ->
+                    AppBackupRestore(target).prepare(input, coordinator.stageDirectory(), false, charArrayOf()) {}
+                }
+            prepared.use {
+                val previous = HelixStorage.create(target)
+                try {
+                    WebSearchSettings.create(target, previous.secrets).save(true, "FAKE_PREVIOUS_KEY")
+                    coordinator.queue(prepared, previous, idleOwnership())
+                } finally {
+                    previous.close()
+                }
+                ProfileReplacement.consumersStarted = false
+                coordinator.recoverBeforeConsumers()
+                val actual = HelixStorage.create(target)
+                try {
+                    val search = WebSearchSettings.create(target, actual.secrets)
+                    assertEquals(WebSearchProvider.DEEPSEEK, search.provider)
+                    assertTrue(search.enabled)
+                    assertFalse(WebSearchProvider.entries.any { search.hasKey(it) })
+                    assertEquals(null, search.configuredSearch())
+                } finally {
+                    actual.close()
+                }
+                coordinator.completeAfterConsumers()
+            }
+        } finally {
+            target.cleanPreferences()
+        }
+    }
+
+    private fun idleOwnership() =
+        ExecutionOwnership(
+            object : ExecutionOwnership.Store {
+                override fun owners() = emptySet<ExecutionOwnership.Owner>()
+
+                override fun update(
+                    expected: Set<ExecutionOwnership.Owner>,
+                    replacement: Set<ExecutionOwnership.Owner>,
+                ) = false
+            },
+        )
 
     private fun assertSecondPreviewRejected(
         coordinator: ProfileRestoreCoordinator,
@@ -425,6 +532,45 @@ class AppBackupRestoreDeviceTest {
             }
         }
 
+    @Test fun startupReclaimsOnlyAbandonedStagesAcrossCoordinators() =
+        recoveryFixture { fixture ->
+            val home = requireNotNull(fixture.stage.parentFile)
+            val other = ProfileRestoreCoordinator(fixture.context)
+            val preview = other.stageDirectory()
+            val orphan = File(home, "stage-${UUID.randomUUID()}-${UUID.randomUUID()}").apply { check(mkdir()) }
+            File(orphan, "private-snapshot").writeText("abandoned")
+            val unrelated = File(home, "stage-user").apply { check(mkdir()) }
+            val sentinel = File(unrelated, "keep").apply { writeText("original") }
+            java.nio.file.Files
+                .createSymbolicLink(File(orphan, "link").toPath(), unrelated.toPath())
+            other.recoverBeforeConsumers()
+            assertFalse(orphan.exists())
+            assertTrue(preview.isDirectory)
+            assertTrue(fixture.replacement.isFile)
+            assertEquals("original", sentinel.readText())
+        }
+
+    @Test fun pendingStageFromPreviousProcessSurvivesStartupSweep() =
+        recoveryFixture { fixture ->
+            val home = requireNotNull(fixture.stage.parentFile)
+            fixture.transaction().queue(mapOf("files/native-hosts.txt" to fixture.replacement))
+            val pending = File(home, "stage-${UUID.randomUUID()}-${UUID.randomUUID()}")
+            check(fixture.stage.renameTo(pending))
+            File(home, "pending.json").writeText("""{"directory":"${pending.name}","phase":"QUEUED"}""")
+            fixture.coordinator.recoverBeforeConsumers()
+            assertEquals("replacement", fixture.original.readText())
+            assertTrue(pending.isDirectory)
+        }
+
+    @Test fun corruptPointerDefersOrphanCollection() =
+        recoveryFixture { fixture ->
+            val home = requireNotNull(fixture.stage.parentFile)
+            val candidate = File(home, "stage-${UUID.randomUUID()}").apply { check(mkdir()) }
+            File(home, "pending.json").writeText("{}")
+            assertThrows(IllegalArgumentException::class.java) { fixture.coordinator.recoverBeforeConsumers() }
+            assertTrue(candidate.isDirectory)
+        }
+
     @Test fun nextStartupReclaimsFinishedStageAfterPointerDeletion() =
         recoveryFixture { fixture ->
             val marker = File(fixture.stage.parentFile, "cleanup-${fixture.stage.name}")
@@ -474,46 +620,106 @@ class AppBackupRestoreDeviceTest {
         }
     }
 
-    private suspend fun addUnavailableRule(context: Context) {
-        val store =
-            com.helix.core.storage.scheduled
-                .ScheduledAgentStore(context)
-        try {
-            store.dao.save(
-                com.helix.core.storage.scheduled.ScheduledAgentRule(
-                    "orphan-rule",
-                    "Synthetic old rule",
-                    "Synthetic prompt",
-                    "{\"maxRuntimeMillis\":1000}",
-                    "old-scope",
-                    "deleted-session",
-                    "12:00",
-                    "UTC",
-                    "ONCE",
-                    enabled = true,
-                ),
+    private fun fixtureRule(
+        id: String,
+        sessionId: String,
+    ): ScheduledAgentRule {
+        val scope =
+            ScheduledAgentScope(
+                sessionId,
+                "Deleted",
+                "provider",
+                "Provider",
+                "model",
+                "origin",
+                "local",
+                "workspace",
+                1,
+                "old-scope",
+                "connection",
+                "workspace-binding",
+                "bindings",
+                1000,
             )
-            val rule = requireNotNull(store.dao.rule("orphan-rule"))
-            store.dao.save(
-                com.helix.core.storage.scheduled.ScheduledOccurrence(
+        return ScheduledAgentRule(
+            id,
+            "Synthetic old rule",
+            "Synthetic prompt",
+            scope.encode(),
+            scope.hash,
+            scope.sessionId,
+            "12:00",
+            "UTC",
+            "ONCE",
+            enabled = true,
+        )
+    }
+
+    private suspend fun addUnavailableRule(context: Context) {
+        val rule = fixtureRule("orphan-rule", "deleted-session")
+        val store = ScheduledAgentStore(context)
+        try {
+            store.dao.save(rule)
+            val occurrence =
+                ScheduledOccurrence(
                     rule.id,
                     rule.revision,
                     1000,
-                    com.helix.app.scheduled.ScheduledRuleSnapshot
-                        .encode(rule),
-                    "COMPLETED",
+                    ScheduledRuleSnapshot.encode(rule),
+                    "WAITING",
                     1001,
-                ),
-            )
+                    "waiting",
+                )
+            store.dao.save(occurrence)
+            val attempt =
+                ScheduledAttempt(
+                    "waiting",
+                    rule.id,
+                    rule.revision,
+                    1000,
+                    rule.sessionId,
+                    "WAITING",
+                    1001,
+                    "deleted-turn",
+                )
+            store.dao.save(attempt)
+            store.dao.save(occurrence.copy(dueAt = 2000, outcome = "UNKNOWN", lastAttemptId = "unknown"))
+            store.dao.save(attempt.copy(id = "unknown", dueAt = 2000, state = "UNKNOWN", turnId = "old-turn"))
+            store.dao.save(occurrence.copy(dueAt = 3000, outcome = "COMPLETED", lastAttemptId = ""))
+            addLinkedAttempt(store, occurrence, attempt)
         } finally {
             store.close()
         }
     }
 
+    private suspend fun addLinkedAttempt(
+        store: ScheduledAgentStore,
+        occurrence: ScheduledOccurrence,
+        attempt: ScheduledAttempt,
+    ) {
+        val linkedRule = fixtureRule("linked-rule", "session")
+        store.dao.save(linkedRule)
+        store.dao.save(
+            occurrence.copy(
+                ruleId = linkedRule.id,
+                ruleJson = ScheduledRuleSnapshot.encode(linkedRule),
+                outcome = "UNKNOWN",
+                lastAttemptId = "linked",
+            ),
+        )
+        store.dao.save(
+            attempt.copy(
+                id = "linked",
+                ruleId = linkedRule.id,
+                sessionId = linkedRule.sessionId,
+                state = "UNKNOWN",
+                turnId = "turn",
+            ),
+        )
+    }
+
     private suspend fun assertUnavailableRule(context: Context) {
-        val store =
-            com.helix.core.storage.scheduled
-                .ScheduledAgentStore(context)
+        val store = ScheduledAgentStore(context)
         try {
             val rule = requireNotNull(store.dao.rule("orphan-rule"))
             assertFalse(rule.enabled)
@@ -521,17 +727,67 @@ class AppBackupRestoreDeviceTest {
             assertEquals("deleted-session", rule.sessionId)
             assertEquals("", rule.scopeHash)
             val occurrence = requireNotNull(store.dao.occurrence(rule.id, rule.revision, 1000))
-            val snapshot = org.json.JSONObject(occurrence.ruleJson)
+            val snapshot = JSONObject(occurrence.ruleJson)
             assertFalse(snapshot.has("scopeJson"))
             assertFalse(snapshot.has("enabled"))
-            val historical =
-                com.helix.app.scheduled.ScheduledRuleSnapshot
-                    .decode(occurrence.ruleJson)
+            val historical = ScheduledRuleSnapshot.decode(occurrence.ruleJson)
             assertEquals("", historical.scopeHash)
             assertEquals("{\"maxRuntimeMillis\":1000}", historical.scopeJson)
-            assertEquals("COMPLETED", occurrence.outcome)
+            assertEquals(rule.id, historical.id)
+            assertEquals(rule.revision, historical.revision)
+            assertEquals("INTERRUPTED", occurrence.outcome)
+            assertEquals("INTERRUPTED", store.dao.attempt("waiting")?.state)
+            assertEquals("UNKNOWN", store.dao.attempt("unknown")?.state)
+            assertEquals("old-turn", store.dao.attempt("unknown")?.turnId)
+            assertEquals("COMPLETED", store.dao.occurrence(rule.id, rule.revision, 3000)?.outcome)
+            assertEquals("UNKNOWN", store.dao.attempt("linked")?.state)
+            assertEquals("turn", store.dao.attempt("linked")?.turnId)
         } finally {
             store.close()
+        }
+    }
+
+    @Test fun scheduleStageRejectsBrokenHistoryBeforeInstallingRows() =
+        recoveryFixture { fixture ->
+            runBlocking(Dispatchers.IO) { checkScheduleStage(fixture.context) }
+        }
+
+    private suspend fun checkScheduleStage(context: Context) {
+        addUnavailableRule(context)
+        val source = ScheduledAgentStore(context)
+        val target = ScheduledAgentStore(context, "schedule-stage.db")
+        try {
+            val session = "deleted-session"
+            val request = ScheduledAttempt.REQUEST_PREFIX + "unknown"
+
+            fun restore(owner: TurnOwner) {
+                val snapshot = source.portable.capture {}
+                target.portable.restore(snapshot, setOf(session), mapOf("old-turn" to owner)) {}
+            }
+            val owner = TurnOwner(session, request)
+            assertThrows(IllegalArgumentException::class.java) { restore(owner.copy(sessionId = "foreign")) }
+            assertThrows(IllegalArgumentException::class.java) { restore(owner.copy(clientRequestId = "different")) }
+            val occurrence = requireNotNull(source.dao.occurrence("orphan-rule", 1, 2000))
+            for (invalid in listOf("", "waiting", "missing")) {
+                source.dao.save(occurrence.copy(lastAttemptId = invalid))
+                assertThrows(IllegalArgumentException::class.java) { restore(owner) }
+            }
+            val rule = ScheduledRuleSnapshot.decode(occurrence.ruleJson)
+            for (invalid in listOf(rule.copy(id = "other"), rule.copy(revision = 2))) {
+                source.dao.save(occurrence.copy(ruleJson = ScheduledRuleSnapshot.encode(invalid)))
+                assertThrows(IllegalArgumentException::class.java) { restore(owner) }
+            }
+            val incomplete = JSONObject(occurrence.ruleJson).apply { remove("prompt") }
+            source.dao.save(occurrence.copy(ruleJson = incomplete.toString()))
+            assertThrows(JSONException::class.java) { restore(owner) }
+            assertTrue(target.dao.rules().isEmpty())
+            source.dao.save(occurrence)
+            restore(owner)
+            assertEquals("UNKNOWN", target.dao.attempt("unknown")?.state)
+            assertEquals("old-turn", target.dao.attempt("unknown")?.turnId)
+        } finally {
+            target.close()
+            source.close()
         }
     }
 
@@ -620,10 +876,30 @@ private class RecoveryFixture(
             ).edit()
             .putString("choice", "en")
             .commit()
-        File(stage, "previous-preferences.json").writeText(PortablePreferences.capture(context).toString())
+        val local = context.getSharedPreferences("com.helix.app.language", Context.MODE_PRIVATE)
+        check(
+            local
+                .edit()
+                .putInt("local", 42)
+                .putFloat("scale", 1.5f)
+                .putStringSet("tags", setOf("a", "b"))
+                .commit(),
+        )
+        val grants = context.getSharedPreferences("speech-consent", Context.MODE_PRIVATE)
+        check(
+            grants
+                .edit()
+                .putLong("local-grant", Long.MAX_VALUE)
+                .putBoolean("enabled", true)
+                .commit(),
+        )
+        val portable = PortablePreferences.capture(context).toString()
+        assertFalse(portable.contains("local"))
+        assertFalse(portable.contains("speech-consent"))
+        File(stage, "previous-preferences.json").writeText(LocalRollbackPreferences.capture(context).toString())
         File(stage, "restore-state.json").writeText(
             """
-            {"files":[],"libraryIncluded":false,"preferences":{
+            {"files":[],"searchNamespace":"${UUID.randomUUID()}","libraryIncluded":false,"preferences":{
               "com.helix.app.language":{"choice":{"type":"string","value":"zh-CN"}}}}
             """.trimIndent(),
         )
@@ -645,6 +921,13 @@ private class RecoveryFixture(
         )
 
     fun assertOriginalRestored() {
+        val local = context.getSharedPreferences("com.helix.app.language", Context.MODE_PRIVATE)
+        assertEquals(42, local.getInt("local", -1))
+        assertEquals(1.5f, local.getFloat("scale", 0f), 0f)
+        assertEquals(setOf("a", "b"), local.getStringSet("tags", null))
+        val grants = context.getSharedPreferences("speech-consent", Context.MODE_PRIVATE)
+        assertEquals(Long.MAX_VALUE, grants.getLong("local-grant", 0))
+        assertTrue(grants.getBoolean("enabled", false))
         assertEquals("original", original.readText())
         assertFalse(ProfileReplacement.pending(context))
         assertFalse(stage.exists())

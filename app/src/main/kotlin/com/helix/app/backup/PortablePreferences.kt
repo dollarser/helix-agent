@@ -2,6 +2,8 @@ package com.helix.app.backup
 
 import android.content.Context
 import android.util.Xml
+import com.helix.app.search.WebSearchSettings
+import com.helix.tools.android.WebSearchProvider
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,12 +23,15 @@ internal object PortablePreferences {
         )
     private val fixed =
         mapOf(
+            "web-search" to setOf("configuration"),
             "memory-settings" to setOf("enabled", "auto-global", "auto-project"),
             "com.helix.app.language" to setOf("choice"),
             "speech-services" to setOf("settings"),
             "file-library" to setOf("v1"),
             "knowledge-semantic" to setOf("model", "query-prefix", "document-prefix", "model-revision"),
         )
+
+    val replacedStores = fixed.keys + "helix-ui" + authorizationStores
 
     private fun allowed(
         store: String,
@@ -43,9 +48,19 @@ internal object PortablePreferences {
         JsonObject(
             (fixed.keys + "helix-ui").associateWith { name ->
                 val entries = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
-                JsonObject(entries.filterKeys { allowed(name, it) }.mapValues { (_, value) -> encode(value) })
+                val selected = entries.filterKeys { allowed(name, it) }
+                if (name == "web-search" && "configuration" in selected) {
+                    validateSearchConfiguration(selected.getValue("configuration") as String)
+                }
+                JsonObject(selected.mapValues { (_, value) -> encode(value) })
             },
         )
+
+    private fun validateSearchConfiguration(configuration: String) {
+        val lines = configuration.split('\n')
+        require(lines.size == 2 && WebSearchProvider.entries.any { it.name == lines[0] })
+        require(lines[1] in setOf("true", "false"))
+    }
 
     private fun encode(value: Any?): JsonObject {
         val type: String
@@ -77,6 +92,11 @@ internal object PortablePreferences {
         require(allowed(name, key)) { "BACKUP_PREFERENCE_SCOPE" }
         val item = entry as JsonObject
         require(item.keys == setOf("type", "value"))
+        if (name == "web-search") {
+            val configuration = item.getValue("value").jsonPrimitive
+            require(item.getValue("type").jsonPrimitive.content == "string" && configuration.isString)
+            validateSearchConfiguration(configuration.content)
+        }
         when (item.getValue("type").jsonPrimitive.content) {
             "string" -> {
                 val text = item.getValue("value").jsonPrimitive
@@ -105,6 +125,7 @@ internal object PortablePreferences {
     fun stage(
         snapshot: JsonObject,
         directory: File,
+        searchNamespace: String? = null,
     ): Map<String, File?> {
         require(snapshot.keys == fixed.keys + "helix-ui")
         require(directory.isDirectory || directory.mkdirs())
@@ -119,6 +140,10 @@ internal object PortablePreferences {
                 xml.startDocument("UTF-8", true)
                 xml.startTag(null, "map")
                 entries.forEach { (key, entry) -> writeEntry(xml, name, key, entry) }
+                if (name == "web-search" && searchNamespace != null) {
+                    xml.startTag(null, "string").attribute(null, "name", WebSearchSettings.RESTORE_NAMESPACE)
+                    xml.text(searchNamespace).endTag(null, "string")
+                }
                 xml.endTag(null, "map")
                 xml.endDocument()
                 xml.flush()
@@ -138,7 +163,7 @@ internal object PortablePreferences {
     }
 
     fun permittedRoot(path: String): Boolean =
-        (fixed.keys + "helix-ui" + authorizationStores).any {
+        replacedStores.any {
             path == "shared_prefs/$it.xml" || path == "shared_prefs/$it.xml.bak"
         }
 
@@ -146,18 +171,16 @@ internal object PortablePreferences {
     fun refreshLoaded(
         context: Context,
         snapshot: JsonObject,
-        resetAuthorization: Boolean = true,
+        searchNamespace: String? = null,
     ) {
-        if (resetAuthorization) {
-            authorizationStores.forEach {
-                check(
-                    context
-                        .getSharedPreferences(it, Context.MODE_PRIVATE)
-                        .edit()
-                        .clear()
-                        .commit(),
-                )
-            }
+        authorizationStores.forEach {
+            check(
+                context
+                    .getSharedPreferences(it, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit(),
+            )
         }
         snapshot.forEach { (name, value) ->
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
@@ -169,6 +192,9 @@ internal object PortablePreferences {
                     "boolean" -> editor.putBoolean(key, item.getValue("value").jsonPrimitive.boolean)
                     else -> error("BACKUP_PREFERENCE_TYPE")
                 }
+            }
+            if (name == "web-search" && searchNamespace != null) {
+                editor.putString(WebSearchSettings.RESTORE_NAMESPACE, searchNamespace)
             }
             check(editor.commit()) { "RESTORE_RESTART_REQUIRED" }
         }

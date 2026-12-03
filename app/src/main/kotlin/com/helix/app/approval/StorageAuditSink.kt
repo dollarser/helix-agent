@@ -6,7 +6,6 @@ import com.helix.core.storage.repository.AuditEventRepository
 import com.helix.tools.framework.AuditSink
 import com.helix.tools.framework.DecisionSource
 import com.helix.tools.framework.DispatchAuditEvent
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -93,8 +92,7 @@ class StorageAuditSink(
         /**
          * Builds the redacted payload JSON — allowlist only, no bodies. The shape is
          * STABLE: every [PAYLOAD_KEYS] key is always present (null when the fact was
-         * never produced). Rows written by older builds may carry now-retired keys (the
-         * HXA-200 preference facts) — [parseRow] tolerates and ignores them.
+         * never produced).
          */
         fun payload(event: DispatchAuditEvent): String =
             buildJsonObject {
@@ -133,8 +131,7 @@ class StorageAuditSink(
         /**
          * Parses a stored row back into a typed record for the audit page. Returns null
          * (fail closed: the row is hidden, never shown raw) when the row is not a
-         * tool-dispatch event or its payload is not a JSON object. Unknown extra diagnostic keys
-         * are ignored; only the current typed fields below are projected into the audit UI.
+         * tool-dispatch event or its payload lacks the current field set or timestamps.
          */
         fun parseRow(
             id: String,
@@ -142,7 +139,6 @@ class StorageAuditSink(
             type: String,
             actor: String,
             redactedPayload: String,
-            timestamp: Long,
         ): DispatchAuditRecord? =
             if (type != TYPE) {
                 null
@@ -162,8 +158,8 @@ class StorageAuditSink(
                         bindingHash = obj.optString("bindingHash"),
                         actionFingerprint = obj.optString("actionFingerprint"),
                         outputHash = obj.optString("outputHash"),
-                        startedAt = obj.optLong("startedAt") ?: timestamp,
-                        finishedAt = obj.optLong("finishedAt") ?: timestamp,
+                        startedAt = obj.optLong("startedAt") ?: return@let null,
+                        finishedAt = obj.optLong("finishedAt") ?: return@let null,
                         sessionPermissionEvaluated =
                             obj["sessionPermissionEvaluated"]?.let {
                                 SessionPermissionAuditPayload.decode(
@@ -182,13 +178,13 @@ class StorageAuditSink(
 
         /** A payload stored as a JSON object, or null for any malformed text (the row is
          * hidden, never rendered raw — the parse failure is the handling). */
-        private fun parsePayloadObject(redactedPayload: String): JsonObject? {
+        internal fun parsePayloadObject(redactedPayload: String): JsonObject? {
             val element =
                 runCatching {
                     kotlinx.serialization.json.Json
                         .parseToJsonElement(redactedPayload)
                 }.getOrNull()
-            return element?.asJsonObject()
+            return (element as? JsonObject)?.takeIf { it.keys == PAYLOAD_KEYS }
         }
 
         // Malformed enum values parse to null (the record is then incomplete and hidden) —
@@ -299,8 +295,6 @@ data class AuditLogFilter(
         )
     }
 }
-
-private fun JsonElement.asJsonObject(): JsonObject? = this as? JsonObject
 
 private fun JsonObject.optString(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 

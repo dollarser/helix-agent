@@ -8,6 +8,7 @@ import com.helix.app.application.tools.ToolDispatchTurn
 import com.helix.app.application.tools.ToolGatewayStore
 import com.helix.app.application.tools.ToolLoopHistory
 import com.helix.app.application.tools.ToolLoopResult
+import com.helix.app.approval.StorageAuditSink
 import com.helix.app.infrastructure.agent.AutomaticRecoveryPolicy
 import com.helix.core.agent.ToolLoopProgress
 import com.helix.core.model.Clock
@@ -15,11 +16,9 @@ import com.helix.core.model.ToolCallState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.entity.ToolCallEntity
 import com.helix.core.storage.repository.ToolCallOrigin
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 /** Storage ownership checks and writes share one transaction; scheduler and UI stay outside it. */
@@ -194,23 +193,19 @@ internal class RoomToolGatewayStore(
     }
 
     private fun trustedObservation(call: ToolCallEntity): JsonObject? {
-        val event =
+        val payload =
             storage.auditEvents
-                .recentByCorrelation(call.callId, "tool_dispatch", 1)
+                .recentByCorrelation(call.callId, StorageAuditSink.TYPE, 1)
                 .singleOrNull()
-                ?.takeIf { it.actor == "dispatcher" } ?: return null
-        return try {
-            val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-            val trusted =
-                payload["jobObservation"] == JsonPrimitive(true) &&
-                    payload["turnId"] == JsonPrimitive(call.turnId) &&
-                    payload["toolName"] == JsonPrimitive(call.name) &&
-                    payload["toolVersion"] == JsonPrimitive(call.version) &&
-                    payload["code"] == JsonPrimitive("SUCCESS")
-            if (trusted) payload["executionDetail"] as? JsonObject else null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+                ?.takeIf { it.actor == StorageAuditSink.ACTOR }
+                ?.let { StorageAuditSink.parsePayloadObject(it.redactedPayload) } ?: return null
+        val trusted =
+            payload["jobObservation"] == JsonPrimitive(true) &&
+                payload["turnId"] == JsonPrimitive(call.turnId) &&
+                payload["toolName"] == JsonPrimitive(call.name) &&
+                payload["toolVersion"] == JsonPrimitive(call.version) &&
+                payload["code"] == JsonPrimitive("SUCCESS")
+        return if (trusted) payload["executionDetail"] as? JsonObject else null
     }
 
     private fun ToolCallEntity.fact() =

@@ -1,11 +1,18 @@
 package com.helix.app.audit
 
 import com.helix.app.approval.AuditLogFilter
+import com.helix.app.approval.StorageAuditSink
+import com.helix.core.model.DispatchOutcomeCode
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.storage.dao.AuditEventPageRow
 import com.helix.core.storage.entity.AuditEventEntity
 import com.helix.core.storage.repository.AuditEventCursor
 import com.helix.core.storage.repository.AuditEventPage
+import com.helix.tools.framework.DecisionSource
+import com.helix.tools.framework.DispatchAuditEvent
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -24,9 +31,29 @@ class AuditHistorySearchTest {
     ): List<AuditEventPageRow> =
         (count downTo 1).map { number ->
             val name = if (number == marker) "needle42.read" else "time_now"
-            val payload = """{"turnId":"turn-$number","sessionId":"session","toolName":"$name", "toolVersion":"1",
-            "code":"SUCCESS","decisionSource":"POLICY","operationClass":"READ_ONLY",
-            "args":"FORBIDDEN_MARKER","startedAt":$number,"finishedAt":$number}"""
+            val payload =
+                StorageAuditSink.payload(
+                    DispatchAuditEvent(
+                        correlationId = "turn-$number",
+                        turnId = "turn-$number",
+                        sessionId = "session",
+                        toolName = name,
+                        toolVersion = "1",
+                        startedAt = number.toLong(),
+                        policyDecidedAt = null,
+                        approvalAcquiredAt = null,
+                        executionStartedAt = number.toLong(),
+                        finishedAt = number.toLong(),
+                        code = DispatchOutcomeCode.SUCCESS,
+                        decisionSource = DecisionSource.POLICY,
+                        operationClass = ToolOperationClass.READ_ONLY,
+                        bindingHash = null,
+                        actionFingerprint = null,
+                        outputHash = null,
+                        outputTruncated = false,
+                        executionDetail = buildJsonObject { put("metadata", "FORBIDDEN_MARKER") },
+                    ),
+                )
             AuditEventPageRow(
                 AuditEventEntity(
                     "event-$number",

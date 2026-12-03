@@ -64,13 +64,16 @@ internal object KnowledgeDocumentCodec {
                 m.string("source"),
                 m.string("sourceUrl"),
                 m.string("rawText"),
-                m.string("filesJson"),
+                m.string("filesJson").also(::requireObjectArray),
                 m.string("state"),
                 document.body,
                 m.string("summary"),
                 m.string("detail"),
                 m.string("fingerprint"),
-                extraction = m["extraction"]?.jsonPrimitive?.content.orEmpty(),
+                extraction =
+                    m["extraction"]?.let { m.string("extraction") }.orEmpty().also {
+                        if (it.isNotBlank()) requireObjectArray(it)
+                    },
             )
         }
 
@@ -119,16 +122,18 @@ internal object KnowledgeDocumentCodec {
                 m.number("createdAt"),
                 m.number("updatedAt"),
                 m.string("state"),
-                kind = m.string("kind"),
+                kind = m.string("kind").also { require(it == "NOTE" || it == "KNOWLEDGE") },
             )
         }
 
-    fun sources(document: Document): List<KnowledgeNoteSource> =
-        (document.metadata.getValue("sources") as JsonArray).map { element ->
+    fun sources(document: Document): List<KnowledgeNoteSource> {
+        val noteId = document.metadata.string("id")
+        val seen = mutableSetOf<String>()
+        return (document.metadata.getValue("sources") as JsonArray).map { element ->
             element.jsonObject.let { m ->
                 KnowledgeNoteSource(
-                    m.string("noteId"),
-                    m.string("sourceId"),
+                    m.string("noteId").also { require(it == noteId) },
+                    m.string("sourceId").also { require(seen.add(it)) },
                     m.string("title"),
                     m.string("url"),
                     m.number("receivedAt"),
@@ -138,6 +143,7 @@ internal object KnowledgeDocumentCodec {
                 )
             }
         }
+    }
 
     fun answer(answer: KnowledgeAnswer): String =
         encode(
@@ -171,6 +177,10 @@ internal object KnowledgeDocumentCodec {
                 pendingNoteId = m.string("pendingNoteId"),
             )
         }
+
+    private fun requireObjectArray(text: String) {
+        require((Json.parseToJsonElement(text) as JsonArray).all { it is JsonObject })
+    }
 
     private fun JsonObject.string(key: String): String =
         getValue(key).jsonPrimitive.also { require(it.isString) }.content

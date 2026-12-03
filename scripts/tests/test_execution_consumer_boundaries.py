@@ -63,7 +63,10 @@ class ExecutionConsumerBoundariesTest(unittest.TestCase):
         self.assertNotRegex(source, r'as\?? HelixApplication')
         self.assertIn('started.compareAndSet(false, true)', source)
         application = (APP / 'HelixApplication.kt').read_text()
-        self.assertIn('DefaultAppContainer(this, account, knowledge).also { it.start() }', application)
+        self.assertEqual(1, application.count('DefaultAppContainer(this, account, knowledge)'))
+        self.assertEqual(1, application.count('it.start()'))
+        on_ready = application.split('onReady = {', 1)[1].split('onFailure = {', 1)[0]
+        self.assertLess(on_ready.index('recoverBeforeAdmission(it, restoring)'), on_ready.index('it.start()'))
 
 
 if __name__ == '__main__':

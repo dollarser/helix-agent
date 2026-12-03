@@ -1,6 +1,7 @@
 package com.helix.runtime.cli.app
 
 import com.helix.core.model.ModelMessage
+import com.helix.runtime.cli.client.CliReplayMaintenance
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -17,10 +18,10 @@ import java.security.MessageDigest
 /** Retain signed provider parts privately; signatures are data, never tool arguments or authorization. */
 internal class AntigravityReplayStore(
     private val directory: File,
-    private val owner: String? = null,
+    private val owner: String = CliReplayMaintenance.EPHEMERAL,
 ) {
     init {
-        owner?.let(com.helix.runtime.cli.client.CliReplayMaintenance::requireOwner)
+        CliReplayMaintenance.requireOwner(owner)
     }
 
     fun save(
@@ -38,7 +39,7 @@ internal class AntigravityReplayStore(
                 put("binding", binding(model, revision, message))
                 put("partsHash", hash(parts.toString()))
                 put("parts", parts)
-                owner?.let { put("owner", it) }
+                put("owner", owner)
             }.toString().toByteArray(Charsets.UTF_8)
         require(text.size <= MAX_BYTES)
         if (Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
@@ -76,23 +77,8 @@ internal class AntigravityReplayStore(
         synchronized(LOCK) {
             if (message.toolCalls.none { it.id.value.startsWith("agy_") }) return@synchronized null
             val file = path(message)
-            require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) { "Signed response unavailable" }
-            val bytes =
-                Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS).use { input ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (output.size() <= MAX_BYTES) {
-                        val count = input.read(buffer, 0, minOf(buffer.size, MAX_BYTES + 1 - output.size()))
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                    }
-                    output.toByteArray()
-                }
-            require(bytes.size <= MAX_BYTES)
-            val root = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
-            AntigravityReplayFiles.validate(root)
-            val parts = root["parts"] as JsonArray
-            require(root["partsHash"]?.jsonPrimitive?.content == hash(parts.toString()))
+            val root = AntigravityReplayFiles.read(file)
+            val parts = root.getValue("parts") as JsonArray
             // The persisted tool-call row is textless; visible TEXT is a separate row in ChatHistoryBuilder.
             require(message.text.isEmpty() || message.text == antigravityVisibleText(parts))
             val functions = parts.mapNotNull { it.jsonObject["functionCall"] as? kotlinx.serialization.json.JsonObject }

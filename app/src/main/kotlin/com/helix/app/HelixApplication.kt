@@ -147,6 +147,8 @@ class HelixApplication : Application() {
         )
     }
 
+    internal val auxiliaryPreview by lazy { AuxiliaryPreviewMaintenance(this) }
+
     val reminders by lazy {
         awaitPortableProfile()
         com.helix.app.reminder.ReminderService(
@@ -165,7 +167,7 @@ class HelixApplication : Application() {
         check(!Process.isIsolated() && getProcessName() == packageName) {
             "AppContainer belongs to the main process"
         }
-        AppInitialization<AppContainer>(
+        AppInitialization<DefaultAppContainer>(
             factory = {
                 com.helix.app.backup.ProfileReplacement.consumersStarted = true
                 // Initialization runs off main. Restore local identity before model admission/UI rows.
@@ -174,7 +176,7 @@ class HelixApplication : Application() {
                 } catch (_: java.io.IOException) {
                     Log.w("HelixAccount", "Account restoration unavailable; built-in models remain locked")
                 }
-                startupPhase("container") { DefaultAppContainer(this, account, knowledge).also { it.start() } }
+                startupPhase("container") { DefaultAppContainer(this, account, knowledge) }
             },
             onReady = {
                 val restoring =
@@ -183,15 +185,19 @@ class HelixApplication : Application() {
                 if (restoring) {
                     kotlinx.coroutines.runBlocking {
                         reminders.reconcile()
-                        it.scheduledAgents?.reconcile()
+                        it.scheduledAgents.reconcile()
                     }
-                    recover(it, synchronous = true)
                 }
+                // Fence the old process's durable work before any consumer can admit a new request.
+                val recovered = recoverBeforeAdmission(it, restoring)
+                it.start()
+                if (recovered) it.chatService.onRecoveryCompleted()
+                if (restoring) finishRecovery(it, synchronous = true)
                 profileRestore.completeAfterConsumers()
                 reminders.recoverAsync()
                 com.helix.app.reminder.ReminderRecovery
                     .periodic(this)
-                if (!restoring) recover(it)
+                if (!restoring && recovered) finishRecovery(it)
             },
             onFailure = {
                 profileRestore.markConsumerFailure()
@@ -222,6 +228,7 @@ class HelixApplication : Application() {
                     refreshStartupOnboarding()
                     com.helix.core.storage.HelixStorage
                         .requireCurrentPreview(this)
+                    auxiliaryPreview.inspectAll()
                 }
             },
         )
@@ -295,17 +302,32 @@ class HelixApplication : Application() {
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun recover(
+    private fun recoverBeforeAdmission(
+        container: DefaultAppContainer,
+        restoring: Boolean,
+    ): Boolean =
+        try {
+            val report = container.turnEngine.recoverOnStartup()
+            if (report.unreadableTurns.isNotEmpty()) {
+                Log.w(TAG, "Unrecognized persisted state in ${report.unreadableTurns.size} turns")
+                check(!restoring) { "RESTORE_TURNS_UNREADABLE" }
+            }
+            true
+        } catch (failure: Exception) {
+            runtimeRecoveryReady.completeExceptionally(failure)
+            Log.e(TAG, "Turn recovery failed; will retry at next start", failure)
+            if (restoring) throw failure
+            false
+        }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun finishRecovery(
         container: AppContainer,
         synchronous: Boolean = false,
     ) {
         val action =
             Runnable {
                 try {
-                    requireNotNull(container.turnEngine) {
-                        "main-process AppContainer must provide TurnEngine"
-                    }.recoverOnStartup()
-                    container.chatService.onRecoveryCompleted()
                     com.helix.app.goal
                         .GoalReminderReconciler(
                             container.storage,

@@ -3,7 +3,12 @@ package com.helix.app
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
+import com.helix.core.storage.AuxiliaryPreviewDatabase
 import com.helix.core.storage.HelixStorage
+import com.helix.core.storage.reminder.LocalReminder
+import com.helix.core.storage.reminder.ReminderStore
+import com.helix.core.storage.scheduled.ScheduledAgentStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +51,64 @@ class StartupRoomPreflightDeviceTest {
             root.deleteRecursively()
         }
     }
+
+    @Test fun scheduleIdentityMismatchDoesNotBlockChatOrResetHealthyReminders() =
+        runBlocking {
+            val base = InstrumentationRegistry.getInstrumentation().targetContext
+            val root = Files.createTempDirectory(base.cacheDir.toPath(), "optional-upgrade-").toFile()
+            val context =
+                object : ContextWrapper(base) {
+                    override fun getDatabasePath(name: String) = File(root, name)
+
+                    override fun deleteDatabase(name: String) = SQLiteDatabase.deleteDatabase(getDatabasePath(name))
+                }
+            val schedules = context.getDatabasePath(AuxiliaryPreviewDatabase.SCHEDULES.fileName)
+            val reminders =
+                ReminderStore(base, context.getDatabasePath(AuxiliaryPreviewDatabase.REMINDERS.fileName).path)
+            val main = context.getDatabasePath("helix.db").path
+            val content = File(root, "content")
+            val retained = File(root, "document").apply { writeText("untouched") }
+            val maintenance = AuxiliaryPreviewMaintenance(context)
+            val store = ScheduledAgentStore(base, schedules.path)
+            try {
+                reminders.dao.save(LocalReminder("memo", "Keep", "", "", "UTC", "ONCE", false, null))
+                SQLiteDatabase.openOrCreateDatabase(schedules, null).use {
+                    it.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
+                    it.execSQL("INSERT INTO room_master_table VALUES (42, 'old-identity')")
+                    it.version = 1
+                }
+                val before = schedules.readBytes()
+                val initialization =
+                    AppInitialization(
+                        factory = { HelixStorage.open(base, main, content) },
+                        preflight = {
+                            HelixStorage.requireCurrentPreview(context)
+                            maintenance.inspectAll()
+                        },
+                    )
+                val chat = initialization.await()
+                try {
+                    assertEquals(AppStartupState.Ready, initialization.state.value)
+                    chat.sessions.create("chat", "Retained chat", null, null, 1)
+                    assertEquals(setOf(AuxiliaryPreviewDatabase.SCHEDULES), maintenance.issues.value.keys)
+                    assertTrue(runCatching { store.dao.rules() }.isFailure)
+                    assertArrayEquals(before, schedules.readBytes())
+                    val issue = maintenance.issues.value.getValue(AuxiliaryPreviewDatabase.SCHEDULES)
+                    maintenance.confirm(AuxiliaryPreviewDatabase.SCHEDULES, issue)
+                    assertTrue(maintenance.issues.value.isEmpty())
+                    assertTrue(store.dao.rules().isEmpty())
+                    assertEquals("Keep", reminders.dao.get("memo")?.title)
+                    assertEquals("Retained chat", chat.sessions.resolve("chat").title)
+                    assertEquals("untouched", retained.readText())
+                } finally {
+                    chat.close()
+                }
+            } finally {
+                store.close()
+                reminders.close()
+                root.deleteRecursively()
+            }
+        }
 
     @Test fun incompatibleRoomDataStaysUntouchedUntilItsOwnConfirmation() {
         val base = InstrumentationRegistry.getInstrumentation().targetContext

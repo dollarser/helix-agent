@@ -1801,4 +1801,10 @@
     <string name="files_trash_delete_count">Permanently deleted %1$d of %2$d items</string>
     <string name="files_confirm_overwrite_title">Replace %1$d existing items?</string>
     <string name="files_overwrite_target_changed">The destination changed after confirmation.</string>
+    <string name="aux_preview_reminders">Memos and reminders</string>
+    <string name="aux_preview_schedules">Scheduled tasks</string>
+    <string name="aux_preview_unavailable">%1$s is unavailable (%2$s).</string>
+    <string name="aux_preview_rebuild">Rebuild %1$s</string>
+    <string name="aux_preview_confirm">Rebuilding deletes all records in %1$s. Other databases, conversations and files are kept.</string>
+    <string name="aux_preview_unreadable">The database cannot be read safely and cannot be reset.</string>
 </resources>

@@ -4,6 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.helix.core.storage.reminder.ReminderDatabase
+import com.helix.core.storage.scheduled.ScheduledAgentDatabase
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -23,19 +26,32 @@ class PreviewDatabaseResetRequired(
     }
 }
 
+/** Optional stores are checked independently; their failures are not main database failures. */
+enum class AuxiliaryPreviewDatabase(
+    val fileName: String,
+    internal val databaseClass: Class<out RoomDatabase>,
+) {
+    REMINDERS("reminders.db", ReminderDatabase::class.java),
+    SCHEDULES("scheduled-agents.db", ScheduledAgentDatabase::class.java),
+    ;
+
+    fun inspect(context: Context) = PreviewDatabaseGate.requireCompatible(context, fileName, databaseClass)
+}
+
 /** Read-only current Room identity check; no historical migration chain. */
 internal object PreviewDatabaseGate {
     private val lock = Any()
-    private var currentSchema: Schema? = null
+    private val currentSchemas = mutableMapOf<Class<out RoomDatabase>, Schema>()
 
     fun requireCompatible(
         context: Context,
         name: String,
+        databaseClass: Class<out RoomDatabase> = HelixDatabase::class.java,
     ) = synchronized(lock) {
         val file = context.getDatabasePath(name)
         if (!file.exists()) return@synchronized
         val schema = readSchema(file)
-        if (schema == expectedSchema(context)) return@synchronized
+        if (schema == expectedSchema(context, databaseClass)) return@synchronized
         val observed = files(file)
         throw PreviewDatabaseResetRequired { beforeDelete ->
             synchronized(lock) {
@@ -51,8 +67,11 @@ internal object PreviewDatabaseGate {
         }
     }
 
-    private fun expectedSchema(context: Context): Schema =
-        currentSchema ?: Room.inMemoryDatabaseBuilder(context, HelixDatabase::class.java).build().let { database ->
+    private fun expectedSchema(
+        context: Context,
+        databaseClass: Class<out RoomDatabase>,
+    ): Schema =
+        currentSchemas[databaseClass] ?: Room.inMemoryDatabaseBuilder(context, databaseClass).build().let { database ->
             try {
                 val db = database.openHelper.writableDatabase
                 val identity =
@@ -60,7 +79,7 @@ internal object PreviewDatabaseGate {
                         check(it.moveToFirst()) { "Current Room schema identity is missing" }
                         it.getString(0)
                     }
-                Schema(db.version, identity).also { currentSchema = it }
+                Schema(db.version, identity).also { currentSchemas[databaseClass] = it }
             } finally {
                 database.close()
             }

@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import com.helix.core.workspace.AtomicFileWriter
 import java.io.ByteArrayOutputStream
@@ -317,8 +318,7 @@ class MediaStoreDocuments(
         operation {
             recover()
             draftRecords().map { (token, record) ->
-                val file = read(record.getProperty("new"), MAX_FILE_BYTES)
-                check(file.hash == record.getProperty("hash")) { "DOCUMENT_RECOVERY_CONFLICT" }
+                val file = draftFile(record)
                 DocumentDraftRecovery.Draft(token, file)
             }
         }
@@ -328,8 +328,75 @@ class MediaStoreDocuments(
         expectedHash: String,
     ) = operation {
         val record = draftRecords().single { it.first == token }.second
-        val file = read(record.getProperty("new"), MAX_FILE_BYTES)
-        check(file.hash == expectedHash && file.hash == record.getProperty("hash")) { "DOCUMENT_RECOVERY_CONFLICT" }
+        val file = draftFile(record)
+        check(file.hash == expectedHash) { "DOCUMENT_RECOVERY_CONFLICT" }
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q || record.containsKey("archive")) {
+            archiveByCopy(token, record, file)
+        } else {
+            moveToArchive(file)
+        }
+        Files.delete(conflicts.resolve("$token.properties"))
+    }
+
+    private fun draftFile(record: Properties): DocumentStorage.File {
+        val original = record.getProperty("new")
+        val archive = record.getProperty("archive")
+        val reference = if (archive != null && !exists(uri(original))) archive else original
+        return read(reference, MAX_FILE_BYTES).also {
+            check(it.hash == record.getProperty("hash")) { "DOCUMENT_RECOVERY_CONFLICT" }
+        }
+    }
+
+    // Android Q rejects placement changes on Files item URIs. Bind the verified copy to
+    // this receipt before publishing it, so a retry finishes the same archive row.
+    private fun archiveByCopy(
+        token: String,
+        record: Properties,
+        file: DocumentStorage.File,
+    ) {
+        val archive = record.getProperty("archive") ?: prepareArchive(token, record, file)
+        val target = uri(archive)
+        val pending = metadata(target, directory("recovered")).second
+        check(read(archive, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
+        if (pending) {
+            val publish = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            check(resolver.update(target, publish, null, null) == 1) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
+        }
+        check(!metadata(target, directory("recovered")).second && read(archive, MAX_FILE_BYTES).hash == file.hash)
+        val original = record.getProperty("new")
+        check(original != archive)
+        if (exists(uri(original))) {
+            check(read(original, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_RECOVERY_CONFLICT" }
+            check(resolver.delete(uri(original), null, null) == 1) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
+        }
+    }
+
+    private fun prepareArchive(
+        token: String,
+        record: Properties,
+        file: DocumentStorage.File,
+    ): String {
+        val values = values("recovered", "$token.md", file.bytes.size, "text/markdown")
+        val target = requireNotNull(resolver.insert(collection, values)) { "DOCUMENT_CREATE_FAILED" }
+        val reference = ContentUris.parseId(target).toString()
+        try {
+            requireNotNull(resolver.openOutputStream(target, "w")).use { it.write(file.bytes) }
+            check(read(reference, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_WRITE_UNVERIFIED" }
+            record.setProperty("archive", reference)
+            val output = ByteArrayOutputStream().also { record.store(it, null) }
+            AtomicFileWriter.writeAtomic(conflicts.resolve("$token.properties"), output.toByteArray())
+        } catch (failure: Exception) {
+            try {
+                if (metadata(target, directory("recovered")).second) resolver.delete(target, null, null)
+            } catch (cleanup: Exception) {
+                failure.addSuppressed(cleanup)
+            }
+            throw failure
+        }
+        return reference
+    }
+
+    private fun moveToArchive(file: DocumentStorage.File) {
         check(
             resolver.update(
                 uri(file.reference),
@@ -342,10 +409,12 @@ class MediaStoreDocuments(
             ) == 1,
         ) { "DOCUMENT_RECOVERY_UNCONFIRMED" }
         check(read(file.reference, MAX_FILE_BYTES).hash == file.hash)
-        Files.delete(conflicts.resolve("$token.properties"))
     }
 
-    private fun metadata(uri: Uri): Pair<String, Boolean> =
+    private fun metadata(
+        uri: Uri,
+        expectedDirectory: String? = null,
+    ): Pair<String, Boolean> =
         requireNotNull(
             resolver.query(
                 uri,
@@ -361,7 +430,10 @@ class MediaStoreDocuments(
             ),
         ).use { cursor ->
             if (!cursor.moveToFirst()) throw java.io.FileNotFoundException("Document is unavailable")
-            check(cursor.getString(1).startsWith(root)) { "DOCUMENT_OUTSIDE_LIBRARY" }
+            val relative = cursor.getString(1)
+            check(relative.startsWith(root) && (expectedDirectory == null || relative == expectedDirectory)) {
+                "DOCUMENT_OUTSIDE_LIBRARY"
+            }
             check(cursor.getString(3) == owner) { "DOCUMENT_REQUIRES_ADOPTION" }
             cursor.getString(0) to (cursor.getInt(2) != 0)
         }

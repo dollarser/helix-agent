@@ -22,10 +22,11 @@ internal class SubscriptionReplayRetention(
 
     fun unreferenced(entries: List<CliReplayEntry>): List<CliReplayEntry> {
         require(entries.size <= CliReplayMaintenance.PAGE_SIZE)
-        if (entries.none { it.fingerprint != null }) return emptyList()
+        val readable = entries.filter { it.fingerprint != null && it.owner != null }
+        if (readable.isEmpty()) return emptyList()
         var result = emptyList<CliReplayEntry>()
         transaction {
-            val candidates = entries.filter { it.fingerprint != null }.associateBy { it.key }.toMutableMap()
+            val candidates = readable.associateBy { it.key }.toMutableMap()
             var after: String? = null
             var sessions = 0
             while (true) {
@@ -38,7 +39,6 @@ internal class SubscriptionReplayRetention(
                 candidates.entries.removeAll { it.value.owner in owners }
                 after = page.last()
             }
-            if (sessions > 0) candidates.entries.removeAll { it.value.owner == null }
             if (candidates.isNotEmpty()) markHistory(candidates)
             result = entries.filter { it.key in candidates }
         }

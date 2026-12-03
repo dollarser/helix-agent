@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.nio.ByteBuffer
 
 data class CollectedSource(
     val id: String,
@@ -77,12 +76,7 @@ class KnowledgeStore(
                         require(file.bytes.size <= 16 * 1024 * 1024 && total <= 64 * 1024 * 1024)
                         val name =
                             if (directory in setOf("notes", "sources")) {
-                                val metadata =
-                                    KnowledgeDocumentCodec
-                                        .decode(
-                                            file.bytes.decodeToString(throwOnInvalidSequence = true),
-                                        ).metadata
-                                "${metadata.getValue("id").jsonPrimitive.content}.md"
+                                backupDocumentName(directory, file)
                             } else {
                                 file.name
                             }
@@ -104,6 +98,22 @@ class KnowledgeStore(
             result
         }
 
+    private fun backupDocumentName(
+        directory: String,
+        file: DocumentStorage.File,
+    ): String {
+        val document = KnowledgeDocumentCodec.decode(file.bytes.decodeToString(throwOnInvalidSequence = true))
+        val id =
+            if (directory == "notes") {
+                KnowledgeDocumentCodec.sources(document)
+                KnowledgeDocumentCodec.note(document).id
+            } else {
+                KnowledgeDocumentCodec.source(document).id
+            }
+        require(DOCUMENT_ID.matches(id))
+        return "$id.md"
+    }
+
     data class PendingSave(
         val token: String,
         val title: String,
@@ -114,56 +124,32 @@ class KnowledgeStore(
     private val pendingState = MutableStateFlow(emptyList<PendingSave>())
     val pendingSaves = pendingState.asStateFlow()
 
-    private data class Record(
-        val file: DocumentStorage.File,
-        val document: KnowledgeDocumentCodec.Document,
-    )
-
     private fun storage(kind: String) = if (kind in setOf("answers", "origins")) history else documents
 
-    private fun records(kind: String): List<Record> =
-        storage(kind)
-            .list(kind)
-            .map { file ->
-                val text =
-                    Charsets.UTF_8
-                        .newDecoder()
-                        .decode(ByteBuffer.wrap(file.bytes))
-                        .toString()
-                Record(file, KnowledgeDocumentCodec.decode(text))
-            }.also { entries ->
-                val ids =
-                    entries.map {
-                        it.document.metadata
-                            .getValue("id")
-                            .jsonPrimitive.content
-                    }
-                check(ids.distinct().size == ids.size) { "DOCUMENT_DUPLICATE_IDENTITY" }
-            }
+    private val sharedCatalog = KnowledgeDocumentCatalog(documents)
+    private val privateCatalog = KnowledgeDocumentCatalog(history)
 
-    private fun sources(): List<CollectedSource> =
-        records("sources")
+    private fun records(
+        kind: String,
+        requestedId: String? = null,
+    ) = (if (storage(kind) === history) privateCatalog else sharedCatalog).records(kind, requestedId)
+
+    private fun sources(id: String? = null): List<CollectedSource> =
+        records("sources", id)
+            .values
+            .filterNotNull()
             .map { KnowledgeDocumentCodec.source(it.document).copy(documentHash = it.file.hash) }
             .sortedByDescending { it.receivedAt }
             .also { sourceState.value = it }
 
-    private fun noteRecords(): List<Pair<Record, KnowledgeNote>> {
-        val notes = records("notes")
-        val origins =
-            if (notes.isEmpty()) {
-                emptyMap()
-            } else {
-                records("origins").associate {
-                    it.document.metadata
-                        .getValue("id")
-                        .jsonPrimitive.content to
-                        it.document.metadata
-                }
-            }
+    private fun noteRecords(id: String? = null): List<Pair<KnowledgeDocumentCatalog.Record, KnowledgeNote>> {
+        val notes = records("notes", id).values.filterNotNull()
+        val origins = if (notes.isEmpty()) emptyMap() else records("origins", id)
         return notes
-            .map {
+            .mapNotNull {
                 val note = KnowledgeDocumentCodec.note(it.document).copy(documentHash = it.file.hash)
-                val origin = origins[note.id]
+                val origin = origins[note.id]?.document?.metadata
+                if (origin == null && note.id in origins) return@mapNotNull null
                 it to
                     note.copy(
                         generatedDraft =
@@ -203,8 +189,10 @@ class KnowledgeStore(
             .also { entries -> noteState.value = entries.map { it.second } }
     }
 
-    private fun answerRecords(): List<Pair<Record, KnowledgeAnswer>> =
-        records("answers")
+    private fun answerRecords(id: String? = null): List<Pair<KnowledgeDocumentCatalog.Record, KnowledgeAnswer>> =
+        records("answers", id)
+            .values
+            .filterNotNull()
             .map { it to KnowledgeDocumentCodec.answer(it.document).copy(documentHash = it.file.hash) }
             .sortedByDescending { it.second.createdAt }
             .also { entries ->
@@ -224,18 +212,16 @@ class KnowledgeStore(
         val recovery = documents as? DocumentDraftRecovery ?: return emptyList()
         return recovery
             .drafts()
-            .map { draft ->
-                val text =
-                    Charsets.UTF_8
-                        .newDecoder()
-                        .decode(ByteBuffer.wrap(draft.file.bytes))
-                        .toString()
-                val document = KnowledgeDocumentCodec.decode(text)
-                val title =
-                    document.metadata
-                        .getValue("title")
-                        .jsonPrimitive.content
-                PendingSave(draft.token, title, document.body, draft.file.hash)
+            .mapNotNull { draft ->
+                parseDocument {
+                    val text = draft.file.bytes.decodeToString(throwOnInvalidSequence = true)
+                    val document = KnowledgeDocumentCodec.decode(text)
+                    val title =
+                        document.metadata
+                            .getValue("title")
+                            .jsonPrimitive.content
+                    PendingSave(draft.token, title, document.body, draft.file.hash)
+                }
             }.also { pendingState.value = it }
     }
 
@@ -246,7 +232,7 @@ class KnowledgeStore(
                 java.util.UUID
                     .nameUUIDFromBytes("recovered-document:$token".toByteArray())
                     .toString()
-            val current = noteRecords().singleOrNull { it.second.id == id }?.second
+            val current = noteRecords(id).singleOrNull { it.second.id == id }?.second
             if (current == null) {
                 val now = System.currentTimeMillis()
                 saveNoteDocument(KnowledgeNote(id, pending.title, pending.body, now, now))
@@ -258,7 +244,7 @@ class KnowledgeStore(
             id
         }
 
-    suspend fun get(id: String) = mutation.withLock { sources().singleOrNull { it.id == id } }
+    suspend fun get(id: String) = mutation.withLock { sources(id).singleOrNull { it.id == id } }
 
     suspend fun duplicate(fingerprint: String) =
         mutation.withLock {
@@ -270,31 +256,34 @@ class KnowledgeStore(
             sources().filter { it.state in setOf("IMPORTING", "EXTRACTING", "QUEUED", "DELETING") }
         }
 
-    suspend fun insert(item: CollectedSource) =
-        mutation.withLock {
-            check(sources().none { it.id == item.id })
-            put("sources", item.id, KnowledgeDocumentCodec.source(item), "")
-            sources().single { it.id == item.id }
-        }
+    suspend fun insert(item: CollectedSource) = mutation.withLock { writeSource(item, "") }
 
-    suspend fun save(item: CollectedSource) =
-        mutation.withLock {
-            put("sources", item.id, KnowledgeDocumentCodec.source(item), item.documentHash)
-            sources().single { it.id == item.id }
-        }
+    suspend fun save(item: CollectedSource) = mutation.withLock { writeSource(item, item.documentHash) }
 
-    suspend fun remove(id: String) =
+    private fun writeSource(
+        item: CollectedSource,
+        expectedHash: String,
+    ): CollectedSource {
+        val written = put("sources", item.id, KnowledgeDocumentCodec.source(item), expectedHash)
+        val observed = sources(item.id).singleOrNull { it.id == item.id }
+        check(observed?.documentHash == written.hash) { "DOCUMENT_CONFLICT_RELOAD" }
+        return requireNotNull(observed)
+    }
+
+    suspend fun remove(expected: CollectedSource) =
         mutation.withLock {
-            find("sources", id)?.let { documents.delete(it.file) }
+            val current = find("sources", expected.id)
+            check(current != null && current.file.hash == expected.documentHash) { "DOCUMENT_CONFLICT_RELOAD" }
+            documents.delete(current.file)
             sources()
             Unit
         }
 
-    suspend fun note(id: String) = mutation.withLock { noteRecords().singleOrNull { it.second.id == id }?.second }
+    suspend fun note(id: String) = mutation.withLock { noteRecords(id).singleOrNull { it.second.id == id }?.second }
 
     suspend fun noteSources(id: String) =
         mutation.withLock {
-            noteRecords()
+            noteRecords(id)
                 .singleOrNull { it.second.id == id }
                 ?.first
                 ?.let {
@@ -339,7 +328,7 @@ class KnowledgeStore(
         updated: KnowledgeNote,
         replacements: List<KnowledgeNoteSource>,
     ) = mutation.withLock {
-        val current = noteRecords().single { it.second.id == expected.id }
+        val current = noteRecords(expected.id).single { it.second.id == expected.id }
         check(current.second == expected && KnowledgeDocumentCodec.sources(current.first.document) == frozen)
         val observed = sources()
         check(currentSources.all { it in observed }) { "Source changed during reference refresh" }
@@ -348,7 +337,7 @@ class KnowledgeStore(
 
     suspend fun removeNote(expected: KnowledgeNote) =
         mutation.withLock {
-            val current = noteRecords().single { it.second.id == expected.id }
+            val current = noteRecords(expected.id).single { it.second.id == expected.id }
             check(current.second == expected && expected.generationState != "RUNNING") { "Note changed or generating" }
             answerRecords().map { it.second }.filter { it.savedNoteId == expected.id }.forEach {
                 put("answers", it.id, KnowledgeDocumentCodec.answer(it.copy(savedNoteId = "")), it.documentHash)
@@ -391,12 +380,16 @@ class KnowledgeStore(
         mutation.withLock {
             require(terms.isNotEmpty() && terms.size <= 24 && terms.all { it.isNotBlank() && it.length <= 200 })
             sources()
+                .asSequence()
+                .filter { it.state != "DELETING" }
                 .filter { source ->
-                    terms.any { (source.title + source.rawText + source.extracted).contains(it, true) }
+                    val text = source.extracted.ifBlank { source.rawText }
+                    terms.any { source.title.contains(it, true) || text.contains(it, true) }
                 }.take(128)
+                .toList()
         }
 
-    suspend fun answer(id: String) = mutation.withLock { answerRecords().singleOrNull { it.second.id == id }?.second }
+    suspend fun answer(id: String) = mutation.withLock { answerRecords(id).singleOrNull { it.second.id == id }?.second }
 
     suspend fun saveAnswer(answer: KnowledgeAnswer) =
         mutation.withLock {
@@ -424,9 +417,11 @@ class KnowledgeStore(
         sources: List<KnowledgeNoteSource>,
     ): String =
         mutation.withLock {
-            var answer = answerRecords().single { it.second.id == id }.second
+            var answer = answerRecords(id).single { it.second.id == id }.second
             check(answer.state == "READY")
-            if (answer.savedNoteId.isNotEmpty() && noteRecords().any { it.second.id == answer.savedNoteId }) {
+            if (answer.savedNoteId.isNotEmpty() &&
+                noteRecords(answer.savedNoteId).any { it.second.id == answer.savedNoteId }
+            ) {
                 return@withLock answer.savedNoteId
             }
             val noteId =
@@ -442,16 +437,16 @@ class KnowledgeStore(
                     KnowledgeDocumentCodec.answer(answer.copy(pendingNoteId = noteId)),
                     answer.documentHash,
                 )
-                answer = answerRecords().single { it.second.id == id }.second
+                answer = answerRecords(id).single { it.second.id == id }.second
             }
-            if (noteRecords().none { it.second.id == noteId }) {
+            if (noteRecords(noteId).none { it.second.id == noteId }) {
                 val now = System.currentTimeMillis()
                 saveNoteDocument(
                     KnowledgeNote(noteId, answer.question.take(160), answer.body, now, now),
                     sources.map { it.copy(noteId = noteId) },
                 )
             } else {
-                check(noteRecords().single { it.second.id == noteId }.second.body == answer.body) {
+                check(noteRecords(noteId).single { it.second.id == noteId }.second.body == answer.body) {
                     "Pending saved note changed; content retained"
                 }
             }
@@ -468,23 +463,18 @@ class KnowledgeStore(
     private fun find(
         kind: String,
         id: String,
-    ): Record? =
-        records(kind).singleOrNull {
-            it.document.metadata
-                .getValue("id")
-                .jsonPrimitive.content == id
-        }
+    ): KnowledgeDocumentCatalog.Record? = records(kind, id)[id]
 
     private fun put(
         kind: String,
         id: String,
         markdown: String,
         expectedHash: String,
-    ) {
-        require(id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
+    ): DocumentStorage.File {
+        require(DOCUMENT_ID.matches(id))
         val previous = find(kind, id)
         check(previous?.file?.hash.orEmpty() == expectedHash) { "DOCUMENT_CONFLICT_RELOAD" }
-        storage(kind).save(kind, "$id.md", markdown.toByteArray(), previous?.file)
+        return storage(kind).save(kind, "$id.md", markdown.toByteArray(), previous?.file)
     }
 
     private fun saveOrigin(note: KnowledgeNote) {
@@ -510,6 +500,109 @@ class KnowledgeStore(
         history.save("origins", "${note.id}.md", bytes, previous?.file)
     }
 }
+
+internal class KnowledgeDocumentCatalog(
+    private val storage: DocumentStorage,
+) {
+    data class Record(
+        val file: DocumentStorage.File,
+        val document: KnowledgeDocumentCodec.Document,
+    )
+
+    // Keyed by the digest of bytes just read, scoped by the validator for this directory.
+    private val decodedByKind = mutableMapOf<String, Map<String, KnowledgeDocumentCodec.Document>>()
+
+    // A null value reserves a damaged or ambiguous identity without publishing either copy.
+    fun records(
+        kind: String,
+        requestedId: String? = null,
+    ): Map<String, Record?> {
+        val matchingNames = mutableListOf<String>()
+        val entries = mutableMapOf<String, Record?>()
+        val previous = decodedByKind[kind].orEmpty()
+        val retained = mutableMapOf<String, KnowledgeDocumentCodec.Document>()
+        var retainedBytes = 0
+        for (file in storage.list(kind)) {
+            var id = file.name.removeSuffix(".md")
+            val record =
+                parseDocument {
+                    val cached = previous[file.hash]
+                    val document =
+                        cached ?: KnowledgeDocumentCodec.decode(
+                            file.bytes.decodeToString(throwOnInvalidSequence = true),
+                        )
+                    val identity = document.metadata.getValue("id").jsonPrimitive
+                    require(identity.isString && DOCUMENT_ID.matches(identity.content))
+                    id = identity.content
+                    if (cached == null) validateRecord(kind, document)
+                    if (retainedBytes + file.bytes.size <= DECODE_CACHE_BYTES && file.hash !in retained) {
+                        retained[file.hash] = document
+                        retainedBytes += file.bytes.size
+                    }
+                    Record(file, document)
+                }
+            if (id == requestedId) matchingNames += "$kind/${file.name.substringAfterLast('/')}"
+            entries[id] = if (id in entries) null else record
+        }
+        decodedByKind[kind] = retained
+        if (matchingNames.isNotEmpty() && entries[requestedId] == null) {
+            val problem = if (matchingNames.size > 1) "DOCUMENT_DUPLICATE_IDENTITY" else "DOCUMENT_INVALID_RECORD"
+            error("$problem ${matchingNames.sorted().joinToString()}")
+        }
+        return entries
+    }
+
+    private fun validateRecord(
+        kind: String,
+        document: KnowledgeDocumentCodec.Document,
+    ) {
+        when (kind) {
+            "notes" -> {
+                KnowledgeDocumentCodec.note(document)
+                KnowledgeDocumentCodec.sources(document)
+            }
+
+            "sources" -> {
+                KnowledgeDocumentCodec.source(document)
+            }
+
+            "answers" -> {
+                KnowledgeDocumentCodec.answer(document)
+            }
+
+            "origins" -> {
+                for (key in listOf("draft", "generationState", "generationTarget")) {
+                    require(
+                        document.metadata
+                            .getValue(key)
+                            .jsonPrimitive.isString,
+                    )
+                }
+                for (key in listOf("references", "session", "message", "contentHash")) {
+                    document.metadata[key]?.let { require(it.jsonPrimitive.isString) }
+                }
+            }
+        }
+    }
+}
+
+private const val DECODE_CACHE_BYTES = 1024 * 1024 // Encoded bytes per directory.
+private val DOCUMENT_ID = Regex("[A-Za-z0-9_-]{1,100}")
+
+// Catch only content decoding errors. Storage, cancellation and recovery failures propagate.
+@Suppress("SwallowedException")
+private inline fun <T> parseDocument(decode: () -> T): T? =
+    try {
+        decode()
+    } catch (_: java.nio.charset.CharacterCodingException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: NoSuchElementException) {
+        null
+    } catch (_: ClassCastException) {
+        null
+    }
 
 class KnowledgeSearchSnapshot internal constructor(
     val sources: Map<String, CollectedSource>,

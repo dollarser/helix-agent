@@ -12,6 +12,7 @@ import com.helix.core.model.ToolAvailabilityScope
 import com.helix.core.model.ToolAvailabilityState
 import com.helix.core.model.ToolOperationClass
 import com.helix.core.policy.SessionPermissionConfig
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import com.helix.tools.framework.TimeNowTool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -281,6 +282,7 @@ class ScheduledAgentRuntimeDeviceTest {
                         .observeOccurrences()
                         .first()
                         .single()
+                        .occurrence
                         .ruleJson,
                 )
             assertTrue(rule.scopeHash != fixture.execution.scope("bound", rule.runtimeBudgetMillis).hash)

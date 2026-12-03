@@ -72,6 +72,17 @@ class FileManagerServiceTest {
     }
 
     @Test
+    fun defaultBackupFindsOnlyRootInstructionsInLargeWorkspace() {
+        repeat(501) { Files.createFile(real("000-$it")) }
+        Files.writeString(real("HELIX.md"), "root instructions")
+        Files.createDirectory(real("AGENTS.md"))
+        Files.writeString(real("work/CLAUDE.md"), "nested instructions")
+        assertTrue(service.listing(scopeId, "").truncated)
+        assertEquals(listOf("HELIX.md"), service.instructionFilesForBackup(scopeId))
+        assertThrows(IllegalArgumentException::class.java) { service.instructionFilesForBackup("unknown") }
+    }
+
+    @Test
     fun largeDirectoryReportsThatSortingAndSearchArePartial() {
         repeat(501) { index -> Files.write(real("work/item-$index"), byteArrayOf(1)) }
         val listing = service.listing(scopeId, "work", SortKey.SIZE)
@@ -484,14 +495,14 @@ class FileManagerServiceTest {
         assertTrue(service.trash(scopeId, "work/doomed.txt") is FileManagerService.FileOpResult.Ok)
         assertFalse(real("work/doomed.txt").toFile().exists())
 
-        val trash = service.listTrash(scopeId)
+        val trash = service.trashSnapshot(scopeId)
         assertEquals(1, trash.size)
         assertEquals("work/doomed.txt", trash[0].originalRelativePath)
 
         val restored = service.restore(scopeId, trash[0].entryName)
         assertTrue(restored is FileManagerService.FileOpResult.Ok)
         assertEquals("bye", real("work/doomed.txt").toFile().readText())
-        assertTrue(service.listTrash(scopeId).isEmpty())
+        assertTrue(service.trashSnapshot(scopeId).isEmpty())
     }
 
     @Test
@@ -500,11 +511,11 @@ class FileManagerServiceTest {
         service.trash(scopeId, "work/keep.txt")
         seedText("work/keep.txt", "v2")
 
-        val trash = service.listTrash(scopeId)
+        val trash = service.trashSnapshot(scopeId)
         assertEquals(FileManagerService.FileOpResult.Conflict, service.restore(scopeId, trash[0].entryName))
         // The occupant is untouched and the entry stays recoverable.
         assertEquals("v2", real("work/keep.txt").toFile().readText())
-        assertEquals(1, service.listTrash(scopeId).size)
+        assertEquals(1, service.trashSnapshot(scopeId).size)
     }
 
     @Test
@@ -513,14 +524,68 @@ class FileManagerServiceTest {
         seedText("work/p2.txt", "2")
         service.trash(scopeId, "work/p1.txt")
         service.trash(scopeId, "work/p2.txt")
-        assertEquals(2, service.listTrash(scopeId).size)
+        assertEquals(2, service.trashSnapshot(scopeId).size)
 
-        val first = service.listTrash(scopeId)[0]
+        val first = service.trashSnapshot(scopeId)[0]
         assertTrue(service.purge(scopeId, first.entryName) is FileManagerService.FileOpResult.Ok)
-        assertEquals(1, service.listTrash(scopeId).size)
+        assertEquals(1, service.trashSnapshot(scopeId).size)
 
-        assertEquals(1, service.emptyTrash(scopeId))
-        assertTrue(service.listTrash(scopeId).isEmpty())
+        val remaining = service.trashSnapshot(scopeId).single()
+        assertTrue(service.purge(scopeId, remaining.entryName) is FileManagerService.FileOpResult.Ok)
+        assertTrue(service.trashSnapshot(scopeId).isEmpty())
+    }
+
+    @Test
+    fun emptyTrashIncludesEntriesBeyond500AndPreservesUnrecognizedFiles() {
+        val trash = Files.createDirectories(real(WorkspaceLayout.TRASH))
+        repeat(501) { index ->
+            Files.createFile(trash.resolve("1700000000000-deadbeef__work%2Fitem-$index"))
+        }
+        val unrelated = Files.createFile(trash.resolve("not-a-trash-entry"))
+
+        val confirmed = service.trashSnapshot(scopeId)
+        val page = service.trashPage(scopeId, 0)
+        assertTrue(page.hasNext)
+        assertEquals(FileManagerTrash.PAGE_SIZE, page.entries.size)
+        assertEquals(confirmed.take(FileManagerTrash.PAGE_SIZE), page.entries.map { it.identity })
+        val last = service.trashPage(scopeId, 10)
+        assertFalse(last.hasNext)
+        assertEquals(confirmed.last(), last.entries.single().identity)
+        assertEquals(501, confirmed.size)
+        val late = Files.createFile(trash.resolve("1700000000001-deadbeef__work%2Flate"))
+        confirmed.forEach { assertTrue(service.purge(scopeId, it.entryName) is FileManagerService.FileOpResult.Ok) }
+        assertEquals(late.fileName.toString(), service.trashSnapshot(scopeId).single().entryName)
+        assertTrue(service.purge(scopeId, unrelated.fileName.toString()) is FileManagerService.FileOpResult.Error)
+        assertTrue(service.purge("unregistered", late.fileName.toString()) is FileManagerService.FileOpResult.Error)
+        Files.delete(late)
+        assertEquals(listOf(unrelated), Files.list(trash).use { it.iterator().asSequence().toList() })
+    }
+
+    @Test
+    fun trashSnapshotSkipsMalformedNamesAndPageMetadataReadsOnlyItsWindow() {
+        val trash = Files.createDirectories(real(WorkspaceLayout.TRASH))
+        repeat(FileManagerTrash.PAGE_SIZE) { Files.createFile(trash.resolve("1700000000000-deadbeef__work%2F$it")) }
+        val linked = trash.resolve("1700000000001-deadbeef__work%2Flink")
+        Files.createSymbolicLink(linked, real("work"))
+        val malformed = "1700000000002-deadbeef__work%2F..%2F.helix%2Fsecret"
+        Files.createFile(trash.resolve(malformed))
+        assertTrue(service.trashPage(scopeId, 0).hasNext)
+        assertEquals(
+            null,
+            service
+                .trashPage(scopeId, 1)
+                .entries
+                .single()
+                .sizeBytes,
+        )
+        val snapshot = service.trashSnapshot(scopeId)
+        assertEquals(FileManagerTrash.PAGE_SIZE + 1, snapshot.size)
+        assertTrue(snapshot.any { it.entryName == linked.fileName.toString() })
+        assertTrue(service.purge(scopeId, malformed) is FileManagerService.FileOpResult.Error)
+        assertThrows(
+            CancellationException::class.java,
+        ) { service.trashSnapshot(scopeId) { throw CancellationException() } }
+        assertTrue(Files.exists(trash.resolve(malformed)))
     }
 
     // ── Batch (多选) with a conflict policy + partial-failure list ───────────────────
@@ -678,7 +743,7 @@ class FileManagerServiceTest {
         // Only the first file was actually trashed (its original path is freed); the rest remain.
         assertFalse(real("work/t1.txt").toFile().exists())
         assertTrue(real("work/t2.txt").toFile().exists())
-        assertEquals(1, service.listTrash(scopeId).size)
+        assertEquals(1, service.trashSnapshot(scopeId).size)
     }
 
     // ── Share handoff (real file for the FileProvider URI) ────────────────────────────

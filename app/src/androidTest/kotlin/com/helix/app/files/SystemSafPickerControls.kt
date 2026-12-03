@@ -33,16 +33,16 @@ internal class SystemSafPickerControls {
                 it.viewIdResourceName == "android:id/button1" &&
                     it.text?.toString() in setOf("Allow", "ALLOW", "允许")
             }
-        val confirmation = requireNotNull(automation.rootInActiveWindow)
-        assertTrue(
-            "Grant confirmation must name the exact approved folder",
-            find(confirmation) {
-                it.viewIdResourceName == "android:id/message" &&
-                    Regex(
-                        "(?<![\\p{L}\\p{N}_-])${Regex.escape(folder)}(?![\\p{L}\\p{N}_-])",
-                    ).containsMatchIn(it.text?.toString().orEmpty())
-            } != null,
-        )
+        val exactFolder = Regex("(?<![\\p{L}\\p{N}_-])${Regex.escape(folder)}(?![\\p{L}\\p{N}_-])")
+        // Android 10's ConfirmFragment puts the directory in the alert title and the app name in the message.
+        val dialogFields = setOf("android:id/message", "android:id/alertTitle", "${allow.packageName}:id/alertTitle")
+        val confirmation =
+            awaitNode { node ->
+                node.windowId == allow.windowId && node.isVisibleToUser &&
+                    node.viewIdResourceName in dialogFields &&
+                    exactFolder.containsMatchIn(node.text?.toString().orEmpty())
+            }
+        println("SAF confirmation ${confirmation.viewIdResourceName} matched exact folder $folder")
         assertTrue(allow.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 

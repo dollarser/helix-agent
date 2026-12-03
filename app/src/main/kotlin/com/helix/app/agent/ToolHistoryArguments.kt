@@ -31,7 +31,7 @@ internal object ToolHistoryArguments {
         call: JsonObject,
         raw: String,
     ): String {
-        val marker = call[REJECTION] ?: return raw.ifBlank { "{}" }
+        val marker = call[REJECTION] ?: return raw
         val shape = ToolArgumentPreparation.parseObject(raw)
         require(shape is ToolArgumentPreparation.Rejected && marker == JsonPrimitive(shape.name)) {
             "tool argument rejection marker does not match stored arguments"

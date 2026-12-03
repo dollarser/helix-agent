@@ -2,6 +2,8 @@ package com.helix.core.storage.backup
 
 import android.database.Cursor
 import androidx.room.RoomDatabase
+import com.helix.core.storage.scheduled.ScheduledAttempt
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,6 +19,11 @@ class AuxiliaryBackupRepository internal constructor(
     private val kind: Kind,
 ) {
     enum class Kind { SCHEDULES, REMINDERS }
+
+    data class TurnOwner(
+        val sessionId: String,
+        val clientRequestId: String?,
+    )
 
     private val columns get() =
         when (kind) {
@@ -99,7 +106,7 @@ class AuxiliaryBackupRepository internal constructor(
     fun restore(
         snapshot: JsonObject,
         sessionIds: Set<String>,
-        turnIds: Set<String>,
+        turns: Map<String, TurnOwner>,
         checkActive: () -> Unit,
     ) {
         require(snapshot.keys == columns.keys)
@@ -115,7 +122,7 @@ class AuxiliaryBackupRepository internal constructor(
                     val source = element as JsonObject
                     require(source.keys == fields.toSet())
                     val row = source.toMutableMap()
-                    normalize(table, source, row, sessionIds, turnIds)
+                    normalize(table, source, row, sessionIds, turns)
                     val names = fields.joinToString(",")
                     val slots = fields.joinToString(",") { "?" }
                     db.execSQL(
@@ -127,18 +134,13 @@ class AuxiliaryBackupRepository internal constructor(
             if (kind == Kind.SCHEDULES) {
                 db
                     .query(
-                        "SELECT 1 FROM scheduled_attempts a LEFT JOIN scheduled_rules r " +
-                            "ON a.ruleId=r.id WHERE r.id IS NULL LIMIT 1",
+                        "SELECT 1 FROM scheduled_occurrences o WHERE " +
+                            "(o.lastAttemptId <> '' OR EXISTS (SELECT 1 FROM scheduled_attempts a " +
+                            "WHERE a.ruleId=o.ruleId AND a.revision=o.revision AND a.dueAt=o.dueAt)) AND NOT EXISTS " +
+                            "(SELECT 1 FROM scheduled_attempts a WHERE a.id=o.lastAttemptId AND a.ruleId=o.ruleId " +
+                            "AND a.revision=o.revision AND a.dueAt=o.dueAt) LIMIT 1",
                     ).use {
                         require(!it.moveToFirst()) { "BACKUP_SCHEDULE_RELATION_INVALID" }
-                    }
-            } else {
-                db
-                    .query(
-                        "SELECT 1 FROM reminder_events e LEFT JOIN reminders r " +
-                            "ON e.reminderId=r.id WHERE r.id IS NULL LIMIT 1",
-                    ).use {
-                        require(!it.moveToFirst()) { "BACKUP_REMINDER_RELATION_INVALID" }
                     }
             }
         }
@@ -150,12 +152,12 @@ class AuxiliaryBackupRepository internal constructor(
         source: JsonObject,
         row: MutableMap<String, JsonElement>,
         sessionIds: Set<String>,
-        turnIds: Set<String>,
+        turns: Map<String, TurnOwner>,
     ) {
         val missingSession =
             table in setOf("scheduled_rules", "scheduled_attempts") &&
                 source.getValue("sessionId").jsonPrimitive.content !in sessionIds
-        if (table == "scheduled_attempts") normalizeAttempt(source, row, missingSession, turnIds)
+        if (table == "scheduled_attempts") normalizeAttempt(source, row, missingSession, turns)
         if (table == "scheduled_rules") {
             row["enabled"] = JsonPrimitive(0)
             row["nextAt"] = JsonNull
@@ -178,16 +180,22 @@ class AuxiliaryBackupRepository internal constructor(
         source: JsonObject,
         row: MutableMap<String, JsonElement>,
         missingSession: Boolean,
-        turnIds: Set<String>,
+        turns: Map<String, TurnOwner>,
     ) {
-        if (source.getValue("state").jsonPrimitive.content !in
-            setOf("ADMITTING", "RUNNING", "STOP_REQUESTED", "WAITING")
-        ) {
-            return
-        }
-        // Deleted sources remain historical identities; never retarget them or revive a call.
+        val state = source.getValue("state").jsonPrimitive.content
         val turn = source.getValue("turnId").jsonPrimitive.content
-        val unavailable = missingSession || (turn.isNotEmpty() && turn !in turnIds)
+        if (state == "UNKNOWN" && turn.isNotEmpty()) {
+            turns[turn]?.let { owner ->
+                require(
+                    owner.sessionId == source.getValue("sessionId").jsonPrimitive.content &&
+                        owner.clientRequestId ==
+                        ScheduledAttempt.REQUEST_PREFIX + source.getValue("id").jsonPrimitive.content,
+                ) { "BACKUP_SCHEDULE_TURN_INVALID" }
+            }
+        }
+        if (state !in setOf("ADMITTING", "RUNNING", "STOP_REQUESTED", "WAITING")) return
+        // Deleted sources remain historical identities; never retarget them or revive a call.
+        val unavailable = missingSession || (turn.isNotEmpty() && turn !in turns)
         row["state"] = JsonPrimitive("INTERRUPTED")
         row["detail"] = JsonPrimitive(if (unavailable) "RESTORE_SOURCE_UNAVAILABLE" else "RESTORE_RECONFIRM_REQUIRED")
     }
@@ -197,19 +205,14 @@ class AuxiliaryBackupRepository internal constructor(
         row: MutableMap<String, JsonElement>,
     ) {
         val ruleText = source.getValue("ruleJson").jsonPrimitive.content
-        val definition = Json.parseToJsonElement(ruleText) as JsonObject
-        val scopeText = definition.getValue("scope").jsonPrimitive.content
-        row["ruleJson"] =
-            JsonPrimitive(
-                JsonObject(
-                    definition +
-                        mapOf(
-                            "scopeHash" to JsonPrimitive(""),
-                            "scope" to JsonPrimitive(scopeDefinition(scopeText)),
-                        ),
-                ).toString(),
-            )
-        val unfinished = setOf("ADMITTING", "RUNNING", "PENDING")
+        val definition = ScheduledRuleSnapshot.decode(ruleText)
+        require(
+            definition.id == source.getValue("ruleId").jsonPrimitive.content &&
+                definition.revision == source.getValue("revision").jsonPrimitive.long,
+        ) { "BACKUP_SCHEDULE_SNAPSHOT_INVALID" }
+        val portable = definition.copy(scopeHash = "", scopeJson = scopeDefinition(definition.scopeJson))
+        row["ruleJson"] = JsonPrimitive(ScheduledRuleSnapshot.encode(portable))
+        val unfinished = setOf("ADMITTING", "RUNNING", "PENDING", "WAITING")
         if (source.getValue("outcome").jsonPrimitive.content in unfinished) {
             row["outcome"] = JsonPrimitive("INTERRUPTED")
         }

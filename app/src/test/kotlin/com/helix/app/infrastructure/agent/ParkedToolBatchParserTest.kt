@@ -23,6 +23,9 @@ class ParkedToolBatchParserTest {
         assertThrows(IllegalStateException::class.java) {
             ParkedToolBatchParser.parse("""[{"id":"wire","name":"write","arguments":"{}"}]""")
         }
+        assertThrows(IllegalStateException::class.java) {
+            ParkedToolBatchParser.parse("""[{"id":"wire","localId":"local","name":"write","arguments":" "}]""")
+        }
         assertThrows(IllegalArgumentException::class.java) {
             ParkedToolBatchParser.parse(
                 """[{"id":"wire","localId":"local","name":"write","arguments":"{}"},""" +

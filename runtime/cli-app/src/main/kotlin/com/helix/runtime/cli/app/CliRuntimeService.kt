@@ -69,7 +69,10 @@ class CliRuntimeService : Service() {
                 stop.using(
                     AntigravitySubscriptionModel(
                         vault,
-                        AntigravityReplayStore(java.io.File(filesDir, "antigravity-replay"), envelope.replayOwner),
+                        AntigravityReplayStore(
+                            java.io.File(filesDir, "antigravity-replay"),
+                            requireNotNull(envelope.replayOwner),
+                        ),
                         envelope.images,
                         eventDirectory = events,
                     ),

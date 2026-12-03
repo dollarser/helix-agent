@@ -134,9 +134,9 @@ class KnowledgePdfDeviceTest {
                         .isNotEmpty()
                 }
                 compose.onNodeWithTag("citation-preview").assertIsDisplayed()
-                store.save(extracted.copy(extracted = "Changed extraction"))
+                val changed = store.save(extracted.copy(extracted = "Changed extraction"))
                 assertNull(service.resolveCitation(citation))
-                store.remove("source")
+                store.remove(changed)
                 assertNull(service.resolveCitation(citation))
                 assertEquals(DocumentStorage.hash(bytes), documents.read(original.reference, 1_000_000).hash)
             } finally {

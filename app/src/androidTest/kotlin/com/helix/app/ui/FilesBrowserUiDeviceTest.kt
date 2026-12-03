@@ -101,7 +101,7 @@ class FilesBrowserUiDeviceTest {
             compose.onNodeWithTag("files-home-open").performClick()
             compose.onNodeWithTag("files-home-trash").performScrollTo().performClick()
             val trash =
-                container.fileManager.listTrash("app").single {
+                container.fileManager.trashSnapshot("app").single {
                     it.originalRelativePath.endsWith("${folder.name}/created.txt")
                 }
             compose.onNodeWithTag("files-trash-restore-${trash.entryName}").performScrollTo().performClick()

@@ -3,6 +3,8 @@ package com.helix.app.recovery
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.helix.app.AppInitialization
+import com.helix.app.infrastructure.agent.RoomTurnRecoveryStore
 import com.helix.app.infrastructure.agent.createRoomTurnEngine
 import com.helix.core.agent.GoalWakeReason
 import com.helix.core.agent.RecoveryCoordinator
@@ -11,8 +13,12 @@ import com.helix.core.model.GoalBudgets
 import com.helix.core.model.GoalState
 import com.helix.core.model.ToolCallState
 import com.helix.core.model.TurnState
+import com.helix.core.model.input.InputConfiguration
+import com.helix.core.model.input.SessionInputDelivery
+import com.helix.core.model.input.SessionInputSpec
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.mapping.StoredGoal
+import com.helix.feature.conversation.application.recovery.TurnRecoveryClaim
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +30,9 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import com.helix.core.model.TurnState as Phase
 
 /**
@@ -99,6 +108,124 @@ class ProcessRecoveryTest {
         assertEquals(auditBefore, storage.auditEvents.recent(1000))
         assertEquals(3, storage.auditEvents.listByCorrelation("session-1").size)
         assertEquals(2, storage.auditEvents.listByCorrelation("corr-goal-1").size)
+    }
+
+    @Test
+    fun unreadableStatesPreserveOriginalEvidenceAcrossRestartsWhileAnotherSessionRecovers() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val suffix = "unknown"
+        val dying = isolatedStorage(context, suffix)
+        try {
+            for (id in listOf("bad-turn", "bad-call", "bad-terminal", "good")) {
+                dying.sessions.create("s-$id", id, null, null, 1L)
+                dying.advanceTurnTo(id, "s-$id", 2L, Phase.RUNNING_TOOL, 1)
+                dying.seedCall("tc-$id", id, "call-$id", "bash", "{}", ToolCallState.RUNNING)
+            }
+        } finally {
+            dying.close()
+        }
+        context.openOrCreateDatabase("recovery-test-$suffix-$runId.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("UPDATE turns SET state = 'invalid-turn' WHERE id = 'bad-turn'")
+            db.execSQL("UPDATE turns SET state = 'INTERRUPTED', endedAt = 3 WHERE id = 'bad-terminal'")
+            db.execSQL("UPDATE tool_calls SET state = 'invalid-call' WHERE id IN ('tc-bad-call', 'tc-bad-terminal')")
+        }
+        repeat(2) { attempt ->
+            val storage = isolatedStorage(context, suffix)
+            try {
+                val report = engine(storage, FixedClock(3L)).recoverOnStartup()
+                assertEquals(setOf("bad-call", "bad-turn", "bad-terminal"), report.unreadableTurns)
+                val applied = if (attempt == 0) mapOf("good" to listOf("call-good")) else emptyMap()
+                assertEquals(applied, report.interruptedTurns)
+                assertEquals("invalid-turn", storage.turns.resolve("bad-turn").state)
+                assertEquals("RUNNING", storage.toolCalls.resolve("tc-bad-turn").state)
+                assertEquals("RUNNING_TOOL", storage.turns.resolve("bad-call").state)
+                assertEquals("invalid-call", storage.toolCalls.resolve("tc-bad-call").state)
+                assertEquals("INTERRUPTED", storage.toolCalls.resolve("tc-good").state)
+                val inspections = RoomTurnRecoveryStore(storage, Any()) { _, _, _ -> error("unexpected inspection") }
+                for (id in report.unreadableTurns) {
+                    assertEquals(TurnRecoveryClaim.Unavailable, inspections.claim(id, 4L))
+                    assertNull(storage.toolResults.byToolCall("tc-$id"))
+                    assertEquals(
+                        listOf("recovery.turn_unreadable"),
+                        storage.auditEvents.listByCorrelation(id).map { it.type },
+                    )
+                }
+            } finally {
+                storage.close()
+            }
+        }
+    }
+
+    @Test
+    fun submissionsArrivingOnBothSidesOfTheScanUseThePublishedContainer() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val storage = isolatedStorage(context, "admission")
+        for (id in listOf("old", "before", "after")) storage.sessions.create(id, id, null, null, 1L)
+
+        fun queue(id: String) =
+            SessionInputSpec(
+                "input-$id",
+                id,
+                SessionInputDelivery.QUEUE,
+                null,
+                0,
+                "same input",
+                emptyList(),
+                InputConfiguration("provider", "model", "ACT", "configuration-v1"),
+                2L,
+            )
+        storage.turns.start("old-turn", "old", 2L)
+        storage.sessionInputs.accept(queue("old"))
+        val before = CountDownLatch(1)
+        val after = CountDownLatch(1)
+        val scanned = CountDownLatch(1)
+        val startup =
+            AppInitialization(
+                factory = { storage },
+                onReady = {
+                    check(before.await(5, TimeUnit.SECONDS))
+                    engine(it, FixedClock(3L)).recoverOnStartup()
+                    scanned.countDown()
+                    check(after.await(5, TimeUnit.SECONDS))
+                },
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val submissions =
+                listOf("before" to before, "after" to after).map { (id, arriving) ->
+                    pool.submit {
+                        if (id == "after") check(scanned.await(5, TimeUnit.SECONDS))
+                        assertNull(startup.readyOrNull())
+                        arriving.countDown()
+                        val ready = startup.await()
+                        ready.turns.start("turn-$id", id, 2L, "request-$id")
+                        ready.sessionInputs.accept(queue(id))
+                    }
+                }
+            submissions.forEach { it.get(10, TimeUnit.SECONDS) }
+            assertEquals("INTERRUPTED", storage.turns.resolve("old-turn").state)
+            assertEquals(
+                "NEEDS_ATTENTION",
+                storage.sessionInputs
+                    .get("input-old")
+                    ?.state
+                    ?.name,
+            )
+            for (id in listOf("before", "after")) {
+                val turn = storage.turns.listBySession(id).single()
+                assertEquals("request-$id", turn.clientRequestId)
+                assertEquals("CREATED", turn.state)
+                assertEquals(
+                    "PENDING",
+                    storage.sessionInputs
+                        .get("input-$id")
+                        ?.state
+                        ?.name,
+                )
+            }
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     @Test

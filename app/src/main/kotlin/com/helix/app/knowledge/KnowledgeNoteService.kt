@@ -111,7 +111,8 @@ class KnowledgeNoteService(
             require(title.isNotBlank() && title.length <= 160)
             require(body.isNotBlank() && body.length <= MAX_KNOWLEDGE_TEXT)
             mutation.withLock {
-                check(selected.all { it.state != "DELETING" && store.get(it.id) == it })
+                val catalog = store.searchSnapshot(includeSources = true, includeNotes = false).sources
+                check(selected.all { it.state != "DELETING" && catalog[it.id] == it })
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
                 val budget = minOf(6000, 24000 / selected.size)
@@ -128,7 +129,7 @@ class KnowledgeNoteService(
                             source.receivedAt,
                             excerpt + hint,
                             knowledgeHash(text),
-                            source.state,
+                            "${source.state}:${source.detail}",
                         )
                     }
                 store.saveNote(KnowledgeNote(id, title, body, now, now, kind = "KNOWLEDGE"), links)
@@ -160,7 +161,7 @@ class KnowledgeNoteService(
                             now,
                             originReferencesJson =
                                 com.helix.core.storage.repository.KnowledgeOrigins
-                                    .encode(references.map { KnowledgeReferenceService(store).freeze(it) }),
+                                    .encode(KnowledgeReferenceService(store).freeze(references)),
                             originSessionId = sessionId,
                             originMessageId = messageId,
                             originContentHash = hash,

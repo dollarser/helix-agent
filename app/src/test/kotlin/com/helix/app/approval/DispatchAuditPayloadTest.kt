@@ -1,5 +1,6 @@
 package com.helix.app.approval
 
+import com.helix.app.chat.auditProvesNotStarted
 import com.helix.core.model.DispatchOutcomeCode
 import com.helix.core.model.ToolOperationClass
 import com.helix.tools.framework.DecisionSource
@@ -26,38 +27,23 @@ import org.junit.Test
  */
 class DispatchAuditPayloadTest {
     @Test
-    fun legacyRowsRemainReadableWithoutInventingPreferenceEvidence() {
-        // HXA-209 B4: rows written before the three-state preference was removed CARRY the
-        // preferenceEvaluated/Presented/AtStart keys. parseRow tolerates those unknown keys,
-        // ignores them (the record has no field to reinterpret them into) and the row stays
-        // readable with every current fact intact.
+    fun retiredPreferenceFieldsAndMissingKeysRejectAuditRows() {
         val current = Json.parseToJsonElement(StorageAuditSink.payload(fullEvent())).jsonObject
-        val legacy =
-            kotlinx.serialization.json.JsonObject(
-                current.toMutableMap().also {
-                    it["preferenceEvaluated"] = Json.parseToJsonElement("""{"version":1,"effective":"ASK"}""")
-                    it["preferencePresented"] =
-                        Json.parseToJsonElement("""{"version":1,"effective":"ASK","rules":[]}""")
-                    it["preferenceAtStart"] = JsonNull
-                },
-            )
-        val row =
-            requireNotNull(
-                StorageAuditSink.parseRow(
-                    "id",
-                    "call",
-                    StorageAuditSink.TYPE,
-                    StorageAuditSink.ACTOR,
-                    legacy.toString(),
-                    1000,
-                ),
-            )
-        assertTrue(row.complete)
-        assertEquals("turn-1", row.turnId)
-        assertEquals("sess-1", row.sessionId)
-        assertEquals(DispatchOutcomeCode.SUCCESS, row.code)
-        // New rows never carry the retired keys.
-        assertFalse(current.keys.any { it.startsWith("preference") })
+        for (key in listOf("preferenceEvaluated", "preferencePresented", "preferenceAtStart")) {
+            val old = kotlinx.serialization.json.JsonObject(current + (key to JsonNull))
+            assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "dispatcher", old.toString()))
+        }
+        for (key in current.keys) {
+            val partial = kotlinx.serialization.json.JsonObject(current - key)
+            assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "dispatcher", partial.toString()))
+        }
+    }
+
+    @Test
+    fun onlyCurrentAuditCanProveExecutionNeverStarted() {
+        val event = fullEvent().copy(executionStartedAt = null)
+        assertTrue(auditProvesNotStarted(StorageAuditSink.payload(event)))
+        assertFalse(auditProvesNotStarted(StorageAuditSink.payload(fullEvent())))
     }
 
     private fun fullEvent() =
@@ -99,7 +85,6 @@ class DispatchAuditPayloadTest {
                 type = StorageAuditSink.TYPE,
                 actor = StorageAuditSink.ACTOR,
                 redactedPayload = StorageAuditSink.payload(fullEvent()),
-                timestamp = 1_000L,
             )
         assertNotNull("a well-formed tool-dispatch row must parse", record)
         val r = record!!
@@ -147,7 +132,6 @@ class DispatchAuditPayloadTest {
                 type = StorageAuditSink.TYPE,
                 actor = "dispatcher",
                 redactedPayload = StorageAuditSink.payload(event),
-                timestamp = 10L,
             )
         assertNotNull(record)
         assertNull(record!!.operationClass)
@@ -206,10 +190,10 @@ class DispatchAuditPayloadTest {
 
     @Test
     fun rowsThatAreNotToolDispatchAreHidden() {
-        assertNull(StorageAuditSink.parseRow("r", "c", "model_call", "x", "{}", 0L))
-        assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "x", "not-json", 0L))
+        assertNull(StorageAuditSink.parseRow("r", "c", "model_call", "x", "{}"))
+        assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "x", "not-json"))
         // A JSON array is not an object payload: hidden, never rendered raw.
-        assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "x", "[1,2]", 0L))
+        assertNull(StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "x", "[1,2]"))
     }
 
     // HXA-209 B3: the per-invocation session-permission decisions (evaluation + at-start
@@ -218,7 +202,7 @@ class DispatchAuditPayloadTest {
     fun sessionPermissionDecisionsRoundTripAsRedactedRows() {
         val evaluated =
             SessionPermissionDecisionAudit(
-                mode = "WORKSPACE",
+                mode = "APPROVAL_REQUIRED",
                 configVersion = 1,
                 effects = listOf("FILE_MUTATION_WORKSPACE"),
                 undeterminedEffects = emptyList(),
@@ -240,10 +224,11 @@ class DispatchAuditPayloadTest {
                     StorageAuditSink.TYPE,
                     "dispatcher",
                     StorageAuditSink.payload(event),
-                    1_000L,
                 ),
             )
         assertTrue(record.complete)
+        val retired = SessionPermissionAuditPayload.encode(evaluated.copy(mode = "WORKSPACE"))
+        assertNull(SessionPermissionAuditPayload.decode(retired.toString()))
         assertEquals(SessionPermissionAuditPayload.from(evaluated), record.sessionPermissionEvaluated)
         assertEquals(SessionPermissionAuditPayload.from(atStart), record.sessionPermissionAtStart)
         // A bare event keeps the present-but-null keys; the record fields are null.
@@ -255,7 +240,6 @@ class DispatchAuditPayloadTest {
                     StorageAuditSink.TYPE,
                     "dispatcher",
                     StorageAuditSink.payload(fullEvent()),
-                    1_000L,
                 ),
             )
         assertNull(bare.sessionPermissionEvaluated)
@@ -274,7 +258,7 @@ class DispatchAuditPayloadTest {
                     .also {
                         it["sessionPermissionEvaluated"] =
                             Json.parseToJsonElement(
-                                """{"version":9,"mode":"WORKSPACE","configVersion":1,"effects":[],""" +
+                                """{"version":9,"mode":"APPROVAL_REQUIRED","configVersion":1,"effects":[],""" +
                                     """"undeterminedEffects":[],"rmCommandHit":false,"outcome":"DENIED",""" +
                                     """"reasons":[]}""",
                             )
@@ -288,7 +272,6 @@ class DispatchAuditPayloadTest {
                     StorageAuditSink.TYPE,
                     "dispatcher",
                     corrupted.toString(),
-                    1_000L,
                 ),
             )
         assertNull(record.sessionPermissionEvaluated)
@@ -297,11 +280,9 @@ class DispatchAuditPayloadTest {
 
     @Test
     fun malformedEnumValuesParseToNullNotRawStrings() {
-        val payload =
-            """{"turnId":"t","sessionId":"s","toolName":"x","toolVersion":"1","code":"NOT_A_CODE",""" +
-                """"decisionSource":"ALSO_NOT","startedAt":5,"finishedAt":6}"""
+        val payload = StorageAuditSink.payload(fullEvent()).replace("SUCCESS", "NOT_A_CODE").replace("USER", "ALSO_NOT")
         val record =
-            StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "d", payload, 5L)
+            StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "d", payload)
         assertNotNull(record)
         assertNull(record!!.code)
         assertNull(record.decisionSource)
@@ -315,10 +296,7 @@ class DispatchAuditPayloadTest {
             """{"toolName":"x","toolVersion":"1","code":"SUCCESS",""" +
                 """"decisionSource":"POLICY","startedAt":5,"finishedAt":6}"""
         val record =
-            StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "d", payload, 5L)
-        assertNotNull(record)
-        assertFalse(record!!.complete)
-        assertNull(record.sessionId)
-        assertNull(record.turnId)
+            StorageAuditSink.parseRow("r", "c", StorageAuditSink.TYPE, "d", payload)
+        assertNull(record)
     }
 }

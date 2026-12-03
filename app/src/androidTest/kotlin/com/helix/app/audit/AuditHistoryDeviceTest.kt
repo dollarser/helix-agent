@@ -3,8 +3,13 @@ package com.helix.app.audit
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.helix.app.approval.AuditLogFilter
+import com.helix.app.approval.StorageAuditSink
+import com.helix.core.model.DispatchOutcomeCode
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.repository.AuditEventCursor
+import com.helix.tools.framework.DecisionSource
+import com.helix.tools.framework.DispatchAuditEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,6 +17,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -84,9 +91,29 @@ class AuditHistoryDeviceTest {
         index: Int,
     ) {
         val tool = if (index == 17) "needle.read" else "time_now"
-        val payload = """{"turnId":"turn-$index","sessionId":"synthetic","toolName":"$tool","toolVersion":"1",
-            "code":"SUCCESS","decisionSource":"POLICY","operationClass":"READ_ONLY",
-            "args":"HIDDEN_ARGUMENT","startedAt":1,"finishedAt":1}"""
+        val payload =
+            StorageAuditSink.payload(
+                DispatchAuditEvent(
+                    correlationId = "turn-$index",
+                    turnId = "turn-$index",
+                    sessionId = "synthetic",
+                    toolName = tool,
+                    toolVersion = "1",
+                    startedAt = 1L,
+                    policyDecidedAt = null,
+                    approvalAcquiredAt = null,
+                    executionStartedAt = 1L,
+                    finishedAt = 1L,
+                    code = DispatchOutcomeCode.SUCCESS,
+                    decisionSource = DecisionSource.POLICY,
+                    operationClass = ToolOperationClass.READ_ONLY,
+                    bindingHash = null,
+                    actionFingerprint = null,
+                    outputHash = null,
+                    outputTruncated = false,
+                    executionDetail = buildJsonObject { put("metadata", "HIDDEN_ARGUMENT") },
+                ),
+            )
         storage.auditEvents.append("event-$index", "turn-$index", "tool_dispatch", "dispatcher", payload, 1)
     }
 

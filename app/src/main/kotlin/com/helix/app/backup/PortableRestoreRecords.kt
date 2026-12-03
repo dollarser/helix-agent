@@ -1,5 +1,7 @@
 package com.helix.app.backup
 
+import com.helix.app.search.WebSearchSettings
+import com.helix.tools.android.WebSearchProvider
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,8 +31,19 @@ internal class PortableRestoreRecords(
 
     init {
         require(restoreId.matches(Regex("[a-f0-9-]{36}")))
-        require(credentialValues.keys.all { it in aliases }) { "BACKUP_CREDENTIAL_SCOPE" }
-        credentials = credentialValues.mapKeys { aliases.getValue(it.key) }
+        val searchSlots = WebSearchProvider.entries.associateBy { WebSearchSettings.archiveKey(it) }
+        credentials =
+            credentialValues.entries.associate { (key, value) ->
+                val provider = searchSlots[key]
+                val target =
+                    if (provider == null) {
+                        requireNotNull(aliases[key]) { "BACKUP_CREDENTIAL_SCOPE" }
+                    } else {
+                        WebSearchSettings.validateKey(value)
+                        WebSearchSettings.restoredAlias(provider, restoreId).value
+                    }
+                target to value
+            }
         val result = linkedMapOf<String, JsonElement>()
         source.forEach { (table, values) ->
             val rows = (values as JsonArray).map { transform(table, it as JsonObject) }.toMutableList()

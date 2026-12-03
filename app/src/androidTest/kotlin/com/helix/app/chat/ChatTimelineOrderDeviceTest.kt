@@ -134,7 +134,8 @@ class ChatTimelineOrderDeviceTest {
                 "ASSISTANT",
                 ChatHistoryBuilder.KIND_TOOL_CALLS,
                 """[{"id":"wire-first","localId":"first","name":"read","arguments":"{}"},""" +
-                    """{"id":"wire-second","localId":"second","name":"read","arguments":"{}"}]""",
+                    """{"id":"wire-second","localId":"second","name":"read","arguments":"{}"},""" +
+                    """{"id":"missing","name":"read","arguments":"{}"}]""",
             )
         val missing =
             storage.messages.append(

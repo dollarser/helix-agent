@@ -110,7 +110,7 @@ class ReminderService internal constructor(
             }
         }
 
-    suspend fun events(id: String) = withContext(Dispatchers.IO) { dao.events(id) }
+    fun events(id: String) = dao.events(id)
 
     suspend fun save(
         draft: LocalReminder,

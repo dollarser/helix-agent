@@ -72,7 +72,7 @@ class ReminderAlarmDeviceTest {
                 row = requireNotNull(service.get(id))
             }
             assertTrue(row.lastOutcome in setOf("POSTED", "BLOCKED"))
-            val event = service.events(id).single()
+            val event = service.events(id).first().single()
             assertTrue(event.recordedAt >= event.dueAt)
             if (event.outcome == "POSTED") assertTrue(ReminderPlatform(context).posted(event))
             android.util.Log.i(
@@ -116,9 +116,9 @@ class ReminderAlarmDeviceTest {
                     // The Activity accepts a syntactically valid route only; the screen resolves the stored entry.
                     while (!visibleTitle()) delay(100)
                 }
-                assertEquals(1, service.events(id).size)
+                assertEquals(1, service.events(id).first().size)
                 service.reconcile()
-                assertEquals(1, service.events(id).size)
+                assertEquals(1, service.events(id).first().size)
             } finally {
                 cleanup(id)
             }

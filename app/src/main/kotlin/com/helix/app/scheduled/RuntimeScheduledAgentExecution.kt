@@ -16,6 +16,7 @@ import com.helix.core.model.TurnBudgets
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.scheduled.ScheduledAgentRule
 import com.helix.core.storage.scheduled.ScheduledAttempt
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -141,8 +142,8 @@ class RuntimeScheduledAgentExecution(
     ) = withContext(Dispatchers.IO) {
         val turn = storage.turns.resolve(turnId)
         val client = turn.clientRequestId ?: return@withContext
-        if (!client.startsWith(REQUEST_PREFIX)) return@withContext
-        val attempt = requireNotNull(ledger.dao.attempt(client.removePrefix(REQUEST_PREFIX)))
+        if (!client.startsWith(ScheduledAttempt.REQUEST_PREFIX)) return@withContext
+        val attempt = requireNotNull(ledger.dao.attempt(client.removePrefix(ScheduledAttempt.REQUEST_PREFIX)))
         val occurrence = requireNotNull(ledger.dao.occurrence(attempt.ruleId, attempt.revision, attempt.dueAt))
         val rule = ScheduledRuleSnapshot.decode(occurrence.ruleJson)
         val bound = ScheduledAgentScope.decode(rule.scopeJson)
@@ -259,7 +260,6 @@ class RuntimeScheduledAgentExecution(
     companion object {
         const val OUTPUT_TOKENS = 2048L
         const val STOP_WAIT_MILLIS = 30_000L
-        private const val REQUEST_PREFIX = "scheduled-attempt:"
 
         internal fun bindingIdentity(ref: com.helix.core.model.ToolBindingRef): String =
             JSONArray(
@@ -272,7 +272,7 @@ class RuntimeScheduledAgentExecution(
             revision: Long,
         ): String = JSONArray(listOf(id, path, revision)).toString()
 
-        internal fun requestId(attempt: ScheduledAttempt): String = "$REQUEST_PREFIX${attempt.id}"
+        internal fun requestId(attempt: ScheduledAttempt): String = "${ScheduledAttempt.REQUEST_PREFIX}${attempt.id}"
 
         internal fun input(
             rule: ScheduledAgentRule,

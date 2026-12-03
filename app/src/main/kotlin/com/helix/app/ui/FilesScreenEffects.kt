@@ -51,14 +51,72 @@ internal fun FilesDirectoryEffects(
                 listingLoading = false
             }
 
-            LaunchedEffect(trashOpen, selectedScopeId, reloadTick) {
+            FilesTrashEffects(state, actions)
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "TooGenericExceptionCaught") // Backends report different filesystem failures.
+private fun FilesTrashEffects(state: FilesScreenState, actions: FilesScreenActions) {
+    with(actions) {
+        with(state) {
+            val trashScope = selectedScopeId
+            val pageIndex = trashPageIndex
+            LaunchedEffect(trashOpen, trashScope, reloadTick, pageIndex) {
                 if (!trashOpen) return@LaunchedEffect
-                val result =
-                    withContext(Dispatchers.IO) {
-                        runCatching { fileManager.listTrash(selectedScopeId) }
+                trashPage = null
+                loadError = null
+                try {
+                    val loaded =
+                        withContext(Dispatchers.IO) {
+                            fileManager.trashPage(trashScope, pageIndex) { ensureActive() }
+                        }
+                    if (pageIndex > 0 && !loaded.hasNext &&
+                        loaded.entries.isEmpty()
+                    ) {
+                        trashPageIndex--
+                    } else {
+                        trashPage = loaded
                     }
-                trashEntries = result.getOrDefault(emptyList())
-                loadError = result.exceptionOrNull()?.let { str(R.string.files_read_directory_error) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    loadError = failure.message ?: str(R.string.files_read_directory_error)
+                }
+            }
+            FilesTrashConfirmationEffect(state, actions)
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "TooGenericExceptionCaught") // Source access can change during confirmation.
+private fun FilesTrashConfirmationEffect(state: FilesScreenState, actions: FilesScreenActions) {
+    with(actions) {
+        with(state) {
+            val trashScope = selectedScopeId
+            LaunchedEffect(trashOpen, trashScope, preparingTrashDeletion) {
+                if (!trashOpen || !preparingTrashDeletion) return@LaunchedEffect
+                try {
+                    val ids = withContext(Dispatchers.IO) { fileManager.trashSnapshot(trashScope) { ensureActive() } }
+                    if (ids.isNotEmpty()) {
+                        trashDeletion =
+                            TrashDeletion(
+                                trashScope,
+                                ids,
+                                emptyAll = true,
+                            )
+                    } else {
+                        reloadTick++
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    loadError = failure.message ?: str(R.string.files_read_directory_error)
+                } finally {
+                    preparingTrashDeletion = false
+                }
             }
         }
     }

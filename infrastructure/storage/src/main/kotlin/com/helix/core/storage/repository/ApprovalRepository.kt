@@ -60,14 +60,14 @@ class ApprovalRepository(
      */
     fun countByToolCall(toolCallId: String): Int = dao.countByToolCall(toolCallId)
 
-    /** One-time: throws when a decision already exists. */
+    /** Only an unexpired pending record may receive a decision. */
     fun decide(
         id: String,
         decision: ApprovalDecision,
         decidedAt: Long,
     ): ApprovalEntity {
         require(decidedAt >= 0) { "decidedAt must be >= 0" }
-        require(dao.decide(id, decision.name, decidedAt) == 1) { "approval already decided: $id" }
+        require(dao.decide(id, decision.name, decidedAt) == 1) { "approval not pending or expired: $id" }
         return resolve(id)
     }
 

@@ -6,6 +6,7 @@ import com.helix.core.storage.scheduled.ScheduledAgentRule
 import com.helix.core.storage.scheduled.ScheduledAgentStore
 import com.helix.core.storage.scheduled.ScheduledAttempt
 import com.helix.core.storage.scheduled.ScheduledOccurrence
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,6 @@ class ScheduledAgentService(
     internal val openRequest = kotlinx.coroutines.flow.MutableStateFlow<ScheduledOpenRequest?>(null)
     val rules = store.dao.observeRules()
     val occurrences = store.dao.observeOccurrences()
-    val attempts = store.dao.observeAttempts()
     val failure = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     suspend fun sessions() = withContext(Dispatchers.IO) { execution.sessions() }

@@ -3,6 +3,7 @@ package com.helix.app.backup
 import android.content.Context
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.backup.AppBackupArchive
+import com.helix.core.storage.backup.AuxiliaryBackupRepository.TurnOwner
 import com.helix.core.storage.backup.CredentialBackupCipher
 import com.helix.core.storage.reminder.ReminderStore
 import com.helix.core.storage.scheduled.ScheduledAgentStore
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.io.File
@@ -56,10 +58,13 @@ internal class AppBackupRestore(
             restoreMain(files, identities, checkActive)
             restoreAuxiliary(files, state, checkActive)
             val preferences = state.getValue("preferences") as JsonObject
-            files.roots.putAll(PortablePreferences.stage(preferences, File(files.profile, "preferences")))
+            files.roots.putAll(
+                PortablePreferences.stage(preferences, File(files.profile, "preferences"), identities.restoreId),
+            )
             listOf("files/workspaces/saf-grants.json", "files/mcp_oauth_attempts", "files/execution-admission")
                 .forEach { files.roots[it] = null }
-            File(directory, "restore-state.json").writeText(state.toString())
+            val localState = JsonObject(state + ("searchNamespace" to JsonPrimitive(identities.restoreId)))
+            File(directory, "restore-state.json").writeText(localState.toString())
             val index = JsonObject(snapshot.members.mapValues { JsonPrimitive(it.value.name) })
             File(directory, "archive-index.json").writeText(index.toString())
             return PreparedProfileRestore(
@@ -104,7 +109,7 @@ internal class AppBackupRestore(
         val blobs =
             groups.values
                 .flatten()
-                .map { "blobs/${it.getValue("sha256").jsonPrimitive.content}" }
+                .mapNotNull { row -> row["sha256"]?.let { "blobs/${it.jsonPrimitive.content}" } }
                 .toSet()
         val expected = blobs + "state.json" + if (encrypted) setOf("credentials.enc") else emptySet()
         require(members.keys == expected) { "BACKUP_UNDECLARED_CONTENT" }
@@ -149,7 +154,14 @@ internal class AppBackupRestore(
     ) {
         val records = state.getValue("records") as JsonObject
         val sessions = AppBackupCapture.rows(records, "sessions").map { AppBackupCapture.text(it, "id") }.toSet()
-        val turns = AppBackupCapture.rows(records, "turns").map { AppBackupCapture.text(it, "id") }.toSet()
+        val turns =
+            AppBackupCapture.rows(records, "turns").associate { row ->
+                AppBackupCapture.text(row, "id") to
+                    TurnOwner(
+                        AppBackupCapture.text(row, "sessionId"),
+                        row.getValue("clientRequestId").jsonPrimitive.contentOrNull,
+                    )
+            }
         val schedules = File(files.profile, "scheduled-agents.db")
         val scheduleStore = ScheduledAgentStore(context, schedules.absolutePath)
         try {

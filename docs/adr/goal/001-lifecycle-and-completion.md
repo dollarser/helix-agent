@@ -168,3 +168,7 @@ API 36 Developer Debug 的 16 项定时生命周期测试通过。测试逐次�
 自动续跑提示让模型读取目标，逐项对照已有结果，再执行尚未完成的工作。只有结果足以验证每项交付时才报告完成。宿主沿用既有的身份、权限和结算检查，业务判断仍由模型负责。此前交接单用例中，首轮只列出文件名，续跑轮读取 Goal 后便报告完成，缺少读取正文和核实差额的步骤。Codex 的自动续跑模板同样要求模型按原目标核实结果，证据不足时继续工作。Anthropic 的长任务实验也由后续会话选择未完成项并实际检查结果。[Codex 续跑模板](https://github.com/openai/codex/blob/8703d32bd0ea5cf26768859a3dd476df906ba053/codex-rs/ext/goal/templates/goals/continuation.md) · [Anthropic 实验](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
 
 API 36 Advanced Debug 上使用同一测试 APK、`gpt-6-luna` 和原业务判据。固定三次 `goal-001` 对照，旧提示均通过，分别用了 3、3、2 轮；新提示均通过，每次在第 2 轮完成。每次均核对两份单据的读取和差额。新版 `goal-002` 缺失输入后恢复、`goal-003` 审批写入各通过一次，完整 Debug 主机门禁通过。小样本只支持本轮行为观察。逐项回执在 `build/goal-continuation-ab/verified.json`。
+
+## Decision history — 2026-12-02：当前内部格式边界
+
+单个 Goal 的提醒发布与撤销共用 goalId 标签和整数通知 ID。撤销仅作用于这对标识，同整数 ID 的无标签通知或其他 Goal 的提醒保留。

@@ -106,6 +106,14 @@ PDF 原件可用 `knowledge_read` 的 `fileIndex/page` 逐页读取，`offset/li
 
 ## Decision history
 
+- **2026-12-03　API 29 保存冲突恢复。** Android 10 的 MediaProvider 拒绝在 `MediaStore.Files` 行上通过 `RELATIVE_PATH` 移动文件或通过 `DISPLAY_NAME` 改名。用户明确恢复后，Helix 在 `recovered/` 新建本应用拥有的待发布副本，核对完整字节哈希，将新行 ID 写入原私有回执，再发布并复核归属、目录和哈希。仅在归档核验成功后清除该提案行，外部已编辑版本保留。中断后的显式重试沿用回执行与确定的笔记 ID。支持原行移动的平台继续保留归档行身份。
+
+- **2026-12-03　引用批量核对与目录增量解码。** 选择器只读取笔记、资料和关联的私有来源；一组已选引用在确认或冻结时，每个相关目录只扫描一次。单项预览、下一次确认和写入冲突检查仍读取当前文档。资料删除绑定已确认的文档哈希，外部编辑后须重新确认。笔记中的引用必须属于该笔记且来源 ID 唯一；资料的原件清单及非空提取报告必须是对象数组。坏件只隔离相关身份，恢复导入对目标库采用相同规则，导入包本身仍完整预检。冻结摘录不因来源缺失而删除。全库词法检索在截取 128 条候选前先排除删除中的资料，并使用与排名一致的标题和当前可读正文；否则不可返回的记录会占满候选窗口。
+
+  Joplin 的数据 API 按笔记 ID 读取，并提供带游标的笔记变更事件。Helix 的共享 Markdown 可以绕开应用直接编辑，MediaStore 的行 ID 标识文件行，逻辑 ID 则在可编辑的文档里。当前存储接口只能列出行与文件名，或读取带内容哈希的字节。相同路径、行号、大小或时间不能排除同长度改写，也不能发现别的文件改成相同逻辑 ID。因此在现有存储契约下，单 ID 的新鲜度和唯一性校验仍须扫描相关目录。仅对本次实读哈希相同的文档复用解码结果；每类目录最多保留相当于 1 MiB 原始字节的解码对象，删除与改名按当前目录重算。Android 建议把 MediaStore generation 与卷版本配合使用；API 29 没有该接口，本轮未把通知、时间戳或 generation 用作正文不变的证明。[Joplin Data API](https://joplinapp.org/help/api/references/rest_api/) · [Android 共享媒体变更检测](https://developer.android.com/training/data-storage/shared/media#detect-updates)
+
+- **2026-12-02　目录按文档身份隔离。** 刷新、搜索和恢复扫描只使用各类目录中可解码且 ID 唯一的记录。重复 ID 的所有副本均保留原件；定向读写该身份时报告实际类别和所有冲突文件名。单件格式错误也报告实际文件名，即使文件已改名。私有来源记录有冲突或损坏时隔离关联笔记，避免把缺失的生成或来源状态当作默认值。无法解码身份时按文件名保留对应位置。重新扫描后，已修复的记录自动可用。隔离从取得文件字节后开始。MediaStore 列目录时单件文本上限为 4 MiB，单目录合计 32 MiB；私有文档单件上限为 1 MiB。超限或读取失败会中止该次扫描，只有 MediaStore 确认列举后已消失的条目可略过。整库备份继续执行完整性检查。
+
 - **2026-11-30　按已解析的 Office 类型打开原件。** 分享方报告 ZIP、通用二进制或通配 MIME 时，文件名可选择候选解析器。隔离解析器成功检查该原件后，提取报告按文件记录确认的 MIME；后续正文分页超时仍保留已确认的类型。用户打开原件时，Android `ACTION_VIEW` 携带原件的 content URI、显式 MIME 和临时只读授权，使系统能匹配 Office 查看器。格式检查失败则使用分享方报告的 MIME。用户重新提取时清除上次的确认结果，再据本次检查写入，不迁移旧资料。Android 的 `setDataAndType` 支持同时指定 URI 和类型；Apache Tika 的 OOXML 检测器通过包关系和核心部件的内容类型识别文档，说明单凭 ZIP 容器或后缀不足以确认 Office 子类型。[Android Intent](https://developer.android.com/reference/android/content/Intent#setDataAndType(android.net.Uri,%20java.lang.String)) · [Apache Tika OPCPackageDetector](https://github.com/apache/tika/blob/main/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/main/java/org/apache/tika/detect/microsoft/ooxml/OPCPackageDetector.java)
 
   API 36 上，Standard 隔离验证包和普通 Developer Debug 各通过两项设备回归。批量导入后逐文件核对了打开原件的 MIME、URI 只读授权和原件字节；重新提取时，格式检查失败会恢复分享方报告的类型，检查再次成功后恢复 Office 类型。[设备测试](../../../app/src/androidTest/kotlin/com/helix/app/knowledge/KnowledgeCollectionDeviceTest.kt)

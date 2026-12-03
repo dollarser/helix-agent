@@ -49,7 +49,6 @@ internal object AuditHistorySearch {
                             row.type,
                             row.actor,
                             row.redactedPayload,
-                            row.timestamp,
                         )?.takeIf { it.complete }
                 record?.toolName?.let(tools::add)
                 if (record != null && AuditFilters.apply(record, filter, zone)) matches += record

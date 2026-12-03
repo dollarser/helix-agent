@@ -72,7 +72,7 @@ internal class WorkspaceBackupTrash(
         return TrashRestoreOutcome(target.relativePath, store.usageBytes(ref.scopeId))
     }
 
-    fun purge(ref: FileScopePath): PurgeOutcome {
+    fun purge(ref: FileScopePath) {
         val name = entryName(ref)
         val receipt = receiptFile(name)
         require(Files.exists(receipt) && receipt(name).first in setOf("DELETED", "RESTORED")) {
@@ -80,7 +80,6 @@ internal class WorkspaceBackupTrash(
         }
         Files.delete(directory.resolve(name))
         Files.deleteIfExists(receipt)
-        return PurgeOutcome(ref.relativePath, store.usageBytes(ref.scopeId))
     }
 
     private fun phase(

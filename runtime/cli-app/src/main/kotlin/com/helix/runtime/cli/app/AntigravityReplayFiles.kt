@@ -42,13 +42,12 @@ internal object AntigravityReplayFiles {
         Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject.also(::validate)
 
     fun validate(root: JsonObject) {
-        val required = setOf("binding", "parts", "partsHash")
-        require(root.keys == required || root.keys == required + "owner")
+        require(root.keys == setOf("binding", "parts", "partsHash", "owner"))
         require(root.getValue("binding").jsonPrimitive.isString)
         CliReplayMaintenance.requireHash(root.getValue("binding").jsonPrimitive.content)
         val parts = root.getValue("parts") as JsonArray
         require(root.getValue("partsHash").jsonPrimitive.content == CliReplayMaintenance.hash(parts.toString()))
-        root["owner"]?.jsonPrimitive?.let {
+        root.getValue("owner").jsonPrimitive.let {
             require(it.isString)
             CliReplayMaintenance.requireOwner(it.content)
         }

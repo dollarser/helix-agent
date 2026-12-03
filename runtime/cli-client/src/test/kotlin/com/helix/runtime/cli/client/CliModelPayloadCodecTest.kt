@@ -59,8 +59,12 @@ class CliModelPayloadCodecTest {
         assertEquals(CliModelProvider.CODEX, CliModelRequestCodec.decodeEnvelope(codex).provider)
         org.junit.Assert.assertTrue(codex.decodeToString().contains("\"providerId\":\"codex\""))
         CliModelProvider.entries.filter { it != CliModelProvider.CODEX }.forEach { provider ->
-            val bytes = CliModelRequestCodec.encode(request, provider)
-            assertEquals(CliModelEnvelope(provider, request), CliModelRequestCodec.decodeEnvelope(bytes))
+            val owner = CliReplayMaintenance.EPHEMERAL.takeIf { provider == CliModelProvider.ANTIGRAVITY }
+            val bytes = CliModelRequestCodec.encode(request, provider, replayOwner = owner)
+            assertEquals(
+                CliModelEnvelope(provider, request, replayOwner = owner),
+                CliModelRequestCodec.decodeEnvelope(bytes),
+            )
             org.junit.Assert.assertFalse(bytes.contentEquals(codex))
         }
         org.junit.Assert.assertFalse(

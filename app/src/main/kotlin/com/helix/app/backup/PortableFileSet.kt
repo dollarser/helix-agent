@@ -24,6 +24,20 @@ internal class PortableFileSet(
     val metadata get() = JsonArray(entries.values.toList())
     val archiveFiles get() = blobs.toMap()
 
+    fun addWorkspaceDirectory(path: String) {
+        safePath(path)
+        require(entries.size < 20_000)
+        val descriptor =
+            buildJsonObject {
+                put("group", "workspace")
+                put("path", path)
+                put("directory", true)
+            }
+        val key = "workspace/$path"
+        require(entries[key] == null || entries[key] == descriptor) { "BACKUP_SOURCE_CHANGED" }
+        entries[key] = descriptor
+    }
+
     fun add(
         group: String,
         path: String,
@@ -157,16 +171,30 @@ internal class PortableFileSet(
             val groups = linkedMapOf<String, MutableList<JsonObject>>()
             metadata.forEach { value ->
                 val row = value as JsonObject
-                require(row.keys == setOf("group", "path", "sha256", "size"))
                 val group = row.getValue("group").jsonPrimitive.content
                 val path = row.getValue("path").jsonPrimitive.content
                 require(group in GROUPS && seen.add("$group/$path"))
                 safePath(path)
-                val hash = row.getValue("sha256").jsonPrimitive.content
-                require(hash.matches(Regex("[0-9a-f]{64}")))
-                require(!row.getValue("size").jsonPrimitive.isString)
-                require(files.getValue("blobs/$hash").length() == row.getValue("size").jsonPrimitive.long)
+                if ("directory" in row) {
+                    require(group == "workspace" && '/' in path && row.keys == setOf("group", "path", "directory"))
+                    require(row["directory"] == JsonPrimitive(true))
+                } else {
+                    require(row.keys == setOf("group", "path", "sha256", "size"))
+                    val hash = row.getValue("sha256").jsonPrimitive.content
+                    require(hash.matches(Regex("[0-9a-f]{64}")))
+                    require(!row.getValue("size").jsonPrimitive.isString)
+                    require(files.getValue("blobs/$hash").length() == row.getValue("size").jsonPrimitive.long)
+                }
                 groups.getOrPut(group) { mutableListOf() } += row
+            }
+            val workspacePaths = groups["workspace"].orEmpty().map { it.getValue("path").jsonPrimitive.content }.toSet()
+            workspacePaths.forEach { path ->
+                require('/' in path)
+                var separator = path.lastIndexOf('/')
+                while (separator > 0) {
+                    require(path.substring(0, separator) !in workspacePaths) { "BACKUP_WORKSPACE_PATH_CONFLICT" }
+                    separator = path.lastIndexOf('/', separator - 1)
+                }
             }
             return groups
         }

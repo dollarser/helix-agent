@@ -2,6 +2,7 @@ package com.helix.app.backup
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.helix.app.files.FileManagerService
 import com.helix.app.knowledge.KnowledgeService
 import com.helix.core.storage.HelixStorage
@@ -54,15 +55,37 @@ class AppBackupService(
     }
 
     internal suspend fun export(
-        uri: Uri,
+        tree: Uri,
         prepared: PreparedAppBackup,
+    ) {
+        val resolver = context.contentResolver
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        exportCreatedDocument(
+            prepared,
+            create = {
+                requireNotNull(
+                    DocumentsContract.createDocument(resolver, parent, "application/zip", "helix-backup.zip"),
+                )
+            },
+            delete = { DocumentsContract.deleteDocument(resolver, it) },
+        )
+    }
+
+    internal suspend fun exportCreatedDocument(
+        prepared: PreparedAppBackup,
+        create: () -> Uri,
+        delete: (Uri) -> Boolean,
     ) = withContext(Dispatchers.IO) {
         val operation = kotlin.coroutines.coroutineContext
         check(!prepared.closing && prepared.writing.compareAndSet(false, true)) { "BACKUP_PREVIEW_CLOSED" }
         try {
             check(!prepared.closing) { "BACKUP_PREVIEW_CLOSED" }
-            requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { output ->
-                AppBackupArchive().write(prepared.archiveFiles, output) { operation.ensureActive() }
+            operation.ensureActive()
+            writeCreatedBackup(create, delete) { uri ->
+                requireNotNull(context.contentResolver.openOutputStream(uri, "w")).use { output ->
+                    AppBackupArchive().write(prepared.archiveFiles, output) { operation.ensureActive() }
+                }
+                operation.ensureActive()
             }
         } finally {
             prepared.writing.set(false)

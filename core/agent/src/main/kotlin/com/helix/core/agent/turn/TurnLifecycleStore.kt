@@ -198,6 +198,7 @@ data class TurnRecoveryReport(
     val parkedToolCalls: Map<String, List<String>>,
     val parkedGoals: List<String>,
     val closedRuns: List<String>,
+    val unreadableTurns: Set<String>,
 )
 
 data class TurnGoalDeliveryInvalidation(

@@ -216,7 +216,10 @@ internal fun ReminderEditor(
     val finished = ownCommit != null && ownCommit.state != "ACTIVE"
     var saveAttempted by remember(original?.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var history by remember { mutableStateOf(emptyList<com.helix.core.storage.reminder.ReminderEvent>()) }
+    val history =
+        androidx.compose.runtime.key(draftId) {
+            remember(service, draftId) { service.events(draftId) }.collectAsStateWithLifecycle(emptyList()).value
+        }
     val platform = remember { ReminderPlatform(context) }
     val notifications =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -232,13 +235,6 @@ internal fun ReminderEditor(
                 null
             }
         }
-    LaunchedEffect(original?.id) {
-        if (original != null &&
-            original.id.isNotBlank()
-        ) {
-            history = service.events(original.id)
-        }
-    }
     // Leaving an editor never saves or arms an unconfirmed reminder.
     BackHandler(enabled = !busy, onBack = onBack)
     val fields = listOf(title, body, enabled.toString(), local, zone, repeat, exact.toString())

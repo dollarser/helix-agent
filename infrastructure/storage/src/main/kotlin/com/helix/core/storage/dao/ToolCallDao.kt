@@ -26,7 +26,7 @@ interface ToolCallDao {
         "SELECT c.* FROM tool_calls c JOIN turns t ON c.turnId = t.id " +
             "WHERE t.state IN ('COMPLETED', 'FAILED', 'CANCELLED', 'INTERRUPTED') " +
             "AND c.state NOT IN ('NEEDS_REVIEW', 'INTERRUPTED') " +
-            "AND (c.state IN ('PENDING', 'RUNNING', 'AWAITING_APPROVAL') " +
+            "AND (c.state NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'DENIED') " +
             "OR NOT EXISTS (SELECT 1 FROM tool_results r WHERE r.toolCallId = c.id) " +
             "OR (c.state = 'COMPLETED' AND EXISTS " +
             "(SELECT 1 FROM tool_results r WHERE r.toolCallId = c.id AND r.verified = 0)))",

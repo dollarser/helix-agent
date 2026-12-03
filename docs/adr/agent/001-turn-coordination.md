@@ -616,3 +616,13 @@ API 29 Consumer Debug 三项聊天设备测试通过，覆盖旧附件确认失�
 打开会话读取最近 100 条有效消息。加载更早消息扩大窗口，定位搜索命中固定窗口上界，回到最新时收起历史。模型调用按原工具请求消息的位置和批内序号显示；一页可包含超过 200 次调用。没有模型消息绑定的回调随所属 Turn 的可见消息显示。最新页也保留无消息的直接调用及未结算控件。已替换 Turn 从查询中排除。实时卡片以 Turn 和调用 ID 合并，查看结果使用持久调用行主键。
 
 OpenCode v1.2.0 分批读取会话消息，再使用该批消息 ID 一次取齐部件，TUI 按消息 ID 取出部件渲染工具。Helix 沿用按消息取全的行为，窗口大小与审批、恢复的可达性由本地 Room 契约决定。[OpenCode 消息读取](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/session/message-v2.ts#L716-L765) · [OpenCode 会话渲染](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/cli/cmd/tui/routes/session/index.tsx#L1070-L1090)
+
+## Decision history — 2026-12-02：当前内部格式边界
+
+当前工具调用写入端将空白输入规范化后保存业务参数。严格模型历史读取拒绝已存为空白的参数；停泊恢复要求原本地身份，时间线也仅用已存 localId 定位工具。缺失位置只影响相应展示项。
+
+## Decision history — 2026-12-03：空闲会话的普通发送
+
+队列面板展示提交准入结束后仍待投递或需处理的输入。空闲发送时，输入落盘与交给新 Turn 之间的短暂状态不属于用户可操作的队列；不等模型首字，也不设防闪延时。运行中确实排队的消息、停泊项及其原 revision 保持可见。[既有 Codex / Claude Code 交互调研](../../evidence/research-history/conversation-context-and-steering.md#4-codex-与-claude-code-的可借鉴机制)支持区分普通发送和运行中排队；读取准入结束后的 Room 状态是 Helix 的本地实现。
+
+API 36 Developer Debug 回归 `SessionInputQueueDeviceTest.idleSubmissionIsNeverProjectedAsQueuedButBusySubmissionIs` 观察队列面板读取的同一数据源。空闲时发送的第一条消息直接进入新 Turn；回环模型收到请求、尚未回复时，第二条消息显示在队列中。观察期间的队列快照均未出现第一条消息。同一候选也通过了 `queueWaitsForFinalAnswerAndCreatesExactlyOneSuccessor` 和 `explicitStopParksTheOldQueueAndDoesNotDeliverItOnANewSend`，分别验证正常续发只创建一个后续 Turn，以及显式停止后新发送不会带出旧队列。

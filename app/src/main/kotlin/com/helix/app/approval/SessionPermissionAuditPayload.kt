@@ -1,5 +1,6 @@
 package com.helix.app.approval
 
+import com.helix.core.model.SessionPermissionMode
 import com.helix.tools.framework.SessionPermissionDecisionAudit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -68,7 +69,7 @@ data class SessionPermissionAuditPayload(
                 val obj = Json.parseToJsonElement(value).jsonObject
                 require(obj.getValue("version").jsonPrimitive.int == VERSION)
                 SessionPermissionAuditPayload(
-                    mode = obj.text("mode"),
+                    mode = SessionPermissionMode.valueOf(obj.text("mode")).name,
                     configVersion = obj.getValue("configVersion").jsonPrimitive.int,
                     effects = obj.stringList("effects"),
                     undeterminedEffects = obj.stringList("undeterminedEffects"),

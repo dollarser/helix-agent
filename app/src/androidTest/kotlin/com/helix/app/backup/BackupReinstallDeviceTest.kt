@@ -41,17 +41,7 @@ class BackupReinstallDeviceTest {
                             .isEmpty(),
                     ) { "Never export an existing profile" }
                     seed(app)
-                    val selection = AppBackupSelection(workspaces = true, credentials = true)
-                    service.prepareExport(selection, PASSWORD.toCharArray()).use { prepared ->
-                        assertTrue(prepared.encryptedCredentials)
-                        assertFalse(
-                            prepared.archiveFiles
-                                .getValue("state.json")
-                                .readText()
-                                .contains(FAKE_KEY),
-                        )
-                        service.export(Uri.fromFile(File(app.cacheDir, ARCHIVE)), prepared)
-                    }
+                    exportSyntheticArchive(service, File(app.cacheDir, ARCHIVE))
                     println("SYNTHETIC_REINSTALL_EXPORT_READY")
                 }
 
@@ -76,6 +66,30 @@ class BackupReinstallDeviceTest {
                 }
             }
         }
+
+    private suspend fun exportSyntheticArchive(
+        service: AppBackupService,
+        archive: File,
+    ) {
+        val selection = AppBackupSelection(workspaces = true, credentials = true)
+        service.prepareExport(selection, PASSWORD.toCharArray()).use { prepared ->
+            assertTrue(prepared.encryptedCredentials)
+            assertFalse(
+                prepared.archiveFiles
+                    .getValue("state.json")
+                    .readText()
+                    .contains(FAKE_KEY),
+            )
+            service.exportCreatedDocument(
+                prepared,
+                create = {
+                    check(archive.createNewFile())
+                    Uri.fromFile(archive)
+                },
+                delete = { archive.delete() },
+            )
+        }
+    }
 
     private suspend fun seed(app: HelixApplication) {
         val c = app.awaitAppContainer()

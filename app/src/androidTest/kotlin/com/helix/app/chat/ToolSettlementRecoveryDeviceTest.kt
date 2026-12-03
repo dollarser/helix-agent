@@ -27,13 +27,17 @@ import com.helix.core.model.NoCancellation
 import com.helix.core.model.Sha256
 import com.helix.core.model.ToolCallState
 import com.helix.core.model.ToolDispatchOutcome
+import com.helix.core.model.ToolOperationClass
 import com.helix.core.model.TurnBudgets
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
+import com.helix.tools.framework.DecisionSource
+import com.helix.tools.framework.DispatchAuditEvent
 import com.helix.tools.framework.ExecutableToolCall
 import com.helix.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -136,8 +140,29 @@ class ToolSettlementRecoveryDeviceTest {
             f.call("second-loop-call")
             f.persist("second-loop-call")
             val payload =
-                """{"jobObservation":true,"turnId":"turn","toolName":"read","toolVersion":"1",""" +
-                    """"code":"SUCCESS","executionDetail":{"trusted":true}}"""
+                StorageAuditSink.payload(
+                    DispatchAuditEvent(
+                        correlationId = "turn",
+                        turnId = "turn",
+                        sessionId = "session",
+                        toolName = "read",
+                        toolVersion = "1",
+                        startedAt = 1L,
+                        policyDecidedAt = null,
+                        approvalAcquiredAt = null,
+                        executionStartedAt = 1L,
+                        finishedAt = 1L,
+                        code = DispatchOutcomeCode.SUCCESS,
+                        decisionSource = DecisionSource.POLICY,
+                        operationClass = ToolOperationClass.READ_ONLY,
+                        bindingHash = null,
+                        actionFingerprint = null,
+                        outputHash = null,
+                        outputTruncated = false,
+                        executionDetail = buildJsonObject { put("trusted", true) },
+                        jobObservation = true,
+                    ),
+                )
             f.storage.auditEvents.append("untrusted-audit", "second-loop-call", "tool_dispatch", "tool", payload, 2_001)
             assertTrue(store.loopHistory("turn").observations.isEmpty())
             f.storage.auditEvents.append(

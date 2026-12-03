@@ -68,6 +68,28 @@ class PrivacyDeletionDeviceTest {
     }
 
     @Test
+    fun deletingOwnerReleasesManagedDirectoryWithoutRetargetingSharedSession() {
+        val storage = openStorage("shared-workspace")
+        try {
+            val owner = storage.sessions.create("owner", "A", null, null, 1L)
+            val binding = requireNotNull(storage.workspaces.binding(owner.id))
+            storage.sessions.create("shared", "B", null, null, 2L, requireNotNull(owner.directoryRef))
+            val file =
+                storage.workspaces
+                    .managedDirectory(binding.workspaceId)
+                    .resolve("kept.txt")
+                    .toFile()
+            file.writeText("retained")
+            storage.deleteSessionPermanently(owner.id)
+            org.junit.Assert.assertNull(requireNotNull(storage.workspaces.find(binding.workspaceId)).ownerSessionId)
+            org.junit.Assert.assertEquals(binding.workspaceId, storage.workspaces.binding("shared")?.workspaceId)
+            org.junit.Assert.assertEquals("retained", file.readText())
+        } finally {
+            storage.close()
+        }
+    }
+
+    @Test
     fun missingSessionFailsWithoutDeletingAnyBody() {
         val storage = openStorage("privacy-missing")
         storage.sessions.create("session-kept", "kept", null, null, 1L)

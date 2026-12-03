@@ -16,6 +16,7 @@ import com.helix.app.files.TransferExpectation
 import com.helix.core.workspace.FileScopePath
 import com.helix.feature.files.SafTreeScopeService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.helix.ui.shared.R as SharedR
@@ -362,48 +363,73 @@ internal class FilesScreenActions(
 
     fun restoreTrashEntry(entry: TrashEntryView) {
         with(state) {
+            if (!canMutateTrash) return
+            val scopeId = selectedScopeId
+            trashMutationBusy = true
             scope.launch {
-                val result = withContext(Dispatchers.IO) { fileManager.restore(selectedScopeId, entry.entryName) }
-                when (result) {
-                    is FileOpResult.Ok -> status = str(R.string.files_restored_status)
-                    FileOpResult.Conflict -> status = str(R.string.files_restore_conflict)
-                    is FileOpResult.NotFound -> status = result.message
-                    is FileOpResult.Error -> status = result.message
+                try {
+                    val result = withContext(Dispatchers.IO) { fileManager.restore(scopeId, entry.entryName) }
+                    if (selectedScopeId != scopeId || !trashOpen) return@launch
+                    when (result) {
+                        is FileOpResult.Ok -> status = str(R.string.files_restored_status)
+                        FileOpResult.Conflict -> status = str(R.string.files_restore_conflict)
+                        is FileOpResult.NotFound -> status = result.message
+                        is FileOpResult.Error -> status = result.message
+                    }
+                    reloadTick++
+                } finally {
+                    trashMutationBusy = false
                 }
-                reloadTick++
             }
         }
     }
 
     fun requestTrashDeletion(entry: TrashEntryView? = null) {
-        val entries = if (entry == null) state.trashEntries else listOf(entry)
-        if (state.canMutate && !state.batchBusy && entries.isNotEmpty()) {
-            state.trashDeletion = TrashDeletion(state.selectedScopeId, entries, emptyAll = entry == null)
+        if (!state.canMutateTrash || state.preparingTrashDeletion) return
+        if (entry == null) {
+            state.preparingTrashDeletion = true
+        } else {
+            state.trashDeletion = TrashDeletion(state.selectedScopeId, listOf(entry.identity), emptyAll = false)
         }
     }
 
     fun confirmTrashDeletion() {
         val request = state.trashDeletion ?: return
         state.trashDeletion = null
-        if (request.scopeId != state.selectedScopeId || state.batchBusy || !state.canMutate) return
+        if (request.scopeId != state.selectedScopeId || !state.canMutateTrash) return
+        state.trashMutationBusy = true
         scope.launch {
-            val results =
-                withContext(Dispatchers.IO) {
-                    request.entries.map { fileManager.purge(request.scopeId, it.entryName) }
-                }
-            state.status =
-                if (request.emptyAll) {
-                    val deleted = results.count { it is FileOpResult.Ok }
-                    str(R.string.files_trash_delete_count, deleted, results.size)
-                } else {
-                    when (val result = results.single()) {
-                        is FileOpResult.Ok -> str(R.string.files_purged_status)
-                        is FileOpResult.NotFound -> result.message
-                        is FileOpResult.Error -> result.message
-                        FileOpResult.Conflict -> str(R.string.files_purge_unavailable)
+            try {
+                val results =
+                    withContext(Dispatchers.IO) {
+                        request.entries.map {
+                            ensureActive()
+                            fileManager.purge(request.scopeId, it.entryName)
+                        }
                     }
-                }
-            state.reloadTick++
+                if (state.selectedScopeId != request.scopeId || !state.trashOpen) return@launch
+                val failed =
+                    request.entries.filterIndexed { index, _ ->
+                        results[index] is FileOpResult.Error ||
+                            results[index] == FileOpResult.Conflict
+                    }
+                state.trashRetry = request.copy(entries = failed).takeIf { failed.isNotEmpty() }
+                state.status =
+                    if (request.emptyAll) {
+                        val deleted = results.count { it is FileOpResult.Ok }
+                        str(R.string.files_trash_delete_count, deleted, results.size)
+                    } else {
+                        when (val result = results.single()) {
+                            is FileOpResult.Ok -> str(R.string.files_purged_status)
+                            is FileOpResult.NotFound -> result.message
+                            is FileOpResult.Error -> result.message
+                            FileOpResult.Conflict -> str(R.string.files_purge_unavailable)
+                        }
+                    }
+                state.reloadTick++
+            } finally {
+                state.trashMutationBusy = false
+            }
         }
     }
 

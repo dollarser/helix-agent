@@ -1,6 +1,8 @@
 package com.helix.app.infrastructure.agent
 
 import com.helix.core.agent.RecoveryInspectionSnapshot
+import com.helix.core.model.ToolCallState
+import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.feature.conversation.application.recovery.TurnRecoveryClaim
 import com.helix.feature.conversation.application.recovery.TurnRecoveryStore
@@ -19,15 +21,17 @@ internal class RoomTurnRecoveryStore(
             val turn = storage.turns.find(turnId) ?: return@command TurnRecoveryClaim.Unavailable
             val session = storage.sessions.find(turn.sessionId) ?: return@command TurnRecoveryClaim.Unavailable
             if (session.archivedAt != null) return@command TurnRecoveryClaim.Unavailable
-            if (AutomaticRecoveryPolicy.isInspection(turn)) {
+            val inspection = AutomaticRecoveryPolicy.isInspection(turn)
+            if (!inspection && !AutomaticRecoveryPolicy.eligible(turn)) return@command TurnRecoveryClaim.Unavailable
+            if (!hasReadableStates(turnId, turn.state)) return@command TurnRecoveryClaim.Unavailable
+            if (inspection) {
                 return@command if (turn.state in TERMINAL) {
                     TurnRecoveryClaim.InspectionFinished(turn.state != "COMPLETED")
                 } else {
                     TurnRecoveryClaim.Unavailable
                 }
             }
-            if (!AutomaticRecoveryPolicy.eligible(turn) ||
-                storage.turns
+            if (storage.turns
                     .listBySession(turn.sessionId)
                     .lastOrNull()
                     ?.id != turn.id || hasSuccessor(turnId)
@@ -37,20 +41,30 @@ internal class RoomTurnRecoveryStore(
             val id = AutomaticRecoveryPolicy.requestId(turnId)
             if (storage.auditEvents.find(id) != null) return@command TurnRecoveryClaim.AlreadyClaimed
             storage.auditEvents.append(id, turn.sessionId, "recovery.claimed", "SYSTEM", "{}", at)
-            val snapshot =
-                storage.turnRuntimeRecords.find(turnId)?.let { record ->
-                    try {
-                        TurnRuntimeRecordCodec.decode(record)
-                    } catch (_: IllegalArgumentException) {
-                        null
-                    }
-                }
-            TurnRecoveryClaim.Claimed(
-                snapshot?.let {
-                    RecoveryInspectionSnapshot(it.providerId, it.modelId, it.providerSnapshot, it.control)
-                },
-            )
+            TurnRecoveryClaim.Claimed(inspectionSnapshot(turnId))
         }
+
+    private fun inspectionSnapshot(turnId: String): RecoveryInspectionSnapshot? {
+        val record = storage.turnRuntimeRecords.find(turnId) ?: return null
+        return try {
+            val snapshot = TurnRuntimeRecordCodec.decode(record)
+            RecoveryInspectionSnapshot(
+                snapshot.providerId,
+                snapshot.modelId,
+                snapshot.providerSnapshot,
+                snapshot.control,
+            )
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun hasReadableStates(
+        turnId: String,
+        state: String,
+    ): Boolean =
+        TurnState.entries.any { it.name == state } &&
+            storage.toolCalls.listByTurn(turnId).all { call -> ToolCallState.entries.any { it.name == call.state } }
 
     override fun hasSuccessor(parentTurnId: String): Boolean =
         storage.turns.resolveByClientRequestId(AutomaticRecoveryPolicy.requestId(parentTurnId)) != null

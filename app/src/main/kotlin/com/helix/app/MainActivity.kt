@@ -874,13 +874,26 @@ private fun DestinationScreen(
 ) {
     when (destination) {
         ShellDestination.Reminders -> {
-            com.helix.app.reminder.ReminderScreen(
-                (androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication).reminders,
-                providers = container.providerService,
-                scheduled = container.scheduledAgents,
-                onOpenSession = { sessionId ->
-                    container.chatService.openSession(sessionId)
-                    navController.openSectionFrom(sourceEntry, ShellDestination.Sessions.route)
+            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication
+            val openSession: (String) -> Unit = { sessionId ->
+                container.chatService.openSession(sessionId)
+                navController.openSectionFrom(sourceEntry, ShellDestination.Sessions.route)
+            }
+            AuxiliaryPreviewContent(
+                maintenance = app.auxiliaryPreview,
+                reminders = { schedulesAvailable ->
+                    com.helix.app.reminder.ReminderScreen(
+                        app.reminders,
+                        providers = container.providerService,
+                        scheduled = if (schedulesAvailable) container.scheduledAgents else null,
+                        onOpenSession = openSession,
+                    )
+                },
+                schedules = { back ->
+                    container.scheduledAgents?.let {
+                        com.helix.app.scheduled
+                            .ScheduledAgentScreen(it, back, openSession)
+                    }
                 },
             )
         }

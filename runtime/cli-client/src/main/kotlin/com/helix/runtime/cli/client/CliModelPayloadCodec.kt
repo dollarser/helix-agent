@@ -56,8 +56,8 @@ object CliModelRequestCodec {
         replayOwner: String? = null,
         accountRevision: String? = null,
     ): ByteArray {
+        require((replayOwner != null) == (provider == CliModelProvider.ANTIGRAVITY))
         replayOwner?.let {
-            require(provider == CliModelProvider.ANTIGRAVITY)
             CliReplayMaintenance.requireOwner(it)
         }
         val references = request.messages.flatMap { it.images }.toSet()
@@ -110,9 +110,9 @@ object CliModelRequestCodec {
         require(images.map { it.reference }.toSet() == references && images.size == references.size)
         require(images.isEmpty() || provider in setOf(CliModelProvider.CODEX, CliModelProvider.ANTIGRAVITY))
         require(images.sumOf { it.base64.length.toLong() } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES)
+        require(("replayOwner" in root) == (provider == CliModelProvider.ANTIGRAVITY))
         val replayOwner =
             if ("replayOwner" in root) {
-                require(provider == CliModelProvider.ANTIGRAVITY)
                 root.getValue("replayOwner").jsonPrimitive.also { require(it.isString) }.content.also {
                     CliReplayMaintenance.requireOwner(it)
                 }

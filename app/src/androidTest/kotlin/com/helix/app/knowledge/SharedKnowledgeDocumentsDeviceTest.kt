@@ -2,6 +2,8 @@ package com.helix.app.knowledge
 
 import android.content.ContentUris
 import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
 import com.helix.core.storage.content.DocumentStorage
@@ -10,9 +12,9 @@ import com.helix.core.storage.knowledge.KnowledgeNote
 import com.helix.core.storage.knowledge.KnowledgeStore
 import com.helix.core.workspace.AtomicFileWriter
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -62,7 +64,7 @@ class SharedKnowledgeDocumentsDeviceTest {
         }
 
     @Test fun externalEditRenameAndDeleteAreReflectedWithoutOverwritingDraft() =
-        fixture { _, store ->
+        fixture { name, store ->
             store.saveNote(KnowledgeNote("note", "Synthetic", "old", 1, 2))
             val observed = store.note("note")!!
             val file = store.documents.list("notes").single()
@@ -87,22 +89,40 @@ class SharedKnowledgeDocumentsDeviceTest {
                 refused = true
             }
             assertTrue(refused)
-            assertEquals(
-                1,
-                context.contentResolver.update(
-                    uri,
-                    ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, "renamed.md")
-                    },
-                    null,
-                    null,
-                ),
-            )
+            val renamed = renameFixture(uri, name)
+            val renamedFile = store.documents.list("notes").single()
+            assertEquals(ContentUris.parseId(renamed).toString(), renamedFile.reference)
+            assertTrue(renamedFile.name.startsWith("renamed."))
             assertEquals("external", store.note("note")!!.body)
-            assertEquals(1, context.contentResolver.delete(uri, null, null))
+            assertEquals(1, context.contentResolver.delete(renamed, null, null))
             store.refresh()
             assertNull(store.note("note"))
         }
+
+    private fun renameFixture(
+        original: Uri,
+        namespace: String,
+    ): Uri {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "renamed.md") }
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q) {
+            assertEquals(1, resolver.update(original, values, null, null))
+            return original
+        }
+        // Q file managers can replace the file under a new name; the row identity changes.
+        val bytes = requireNotNull(resolver.openInputStream(original)).use { it.readBytes() }
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Documents/Helix/$namespace/notes/")
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "text/markdown")
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1)
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val renamed = requireNotNull(resolver.insert(collection, values))
+        requireNotNull(resolver.openOutputStream(renamed)).use { it.write(bytes) }
+        assertArrayEquals(bytes, requireNotNull(resolver.openInputStream(renamed)).use { it.readBytes() })
+        val publish = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        assertEquals(1, resolver.update(renamed, publish, null, null))
+        assertEquals(1, resolver.delete(original, null, null))
+        return renamed
+    }
 
     @Test fun preparedPublicationRecoversOriginalIdentityWithoutReexecutingBusinessAction() =
         fixture { name, store ->
@@ -144,13 +164,7 @@ class SharedKnowledgeDocumentsDeviceTest {
                 assertEquals("new", store.note(recoveredId)!!.body)
                 assertEquals("external", store.note("note")!!.body)
                 assertTrue(store.pendingSaves.value.isEmpty())
-                assertEquals(
-                    next.toString(),
-                    store.documents
-                        .list("recovered")
-                        .single()
-                        .reference,
-                )
+                verifyArchive(name, store, pending, next, recoveredId)
                 assertTrue(
                     context.contentResolver
                         .openInputStream(oldUri)!!
@@ -158,12 +172,6 @@ class SharedKnowledgeDocumentsDeviceTest {
                             it.readBytes().toString(Charsets.UTF_8)
                         }.endsWith("\nexternal"),
                 )
-                val nextUri =
-                    ContentUris.withAppendedId(
-                        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                        next,
-                    )
-                context.contentResolver.openInputStream(nextUri)!!.use { assertTrue(it.read() >= 0) }
             } finally {
                 // Exact owned pending row; this is fixture cleanup, never production recovery policy.
                 context.contentResolver.delete(
@@ -176,6 +184,59 @@ class SharedKnowledgeDocumentsDeviceTest {
                 )
             }
         }
+
+    private suspend fun verifyArchive(
+        name: String,
+        store: KnowledgeStore,
+        pending: KnowledgeStore.PendingSave,
+        next: Long,
+        recoveredId: String,
+    ) {
+        val archive = store.documents.list("recovered").single()
+        assertEquals(pending.hash, DocumentStorage.hash(archive.bytes))
+        val nextUri =
+            ContentUris.withAppendedId(
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                next,
+            )
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.Q) {
+            assertEquals(next.toString(), archive.reference)
+            context.contentResolver.openInputStream(nextUri)!!.use { assertArrayEquals(archive.bytes, it.readBytes()) }
+            return
+        }
+        assertTrue(archive.reference != next.toString())
+        assertTrue(archive.name.startsWith(pending.token))
+        context.contentResolver.query(nextUri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)!!.use {
+            assertFalse(it.moveToFirst())
+        }
+        // Reopen at the last crash boundary: the verified archive exists and the old pending row is gone.
+        val receipt =
+            java.io.File(
+                context.noBackupFilesDir,
+                "document-publication/$name.properties.drafts/${pending.token}.properties",
+            )
+        val record =
+            Properties().apply {
+                setProperty("format", "1")
+                setProperty("new", next.toString())
+                setProperty("hash", pending.hash)
+                setProperty("archive", archive.reference)
+            }
+        val encoded = java.io.ByteArrayOutputStream().also { record.store(it, null) }
+        AtomicFileWriter.writeAtomic(receipt.toPath(), encoded.toByteArray())
+        val reopened = KnowledgeStore(context, name)
+        reopened.refresh()
+        assertEquals(pending, reopened.pendingSaves.value.single())
+        assertEquals(recoveredId, reopened.recoverSaveAsNote(pending.token))
+        assertEquals(
+            archive.reference,
+            reopened.documents
+                .list("recovered")
+                .single()
+                .reference,
+        )
+        assertTrue(reopened.pendingSaves.value.isEmpty())
+    }
 
     private fun fixture(block: suspend (String, KnowledgeStore) -> Unit) =
         runBlocking {

@@ -19,10 +19,13 @@ class KnowledgeNoteMaintenance internal constructor(
 
     suspend fun changed(sources: List<KnowledgeNoteSource>): Boolean =
         withContext(Dispatchers.IO) {
+            if (sources.isEmpty()) return@withContext false
+            val catalog = store.searchSnapshot(includeSources = true, includeNotes = false).sources
             sources.any { frozen ->
-                val current = store.get(frozen.sourceId)
+                val current = catalog[frozen.sourceId]
                 current == null || current.state == "DELETING" || current.title.take(160) != frozen.title ||
-                    current.sourceUrl.take(2000) != frozen.url ||
+                    current.sourceUrl.take(2000) != frozen.url || current.receivedAt != frozen.receivedAt ||
+                    frozen.completeness !in setOf(current.state, "${current.state}:${current.detail}") ||
                     knowledgeHash(current.extracted.ifBlank { current.rawText }) != frozen.contentHash
             }
         }
@@ -33,10 +36,10 @@ class KnowledgeNoteMaintenance internal constructor(
     ) = withContext(Dispatchers.IO) {
         recovery.join()
         mutation.withLock {
-            check(store.note(expected.id) == expected && expected.generationState != "RUNNING")
-            check(store.noteSources(expected.id) == frozen)
+            check(expected.generationState != "RUNNING")
             val budget = minOf(6000, 24_000 / frozen.size.coerceAtLeast(1))
-            val currentSources = frozen.map { requireNotNull(store.get(it.sourceId)) }
+            val catalog = store.searchSnapshot(includeSources = true, includeNotes = false).sources
+            val currentSources = frozen.map { catalog.getValue(it.sourceId) }
             val replacements =
                 frozen.map { previous ->
                     val current = currentSources.single { it.id == previous.sourceId }

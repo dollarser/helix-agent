@@ -33,7 +33,7 @@ internal object ParkedToolBatchParser {
             wireId = obj.requiredString("id"),
             localId = obj.requiredString("localId"),
             name = obj.requiredString("name"),
-            arguments = obj.requiredString("arguments").ifBlank { "{}" },
+            arguments = obj.requiredString("arguments"),
         )
     }
 

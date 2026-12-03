@@ -23,6 +23,23 @@ class KnowledgeReferenceCatalogTest {
             assertEquals(listOf("note"), cold.notes.value.map { it.id })
         }
 
+    @Test fun checkingAndFreezingTwoReferencesReadsTheSourceDirectoryOncePerAction() =
+        runBlocking {
+            val documents = Documents()
+            val store = KnowledgeStore(documents, Documents())
+            val first = store.insert(CollectedSource("first", "First", 1, "share", "", "alpha"))
+            store.insert(first.copy(id = "second", rawText = "bravo", documentHash = ""))
+            val service = KnowledgeReferenceService(store)
+            val selected = listOf(service.select("SOURCE", "first"), service.select("SOURCE", "second"))
+            documents.reads = 0
+            assertTrue(service.valid(selected))
+            assertEquals(2, documents.reads)
+            store.save(first.copy(rawText = "delta"))
+            documents.reads = 0
+            assertEquals(listOf("", "bravo"), service.freeze(selected).map { it.text })
+            assertEquals(2, documents.reads)
+        }
+
     @Test fun rankedChunksAndLexicalMatchesShareOneFreshCatalogRead() =
         runBlocking {
             val documents = Documents()

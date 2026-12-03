@@ -288,7 +288,7 @@ class ChatHistoryBuilderTest {
     }
 
     @Test
-    fun legacyBlankArgumentsKeepTheDeniedExchangeAndAllowLaterMessages() {
+    fun persistedBlankArgumentsRejectModelHistory() {
         val rows =
             listOf(
                 ChatHistoryBuilder.PersistedRow(
@@ -305,11 +305,22 @@ class ChatHistoryBuilderTest {
                 ),
                 textRow("next", "USER", "continue"),
             )
-        val messages = ChatHistoryBuilder.toModelMessagesStrict(rows)
-        assertEquals(3, messages.size)
-        assertEquals("{}", messages[0].toolCalls.single().argumentsJson)
+        assertThrows(IllegalArgumentException::class.java) { ChatHistoryBuilder.toModelMessagesStrict(rows) }
+        val call = rows.first()
+        val current =
+            call.copy(
+                content = requireNotNull(call.content).replace("\"arguments\":\"\"", "\"arguments\":\"{}\""),
+            )
+        val messages = ChatHistoryBuilder.toModelMessagesStrict(listOf(current) + rows.drop(1))
+        assertEquals(
+            "{}",
+            messages
+                .first()
+                .toolCalls
+                .single()
+                .argumentsJson,
+        )
         assertEquals("[DENIED] missing required arguments", messages[1].text)
-        assertEquals(ModelRole.USER, messages.last().role)
         assertEquals("continue", messages.last().text)
     }
 

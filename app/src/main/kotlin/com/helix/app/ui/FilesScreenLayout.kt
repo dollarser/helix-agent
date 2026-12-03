@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.helix.app.R
 import com.helix.ui.shared.IndicatedLazyColumn
 import com.helix.ui.shared.indicatedHorizontalScroll
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.helix.feature.conversation.R as ConversationR
 import com.helix.ui.shared.R as SharedR
 
@@ -129,47 +128,7 @@ private fun FilesDirectoryLayout(
                 // Body: the trash panel, or the directory listing (list / grid).
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     if (trashOpen) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().indicatedVerticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(str(R.string.files_trash_title), style = MaterialTheme.typography.titleMedium)
-                                TextButton(
-                                    onClick = { state.goBack() },
-                                    modifier = Modifier.testTag("files-trash-back"),
-                                ) {
-                                    Text(str(R.string.files_back))
-                                }
-                                if (canMutate) {
-                                    TextButton(
-                                        onClick = { requestTrashDeletion() },
-                                        enabled = trashEntries.isNotEmpty(),
-                                        modifier = Modifier.testTag("files-trash-empty"),
-                                    ) {
-                                        Text(str(R.string.files_empty_trash))
-                                    }
-                                }
-                            }
-                            if (trashEntries.isEmpty()) {
-                                Text(
-                                    str(R.string.files_trash_empty_state),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.testTag("files-trash-empty-state"),
-                                )
-                            }
-                            trashEntries.forEach { entry ->
-                                TrashRow(
-                                    entry,
-                                    canMutate,
-                                    onRestore = { restoreTrashEntry(it) },
-                                    onPurge = { requestTrashDeletion(it) },
-                                )
-                            }
-                        }
+                        FilesTrashPanel(state, actions)
                     } else if (listingLoading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth().testTag("files-directory-loading"))
                     } else if (loadError != null) {

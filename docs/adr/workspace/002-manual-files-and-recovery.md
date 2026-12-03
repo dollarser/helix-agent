@@ -203,3 +203,21 @@ Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动�
 ## Decision history — 2026-12-01：按验证目标读回文件
 
 Claude Code 建议提供可执行的结果判据；rclone 的文件校验在支持时比较内容摘要，需要直接比对时读取文件内容。Helix 复用已有读写工具：能在一个窗口容纳的数据可直接与预期内容比对，有独立预期摘要时可用 `read(maxBytes=1,includeSha256=true)` 取得全文件摘要，宿主仍须扫描整个文件（上限 32 MiB）。仅与写入回执比较能确认发布后的内容一致，业务属性仍需对照输入和用户要求。超出单个窗口且需检查内容时，在一次分页遍历中检查各项属性。该选择适用于任意数量和大小的产物。[Claude Code 验收实践](https://code.claude.com/docs/en/best-practices#give-claude-a-check-to-run) · [rclone 校验语义](https://rclone.org/commands/rclone_check/)
+
+## Decision history — 2026-12-02：清空回收站覆盖完整确认集合
+
+回收站一次列出当前作用域内全部可识别的条目。超过普通目录的 500 项展示上限时，确认数量仍取完整列表；执行只处理已确认的条目身份，保留确认后新增的条目和无法识别的文件。
+
+## Decision history — 2026-12-03：回收站浏览、清空确认与部分失败
+
+浏览每页最多返回 50 个直接子项名称，仅查询该页可识别条目的元数据。本地文件系统按名称排序时仍需枚举目录名称。翻页重新读取当前目录；并发变化可能使相邻页重复或跳过条目。读取失败显示错误与重试，成功枚举的空列表才可提示为空。点击清空时在所选工作区重新枚举全部可识别名称，不读取全部条目的大小。弹窗数量和执行集合取自同一次枚举；身份为工作区与编码后的回收站名称，同一原路径再次移入会得到新身份。目录枚举不提供事务时间点。取消确认无删除效果。
+
+恢复到已占用位置时保留双方。内部普通文件用 `CREATE_NEW` 独占创建目标，通过同一打开的文件描述符复制并同步内容，核对目标与回收站内容的 SHA-256 后才移除条目。复制中断可能留下部分目标，回收站原件仍在；重试时按恢复冲突处理。API 29 上已在 SELinux Enforcing 的应用进程中观察到私有目录硬链接被拒绝。备份型工作区继续使用其收据与实际后端授权，未结算备份的清理可失败。清空按项记录已删除数量，已消失的条目不计成功；可重试失败通过新的确认只处理失败身份。手动批量清理不逐项计算工作区总字节数。页面仅向工作区开放，默认内部工作区以外须复核登记来源与可用/可写状态。
+
+Files by Google 把“从回收站恢复”和“永久删除选中项并确认”作为独立的用户操作。GNOME Files 48 的目录枚举以可取消的有限批量请求后续条目信息。50 项页宽、跨页确认时捕获本地名称和失败项再次确认是 Helix 的本地选择；这些来源未规定其实现。[Files by Google 回收站](https://support.google.com/files/answer/10607740?hl=en) · [GNOME Files 48.0 目录枚举](https://github.com/GNOME/nautilus/blob/48.0/src/nautilus-directory-async.c)
+
+## Decision history — 2026-12-03：Android 私有目录的恢复发布
+
+API 29 的 `untrusted_app` 在恢复普通文件时收到 SELinux `{ link }` 拒绝，界面未报告恢复成功，磁盘保留原回收站条目。采用独占文件创建保证目标被抢先占用时停止恢复。文件大小超出可用空间、读取/写入或校验失败时保留原件，供用户检查目标后重试。[Android StandardOpenOption.CREATE_NEW](https://developer.android.com/reference/java/nio/file/StandardOpenOption#CREATE_NEW)
+
+API 29、36 的最终 Developer Debug 隔离候选均通过真实文件移入、恢复后正文核对与永久删除；清空确认之后新增的条目保留，跨页清空部分失败后只重试已确认的失败项。三项各在两台模拟器实际执行，无跳过。回执在 `build/lifecycle-optimization/final/api29.log` 和 `api36.log`。

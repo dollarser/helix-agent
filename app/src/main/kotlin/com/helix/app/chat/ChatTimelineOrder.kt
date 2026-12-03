@@ -40,13 +40,13 @@ internal object ChatTimelineOrder {
                         ).flatMap { it.toolCalls }
                 if (calls.isEmpty()) return@flatMap emptyList()
                 val refs = Json.parseToJsonElement(requireNotNull(content)) as JsonArray
-                calls.mapIndexed { index, call ->
+                calls.mapIndexedNotNull { index, _ ->
                     val localId =
                         ((refs[index] as? JsonObject)?.get("localId") as? JsonPrimitive)
                             ?.takeIf { it.isString }
                             ?.content
-                            ?.takeIf { it.isNotBlank() }
-                    val identity = requireNotNull(row.turnId) to (localId ?: call.id.value)
+                            ?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                    val identity = requireNotNull(row.turnId) to localId
                     identity to ToolTimelinePosition(row.sequence, index)
                 }
             }.toMap()

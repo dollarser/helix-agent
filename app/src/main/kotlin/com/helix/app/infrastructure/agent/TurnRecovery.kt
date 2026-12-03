@@ -17,7 +17,6 @@ import com.helix.core.model.TurnId
 import com.helix.core.model.TurnState
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.mapping.enumByName
-import com.helix.core.storage.mapping.turnStateName
 import java.util.UUID
 import com.helix.core.agent.TurnRecovery as CoreTurnRecovery
 
@@ -71,13 +70,28 @@ internal class TurnRecovery(
      */
     fun recover(): TurnRecoveryReport {
         val now = clock.now().toEpochMilli()
-        val plan = RecoveryCoordinator.plan(scanPersistedTurns(), scanPersistedGoals())
+        val unreadableTurns = mutableSetOf<String>()
         val appliedTurns = mutableListOf<TurnApplied>()
         val appliedGoals = mutableListOf<GoalApplied>()
         storage.withTransaction {
-            reconcileUnsettledUnderTerminalTurns(now)
+            val turns = scanPersistedTurns(unreadableTurns)
+            reconcileUnsettledUnderTerminalTurns(now, unreadableTurns)
+            val affectedGoals =
+                unreadableTurns
+                    .mapNotNull { turnId ->
+                        storage.goalTurnBindings.byTurn(turnId)?.let { storage.goalRuns.resolve(it.runId).goalId }
+                    }.toSet()
+            val goals = scanPersistedGoals().filterNot { it.goalId.value in affectedGoals }
+            val plan = RecoveryCoordinator.plan(turns, goals)
+            unreadableTurns.forEach { turnId ->
+                val id = "recovery-unreadable-turn:$turnId"
+                if (storage.auditEvents.find(id) == null) {
+                    storage.auditEvents.append(id, turnId, "recovery.turn_unreadable", "recovery", "{}", now)
+                }
+            }
             storage.sessionInputs.parkAllPending("PROCESS_INTERRUPTED", now)
             storage.goalControls.allPending().forEach { control ->
+                if (control.goalId in affectedGoals) return@forEach
                 check(storage.goalControls.settle(control.goalId, control.revision) == 1)
                 audit(
                     storage.goals.resolve(control.goalId).correlationId,
@@ -109,13 +123,21 @@ internal class TurnRecovery(
                     .associate { applied -> applied.turnId to applied.parkedCalls },
             parkedGoals = appliedGoals.map { applied -> applied.goalId },
             closedRuns = appliedGoals.flatMap { applied -> applied.closedRuns },
+            unreadableTurns = unreadableTurns,
         )
     }
 
-    private fun reconcileUnsettledUnderTerminalTurns(now: Long) {
+    private fun reconcileUnsettledUnderTerminalTurns(
+        now: Long,
+        unreadableTurns: MutableSet<String>,
+    ) {
         // A local settlement failure can precede a successfully persisted Turn failure.
         // Reconcile those children too; a terminal parent is not proof of settled effects.
         storage.toolCalls.unsettledUnderTerminalTurns().forEach { call ->
+            if (ToolCallState.entries.none { it.name == call.state }) {
+                unreadableTurns += call.turnId
+                return@forEach
+            }
             val neverStarted = call.state in setOf("PENDING", "AWAITING_APPROVAL")
             storage.toolCalls.updateState(
                 call,
@@ -139,13 +161,19 @@ internal class TurnRecovery(
     }
 
     /** The persisted facts of every non-terminal turn (doc 9.1 `turns` + `tool_calls` rows). */
-    private fun scanPersistedTurns(): List<PersistedTurn> =
-        storage.turns.listActive().map { turn ->
+    private fun scanPersistedTurns(unreadableTurns: MutableSet<String>): List<PersistedTurn> =
+        storage.turns.listActive().mapNotNull { turn ->
+            val phase = TurnState.entries.firstOrNull { it.name == turn.state }
+            val calls = storage.toolCalls.listByTurn(turn.id)
+            if (phase == null || calls.any { call -> ToolCallState.entries.none { it.name == call.state } }) {
+                unreadableTurns += turn.id
+                return@mapNotNull null
+            }
             PersistedTurn(
                 turnId = TurnId(turn.id),
-                phase = turnStateName(turn.state),
+                phase = phase,
                 toolCalls =
-                    storage.toolCalls.listByTurn(turn.id).map { call ->
+                    calls.map { call ->
                         PersistedToolCall(
                             callId = ToolCallId(call.callId),
                             state = toolCallState(call.state),

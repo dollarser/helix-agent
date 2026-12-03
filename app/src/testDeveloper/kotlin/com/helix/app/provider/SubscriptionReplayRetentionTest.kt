@@ -36,13 +36,13 @@ class SubscriptionReplayRetentionTest {
         assertEquals(listOf(shared), fixture.retention.unreferenced(listOf(shared)))
     }
 
-    @Test fun unknownLegacyOwnershipIsConservativeWhileAnySessionExists() {
+    @Test fun unknownOwnershipAlwaysPreservesTheRecord() {
         val fixture = Fixture()
         val legacy = entry("agy_legacy", null)
         fixture.sessions += "archived-session"
         assertEquals(emptyList<CliReplayEntry>(), fixture.retention.unreferenced(listOf(legacy)))
         fixture.sessions.clear()
-        assertEquals(listOf(legacy), fixture.retention.unreferenced(listOf(legacy)))
+        assertEquals(emptyList<CliReplayEntry>(), fixture.retention.unreferenced(listOf(legacy)))
     }
 
     @Test fun ephemeralProbeCanBeCollectedButCorruptMetadataCannot() {

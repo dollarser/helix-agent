@@ -607,6 +607,17 @@ class FileManagerService internal constructor(
             preview.fileInfo(scopeId, relativePath, maxHashBytes)
         }
 
+    /** Default profile backups include only these root documents from registered workspaces. */
+    internal fun instructionFilesForBackup(scopeId: String): List<String> {
+        require(sources().any { it.scopeId == scopeId && it.kind == FileSourceKind.WORKSPACE }) {
+            "BACKUP_SCOPE_UNAVAILABLE"
+        }
+        require(store.stat(FileScopePath(scopeId, "")).isDirectory) { "BACKUP_SCOPE_UNAVAILABLE" }
+        return listOf("AGENTS.md", "CLAUDE.md", "HELIX.md").filter { name ->
+            store.stat(FileScopePath(scopeId, name)).isRegularFile
+        }
+    }
+
     /** User-selected backup only. Existing live scope/OS checks remain authoritative. */
     fun copyForBackup(
         scopeId: String,
@@ -910,17 +921,43 @@ class FileManagerService internal constructor(
         }
     }
 
-    /** One trash entry: the stored entry name + the decoded original path (for display/restore). */
-    data class TrashEntryView(
+    data class TrashIdentity(
         val entryName: String,
         val originalRelativePath: String,
-        val sizeBytes: Long,
     )
 
-    private val trashOps = FileManagerTrash(store, workspaceScopeId, directoryTrash, strings)
+    data class TrashEntryView(
+        val identity: TrashIdentity,
+        val sizeBytes: Long?,
+        val isDirectory: Boolean = false,
+    ) {
+        val entryName get() = identity.entryName
+        val originalRelativePath get() = identity.originalRelativePath
+    }
 
-    @Synchronized
-    fun listTrash(scopeId: String): List<TrashEntryView> = trashOps.listTrash(scopeId)
+    data class TrashPage(
+        val entries: List<TrashEntryView>,
+        val hasNext: Boolean,
+    )
+
+    private val trashOps =
+        FileManagerTrash(store, workspaceScopeId, directoryTrash, strings) { scopeId, writing ->
+            scopeId == workspaceScopeId ||
+                workspaceSources().any {
+                    it.scopeId == scopeId && it.available && (!writing || it.supportsMutation)
+                }
+        }
+
+    fun trashSnapshot(
+        scopeId: String,
+        checkpoint: () -> Unit = {},
+    ): List<TrashIdentity> = trashOps.snapshot(scopeId, checkpoint)
+
+    fun trashPage(
+        scopeId: String,
+        page: Int,
+        checkpoint: () -> Unit = {},
+    ): TrashPage = trashOps.page(scopeId, page, checkpoint)
 
     @Synchronized
     fun restore(
@@ -933,9 +970,6 @@ class FileManagerService internal constructor(
         scopeId: String,
         entryName: String,
     ): FileOpResult = trashOps.purge(scopeId, entryName)
-
-    @Synchronized
-    fun emptyTrash(scopeId: String): Int = trashOps.emptyTrash(scopeId)
 
     // --- Batch (多选) with a conflict policy + partial-failure list ---
 

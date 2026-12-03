@@ -8,7 +8,8 @@ import com.helix.app.files.ConflictPolicy
 import com.helix.app.files.FileManagerService
 import com.helix.app.files.FileManagerService.BatchItem
 import com.helix.app.files.FileManagerService.FileEntry
-import com.helix.app.files.FileManagerService.TrashEntryView
+import com.helix.app.files.FileManagerService.TrashIdentity
+import com.helix.app.files.FileManagerService.TrashPage
 import com.helix.app.files.FileSource
 import com.helix.app.files.SortKey
 import com.helix.app.files.TransferResult
@@ -23,7 +24,7 @@ internal data class OverwriteConfirmation(
 
 internal data class TrashDeletion(
     val scopeId: String,
-    val entries: List<TrashEntryView>,
+    val entries: List<TrashIdentity>,
     val emptyAll: Boolean,
 )
 
@@ -79,7 +80,11 @@ internal class FilesScreenState(
     var trashFromHome by mutableStateOf(false)
     var trashOpen by mutableStateOf(false)
     var trashDeletion by mutableStateOf<TrashDeletion?>(null)
-    var trashEntries by mutableStateOf<List<TrashEntryView>>(emptyList())
+    var trashPageIndex by mutableIntStateOf(0)
+    var trashPage by mutableStateOf<TrashPage?>(null)
+    var preparingTrashDeletion by mutableStateOf(false)
+    var trashRetry by mutableStateOf<TrashDeletion?>(null)
+    var trashMutationBusy by mutableStateOf(false)
     private var openedFile by mutableStateOf<FileEntry?>(null)
     var viewerPage by androidx.compose.runtime.mutableLongStateOf(0L)
     var viewerIdentity by mutableStateOf<com.helix.app.files.FileManagerService.FileMeta?>(null)
@@ -157,8 +162,7 @@ internal class FilesScreenState(
     ) {
         batchDestination = null
         overwriteConfirmation = null
-        trashDeletion = null
-        trashEntries = emptyList()
+        resetTrashPanel()
         selectedScopeId = scopeId
         navigateDirectory(path)
         homeEntryPath = path.takeIf { fromHome }
@@ -193,7 +197,17 @@ internal class FilesScreenState(
         status = null
     }
 
+    private fun resetTrashPanel() {
+        trashPageIndex = 0
+        trashPage = null
+        trashDeletion = null
+        trashRetry = null
+        preparingTrashDeletion = false
+    }
+
     fun goHome() {
+        trashOpen = false
+        resetTrashPanel()
         recentOpen = false
         returnToRecent = false
         homeOpen = true
@@ -221,6 +235,7 @@ internal class FilesScreenState(
             }
 
             trashOpen -> {
+                resetTrashPanel()
                 trashOpen = false
                 if (trashFromHome) {
                     trashFromHome = false
@@ -245,5 +260,7 @@ internal class FilesScreenState(
 
     val hasSelectedSource: Boolean get() = sources.any { it.scopeId == selectedScopeId }
     val currentSource: FileSource get() = sources.first { it.scopeId == selectedScopeId }
+    val canMutateTrash: Boolean get() = trashOpen && canMutate && !fileMutationBusy
+    private val fileMutationBusy: Boolean get() = batchBusy || trashMutationBusy
     val canMutate: Boolean get() = currentSource.available && currentSource.supportsMutation
 }

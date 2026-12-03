@@ -3,6 +3,7 @@ package com.helix.app.backup
 import android.content.Context
 import com.helix.app.files.FileManagerService
 import com.helix.app.knowledge.KnowledgeService
+import com.helix.app.search.WebSearchSettings
 import com.helix.core.model.SecretAlias
 import com.helix.core.storage.HelixStorage
 import com.helix.core.storage.backup.CredentialBackupCipher
@@ -219,14 +220,11 @@ internal class AppBackupCapture(
         directory: File,
         checkActive: () -> Unit,
     ) {
-        val listing = files.listing(id, "")
-        require(!listing.truncated) { "BACKUP_DIRECTORY_LIMIT" }
-        val instructions = setOf("AGENTS.md", "CLAUDE.md", "HELIX.md")
-        listing.entries.filter { it.name in instructions && !it.isDirectory }.forEach { entry ->
+        files.instructionFilesForBackup(id).forEach { name ->
             val temporary = File.createTempFile("instruction-", ".pending", directory)
             try {
-                files.copyForBackup(id, entry.relativePath, temporary, 1_048_576, checkActive)
-                set.add("instructions", "$id/${entry.relativePath}", temporary)
+                files.copyForBackup(id, name, temporary, 1_048_576, checkActive)
+                set.add("instructions", "$id/$name", temporary)
             } finally {
                 temporary.delete()
             }
@@ -261,8 +259,13 @@ internal class AppBackupCapture(
         require(relative.count { it == '/' } < 32) { "BACKUP_DEPTH_LIMIT" }
         val listing = files.listing(id, relative)
         require(!listing.truncated) { "BACKUP_DIRECTORY_LIMIT" }
-        val generated = setOf(".helix", ".trash", "cache")
-        listing.entries.filterNot { relative.isEmpty() && it.name in generated }.forEach { entry ->
+        val entries =
+            listing.entries.filterNot {
+                it.relativePath in setOf(".helix", ".trash") ||
+                    (id == "app" && it.relativePath == "cache/share" && it.isDirectory)
+            }
+        if (relative.isNotEmpty() && entries.isEmpty()) set.addWorkspaceDirectory("$id/$relative")
+        entries.forEach { entry ->
             checkActive()
             if (entry.isDirectory) {
                 copyWorkspace(set, id, entry.relativePath, staging, checkActive)
@@ -288,7 +291,9 @@ internal class AppBackupCapture(
             allowedCredentialAliases(records)
                 .filter { storage.secrets.contains(SecretAlias(it)) }
                 .associateWith { JsonPrimitive(storage.secrets.get(SecretAlias(it))) }
-        val bytes = JsonObject(values).toString().toByteArray()
+        val search = WebSearchSettings.create(context, storage.secrets)
+        val searchKeys = search.backupKeys().mapValues { JsonPrimitive(it.value) }
+        val bytes = JsonObject(values + searchKeys).toString().toByteArray()
         try {
             val encrypted = CredentialBackupCipher.encrypt(bytes, password, contextSha256)
             return File(directory, "credentials.enc").apply { writeBytes(encrypted) }
@@ -326,6 +331,7 @@ internal class AppBackupCapture(
                 }
             return (providers + endpoints)
                 .filterNot { it == "helix-account-session" || it.startsWith("oauth.") || ".oauth." in it }
+                .filterNot { it.startsWith("web-search.") || it.startsWith("restored-web-search.") }
                 .onEach { SecretAlias(it) }
                 .toSet()
         }
@@ -342,7 +348,7 @@ internal class AppBackupCapture(
                 rows(records, "messages").size,
                 rows(records, "experts").size,
                 tasks,
-                (state.getValue("files") as JsonArray).size,
+                (state.getValue("files") as JsonArray).count { "sha256" in (it as JsonObject) },
                 (state.getValue("missing") as JsonArray).size,
             )
         }

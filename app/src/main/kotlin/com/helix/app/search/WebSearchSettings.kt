@@ -36,7 +36,7 @@ class WebSearchSettings(
         provider: WebSearchProvider = this.provider,
     ) = synchronized(lock) {
         if (newKey.isNotEmpty()) {
-            require(newKey.length <= 4096 && newKey.all { it in '!'..'~' })
+            validateKey(newKey)
             secrets.put(keyAlias(provider), newKey)
         }
         require(!enabled || hasKey(provider))
@@ -61,10 +61,42 @@ class WebSearchSettings(
             WebSearchConfiguration(selected, secrets.get(keyAlias(selected)))
         }
 
+    internal fun backupKeys(): Map<String, String> =
+        synchronized(lock) {
+            WebSearchProvider.entries.filter { hasKey(it) }.associate { provider ->
+                archiveKey(provider) to secrets.get(keyAlias(provider))
+            }
+        }
+
+    private fun keyAlias(provider: WebSearchProvider): SecretAlias {
+        val binding = lines.lines(RESTORE_NAMESPACE)
+        if (binding.isEmpty()) return SecretAlias("web-search.${provider.name.lowercase()}")
+        return restoredAlias(provider, binding.single())
+    }
+
     companion object {
         private val lock = Any()
 
-        private fun keyAlias(provider: WebSearchProvider) = SecretAlias("web-search.${provider.name.lowercase()}")
+        internal const val RESTORE_NAMESPACE = "credential-namespace"
+
+        // A slash cannot occur in a SecretAlias, keeping record aliases and search slots disjoint.
+        internal fun archiveKey(provider: WebSearchProvider) = "web-search/${provider.name}"
+
+        internal fun restoredAlias(
+            provider: WebSearchProvider,
+            namespace: String,
+        ): SecretAlias {
+            require(
+                java.util.UUID
+                    .fromString(namespace)
+                    .toString() == namespace,
+            )
+            return SecretAlias("restored-web-search.${provider.name.lowercase()}.$namespace")
+        }
+
+        internal fun validateKey(value: String) {
+            require(value.length in 1..4096 && value.all { it in '!'..'~' })
+        }
 
         fun create(
             context: Context,

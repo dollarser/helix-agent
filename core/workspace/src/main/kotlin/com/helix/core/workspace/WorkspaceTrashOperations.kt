@@ -2,9 +2,13 @@ package com.helix.core.workspace
 
 import com.helix.core.workspace.WorkspaceArtifactStore.Companion.TRASH_ENTRY_NAME
 import java.io.FileNotFoundException
+import java.io.IOException
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.util.UUID
 
 internal class WorkspaceTrashOperations(
@@ -78,8 +82,27 @@ internal class WorkspaceTrashOperations(
             throw java.nio.file.FileAlreadyExistsException("original location is occupied: $originalRel")
         }
         original.parent?.let { Files.createDirectories(it) }
-        Files.move(entry, original, StandardCopyOption.ATOMIC_MOVE)
+        if (Files.isRegularFile(entry)) {
+            restoreRegularFile(entry, original)
+        } else {
+            Files.move(entry, original)
+        }
         return TrashRestoreOutcome(originalRel, WorkspaceQuota.usageBytes(root))
+    }
+
+    private fun restoreRegularFile(
+        entry: Path,
+        original: Path,
+    ) {
+        // Android app SELinux policy can deny hard links even in private storage.
+        FileChannel.open(original, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
+            Files.copy(entry, Channels.newOutputStream(channel))
+            channel.force(true)
+        }
+        if (AtomicFileWriter.sha256Hex(original) != AtomicFileWriter.sha256Hex(entry)) {
+            throw IOException("Restored file changed; trash entry retained")
+        }
+        Files.delete(entry)
     }
 
     /**
@@ -89,7 +112,7 @@ internal class WorkspaceTrashOperations(
      * @throws FileNotFoundException when the trash entry does not exist.
      * @throws IllegalArgumentException when the reference is not a trash entry.
      */
-    fun purgeTrashEntry(trashRef: FileScopePath): PurgeOutcome {
+    fun purgeTrashEntry(trashRef: FileScopePath) {
         require(isTrashReference(trashRef.relativePath)) { "path is not a trash entry" }
         val root = resolve(trashRef.scopeId)
         val entry = resolveContained(trashRef, root)
@@ -97,7 +120,6 @@ internal class WorkspaceTrashOperations(
             throw FileNotFoundException("trash entry not found: ${trashRef.toModelReference()}")
         }
         Files.delete(entry)
-        return PurgeOutcome(trashRef.relativePath, WorkspaceQuota.usageBytes(root))
     }
 
     private fun uniqueTrashEntryName(

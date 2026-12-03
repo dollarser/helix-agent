@@ -4,15 +4,17 @@ import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.helix.core.model.ReminderRepeat
 import com.helix.core.model.ReminderTime
+import com.helix.core.storage.AuxiliaryPreviewDatabase
 import java.time.LocalDateTime
 
 @Entity(tableName = "reminders")
@@ -35,7 +37,19 @@ data class LocalReminder(
 }
 
 /** One durable fact per revision/occurrence; POSTED means OS notify accepted, never user-read. */
-@Entity(tableName = "reminder_events", primaryKeys = ["reminderId", "revision", "dueAt"])
+@Entity(
+    tableName = "reminder_events",
+    primaryKeys = ["reminderId", "revision", "dueAt"],
+    foreignKeys = [
+        ForeignKey(
+            entity = LocalReminder::class,
+            parentColumns = ["id"],
+            childColumns = ["reminderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("reminderId", "recordedAt", "revision", "dueAt"), Index("outcome")],
+)
 data class ReminderEvent(
     val reminderId: String,
     val revision: Long,
@@ -61,14 +75,17 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE id = :id")
     suspend fun get(id: String): LocalReminder?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun save(item: LocalReminder)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun event(event: ReminderEvent)
 
-    @Query("SELECT * FROM reminder_events WHERE reminderId = :id ORDER BY recordedAt DESC LIMIT 30")
-    suspend fun events(id: String): List<ReminderEvent>
+    @Query(
+        "SELECT * FROM reminder_events WHERE reminderId = :id " +
+            "ORDER BY recordedAt DESC, revision DESC, dueAt DESC LIMIT 30",
+    )
+    fun events(id: String): kotlinx.coroutines.flow.Flow<List<ReminderEvent>>
 
     @Query("SELECT * FROM reminder_events WHERE reminderId = :id AND revision = :revision AND dueAt = :due")
     suspend fun eventAt(
@@ -88,9 +105,15 @@ abstract class ReminderDatabase : RoomDatabase() {
 
 class ReminderStore(
     context: Context,
-    name: String = "reminders.db",
+    name: String = AuxiliaryPreviewDatabase.REMINDERS.fileName,
 ) {
-    private val database = Room.databaseBuilder(context.applicationContext, ReminderDatabase::class.java, name).build()
+    private val database =
+        Room
+            .databaseBuilder(context.applicationContext, ReminderDatabase::class.java, name)
+            .openHelperFactory(
+                com.helix.core.storage
+                    .PreservingSQLiteOpenHelperFactory(AuxiliaryPreviewDatabase.REMINDERS),
+            ).build()
     val portable by lazy {
         com.helix.core.storage.backup.AuxiliaryBackupRepository(
             database,

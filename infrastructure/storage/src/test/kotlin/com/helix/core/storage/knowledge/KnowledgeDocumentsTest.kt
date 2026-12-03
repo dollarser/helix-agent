@@ -1,12 +1,12 @@
 package com.helix.core.storage.knowledge
 
+import com.helix.core.storage.content.DocumentDraftRecovery
 import com.helix.core.storage.content.DocumentStorage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /** Deterministic content authority tests. Platform publication is separately device-tested. */
@@ -65,11 +65,23 @@ class KnowledgeDocumentsTest {
             assertTrue(store.notes.value.isEmpty())
         }
 
-    @Test fun duplicateIdentityFailsInsteadOfArbitrarilyChoosingOne() =
+    @Test fun duplicateIdentityBlocksOnlyItsCopiesUntilTheConflictIsRemoved() =
         runBlocking {
             store.saveNote(note("one"))
-            shared.save("notes", "conflict.md", shared.list("notes").single().bytes)
-            expectFailure { store.refresh() }
+            val canonical = shared.list("notes").single()
+            val original = shared.save("notes", "renamed.md", canonical.bytes)
+            shared.delete(canonical)
+            val copy = shared.save("notes", "conflict.md", original.bytes)
+            store.saveNote(note("healthy").copy(id = "other"))
+            store.refresh()
+            assertEquals(listOf("other"), store.searchNotes("healthy").map { it.id })
+            assertEquals(listOf("other"), store.notes.value.map { it.id })
+            val expected = "DOCUMENT_DUPLICATE_IDENTITY notes/conflict.md, notes/renamed.md"
+            assertEquals(expected, expectFailure { store.note("note") }.message)
+            assertEquals(expected, expectFailure { store.saveNote(note("overwrite")) }.message)
+            assertEquals(original.hash, shared.read(original.reference, Int.MAX_VALUE).hash)
+            shared.delete(copy)
+            assertEquals("one", store.note("note")!!.body)
         }
 
     @Test fun noteReadsLoadEachNoteAndOriginOnceAndObserveFreshOriginsByStableIdentity() =
@@ -119,24 +131,32 @@ class KnowledgeDocumentsTest {
             assertEquals("body-0", store.note(stale.id)!!.body)
         }
 
-    @Test fun duplicateOriginIdentityFailsEvenWhenUnrelatedToTheRequestedNote() =
+    @Test fun duplicateOriginIsolatesOnlyTheDependentNote() =
+        runBlocking {
+            store.saveNote(note("body"))
+            val other = note("other").copy(id = "other", generatedDraft = "draft")
+            store.saveNote(other)
+            val origin = history.list("origins").single()
+            val duplicate = history.save("origins", "duplicate.md", origin.bytes)
+            assertEquals("body", store.note("note")!!.body)
+            assertEquals(listOf("note"), store.notes.value.map { it.id })
+            assertEquals(
+                "DOCUMENT_DUPLICATE_IDENTITY origins/duplicate.md, origins/other.md",
+                expectFailure { store.note("other") }.message,
+            )
+            history.delete(duplicate)
+            assertEquals("draft", store.note("other")!!.generatedDraft)
+        }
+
+    @Test fun malformedOriginDoesNotPublishMissingOriginDefaults() =
         runBlocking {
             store.saveNote(note("body"))
             store.saveNote(note("other").copy(id = "other", generatedDraft = "draft"))
             val origin = history.list("origins").single()
-            history.save("origins", "duplicate.md", origin.bytes)
-            val before = store.notes.value
-            expectFailure { store.note("note") }
-            assertEquals(before, store.notes.value)
-        }
-
-    @Test fun malformedOriginFailsInsteadOfPublishingMissingOriginDefaults() =
-        runBlocking {
-            store.saveNote(note("body"))
-            val before = store.notes.value
-            history.save("origins", "broken.md", "unrecognized".toByteArray())
-            expectFailure { store.note("note") }
-            assertEquals(before, store.notes.value)
+            history.save("origins", origin.name, "unrecognized".toByteArray(), origin)
+            assertEquals("body", store.note("note")!!.body)
+            expectFailure { store.note("other") }
+            assertEquals(listOf("note"), store.notes.value.map { it.id })
         }
 
     @Test fun failureDoesNotPublishSavedStateOrChangeBody() =
@@ -251,11 +271,157 @@ class KnowledgeDocumentsTest {
             assertTrue(store.search("\" OR *").isEmpty())
         }
 
-    @Test fun malformedFormatAndOversizedIdentityDoNotBecomeEmptySuccess() =
+    @Test fun deleteChecksTheRevisionSelectedBeforeExternalEdit() =
         runBlocking {
+            val selected = store.insert(CollectedSource("source", "title", 1, "share", "", "old"))
+            val edited = store.save(selected.copy(rawText = "new"))
+            assertEquals("DOCUMENT_CONFLICT_RELOAD", expectFailure { store.remove(selected) }.message)
+            assertEquals(edited, store.get(selected.id))
+            store.remove(edited)
+            assertNull(store.get(selected.id))
+        }
+
+    @Test fun incrementalDecodeReusesHealthyDocumentAndRechecksExternallyChangedLinks() =
+        runBlocking {
+            store.saveNote(note("healthy"))
+            val links = listOf(KnowledgeNoteSource("edited", "source", "frozen", "", 1, "", "hash", "READY"))
+            val edited = note("other").copy(id = "edited")
+            val original = shared.save("notes", "external.md", KnowledgeDocumentCodec.note(edited, links).toByteArray())
+            val catalog = KnowledgeDocumentCatalog(shared)
+            val first = catalog.records("notes")
+            val wrongOwner = links.single().copy(noteId = "elsewhere")
+            val invalid = KnowledgeDocumentCodec.note(edited, listOf(wrongOwner))
+            shared.save("notes", original.name, invalid.toByteArray(), original)
+            val next = catalog.records("notes")
+            assertTrue(first.getValue("note")!!.document === next.getValue("note")!!.document)
+            assertNull(next.getValue("edited"))
+            expectFailure { store.note("edited") }
+            val current = shared.read(original.reference, Int.MAX_VALUE)
+            val duplicate = KnowledgeDocumentCodec.note(edited, links + links)
+            val broken = shared.save("notes", original.name, duplicate.toByteArray(), current)
+            expectFailure { store.noteSources("edited") }
+            shared.save("notes", original.name, original.bytes, broken)
+            assertEquals(links, store.noteSources("edited"))
+        }
+
+    @Test fun malformedFileManifestCannotBreakSearchOrReferenceResolutionForOtherSources() =
+        runBlocking {
+            val good = store.insert(CollectedSource("good", "match", 1, "share", "", "text"))
+            val malformed = KnowledgeDocumentCodec.source(good.copy(id = "bad", filesJson = "[1]"))
+            shared.save("sources", "renamed.md", malformed.toByteArray())
+            val badReport = KnowledgeDocumentCodec.source(good.copy(id = "report", extraction = "{"))
+            shared.save("sources", "report.md", badReport.toByteArray())
+            assertEquals(listOf(good), store.search("match"))
+            assertEquals("DOCUMENT_INVALID_RECORD sources/report.md", expectFailure { store.get("report") }.message)
+            assertEquals("DOCUMENT_INVALID_RECORD sources/renamed.md", expectFailure { store.get("bad") }.message)
+        }
+
+    @Test fun ineligibleMatchesCannotExhaustTheRetrievalCandidateBudget() =
+        runBlocking {
+            val visible = store.insert(CollectedSource("visible", "title", 1, "share", "", "needle"))
+            repeat(128) { index ->
+                val item =
+                    visible.copy(
+                        id = "record-$index",
+                        receivedAt = 2,
+                        state = if (index % 2 == 0) "DELETING" else "READY",
+                        extracted = if (index % 2 == 0) "needle" else "different searchable text",
+                    )
+                shared.save("sources", "${item.id}.md", KnowledgeDocumentCodec.source(item).toByteArray())
+            }
+            assertEquals(listOf(visible), store.retrievalCandidates(listOf("needle")))
+        }
+
+    @Test fun malformedMarkdownAndInvalidTypedMetadataLeaveHealthyRecordsUsable() =
+        runBlocking {
+            store.saveNote(note("body"))
             shared.save("notes", "broken.md", "unrecognized".toByteArray())
-            expectFailure { store.refresh() }
-            assertTrue(store.notes.value.isEmpty())
+            shared.save("notes", "encoding.md", byteArrayOf(0xff.toByte()))
+            val invalid = KnowledgeDocumentCodec.note(note("bad").copy(id = "invalid"), emptyList())
+            val invalidLinks = invalid.replace("\"sources\":[]", "\"sources\":{}")
+            shared.save("notes", "renamed.md", invalidLinks.toByteArray())
+            val oversized = KnowledgeDocumentCodec.note(note("bad").copy(id = "x".repeat(101)), emptyList())
+            shared.save("notes", "oversized.md", oversized.toByteArray())
+            store.refresh()
+            assertEquals(listOf("note"), store.notes.value.map { it.id })
+            assertEquals("DOCUMENT_INVALID_RECORD notes/renamed.md", expectFailure { store.note("invalid") }.message)
+            expectFailure { store.saveNote(note("replacement").copy(id = "broken")) }
+            store.saveNote(store.note("note")!!.copy(body = "updated"))
+            assertEquals("updated", store.searchNotes("updated").single().body)
+            assertEquals(5, shared.list("notes").size)
+        }
+
+    @Test fun damagedSourceAndDuplicateAnswerLeaveOtherIdentitiesReadable() =
+        runBlocking {
+            val source = store.insert(CollectedSource("good", "Title", 1, "share", "", "body"))
+            val encoded = KnowledgeDocumentCodec.source(source.copy(id = "bad"))
+            val bad = encoded.replace("\"receivedAt\":1", "\"receivedAt\":[]")
+            shared.save("sources", "renamed.md", bad.toByteArray())
+            val answer = KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Body")
+            store.saveAnswer(answer)
+            history.save("answers", "copy.md", history.list("answers").single().bytes)
+            store.saveAnswer(answer.copy(id = "other"))
+            store.refresh()
+            assertEquals(source, store.get("good"))
+            expectFailure { store.remove(source.copy(id = "bad")) }
+            assertEquals(listOf("other"), store.answers.value.map { it.id })
+            assertEquals(
+                "DOCUMENT_DUPLICATE_IDENTITY answers/answer.md, answers/copy.md",
+                expectFailure { store.answer("answer") }.message,
+            )
+        }
+
+    @Test fun storageListFailureBeforeDecodePropagatesToCaller() =
+        runBlocking {
+            store.saveNote(note("healthy"))
+            val unavailable =
+                object : DocumentStorage by shared {
+                    override fun list(directory: String): List<DocumentStorage.File> {
+                        if (directory == "notes") throw java.io.IOException("read failed")
+                        return shared.list(directory)
+                    }
+                }
+            try {
+                KnowledgeStore(unavailable, history).refresh()
+                throw AssertionError("Expected storage failure")
+            } catch (failure: java.io.IOException) {
+                assertEquals("read failed", failure.message)
+            }
+        }
+
+    @Test fun malformedDraftLeavesOtherPendingSavesRecoverable() =
+        runBlocking {
+            val encoded = KnowledgeDocumentCodec.note(note("draft body"), emptyList())
+            shared.save("drafts", "good", encoded.toByteArray())
+            val bad = shared.save("drafts", "bad", "broken".toByteArray())
+            val recovery =
+                object : DocumentStorage by shared, DocumentDraftRecovery {
+                    override fun drafts() = shared.list("drafts").map { DocumentDraftRecovery.Draft(it.name, it) }
+
+                    override fun completeDraft(
+                        token: String,
+                        expectedHash: String,
+                    ) {
+                        shared.delete(shared.list("drafts").single { it.name == token && it.hash == expectedHash })
+                    }
+                }
+            val reopened = KnowledgeStore(recovery, history)
+            reopened.refresh()
+            assertEquals(listOf("good"), reopened.pendingSaves.value.map { it.token })
+            val id = reopened.recoverSaveAsNote("good")
+            assertEquals("draft body", reopened.note(id)!!.body)
+            assertEquals(bad.hash, shared.list("drafts").single().hash)
+        }
+
+    @Test fun ambiguousSavedNoteNeverCreatesAnotherNoteOnRetry() =
+        runBlocking {
+            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Body"))
+            val id = store.saveAnswerAsNote("answer", emptyList())
+            val original = shared.list("notes").single()
+            shared.save("notes", "copy.md", original.bytes)
+            expectFailure { store.saveAnswerAsNote("answer", emptyList()) }
+            assertEquals(2, shared.list("notes").size)
+            assertEquals(id, store.answer("answer")!!.savedNoteId)
         }
 
     @Test fun metadataCannotTerminateTheMarkdownComment() {
@@ -266,15 +432,15 @@ class KnowledgeDocumentsTest {
 
     private fun note(body: String) = KnowledgeNote("note", "Title", body, 1, 2)
 
-    private suspend fun expectFailure(action: suspend () -> Unit) {
+    private suspend fun expectFailure(action: suspend () -> Unit): RuntimeException {
         try {
             action()
-            fail("Expected explicit failure")
-        } catch (
-            _: IllegalArgumentException,
-        ) {
-        } catch (_: IllegalStateException) {
+        } catch (failure: IllegalArgumentException) {
+            return failure
+        } catch (failure: IllegalStateException) {
+            return failure
         }
+        throw AssertionError("Expected explicit failure")
     }
 
     private class MemoryDocuments : DocumentStorage {

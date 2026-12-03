@@ -155,18 +155,19 @@ class KnowledgeService(
         mutation.withLock {
             val current = requireNotNull(store.get(id))
             check(expected == null || current == expected) { "Source changed; reload before deletion" }
-            store.save(current.copy(state = "DELETING", detail = "delete-pending"))
-            deleteSource(id)
+            val deleting = store.save(current.copy(state = "DELETING", detail = "delete-pending"))
+            deleteSource(deleting)
             deletionError.value = store.unfinished().any { it.state == "DELETING" }
         }
     }
 
-    private suspend fun deleteSource(id: String) {
+    private suspend fun deleteSource(expected: CollectedSource) {
+        val id = expected.id
         require(id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
         store.documents.references("originals/$id").forEach { reference ->
             store.documents.delete(store.documents.read(reference, 16 * 1024 * 1024))
         }
-        store.remove(id)
+        store.remove(expected)
     }
 
     val recovery =

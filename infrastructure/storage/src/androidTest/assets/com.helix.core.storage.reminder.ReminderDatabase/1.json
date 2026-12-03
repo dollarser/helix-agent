@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "844e66071d5618ca35291fa9c6d04967",
+    "identityHash": "266c06520512417c68b39364749dd291",
     "entities": [
       {
         "tableName": "reminders",
@@ -95,7 +95,7 @@
       },
       {
         "tableName": "reminder_events",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reminderId` TEXT NOT NULL, `revision` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`reminderId`, `revision`, `dueAt`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reminderId` TEXT NOT NULL, `revision` INTEGER NOT NULL, `dueAt` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `recordedAt` INTEGER NOT NULL, PRIMARY KEY(`reminderId`, `revision`, `dueAt`), FOREIGN KEY(`reminderId`) REFERENCES `reminders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "reminderId",
@@ -135,12 +135,48 @@
             "revision",
             "dueAt"
           ]
-        }
+        },
+        "indices": [
+          {
+            "name": "index_reminder_events_reminderId_recordedAt_revision_dueAt",
+            "unique": false,
+            "columnNames": [
+              "reminderId",
+              "recordedAt",
+              "revision",
+              "dueAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_events_reminderId_recordedAt_revision_dueAt` ON `${TABLE_NAME}` (`reminderId`, `recordedAt`, `revision`, `dueAt`)"
+          },
+          {
+            "name": "index_reminder_events_outcome",
+            "unique": false,
+            "columnNames": [
+              "outcome"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_events_outcome` ON `${TABLE_NAME}` (`outcome`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "reminders",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "reminderId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '844e66071d5618ca35291fa9c6d04967')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '266c06520512417c68b39364749dd291')"
     ]
   }
 }

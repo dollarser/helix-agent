@@ -3,6 +3,7 @@ package com.helix.app.scheduled
 import com.helix.core.storage.scheduled.ScheduledAgentRule
 import com.helix.core.storage.scheduled.ScheduledAttempt
 import com.helix.core.storage.scheduled.ScheduledOccurrence
+import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,6 +18,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduledAgentLifecycleDeviceTest {
+    @Test fun tiedHistoryWindowsPreserveOwnedAttemptOutsideRecentAttempts() =
+        runBlocking {
+            ScheduledFixture().use { f ->
+                val rule = f.save()
+                val dao = f.store.dao
+                val snapshot = ScheduledRuleSnapshot.encode(rule)
+
+                fun attemptId(n: Int) = n.toString().padStart(3, '0')
+                f.store.transaction {
+                    for (due in 101L downTo 1L) {
+                        dao.save(ScheduledOccurrence(rule.id, rule.revision, due, snapshot, "UNKNOWN", 1, "000"))
+                    }
+                    for (n in 200 downTo 0) {
+                        val due = if (n == 0) 101L else 1L
+                        dao.save(
+                            ScheduledAttempt(attemptId(n), rule.id, rule.revision, due, rule.sessionId, "UNKNOWN", 1),
+                        )
+                    }
+                }
+                val rows = f.service.occurrences.first()
+                assertEquals((101L downTo 2L).toList(), rows.map { it.occurrence.dueAt })
+                assertEquals("UNKNOWN", rows.first().lastAttemptState)
+                assertTrue(rows.drop(1).all { it.lastAttemptState == null })
+                assertEquals((200 downTo 1).map(::attemptId), dao.observeAttempts().first().map { it.id })
+                assertEquals(200, dao.attemptsAt(rule.id, rule.revision, 1))
+            }
+        }
+
     @Test fun previewAndDisabledSaveCannotExecute() =
         runBlocking {
             ScheduledFixture().use { f ->
@@ -109,6 +138,7 @@ class ScheduledAgentLifecycleDeviceTest {
                         .observeOccurrences()
                         .first()
                         .single()
+                        .occurrence
                         .outcome,
                 )
                 assertTrue(
@@ -186,6 +216,7 @@ class ScheduledAgentLifecycleDeviceTest {
                                 .observeOccurrences()
                                 .first()
                                 .single()
+                                .occurrence
                                 .ruleJson,
                         ).sessionId,
                 )
@@ -461,6 +492,7 @@ class ScheduledAgentLifecycleDeviceTest {
                         .observeOccurrences()
                         .first()
                         .single()
+                        .occurrence
                 assertEquals(300_000L, ScheduledRuleSnapshot.decode(occurrence.ruleJson).runtimeBudgetMillis)
                 // Existing fixed-default confirmations retain that exact budget without deleting their data.
                 val originalDefault = fixture.service.prepare(fixture.draft(), 120_000)
@@ -509,6 +541,7 @@ class ScheduledAgentLifecycleDeviceTest {
                         .observeOccurrences()
                         .first()
                         .single()
+                        .occurrence
                 assertEquals(300_000L, ScheduledRuleSnapshot.decode(occurrence.ruleJson).runtimeBudgetMillis)
                 fixture.execution.hold?.complete(Unit)
                 producer.await()

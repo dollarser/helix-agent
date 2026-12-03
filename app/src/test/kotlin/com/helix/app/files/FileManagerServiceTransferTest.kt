@@ -182,7 +182,10 @@ class FileManagerServiceTransferTest {
 
         assertEquals(TransferItemStatus.COMPLETED, result.items.single().status)
         assertEquals("new", String(Files.readAllBytes(scopeRoot.resolve("input/doc.txt"))))
-        assertTrue("the overwritten file goes to the trash (restorable)", service.listTrash(workspaceId).isNotEmpty())
+        assertTrue(
+            "the overwritten file goes to the trash (restorable)",
+            service.trashSnapshot(workspaceId).isNotEmpty(),
+        )
     }
 
     @Test

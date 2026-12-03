@@ -28,6 +28,13 @@ class CliReplayMaintenanceTest {
         val decoded = CliModelRequestCodec.decodeEnvelope(bytes)
         assertEquals(request, decoded.request)
         assertEquals(owner, decoded.replayOwner)
+        assertThrows(IllegalArgumentException::class.java) {
+            CliModelRequestCodec.encode(request, CliModelProvider.ANTIGRAVITY)
+        }
+        val missing = bytes.decodeToString().replace("\"replayOwner\":\"$owner\",", "")
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { CliModelRequestCodec.decodeEnvelope(missing.toByteArray()) }
         assertNotEquals(
             CliReplayMaintenance.hash(bytes),
             CliReplayMaintenance.hash(

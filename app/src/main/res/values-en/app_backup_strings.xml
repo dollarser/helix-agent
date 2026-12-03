@@ -9,7 +9,7 @@
     <string name="app_backup_password">Backup password (at least 12 characters)</string>
     <string name="app_backup_privacy">Ordinary chats and configuration are not encrypted. Keep the archive safe. Account sessions, OAuth sessions and system permissions are excluded.</string>
     <string name="app_backup_export">Export backup</string>
-    <string name="app_backup_save">Save backup</string>
+    <string name="app_backup_save">Choose backup folder</string>
     <string name="app_backup_missing">%1$d source files are unavailable. Their records are preserved, but their file content cannot be restored.</string>
     <string name="app_backup_select">Choose backup to restore</string>
     <string name="app_backup_restore_preview">Restore preview</string>
@@ -18,6 +18,7 @@
     <string name="app_backup_public_conflict">Public materials are added only when absent; conflicts stop restoration. Full validation precedes queuing. Close and reopen the app to restore, with rollback on failure.</string>
     <string name="app_backup_confirm">Confirm replacement and close app</string>
     <string name="app_backup_ready">Backup exported</string>
+    <string name="app_backup_partial">Export did not finish. A partial ZIP may remain in the selected folder.</string>
     <string name="app_backup_failed">Backup or preflight failed; restoration has not started. Check the file, available space and selected content.</string>
     <string name="app_backup_bad_password">Incorrect password or damaged encrypted credentials</string>
     <string name="app_backup_active">Stop active tasks and terminals before restoring</string>

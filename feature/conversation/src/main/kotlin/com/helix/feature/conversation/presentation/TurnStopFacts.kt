@@ -1,9 +1,6 @@
 package com.helix.feature.conversation.presentation
 
 import com.helix.core.model.ToolCallState
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.jsonObject
 
 /** Tool verification is a recorded tool effect, never a claim of business completion. */
 enum class StopEffect { VERIFIED, RECORDED, UNKNOWN, NOT_STARTED }
@@ -55,13 +52,4 @@ fun stopEffect(
         else -> {
             StopEffect.UNKNOWN
         }
-    }
-
-/** Missing or malformed audit cannot prove non-execution. */
-fun auditProvesNotStarted(payload: String?): Boolean =
-    try {
-        val fields = payload?.let { Json.parseToJsonElement(it).jsonObject }
-        fields?.containsKey("executionStartedAt") == true && fields["executionStartedAt"] == JsonNull
-    } catch (_: IllegalArgumentException) {
-        false
     }

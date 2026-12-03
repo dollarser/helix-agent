@@ -72,6 +72,20 @@ class PortableRestoreRecordsTest {
         assertEquals(expectedPath, AppBackupCapture.text(attachment, "relativePath"))
     }
 
+    @Test fun searchCredentialsAreProviderScopedAndFreshOnEveryRestore() {
+        val keys = mapOf("web-search/TAVILY" to "synthetic-tavily", "web-search/DEEPSEEK" to "synthetic-deepseek")
+        val first = PortableRestoreRecords(records(), emptySet(), keys)
+        val second = PortableRestoreRecords(records(), emptySet(), keys)
+        assertEquals("synthetic-tavily", first.credentials["restored-web-search.tavily.${first.restoreId}"])
+        assertEquals("synthetic-deepseek", first.credentials["restored-web-search.deepseek.${first.restoreId}"])
+        assertNotEquals(first.credentials.keys, second.credentials.keys)
+        for (invalid in listOf("web-search/UNKNOWN" to "fixture", "web-search/TAVILY" to "bad\nheader")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                PortableRestoreRecords(records(), emptySet(), mapOf(invalid))
+            }
+        }
+    }
+
     @Test fun credentialAliasesAreFreshAndAccountSessionsCannotBeImported() {
         val plan = PortableRestoreRecords(records(), emptySet(), mapOf("synthetic" to "FAKE_KEY"))
         assertFalse(plan.credentials.containsKey("synthetic"))

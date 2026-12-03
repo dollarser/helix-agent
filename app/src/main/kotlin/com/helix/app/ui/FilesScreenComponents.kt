@@ -221,7 +221,11 @@ internal fun TrashRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                formatSize(entry.sizeBytes),
+                when {
+                    entry.isDirectory -> stringResource(R.string.files_folder_type)
+                    entry.sizeBytes != null -> formatSize(entry.sizeBytes)
+                    else -> stringResource(R.string.files_file_unavailable)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

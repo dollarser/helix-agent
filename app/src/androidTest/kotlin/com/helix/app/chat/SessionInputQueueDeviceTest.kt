@@ -31,7 +31,9 @@ import com.helix.feature.conversation.application.MessageEditResult
 import com.helix.feature.conversation.input.ChatSubmission
 import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.helix.provider.api.ProbeOutcome
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -369,6 +371,37 @@ class SessionInputQueueDeviceTest {
                         it.role == "USER" && storage.messages.readContent(it) == "send this now"
                     },
                 )
+            }
+        }
+
+    @Test fun idleSubmissionIsNeverProjectedAsQueuedButBusySubmissionIs() =
+        runBlocking {
+            fixture { chat, session, entered, release, _ ->
+                val idle = submission(session, "send directly")
+                val busy = submission(session, "wait for reply")
+                val projected = java.util.concurrent.ConcurrentLinkedQueue<String>()
+                val observing = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val waiting = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val reader =
+                    launch(kotlinx.coroutines.Dispatchers.Default) {
+                        chat.observeSessionInputDelivery(session).collect {
+                            val ids = chat.pendingInputViews(session).await().map { it.inputId }
+                            projected.addAll(ids)
+                            observing.complete(Unit)
+                            if (busy.clientRequestId in ids) waiting.complete(Unit)
+                        }
+                    }
+                try {
+                    kotlinx.coroutines.withTimeout(10_000) { observing.await() }
+                    compose.awaitAdmittedTurn(chat.sendSubmission(idle).await())
+                    assertTrue(entered.await(10, TimeUnit.SECONDS))
+                    assertTrue(chat.sendSubmission(busy).await().outcome is ChatSubmissionOutcome.Enqueued)
+                    kotlinx.coroutines.withTimeout(10_000) { waiting.await() }
+                    assertFalse(idle.clientRequestId in projected)
+                } finally {
+                    release.countDown()
+                    reader.cancelAndJoin()
+                }
             }
         }
 

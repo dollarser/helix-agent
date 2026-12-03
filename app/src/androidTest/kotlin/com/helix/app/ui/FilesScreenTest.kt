@@ -318,7 +318,7 @@ class FilesScreenTest {
     fun emptyTrashConfirmsCountAndDeletesOnlyConfirmedEntries() {
         val files = container.fileManager
         val scopeId = files.defaultSource.scopeId
-        for (name in listOf("first.txt", "second.txt", "late.txt")) seed("work/$name", name)
+        for (name in listOf("first.txt", "second.txt", "at-confirm.txt", "late.txt")) seed("work/$name", name)
         files.trash(scopeId, "work/first.txt")
         files.trash(scopeId, "work/second.txt")
         composeRule.navigateTo("files")
@@ -326,18 +326,54 @@ class FilesScreenTest {
         composeRule.onNodeWithTag("files-home-trash").performScrollTo().performClick()
         waitTagPrefix("files-trash-entry-")
         composeRule.onNodeWithTag("files-trash-empty").performClick()
+        waitTag("files-trash-confirm-message")
         val expected = composeRule.activity.getString(com.helix.app.R.string.files_empty_trash_confirm, 2)
         composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains(expected)
         composeRule.onNodeWithTag("files-trash-cancel").performClick()
-        assertEquals(2, files.listTrash(scopeId).size)
+        assertEquals(2, files.trashSnapshot(scopeId).size)
 
+        files.trash(scopeId, "work/at-confirm.txt")
         composeRule.onNodeWithTag("files-trash-empty").performClick()
-        composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains(expected)
+        waitTag("files-trash-confirm-message")
+        composeRule.onNodeWithTag("files-trash-confirm-message").assertTextContains(
+            composeRule.activity.getString(com.helix.app.R.string.files_empty_trash_confirm, 3),
+        )
         files.trash(scopeId, "work/late.txt")
         composeRule.onNodeWithTag("files-trash-confirm").performClick()
         composeRule.waitUntil(10_000) {
-            files.listTrash(scopeId).map { it.originalRelativePath } == listOf("work/late.txt")
+            files.trashSnapshot(scopeId).map { it.originalRelativePath } == listOf("work/late.txt")
         }
+    }
+
+    @Test
+    fun trashPageAndPartialRetryKeepNewArrivalsOutsideTheConfirmedSet() {
+        val trash = wsRoot.resolve(".helix/trash")
+        repeat(50) { trash.resolve("1700000000000-deadbeef__work%2Fitem-$it").writeText("x") }
+        val folder = trash.resolve("1700000000001-deadbeef__work%2Ffolder").apply { mkdir() }
+        val original = wsRoot.resolve("work/keep").apply { writeText("keep") }
+        val link = folder.resolve("link").toPath()
+        java.nio.file.Files
+            .createSymbolicLink(link, original.toPath())
+        composeRule.navigateTo("files")
+        waitTag("files-home-trash")
+        composeRule.onNodeWithTag("files-home-trash").performScrollTo().performClick()
+        waitTag("files-trash-next")
+        composeRule.onNodeWithTag("files-trash-next").performClick()
+        waitTag("files-trash-entry-${folder.name}")
+        composeRule.onNodeWithTag("files-trash-empty").performClick()
+        waitTag("files-trash-confirm-message")
+        composeRule.onNodeWithTag("files-trash-confirm").performClick()
+        waitTag("files-trash-retry")
+        assertEquals(listOf(folder.name), trash.list()?.toList())
+        assertEquals("keep", original.readText())
+        java.nio.file.Files
+            .delete(link)
+        val late = trash.resolve("1700000000002-deadbeef__work%2Flate").apply { writeText("late") }
+        composeRule.onNodeWithTag("files-trash-retry").performClick()
+        waitTag("files-trash-confirm-message")
+        composeRule.onNodeWithTag("files-trash-confirm").performClick()
+        composeRule.waitUntil(5_000) { !folder.exists() }
+        assertEquals("late", late.readText())
     }
 
     // ── 新建文件夹 + 分享 action presence ────────────────────────────────────────────────

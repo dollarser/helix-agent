@@ -85,7 +85,7 @@ internal class KnowledgeAgentAccess(
                 if (terms.isEmpty()) {
                     emptyList()
                 } else {
-                    KnowledgeRetrieval.rank(store.retrievalCandidates(terms), terms).filter { it.state != "DELETING" }
+                    KnowledgeRetrieval.rank(store.retrievalCandidates(terms), terms)
                 }
             val notes = store.boundedNoteSearch(query, 8)
             val sourceItems =

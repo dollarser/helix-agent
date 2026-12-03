@@ -43,6 +43,15 @@ internal class AppBackupProfileFiles(
                 .map { it.jsonPrimitive.content }
                 .toSet()
         require(payloads.all { it == "app" || it in identities.workspaceClones }) { "BACKUP_WORKSPACE_INVALID" }
+        require(
+            groups["workspace"].orEmpty().all {
+                it
+                    .getValue("path")
+                    .jsonPrimitive.content
+                    .substringBefore('/') in
+                    payloads
+            },
+        )
         if ("app" in payloads) {
             val target = File(privateFiles, "workspace").apply { check(mkdirs()) }
             copyWorkspace("workspace", "app", target)
@@ -163,6 +172,10 @@ internal class AppBackupProfileFiles(
         PortableFileSet.safePath(relative)
         val destination = File(target, relative)
         require(destination.toPath().normalize().startsWith(target.toPath()))
+        if ("directory" in descriptor) {
+            check(destination.isDirectory || destination.mkdirs())
+            return
+        }
         val parent = requireNotNull(destination.parentFile)
         check(parent.isDirectory || parent.mkdirs())
         Files.copy(blob(descriptor).toPath(), destination.toPath())

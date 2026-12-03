@@ -15,9 +15,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.util.UUID
 
 internal object ProfileReplacement {
     val lock = Any()
+    val previewPrefix = "stage-${UUID.randomUUID()}-"
 
     @Volatile var consumersStarted = false
 
@@ -36,7 +40,11 @@ internal class ProfileRestoreCoordinator(
     private val pointer = File(home, "pending.json")
     private val data = requireNotNull(context.filesDir.parentFile)
 
-    fun stageDirectory(): File = File(home, "stage-${java.util.UUID.randomUUID()}").apply { check(mkdirs()) }
+    fun stageDirectory(): File =
+        synchronized(ProfileReplacement.lock) {
+            check(Files.isDirectory(home.toPath(), LinkOption.NOFOLLOW_LINKS) || home.mkdirs())
+            File(home, ProfileReplacement.previewPrefix + UUID.randomUUID()).apply { check(mkdir()) }
+        }
 
     fun queue(
         prepared: PreparedProfileRestore,
@@ -50,7 +58,7 @@ internal class ProfileRestoreCoordinator(
                 check(!pointer.exists()) { "RESTORE_ALREADY_PENDING" }
                 check(storage.turns.listActive().all { it.state == "NEEDS_REVIEW" }) { "RESTORE_TURNS_ACTIVE" }
                 require(prepared.directory.canonicalFile.parentFile == home.canonicalFile)
-                val previousPreferences = PortablePreferences.capture(context).toString()
+                val previousPreferences = LocalRollbackPreferences.capture(context).toString()
                 File(prepared.directory, "previous-preferences.json").writeText(previousPreferences)
                 val transaction = transaction(prepared.directory)
                 transaction.queue(prepared.roots)
@@ -75,12 +83,15 @@ internal class ProfileRestoreCoordinator(
     @Suppress("TooGenericExceptionCaught")
     fun recoverBeforeConsumers() =
         synchronized(ProfileReplacement.lock) {
-            cleanupCompleted()
-            if (!pointer.exists()) return@synchronized
+            require(!Files.isSymbolicLink(home.toPath()))
+            val hasPointer = Files.exists(pointer.toPath(), LinkOption.NOFOLLOW_LINKS)
+            val plan = if (hasPointer) readPointer() else null
+            val directory = plan?.let(::directory)
+            cleanupCompleted(directory?.name)
+            cleanupAbandonedPreviews(directory?.name)
+            if (plan == null || directory == null) return@synchronized
             ProfileReplacement.restoreAttempted = true
             check(!ProfileReplacement.consumersStarted) { "RESTORE_CLOSE_AND_REOPEN" }
-            val plan = readPointer()
-            val directory = directory(plan)
             val transaction = transaction(directory)
             val library = RestoreLibraryDocuments(publicDocuments(), File(directory, "public-publications.json"))
             abortInterrupted(plan, directory, transaction, library)
@@ -108,7 +119,11 @@ internal class ProfileRestoreCoordinator(
                     val outcome = transaction.recover()
                     check(outcome == RestoreFileTransaction.Outcome.RESTORED) { "RESTORE_REPLACEMENT_FAILED" }
                 }
-                PortablePreferences.refreshLoaded(context, state.getValue("preferences") as JsonObject)
+                PortablePreferences.refreshLoaded(
+                    context,
+                    state.getValue("preferences") as JsonObject,
+                    state.getValue("searchNamespace").jsonPrimitive.content,
+                )
             } catch (failure: Exception) {
                 rollback(directory, transaction, library)
                 throw failure
@@ -158,7 +173,7 @@ internal class ProfileRestoreCoordinator(
     private fun restorePreviousPreferences(directory: File) {
         val content = File(directory, "previous-preferences.json").readText()
         val previous = Json.parseToJsonElement(content) as JsonObject
-        PortablePreferences.refreshLoaded(context, previous, resetAuthorization = false)
+        LocalRollbackPreferences.restore(context, previous)
     }
 
     /** Keep rollback roots until all selected consumers have initialized successfully. */
@@ -173,17 +188,19 @@ internal class ProfileRestoreCoordinator(
     private fun finishStage(directory: File) {
         AtomicFileWriter.writeAtomic(File(home, "cleanup-${directory.name}").toPath(), byteArrayOf())
         check(pointer.delete())
-        cleanupCompleted()
+        cleanupCompleted(null)
     }
 
-    private fun cleanupCompleted() {
+    private fun cleanupCompleted(active: String?) {
         // Completion marker and pending deletion are separate durable writes. A crash between
         // them must not delete the stage still needed by recovery or rollback.
-        val active = if (pointer.exists()) directory(readPointer()).name else null
-        home.listFiles().orEmpty().filter { it.name.matches(Regex("cleanup-stage-[a-f0-9-]{36}")) }.forEach { marker ->
-            if (marker.name.removePrefix("cleanup-") == active) return@forEach
+        home.listFiles().orEmpty().forEach { marker ->
+            if (!marker.name.startsWith("cleanup-")) return@forEach
+            val name = marker.name.removePrefix("cleanup-")
+            if (!STAGE_NAME.matches(name)) return@forEach
+            if (name == active) return@forEach
             try {
-                safeDeleteBackupTree(File(home, marker.name.removePrefix("cleanup-")))
+                safeDeleteBackupTree(File(home, name))
                 if (!marker.delete()) throw java.io.IOException("RESTORE_CLEANUP_DEFERRED")
             } catch (_: java.io.IOException) {
                 // Replacement has committed; retain a durable cleanup receipt for the next start.
@@ -192,8 +209,21 @@ internal class ProfileRestoreCoordinator(
         }
     }
 
+    private fun cleanupAbandonedPreviews(pending: String?) {
+        home.listFiles().orEmpty().forEach { stage ->
+            if (stage.name == pending || stage.name.startsWith(ProfileReplacement.previewPrefix)) return@forEach
+            if (STAGE_NAME.matches(stage.name) && Files.isDirectory(stage.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    safeDeleteBackupTree(stage)
+                } catch (_: java.io.IOException) {
+                    android.util.Log.w("HelixRestore", "Abandoned preview cleanup deferred")
+                }
+            }
+        }
+    }
+
     private fun readPointer(): JsonObject {
-        require(pointer.length() <= 4096)
+        require(Files.isRegularFile(pointer.toPath(), LinkOption.NOFOLLOW_LINKS) && pointer.length() <= 4096)
         val value = Json.parseToJsonElement(pointer.readText()) as JsonObject
         require(value.keys == setOf("directory", "phase"))
         require(value.getValue("phase").jsonPrimitive.content in setOf("QUEUED", "APPLYING", "ROLLBACK"))
@@ -202,8 +232,8 @@ internal class ProfileRestoreCoordinator(
 
     private fun directory(plan: JsonObject): File {
         val name = plan.getValue("directory").jsonPrimitive.content
-        require(name.matches(Regex("stage-[a-f0-9-]{36}")))
-        return File(home, name).also { require(it.isDirectory && it.canonicalFile.parentFile == home.canonicalFile) }
+        require(STAGE_NAME.matches(name))
+        return File(home, name).also { require(Files.isDirectory(it.toPath(), LinkOption.NOFOLLOW_LINKS)) }
     }
 
     private fun archiveMembers(directory: File): Map<String, File> {
@@ -217,6 +247,11 @@ internal class ProfileRestoreCoordinator(
     }
 
     private fun transaction(directory: File) = RestoreFileTransaction(data, directory, ::permitted)
+
+    private companion object {
+        const val UUID_PATTERN = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
+        val STAGE_NAME = Regex("stage-(?:$UUID_PATTERN-)?$UUID_PATTERN")
+    }
 
     private fun permitted(path: String): Boolean =
         path in

@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
  *
  * - 归属 / 版本 / READY 行 / 一致性 (R2 task 2): a PLAN-mode `plan_submit` succeeds and its
  *   durable facts agree — the plan row is READY with the exact submitted artifact (v1), the
- *   tool-call row is COMPLETED as `plan_submit` v2 on the same turn, and the audit row settles
+ *   tool-call row is COMPLETED as `plan_submit` v1 on the same turn, and the audit row settles
  *   SUCCESS correlated to the same call. One call adds exactly ONE plan row (non-idempotent:
  *   never double-inserted by the single call).
  * - 伪造 Turn 参数被拒绝 (R2 task 3): a turn id that never resolved is rejected BEFORE any row
@@ -179,7 +179,6 @@ class PlanSubmitIntegrationDeviceTest {
                     row.type,
                     row.actor,
                     row.redactedPayload,
-                    row.timestamp,
                 )
                     ?: error("audit row must parse")
             Json.parseToJsonElement(row.redactedPayload).jsonObject to record
@@ -229,7 +228,7 @@ class PlanSubmitIntegrationDeviceTest {
         assertEquals(listOf("single writer during update"), artifact.assumptions)
         assertEquals(1, artifact.version)
 
-        // Ownership + version + consistency: the tool-call row is COMPLETED as plan_submit v2
+        // Ownership + version + consistency: the tool-call row is COMPLETED as plan_submit v1
         // on THIS turn, and exactly ONE plan row was added (one call -> one artifact).
         val callRow =
             container.storage.toolCalls
@@ -237,7 +236,7 @@ class PlanSubmitIntegrationDeviceTest {
                 ?: throw AssertionError("the tool-call row must be persisted for the turn")
         assertEquals("COMPLETED", callRow.state)
         assertEquals("plan_submit", callRow.name)
-        assertEquals("2", callRow.version)
+        assertEquals("1", callRow.version)
         assertEquals(
             before + 1,
             container.storage.plans
@@ -341,7 +340,7 @@ class PlanSubmitIntegrationDeviceTest {
                 turnId = turnId,
                 sessionId = sessionId,
                 toolName = ToolName("plan_submit"),
-                toolVersion = ToolVersion(2),
+                toolVersion = ToolVersion(1),
                 args = validArgs,
                 mode = AgentMode.PLAN,
                 profile = SafetyProfile.STANDARD,

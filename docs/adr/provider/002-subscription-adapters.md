@@ -111,3 +111,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 Grok Build 按凭据来源选择目录，订阅请求使用 Bearer 和 `X-XAI-Token-Auth` 声明令牌类型。Magpie 的 Grok 插件在同一代理使用 Responses，并用 `api_backend` 筛选目录。Helix 仅使用服务端模型 ID，使用自身 User-Agent；不读取 Grok Build 的本地凭据，不声明官方客户端版本，不转发邮箱。拒绝、空目录或模型退役均不会触发 API Key 路径或替代模型。[Grok Build 目录请求与路由](https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-shell/src/remote/model_source/oai.rs#L30-L90) · [Magpie Grok 插件](https://github.com/magpie-community/plugins/blob/df2e37ea8254aa01d8825fd5568f68baa8f38813/packages/grok/index.mjs#L1058-L1076)
 
 验收通过 `scripts/check-all.sh --debug`、`:app:assembleDeveloperDebugAndroidTest` 和 20 项 Grok 离线用例。Developer Debug 覆盖安装到 `Helix_API_36`（API 36），取回的 APK 与本轮构建逐字节一致。31 项设备回归通过，含旧订阅地址更新、未登录目录 Binder 和 Grok Provider 离线会话。未使用真实 Grok 账号；订阅代理对 Helix 的在线准入仍待实测。
+
+## Decision history — 2026-12-02：当前内部格式边界
+
+Antigravity 的私有模型请求和签名回放记录均要求显式归属，使用已有会话散列或 ephemeral。无归属签名不用于回放、覆盖或维护删除；fork 仍可凭原绑定读取已保存签名。

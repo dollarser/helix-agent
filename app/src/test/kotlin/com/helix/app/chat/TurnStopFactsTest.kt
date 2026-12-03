@@ -4,7 +4,6 @@ import com.helix.core.model.ToolCallState
 import com.helix.feature.conversation.presentation.StopActionFact
 import com.helix.feature.conversation.presentation.StopEffect
 import com.helix.feature.conversation.presentation.TurnStopFacts
-import com.helix.feature.conversation.presentation.auditProvesNotStarted
 import com.helix.feature.conversation.presentation.stopEffect
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -43,7 +42,7 @@ class TurnStopFactsTest {
         assertEquals(false, auditProvesNotStarted("[]"))
         assertEquals(false, auditProvesNotStarted("{}"))
         assertEquals(false, auditProvesNotStarted("{\"executionStartedAt\":12}"))
-        assertEquals(true, auditProvesNotStarted("{\"executionStartedAt\":null}"))
+        assertEquals(false, auditProvesNotStarted("{\"executionStartedAt\":null}"))
         assertEquals(StopEffect.UNKNOWN, stopEffect(null, null, false, false))
     }
 }

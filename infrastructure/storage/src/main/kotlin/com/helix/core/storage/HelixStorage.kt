@@ -337,6 +337,7 @@ class HelixStorage internal constructor(
                     removedGoalIds += goal.id
                     goal.planId?.takeIf { goals.countByPlan(it) == 0 }?.let(plans::delete)
                 }
+                database.workspaceDao().releaseOwnership(sessionId)
                 database.interactionReceiptDao().deleteBySession(sessionId)
                 database.auditEventDao().deleteForSession(sessionId)
                 check(database.sessionDao().deletePermanently(sessionId) == 1) { "session deletion lost its target" }

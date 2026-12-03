@@ -148,6 +148,20 @@ class KnowledgeLibraryRestoreTest {
             assertEquals(edited, target.snapshot())
         }
 
+    @Test fun damagedUnrelatedDestinationSurvivesRestoreWhileReservedIdentityBlocksPublish() =
+        runBlocking {
+            fixture(false)
+            val unrelated = target.save("notes", "damaged.md", byteArrayOf(0xff.toByte()))
+            val collision = target.save("notes", "stable-note.md", "broken".toByteArray())
+            val before = target.snapshot()
+            rejects { store.restoreLibrary(source) }
+            assertEquals(before, target.snapshot())
+            target.delete(collision)
+            assertEquals(2, store.restoreLibrary(source))
+            assertEquals(unrelated.hash, target.read(unrelated.reference, 100).hash)
+            assertEquals(note.body, store.note(note.id)!!.body)
+        }
+
     @Test fun conflictingDestinationRejectsBeforeCopyingAnyAttachments() =
         runBlocking {
             fixture()

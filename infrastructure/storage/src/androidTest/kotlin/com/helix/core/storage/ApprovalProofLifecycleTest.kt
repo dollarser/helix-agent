@@ -110,6 +110,21 @@ class ApprovalProofLifecycleTest {
     }
 
     @Test
+    fun expiredTapCannotWriteADecision() {
+        val call = seedToolCall("call-late")
+        val record = createApproval("late", call, "workspace:ws-1", "session", "f".repeat(64), 100L, 200L)
+        for (time in listOf(200L, 201L)) {
+            for (decision in ApprovalDecision.entries) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    storage.approvals.decide(record.id, decision, time)
+                }
+                assertNull(storage.approvals.resolve(record.id).decision)
+                assertNull(storage.approvals.resolve(record.id).decidedAt)
+            }
+        }
+    }
+
+    @Test
     fun creationRejectsMissingOrOverlongWindows() {
         val call = seedToolCall("call-window")
         assertThrows(IllegalArgumentException::class.java) {

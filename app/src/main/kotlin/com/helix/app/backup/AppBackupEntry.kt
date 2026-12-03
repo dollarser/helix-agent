@@ -84,6 +84,8 @@ fun AppBackupEntry(
                     _: AEADBadTagException,
                 ) {
                     outcome = R.string.app_backup_bad_password
+                } catch (_: BackupDocumentCleanupFailed) {
+                    outcome = R.string.app_backup_partial
                 } catch (failure: Exception) {
                     val active = failure.message in setOf("RESTORE_EXECUTIONS_ACTIVE", "RESTORE_TURNS_ACTIVE")
                     outcome = if (active) R.string.app_backup_active else R.string.app_backup_failed
@@ -94,7 +96,7 @@ fun AppBackupEntry(
                 }
             }
     }
-    val exportContract = remember { ActivityResultContracts.CreateDocument("application/zip") }
+    val exportContract = remember { ActivityResultContracts.OpenDocumentTree() }
     val exporter =
         rememberLauncherForActivityResult(exportContract) { uri ->
             picking = false
@@ -243,7 +245,7 @@ fun AppBackupEntry(
                 } else if (exporting != null) {
                     TextButton(onClick = {
                         picking = true
-                        exporter.launch("helix-backup.zip")
+                        exporter.launch(null)
                     }, enabled = !busy && !picking) {
                         Text(stringResource(R.string.app_backup_save))
                     }

@@ -49,7 +49,7 @@ private fun correctableSaveStep(
             ).filter { it.type == StorageAuditSink.TYPE }
             .singleOrNull()
     if (event?.actor != StorageAuditSink.ACTOR) return false
-    val audit = parseFacts(event.redactedPayload) ?: return false
+    val audit = StorageAuditSink.parsePayloadObject(event.redactedPayload) ?: return false
     return correctableSaveReceipt(turn, name, audit) { storage.toolResults.readContent(result)?.let(::parseFacts) }
 }
 

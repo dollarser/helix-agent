@@ -671,8 +671,9 @@ class ChatService(
 
     /** Startup recovery commits before this notification; refresh any already-open conversation. */
     fun onRecoveryCompleted() {
+        val previousTurnIds = turnHistory.recoveryTurnIds()
         workScope.launch {
-            turnHistory.recoveryTurnIds().forEach { turnId ->
+            previousTurnIds.forEach { turnId ->
                 submissionGate.withLock { automaticTurnRecovery.recover(turnId) }
             }
             refreshSessionsNow()
@@ -3387,7 +3388,9 @@ class ChatService(
 
     override fun pendingInputViews(sessionId: String): kotlinx.coroutines.Deferred<List<PendingInputView>> =
         workScope.async {
-            inputCommands.pendingViews(sessionId)
+            // Admission persists the input before it can attach it to a new Turn. Read only
+            // after that decision, not between those commits; real waiting inputs remain visible.
+            submissionGate.withLock { inputCommands.pendingViews(sessionId) }
         }
 
     override fun readSessionInput(inputId: String): kotlinx.coroutines.Deferred<String?> =

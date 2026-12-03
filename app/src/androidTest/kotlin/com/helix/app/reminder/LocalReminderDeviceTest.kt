@@ -5,7 +5,9 @@ import com.helix.core.storage.reminder.LocalReminder
 import com.helix.core.storage.reminder.ReminderEvent
 import com.helix.core.storage.reminder.ReminderStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,6 +89,36 @@ class LocalReminderDeviceTest {
             }
         }
 
+    @Test fun tiedEventWindowKeepsHiddenOccurrencesAndFiltersByOwner() =
+        fixture {
+            val id = service.save(draft())
+            val other = service.save(draft())
+            store.transaction {
+                for (due in 31L downTo 1L) {
+                    store.dao.event(ReminderEvent(id, 1, due, "POSTED", now))
+                }
+                store.dao.event(ReminderEvent(other, 1, 32, "POSTED", now + 1))
+            }
+            assertEquals((31L downTo 2L).toList(), service.events(id).first().map { it.dueAt })
+            assertEquals("POSTED", store.dao.eventAt(id, 1, 1)?.outcome)
+        }
+
+    @Test fun openReminderHistoryObservesPublicationSettlement() =
+        fixture {
+            val id = service.save(draft())
+            val pending = ReminderEvent(id, 1, now, "POSTING", now)
+            store.dao.event(pending)
+            val settled =
+                withTimeout(5_000) {
+                    service
+                        .events(id)
+                        .onEach { rows ->
+                            if (rows.single().outcome == "POSTING") store.dao.event(pending.copy(outcome = "POSTED"))
+                        }.first { rows -> rows.single().outcome == "POSTED" }
+                }
+            assertEquals(listOf(pending.copy(outcome = "POSTED")), settled)
+        }
+
     @Test fun memoCreateEditCompleteAndCancel() =
         fixture {
             val id = service.save(draft().copy(localTime = ""))
@@ -138,6 +170,7 @@ class LocalReminderDeviceTest {
                 "BLOCKED",
                 store.dao
                     .events(saved().id)
+                    .first()
                     .single()
                     .outcome,
             )
@@ -153,7 +186,13 @@ class LocalReminderDeviceTest {
             assertEquals(0, delivery.posts)
             assertEquals("MISSED", saved().lastOutcome)
             assertTrue(requireNotNull(saved().nextAt) > now)
-            assertEquals(1, store.dao.events(saved().id).size)
+            assertEquals(
+                1,
+                store.dao
+                    .events(saved().id)
+                    .first()
+                    .size,
+            )
             assertEquals(saved().nextAt, delivery.scheduled.last().nextAt)
         }
 
@@ -191,6 +230,7 @@ class LocalReminderDeviceTest {
                 "POSTING",
                 store.dao
                     .events(saved().id)
+                    .first()
                     .single()
                     .outcome,
             )

@@ -688,8 +688,20 @@ class WorkspaceArtifactStore(
     }
 
     fun purgeTrashEntry(trashRef: FileScopePath): PurgeOutcome {
+        deleteTrashEntry(trashRef)
+        val usage =
+            if (metadataRoot(trashRef.scopeId) == null) {
+                WorkspaceQuota.usageBytes(resolve(trashRef.scopeId))
+            } else {
+                usageBytes(trashRef.scopeId)
+            }
+        return PurgeOutcome(trashRef.relativePath, usage)
+    }
+
+    /** Manual bulk deletion needs the item outcome, without recomputing workspace usage per item. */
+    fun deleteTrashEntry(trashRef: FileScopePath) {
         checkWriteAccess(trashRef.scopeId)
-        return backupTrash(trashRef.scopeId)?.purge(trashRef) ?: trashOperations.purgeTrashEntry(trashRef)
+        backupTrash(trashRef.scopeId)?.purge(trashRef) ?: trashOperations.purgeTrashEntry(trashRef)
     }
 
     fun deletePermanentlyForPrivacy(path: FileScopePath): Boolean = privacyOperations.deletePermanentlyForPrivacy(path)

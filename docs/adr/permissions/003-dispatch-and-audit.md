@@ -121,3 +121,7 @@ Owner 要求全项目以当前最优和未来兼容为准、不兼容旧 Helix �
 ## Decision history — 2026-11-28：审批中的代码与运行限制
 
 审批卡按已注册工具身份和执行目标说明代码的含义。内置 JavaScript 执行器显示实际源码、QuickJS 限制及网络设置；内置 Linux 启动入口显示实际 `script` 和 PRoot 运行信息。其他工具的 `code`、`command` 等业务字段保留在完整参数中。这样用户可以根据实际运行环境作决定。OpenCode 的 `bash` 工具在自身实现中从实际命令计算权限匹配，并单独用 `description` 作展示标题；Gemini CLI 的 Shell 工具也由该工具生成执行确认详情。[OpenCode v1.2.0](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts) · [Gemini CLI v0.24.0](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts)
+
+## Decision history — 2026-12-02：当前内部格式边界
+
+调度审计读取要求顶层字段集合与当前写入端一致，起止时间取自调度事件。带已退役偏好字段或缺字段的行不用于审计展示、未启动证明、观察回填或工作流保存纠错。会话权限子记录仅展示当前模式。读取失败保留原行。

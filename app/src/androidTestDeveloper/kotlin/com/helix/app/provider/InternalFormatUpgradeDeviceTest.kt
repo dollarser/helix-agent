@@ -9,6 +9,7 @@ import com.helix.runtime.cli.client.CliModelJobClient
 import com.helix.runtime.cli.client.CliModelJobState
 import com.helix.runtime.cli.client.CliModelProvider
 import com.helix.runtime.cli.client.CliModelRequestCodec
+import com.helix.runtime.cli.client.CliReplayMaintenance
 import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -52,7 +53,8 @@ class InternalFormatUpgradeDeviceTest {
             val request = ModelRequest("helix-fixture", listOf(ModelMessage(ModelRole.USER, "synthetic")))
             val client = CliModelJobClient(CliRuntimeSupervisor(context))
             CliModelProvider.entries.forEach { provider ->
-                val encoded = CliModelRequestCodec.encode(request, provider)
+                val owner = CliReplayMaintenance.EPHEMERAL.takeIf { provider == CliModelProvider.ANTIGRAVITY }
+                val encoded = CliModelRequestCodec.encode(request, provider, replayOwner = owner)
                 assertTrue(!encoded.decodeToString().contains("\"version\""))
                 assertEquals(provider, CliModelRequestCodec.decodeEnvelope(encoded).provider)
                 val id =
@@ -67,6 +69,7 @@ class InternalFormatUpgradeDeviceTest {
                         id,
                         request,
                         provider = provider,
+                        replayOwner = owner,
                         timeoutMs = 10_000,
                         pollIntervalMs = 20,
                     )

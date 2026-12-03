@@ -406,7 +406,7 @@ class ReminderServiceTest {
 
         override suspend fun event(event: ReminderEvent) = Unit
 
-        override suspend fun events(id: String) = emptyList<ReminderEvent>()
+        override fun events(id: String) = flowOf(emptyList<ReminderEvent>())
 
         override suspend fun eventAt(
             id: String,

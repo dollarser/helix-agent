@@ -3,14 +3,17 @@ package com.helix.core.storage.scheduled
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Upsert
 import androidx.room.withTransaction
+import com.helix.core.storage.AuxiliaryPreviewDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Only a confirmed local user action creates/enables a rule. A clock event supplies no authority. */
@@ -34,7 +37,19 @@ data class ScheduledAgentRule(
 )
 
 /** Stable calendar occurrence and its immutable authorization/result destination. */
-@Entity(tableName = "scheduled_occurrences", primaryKeys = ["ruleId", "revision", "dueAt"])
+@Entity(
+    tableName = "scheduled_occurrences",
+    primaryKeys = ["ruleId", "revision", "dueAt"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ScheduledAgentRule::class,
+            parentColumns = ["id"],
+            childColumns = ["ruleId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index("recordedAt", "dueAt", "revision", "ruleId")],
+)
 data class ScheduledOccurrence(
     val ruleId: String,
     val revision: Long,
@@ -47,7 +62,18 @@ data class ScheduledOccurrence(
 )
 
 /** Every explicit retry gets a new identity; no attempt is revived after death or missing ACK. */
-@Entity(tableName = "scheduled_attempts")
+@Entity(
+    tableName = "scheduled_attempts",
+    foreignKeys = [
+        ForeignKey(
+            entity = ScheduledOccurrence::class,
+            parentColumns = ["ruleId", "revision", "dueAt"],
+            childColumns = ["ruleId", "revision", "dueAt"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index("ruleId", "revision", "dueAt"), Index("state", "sessionId"), Index("createdAt", "id")],
+)
 data class ScheduledAttempt(
     @PrimaryKey val id: String,
     val ruleId: String,
@@ -59,6 +85,15 @@ data class ScheduledAttempt(
     val turnId: String = "",
     val completedAt: Long? = null,
     val detail: String = "",
+) {
+    companion object {
+        const val REQUEST_PREFIX = "scheduled-attempt:"
+    }
+}
+
+data class ScheduledOccurrenceHistory(
+    @Embedded val occurrence: ScheduledOccurrence,
+    val lastAttemptState: String?,
 )
 
 @Dao
@@ -67,10 +102,15 @@ interface ScheduledAgentDao {
     @Query("SELECT * FROM scheduled_rules ORDER BY updatedAt DESC")
     fun observeRules(): Flow<List<ScheduledAgentRule>>
 
-    @Query("SELECT * FROM scheduled_occurrences ORDER BY recordedAt DESC LIMIT 100")
-    fun observeOccurrences(): Flow<List<ScheduledOccurrence>>
+    @Query(
+        "SELECT o.*, a.state AS lastAttemptState FROM scheduled_occurrences o " +
+            "LEFT JOIN scheduled_attempts a ON a.id = o.lastAttemptId AND a.ruleId = o.ruleId " +
+            "AND a.revision = o.revision AND a.dueAt = o.dueAt " +
+            "ORDER BY o.recordedAt DESC, o.dueAt DESC, o.revision DESC, o.ruleId DESC LIMIT 100",
+    )
+    fun observeOccurrences(): Flow<List<ScheduledOccurrenceHistory>>
 
-    @Query("SELECT * FROM scheduled_attempts ORDER BY createdAt DESC LIMIT 200")
+    @Query("SELECT * FROM scheduled_attempts ORDER BY createdAt DESC, id DESC LIMIT 200")
     fun observeAttempts(): Flow<List<ScheduledAttempt>>
 
     @Query("SELECT * FROM scheduled_rules")
@@ -112,13 +152,13 @@ interface ScheduledAgentDao {
         due: Long,
     ): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun save(rule: ScheduledAgentRule)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun save(occurrence: ScheduledOccurrence)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun save(attempt: ScheduledAttempt)
 }
 
@@ -133,7 +173,7 @@ abstract class ScheduledAgentDatabase : RoomDatabase() {
 
 class ScheduledAgentStore(
     context: Context,
-    name: String = "scheduled-agents.db",
+    name: String = AuxiliaryPreviewDatabase.SCHEDULES.fileName,
 ) {
     private val database =
         Room
@@ -141,6 +181,9 @@ class ScheduledAgentStore(
                 context.applicationContext,
                 ScheduledAgentDatabase::class.java,
                 name,
+            ).openHelperFactory(
+                com.helix.core.storage
+                    .PreservingSQLiteOpenHelperFactory(AuxiliaryPreviewDatabase.SCHEDULES),
             ).build()
     val portable by lazy {
         com.helix.core.storage.backup.AuxiliaryBackupRepository(

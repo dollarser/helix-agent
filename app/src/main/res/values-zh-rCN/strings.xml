@@ -1798,4 +1798,10 @@
     <string name="files_trash_delete_count">已彻底删除 %1$d / %2$d 项</string>
     <string name="files_confirm_overwrite_title">覆盖以下 %1$d 个已有项目？</string>
     <string name="files_overwrite_target_changed">目标在确认后发生变化。</string>
+    <string name="aux_preview_reminders">备忘与提醒</string>
+    <string name="aux_preview_schedules">计划任务</string>
+    <string name="aux_preview_unavailable">%1$s不可用（%2$s）。</string>
+    <string name="aux_preview_rebuild">重建%1$s</string>
+    <string name="aux_preview_confirm">重建将删除 %1$s 中的全部记录。其他数据库、会话和文件保留。</string>
+    <string name="aux_preview_unreadable">无法读取数据库，不能安全重置。</string>
 </resources>

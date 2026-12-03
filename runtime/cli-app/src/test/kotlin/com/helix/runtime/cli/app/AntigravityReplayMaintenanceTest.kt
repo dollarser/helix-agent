@@ -8,6 +8,8 @@ import com.helix.core.model.ToolName
 import com.helix.runtime.cli.client.CliReplayMaintenance
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -72,6 +74,30 @@ class AntigravityReplayMaintenanceTest {
                     .fingerprint,
             )
             assertTrue(file.exists())
+        }
+
+    @Test fun ownerlessRecordCannotBeReadOverwrittenOrPruned() =
+        directory { root ->
+            val store = AntigravityReplayStore(root)
+            val call = message("agy_ownerless")
+            store.save("model", "account", call, parts)
+            val maintenance = AntigravityReplayMaintenance(root)
+            val candidate = maintenance.page(null).entries.single()
+            val file = File(root, "${candidate.key}.json")
+            val old = JsonObject(Json.parseToJsonElement(file.readText()).jsonObject - "owner").toString()
+            file.writeText(old)
+            assertThrows(IllegalArgumentException::class.java) { store.read("model", "account", call) }
+            assertThrows(IllegalArgumentException::class.java) { store.save("model", "account", call, parts) }
+            assertEquals(
+                null,
+                maintenance
+                    .page(null)
+                    .entries
+                    .single()
+                    .fingerprint,
+            )
+            assertEquals(1, maintenance.prune(listOf(candidate)).retained)
+            assertEquals(old, file.readText())
         }
 
     @Test fun sameCallIdentityCannotOverwriteForeignEvidence() =

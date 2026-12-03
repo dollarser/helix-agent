@@ -117,7 +117,7 @@ internal class KnowledgeImporter(
     ): CollectedSource {
         val previous = store.duplicate(fingerprint)
         return if (previous != null && matchesIncoming(previous, item, fingerprint)) {
-            store.remove(item.id)
+            store.remove(item)
             store.documents.references("originals/${item.id}").forEach { reference ->
                 store.documents.delete(store.documents.read(reference, MAX_FILE_BYTES))
             }
