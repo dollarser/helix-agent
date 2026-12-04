@@ -1,10 +1,10 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.BoundToolResult
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
+import com.hilex.core.model.BoundToolResult
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame

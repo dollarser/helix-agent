@@ -2,11 +2,11 @@ package com.hilex.app.knowledge
 
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ProviderResidence
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.feature.conversation.application.EgressDisclosure
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.feature.conversation.application.EgressDisclosure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -120,7 +120,7 @@ class KnowledgeNotesDeviceTest {
             assertEquals("DRAFT", knowledge.state)
             assertEquals(original, store.note(id))
             val origin =
-                com.helix.core.storage.repository.KnowledgeOrigins
+                com.hilex.core.storage.repository.KnowledgeOrigins
                     .decode(knowledge.originReferencesJson)
                     .single()
             assertEquals(id, origin.resourceId)
@@ -145,7 +145,7 @@ class KnowledgeNotesDeviceTest {
     fun newEditorSnapshotHasNoDatabaseRowUntilExplicitSave() =
         fixture { library, store ->
             val note =
-                com.helix.core.storage.knowledge.KnowledgeNote(
+                com.hilex.core.storage.knowledge.KnowledgeNote(
                     UUID.randomUUID().toString(),
                     "New note",
                     "",
@@ -169,7 +169,7 @@ class KnowledgeNotesDeviceTest {
     fun deletingSavedAnswerNoteDetachesMarkerAndAllowsExplicitSaveAgain() =
         fixture { library, store ->
             val answer =
-                com.helix.core.storage.knowledge.KnowledgeAnswer(
+                com.hilex.core.storage.knowledge.KnowledgeAnswer(
                     "deletion-answer",
                     "Question",
                     0,

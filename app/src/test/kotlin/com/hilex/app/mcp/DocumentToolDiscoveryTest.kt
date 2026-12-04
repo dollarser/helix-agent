@@ -1,7 +1,7 @@
 package com.hilex.app.mcp
 
-import com.helix.extensions.documents.DocumentTools
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.extensions.documents.DocumentTools
+import com.hilex.tools.framework.ToolOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

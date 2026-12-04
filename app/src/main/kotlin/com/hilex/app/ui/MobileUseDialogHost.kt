@@ -8,8 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.plugin.PluginService
+import com.hilex.feature.conversation.application.ChatService
 
 @Composable
 @Suppress("FunctionName")

@@ -3,21 +3,21 @@ package com.hilex.app.provider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.SubscriptionRecoveredOutput
-import com.helix.provider.api.SubscriptionRecoveryStatus
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
-import com.helix.runtime.cli.client.CliRuntimeVerification
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.SubscriptionRecoveredOutput
+import com.hilex.provider.api.SubscriptionRecoveryStatus
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.runtime.cli.client.CliRuntimeVerification
 
 /** Developer-only integration seam; implementations remain in their lifecycle owners. */
 @Suppress("TooManyFunctions") // Implements the complete flavor boundary without loading subscriptions in Consumer.
@@ -59,7 +59,7 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
     ): SubscriptionRecoveryStatus =
         SubscriptionJobRecovery(
             storage,
-            com.helix.runtime.cli.client
+            com.hilex.runtime.cli.client
                 .CliModelJobClient(CliRuntimeSupervisor(context)),
         ).inspect(turnId, modelCallId, stop)
 
@@ -158,7 +158,7 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
             .setComponent(
                 ComponentName(
                     context.packageName,
-                    "com.helix.runtime.cli.app." + requireNotNull(ManagedSubscriptionCatalog.find(providerId)).activity,
+                    "com.hilex.runtime.cli.app." + requireNotNull(ManagedSubscriptionCatalog.find(providerId)).activity,
                 ),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
@@ -179,7 +179,7 @@ internal object SubscriptionProviderModule : SubscriptionProviderIntegration {
         }
     }
 
-    private fun com.helix.runtime.cli.client.CliAccountState.toSnapshot() =
+    private fun com.hilex.runtime.cli.client.CliAccountState.toSnapshot() =
         ManagedAccountSnapshot(ManagedAccountSnapshot.State.valueOf(state), revision)
 
     override suspend fun accountStates(context: Context): Map<String, ManagedAccountSnapshot> =

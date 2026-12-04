@@ -1,20 +1,20 @@
 package com.hilex.app.account
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketMessage
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.openai.chat.OpenAiChatProvider
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.builtInConfig
 import com.hilex.app.voice.HttpCloudTts
 import com.hilex.app.voice.HttpFileAsr
 import com.hilex.app.voice.SpeechServiceSettings
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.openai.chat.OpenAiChatProvider
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -83,7 +83,7 @@ class OfficialGatewayContractTest {
         val settings = SpeechServiceSettings(httpEnabled = true, useAccountLogin = true)
         val wire =
             object : WireClient {
-                override suspend fun open(request: WireRequest): com.helix.provider.api.wire.WireResponse {
+                override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
                     requests += request
                     if (request.url.endsWith(
                             "/transcriptions",
@@ -91,10 +91,10 @@ class OfficialGatewayContractTest {
                     ) {
                         return accountResponse(200, """{"text":"synthetic transcript"}""")
                     }
-                    return com.helix.provider.api.wire.WireResponse(
+                    return com.hilex.provider.api.wire.WireResponse(
                         200,
                         emptyMap(),
-                        object : com.helix.provider.api.wire.WireBody {
+                        object : com.hilex.provider.api.wire.WireBody {
                             override suspend fun bytes() = byteArrayOf(0, 0)
 
                             override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) =

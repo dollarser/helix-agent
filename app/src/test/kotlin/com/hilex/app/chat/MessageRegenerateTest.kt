@@ -1,15 +1,15 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.agent.turn.SubmitReceiptDecision
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SessionId
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.feature.conversation.presentation.MessageUi
 import com.hilex.app.application.agent.TurnInputFingerprint
 import com.hilex.app.infrastructure.agent.SubmitReceipt
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.agent.turn.SubmitReceiptDecision
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.feature.conversation.presentation.MessageUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -133,7 +133,7 @@ class MessageRegenerateTest {
         val decision =
             SubmitReceipt.decide(
                 existing =
-                    com.helix.core.storage.entity.TurnEntity(
+                    com.hilex.core.storage.entity.TurnEntity(
                         id = "turn-replacement-1",
                         sessionId = "s1",
                         state = "WAITING_MODEL",
@@ -158,7 +158,7 @@ class MessageRegenerateTest {
         val decision =
             SubmitReceipt.decide(
                 existing =
-                    com.helix.core.storage.entity.TurnEntity(
+                    com.hilex.core.storage.entity.TurnEntity(
                         id = "turn-replacement-1",
                         sessionId = "s1",
                         state = "WAITING_MODEL",

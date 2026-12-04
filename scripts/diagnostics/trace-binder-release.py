@@ -18,7 +18,7 @@ parser.add_argument("serial")
 args = parser.parse_args()
 base = [str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb"), "-s", args.serial]
 verify_emulator_signal_control(base)
-package = "com.helix.feature.browser.test"
+package = "com.hilex.feature.browser.test"
 output = root / "build/reference-trace" / f"{args.serial}-binder-release"
 output.mkdir(parents=True, exist_ok=True)
 
@@ -26,7 +26,7 @@ def run(*parts):
     return subprocess.check_output(base + list(parts), text=True, timeout=30)
 
 run("shell", "am", "force-stop", package)
-run("shell", "am", "start", "-W", "-n", f"{package}/com.helix.feature.browser.webview.RawWebViewControlActivity", "--ei", "iterations", "1000", "--ez", "autofillOnly", "true", "--el", "holdMs", "30000")
+run("shell", "am", "start", "-W", "-n", f"{package}/com.hilex.feature.browser.webview.RawWebViewControlActivity", "--ei", "iterations", "1000", "--ez", "autofillOnly", "true", "--el", "holdMs", "30000")
 app_pid = run("shell", "pidof", package).strip()
 server_pid = run("shell", "pidof", "system_server").strip()
 if not app_pid.isdecimal() or not server_pid.isdecimal():

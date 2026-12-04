@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.provider.api.ProviderContextSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -54,7 +54,7 @@ class ProviderContextSettingsTest {
             "endpoint",
             mapOf(
                 "exact" to
-                    com.helix.provider.api
+                    com.hilex.provider.api
                         .ModelMetadata(maxOutputTokens = 4096),
             ),
         )

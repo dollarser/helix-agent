@@ -17,9 +17,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.SafetyProfile
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.egress.EgressRuleService
@@ -31,6 +28,9 @@ import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ui.ProviderManager
 import com.hilex.app.runcontrol.RunControlStore
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.SafetyProfile
+import com.hilex.ui.shared.indicatedVerticalScroll
 
 /** General application preferences; agent defaults and storage have their own drawer entries. */
 @Composable
@@ -101,7 +101,7 @@ fun SettingsScreen(
 @Suppress("FunctionName")
 internal fun AppAgentDefaultsScreen(
     runControlStore: RunControlStore,
-    chatService: com.helix.feature.conversation.application.ChatService?,
+    chatService: com.hilex.feature.conversation.application.ChatService?,
 ) {
     Column(
         Modifier

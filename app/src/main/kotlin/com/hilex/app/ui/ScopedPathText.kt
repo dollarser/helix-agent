@@ -12,9 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.R
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.R as ConversationR
 
 /** A readable location plus an explicit, copyable identity; labels never become execution paths. */
 @Composable

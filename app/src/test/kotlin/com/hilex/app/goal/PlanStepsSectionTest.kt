@@ -1,8 +1,8 @@
 package com.hilex.app.goal
 
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

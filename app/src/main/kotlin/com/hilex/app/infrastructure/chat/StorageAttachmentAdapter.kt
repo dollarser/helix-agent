@@ -1,29 +1,29 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.ImageReference
-import com.helix.core.model.attachment.AttachmentSendDecision
-import com.helix.core.model.attachment.SnapshotKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.DraftAttachment
-import com.helix.feature.conversation.application.attachment.AttachmentPreparation
-import com.helix.feature.conversation.application.attachment.AttachmentRetryCheck
-import com.helix.feature.conversation.application.attachment.AttachmentSourceMetadata
-import com.helix.feature.conversation.application.attachment.FeatureAttachmentPort
-import com.helix.feature.conversation.application.attachment.StagedAttachmentCandidate
-import com.helix.feature.conversation.presentation.ChatImageRef
-import com.helix.feature.files.AttachmentSendGate
-import com.helix.feature.files.ImportRefusal
-import com.helix.feature.files.ImportStatus
-import com.helix.feature.files.SafCancelToken
-import com.helix.feature.files.SafSourceMetadata
-import com.helix.feature.files.StagedAttachment
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.attachment.AttachmentSendDecision
+import com.hilex.core.model.attachment.SnapshotKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.DraftAttachment
+import com.hilex.feature.conversation.application.attachment.AttachmentPreparation
+import com.hilex.feature.conversation.application.attachment.AttachmentRetryCheck
+import com.hilex.feature.conversation.application.attachment.AttachmentSourceMetadata
+import com.hilex.feature.conversation.application.attachment.FeatureAttachmentPort
+import com.hilex.feature.conversation.application.attachment.StagedAttachmentCandidate
+import com.hilex.feature.conversation.presentation.ChatImageRef
+import com.hilex.feature.files.AttachmentSendGate
+import com.hilex.feature.files.ImportRefusal
+import com.hilex.feature.files.ImportStatus
+import com.hilex.feature.files.SafCancelToken
+import com.hilex.feature.files.SafSourceMetadata
+import com.hilex.feature.files.StagedAttachment
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Owns attachment files and registry access. Composer membership and send decisions stay in the feature. */
 @Suppress("TooManyFunctions") // Implements the single attachment boundary and its storage conversions.
@@ -48,9 +48,9 @@ class StorageAttachmentAdapter(
             released = storage.artifacts.releaseUnboundSnapshots(ids, entry.sessionId)
         }
         val files =
-            com.helix.core.workspace.WorkspaceArtifactStore(
+            com.hilex.core.workspace.WorkspaceArtifactStore(
                 rootResolver =
-                    com.helix.core.workspace.ScopeRootResolver { scope ->
+                    com.hilex.core.workspace.ScopeRootResolver { scope ->
                         staging.resolveWorkspacePath(FileScopePath(scope, ""))
                     },
             )

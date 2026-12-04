@@ -5,12 +5,12 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -64,7 +64,7 @@ class ProotRuntimeIsolationE2eDeviceTest {
             val result = supervisor.verify(System.currentTimeMillis())
             assertTrue(
                 "the zero-Job verification must succeed on a warm companion: $result",
-                result is com.helix.runtime.proot.ipc.ProotRuntimeAvailability.Verified,
+                result is com.hilex.runtime.proot.ipc.ProotRuntimeAvailability.Verified,
             )
             Unit
         }

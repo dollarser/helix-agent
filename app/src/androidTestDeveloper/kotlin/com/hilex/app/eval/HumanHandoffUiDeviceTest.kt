@@ -18,12 +18,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.HumanHandoffState
 import com.hilex.app.HelixApplication
 import com.hilex.app.chat.HumanHandoff
 import com.hilex.app.ui.HumanControlPanel
 import com.hilex.app.ui.LocalizedComposeActivity
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.HumanHandoffState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -73,7 +73,7 @@ class HumanHandoffUiDeviceTest {
             "ui_snapshot",
             "1",
             "{}",
-            com.helix.core.model.ToolCallState.COMPLETED.name,
+            com.hilex.core.model.ToolCallState.COMPLETED.name,
         )
         c.chatService.openSession(id)
         compose.waitUntil(10_000) {

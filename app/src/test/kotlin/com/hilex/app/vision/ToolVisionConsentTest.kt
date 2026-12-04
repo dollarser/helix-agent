@@ -1,17 +1,17 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.Clock
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.dao.InteractionReceiptDao
-import com.helix.core.storage.entity.InteractionReceiptEntity
-import com.helix.core.storage.repository.InteractionReceiptRepository
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.dao.InteractionReceiptDao
+import com.hilex.core.storage.entity.InteractionReceiptEntity
+import com.hilex.core.storage.repository.InteractionReceiptRepository
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -177,8 +177,8 @@ class ToolVisionConsentTest {
             assertFalse(consent.granted(image, config, id))
         }
 
-    private var phoneScope: com.helix.core.policy.AutomationSessionScope? =
-        com.helix.core.policy
+    private var phoneScope: com.hilex.core.policy.AutomationSessionScope? =
+        com.hilex.core.policy
             .AutomationSessionScope(emptySet(), emptySet(), 0, Instant.MAX, true, "phone-grant")
 
     private fun mobileConsent() =
@@ -195,20 +195,20 @@ class ToolVisionConsentTest {
     ): ImageReference {
         val image = image.copy(ref = ArtifactRef(name), binding = image.binding!!.copy(turnId = turn))
         val call =
-            com.helix.tools.framework.ExecutableToolCall(
+            com.hilex.tools.framework.ExecutableToolCall(
                 "call",
                 "ui_screenshot",
                 "1",
                 kotlinx.serialization.json.JsonObject(emptyMap()),
-                com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                 now.plusSeconds(60),
-                com.helix.core.model.NoCancellation,
+                com.hilex.core.model.NoCancellation,
                 "s",
                 turn,
             )
         consent.mobileScreens.register(
             call,
-            com.helix.core.model
+            com.hilex.core.model
                 .VisualArtifact(name, image.binding!!.sha256, "image/png", 128, 16, 16),
             phoneScope!!.toScopeRef(),
         )
@@ -288,10 +288,10 @@ class ToolVisionConsentTest {
                 ProviderConfig(
                     "local",
                     "Device",
-                    com.helix.core.model.ProviderConnection(
-                        com.helix.core.model.ProviderProvisioningKind.ON_DEVICE_ASSET,
-                        com.helix.core.model.ProviderTransport.OnDeviceLocal,
-                        com.helix.core.model.ProviderAuth.None,
+                    com.hilex.core.model.ProviderConnection(
+                        com.hilex.core.model.ProviderProvisioningKind.ON_DEVICE_ASSET,
+                        com.hilex.core.model.ProviderTransport.OnDeviceLocal,
+                        com.hilex.core.model.ProviderAuth.None,
                     ),
                     "vision",
                     emptyMap(),

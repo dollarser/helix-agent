@@ -24,17 +24,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolOperationClass
-import com.helix.feature.conversation.presentation.ApprovalCard
-import com.helix.feature.conversation.presentation.ApprovalCardState
-import com.helix.feature.conversation.presentation.ApprovalCardUi
-import com.helix.feature.conversation.presentation.ConversationIntents
-import com.helix.feature.conversation.presentation.ToolTimelineItem
-import com.helix.feature.conversation.presentation.ToolTimelineRow
 import com.hilex.app.R
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.feature.conversation.presentation.ApprovalCard
+import com.hilex.feature.conversation.presentation.ApprovalCardState
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
+import com.hilex.feature.conversation.presentation.ConversationIntents
+import com.hilex.feature.conversation.presentation.ToolTimelineItem
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -86,7 +86,7 @@ class ApprovalLayoutDeviceTest {
                 toolName = "bash",
                 arguments = arguments,
                 codeExecution =
-                    com.helix.feature.conversation.presentation.CodeExecutionUi(
+                    com.hilex.feature.conversation.presentation.CodeExecutionUi(
                         code = script,
                         codeSha256Short = "fixture",
                         inputSourceRes = R.string.approval_verifier_text,

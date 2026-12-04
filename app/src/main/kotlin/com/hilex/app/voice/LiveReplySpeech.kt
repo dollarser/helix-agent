@@ -1,6 +1,6 @@
 package com.hilex.app.voice
 
-import com.helix.core.model.ReadAloudText
+import com.hilex.core.model.ReadAloudText
 
 /** Only the already user-visible assistant text projection may construct this frame. */
 data class VisibleReplyFrame(

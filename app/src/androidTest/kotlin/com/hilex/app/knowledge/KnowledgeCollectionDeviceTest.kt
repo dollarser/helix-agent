@@ -10,13 +10,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.tools.android.HttpFetchBridge
-import com.helix.tools.android.HttpFetchOutcome
-import com.helix.tools.android.HttpFetchRequest
-import com.helix.tools.android.HttpFetchStatus
 import com.hilex.app.HelixApplication
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.tools.android.HttpFetchBridge
+import com.hilex.tools.android.HttpFetchOutcome
+import com.hilex.tools.android.HttpFetchRequest
+import com.hilex.tools.android.HttpFetchStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -484,7 +484,7 @@ class KnowledgeCollectionDeviceTest {
 
     private fun fixture(
         realFetch: Boolean = false,
-        block: suspend (KnowledgeService, KnowledgeStore, com.helix.core.storage.content.DocumentStorage) -> Unit,
+        block: suspend (KnowledgeService, KnowledgeStore, com.hilex.core.storage.content.DocumentStorage) -> Unit,
     ) = runBlocking {
         val name = "knowledge-test-${UUID.randomUUID()}.db"
         val store = KnowledgeStore(context, name)

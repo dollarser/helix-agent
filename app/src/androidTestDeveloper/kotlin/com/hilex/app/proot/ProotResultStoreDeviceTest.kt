@@ -3,15 +3,15 @@ package com.hilex.app.proot
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobManifestEntry
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.ipc.ProotJobArchive
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.ipc.ProotJobArchive
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -293,8 +293,8 @@ class ProotResultStoreDeviceTest {
     fun currentPermissionDenialBlocksPublicationButPreservesOriginalArchive() {
         withStore(produced = true) { storage, root, store, archive, record ->
             val denied =
-                com.helix.core.policy.SessionPermissionConfig.of(
-                    com.helix.core.model.SessionPermissionMode.READ_ONLY,
+                com.hilex.core.policy.SessionPermissionConfig.of(
+                    com.hilex.core.model.SessionPermissionMode.READ_ONLY,
                 )
             storage.sessionPermissionConfigs.setForSession("session", denied, 4)
             assertThrows(IllegalStateException::class.java) {
@@ -303,8 +303,8 @@ class ProotResultStoreDeviceTest {
             assertTrue(store.readLocal("turn", "call") != null)
             assertTrue(!File(root, "output/jobs/${record.jobId}/clip.mp4").exists())
             val allowed =
-                com.helix.core.policy.SessionPermissionConfig.of(
-                    com.helix.core.model.SessionPermissionMode.FULL_ACCESS,
+                com.hilex.core.policy.SessionPermissionConfig.of(
+                    com.hilex.core.model.SessionPermissionMode.FULL_ACCESS,
                 )
             storage.sessionPermissionConfigs.setForSession("session", allowed, 5)
             archive.inputStream().use { store.persist("turn", "call", record, it) }
@@ -315,7 +315,7 @@ class ProotResultStoreDeviceTest {
     private fun interrupt(storage: HelixStorage) {
         storage.turns.updateState(
             storage.turns.resolve("turn"),
-            com.helix.core.model.TurnState.INTERRUPTED,
+            com.hilex.core.model.TurnState.INTERRUPTED,
             0,
             3,
             "PROCESS_DEATH",

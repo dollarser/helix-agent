@@ -24,10 +24,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import com.helix.tools.android.WebSearchProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.ui.SettingsDisclosure
+import com.hilex.tools.android.WebSearchProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

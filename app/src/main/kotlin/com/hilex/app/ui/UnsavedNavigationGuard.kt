@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 internal val LocalPageReturn = staticCompositionLocalOf<(() -> Unit)?> { null }
 

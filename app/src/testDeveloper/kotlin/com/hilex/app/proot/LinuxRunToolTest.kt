@@ -2,18 +2,18 @@
 
 package com.hilex.app.proot
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolOperationClass
-import com.helix.feature.conversation.presentation.ApprovalCardUi
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
 import com.hilex.app.R
 import com.hilex.app.application.tools.ToolModelSchemaProjection
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -225,8 +225,8 @@ class LinuxRunToolTest {
                 },
             )
         val s = scriptCall
-        assertTrue(s.command is com.helix.runtime.proot.ipc.ProotJobCommand.Script)
-        assertEquals("ls -la && pwd", (s.command as com.helix.runtime.proot.ipc.ProotJobCommand.Script).script)
+        assertTrue(s.command is com.hilex.runtime.proot.ipc.ProotJobCommand.Script)
+        assertEquals("ls -la && pwd", (s.command as com.hilex.runtime.proot.ipc.ProotJobCommand.Script).script)
         assertEquals("src", s.cwd)
         // The per-call 15 s clamps below the call deadline (+120 s).
         assertTrue(
@@ -345,7 +345,7 @@ class LinuxRunToolTest {
         // The FULL script (审批 UI 必须展示完整 script), not truncated.
         assertEquals("git log -1 && echo done", e.code)
         // ADR-RUNTIME-001: the runtime shares the developer app network permission.
-        assertEquals(com.helix.feature.conversation.R.string.approval_yes, e.networkRes)
+        assertEquals(com.hilex.feature.conversation.R.string.approval_yes, e.networkRes)
         // The limits line names the fixed deadline and execution boundary.
         // (HXA-069 localization merge: the card fields are string-resource IDs +
         // args resolved by the UI; the JVM test asserts the resource wiring.)
@@ -382,7 +382,7 @@ class LinuxRunToolTest {
         val ui = approval(script)
         assertEquals(script, ui.code)
         assertFalse(approval(script.trim()).codeSha256Short == ui.codeSha256Short)
-        assertEquals(com.helix.feature.conversation.R.string.approval_yes, ui.networkRes)
+        assertEquals(com.hilex.feature.conversation.R.string.approval_yes, ui.networkRes)
         assertEquals(ApprovalCardUi.NO_INPUT, ui.inputSourceRes)
     }
 

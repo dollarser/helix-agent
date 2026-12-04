@@ -22,7 +22,7 @@ class SvgFilePreviewDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun actualScopedFilePreviewShowsPassiveSvgThenSourceWithoutChangingTheFile() {
-        require(compose.activity.packageName == "com.hilex.agent.advanced.asrvalidation")
+        require(compose.activity.packageName == "com.hilex.agent.pro.asrvalidation")
         val name = "helix-svg-preview-${UUID.randomUUID()}.svg"
         val file = File(compose.activity.filesDir, "workspaces/app/work/$name")
         val text =

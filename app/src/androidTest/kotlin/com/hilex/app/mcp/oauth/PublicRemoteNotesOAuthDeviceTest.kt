@@ -2,17 +2,17 @@ package com.hilex.app.mcp.oauth
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.plugin.PluginPackageReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
@@ -122,8 +122,8 @@ class PublicRemoteNotesOAuthDeviceTest {
                 com.hilex.app.provider.ProviderDraft(
                     null,
                     "Owned public MCP fixture",
-                    com.helix.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                    com.helix.core.model.NormalizedEndpoint
+                    com.hilex.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                    com.hilex.core.model.NormalizedEndpoint
                         .parse("http://127.0.0.1:$port/v1"),
                     model,
                     "{}",
@@ -134,7 +134,7 @@ class PublicRemoteNotesOAuthDeviceTest {
         var ownedSession: String? = null
         val controls = c.runControlStore.current
         try {
-            check(c.providerService.runConnectionTest(provider) is com.helix.provider.api.ProbeOutcome.Ok)
+            check(c.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
             val session = c.chatService.createSession("Owned public MCP read", provider, model)
             ownedSession = session
             c.pluginService.selectFromUser(session, pluginId, true)
@@ -150,7 +150,7 @@ class PublicRemoteNotesOAuthDeviceTest {
             )
             val descriptor =
                 c.toolPipeline.registry.all().single {
-                    (it.origin as? com.helix.tools.framework.ToolOrigin.McpOrigin)?.serverId == serverId
+                    (it.origin as? com.hilex.tools.framework.ToolOrigin.McpOrigin)?.serverId == serverId
                 }
             c.chatService.sendTestMessage(
                 session,

@@ -3,8 +3,8 @@ package com.hilex.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
@@ -76,7 +76,7 @@ class WorkspaceBindingDeviceTest {
                     "scope:$id:keep.txt",
                     "text/plain",
                     4,
-                    com.helix.core.workspace.AtomicFileWriter
+                    com.hilex.core.workspace.AtomicFileWriter
                         .sha256Hex(file),
                     file.toFile(),
                 )
@@ -112,7 +112,7 @@ class WorkspaceBindingDeviceTest {
                 "scope:${binding.workspaceId}:keep.txt",
                 "text/plain",
                 4,
-                com.helix.core.workspace.AtomicFileWriter
+                com.hilex.core.workspace.AtomicFileWriter
                     .sha256Hex(root.resolve("keep.txt")),
                 root.resolve("keep.txt").toFile(),
             )

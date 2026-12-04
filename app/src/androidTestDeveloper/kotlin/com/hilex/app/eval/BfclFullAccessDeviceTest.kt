@@ -4,27 +4,27 @@ import android.os.ParcelFileDescriptor
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolBinding
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolBinding
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -91,7 +91,7 @@ class BfclFullAccessDeviceTest {
         private var expectedToolNames = emptyList<String>()
         private val cleanupErrors = mutableListOf<String>()
         private val originalTools = c.toolPipeline.registry.all()
-        private val disabled = mutableListOf<com.helix.tools.framework.ToolDescriptor>()
+        private val disabled = mutableListOf<com.hilex.tools.framework.ToolDescriptor>()
 
         suspend fun execute() {
             try {
@@ -153,7 +153,7 @@ class BfclFullAccessDeviceTest {
             }
         }
 
-        private fun fixtureTools(): List<com.helix.tools.framework.ToolDescriptor> {
+        private fun fixtureTools(): List<com.hilex.tools.framework.ToolDescriptor> {
             val prototype = requireNotNull(c.toolPipeline.resolveLatest("tools_search"))
             val tools =
                 requireNotNull(input).getValue("functions").jsonArray.map { value ->
@@ -162,7 +162,7 @@ class BfclFullAccessDeviceTest {
                     require(name.matches(Regex("f[0-9]+")))
                     prototype.copy(
                         name =
-                            com.helix.tools.framework.RemoteToolNames
+                            com.hilex.tools.framework.RemoteToolNames
                                 .mcp(server, name),
                         description = function.getValue("description").jsonPrimitive.content,
                         inputSchema = function.getValue("parameters").jsonObject,
@@ -192,7 +192,7 @@ class BfclFullAccessDeviceTest {
                     null,
                 )
             val probe = c.providerService.runConnectionTest(requireNotNull(provider))
-            check(probe is com.helix.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
+            check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
             session = c.chatService.createSession("BFCL-$caseId-$attempt", requireNotNull(provider), model)
             originalTools.forEach { tool ->
                 c.storage.toolAvailability.set(
@@ -207,7 +207,7 @@ class BfclFullAccessDeviceTest {
             }
         }
 
-        private fun registerFixture(tools: List<com.helix.tools.framework.ToolDescriptor>) {
+        private fun registerFixture(tools: List<com.hilex.tools.framework.ToolDescriptor>) {
             c.toolPipeline.registry.replaceMcpServer(
                 server,
                 tools.map { tool ->
@@ -284,7 +284,7 @@ class BfclFullAccessDeviceTest {
             val settledBatch =
                 batch.isNotEmpty() &&
                     batch.all {
-                        com.helix.core.model.ToolCallState
+                        com.hilex.core.model.ToolCallState
                             .valueOf(it.state)
                             .isTerminal
                     }
@@ -327,7 +327,7 @@ class BfclFullAccessDeviceTest {
             }
         }
 
-        private fun verifyExposure(first: com.helix.core.storage.entity.ModelCallEntity?): Boolean {
+        private fun verifyExposure(first: com.hilex.core.storage.entity.ModelCallEntity?): Boolean {
             var firstExposureComplete = false
             if (first != null) {
                 try {

@@ -29,9 +29,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
 import com.hilex.app.R
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -62,7 +62,7 @@ internal fun KnowledgeNavigation(
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "TooGenericExceptionCaught", "ThrowsCount")
 fun KnowledgeScreen(
     service: KnowledgeService,
-    onReference: suspend (List<com.helix.core.model.input.KnowledgeReference>) -> Boolean,
+    onReference: suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean,
 ) {
     val all by service.items.collectAsStateWithLifecycle(emptyList())
     val loadedNotes by service.noteService.notes.collectAsStateWithLifecycle(initialValue = null)
@@ -211,7 +211,7 @@ fun KnowledgeScreen(
     val isNew = storedNote == null && selectedNote != null && selectedNote == newNoteId
     val note =
         storedNote ?: if (isNew) {
-            com.helix.core.storage.knowledge.KnowledgeNote(
+            com.hilex.core.storage.knowledge.KnowledgeNote(
                 requireNotNull(newNoteId),
                 "",
                 "",
@@ -374,7 +374,7 @@ internal fun knowledgeStatus(item: CollectedSource): String =
 private fun KnowledgeDetail(
     item: CollectedSource,
     service: KnowledgeService,
-    onReference: suspend (List<com.helix.core.model.input.KnowledgeReference>) -> Boolean,
+    onReference: suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean,
     onBack: () -> Unit,
     onDistill: () -> Unit,
 ) {
@@ -437,7 +437,7 @@ private fun KnowledgeDetail(
             } else {
                 item {
                     SelectionContainer {
-                        com.helix.ui.shared
+                        com.hilex.ui.shared
                             .MarkdownText(readable, Modifier.fillMaxWidth().testTag("knowledge-source-body"))
                     }
                 }
@@ -469,7 +469,7 @@ private fun KnowledgeDetail(
         }
     }
     if (details) {
-        com.helix.ui.shared.SharedSheet(
+        com.hilex.ui.shared.SharedSheet(
             stringResource(R.string.knowledge_source_info),
             "knowledge-source-info",
             { details = false },

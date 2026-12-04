@@ -4,15 +4,15 @@ import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.MainActivity
 import com.hilex.app.files.FileManagerService.FileOpResult
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -90,7 +90,7 @@ class LegacySharedVolumeDeviceTest {
             assertEquals(args.getString("fixtureMarker"), root.resolve("helix-test-marker.txt").readText())
         } else {
             assertFalse(access.directories().any { it.scopeId == id })
-            org.junit.Assert.assertThrows(com.helix.core.workspace.ScopeNotAvailable::class.java) {
+            org.junit.Assert.assertThrows(com.hilex.core.workspace.ScopeNotAvailable::class.java) {
                 access.resolveRoot(id)
             }
         }

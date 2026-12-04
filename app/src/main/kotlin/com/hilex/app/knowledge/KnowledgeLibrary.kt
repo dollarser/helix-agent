@@ -31,10 +31,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeNote
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.ui.shared.R as SharedR
 
 /** Library presentation only. Selection, permissions and mutations remain with the existing owner. */
 @Composable

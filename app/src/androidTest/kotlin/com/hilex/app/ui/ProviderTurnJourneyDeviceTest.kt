@@ -1,18 +1,18 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.feature.conversation.presentation.SessionModelSelectionResult
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.MainActivity
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

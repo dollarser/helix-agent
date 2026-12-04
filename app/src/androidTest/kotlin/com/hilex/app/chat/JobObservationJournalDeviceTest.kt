@@ -2,9 +2,9 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.JobObservation
-import com.helix.tools.framework.JobObservationBinding
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.JobObservation
+import com.hilex.tools.framework.JobObservationBinding
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

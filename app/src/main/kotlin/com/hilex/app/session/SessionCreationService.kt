@@ -1,8 +1,8 @@
 package com.hilex.app.session
 
-import com.helix.core.storage.entity.SessionCreationGrantEntity
-import com.helix.core.storage.entity.SessionCreationReceiptEntity
-import com.helix.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.entity.SessionCreationGrantEntity
+import com.hilex.core.storage.entity.SessionCreationReceiptEntity
+import com.hilex.core.storage.repository.SessionHistoryCaller
 
 /** Inert session creation. The store transaction owns both creation and its durable receipt. */
 class SessionCreationService(

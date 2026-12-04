@@ -1,15 +1,15 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.McpServerId
-import com.helix.core.model.ProviderResidence
-import com.helix.core.storage.repository.McpCapabilityKind
-import com.helix.extensions.mcp.McpCapabilitySnapshot
-import com.helix.extensions.mcp.McpHandshakeSnapshot
-import com.helix.extensions.mcp.McpMetadataSnapshot
-import com.helix.extensions.mcp.McpPromptMetadata
-import com.helix.extensions.mcp.McpResourceMetadata
-import com.helix.extensions.mcp.McpServerIdentity
-import com.helix.extensions.mcp.McpToolMetadata
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.storage.repository.McpCapabilityKind
+import com.hilex.extensions.mcp.McpCapabilitySnapshot
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.McpMetadataSnapshot
+import com.hilex.extensions.mcp.McpPromptMetadata
+import com.hilex.extensions.mcp.McpResourceMetadata
+import com.hilex.extensions.mcp.McpServerIdentity
+import com.hilex.extensions.mcp.McpToolMetadata
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals

@@ -4,18 +4,18 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -35,7 +35,7 @@ class CoolapkBackgroundRealModelDeviceTest {
         runBlocking(Dispatchers.IO) {
             val args = InstrumentationRegistry.getArguments()
             org.junit.Assume.assumeTrue(args.getString("helixCoolapkRealModel") == "true")
-            check(app.packageName == "com.hilex.agent.advanced")
+            check(app.packageName == "com.hilex.agent.pro")
             app.runtimeRecoveryReady.await()
             check(
                 c.storage.turns
@@ -61,7 +61,7 @@ class CoolapkBackgroundRealModelDeviceTest {
             var passed = false
             var failure: String? = null
             try {
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
                 if (args.getString("helixCoolapkUseExistingScope") == "true") {
                     val configured = requireNotNull(store.globalConfiguration())

@@ -1,36 +1,36 @@
 package com.hilex.app.localmodel
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.local.LoadedLocalModel
-import com.helix.provider.api.local.LocalCancelResult
-import com.helix.provider.api.local.LocalGenerationRequest
-import com.helix.provider.api.local.LocalInferenceRuntimePort
-import com.helix.provider.api.local.LocalModelInspection
-import com.helix.provider.api.local.LocalModelLoadRequest
-import com.helix.provider.api.local.LocalModelProvider
-import com.helix.provider.api.local.LocalRuntimeStatus
-import com.helix.provider.api.local.LocalUnloadResult
-import com.helix.provider.api.local.ModelAssetRef
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.composition.ConversationComposition
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTestStatusStore
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.local.LoadedLocalModel
+import com.hilex.provider.api.local.LocalCancelResult
+import com.hilex.provider.api.local.LocalGenerationRequest
+import com.hilex.provider.api.local.LocalInferenceRuntimePort
+import com.hilex.provider.api.local.LocalModelInspection
+import com.hilex.provider.api.local.LocalModelLoadRequest
+import com.hilex.provider.api.local.LocalModelProvider
+import com.hilex.provider.api.local.LocalRuntimeStatus
+import com.hilex.provider.api.local.LocalUnloadResult
+import com.hilex.provider.api.local.ModelAssetRef
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,7 +78,7 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
             val client =
                 LocalInferenceRuntimeClient(
                     app,
-                    com.helix.provider.api.local
+                    com.hilex.provider.api.local
                         .ModelAssetStore(java.io.File(app.filesDir, "models")),
                 )
             val evidence = java.io.File(app.filesDir, "hxa222-evidence").apply { mkdirs() }
@@ -170,7 +170,7 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                 )
                 val probe = providers.runCapabilityTest(id)
                 java.io.File(evidence, "probe.txt").writeText(probe.toString())
-                assertTrue("Real capability probe failed: $probe", probe is com.helix.provider.api.ProbeOutcome.Ok)
+                assertTrue("Real capability probe failed: $probe", probe is com.hilex.provider.api.ProbeOutcome.Ok)
                 val chat =
                     ConversationComposition(
                         storage = storage,
@@ -181,7 +181,7 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                         scope = scope,
                         attachmentStaging =
                             com.hilex.app.infrastructure.chat.AttachmentStagingSupport(
-                                com.helix.feature.files
+                                com.hilex.feature.files
                                     .AttachmentImporter(container.featureFiles.importPipeline),
                                 "app",
                                 { error("No attachment fixture") },
@@ -191,7 +191,7 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                     ).also { it.start() }.chatService
                 val session = chat.createSession("Local real task", id, asset.id)
                 val ref =
-                    com.helix.core.workspace.FileScopePath.fromModelReference(
+                    com.hilex.core.workspace.FileScopePath.fromModelReference(
                         storage.sessions.resolve(session).directoryRef!!,
                     )
                 val directory =
@@ -204,8 +204,8 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                 java.io.File(directory, "returns.csv").writeText("region,amount\nEast,10\nWest,20\n")
                 storage.sessionPermissionConfigs.setForSession(
                     session,
-                    com.helix.core.policy.SessionPermissionConfig.of(
-                        com.helix.core.model.SessionPermissionMode.FULL_ACCESS,
+                    com.hilex.core.policy.SessionPermissionConfig.of(
+                        com.hilex.core.model.SessionPermissionMode.FULL_ACCESS,
                     ),
                     System.currentTimeMillis(),
                 )
@@ -213,9 +213,9 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                     storage.toolAvailability.set(
                         it.origin.canonicalOf(),
                         it.name.value,
-                        com.helix.core.model.ToolAvailabilityScope.SESSION,
+                        com.hilex.core.model.ToolAvailabilityScope.SESSION,
                         session,
-                        com.helix.core.model.ToolAvailabilityState.DISABLED,
+                        com.hilex.core.model.ToolAvailabilityState.DISABLED,
                         System.currentTimeMillis(),
                     )
                 }
@@ -226,9 +226,9 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                     withTimeout(10000) {
                         while (storage.sessionRunControls.forSession(session)?.mode != AgentMode.ACT) delay(20)
                     }
-                    chat.setReasoning(com.helix.core.model.ReasoningEffort.OFF)
+                    chat.setReasoning(com.hilex.core.model.ReasoningEffort.OFF)
                     chat.setTurnBudgets(
-                        com.helix.core.model
+                        com.hilex.core.model
                             .TurnBudgets(maxOutputTokens = 2048),
                     )
                     delay(500)

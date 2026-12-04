@@ -3,13 +3,13 @@ package com.hilex.app
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.runtime.quickjs.JsNativeAccessSettings
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
  * the production `code_javascript_run` tool, registered by [AppContainer] in the consumer build,
  * runs a REAL isolated-QuickJS-process execution through the full production pipeline (real Room
  * + the storage-backed broker + the real dispatcher, driven by
- * [com.helix.feature.conversation.application.ChatService.dispatchToolCall]) and enforces the mandated invariants:
+ * [com.hilex.feature.conversation.application.ChatService.dispatchToolCall]) and enforces the mandated invariants:
  *
  * - S1 真实隔离执行 + 结果回填: an approved JS run executes in the isolated process, the
  *   model-visible result is backfilled, the call row settles COMPLETED, and the redacted §4.8
@@ -56,7 +56,7 @@ import java.util.concurrent.TimeUnit
  *   at a time — two real runs (measurable busy-loop windows) do NOT overlap: run A fully finishes
  *   before run B starts, and each run is a distinct isolated instance with no cross-contamination.
  *   (The within-batch lane serialization of a single model response's multiple calls is the
- *   framework's [com.helix.tools.framework.ToolScheduler] + footprint concern, covered by its JVM
+ *   framework's [com.hilex.tools.framework.ToolScheduler] + footprint concern, covered by its JVM
  *   tests; the production Act-mode path drives one call at a time, as this test does.)
  */
 @RunWith(AndroidJUnit4::class)
@@ -195,7 +195,7 @@ class CodeJavascriptRunDeviceTest {
     }
 
     /** The single tool-dispatch audit row for a call (the dispatcher is the only emitter). */
-    private fun auditRow(toolCallId: String): com.helix.core.storage.entity.AuditEventEntity {
+    private fun auditRow(toolCallId: String): com.hilex.core.storage.entity.AuditEventEntity {
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
             container.storage.auditEvents
@@ -314,7 +314,7 @@ class CodeJavascriptRunDeviceTest {
         }
     }
 
-    private fun awaitApprovalRow(callId: String): com.helix.core.storage.entity.ToolCallEntity {
+    private fun awaitApprovalRow(callId: String): com.hilex.core.storage.entity.ToolCallEntity {
         // Creating the approval and publishing AWAITING_APPROVAL are separate Room transactions.
         val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
         var row = container.storage.toolCalls.resolve(callId)
@@ -462,7 +462,7 @@ class CodeJavascriptRunDeviceTest {
                 val detail = payload["executionDetail"] as? JsonObject
                 val status = (detail?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content
                 val known =
-                    com.helix.runtime.quickjs.JsExecutionStatus.entries
+                    com.hilex.runtime.quickjs.JsExecutionStatus.entries
                         .firstOrNull { it.name == status }
                 throw AssertionError("ExecutionFailed code=${outcome.code.name} status=${known?.name ?: "unavailable"}")
             }

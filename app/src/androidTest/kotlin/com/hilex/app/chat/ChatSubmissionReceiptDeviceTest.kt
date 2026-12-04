@@ -21,16 +21,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.feature.conversation.input.ChatSubmissionReceipt
-import com.helix.feature.conversation.presentation.ChatSubmissionErrorMapper
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.feature.conversation.input.ChatSubmissionReceipt
+import com.hilex.feature.conversation.presentation.ChatSubmissionErrorMapper
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.framework.ToolRegistry
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.toSubmission
@@ -50,7 +50,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ChatSubmissionReceiptDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -69,9 +69,9 @@ class ChatSubmissionReceiptDeviceTest {
                         try {
                             chat.openSession(session)
                             val budgets =
-                                com.helix.core.model
+                                com.hilex.core.model
                                     .TurnBudgets(maxOutputTokens = 4096)
-                            chat.setMode(com.helix.core.model.AgentMode.PLAN)
+                            chat.setMode(com.hilex.core.model.AgentMode.PLAN)
                             chat.setTurnBudgets(budgets)
                             val request = ChatSubmission(session, 0, UUID.randomUUID().toString(), "Echo probe.")
                             // No waiting for UI/Room between edits and Send: user action order is the contract.
@@ -417,7 +417,7 @@ class ChatSubmissionReceiptDeviceTest {
                         10_000,
                     ) { chat.screen.value.openSessionId == session && !chat.screen.value.isDraft }
                     // This ordinary-answer fixture owns its session budget, independent of saved AVD defaults.
-                    chat.setTurnBudgets(com.helix.core.agent.TurnBudgetBounds.DEFAULT)
+                    chat.setTurnBudgets(com.hilex.core.agent.TurnBudgetBounds.DEFAULT)
                     compose.onNodeWithTag("chat-input").performTextInput("Reply briefly")
                     compose.onNodeWithTag("chat-input").assertTextEquals("Reply briefly")
                     compose.onNodeWithTag("chat-send").performClick()
@@ -476,43 +476,43 @@ class ChatSubmissionReceiptDeviceTest {
                             put("providerId", provider)
                         }
                     val registry =
-                        com.helix.tools.framework
+                        com.hilex.tools.framework
                             .ToolRegistry()
                     com.hilex.app.settings.HelixSettingsTool
                         .register(registry) { container }
                     val executor =
                         registry.executor(
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .ToolName("settings_inspect"),
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .ToolVersion(1),
                         )
                     val call =
-                        com.helix.tools.framework.ExecutableToolCall(
+                        com.hilex.tools.framework.ExecutableToolCall(
                             "settings-test",
                             "settings_inspect",
                             "1",
                             invalidInspection,
-                            com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                            com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                             java.time.Instant
                                 .now()
                                 .plusSeconds(30),
-                            object : com.helix.core.model.CancelSignal {
+                            object : com.hilex.core.model.CancelSignal {
                                 override fun isCancelled() = false
                             },
                             session,
                         )
                     assertEquals(
-                        com.helix.tools.framework.ToolExecutorResult.TimedOut,
+                        com.hilex.tools.framework.ToolExecutorResult.TimedOut,
                         executor.execute(call.copy(deadline = java.time.Instant.EPOCH)),
                     )
-                    assertTrue(executor.execute(call) is com.helix.tools.framework.ToolExecutorResult.Failed)
+                    assertTrue(executor.execute(call) is com.hilex.tools.framework.ToolExecutorResult.Failed)
                     assertEquals(before, chat.runControl.value.mode)
                     val applyExecutor =
                         registry.executor(
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .ToolName("settings_apply"),
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .ToolVersion(1),
                         )
                     val applyCall =
@@ -521,21 +521,21 @@ class ChatSubmissionReceiptDeviceTest {
                             args = buildJsonObject { put("mode", "PLAN") },
                             turnId = "stale-turn",
                         )
-                    assertTrue(applyExecutor.execute(applyCall) is com.helix.tools.framework.ToolExecutorResult.Failed)
+                    assertTrue(applyExecutor.execute(applyCall) is com.hilex.tools.framework.ToolExecutorResult.Failed)
                     assertEquals(before, chat.runControl.value.mode)
                     assertFalse(
                         chat.applyUserSettings(
                             "different-session",
-                            com.helix.core.model.AgentMode.PLAN,
+                            com.hilex.core.model.AgentMode.PLAN,
                             null,
                             null,
                             null,
                         ),
                     )
-                    assertTrue(chat.applyUserSettings(session, com.helix.core.model.AgentMode.PLAN, null, null, null))
-                    assertEquals(com.helix.core.model.AgentMode.PLAN, chat.runControl.value.mode)
+                    assertTrue(chat.applyUserSettings(session, com.hilex.core.model.AgentMode.PLAN, null, null, null))
+                    assertEquals(com.hilex.core.model.AgentMode.PLAN, chat.runControl.value.mode)
                     assertFalse(chat.applyUserSettings(session, null, null, "missing-model", null))
-                    assertEquals(com.helix.core.model.AgentMode.PLAN, chat.runControl.value.mode)
+                    assertEquals(com.hilex.core.model.AgentMode.PLAN, chat.runControl.value.mode)
                     assertEquals(profileBefore, container.profileStore.profile)
                 } finally {
                     chat.closeSession()

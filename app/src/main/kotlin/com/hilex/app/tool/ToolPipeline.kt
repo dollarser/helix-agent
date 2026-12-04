@@ -1,17 +1,17 @@
 package com.hilex.app.tool
 
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.DataSensitivity
-import com.helix.extensions.a2a.A2aToolDispatchFacts
-import com.helix.extensions.mcp.McpToolDispatchFacts
-import com.helix.tools.framework.AuditSink
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatcher
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.framework.ToolScheduler
 import com.hilex.app.approval.StorageApprovalBroker
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.DataSensitivity
+import com.hilex.extensions.a2a.A2aToolDispatchFacts
+import com.hilex.extensions.mcp.McpToolDispatchFacts
+import com.hilex.tools.framework.AuditSink
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatcher
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.ToolScheduler
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -34,7 +34,7 @@ class ToolPipeline(
     val broker: StorageApprovalBroker,
     val auditSink: AuditSink,
     val scheduler: ToolScheduler,
-    val plugins: com.helix.extensions.plugin.PluginRegistry? = null,
+    val plugins: com.hilex.extensions.plugin.PluginRegistry? = null,
     /**
      * HXA-209 (ADR-PERMISSIONS-001 section 1.1): the shared disabled-tool predicate — the
      * ONE instance the model schema, tools_search, the loaded window and the execution entry
@@ -42,7 +42,7 @@ class ToolPipeline(
      * Null when no availability store is wired (everything stays visible).
      */
     val disabledToolFilter: ((sessionId: String, descriptor: ToolDescriptor) -> Boolean)? = null,
-    val skills: com.helix.extensions.skills.SkillRepository? = null,
+    val skills: com.hilex.extensions.skills.SkillRepository? = null,
     val pluginPromptContext: ((String, String?) -> com.hilex.app.plugin.PluginPromptContext)? = null,
     mcpEndpointAliases: () -> Map<String, Set<String>> = { emptyMap() },
 ) {

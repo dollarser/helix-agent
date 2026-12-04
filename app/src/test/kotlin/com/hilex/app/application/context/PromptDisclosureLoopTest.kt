@@ -1,17 +1,17 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.HeadlessLoopFixture
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.TrustLevel
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.extensions.plugin.NativePluginState
-import com.helix.extensions.plugin.PluginContentContribution
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.mcp.ToolSourceCatalogEntry
 import com.hilex.app.mcp.ToolSourceCatalogSnapshot
+import com.hilex.core.agent.HeadlessLoopFixture
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.TrustLevel
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.extensions.plugin.NativePluginState
+import com.hilex.extensions.plugin.PluginContentContribution
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

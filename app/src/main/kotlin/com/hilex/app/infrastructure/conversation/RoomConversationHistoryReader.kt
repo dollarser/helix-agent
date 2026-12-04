@@ -1,28 +1,5 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.agent.BudgetStopReasons
-import com.helix.core.agent.TurnInterruptionNotice
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputRecoveryPolicy
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferences
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.feature.conversation.application.ConversationHistoryReader
-import com.helix.feature.conversation.application.ConversationHistoryRequest
-import com.helix.feature.conversation.application.ConversationHistorySnapshot
-import com.helix.feature.conversation.application.ConversationMessageSnapshot
-import com.helix.feature.conversation.application.ConversationMessageVisibility
-import com.helix.feature.conversation.application.ConversationNoticeSnapshot
-import com.helix.feature.conversation.application.ConversationTimelineTurn
-import com.helix.feature.conversation.application.ConversationToolSnapshot
-import com.helix.feature.conversation.application.ConversationTurnSnapshot
-import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.presentation.SelectedModelUi
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.hasSelectedConversationModel
 import com.hilex.app.R
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
@@ -38,6 +15,29 @@ import com.hilex.app.proot.ProotToolModule
 import com.hilex.app.proot.prootRecoveryEligible
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.ProviderService
+import com.hilex.core.agent.BudgetStopReasons
+import com.hilex.core.agent.TurnInterruptionNotice
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputRecoveryPolicy
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferences
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.feature.conversation.application.ConversationHistoryReader
+import com.hilex.feature.conversation.application.ConversationHistoryRequest
+import com.hilex.feature.conversation.application.ConversationHistorySnapshot
+import com.hilex.feature.conversation.application.ConversationMessageSnapshot
+import com.hilex.feature.conversation.application.ConversationMessageVisibility
+import com.hilex.feature.conversation.application.ConversationNoticeSnapshot
+import com.hilex.feature.conversation.application.ConversationTimelineTurn
+import com.hilex.feature.conversation.application.ConversationToolSnapshot
+import com.hilex.feature.conversation.application.ConversationTurnSnapshot
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.presentation.SelectedModelUi
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.hasSelectedConversationModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -196,7 +196,7 @@ internal class RoomConversationHistoryReader(
         val origin =
             source
                 ?.let {
-                    strings(com.helix.feature.conversation.R.string.session_input_delegated_from, arrayOf(it)) + "\n\n"
+                    strings(com.hilex.feature.conversation.R.string.session_input_delegated_from, arrayOf(it)) + "\n\n"
                 }.orEmpty()
         if (references.isEmpty()) return if (source == null) content else origin + content.orEmpty()
         val original = content.orEmpty()

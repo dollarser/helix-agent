@@ -2,18 +2,6 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.SessionEntity
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.feature.conversation.application.DraftSession
-import com.helix.feature.conversation.application.SessionDraft
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.CredentialLookup
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.infrastructure.conversation.RoomConversationWorkspace
 import com.hilex.app.infrastructure.conversation.RoomSessionCatalog
 import com.hilex.app.internal.InMemoryLineStore
@@ -23,6 +11,18 @@ import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTestStatusStore
 import com.hilex.app.runcontrol.PersistedRunControlStore
 import com.hilex.app.runcontrol.SessionRunControlStore
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SessionEntity
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.application.DraftSession
+import com.hilex.feature.conversation.application.SessionDraft
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -136,7 +136,7 @@ class SessionCatalogDeviceTest {
             assertNull(saved.providerId)
             assertEquals("model-a", saved.modelId)
             assertEquals(
-                com.helix.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED,
+                com.hilex.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED,
                 f.providers.bindings.project(saved.providerId, saved.modelId),
             )
             assertEquals(draft.control, f.controls.forSession(saved.id))
@@ -218,8 +218,8 @@ class SessionCatalogDeviceTest {
                     .forSession(id)
                     ?.id,
             )
-            val cancelling = f.storage.turns.updateState(turn, com.helix.core.model.TurnState.CANCELLING, 0, null, null)
-            f.storage.turns.updateState(cancelling, com.helix.core.model.TurnState.CANCELLED, 0, 5000, null)
+            val cancelling = f.storage.turns.updateState(turn, com.hilex.core.model.TurnState.CANCELLING, 0, null, null)
+            f.storage.turns.updateState(cancelling, com.hilex.core.model.TurnState.CANCELLED, 0, 5000, null)
             f.storage.turns.collectResult(turn.id, 5001)
             f.catalog.selectProject(id, f.catalog.projectSelection(second))
             assertEquals(
@@ -355,7 +355,7 @@ class SessionCatalogDeviceTest {
                     .size,
             )
             assertEquals(
-                emptyList<com.helix.core.storage.entity.TurnEntity>(),
+                emptyList<com.hilex.core.storage.entity.TurnEntity>(),
                 f.storage.turns.listBySession(receipt.createdSessionId),
             )
             assertNull(
@@ -379,7 +379,7 @@ class SessionCatalogDeviceTest {
                     .RoomSessionCreationStore(f.storage)
             val failing =
                 object : com.hilex.app.session.SessionCreationService.Store by base {
-                    override fun insert(receipt: com.helix.core.storage.entity.SessionCreationReceiptEntity): Unit =
+                    override fun insert(receipt: com.hilex.core.storage.entity.SessionCreationReceiptEntity): Unit =
                         error("synthetic receipt failure")
                 }
             val service =
@@ -402,18 +402,18 @@ class SessionCatalogDeviceTest {
     private fun creationCaller(
         f: Fixture,
         source: String,
-    ): com.helix.core.storage.repository.SessionHistoryCaller {
+    ): com.hilex.core.storage.repository.SessionHistoryCaller {
         var turn = f.storage.turns.start("creation-turn", source, f.now)
         listOf(
-            com.helix.core.model.TurnState.BUILDING_CONTEXT,
-            com.helix.core.model.TurnState.WAITING_MODEL,
-            com.helix.core.model.TurnState.RECEIVING_MODEL,
-            com.helix.core.model.TurnState.RUNNING_TOOL,
+            com.hilex.core.model.TurnState.BUILDING_CONTEXT,
+            com.hilex.core.model.TurnState.WAITING_MODEL,
+            com.hilex.core.model.TurnState.RECEIVING_MODEL,
+            com.hilex.core.model.TurnState.RUNNING_TOOL,
         ).forEach {
             turn = f.storage.turns.updateState(turn, it, 0, null, null)
         }
         f.storage.toolCalls.append("creation-call", turn.id, "wire-call", "session_create", "1", "{}", "RUNNING")
-        return com.helix.core.storage.repository.SessionHistoryCaller(
+        return com.hilex.core.storage.repository.SessionHistoryCaller(
             source,
             turn.id,
             "creation-call",

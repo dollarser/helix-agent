@@ -1,13 +1,13 @@
 package com.hilex.app.proot
 
 import android.os.SystemClock
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,7 +24,7 @@ internal class DetachedJobUserActions(
     private val storage: HelixStorage,
     private val ownership: ExecutionOwnership,
     private val executors: Map<BackgroundJobAction, ToolExecutor>,
-    private val observations: com.helix.tools.framework.JobObservationService,
+    private val observations: com.hilex.tools.framework.JobObservationService,
 ) {
     fun isLaunchWaiting(job: BackgroundJobUi): Boolean {
         val call = storage.toolCalls.byTurnAndCallId(job.turnId, job.callId) ?: return false

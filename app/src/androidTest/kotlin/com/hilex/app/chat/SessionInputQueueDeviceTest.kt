@@ -10,17 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.MessageEditResult
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.infrastructure.conversation.UserMessageEditor
 import com.hilex.app.infrastructure.conversation.toInputSnapshot
@@ -31,6 +20,17 @@ import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.TransferTestDocumentsProvider
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.MessageEditResult
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -780,8 +780,8 @@ class SessionInputQueueDeviceTest {
     }
 
     private fun assertRecoveryEnded(
-        storage: com.helix.core.storage.HelixStorage,
-        input: com.helix.core.storage.repository.SessionInputRecord,
+        storage: com.hilex.core.storage.HelixStorage,
+        input: com.hilex.core.storage.repository.SessionInputRecord,
     ) {
         assertEquals(SessionInputState.FAILED, input.state)
         assertEquals(
@@ -871,7 +871,7 @@ class SessionInputQueueDeviceTest {
     ) {
         chat.openSession(session)
         // Queue/Steer success must not inherit another fixture's one-token negative budget.
-        val budgets = com.helix.core.agent.TurnBudgetBounds.DEFAULT
+        val budgets = com.hilex.core.agent.TurnBudgetBounds.DEFAULT
         chat.setTurnBudgets(budgets)
         compose.waitUntil(10_000) {
             chat.screen.value.openSessionId == session &&

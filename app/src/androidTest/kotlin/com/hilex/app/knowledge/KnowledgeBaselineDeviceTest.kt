@@ -2,8 +2,8 @@ package com.hilex.app.knowledge
 
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -15,7 +15,7 @@ class KnowledgeBaselineDeviceTest {
     @get:Rule val main =
         MigrationTestHelper(
             InstrumentationRegistry.getInstrumentation(),
-            com.helix.core.storage.HelixDatabase::class.java,
+            com.hilex.core.storage.HelixDatabase::class.java,
         )
 
     @Test fun currentMainBaselineReopensConversationRecords() =
@@ -42,7 +42,7 @@ class KnowledgeBaselineDeviceTest {
                     androidx.room.Room
                         .databaseBuilder(
                             context,
-                            com.helix.core.storage.HelixDatabase::class.java,
+                            com.hilex.core.storage.HelixDatabase::class.java,
                             name,
                         ).build()
                 try {
@@ -72,7 +72,7 @@ class KnowledgeBaselineDeviceTest {
             try {
                 val store = KnowledgeStore(context, name)
                 store.saveNote(
-                    com.helix.core.storage.knowledge.KnowledgeNote(
+                    com.hilex.core.storage.knowledge.KnowledgeNote(
                         "retained",
                         "Synthetic",
                         "Original Markdown",

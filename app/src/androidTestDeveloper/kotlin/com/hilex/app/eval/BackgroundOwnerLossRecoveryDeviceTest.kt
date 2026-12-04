@@ -3,8 +3,8 @@ package com.hilex.app.eval
 import android.hardware.display.DisplayManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.TurnState
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

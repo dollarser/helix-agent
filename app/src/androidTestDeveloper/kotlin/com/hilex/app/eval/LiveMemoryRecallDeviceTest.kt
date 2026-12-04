@@ -2,18 +2,6 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.memory.MarkdownMemoryStore
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.ProjectMemoryScopeKey
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.context.SystemPromptContext
 import com.hilex.app.application.context.SystemPromptRequest
@@ -22,6 +10,18 @@ import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
 import com.hilex.app.memory.MemoryService
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.ProjectMemoryScopeKey
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

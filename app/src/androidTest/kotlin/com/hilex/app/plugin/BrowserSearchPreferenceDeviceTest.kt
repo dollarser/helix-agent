@@ -2,14 +2,14 @@ package com.hilex.app.plugin
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.browser.BrowserViewOwner
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.browser.BrowserViewOwner
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

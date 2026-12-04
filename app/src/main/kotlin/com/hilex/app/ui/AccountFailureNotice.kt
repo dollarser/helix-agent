@@ -14,8 +14,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import com.helix.provider.api.wire.HttpFailureDetails
 import com.hilex.app.R
+import com.hilex.provider.api.wire.HttpFailureDetails
 
 /** Only parsed, bounded diagnostics are visible; exceptions and raw server bodies never are. */
 @Composable

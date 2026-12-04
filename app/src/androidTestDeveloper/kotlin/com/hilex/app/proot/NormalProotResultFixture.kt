@@ -1,9 +1,9 @@
 package com.hilex.app.proot
 
 import android.content.Context
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.io.File
@@ -19,8 +19,8 @@ internal class NormalProotResultFixture(
     private val store = ProotResultStore(storage, root, File(root, "scratch"))
     private var savedCall: String? = null
     private val client =
-        com.helix.runtime.proot.client.ProotResultClient(
-            com.helix.runtime.proot.client
+        com.hilex.runtime.proot.client.ProotResultClient(
+            com.hilex.runtime.proot.client
                 .ProotRuntimeSupervisor(context),
         )
     private var savedRecord: ProotJobRecord? = null
@@ -30,7 +30,7 @@ internal class NormalProotResultFixture(
         storage.turns.start("turn", "session", 2)
         storage.turns.updateState(
             storage.turns.resolve("turn"),
-            com.helix.core.model.TurnState.BUILDING_CONTEXT,
+            com.hilex.core.model.TurnState.BUILDING_CONTEXT,
             0,
             2,
             null,
@@ -63,25 +63,25 @@ internal class NormalProotResultFixture(
     ) {
         storage.toolCalls.updateState(
             requireNotNull(storage.toolCalls.byTurnAndCallId("turn", callId)),
-            com.helix.core.model.ToolCallState.NEEDS_REVIEW,
+            com.hilex.core.model.ToolCallState.NEEDS_REVIEW,
         )
         storage.turns.updateState(
             storage.turns.resolve("turn"),
-            com.helix.core.model.TurnState.FAILED,
+            com.hilex.core.model.TurnState.FAILED,
             0,
             3,
             "SIDE_EFFECT_UNKNOWN",
         )
         val jobs =
-            com.helix.runtime.proot.client.ProotJobClient(
-                com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client.ProotJobClient(
+                com.hilex.runtime.proot.client
                     .ProotRuntimeSupervisor(context),
             )
         val recovery =
             ProotResultRecovery(
                 storage,
                 store,
-                { (jobs.query(it) as? com.helix.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok)?.record },
+                { (jobs.query(it) as? com.hilex.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok)?.record },
                 client::fetch,
                 client::acknowledge,
             )
@@ -89,7 +89,7 @@ internal class NormalProotResultFixture(
         assertTrue(recovered.acknowledged)
         assertEquals("TOOL_OUT\n", ProotResultPreview.read(recovered.file, File(root, "preview")).stdout)
         assertEquals("FAILED", storage.turns.resolve("turn").state)
-        val record = (jobs.query(jobId) as com.helix.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok).record
+        val record = (jobs.query(jobId) as com.hilex.runtime.proot.client.ProotJobClient.JobStateOutcome.Ok).record
         org.junit.Assert.assertNull(client.fetch(record))
         assertEquals(1, storage.artifacts.listBySession("session").size)
     }

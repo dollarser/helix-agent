@@ -1,12 +1,12 @@
 package com.hilex.app.ui
 
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.R
 import com.hilex.app.provider.ui.ProviderForm
 import com.hilex.app.provider.ui.ProviderFormField
 import com.hilex.app.provider.ui.SaveResult
 import com.hilex.app.provider.ui.providerErrorField
 import com.hilex.app.provider.ui.validateProviderForm
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

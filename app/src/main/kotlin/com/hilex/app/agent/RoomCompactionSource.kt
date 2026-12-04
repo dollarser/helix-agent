@@ -1,12 +1,12 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCompactionPlan
-import com.helix.core.agent.ContextCompactionRound
-import com.helix.core.agent.ContextCompactionSource
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.agent.ContextCompactionPlan
+import com.hilex.core.agent.ContextCompactionRound
+import com.hilex.core.agent.ContextCompactionSource
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ProviderContextSettings
 
 /** Host I/O stage over the existing history and pressure facts; no separate selection algorithm. */
 internal class RoomCompactionSource(

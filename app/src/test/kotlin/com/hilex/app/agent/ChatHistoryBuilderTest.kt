@@ -1,8 +1,8 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.ModelRole
-import com.helix.core.storage.entity.MessageEntity
 import com.hilex.app.infrastructure.agent.assistantResponseKind
+import com.hilex.core.model.ModelRole
+import com.hilex.core.storage.entity.MessageEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -93,14 +93,14 @@ class ChatHistoryBuilderTest {
         assertEquals(listOf(answer.content, marker.content), projected.map { it.text })
         assertTrue(projected.last().responseReviewControl)
         val receipt =
-            com.helix.core.model.ModelMessage(
+            com.hilex.core.model.ModelMessage(
                 ModelRole.TOOL,
                 "saved",
                 toolCallId =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolCallId("c"),
                 toolName =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName("save"),
             )
         assertEquals(

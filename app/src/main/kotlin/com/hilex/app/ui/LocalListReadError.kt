@@ -5,7 +5,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Retry only re-reads local facts; it never repeats the task which produced them. */
 @Composable

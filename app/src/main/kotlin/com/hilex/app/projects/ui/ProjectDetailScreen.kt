@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.projects.ProjectParentDirectory
@@ -27,7 +26,8 @@ import com.hilex.app.ui.FileConversationHandoff
 import com.hilex.app.ui.FilesScreen
 import com.hilex.app.ui.MemoryDialog
 import com.hilex.app.ui.SettingsActions
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")

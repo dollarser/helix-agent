@@ -14,12 +14,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.feature.files.ContentResolverSafPermissionRelease
 import com.hilex.app.AppFileServices
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.files.SystemSafPickerControls
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.feature.files.ContentResolverSafPermissionRelease
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderTransport
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.ProviderTransport
+import com.hilex.provider.api.ProviderConfig
 
 /** Development-only eligibility, recorded from the explicit form choice; never provider authority. */
 class DebugCustomApiStore(

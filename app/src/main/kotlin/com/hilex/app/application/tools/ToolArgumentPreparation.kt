@@ -1,9 +1,9 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.JsonInputLimits
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolJsonBudget
+import com.hilex.core.model.JsonInputLimits
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolJsonBudget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -50,7 +50,7 @@ internal object ToolArgumentPreparation {
         if (ToolJsonBudget.violation(parsed, checkNumbers = false) != null) return Rejected.JSON_LIMIT
         if (parsed !is JsonObject) return Rejected.INVALID_JSON_OBJECT
         try {
-            com.helix.core.model.AssistantToolCall
+            com.hilex.core.model.AssistantToolCall
                 .requireReplayableArguments(normalized)
         } catch (_: IllegalArgumentException) {
             return Rejected.INVALID_JSON_OBJECT
@@ -68,7 +68,7 @@ internal object ToolArgumentPreparation {
         if (shape !is Ready) return shape
         val javascript =
             descriptor?.name?.value == "code_javascript_run" &&
-                descriptor.origin == com.helix.tools.framework.ToolOrigin.BuiltInOrigin
+                descriptor.origin == com.hilex.tools.framework.ToolOrigin.BuiltInOrigin
         return when {
             // Freeze the process identity before persistence, effect classification and approval.
             javascript && "access" !in shape.args -> {

@@ -5,18 +5,18 @@ import android.content.Context
 import android.content.pm.ProviderInfo
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeGrantCheck
-import com.helix.feature.files.SafTreeGrantFacts
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.files.BoundDocumentBackend
 import com.hilex.app.files.SafManualFileBackend
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeGrantCheck
+import com.hilex.feature.files.SafTreeGrantFacts
+import com.hilex.feature.files.SafTreeScopeService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.io.File
@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 internal class SafSnapshotCapacityFixture : AutoCloseable {
     private val context =
         ApplicationProvider.getApplicationContext<Context>().also {
-            check(it.packageName == "com.hilex.agent.advanced.asrvalidation")
+            check(it.packageName == "com.hilex.agent.pro.asrvalidation")
             check(it.applicationContext.javaClass == android.app.Application::class.java)
         }
     private val name = "saf-capacity-${UUID.randomUUID()}"

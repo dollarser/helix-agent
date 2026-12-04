@@ -4,14 +4,14 @@ package com.hilex.app.automation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import com.helix.core.policy.UserScope
-import com.helix.extensions.plugin.PluginRegistry
+import com.hilex.core.policy.UserScope
+import com.hilex.extensions.plugin.PluginRegistry
 
 internal object AutomationModule {
-    fun backgroundApplicationName(value: com.helix.feature.conversation.presentation.DisplayExecutionUi): String? = null
+    fun backgroundApplicationName(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi): String? = null
 
     fun backgroundPreview(
-        value: com.helix.feature.conversation.presentation.DisplayExecutionUi,
+        value: com.hilex.feature.conversation.presentation.DisplayExecutionUi,
         width: Int,
     ): android.graphics.Bitmap? = null
 
@@ -21,17 +21,17 @@ internal object AutomationModule {
     fun register(
         context: Context,
         plugins: PluginRegistry,
-        images: com.helix.tools.framework.ToolImagePublication,
+        images: com.hilex.tools.framework.ToolImagePublication,
         readConfiguration: (String) -> List<String>,
         writeConfiguration: (String, List<String>) -> Unit,
         selectionId: (String) -> String?,
         conversationExists: (String) -> Boolean,
         callActive: (String, String) -> Boolean = { _, _ -> false },
-        displayPresentation: (com.helix.feature.conversation.presentation.DisplayExecutionUi) -> Unit = {},
-        taskHost: com.helix.extensions.plugin.PluginTaskHost? = null,
+        displayPresentation: (com.hilex.feature.conversation.presentation.DisplayExecutionUi) -> Unit = {},
+        taskHost: com.hilex.extensions.plugin.PluginTaskHost? = null,
     ) = Unit
 
-    fun capabilityState() = com.helix.core.policy.GrantState.UNAVAILABLE
+    fun capabilityState() = com.hilex.core.policy.GrantState.UNAVAILABLE
 
     fun scopeFor(
         toolName: String?,

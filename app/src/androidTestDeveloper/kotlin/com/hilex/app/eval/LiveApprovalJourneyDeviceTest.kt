@@ -8,17 +8,17 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inspector.WindowInspector
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ApprovalEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ApprovalEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
@@ -33,8 +33,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
-import com.helix.extensions.mobileuse.R as MobileR
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.extensions.mobileuse.R as MobileR
+import com.hilex.feature.conversation.R as ConversationR
 
 class LiveApprovalJourneyDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()

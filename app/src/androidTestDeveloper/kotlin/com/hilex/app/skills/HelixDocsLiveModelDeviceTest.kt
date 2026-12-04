@@ -1,17 +1,17 @@
 package com.hilex.app.skills
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -52,7 +52,7 @@ class HelixDocsLiveModelDeviceTest {
             try {
                 check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 session = c.chatService.createSession("Helix docs acceptance", provider, model)
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 4096))
                 c.chatService.sendTestMessage(
                     session,
@@ -65,7 +65,7 @@ class HelixDocsLiveModelDeviceTest {
                         "Do not use the web, phone, other apps, or perform actions.",
                 )
                 val deadline = android.os.SystemClock.elapsedRealtime() + 300_000L
-                var turn: com.helix.core.storage.entity.TurnEntity? = null
+                var turn: com.hilex.core.storage.entity.TurnEntity? = null
                 while (android.os.SystemClock.elapsedRealtime() < deadline) {
                     turn =
                         c.storage.turns

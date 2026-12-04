@@ -1,8 +1,8 @@
 package com.hilex.app.proot
 
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobRecord
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobRecord
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -52,11 +52,11 @@ internal class DetachedJobObservationStore(
         settled: Boolean,
     ) {
         com.hilex.app.chat.JobObservationJournal(storage).record(
-            com.helix.tools.framework.JobObservation(
+            com.hilex.tools.framework.JobObservation(
                 observationBinding(binding),
                 record.state.wire,
                 record.state.isTerminal,
-                record.state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
+                record.state == com.hilex.runtime.proot.ipc.ProotJobState.ORPHANED,
                 !(settled || event(binding, "settled") != null),
                 record.terminalCommit ?: record.state.wire,
                 System.currentTimeMillis(),
@@ -66,7 +66,7 @@ internal class DetachedJobObservationStore(
     }
 
     private fun observationBinding(binding: DetachedJobBinding) =
-        com.helix.tools.framework.JobObservationBinding(
+        com.hilex.tools.framework.JobObservationBinding(
             binding.sessionId,
             binding.turnId,
             binding.toolCallId,
@@ -119,7 +119,7 @@ internal class DetachedJobObservationStore(
             }
             // The existing qualified reboot/missing-record disposition is not a Runtime success or terminal record.
             com.hilex.app.chat.JobObservationJournal(storage).record(
-                com.helix.tools.framework.JobObservation(
+                com.hilex.tools.framework.JobObservation(
                     observationBinding(binding),
                     "UNKNOWN",
                     terminal = false,

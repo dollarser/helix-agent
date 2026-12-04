@@ -1,8 +1,8 @@
 package com.hilex.app.vision
 
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.CancellationException
 
 /** Lazily proves optional vision only when a visual tool actually needs pixels. */

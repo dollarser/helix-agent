@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.RecoveryContextPolicy
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

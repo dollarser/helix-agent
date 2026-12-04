@@ -11,11 +11,11 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
-import com.helix.tools.android.HelixNotificationListenerService
 import com.hilex.app.deviceaccess.DeviceAccessModule
 import com.hilex.app.reminder.ReminderPlatform
 import com.hilex.app.tool.PermissionRecovery
 import com.hilex.app.tool.PermissionRequestStatus
+import com.hilex.tools.android.HelixNotificationListenerService
 
 internal sealed interface PermissionFlow {
     val recovery: PermissionRecovery?

@@ -8,13 +8,13 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.webkit.WebView
-import com.helix.core.model.Capability
-import com.helix.core.model.Clock
-import com.helix.core.model.SystemClock
-import com.helix.core.policy.CapabilityGrant
-import com.helix.core.policy.CapabilityResolver
-import com.helix.core.policy.GrantState
 import com.hilex.app.root.RootModule
+import com.hilex.core.model.Capability
+import com.hilex.core.model.Clock
+import com.hilex.core.model.SystemClock
+import com.hilex.core.policy.CapabilityGrant
+import com.hilex.core.policy.CapabilityResolver
+import com.hilex.core.policy.GrantState
 
 /**
  * The production [CapabilityResolver] (HXA-032, platform capabilities doc section 2): every

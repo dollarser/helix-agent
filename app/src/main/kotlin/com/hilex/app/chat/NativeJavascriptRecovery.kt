@@ -1,8 +1,8 @@
 package com.hilex.app.chat
 
-import com.helix.feature.conversation.application.recovery.AutomaticRuntimeCollection
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.feature.conversation.application.recovery.AutomaticRuntimeCollection
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 

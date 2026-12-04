@@ -2,11 +2,11 @@ package com.hilex.app.proot
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
@@ -29,7 +29,7 @@ class TerminalHostJourneyDeviceTest {
             ensureInstalledRuntime(context)
             assertFalse(checkNotNull(container.manualTerminal).hasSession())
             container.firstLaunch.markSeen()
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             AppLanguageStore.applyChoice(context, AppLanguage.EN)
             val directory = File(context.filesDir, "workspaces/app/terminal-recovery")
             check(directory.mkdirs())

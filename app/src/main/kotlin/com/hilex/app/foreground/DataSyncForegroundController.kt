@@ -1,6 +1,6 @@
 package com.hilex.app.foreground
 
-import com.helix.core.model.TurnState
+import com.hilex.core.model.TurnState
 
 /**
  * The Android seam the pure-JVM [DataSyncForegroundController] drives. Production is

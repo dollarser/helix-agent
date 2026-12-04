@@ -1,12 +1,12 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferenceCodec
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeSearchSnapshot
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.core.storage.repository.KnowledgeOrigin
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferenceCodec
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeSearchSnapshot
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.repository.KnowledgeOrigin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext

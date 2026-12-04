@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
 
 /** Registers only project-owned metadata, without network calls or changes to existing session bindings. */
 internal object BuiltInModelRegistration {
@@ -23,7 +23,7 @@ internal object BuiltInModelRegistration {
                 displayName = "Helix",
                 protocol =
                     BuiltInModel.connection.let {
-                        (it.transport as com.helix.core.model.ProviderTransport.Network)
+                        (it.transport as com.hilex.core.model.ProviderTransport.Network)
                             .protocol
                     },
                 endpoint = BuiltInModel.API_ROOT,

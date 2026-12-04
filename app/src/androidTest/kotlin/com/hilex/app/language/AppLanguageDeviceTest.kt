@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelErrorCode
+import com.hilex.core.model.ModelErrorCode
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.ui.dismissFirstLaunchIfNeeded
@@ -23,7 +23,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * HXA-069 device gate: the app UI language (跟随系统 / 简体中文 / English) switches the app's

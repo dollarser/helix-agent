@@ -8,12 +8,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.MainActivity
 import com.hilex.app.tool.DevicePageTool
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals

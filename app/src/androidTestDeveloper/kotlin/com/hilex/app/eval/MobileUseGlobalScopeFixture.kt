@@ -1,8 +1,8 @@
 package com.hilex.app.eval
 
 import android.content.Context
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 
 /** Temporarily configure an owned fixture scope, restoring the user's exact global record. */
 internal class MobileUseGlobalScopeFixture(

@@ -1,10 +1,10 @@
 package com.hilex.app.plugin
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ConnectorInstallationEntity
-import com.helix.core.storage.entity.SessionConnectorEntity
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ConnectorInstallationEntity
+import com.hilex.core.storage.entity.SessionConnectorEntity
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 
 /** Durable installation/source facts. User choice and send admission share this local gate. */
 @Suppress("TooManyFunctions") // one application facade for the installation/source facts
@@ -17,7 +17,7 @@ class PluginCatalog(
 
     private fun claimEndpoint(id: String) {
         dao.claimEndpoint(
-            com.helix.core.storage.entity
+            com.hilex.core.storage.entity
                 .ConnectorEndpointEntity(id),
         )
     }

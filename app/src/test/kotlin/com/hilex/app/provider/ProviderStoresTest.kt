@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,7 +105,7 @@ class ProviderStoresTest {
             "provider_test_status",
             listOf(
                 "prov_1|PASSED|9000|0|-|false|" +
-                    com.helix.provider.api.ProviderCapabilities
+                    com.hilex.provider.api.ProviderCapabilities
                         .toJsonString(capabilities),
             ),
         )
@@ -116,7 +116,7 @@ class ProviderStoresTest {
     fun aCorruptEighthFieldDegradesTheListOnlyKeepingPassed() {
         val backing = InMemoryLineStore()
         val validCaps =
-            com.helix.provider.api.ProviderCapabilities
+            com.hilex.provider.api.ProviderCapabilities
                 .toJsonString(capabilities)
         for (corrupt in listOf("not-json", "42", "{\"object\":true}", "[\"ok\", 5]", "[\"a\",")) {
             backing.setLines(
@@ -149,7 +149,7 @@ class ProviderStoresTest {
         // is re-run through the probe's normalization (bound 1000) on read.
         val backing = InMemoryLineStore()
         val validCaps =
-            com.helix.provider.api.ProviderCapabilities
+            com.hilex.provider.api.ProviderCapabilities
                 .toJsonString(capabilities)
         val big = (1..1_500).joinToString(",", prefix = "[", postfix = "]") { "\"m$it\"" }
         backing.setLines(

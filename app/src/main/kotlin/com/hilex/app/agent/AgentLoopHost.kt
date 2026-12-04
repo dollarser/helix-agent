@@ -1,32 +1,32 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.AgentLoop
-import com.helix.core.agent.AgentLoopEvent
-import com.helix.core.agent.AgentLoopEvents
-import com.helix.core.agent.AgentModelAccess
-import com.helix.core.agent.AgentToolGateway
-import com.helix.core.agent.ContextCommands
-import com.helix.core.agent.ContextCompactionCycles
-import com.helix.core.agent.LoopExecutionControl
-import com.helix.core.agent.LoopNotice
-import com.helix.core.agent.LoopNotices
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.ToolMessageMaterializer
-import com.helix.core.agent.TurnContextAssembler
-import com.helix.core.agent.TurnLoopResult
-import com.helix.core.agent.runtime.TurnExecutionHandles
-import com.helix.core.agent.runtime.TurnExecutionRequest
-import com.helix.core.agent.runtime.TurnLoopRunner
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.storage.HelixStorage
-import com.helix.extensions.plugin.responseReviews
-import com.helix.provider.api.ProviderDescriptor
 import com.hilex.app.R
 import com.hilex.app.infrastructure.agent.TurnRuntimeAccounting
 import com.hilex.app.provider.ProviderService
+import com.hilex.core.agent.AgentLoop
+import com.hilex.core.agent.AgentLoopEvent
+import com.hilex.core.agent.AgentLoopEvents
+import com.hilex.core.agent.AgentModelAccess
+import com.hilex.core.agent.AgentToolGateway
+import com.hilex.core.agent.ContextCommands
+import com.hilex.core.agent.ContextCompactionCycles
+import com.hilex.core.agent.LoopExecutionControl
+import com.hilex.core.agent.LoopNotice
+import com.hilex.core.agent.LoopNotices
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.ToolMessageMaterializer
+import com.hilex.core.agent.TurnContextAssembler
+import com.hilex.core.agent.TurnLoopResult
+import com.hilex.core.agent.runtime.TurnExecutionHandles
+import com.hilex.core.agent.runtime.TurnExecutionRequest
+import com.hilex.core.agent.runtime.TurnLoopRunner
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.storage.HelixStorage
+import com.hilex.extensions.plugin.responseReviews
+import com.hilex.provider.api.ProviderDescriptor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
@@ -46,7 +46,7 @@ internal class AgentLoopHost(
     strings: (Int, Array<out Any>) -> String,
     refreshScreen: () -> Unit,
     onTextChanged: (String, String) -> Unit,
-    private val plugins: com.helix.extensions.plugin.PluginRegistry? = null,
+    private val plugins: com.hilex.extensions.plugin.PluginRegistry? = null,
     private val inputDelivery: TurnInputDelivery? = null,
     private val beforeModelStream: (suspend (String, String, ProviderDescriptor, ModelRequest) -> Unit)? = null,
 ) : TurnLoopRunner {
@@ -173,11 +173,11 @@ internal class AgentLoopHost(
 
 private fun pluginReviewNotice(
     storage: HelixStorage,
-    plugins: com.helix.extensions.plugin.PluginRegistry?,
+    plugins: com.hilex.extensions.plugin.PluginRegistry?,
     sessionId: String,
     turnId: String,
-    exposed: List<com.helix.core.model.ModelToolSchema>,
-): com.helix.core.agent.TurnMessageDraft? {
+    exposed: List<com.hilex.core.model.ModelToolSchema>,
+): com.hilex.core.agent.TurnMessageDraft? {
     val reviews = plugins?.responseReviews(sessionId).orEmpty()
     return reviews.firstNotNullOfOrNull { (owner, review) ->
         val schema = exposed.singleOrNull { it.name.value == review.reviewTool && it.bindingRef?.owner == owner }
@@ -196,7 +196,7 @@ private fun pluginReviewNotice(
         val facts =
             turnCalls.map { call ->
                 val result = storage.toolResults.byToolCall(call.id)
-                com.helix.extensions.plugin.PluginReviewCall(
+                com.hilex.extensions.plugin.PluginReviewCall(
                     call.name,
                     call.state == "COMPLETED" && result?.status == "SUCCEEDED",
                     call.argsJson,
@@ -205,8 +205,8 @@ private fun pluginReviewNotice(
                 }
             }
         review.reviewInstructions(sessionId, facts)?.let { offer ->
-            com.helix.core.agent.TurnMessageDraft(
-                com.helix.core.model.ModelRole.SYSTEM,
+            com.hilex.core.agent.TurnMessageDraft(
+                com.hilex.core.model.ModelRole.SYSTEM,
                 ChatHistoryBuilder.REVIEW_PREFIX + owner + "." + schema.name.value + "|" + offer.requiredArguments,
                 offer.instructions,
             )

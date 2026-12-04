@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.repository.SessionAccess
-import com.helix.core.storage.repository.SessionHistoryCaller
-import com.helix.core.storage.repository.SessionHistoryRepository
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.storage.repository.SessionAccess
+import com.hilex.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.repository.SessionHistoryRepository
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

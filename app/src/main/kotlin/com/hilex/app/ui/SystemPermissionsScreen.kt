@@ -32,9 +32,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.tool.PermissionRequestStatus
+import com.hilex.ui.shared.indicatedVerticalScroll
 
 @Composable
 @Suppress("FunctionName", "LongMethod")

@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.policy.RuleDuration
+import com.hilex.core.policy.RuleDuration
 import com.hilex.app.R
 import com.hilex.app.egress.EgressRuleDraft
 import com.hilex.app.egress.EgressRuleRow
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /**
  * HXA-068 (ADR-0005/0012): the ADVANCED bounded high-sensitivity egress-rule management UI.
@@ -46,7 +46,7 @@ import com.helix.ui.shared.R as SharedR
  * The application service runs storage on IO and propagates cancellation and fatal failures.
  * If the store cannot be read, the section shows the error and the per-call approval path is
  * unaffected — a missing/broken store can never silently widen what is auto-approved
- * (ADR-0012: 存储损坏 fail closed; [com.helix.core.policy.LiveEgressRules] is the engine-side gate).
+ * (ADR-0012: 存储损坏 fail closed; [com.hilex.core.policy.LiveEgressRules] is the engine-side gate).
  */
 @Composable
 @Suppress("FunctionName", "LongMethod") // composable (PascalCase per Compose) + one form/list body of UI layout

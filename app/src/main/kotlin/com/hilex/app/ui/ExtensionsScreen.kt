@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.connector.ConnectorSection
 import com.hilex.app.marketplace.MarketplaceSection
@@ -34,6 +33,7 @@ import com.hilex.app.skills.SkillAuthoringSection
 import com.hilex.app.skills.SkillAuthoringService
 import com.hilex.app.skills.SkillInstallationSection
 import com.hilex.app.skills.SkillInstallationService
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
@@ -66,8 +66,8 @@ fun ExtensionsScreen(
     onPermissions: () -> Unit = {},
     importFiles: com.hilex.app.files.FileManagerService? = null,
     filePicker: FileSelectionContent? = null,
-    skillRepository: com.helix.extensions.skills.SkillRepository? = null,
-    onSkillInvoke: (suspend (String, com.helix.extensions.skills.UserSkillActivation) -> Boolean)? = null,
+    skillRepository: com.hilex.extensions.skills.SkillRepository? = null,
+    onSkillInvoke: (suspend (String, com.hilex.extensions.skills.UserSkillActivation) -> Boolean)? = null,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var useSession by rememberSaveable { mutableStateOf<String?>(null) }
@@ -299,10 +299,10 @@ private fun rememberStandaloneSkillUseAction(
     current: () -> String?,
     onFallback: () -> Unit,
     onResult: (Boolean) -> Unit,
-): (com.helix.extensions.skills.SkillKey) -> Unit {
+): (com.hilex.extensions.skills.SkillKey) -> Unit {
     var session by rememberSaveable { mutableStateOf<String?>(null) }
     var focus by rememberSaveable(stateSaver = skillKeySaver) {
-        mutableStateOf<com.helix.extensions.skills.SkillKey?>(null)
+        mutableStateOf<com.hilex.extensions.skills.SkillKey?>(null)
     }
     var preparing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

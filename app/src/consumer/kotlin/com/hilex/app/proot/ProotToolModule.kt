@@ -1,13 +1,13 @@
 package com.hilex.app.proot
 
 import android.content.Context
-import com.helix.core.model.SafetyProfile
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.presentation.ProotRecoveredOutput
-import com.helix.feature.conversation.presentation.ProotRecoveryReport
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.application.runtime.ProotInstallationStatus
 import com.hilex.app.readiness.RuntimeReadiness
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.presentation.ProotRecoveredOutput
+import com.hilex.feature.conversation.presentation.ProotRecoveryReport
+import com.hilex.tools.framework.ToolRegistry
 
 /**
  * The PRoot capability module (HXA-085): the CONSUMER flavor's side of the per-variant
@@ -58,7 +58,7 @@ internal object ProotToolModule {
         context: Context,
         storage: HelixStorage,
         sessionId: String,
-        ownership: com.helix.tools.framework.ExecutionOwnership,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
     ) = Unit
 
     @Suppress("UnusedParameter")
@@ -97,13 +97,13 @@ internal object ProotToolModule {
         context: Context,
         registry: ToolRegistry,
         storage: HelixStorage,
-        ownership: com.helix.tools.framework.ExecutionOwnership,
-        chat: () -> com.helix.feature.conversation.application.ChatService,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
+        chat: () -> com.hilex.feature.conversation.application.ChatService,
         scope: kotlinx.coroutines.CoroutineScope? = null,
-        resolveWorkspacePath: (com.helix.core.workspace.FileScopePath) -> java.io.File = { error("Unavailable") },
+        resolveWorkspacePath: (com.hilex.core.workspace.FileScopePath) -> java.io.File = { error("Unavailable") },
         allowedWorkspaceRoots: () -> List<java.io.File> = { emptyList() },
-        bridgeDecorator: (com.helix.tools.framework.ToolExecutor) -> com.helix.tools.framework.ToolExecutor = { it },
-        skills: com.helix.extensions.skills.SkillRepository? = null,
+        bridgeDecorator: (com.hilex.tools.framework.ToolExecutor) -> com.hilex.tools.framework.ToolExecutor = { it },
+        skills: com.hilex.extensions.skills.SkillRepository? = null,
     ) {
         // No-op: the consumer build ships no PRoot capability.
     }

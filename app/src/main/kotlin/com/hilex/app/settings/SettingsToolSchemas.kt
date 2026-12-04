@@ -1,6 +1,6 @@
 package com.hilex.app.settings
 
-import com.helix.core.model.Capability
+import com.hilex.core.model.Capability
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

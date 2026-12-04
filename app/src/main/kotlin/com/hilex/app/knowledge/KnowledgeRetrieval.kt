@@ -1,6 +1,6 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.CollectedSource
 
 /** Deterministic local lexical retrieval; no model request, network access or hidden library context. */
 internal object KnowledgeRetrieval {

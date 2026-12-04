@@ -5,12 +5,12 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.tool.DevicePermissionStatusTool
 import com.hilex.app.tool.PermissionRequestStatus
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

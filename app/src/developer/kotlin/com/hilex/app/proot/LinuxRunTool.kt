@@ -1,20 +1,20 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.runtime.proot.client.ProotEnvScreen
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolJsonNumbers
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.runtime.proot.client.ProotEnvScreen
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolJsonNumbers
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -309,7 +309,7 @@ object LinuxRunTool {
         val artifactPaths: List<String> = emptyList(),
         val resolvedWorkspacePath: String? = null,
         val workspaceWitness: String? = null,
-        val toolBridge: com.helix.tools.framework.HostToolBridge? = null,
+        val toolBridge: com.hilex.tools.framework.HostToolBridge? = null,
         val scriptDirectory: String? = null,
         val scriptSnapshotHash: String? = null,
         val originalToolName: String = NAME,
@@ -398,9 +398,9 @@ object LinuxRunTool {
         val cwd = (args["cwd"] as? JsonPrimitive)?.content.orEmpty()
         if (cwd.isNotEmpty()) {
             try {
-                com.helix.runtime.proot.core.JobPath
+                com.hilex.runtime.proot.core.JobPath
                     .validate(cwd)
-            } catch (_: com.helix.runtime.proot.core.JobArchiveException) {
+            } catch (_: com.hilex.runtime.proot.core.JobArchiveException) {
                 return ParsedResult.ParseFailure("invalid `cwd`: a strict workspace-relative directory is required")
             }
         }

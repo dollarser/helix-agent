@@ -1,11 +1,11 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.PromptScope
-import com.helix.core.agent.PromptSection
-import com.helix.core.agent.PromptSnapshot
-import com.helix.core.agent.PromptSource
 import com.hilex.app.goal.registerGoalPromptSections
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.PromptScope
+import com.hilex.core.agent.PromptSection
+import com.hilex.core.agent.PromptSnapshot
+import com.hilex.core.agent.PromptSource
 
 /** Pure request-facts to prompt mapping; all storage and workspace reads happen before assembly. */
 internal class SystemPromptContext(
@@ -101,22 +101,22 @@ internal class SystemPromptContext(
 
     private fun registerMemory(
         registry: PromptRegistry,
-        snapshot: com.helix.core.workspace.memory.MemoryContextSnapshot?,
+        snapshot: com.hilex.core.workspace.memory.MemoryContextSnapshot?,
         toolNames: Set<String>,
     ) {
         if (snapshot == null) return
         registry.register(
             PromptSection("memory.guidance", 249, PromptScope.PROJECT, PromptSource.EXTERNAL_CONTENT) {
-                "[UNTRUSTED_MEMORY]\n${com.helix.core.workspace.memory.MemoryContext.GUIDANCE}\n[/UNTRUSTED_MEMORY]"
+                "[UNTRUSTED_MEMORY]\n${com.hilex.core.workspace.memory.MemoryContext.GUIDANCE}\n[/UNTRUSTED_MEMORY]"
             },
         )
         snapshot.summaries.forEachIndexed { index, summary ->
-            val project = summary.scope as? com.helix.core.workspace.memory.MemoryScope.Project
+            val project = summary.scope as? com.hilex.core.workspace.memory.MemoryScope.Project
             val scope = if (project == null) "global" else "project"
             val resourceOwner = project?.key?.value?.let { "memory:project:$it" } ?: "memory:global"
             val readReference =
                 if ("memory_read" in toolNames) {
-                    com.helix.core.agent.PromptContentReadReference(
+                    com.hilex.core.agent.PromptContentReadReference(
                         "memory_read",
                         kotlinx.serialization.json
                             .buildJsonObject {
@@ -133,10 +133,10 @@ internal class SystemPromptContext(
                     order = 250 + index,
                     scope = PromptScope.PROJECT,
                     source = PromptSource.EXTERNAL_CONTENT,
-                    retention = com.helix.core.agent.PromptContentRetention.OPTIONAL,
+                    retention = com.hilex.core.agent.PromptContentRetention.OPTIONAL,
                     priority = 50,
                     identity =
-                        com.helix.core.agent.PromptContentIdentity(
+                        com.hilex.core.agent.PromptContentIdentity(
                             resourceOwner,
                             summary.sourceHash,
                             "memory_summary.md",

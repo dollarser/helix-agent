@@ -52,7 +52,7 @@ class HelixAndroidJUnitRunner : AndroidJUnitRunner() {
 
     override fun callApplicationOnCreate(app: android.app.Application) {
         if (heldProotBoundary || heldSkillOffline || heldContextProbe) {
-            check(app.packageName == "com.hilex.agent.advanced")
+            check(app.packageName == "com.hilex.agent.pro")
             // Only this explicit fixture opens Room and runs the held collector itself.
             // Normal startup must not ACK its result before the selected persistence cutpoint.
             return

@@ -1,11 +1,11 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ModelFailureDiagnostics
-import com.helix.core.agent.ModelStreamState
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic
 import com.hilex.app.infrastructure.agent.durableModelFailurePayload
+import com.hilex.core.agent.ModelFailureDiagnostics
+import com.hilex.core.agent.ModelStreamState
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

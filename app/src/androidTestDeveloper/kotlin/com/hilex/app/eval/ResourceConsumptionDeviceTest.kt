@@ -6,34 +6,6 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.McpServerId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolCallState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mcp.McpClientSession
-import com.helix.extensions.mcp.McpDynamicToolBridge
-import com.helix.extensions.mcp.McpMetadataLimits
-import com.helix.extensions.mcp.McpMetadataSnapshot
-import com.helix.extensions.mcp.McpResourcePage
-import com.helix.extensions.mcp.McpResourceText
-import com.helix.extensions.mcp.McpResourceTools
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.McpServerIdentity
-import com.helix.extensions.mcp.McpToolCaller
-import com.helix.extensions.mcp.McpToolResult
-import com.helix.extensions.mcp.McpToolResultLimits
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.tools.android.WebFetchPage
-import com.helix.tools.android.WebFetchTool
-import com.helix.tools.framework.ToolBinding
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.bindingOwner
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.chat.SseBody
@@ -42,6 +14,34 @@ import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.ui.container
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mcp.McpClientSession
+import com.hilex.extensions.mcp.McpDynamicToolBridge
+import com.hilex.extensions.mcp.McpMetadataLimits
+import com.hilex.extensions.mcp.McpMetadataSnapshot
+import com.hilex.extensions.mcp.McpResourcePage
+import com.hilex.extensions.mcp.McpResourceText
+import com.hilex.extensions.mcp.McpResourceTools
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpServerIdentity
+import com.hilex.extensions.mcp.McpToolCaller
+import com.hilex.extensions.mcp.McpToolResult
+import com.hilex.extensions.mcp.McpToolResultLimits
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.tools.android.WebFetchPage
+import com.hilex.tools.android.WebFetchTool
+import com.hilex.tools.framework.ToolBinding
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.bindingOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -71,7 +71,7 @@ class ResourceConsumptionDeviceTest {
     fun actualResourceResultsReachTheNextProviderRequest() =
         runBlocking {
             val app = compose.activity.application as HelixApplication
-            check(app.packageName == "com.hilex.agent.advanced.asrvalidation") { "Isolated package required" }
+            check(app.packageName == "com.hilex.agent.pro.asrvalidation") { "Isolated package required" }
             app.runtimeRecoveryReady.await()
             val c = compose.container()
             check(
@@ -123,7 +123,7 @@ class ResourceConsumptionDeviceTest {
             val wireStages = CopyOnWriteArrayList<String>()
             val webCalls = CopyOnWriteArrayList<String>()
             val readName =
-                com.helix.tools.framework.RemoteToolNames
+                com.hilex.tools.framework.RemoteToolNames
                     .mcp(serverId, "read_mcp_resource")
                     .value
             val session =

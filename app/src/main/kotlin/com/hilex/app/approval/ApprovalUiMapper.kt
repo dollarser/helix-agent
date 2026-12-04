@@ -1,26 +1,26 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.policy.ApprovalBinding
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.DataSensitivity
-import com.helix.core.policy.EgressTarget
-import com.helix.core.policy.HighSensitivityRule
-import com.helix.feature.conversation.presentation.ApprovalCardState
-import com.helix.feature.conversation.presentation.ApprovalCardUi
-import com.helix.feature.conversation.presentation.ApprovalLabel
-import com.helix.feature.conversation.presentation.BoundedRuleUi
-import com.helix.feature.conversation.presentation.CodeExecutionUi
-import com.helix.runtime.quickjs.JsExecutionLimits
-import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
-import com.helix.tools.framework.CanonicalArgs
-import com.helix.tools.framework.DecisionSource
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolJsonNumbers
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.policy.ApprovalBinding
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.DataSensitivity
+import com.hilex.core.policy.EgressTarget
+import com.hilex.core.policy.HighSensitivityRule
+import com.hilex.feature.conversation.presentation.ApprovalCardState
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
+import com.hilex.feature.conversation.presentation.ApprovalLabel
+import com.hilex.feature.conversation.presentation.BoundedRuleUi
+import com.hilex.feature.conversation.presentation.CodeExecutionUi
+import com.hilex.runtime.quickjs.JsExecutionLimits
+import com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
+import com.hilex.tools.framework.CanonicalArgs
+import com.hilex.tools.framework.DecisionSource
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolJsonNumbers
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.app.R
 import com.hilex.app.application.tools.ToolPresentationMetadata
 import com.hilex.app.tool.SessionToolEffectClassifier
@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * Maps the execution-path facts onto [ApprovalCardUi] (roadmap HXA-036). Pure and

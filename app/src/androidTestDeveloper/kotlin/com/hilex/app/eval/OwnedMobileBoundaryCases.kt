@@ -2,9 +2,9 @@ package com.hilex.app.eval
 
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.entity.ToolCallEntity
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
+import com.hilex.core.storage.entity.ToolCallEntity
 import java.io.File
 
 internal fun dynamicMobilePrompt(

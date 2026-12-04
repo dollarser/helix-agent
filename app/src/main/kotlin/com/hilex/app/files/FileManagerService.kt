@@ -1,22 +1,22 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.feature.files.SafAccessMode
-import com.helix.feature.files.SafCancelToken
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafImportExportAccess
-import com.helix.feature.files.SafTreeScopeAccess
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.feature.files.SafAccessMode
+import com.hilex.feature.files.SafCancelToken
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafImportExportAccess
+import com.hilex.feature.files.SafTreeScopeAccess
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileNotFoundException
 import java.nio.file.FileAlreadyExistsException
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /**
  * User-operated browse, preview, transfer and trash facade. Manual operations do not create
@@ -59,7 +59,7 @@ class FileManagerService internal constructor(
     /** Read-only Git inspection uses the same live workspace resolver as manual file access. */
     internal fun gitWorkspaceReader(reference: String): com.hilex.app.git.GitWorkspaceReader =
         com.hilex.app.git.GitWorkspaceReader(
-            com.helix.core.workspace
+            com.hilex.core.workspace
                 .resolveFileScopePath(FileScopePath.fromModelReference(reference), roots)
                 .toFile(),
         )
@@ -72,7 +72,7 @@ class FileManagerService internal constructor(
         val real =
             try {
                 val directory =
-                    com.helix.core.workspace
+                    com.hilex.core.workspace
                         .resolveFileScopePath(path, roots)
                 java.nio.file.Files
                     .newDirectoryStream(directory)
@@ -324,7 +324,7 @@ class FileManagerService internal constructor(
      * sort before files in every mode.
      *
      * @throws java.io.FileNotFoundException when [relativePath] is not an existing directory.
-     * @throws com.helix.core.workspace.ScopeNotAvailable when the scope cannot be resolved.
+     * @throws com.hilex.core.workspace.ScopeNotAvailable when the scope cannot be resolved.
      */
     @Synchronized
     fun list(
@@ -514,7 +514,7 @@ class FileManagerService internal constructor(
     ): String? =
         if (isRoot(scopeId)) {
             rootOperations?.viewerTextBytes(relativePath, 0, minOf(maxBytes, VIEWER_TEXT_BYTES).toInt())?.let {
-                if (com.helix.core.workspace.ContentProbe
+                if (com.hilex.core.workspace.ContentProbe
                         .probeBytes(
                             it,
                             it.size.toLong(),

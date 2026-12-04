@@ -1,9 +1,9 @@
 package com.hilex.app.search
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.tools.android.WebSearchProvider
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.tools.android.WebSearchProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

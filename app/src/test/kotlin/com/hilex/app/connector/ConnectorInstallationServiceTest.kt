@@ -1,9 +1,9 @@
 package com.hilex.app.connector
 
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.SymlinkInPath
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.plugin.PluginInstallationService
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.SymlinkInPath
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

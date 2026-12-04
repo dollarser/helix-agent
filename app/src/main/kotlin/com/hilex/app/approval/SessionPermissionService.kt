@@ -1,12 +1,12 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolAvailabilityStates
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.policy.SessionPermissionSource
-import com.helix.core.policy.ToolAvailabilitySource
-import com.helix.core.storage.repository.SessionPermissionConfigRepository
-import com.helix.core.storage.repository.ToolAvailabilityRepository
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolAvailabilityStates
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.policy.SessionPermissionSource
+import com.hilex.core.policy.ToolAvailabilitySource
+import com.hilex.core.storage.repository.SessionPermissionConfigRepository
+import com.hilex.core.storage.repository.ToolAvailabilityRepository
 
 /**
  * The app's live read seams for the session authorization (HXA-209 B3, ADR-PERMISSIONS-001

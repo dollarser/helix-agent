@@ -2,28 +2,28 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SessionId
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.ToolAvailabilityRepository
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.ToolAvailabilityRepository
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -61,13 +61,13 @@ class NaturalFailureLogTaskDeviceTest {
         assumeTrue("Explicit live authorization absent", flag != null)
         require(flag == "true")
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-        require(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+        require(app.packageName == "com.hilex.agent.pro.asrvalidation")
         val c = app.awaitAppContainer()
         check(
             app.account.signedIn.value,
         ) { "Owned validation account must already be signed in; no login is performed" }
         check(c.storage.sessions.find("session") == null) { "Refuse to replace an existing fixture session" }
-        check(c.memory?.list(com.helix.core.workspace.memory.MemoryScope.Global).isNullOrEmpty()) {
+        check(c.memory?.list(com.hilex.core.workspace.memory.MemoryScope.Global).isNullOrEmpty()) {
             "The isolated package must contain no global user Memory"
         }
         val label = if (repair) "repair" else "diagnosis"

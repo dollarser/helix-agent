@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.ModelRole
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.StagedAttachment
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.StagedAttachment
 import kotlinx.coroutines.CancellationException
 
 /** Resolves immutable attachment bindings for retry; never changes admission or pending UI state. */

@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackageReader
 import java.nio.file.Files
 import java.nio.file.Path
 

@@ -2,10 +2,10 @@ package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.tools.framework.ToolOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,7 +37,7 @@ class McpToolDiscoveryDeviceTest {
             (0 until 500).map { index ->
                 search.copy(
                     name =
-                        com.helix.tools.framework.RemoteToolNames
+                        com.hilex.tools.framework.RemoteToolNames
                             .mcp(server, "tool_$index"),
                     description = "catalog operation $index",
                     operationClass = ToolOperationClass.NETWORK,
@@ -47,11 +47,11 @@ class McpToolDiscoveryDeviceTest {
         pipeline.registry.replaceMcpServer(
             server,
             catalog.map {
-                com.helix.tools.framework.ToolBinding(
+                com.hilex.tools.framework.ToolBinding(
                     it,
-                    object : com.helix.tools.framework.ToolExecutor {
-                        override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
-                            com.helix.tools.framework.ToolExecutorResult.Cancelled
+                    object : com.hilex.tools.framework.ToolExecutor {
+                        override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
+                            com.hilex.tools.framework.ToolExecutorResult.Cancelled
                     },
                 )
             },
@@ -72,7 +72,7 @@ class McpToolDiscoveryDeviceTest {
                     .filter { it.origin is ToolOrigin.McpOrigin }
             assertEquals(
                 listOf(
-                    com.helix.tools.framework.RemoteToolNames
+                    com.hilex.tools.framework.RemoteToolNames
                         .mcp(server, "tool_499")
                         .value,
                 ),

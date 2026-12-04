@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ConversationMessageEditor
-import com.helix.feature.conversation.application.MessageEditResult
-import com.helix.feature.conversation.application.MessageEditSnapshot
-import com.helix.feature.conversation.application.attachment.AttachmentContext
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.chat.MessageEditHistory
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ConversationMessageEditor
+import com.hilex.feature.conversation.application.MessageEditResult
+import com.hilex.feature.conversation.application.MessageEditSnapshot
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -38,7 +38,7 @@ internal class UserMessageEditor(
                 ?.knowledgeReferences
                 .orEmpty()
         val prefix =
-            com.helix.core.model.input.KnowledgeReferences.authoredPrefix(
+            com.hilex.core.model.input.KnowledgeReferences.authoredPrefix(
                 AttachmentContext.authoredPrefix(body, count),
                 references,
                 storage.sessionInputs

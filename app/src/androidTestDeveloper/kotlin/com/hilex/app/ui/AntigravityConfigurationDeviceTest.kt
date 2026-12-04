@@ -4,10 +4,10 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.cli.app.AntigravityLoginActivity
-import com.helix.runtime.cli.app.BuildConfig
-import com.helix.runtime.cli.app.R
 import com.hilex.app.MainActivity
+import com.hilex.runtime.cli.app.AntigravityLoginActivity
+import com.hilex.runtime.cli.app.BuildConfig
+import com.hilex.runtime.cli.app.R
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test

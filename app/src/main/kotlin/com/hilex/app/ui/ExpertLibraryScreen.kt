@@ -31,9 +31,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertLibraryRepository
-import com.helix.feature.conversation.presentation.ConversationMenuRow
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertLibraryRepository
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.ConversationExperts
 import com.hilex.app.plugin.ExpertAbilityChoice
@@ -44,7 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

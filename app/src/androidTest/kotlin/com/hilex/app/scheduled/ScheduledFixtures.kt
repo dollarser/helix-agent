@@ -2,9 +2,9 @@ package com.hilex.app.scheduled
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAgentStore
-import com.helix.core.storage.scheduled.ScheduledAttempt
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
+import com.hilex.core.storage.scheduled.ScheduledAttempt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow

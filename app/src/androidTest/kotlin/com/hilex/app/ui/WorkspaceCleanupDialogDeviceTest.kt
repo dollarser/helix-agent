@@ -15,8 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
@@ -30,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Dialog interaction and screenshots; real cleanup/recovery are covered by the storage fixtures. */
 class WorkspaceCleanupDialogDeviceTest {

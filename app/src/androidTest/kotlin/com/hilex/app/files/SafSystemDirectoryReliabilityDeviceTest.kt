@@ -14,11 +14,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.files.ContentResolverSafTreeCheck
-import com.helix.feature.files.SafAccessMode
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.ui.WorkspaceTreePicker
+import com.hilex.feature.files.ContentResolverSafTreeCheck
+import com.hilex.feature.files.SafAccessMode
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeScopeService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

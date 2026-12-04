@@ -1,15 +1,15 @@
 package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -84,7 +84,7 @@ class ToolResultReadDeviceTest {
         withStorage { storage ->
             val result = storage.toolResults.byToolCall("row")!!
             storage.contentStore.delete(
-                com.helix.core.storage.content.ContentRef
+                com.hilex.core.storage.content.ContentRef
                     .parse(result.contentRef!!),
             )
             assertFailed(storage, request())

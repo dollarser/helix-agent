@@ -41,7 +41,7 @@ enum class AppLanguage {
  * [Context]; the pure mapping ([localeListFor]) and reconciliation logic are unit-testable.
  */
 object AppLanguageStore {
-    private const val PREFS_NAME = "com.helix.app.language"
+    private const val PREFS_NAME = "com.hilex.app.language"
     private const val KEY_CHOICE = "choice"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

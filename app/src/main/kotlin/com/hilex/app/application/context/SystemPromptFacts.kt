@@ -1,9 +1,9 @@
 package com.hilex.app.application.context
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.PlanArtifact
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.memory.MemoryContextSnapshot
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.memory.MemoryContextSnapshot
 
 /** The execution identity and admitted capabilities used to collect this request's facts. */
 internal data class SystemPromptRequest(

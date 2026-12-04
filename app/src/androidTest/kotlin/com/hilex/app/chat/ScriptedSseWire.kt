@@ -1,11 +1,11 @@
 package com.hilex.app.chat
 
-import com.helix.feature.conversation.application.ChatService
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.test.registeredFixtureToolName
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 
 /**
  * HXA-056: the scripted OpenAI Chat Completions SSE wire for the attachment E2E fixtures.

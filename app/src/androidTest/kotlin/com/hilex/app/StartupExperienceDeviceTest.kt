@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.PreviewDatabaseResetRequired
+import com.hilex.core.storage.PreviewDatabaseResetRequired
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

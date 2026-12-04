@@ -33,7 +33,7 @@ class KnowledgeShellDeviceTest {
     @Test
     fun productionShellShowsLibraryAndMarkdownWithoutChangingSavedContent() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(context.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(context.packageName == "com.hilex.agent.pro.asrvalidation")
         compose.resetDeterministicUiState()
         val service = (compose.activity.application as HelixApplication).knowledge
         val token = UUID.randomUUID().toString()
@@ -92,7 +92,7 @@ class KnowledgeShellDeviceTest {
     @Test
     fun actualActivityRecreationKeepsSearchAndUnsavedMarkdown() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(context.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(context.packageName == "com.hilex.agent.pro.asrvalidation")
         compose.resetDeterministicUiState()
         val service = (compose.activity.application as HelixApplication).knowledge
         val savedBody = "# Saved synthetic body"

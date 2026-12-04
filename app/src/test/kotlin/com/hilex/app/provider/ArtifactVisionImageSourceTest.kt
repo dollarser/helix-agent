@@ -1,19 +1,19 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ImageReselectionRequiredException
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.dao.ArtifactDao
-import com.helix.core.storage.entity.ArtifactEntity
-import com.helix.core.storage.repository.ArtifactRepository
-import com.helix.core.workspace.ContentProbe
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.vision.ImageReadPolicy
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ImageReselectionRequiredException
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.dao.ArtifactDao
+import com.hilex.core.storage.entity.ArtifactEntity
+import com.hilex.core.storage.repository.ArtifactRepository
+import com.hilex.core.workspace.ContentProbe
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -306,10 +306,10 @@ class ArtifactVisionImageSourceTest {
         val source =
             ArtifactVisionImageSource(ArtifactRepository(dao()), store) { _, _ -> ImageReadPolicy.TOOL_OBSERVATION }
         val image =
-            com.helix.core.model.ImageReference(
+            com.hilex.core.model.ImageReference(
                 ArtifactRef(entity.id),
                 entity.mediaType,
-                com.helix.core.model
+                com.hilex.core.model
                     .ImageBinding("s1", "message", entity.sha256),
             )
         val loaded = source.load(image, boundConfig())
@@ -325,10 +325,10 @@ class ArtifactVisionImageSourceTest {
         val source =
             ArtifactVisionImageSource(ArtifactRepository(dao()), store) { _, _ -> ImageReadPolicy.TOOL_OBSERVATION }
         val image =
-            com.helix.core.model.ImageReference(
+            com.hilex.core.model.ImageReference(
                 ArtifactRef(entity.id),
                 entity.mediaType,
-                com.helix.core.model
+                com.hilex.core.model
                     .ImageBinding("s1", "message", entity.sha256),
             )
         val changed = jpegBytes().also { it[it.lastIndex] = 7 }
@@ -347,10 +347,10 @@ class ArtifactVisionImageSourceTest {
                 ImageReadPolicy.TOOL_OBSERVATION
             }
         val image =
-            com.helix.core.model.ImageReference(
+            com.hilex.core.model.ImageReference(
                 ArtifactRef(entity.id),
                 entity.mediaType,
-                com.helix.core.model
+                com.hilex.core.model
                     .ImageBinding("s1", "message", entity.sha256),
             )
         assertIae { source.load(image, boundConfig()) }
@@ -364,10 +364,10 @@ class ArtifactVisionImageSourceTest {
         val bytes = jpegBytes().take(2).toByteArray() + marker + metadata + jpegBytes().drop(2).toByteArray()
         val entity = registerImage("metadata", "s1", "input/metadata.jpg", bytes)
         val image =
-            com.helix.core.model.ImageReference(
+            com.hilex.core.model.ImageReference(
                 ArtifactRef(entity.id),
                 entity.mediaType,
-                com.helix.core.model
+                com.hilex.core.model
                     .ImageBinding("s1", "message", entity.sha256),
             )
         val tool =
@@ -386,15 +386,15 @@ class ArtifactVisionImageSourceTest {
     }
 
     private fun boundConfig() =
-        com.helix.provider.api.ProviderConfig(
+        com.hilex.provider.api.ProviderConfig(
             "p",
             "Vision",
-            com.helix.core.model.ProviderProtocol.OPENAI_RESPONSES,
-            com.helix.core.model.NormalizedEndpoint
+            com.hilex.core.model.ProviderProtocol.OPENAI_RESPONSES,
+            com.hilex.core.model.NormalizedEndpoint
                 .parse("https://example.com/v1"),
             "vision",
             emptyMap(),
-            com.helix.core.model
+            com.hilex.core.model
                 .SecretAlias("fixture"),
             "{}",
         )

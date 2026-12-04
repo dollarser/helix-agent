@@ -11,19 +11,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobManifestEntry
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
@@ -33,6 +20,19 @@ import com.hilex.app.test.startFixtureTurn
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,7 +52,7 @@ import java.util.UUID
  * archive's file list, and nothing it never has (acknowledgement state, execution surface).
  *
  * The fixture replays the production persistence path: the audit binding row, a manifest
- * verified with [com.helix.runtime.proot.core.ZipJobExtractor] through
+ * verified with [com.hilex.runtime.proot.core.ZipJobExtractor] through
  * [ProotResultStore.persist] into the app-scope workspace, and a SUCCEEDED [ProotJobRecord].
  * No Runtime process, no network, no acknowledgement — persist and browse are pure local
  * reads, which is exactly what the details page may do.

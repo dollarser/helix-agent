@@ -22,7 +22,7 @@ import com.hilex.app.R
 import com.hilex.app.settings.QuickJsAccessService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

@@ -3,9 +3,9 @@ package com.hilex.app.eval
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.backend.PrivilegedUiTransactions
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.root.RootGrantState
+import com.hilex.extensions.mobileuse.automation.backend.PrivilegedUiTransactions
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.root.RootGrantState
 
 /** Explicit instrumentation opt-in; a manager prompt still requires the owner, never an automatic click. */
 internal fun awaitOwnerGrantedRootBackend() {

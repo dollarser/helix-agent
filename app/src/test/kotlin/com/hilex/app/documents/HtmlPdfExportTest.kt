@@ -1,15 +1,15 @@
 package com.hilex.app.documents
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.documents.HtmlPdfTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.documents.HtmlPdfTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

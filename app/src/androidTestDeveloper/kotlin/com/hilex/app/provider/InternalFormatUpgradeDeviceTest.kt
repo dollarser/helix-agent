@@ -1,16 +1,16 @@
 package com.hilex.app.provider
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliModelRequestCodec
-import com.helix.runtime.cli.client.CliReplayMaintenance
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.mcp.oauth.McpOAuthAttemptCodec
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliModelRequestCodec
+import com.hilex.runtime.cli.client.CliReplayMaintenance
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

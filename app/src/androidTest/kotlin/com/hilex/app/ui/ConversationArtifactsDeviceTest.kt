@@ -11,9 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.MainActivity
 import com.hilex.app.chat.ArtifactQuery
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

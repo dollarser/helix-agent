@@ -1,16 +1,16 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.ApprovalWaitCancelledException
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.Clock
-import com.helix.core.policy.ApprovalMintOutcome
-import com.helix.core.policy.ApprovalProof
-import com.helix.core.policy.MintRejectionCode
-import com.helix.core.storage.repository.ApprovalRepository
-import com.helix.tools.framework.ApprovalAcquisition
-import com.helix.tools.framework.ApprovalBroker
-import com.helix.tools.framework.ApprovalRequest
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.ApprovalWaitCancelledException
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.Clock
+import com.hilex.core.policy.ApprovalMintOutcome
+import com.hilex.core.policy.ApprovalProof
+import com.hilex.core.policy.MintRejectionCode
+import com.hilex.core.storage.repository.ApprovalRepository
+import com.hilex.tools.framework.ApprovalAcquisition
+import com.hilex.tools.framework.ApprovalBroker
+import com.hilex.tools.framework.ApprovalRequest
 
 /** The three ways the blocking wait for a user decision can end. */
 private sealed interface WaitOutcome {
@@ -100,7 +100,7 @@ private class DecisionWaiter {
  * implementation of the HXA-035 port.
  *
  * Flow per `acquire`:
- * 1. create the PENDING record with the FULL [com.helix.core.policy.ApprovalBinding] hash
+ * 1. create the PENDING record with the FULL [com.hilex.core.policy.ApprovalBinding] hash
  *    and the 24h window (the HXA-034 repository cap — an approval is per-call and bounded,
  *    never permanent);
  * 2. publish the card to the confirmation surface via [cardSink] (the chat timeline); a

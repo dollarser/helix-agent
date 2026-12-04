@@ -1,11 +1,11 @@
 package com.hilex.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.model.AgentMode
 import com.hilex.app.MainActivity
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.AgentMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

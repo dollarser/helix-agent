@@ -11,11 +11,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.files.SystemSafPickerControls
 import com.hilex.app.ui.WorkspaceTreePicker
+import com.hilex.core.workspace.FileScopePath
 import java.util.concurrent.atomic.AtomicReference
 
 /** Owns only a new exact system-picker grant and synthetic descendants, never a native path. */

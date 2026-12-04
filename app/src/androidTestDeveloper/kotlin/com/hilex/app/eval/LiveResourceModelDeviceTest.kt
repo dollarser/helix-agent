@@ -2,24 +2,24 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.McpServerId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mcp.McpClients
-import com.helix.extensions.mcp.McpDynamicToolBridge
-import com.helix.extensions.mcp.McpResourceTools
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.McpToolCaller
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.proot.LogComparisonWire
 import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mcp.McpClients
+import com.hilex.extensions.mcp.McpDynamicToolBridge
+import com.hilex.extensions.mcp.McpResourceTools
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpToolCaller
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -95,7 +95,7 @@ class LiveResourceModelDeviceTest {
             val expected = requireNotNull(args.getString("liveResourceMarker"))
             require(Regex("SYNTH_RESOURCE_[a-f0-9]{16}").matches(expected))
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            check(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+            check(app.packageName == "com.hilex.agent.pro.asrvalidation")
             val c = app.awaitAppContainer()
             check(app.account.signedIn.value)
             check(
@@ -104,7 +104,7 @@ class LiveResourceModelDeviceTest {
                     .isEmpty(),
             )
             check(!c.chatService.screen.value.isDraft)
-            check(c.memory?.list(com.helix.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
+            check(c.memory?.list(com.hilex.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
             val suffix =
                 UUID
                     .randomUUID()
@@ -134,7 +134,7 @@ class LiveResourceModelDeviceTest {
                     "activeBridges",
                 ).get(c.mcpService) as MutableMap<String, McpDynamicToolBridge>
             val registry = c.toolPipeline.registry
-            var resourceSession: com.helix.extensions.mcp.McpClientSession? = null
+            var resourceSession: com.hilex.extensions.mcp.McpClientSession? = null
             var availability: NaturalFixtureAvailability? = null
             var passed = false
             val lanScope = LiveResourceLanScope(app, c, directory)
@@ -160,7 +160,7 @@ class LiveResourceModelDeviceTest {
                 val allowed =
                     setOf("tools_search", "tools_read_result", "web_fetch") +
                         McpResourceTools.names.map {
-                            com.helix.tools.framework.RemoteToolNames
+                            com.hilex.tools.framework.RemoteToolNames
                                 .mcp(serverId, it)
                                 .value
                         }
@@ -218,7 +218,7 @@ class LiveResourceModelDeviceTest {
                                     check(arguments.optString("url") == "https://example.com/")
                                 }
                                 if (it.name ==
-                                    com.helix.tools.framework.RemoteToolNames
+                                    com.hilex.tools.framework.RemoteToolNames
                                         .mcp(serverId, "read_mcp_resource")
                                         .value
                                 ) {

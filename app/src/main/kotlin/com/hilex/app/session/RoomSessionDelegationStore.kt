@@ -1,9 +1,9 @@
 package com.hilex.app.session
 
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionHistoryCaller
-import com.helix.core.storage.repository.SessionInputRecord
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.repository.SessionInputRecord
 
 internal class RoomSessionDelegationStore(
     private val storage: HelixStorage,

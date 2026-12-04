@@ -19,14 +19,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ComposerAvailability
-import com.helix.feature.conversation.presentation.ConversationComposer
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ComposerAvailability
+import com.hilex.feature.conversation.presentation.ConversationComposer
 import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ComposerModelPlaceholderDeviceTest {
     @get:Rule val compose = createComposeRule()

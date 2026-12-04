@@ -2,12 +2,12 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketMessage
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.speechSocket
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -66,7 +66,7 @@ class AsrSameSampleDeviceTest {
                     response.body.close()
                 }
             File(directory, "http-response.json").writeText(
-                com.helix.core.policy.DiagnosticRedaction
+                com.hilex.core.policy.DiagnosticRedaction
                     .redact(body.toString(Charsets.UTF_8), emptySet()),
             )
             assertEquals(200, response.status)
@@ -122,7 +122,7 @@ class AsrSameSampleDeviceTest {
             when (val message = socket.receive(1000)) {
                 is SocketMessage.Text -> {
                     events.appendText(
-                        com.helix.core.policy.DiagnosticRedaction
+                        com.hilex.core.policy.DiagnosticRedaction
                             .redact(message.value, emptySet()) + "\n",
                     )
                     val value = Json.parseToJsonElement(message.value).jsonObject

@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 

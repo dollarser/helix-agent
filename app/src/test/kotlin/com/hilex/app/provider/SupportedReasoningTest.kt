@@ -1,6 +1,6 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ReasoningEffort
+import com.hilex.core.model.ReasoningEffort
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

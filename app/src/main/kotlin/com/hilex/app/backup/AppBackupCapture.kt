@@ -1,15 +1,15 @@
 package com.hilex.app.backup
 
 import android.content.Context
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.backup.CredentialBackupCipher
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.reminder.ReminderStore
-import com.helix.core.storage.scheduled.ScheduledAgentStore
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.knowledge.KnowledgeService
 import com.hilex.app.search.WebSearchSettings
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.backup.CredentialBackupCipher
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.reminder.ReminderStore
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -127,7 +127,7 @@ internal class AppBackupCapture(
             row["contentRef"]?.takeUnless { it == JsonNull }?.let {
                 checkActive()
                 val reference =
-                    com.helix.core.storage.content.ContentRef
+                    com.hilex.core.storage.content.ContentRef
                         .parse(it.jsonPrimitive.content)
                 source.readBounded(reference, 64 * 1024 * 1024)
             }
@@ -363,7 +363,7 @@ internal class AppBackupCapture(
             val remainder = reference.removePrefix("scope:")
             val id = remainder.substringBefore(':')
             val path = remainder.substringAfter(':')
-            com.helix.core.workspace
+            com.hilex.core.workspace
                 .FileScopePath(id, path)
             return id to path
         }

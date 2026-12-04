@@ -15,12 +15,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.MessagePresentation
-import com.helix.feature.conversation.presentation.MessageRow
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.TurnUi
 import com.hilex.app.HelixApplication
 import com.hilex.app.voice.LocalSpeechModel
 import com.hilex.app.voice.ReadAloudPhase
@@ -28,6 +22,12 @@ import com.hilex.app.voice.ReadAloudService
 import com.hilex.app.voice.SpeechAudio
 import com.hilex.app.voice.SpeechEngine
 import com.hilex.app.voice.SpeechSink
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.MessagePresentation
+import com.hilex.feature.conversation.presentation.MessageRow
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.TurnUi
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

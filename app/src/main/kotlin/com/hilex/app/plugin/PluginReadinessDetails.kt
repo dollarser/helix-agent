@@ -11,8 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.plugin.PluginComponentState
 import com.hilex.app.R
+import com.hilex.extensions.plugin.PluginComponentState
 
 internal fun componentStateLabel(state: PluginComponentState): Int =
     when (state) {
@@ -70,7 +70,7 @@ private fun PluginComponentStatus(
     if (component.requestState(state.selected, state.enabled) == PluginComponentState.REQUEST_UNAVAILABLE) {
         Text(stringResource(R.string.plugin_state_request_unavailable))
     }
-    if (component.kind == com.helix.extensions.plugin.PluginComponentKind.MCP) {
+    if (component.kind == com.hilex.extensions.plugin.PluginComponentKind.MCP) {
         component.target?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
@@ -89,16 +89,16 @@ private fun PluginComponentDiagnostic(component: PluginComponentFact) {
             stringResource(if (component.loaded) R.string.plugin_fact_yes else R.string.plugin_fact_no),
         ),
     )
-    if (component.kind != com.helix.extensions.plugin.PluginComponentKind.MCP) {
+    if (component.kind != com.hilex.extensions.plugin.PluginComponentKind.MCP) {
         component.target?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
-private fun componentKindLabel(kind: com.helix.extensions.plugin.PluginComponentKind): Int =
+private fun componentKindLabel(kind: com.hilex.extensions.plugin.PluginComponentKind): Int =
     when (kind) {
-        com.helix.extensions.plugin.PluginComponentKind.SKILL -> R.string.plugin_component_skill
-        com.helix.extensions.plugin.PluginComponentKind.MCP -> R.string.plugin_component_connection
-        com.helix.extensions.plugin.PluginComponentKind.NATIVE -> R.string.plugin_component_native
-        com.helix.extensions.plugin.PluginComponentKind.BROWSER -> R.string.plugin_component_browser
+        com.hilex.extensions.plugin.PluginComponentKind.SKILL -> R.string.plugin_component_skill
+        com.hilex.extensions.plugin.PluginComponentKind.MCP -> R.string.plugin_component_connection
+        com.hilex.extensions.plugin.PluginComponentKind.NATIVE -> R.string.plugin_component_native
+        com.hilex.extensions.plugin.PluginComponentKind.BROWSER -> R.string.plugin_component_browser
         else -> R.string.plugin_component_other
     }

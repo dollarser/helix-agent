@@ -1,18 +1,18 @@
 package com.hilex.app.eval
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
-import com.helix.extensions.mobileuse.MobileUseWorkflowManagement
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
+import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
@@ -85,7 +85,7 @@ internal class WorkflowIsolationFixture(
         check(workflow.keys().asSequence().toSet() == setOf("packageName", "goal", "markdown"))
         check(workflow.getString("packageName") == pkg && workflow.getString("goal") == goal)
         check(workflow.getString("markdown") == markdown)
-        val otherPackage = "com.helix.feature.files.test"
+        val otherPackage = "com.hilex.feature.files.test"
         check(selectMobileUseForTest(session, setOf(otherPackage), false))
         val missing = JSONObject((lookup(otherPackage) as ToolDispatchOutcome.Succeeded).result.payload)
         check(

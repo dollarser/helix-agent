@@ -54,9 +54,9 @@ WORKLOADS = {
         "test": "com.hilex.app.diagnostics.ContinuousAppResourceDeviceTest#continuousAppResourceSoak",
     },
     "browser": {
-        "measure_pkg": "com.helix.feature.browser.test",
-        "component": "com.helix.feature.browser.test/androidx.test.runner.AndroidJUnitRunner",
-        "test": "com.helix.feature.browser.webview.WebViewResourceLifecycleDeviceTest#continuousResourceSoak",
+        "measure_pkg": "com.hilex.feature.browser.test",
+        "component": "com.hilex.feature.browser.test/androidx.test.runner.AndroidJUnitRunner",
+        "test": "com.hilex.feature.browser.webview.WebViewResourceLifecycleDeviceTest#continuousResourceSoak",
     },
     "mobile-model": {
         "measure_pkg": APPLICATION_IDS["developer"],

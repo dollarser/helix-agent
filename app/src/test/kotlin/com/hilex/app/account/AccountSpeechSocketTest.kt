@@ -1,9 +1,9 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketHandshakeFailure
-import com.helix.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketHandshakeFailure
+import com.hilex.provider.api.wire.SocketMessage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -34,8 +34,8 @@ class AccountSpeechSocketTest {
         val account =
             AccountSession(
                 MemoryAccountTokens(AccountTokens("expired", "refresh", 1, 2000000, "session")),
-                object : com.helix.provider.api.wire.WireClient {
-                    override suspend fun open(request: com.helix.provider.api.wire.WireRequest) = accountResponse(530)
+                object : com.hilex.provider.api.wire.WireClient {
+                    override suspend fun open(request: com.hilex.provider.api.wire.WireRequest) = accountResponse(530)
                 },
                 { 100L },
             )
@@ -58,10 +58,10 @@ class AccountSpeechSocketTest {
         val account =
             AccountSession(
                 MemoryAccountTokens(AccountTokens("expired", "refresh", 1, 2000000, "session")),
-                object : com.helix.provider.api.wire.WireClient {
+                object : com.hilex.provider.api.wire.WireClient {
                     override suspend fun open(
-                        request: com.helix.provider.api.wire.WireRequest,
-                    ): com.helix.provider.api.wire.WireResponse =
+                        request: com.hilex.provider.api.wire.WireRequest,
+                    ): com.hilex.provider.api.wire.WireResponse =
                         kotlinx.coroutines.withTimeout(1) { kotlinx.coroutines.awaitCancellation() }
                 },
                 { 100L },

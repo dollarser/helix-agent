@@ -6,18 +6,18 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.cli.client.CliRuntimeConnection
-import com.helix.runtime.cli.client.CliRuntimeProtocol
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
-import com.helix.runtime.cli.client.CliRuntimeVerification
-import com.helix.runtime.proot.app.ProotNative
-import com.helix.runtime.proot.app.ProotRuntimeInstaller
-import com.helix.runtime.proot.client.ProotConnection
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.InstallOutcome
-import com.helix.runtime.proot.core.RootFsInstaller
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
+import com.hilex.runtime.cli.client.CliRuntimeConnection
+import com.hilex.runtime.cli.client.CliRuntimeProtocol
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.runtime.cli.client.CliRuntimeVerification
+import com.hilex.runtime.proot.app.ProotNative
+import com.hilex.runtime.proot.app.ProotRuntimeInstaller
+import com.hilex.runtime.proot.client.ProotConnection
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.InstallOutcome
+import com.hilex.runtime.proot.core.RootFsInstaller
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -100,14 +100,14 @@ class IntegratedRuntimeDeviceTest {
         file: File,
     ): String {
         val descriptor =
-            com.helix.runtime.proot.ipc.RuntimeTargetDescriptorCodec.parse(
-                com.helix.runtime.proot.app.ProotHandshakeManifest
+            com.hilex.runtime.proot.ipc.RuntimeTargetDescriptorCodec.parse(
+                com.hilex.runtime.proot.app.ProotHandshakeManifest
                     .build(context)
                     .decodeToString(),
             )
         file.parentFile!!.mkdirs()
         file.writeText(
-            com.helix.runtime.proot.ipc.RuntimeTargetDescriptorCodec
+            com.hilex.runtime.proot.ipc.RuntimeTargetDescriptorCodec
                 .encode(descriptor),
         )
         return file.readText()

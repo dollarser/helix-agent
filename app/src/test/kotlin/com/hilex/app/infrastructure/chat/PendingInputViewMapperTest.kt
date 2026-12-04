@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.ModelDelegationOrigin
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.feature.conversation.input.PendingInputView
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.ModelDelegationOrigin
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.feature.conversation.input.PendingInputView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

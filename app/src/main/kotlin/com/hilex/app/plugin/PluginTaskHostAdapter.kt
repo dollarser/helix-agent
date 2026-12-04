@@ -1,12 +1,12 @@
 package com.hilex.app.plugin
 
 import android.content.Context
-import com.helix.extensions.plugin.PluginConversationLaunchResult
-import com.helix.extensions.plugin.PluginTaskHost
-import com.helix.extensions.plugin.PluginTaskIdentity
-import com.helix.extensions.plugin.PluginTaskSnapshot
-import com.helix.feature.conversation.presentation.ApprovalCardUi
 import com.hilex.app.FloatingChatActivity
+import com.hilex.extensions.plugin.PluginConversationLaunchResult
+import com.hilex.extensions.plugin.PluginTaskHost
+import com.hilex.extensions.plugin.PluginTaskIdentity
+import com.hilex.extensions.plugin.PluginTaskSnapshot
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
 
 /** Shared native-plugin task controls; no knowledge of Mobile Use, windows, or device actions. */
 internal class PluginTaskHostAdapter(
@@ -14,14 +14,14 @@ internal class PluginTaskHostAdapter(
     private val awaitingDataDisclosure: (String, String) -> Boolean = { _, _ -> false },
     private val access: PluginTaskAccess,
 ) : PluginTaskHost {
-    private var displayedCards = emptyList<com.helix.feature.conversation.presentation.ApprovalCardUi>()
+    private var displayedCards = emptyList<com.hilex.feature.conversation.presentation.ApprovalCardUi>()
     private var displayedLocale = ""
-    private var displayedApprovals = emptyList<com.helix.extensions.plugin.PluginTaskApproval>()
+    private var displayedApprovals = emptyList<com.hilex.extensions.plugin.PluginTaskApproval>()
 
     @Synchronized
     private fun display(
-        cards: List<com.helix.feature.conversation.presentation.ApprovalCardUi>,
-    ): List<com.helix.extensions.plugin.PluginTaskApproval> {
+        cards: List<com.hilex.feature.conversation.presentation.ApprovalCardUi>,
+    ): List<com.hilex.extensions.plugin.PluginTaskApproval> {
         val locale =
             context.resources.configuration.locales
                 .toLanguageTags()
@@ -91,7 +91,7 @@ internal class PluginTaskAccess(
 )
 
 internal data class PluginTaskState(
-    val state: com.helix.core.model.TurnState,
+    val state: com.hilex.core.model.TurnState,
     val running: Boolean,
     val approvals: List<ApprovalCardUi>,
 )

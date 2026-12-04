@@ -3,15 +3,15 @@ package com.hilex.app.eval
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.app.HelixApplication
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -39,7 +39,7 @@ class DouyinCurrentModelDeviceTest {
                 args.getString("helixResumeSession") ?: c.chatService.createSession("${appName}自主安装验证", provider, model)
             try {
                 waitUntil(15_000) { center.serviceState() == AutomationServiceState.CONNECTED }
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
                 c.pluginService.catalog.select(session, plugin.id, true)
                 c.sessionPermissionEdit.saveSessionConfig(

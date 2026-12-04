@@ -1,7 +1,7 @@
 package com.hilex.app.scheduled
 
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAttempt
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAttempt
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 

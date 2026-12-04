@@ -3,8 +3,8 @@ package com.hilex.app.chat
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.PreviewDatabaseResetRequired
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.PreviewDatabaseResetRequired
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.internal.LineStore
 import com.hilex.app.voice.CloudAsrConnection
@@ -15,6 +14,7 @@ import com.hilex.app.voice.CloudAsrFactory
 import com.hilex.app.voice.PcmCapture
 import com.hilex.app.voice.SpeechConsentStore
 import com.hilex.app.voice.VoiceCapture
+import com.hilex.ui.shared.HelixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

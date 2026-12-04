@@ -1,8 +1,8 @@
 package com.hilex.app.ui
 
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillLoader
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,8 +53,8 @@ class SkillComposerStateTest {
 
     @Test fun equalContentFromDifferentPackagesHasDifferentSuggestionIdentity() {
         val key =
-            com.helix.extensions.skills.SkillKey(
-                com.helix.extensions.skills.SkillSource.USER_IMPORTED,
+            com.hilex.extensions.skills.SkillKey(
+                com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
                 "guide",
                 "a".repeat(64),
             )

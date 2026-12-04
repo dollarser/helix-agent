@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.helix.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.LocalReminder
 
 /** Editing a proposal is UI state; rotation must never schedule it or lose the chosen editor. */
 internal class ReminderPageState : ViewModel() {

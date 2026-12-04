@@ -1,7 +1,7 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

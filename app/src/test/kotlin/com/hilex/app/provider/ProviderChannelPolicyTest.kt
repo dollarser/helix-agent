@@ -1,11 +1,11 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.provider.api.CredentialLookup
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -45,8 +45,8 @@ class ProviderChannelPolicyTest {
                 "model",
                 "{}",
                 null,
-                com.helix.provider.api.ProviderCapabilities.toJsonString(
-                    com.helix.provider.api.ProviderCapabilities(
+                com.hilex.provider.api.ProviderCapabilities.toJsonString(
+                    com.hilex.provider.api.ProviderCapabilities(
                         false,
                         false,
                         false,
@@ -54,7 +54,7 @@ class ProviderChannelPolicyTest {
                         false,
                         false,
                         null,
-                        com.helix.provider.api.CapabilitySource.MANUAL,
+                        com.hilex.provider.api.CapabilitySource.MANUAL,
                     ),
                 ),
                 provisioningKind = "MANAGED_ACCOUNT",

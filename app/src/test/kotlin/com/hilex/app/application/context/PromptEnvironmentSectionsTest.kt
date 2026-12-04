@@ -1,11 +1,11 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.PromptScope
-import com.helix.core.agent.PromptSource
-import com.helix.core.model.AgentMode
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.PromptScope
+import com.hilex.core.agent.PromptSource
+import com.hilex.core.model.AgentMode
+import com.hilex.core.workspace.FileScopePath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,7 +81,7 @@ class PromptEnvironmentSectionsTest {
                 packagedPromptTemplates,
             )
             val owner =
-                com.helix.extensions.plugin.NativePluginState(
+                com.hilex.extensions.plugin.NativePluginState(
                     "mobile",
                     "mobile-runtime",
                     "1",
@@ -92,7 +92,7 @@ class PromptEnvironmentSectionsTest {
             PromptContentContributions
                 .sections(
                     listOf(
-                        com.helix.extensions.plugin.PluginContentContribution.RequiredInstructions(
+                        com.hilex.extensions.plugin.PluginContentContribution.RequiredInstructions(
                             owner,
                             "Plugin guidance: ui_wait; ACTION_OUTCOME_UNKNOWN; does not grant permission",
                             "b".repeat(64),
@@ -165,7 +165,7 @@ class PromptEnvironmentSectionsTest {
     fun environmentSectionsPrecedeTheGoalSectionsAndStaySystemTrusted() {
         val registry =
             PromptRegistry().register(
-                com.helix.core.agent.PromptSection(
+                com.hilex.core.agent.PromptSection(
                     "goal.identity",
                     -1000,
                     PromptScope.IDENTITY,
@@ -178,7 +178,7 @@ class PromptEnvironmentSectionsTest {
             listOf("env.base", "env.files", "env.directory", "goal.identity"),
             resolved.map { it.name },
         )
-        assertTrue(resolved.all { it.trust == com.helix.core.agent.TrustLevel.SYSTEM })
+        assertTrue(resolved.all { it.trust == com.hilex.core.agent.TrustLevel.SYSTEM })
     }
 
     @Test

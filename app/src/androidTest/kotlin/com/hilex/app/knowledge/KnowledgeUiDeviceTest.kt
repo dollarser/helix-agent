@@ -29,8 +29,8 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.ui.shared.HelixUiDesign
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.ui.shared.HelixUiDesign
 import com.hilex.app.R
 import com.hilex.app.ui.stableChatLayoutScreenshot
 import kotlinx.coroutines.flow.first
@@ -43,7 +43,7 @@ import org.junit.Test
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Replaces chat-prefill share tests with the collection-first product contract. No model is called. */
 class KnowledgeUiDeviceTest {
@@ -333,7 +333,7 @@ class KnowledgeUiDeviceTest {
             compose.onNodeWithTag("knowledge-reference").performClick()
             compose.waitUntil(5000) { draft.get() != null }
             val selected =
-                com.helix.core.model.input.KnowledgeReferenceCodec
+                com.hilex.core.model.input.KnowledgeReferenceCodec
                     .decode(
                         requireNotNull(draft.get()),
                     ).single()
@@ -527,7 +527,7 @@ class KnowledgeUiDeviceTest {
         try {
             restoration.setContent {
                 if (visible.value) {
-                    com.helix.ui.shared.HelixTheme {
+                    com.hilex.ui.shared.HelixTheme {
                         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
                             Box(
                                 Modifier
@@ -563,10 +563,10 @@ class KnowledgeUiDeviceTest {
 
 private fun captureReferences(
     draft: AtomicReference<String?>,
-    references: List<com.helix.core.model.input.KnowledgeReference>,
+    references: List<com.hilex.core.model.input.KnowledgeReference>,
 ): Boolean {
     draft.set(
-        com.helix.core.model.input.KnowledgeReferenceCodec
+        com.hilex.core.model.input.KnowledgeReferenceCodec
             .encode(references),
     )
     return true

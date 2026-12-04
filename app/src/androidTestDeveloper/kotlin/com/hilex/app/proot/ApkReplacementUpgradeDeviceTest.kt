@@ -3,19 +3,19 @@ package com.hilex.app.proot
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobRecord
-import com.helix.runtime.cli.client.CliModelJobRecordCodec
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.SubscriptionProviderModule
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobRecord
+import com.hilex.runtime.cli.client.CliModelJobRecordCodec
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -91,15 +91,15 @@ class ApkReplacementUpgradeDeviceTest {
         )
         File(pendingDir, "request.json").writeText("incomplete old-version fixture")
         val descriptor =
-            com.helix.runtime.proot.ipc.RuntimeTargetDescriptorCodec.parse(
-                com.helix.runtime.proot.app.ProotHandshakeManifest
+            com.hilex.runtime.proot.ipc.RuntimeTargetDescriptorCodec.parse(
+                com.hilex.runtime.proot.app.ProotHandshakeManifest
                     .build(app)
                     .decodeToString(),
             )
         val legacy = File(app.filesDir, "proot-runtime/verified-runtime.json")
         legacy.parentFile!!.mkdirs()
         legacy.writeText(
-            com.helix.runtime.proot.ipc.RuntimeTargetDescriptorCodec
+            com.hilex.runtime.proot.ipc.RuntimeTargetDescriptorCodec
                 .encode(descriptor),
         )
         File(marker, "legacy-anchor.json").writeText(legacy.readText())
@@ -127,7 +127,7 @@ class ApkReplacementUpgradeDeviceTest {
         assertEquals("preserve exact artifact bytes", File(app.filesDir, "upgrade-user-artifact.txt").readText())
         assertFalse(
             "old receipts cannot create an installation",
-            com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client
                 .ProotRuntimeSupervisor(app)
                 .installationReady(),
         )

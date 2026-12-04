@@ -8,17 +8,17 @@ import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.foreground.DataSyncForegroundService
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +43,7 @@ class PhysicalBackgroundRecoveryDeviceTest {
             check(
                 context.packageName == "com.hilex.agent" ||
                     (
-                        context.packageName == "com.hilex.agent.advanced" &&
+                        context.packageName == "com.hilex.agent.pro" &&
                             InstrumentationRegistry.getArguments().getString("helix.dailyEmulator") == "true"
                     ),
             ) { "Explicit daily emulator or disposable consumer required" }

@@ -2,7 +2,7 @@ package com.hilex.app.voice
 
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ReadAloudText
+import com.hilex.core.model.ReadAloudText
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

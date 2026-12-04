@@ -8,18 +8,18 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.runtime.quickjs.JsNativeAccessSettings
-import com.helix.runtime.quickjs.JsNativeExecutionService
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.proot.ExecutionOwnershipStore
 import com.hilex.app.registerSessionRuntimeTools
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.runtime.quickjs.JsNativeAccessSettings
+import com.hilex.runtime.quickjs.JsNativeExecutionService
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -198,7 +198,7 @@ class NativeJavascriptSameBootAdmissionDeviceTest {
     private fun boot() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
 
     private fun withFixture(action: (File) -> Unit) {
-        check(context.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(context.packageName == "com.hilex.agent.pro.asrvalidation")
         val initialBoot = boot()
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "native-admission-").toFile()
         val settings = JsNativeAccessSettings(context)

@@ -34,14 +34,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.FileSourceKind
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.files.SortKey
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 private enum class FilesOptionsPage { ROOT, ORDER, VIEW }
 

@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ReasoningEffort
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ReasoningEffort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

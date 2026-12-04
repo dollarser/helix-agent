@@ -1,15 +1,15 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelRequest
-import com.helix.provider.api.ModelCatalogDiscovery
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderDescriptor
-import com.helix.provider.api.wire.OkHttpWireClient
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelRequest
+import com.hilex.provider.api.ModelCatalogDiscovery
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderDescriptor
+import com.hilex.provider.api.wire.OkHttpWireClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -127,7 +127,7 @@ class BuiltInModelDiscoveryTest {
 
     @Test fun partialRefreshPreservesBoundModelTaskButCompleteRemovalRetiresIt() =
         runBlocking {
-            val chat = setOf(com.helix.provider.api.ModelPurpose.CHAT)
+            val chat = setOf(com.hilex.provider.api.ModelPurpose.CHAT)
             result = { ModelCatalogResult.Listed(listOf("a", "b"), mapOf("a" to chat, "b" to chat)) }
             val discovery = discovery()
             discovery.refresh(true)
@@ -146,7 +146,7 @@ class BuiltInModelDiscoveryTest {
             discovery.refresh(true)
             assertEquals(null, discovery.current().purposes["b"])
             assertEquals(
-                com.helix.feature.conversation.presentation.ProviderBindingIssue.MODEL_UNAVAILABLE,
+                com.hilex.feature.conversation.presentation.ProviderBindingIssue.MODEL_UNAVAILABLE,
                 builtInBindingIssue(true, discovery.current(), "b"),
             )
         }
@@ -175,7 +175,7 @@ class BuiltInModelDiscoveryTest {
                 {
                     ModelCatalogResult.Listed(
                         listOf("alias"),
-                        mapOf("alias" to setOf(com.helix.provider.api.ModelPurpose.EMBEDDING)),
+                        mapOf("alias" to setOf(com.hilex.provider.api.ModelPurpose.EMBEDDING)),
                     )
                 }
             discovery.refresh(true)
@@ -188,11 +188,11 @@ class BuiltInModelDiscoveryTest {
                 {
                     ModelCatalogResult.Listed(
                         listOf("alias"),
-                        mapOf("alias" to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                        mapOf("alias" to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
                     )
                 }
             discovery.refresh(true)
-            assertEquals(setOf(com.helix.provider.api.ModelPurpose.CHAT), discovery.current().purposes["alias"])
+            assertEquals(setOf(com.hilex.provider.api.ModelPurpose.CHAT), discovery.current().purposes["alias"])
         }
 
     @Test fun signedOutNeverFetchesOrReadsRetiredDirectory() =

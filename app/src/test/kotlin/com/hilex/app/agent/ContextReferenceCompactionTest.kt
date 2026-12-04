@@ -1,14 +1,14 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCapacityException
-import com.helix.core.agent.ContextCompiler
-import com.helix.core.agent.ContextSourceRow
-import com.helix.core.agent.ContextSourceSnapshot
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.storage.repository.ConversationReferenceSnapshot
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.agent.ContextCapacityException
+import com.hilex.core.agent.ContextCompiler
+import com.hilex.core.agent.ContextSourceRow
+import com.hilex.core.agent.ContextSourceSnapshot
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.storage.repository.ConversationReferenceSnapshot
+import com.hilex.provider.api.ProviderContextSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -23,7 +23,7 @@ class ContextReferenceCompactionTest {
             "原会话",
             ConversationReferenceKind.HISTORY,
             listOf("source-message"),
-            com.helix.core.model.input
+            com.hilex.core.model.input
                 .ConversationReferenceManifest(1, "a".repeat(64), 1, 42)
                 .encode(),
             "a".repeat(64),

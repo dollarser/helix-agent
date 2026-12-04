@@ -7,12 +7,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SessionPermissionMode
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

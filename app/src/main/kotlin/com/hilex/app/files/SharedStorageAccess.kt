@@ -7,7 +7,7 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import androidx.core.content.PermissionChecker
-import com.helix.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeNotAvailable
 import java.io.File
 import java.nio.file.Path
 

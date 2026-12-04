@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

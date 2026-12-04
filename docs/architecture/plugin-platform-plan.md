@@ -9,7 +9,7 @@
 ## 1. 决策摘要
 
 ```text
-plugin.json + skills/ + mcp.json + extensions.com.helix.agent
+plugin.json + skills/ + mcp.json + extensions.com.hilex.agent
     → 包解析/安装身份
         ├─ Skill → SkillRepository
         ├─ MCP   → 连接服务 / extensions:mcp
@@ -47,7 +47,7 @@ plugin.json + skills/ + mcp.json + extensions.com.helix.agent
 
 ### 3.2 PluginManifest
 
-根入口为 `plugin.json`，可包含 Skill 和 MCP 配置。公共字段按明确支持的规范版本验证；Helix 私有字段置于 `extensions.com.helix.agent`，首个已知 runtime 为 `mobile-use`。其他客户端的目录布局经 importer 适配，不成为 Core 数据模型。
+根入口为 `plugin.json`，可包含 Skill 和 MCP 配置。公共字段按明确支持的规范版本验证；Helix 私有字段置于 `extensions.com.hilex.agent`，首个已知 runtime 为 `mobile-use`。其他客户端的目录布局经 importer 适配，不成为 Core 数据模型。
 
 ### 3.3 PluginRuntime
 
@@ -95,7 +95,7 @@ Plugin package 组织 manifest、Skill、MCP server 与 host extension；Connect
   "version": "0.1.0",
   "description": "Observe and interact with allowed Android apps through bounded Accessibility automation.",
   "extensions": {
-    "com.helix.agent": {
+    "com.hilex.agent": {
       "runtime": "mobile-use"
     }
   }
@@ -144,7 +144,7 @@ App 装配 → 唯一 PluginRegistry 校验 plugin/runtime 身份
          → 会话可用性与正常执行准入
 ```
 
-`extensions.com.helix.agent.runtime` 只匹配已注册工厂；未知 native extension 诊断并按支持矩阵处理，不猜测执行。是否允许包内其他组件继续可用按主方案 第 17.2 节，不把未知原生扩展与恶意归档等同。
+`extensions.com.hilex.agent.runtime` 只匹配已注册工厂；未知 native extension 诊断并按支持矩阵处理，不猜测执行。是否允许包内其他组件继续可用按主方案 第 17.2 节，不把未知原生扩展与恶意归档等同。
 
 通用安装/激活、组件局部失败、账号绑定、revision CAS、更新/卸载、活跃 Job 资源保留和会话选择统一引用 [Harness 第 17 节](harness-refactor-plan.md#17-pluginconnection-与能力产品化)，不保留平行 P1/P2 流程。
 

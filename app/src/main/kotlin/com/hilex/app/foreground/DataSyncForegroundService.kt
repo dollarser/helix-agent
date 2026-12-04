@@ -162,7 +162,7 @@ class DataSyncForegroundService : Service() {
 
         const val CHANNEL_ID = "data_sync"
         const val NOTIFICATION_ID = 4865
-        const val ACTION_STOP = "com.helix.app.foreground.DATA_SYNC_STOP"
+        const val ACTION_STOP = "com.hilex.app.foreground.DATA_SYNC_STOP"
 
         /**
          * Device-test evidence slot (same pattern as [com.hilex.app.goal.GoalReminderWorker]): the

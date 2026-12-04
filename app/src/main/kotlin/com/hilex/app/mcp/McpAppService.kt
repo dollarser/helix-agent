@@ -1,20 +1,20 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.SafetyProfile
-import com.helix.core.policy.DataSensitivity
-import com.helix.extensions.mcp.McpDynamicToolBridge
-import com.helix.extensions.mcp.McpHandshakeService
-import com.helix.extensions.mcp.McpHandshakeSnapshot
-import com.helix.extensions.mcp.McpResourceBlob
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.McpSessionCheckpointTracker
-import com.helix.extensions.mcp.McpSessionSendSummary
-import com.helix.extensions.mcp.McpSsrfEndpointGate
-import com.helix.extensions.mcp.McpToolDispatchFacts
-import com.helix.extensions.mcp.McpToolRuntime
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.policy.DataSensitivity
+import com.hilex.extensions.mcp.McpDynamicToolBridge
+import com.hilex.extensions.mcp.McpHandshakeService
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.McpResourceBlob
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpSessionCheckpointTracker
+import com.hilex.extensions.mcp.McpSessionSendSummary
+import com.hilex.extensions.mcp.McpSsrfEndpointGate
+import com.hilex.extensions.mcp.McpToolDispatchFacts
+import com.hilex.extensions.mcp.McpToolRuntime
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
@@ -23,7 +23,7 @@ class McpAppService(
     private val storage: McpStorageBridge,
     private val profile: () -> SafetyProfile,
     private val registry: ToolRegistry,
-    lanScopes: () -> Set<com.helix.core.policy.NetworkOriginScope> = { emptySet() },
+    lanScopes: () -> Set<com.hilex.core.policy.NetworkOriginScope> = { emptySet() },
     private val prepareCredential: suspend (McpServerConfig) -> Unit = {},
     publishResourceBlob: ((ExecutableToolCall, McpResourceBlob, Int) -> JsonObject)? = null,
     private val sourceAvailable: (String, String?) -> Boolean = { _, _ -> true },
@@ -113,7 +113,7 @@ class McpAppService(
         val enabledConfig = storage.load(snapshot.serverId.value).copy(enabled = true)
         val selected = toolNames.sorted().map { McpToolSchemaAdapter.adapt(available.getValue(it)) }
         lateinit var bridge: McpDynamicToolBridge
-        val onSend: (com.helix.tools.framework.ExecutableToolCall) -> Unit = { call ->
+        val onSend: (com.hilex.tools.framework.ExecutableToolCall) -> Unit = { call ->
             check(activeBridges[snapshot.serverId.value] === bridge) { "MCP_SERVER_DISABLED_OR_REPLACED" }
             requireSource(snapshot.serverId.value, call.sessionId)
             pendingSummaries.remove(call.toolCallId)?.let { pending -> recordSent(pending.sessionId, pending.summary) }
@@ -144,10 +144,10 @@ class McpAppService(
     private fun guardedCaller(
         serverId: String,
         bridge: () -> McpDynamicToolBridge,
-        caller: com.helix.extensions.mcp.McpToolCaller,
-    ) = com.helix.extensions.mcp.McpToolCaller { call, name ->
+        caller: com.hilex.extensions.mcp.McpToolCaller,
+    ) = com.hilex.extensions.mcp.McpToolCaller { call, name ->
         withLiveCall(serverId, admitted = {
-            com.helix.extensions.mcp.requireMcpCallAdmission {
+            com.hilex.extensions.mcp.requireMcpCallAdmission {
                 requireSource(serverId, call.sessionId)
                 check(activeBridges[serverId] === bridge()) { "MCP_SERVER_DISABLED_OR_REPLACED" }
             }
@@ -187,7 +187,7 @@ class McpAppService(
         arguments: JsonObject,
         sensitivity: DataSensitivity,
     ): McpToolDispatchFacts? {
-        val origin = descriptor.origin as? com.helix.tools.framework.ToolOrigin.McpOrigin ?: return null
+        val origin = descriptor.origin as? com.hilex.tools.framework.ToolOrigin.McpOrigin ?: return null
         val bridge = activeBridges[origin.serverId] ?: return null
         val tracker = trackers.getOrPut("$sessionId:${origin.serverId}") { McpSessionCheckpointTracker() }
         val facts = bridge.dispatchFacts(descriptor, arguments, sensitivity, tracker)

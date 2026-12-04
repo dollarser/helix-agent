@@ -2,8 +2,8 @@ package com.hilex.app.localmodel
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin

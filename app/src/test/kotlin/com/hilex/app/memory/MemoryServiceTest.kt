@@ -1,8 +1,8 @@
 package com.hilex.app.memory
 
-import com.helix.core.workspace.memory.MarkdownMemoryStore
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.ProjectMemoryScopeKey
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.ProjectMemoryScopeKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

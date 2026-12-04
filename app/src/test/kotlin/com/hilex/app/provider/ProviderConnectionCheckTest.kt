@@ -1,20 +1,20 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.SecretAlias
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderDescriptor
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.SecretAlias
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderDescriptor
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,7 +29,7 @@ class ProviderConnectionCheckTest {
                     override suspend fun listModels() =
                         ModelCatalogResult.Listed(
                             listOf(config.model),
-                            mapOf(config.model to setOf(com.helix.provider.api.ModelPurpose.EMBEDDING)),
+                            mapOf(config.model to setOf(com.hilex.provider.api.ModelPurpose.EMBEDDING)),
                         )
                 }
             val result =
@@ -235,9 +235,9 @@ class ProviderConnectionCheckTest {
             val local =
                 config.copy(
                     connection =
-                        com.helix.core.model.ProviderConnection(
+                        com.hilex.core.model.ProviderConnection(
                             ProviderProvisioningKind.ON_DEVICE_ASSET,
-                            com.helix.core.model.ProviderTransport.OnDeviceLocal,
+                            com.hilex.core.model.ProviderTransport.OnDeviceLocal,
                             ProviderAuth.None,
                         ),
                 )
@@ -338,7 +338,7 @@ class ProviderConnectionCheckTest {
                     ModelCatalogResult.Listed(listOf("different-model")),
                     ModelCatalogResult.Listed(
                         listOf(config.model),
-                        mapOf(config.model to setOf(com.helix.provider.api.ModelPurpose.EMBEDDING)),
+                        mapOf(config.model to setOf(com.hilex.provider.api.ModelPurpose.EMBEDDING)),
                     ),
                 )
             for (catalog in catalogs) {

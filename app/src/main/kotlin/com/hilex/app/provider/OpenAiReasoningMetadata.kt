@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.ModelMetadata
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.ModelMetadata
 
 /** Reviewed API contracts, not prefix matching or evidence that a proxy implements OpenAI. */
 internal object OpenAiReasoningMetadata {

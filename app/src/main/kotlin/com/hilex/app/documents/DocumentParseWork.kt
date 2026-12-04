@@ -1,7 +1,7 @@
 package com.hilex.app.documents
 
-import com.helix.extensions.documents.DocumentException
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.tools.framework.ExecutableToolCall
 import java.time.Instant
 
 /** Liveness only; never a source authorization or a synthetic tool invocation. */

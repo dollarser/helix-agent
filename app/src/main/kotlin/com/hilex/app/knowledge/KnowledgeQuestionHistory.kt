@@ -84,7 +84,7 @@ internal fun KnowledgeQuestionHistory(
                     )
                 }
                 item {
-                    com.helix.ui.shared
+                    com.hilex.ui.shared
                         .MarkdownText(answer.body)
                 }
                 item {

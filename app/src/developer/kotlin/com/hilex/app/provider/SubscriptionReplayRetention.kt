@@ -1,17 +1,17 @@
 package com.hilex.app.provider
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.runtime.cli.client.CliReplayEntry
-import com.helix.runtime.cli.client.CliReplayMaintenance
 import com.hilex.app.agent.ChatHistoryBuilder
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.runtime.cli.client.CliReplayEntry
+import com.hilex.runtime.cli.client.CliReplayMaintenance
 
 /** Marks only one bounded candidate page. Fork and publication share this short local transaction. */
 internal class SubscriptionReplayRetention(
     private val transaction: (() -> Unit) -> Unit,
     private val sessionPage: (String?, Int) -> List<String>,
-    private val messagePage: (String?, Int) -> List<com.helix.core.storage.entity.MessageEntity>,
-    private val readBody: (com.helix.core.storage.entity.MessageEntity, Int) -> String?,
+    private val messagePage: (String?, Int) -> List<com.hilex.core.storage.entity.MessageEntity>,
+    private val readBody: (com.hilex.core.storage.entity.MessageEntity, Int) -> String?,
 ) {
     constructor(storage: HelixStorage) : this(
         storage::withTransaction,

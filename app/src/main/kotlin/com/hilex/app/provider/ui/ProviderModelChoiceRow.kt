@@ -24,12 +24,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.helix.provider.api.CapabilitySource
+import com.hilex.provider.api.CapabilitySource
 import com.hilex.app.R
 import com.hilex.app.provider.ConnectionTestMapping
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ProviderRowUi
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 @Composable
 @Suppress("FunctionName")
@@ -191,10 +191,10 @@ internal fun ProviderModelChoiceRow(
     }
 }
 
-private fun purposeLabel(purposes: Set<com.helix.provider.api.ModelPurpose>): Int =
+private fun purposeLabel(purposes: Set<com.hilex.provider.api.ModelPurpose>): Int =
     when {
         purposes.isEmpty() -> R.string.provider_model_purpose_unknown
-        com.helix.provider.api.ModelPurpose.CHAT in purposes -> R.string.provider_model_purpose_chat
+        com.hilex.provider.api.ModelPurpose.CHAT in purposes -> R.string.provider_model_purpose_chat
         else -> R.string.provider_model_purpose_other
     }
 
@@ -275,7 +275,7 @@ private fun ProviderVisionDeclaration(
 ) {
     val current = row ?: return
     val isBaseModel =
-        current.provisioning == com.helix.core.model.ProviderProvisioningKind.USER_CONFIGURED &&
+        current.provisioning == com.hilex.core.model.ProviderProvisioningKind.USER_CONFIGURED &&
             current.model == model
     if (isBaseModel && onDeclareVision != null) {
         val visionEnabled = current.capabilitiesForModel(model)?.vision == true

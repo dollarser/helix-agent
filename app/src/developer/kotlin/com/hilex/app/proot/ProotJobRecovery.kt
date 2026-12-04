@@ -1,11 +1,11 @@
 package com.hilex.app.proot
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.presentation.ProotRecoveryReport
-import com.helix.feature.conversation.presentation.ProotRecoveryStatus
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.R
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.presentation.ProotRecoveryReport
+import com.hilex.feature.conversation.presentation.ProotRecoveryStatus
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.ipc.ProotJobState
 import kotlinx.serialization.json.jsonPrimitive
 
 /** User-triggered original-identity query/cancel; never submits or deletes result evidence. */
@@ -43,7 +43,7 @@ internal class ProotJobRecovery(
     }
 }
 
-internal fun prootRecoveryReport(record: com.helix.runtime.proot.ipc.ProotJobRecord): ProotRecoveryReport =
+internal fun prootRecoveryReport(record: com.hilex.runtime.proot.ipc.ProotJobRecord): ProotRecoveryReport =
     when {
         record.state == ProotJobState.ORPHANED -> {
             ProotRecoveryReport.Unknown

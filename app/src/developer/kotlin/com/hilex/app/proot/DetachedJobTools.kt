@@ -1,12 +1,12 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray

@@ -8,25 +8,25 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.bindingOwner
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.bindingOwner
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.chat.sseResponse
@@ -49,7 +49,7 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Same 12 settled calls → failing model request shape as the reported task. No third-party actions/network. */
 class ModelRequestRecoveryDeviceTest {
@@ -78,7 +78,7 @@ class ModelRequestRecoveryDeviceTest {
             failure.stackTrace =
                 arrayOf(
                     StackTraceElement(
-                        "com.helix.validation.CrashFixture",
+                        "com.hilex.validation.CrashFixture",
                         "execute",
                         "PRIVATE_SOURCE_PATH",
                         42,
@@ -93,7 +93,7 @@ class ModelRequestRecoveryDeviceTest {
             assertEquals(
                 listOf(
                     "cause:java.lang.IllegalStateException",
-                    "com.helix.validation.CrashFixture.execute:42",
+                    "com.hilex.validation.CrashFixture.execute:42",
                 ),
                 reopened.read().crashFrames,
             )
@@ -222,7 +222,7 @@ class ModelRequestRecoveryDeviceTest {
                 },
             )
             try {
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
                 val input =
                     ChatSubmission(
@@ -332,8 +332,8 @@ class ModelRequestRecoveryDeviceTest {
                         session,
                         File(directory, "$outcome-export-stage"),
                         appVersion,
-                        com.helix.core.storage.export.SessionExportSanitizer { text, _ ->
-                            com.helix.core.policy.DiagnosticRedaction
+                        com.hilex.core.storage.export.SessionExportSanitizer { text, _ ->
+                            com.hilex.core.policy.DiagnosticRedaction
                                 .redact(text)
                         },
                         checkCancelled,

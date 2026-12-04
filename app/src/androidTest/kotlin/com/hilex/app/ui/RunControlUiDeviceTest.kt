@@ -10,12 +10,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.TurnBudgets
-import com.helix.feature.conversation.presentation.ModeControlSection
 import com.hilex.app.MainActivity
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.feature.conversation.presentation.ModeControlSection
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

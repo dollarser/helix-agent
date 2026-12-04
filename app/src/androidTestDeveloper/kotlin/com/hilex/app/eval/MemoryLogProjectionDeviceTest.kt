@@ -1,11 +1,11 @@
 package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin

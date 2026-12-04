@@ -1,7 +1,7 @@
 package com.hilex.app
 
 import androidx.annotation.StringRes
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * Shell destinations. The session-scoped Git route is reached from conversation actions, not

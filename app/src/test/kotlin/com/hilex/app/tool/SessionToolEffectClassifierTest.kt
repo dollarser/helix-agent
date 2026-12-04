@@ -1,25 +1,25 @@
 package com.hilex.app.tool
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.model.isReviewModeAdmitted
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.policy.SessionPermissionResolution
-import com.helix.core.policy.SessionPermissionResolver
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchRequest
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.application.tools.BoundFileIdentity
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.model.isReviewModeAdmitted
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.policy.SessionPermissionResolution
+import com.hilex.core.policy.SessionPermissionResolver
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -82,11 +82,11 @@ class SessionToolEffectClassifierTest {
     @Test fun directoryReadAndNativeSearchDoNotGrantExternalScope() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         for (tool in listOf(
-            com.helix.tools.files.ReadTool
+            com.hilex.tools.files.ReadTool
                 .descriptor(),
-            com.helix.tools.files.GlobTool
+            com.hilex.tools.files.GlobTool
                 .descriptor(),
-            com.helix.tools.files.GrepTool
+            com.hilex.tools.files.GrepTool
                 .descriptor(),
         )) {
             val local = classifier.classify(request("""{"path":"scope:ws:project/sub"}"""), tool)
@@ -110,7 +110,7 @@ class SessionToolEffectClassifierTest {
 
     @Test fun sessionCreationAndDeliveryRemainNormalMutations() {
         val registry =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolRegistry()
         com.hilex.app.session.SessionCreationTool
             .register(registry) { error("classification only") }
@@ -164,7 +164,7 @@ class SessionToolEffectClassifierTest {
 
     @Test fun androidSettingsOpeningIsKnownDeviceSystemMutation() {
         val tool =
-            com.helix.tools.android.AndroidOpenSettingsTool
+            com.hilex.tools.android.AndroidOpenSettingsTool
                 .descriptor()
         val classification =
             SessionToolEffectClassifier { "scope:ws:project" }
@@ -179,7 +179,7 @@ class SessionToolEffectClassifierTest {
     @Test fun imageReadingDoesNotBypassExternalFileClassification() {
         val classifier = SessionToolEffectClassifier { "scope:ws-1:project" }
         val imageTool =
-            com.helix.tools.files.ViewImageTool
+            com.hilex.tools.files.ViewImageTool
                 .descriptor()
         assertEquals(
             setOf(OperationEffect.FILE_READ_WORKSPACE),
@@ -206,7 +206,7 @@ class SessionToolEffectClassifierTest {
                 },
             )
         val tool =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("read")
         val bound = request("""{"documentRef":"snapshot"}""").copy(sessionId = "s")
         assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), resolver.classify(bound, tool).footprint.effects)
@@ -218,7 +218,7 @@ class SessionToolEffectClassifierTest {
     @Test fun htmlPdfCreationRequiresBothTheExactDestinationMutationAndAnySourceRead() {
         val classifier = SessionToolEffectClassifier { "scope:app:output" }
         val tool =
-            com.helix.extensions.documents.HtmlPdfTool
+            com.hilex.extensions.documents.HtmlPdfTool
                 .descriptor()
         assertEquals(ToolOperationClass.LOCAL_MUTATION, tool.operationClass)
         assertEquals(
@@ -251,7 +251,7 @@ class SessionToolEffectClassifierTest {
     @Test fun editingOfficeTextNeverBorrowsTheDestinationReadScope() {
         val classifier = SessionToolEffectClassifier { "scope:app:output" }
         val tool =
-            com.helix.extensions.documents.OfficeTextTool
+            com.hilex.extensions.documents.OfficeTextTool
                 .descriptor()
         val args = request("""{"filename":"copy.docx","path":"scope:other:paper.docx"}""")
         assertEquals(ToolOperationClass.LOCAL_MUTATION, tool.operationClass)
@@ -264,7 +264,7 @@ class SessionToolEffectClassifierTest {
     @Test fun inPlaceOfficeEditReadsAndMutatesTheSameSourceAndFailsClosed() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         val tool =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("edit")
         assertEquals(
             setOf(OperationEffect.FILE_READ_WORKSPACE, OperationEffect.FILE_MUTATION_WORKSPACE),
@@ -290,7 +290,7 @@ class SessionToolEffectClassifierTest {
     @Test fun pdfReadingUsesTheFrozenSourceAndNeverClaimsWorkspacePrivilegeForExternalFiles() {
         val classifier = SessionToolEffectClassifier { "scope:ws:project" }
         val tool =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("inspect")
         assertEquals(ToolOperationClass.READ_ONLY, tool.operationClass)
         assertEquals(
@@ -599,7 +599,7 @@ class SessionToolEffectClassifierTest {
             bound.classify(
                 request(),
                 descriptor("browser_click", ToolOperationClass.EXTERNAL_ACTION).copy(
-                    requiredCapabilities = setOf(com.helix.core.model.Capability.WEB_BROWSING),
+                    requiredCapabilities = setOf(com.hilex.core.model.Capability.WEB_BROWSING),
                 ),
             )
         assertEquals(setOf(OperationEffect.REMOTE_BUSINESS_MUTATION), c.footprint.undeterminedEffects)
@@ -643,13 +643,13 @@ class SessionToolEffectClassifierTest {
         val c =
             bound.classify(
                 request(),
-                com.helix.tools.android.WebSearchTool
+                com.hilex.tools.android.WebSearchTool
                     .descriptor(),
             )
         assertEquals(setOf(OperationEffect.REMOTE_BUSINESS_MUTATION), c.footprint.undeterminedEffects)
         assertEquals(
             ToolOperationClass.NETWORK,
-            com.helix.tools.android.WebSearchTool
+            com.hilex.tools.android.WebSearchTool
                 .descriptor()
                 .operationClass,
         )

@@ -19,13 +19,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.TaskLedgerCard
-import com.helix.ui.shared.IndicatedLazyColumn
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.TaskLedgerCard
+import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.chat.TaskDashboardProjection
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Viewing and collecting are explicit UI actions, never model input or a replay. */
 @Composable

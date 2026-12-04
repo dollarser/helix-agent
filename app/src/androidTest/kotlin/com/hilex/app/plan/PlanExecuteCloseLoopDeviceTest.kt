@@ -7,12 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.AppContainer
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.LoopbackModelServer
@@ -20,6 +14,12 @@ import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.ui.container
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

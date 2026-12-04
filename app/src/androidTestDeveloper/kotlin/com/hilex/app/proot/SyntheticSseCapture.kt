@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.provider.api.wire.WireBody
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.api.wire.WireBody
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

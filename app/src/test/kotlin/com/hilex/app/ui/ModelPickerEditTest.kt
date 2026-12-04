@@ -1,8 +1,8 @@
 package com.hilex.app.ui
 
-import com.helix.core.model.ReasoningEffort
-import com.helix.feature.conversation.presentation.ModelPickerEdit
-import com.helix.feature.conversation.presentation.modelPickerIdentity
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.presentation.ModelPickerEdit
+import com.hilex.feature.conversation.presentation.modelPickerIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

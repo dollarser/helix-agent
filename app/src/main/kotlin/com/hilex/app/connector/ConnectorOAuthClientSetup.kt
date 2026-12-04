@@ -1,9 +1,9 @@
 package com.hilex.app.connector
 
-import com.helix.extensions.mcp.oauth.McpOAuthClientIdentity
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
 import com.hilex.app.plugin.InstalledEndpoint
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.mcp.oauth.McpOAuthClientIdentity
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
 
 /** Immutable setup offer; server metadata is checked again before an external effect. */
 data class OAuthClientSetupOffer(

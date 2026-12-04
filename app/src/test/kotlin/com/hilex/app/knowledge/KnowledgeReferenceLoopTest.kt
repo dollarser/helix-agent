@@ -1,23 +1,23 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.agent.HeadlessLoopFixture
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TurnLoopResult
-import com.helix.core.model.BoundToolResult
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.KnowledgeReferences
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.agent.HeadlessLoopFixture
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnLoopResult
+import com.hilex.core.model.BoundToolResult
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.KnowledgeReferences
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -169,16 +169,16 @@ class KnowledgeReferenceLoopTest {
             f.dao.activeCall = request.callId
             val executor = requireNotNull(registry.executor(ToolName(request.name), ToolVersion(1)))
             val executable =
-                com.helix.tools.framework.ExecutableToolCall(
+                com.hilex.tools.framework.ExecutableToolCall(
                     request.callId,
                     request.name,
                     "1",
                     args,
-                    com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                    com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                     java.time.Instant
                         .now()
                         .plusSeconds(10),
-                    com.helix.core.model.NoCancellation,
+                    com.hilex.core.model.NoCancellation,
                     "s",
                     fixture.journal.id,
                 )

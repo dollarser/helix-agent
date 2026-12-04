@@ -18,11 +18,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.storage.entity.ProjectEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.SessionHistoryActions
-import com.helix.feature.conversation.presentation.ConversationHistoryScreen
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.storage.entity.ProjectEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.SessionHistoryActions
+import com.hilex.feature.conversation.presentation.ConversationHistoryScreen
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.projects.ProjectParentDirectory
@@ -30,8 +30,8 @@ import com.hilex.app.ui.NavigationCompletion
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import com.helix.feature.conversation.R as ChatR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ChatR
+import com.hilex.ui.shared.R as SharedR
 
 private data class Groups(
     val projects: List<ProjectEntity>,

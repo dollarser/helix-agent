@@ -2,10 +2,10 @@ package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

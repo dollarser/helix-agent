@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.ModelMetadata
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.ModelMetadata
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -26,7 +26,7 @@ class ProviderModelMetadataStore(
         endpoint: String,
         model: String,
         settings: ProviderContextSettingsStore,
-    ): com.helix.provider.api.ProviderContextSettings =
+    ): com.hilex.provider.api.ProviderContextSettings =
         settings
             .read(providerId, endpoint, model)
             .copy(serverOutputLimit = read(providerId, endpoint)[model]?.maxOutputTokens)
@@ -52,7 +52,7 @@ class ProviderModelMetadataStore(
     fun catalog(
         providerId: String,
         endpoint: String,
-        catalog: com.helix.provider.api.ModelCatalogResult.Listed,
+        catalog: com.hilex.provider.api.ModelCatalogResult.Listed,
     ) {
         val previous = read(providerId, endpoint)
         write(
@@ -129,7 +129,7 @@ class ProviderModelMetadataStore(
             purposes =
                 (item.getValue("purposes") as JsonArray)
                     .map {
-                        com.helix.provider.api.ModelPurpose
+                        com.hilex.provider.api.ModelPurpose
                             .valueOf(it.jsonPrimitive.content)
                     }.toSet(),
         )

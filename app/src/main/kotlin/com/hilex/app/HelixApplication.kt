@@ -4,11 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.os.Process
 import android.util.Log
-import com.helix.core.model.SystemClock
 import com.hilex.app.diagnostics.ProcessDiagnostics
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.voice.ReadAloudService
 import com.hilex.app.voice.SpeechServiceSettings
+import com.hilex.core.model.SystemClock
 import kotlinx.coroutines.flow.asStateFlow
 
 @Suppress("TooManyFunctions") // Application lifecycle and lazy service ownership stay in one boundary.
@@ -38,7 +38,7 @@ class HelixApplication : Application() {
     private val profileInitialization by lazy {
         BackgroundInitialization("helix-profile-init") {
             startupPhase("profile-restore") { profileRestore.recoverBeforeConsumers() }
-            com.helix.core.policy.network.NativeNetwork
+            com.hilex.core.policy.network.NativeNetwork
                 .initialize(filesDir)
         }
     }
@@ -58,7 +58,7 @@ class HelixApplication : Application() {
         com.hilex.app.account.AccountSession(
             com.hilex.app.account
                 .AccountSecretStorage(
-                    com.helix.core.storage.AndroidKeystoreSecretStore
+                    com.hilex.core.storage.AndroidKeystoreSecretStore
                         .create(this),
                 ),
             noticeScheduleFile = java.io.File(noBackupFilesDir, "notice-checks.properties"),
@@ -152,7 +152,7 @@ class HelixApplication : Application() {
     val reminders by lazy {
         awaitPortableProfile()
         com.hilex.app.reminder.ReminderService(
-            com.helix.core.storage.reminder
+            com.hilex.core.storage.reminder
                 .ReminderStore(this),
             com.hilex.app.reminder
                 .ReminderPlatform(this),
@@ -226,7 +226,7 @@ class HelixApplication : Application() {
                                 .PrefsLineStore(this, "helix-ui", synchronous = true),
                         )
                     refreshStartupOnboarding()
-                    com.helix.core.storage.HelixStorage
+                    com.hilex.core.storage.HelixStorage
                         .requireCurrentPreview(this)
                     auxiliaryPreview.inspectAll()
                 }
@@ -242,7 +242,7 @@ class HelixApplication : Application() {
 
     internal val startupState get() = containerInitialization.state
 
-    internal fun confirmPreviewReset(request: com.helix.core.storage.PreviewDatabaseResetRequired) =
+    internal fun confirmPreviewReset(request: com.hilex.core.storage.PreviewDatabaseResetRequired) =
         containerInitialization.confirmReset(request)
 
     internal fun recheckPreviewState() = containerInitialization.recheck()
@@ -286,7 +286,7 @@ class HelixApplication : Application() {
                 !com.hilex.app.backup.ProfileReplacement
                     .pending(this),
             ) { "RESTORE_RESTART_REQUIRED" }
-            com.helix.core.policy.network.NativeNetwork
+            com.hilex.core.policy.network.NativeNetwork
                 .initialize(filesDir)
         }
         // Android also creates this Application in isolated QuickJS and private Runtime

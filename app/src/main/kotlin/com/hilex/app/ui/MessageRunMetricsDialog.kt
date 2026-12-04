@@ -27,8 +27,8 @@ import com.hilex.app.chat.MessageRunMetrics
 import com.hilex.app.chat.ModelRequestMetric
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 internal val LocalRunMetricsHandler = staticCompositionLocalOf<((String) -> Unit)?> { null }
 

@@ -1,8 +1,8 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.ToolName
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ToolName
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

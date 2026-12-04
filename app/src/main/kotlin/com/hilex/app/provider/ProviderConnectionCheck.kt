@@ -1,17 +1,17 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.flow.toList
 
 internal object ProviderConnectionCheck {
@@ -46,7 +46,7 @@ internal object ProviderConnectionCheck {
                     }
 
                     catalog.purposes[model]?.let {
-                        it.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in it
+                        it.isNotEmpty() && com.hilex.provider.api.ModelPurpose.CHAT !in it
                     } ==
                         true -> {
                         ProbeOutcome.Failed(2, ModelErrorCode.PROTOCOL, "Model is not a conversation model", false)

@@ -8,17 +8,17 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.citation.Citation
-import com.helix.core.model.citation.CitationContent
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.tools.android.EgressPolicy
-import com.helix.tools.android.EgressPolicyProvider
-import com.helix.tools.android.HttpFetchBridge
-import com.helix.tools.android.HttpFetchBridgeImpl
 import com.hilex.app.HelixApplication
 import com.hilex.app.documents.DocumentParseWork
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.citation.Citation
+import com.hilex.core.model.citation.CitationContent
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.tools.android.EgressPolicy
+import com.hilex.tools.android.EgressPolicyProvider
+import com.hilex.tools.android.HttpFetchBridge
+import com.hilex.tools.android.HttpFetchBridgeImpl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +106,7 @@ class KnowledgeService(
 
     suspend fun recoverSave(token: String) = withContext(Dispatchers.IO) { store.recoverSaveAsNote(token) }
 
-    internal suspend fun publicRestoreSource(): com.helix.core.storage.content.DocumentReadAccess? =
+    internal suspend fun publicRestoreSource(): com.hilex.core.storage.content.DocumentReadAccess? =
         withContext(Dispatchers.IO) {
             val root =
                 com.hilex.app.projects.PublicHelixRoot(
@@ -126,10 +126,10 @@ class KnowledgeService(
     suspend fun backupLibrary(includeOriginals: Boolean = true): Map<String, ByteArray> =
         withContext(Dispatchers.IO) { store.backupLibrary(includeOriginals) }
 
-    suspend fun preflightBackup(source: com.helix.core.storage.content.DocumentReadAccess): Int =
+    suspend fun preflightBackup(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
         withContext(Dispatchers.IO) { store.preflightLibrary(source) }
 
-    suspend fun restoreBackup(source: com.helix.core.storage.content.DocumentReadAccess): Int =
+    suspend fun restoreBackup(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
         withContext(Dispatchers.IO) {
             mutation.withLock {
                 try {
@@ -438,7 +438,7 @@ class KnowledgeService(
         index: Int,
     ): Intent {
         val reference = knowledgeOriginal(store, item, index).reference
-        val sharing = requireNotNull(store.documents as? com.helix.core.storage.content.DocumentShareAccess)
+        val sharing = requireNotNull(store.documents as? com.hilex.core.storage.content.DocumentShareAccess)
         val file = JSONArray(item.filesJson).getJSONObject(index)
         val reported = file.getString("mime")
         val candidate = knowledgeImportMime(reported, file.optString("name"))

@@ -35,18 +35,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationRuntimePresentation
-import com.helix.extensions.mobileuse.automation.AutomationRuntimePresentationFactory
-import com.helix.extensions.plugin.PluginConversationLaunchResult
-import com.helix.extensions.plugin.PluginTaskIdentity
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.FloatingChatActivity
 import com.hilex.app.HelixApplication
 import com.hilex.app.chat.textAnswerStream
@@ -55,6 +43,18 @@ import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
+import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentationFactory
+import com.hilex.extensions.plugin.PluginConversationLaunchResult
+import com.hilex.extensions.plugin.PluginTaskIdentity
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -382,7 +382,7 @@ class FloatingChatJourneyDeviceTest {
                     app,
                     AppLanguageStore.localeListFor(AppLanguageStore.stored(app)),
                 )
-            val message = overlayContext.getString(com.helix.extensions.mobileuse.R.string.mobile_overlay_open_failed)
+            val message = overlayContext.getString(com.hilex.extensions.mobileuse.R.string.mobile_overlay_open_failed)
             compose.waitUntil(5_000) {
                 automation.windows.any { window ->
                     window.root?.findAccessibilityNodeInfosByText(message)?.any {
@@ -540,7 +540,7 @@ class FloatingChatJourneyDeviceTest {
             container.storage.sessionInputs
                 .get(input)
                 ?.delivery ==
-                com.helix.core.model.input.SessionInputDelivery.STEER
+                com.hilex.core.model.input.SessionInputDelivery.STEER
         }
     }
 

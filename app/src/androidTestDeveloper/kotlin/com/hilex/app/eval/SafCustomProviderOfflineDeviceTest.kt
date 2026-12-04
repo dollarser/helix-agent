@@ -3,15 +3,15 @@ package com.hilex.app.eval
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.proot.NaturalFixtureAvailability
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -36,14 +36,14 @@ class SafCustomProviderOfflineDeviceTest {
             val args = InstrumentationRegistry.getArguments()
             assumeTrue(args.getString("safCustomProviderOffline") == "true")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            check(app.packageName == "com.hilex.agent.advanced")
+            check(app.packageName == "com.hilex.agent.pro")
             val c = app.awaitAppContainer()
             check(
                 c.storage.turns
                     .listActive()
                     .isEmpty(),
             )
-            check(c.memory?.list(com.helix.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
+            check(c.memory?.list(com.hilex.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
             val suffix = UUID.randomUUID().toString().take(8)
             val directory = File(app.cacheDir, "saf-custom-provider-offline/$suffix").apply { check(mkdirs()) }
             val fixture =
@@ -81,8 +81,8 @@ class SafCustomProviderOfflineDeviceTest {
                         com.hilex.app.provider.ProviderDraft(
                             null,
                             "Offline SAF fixture $suffix",
-                            com.helix.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                            com.helix.core.model.NormalizedEndpoint
+                            com.hilex.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                            com.hilex.core.model.NormalizedEndpoint
                                 .parse("http://127.0.0.1:1/v1"),
                             "saf-offline",
                             "{}",
@@ -97,7 +97,7 @@ class SafCustomProviderOfflineDeviceTest {
                     try {
                         val wire = SafOfflineModelWire(directory, reference, relative)
                         wireField.set(factory, wire)
-                        check(c.providerService.runConnectionTest(provider) is com.helix.provider.api.ProbeOutcome.Ok)
+                        check(c.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
                         val session =
                             c.chatService.createSession(
                                 "SAF offline adapter $suffix",

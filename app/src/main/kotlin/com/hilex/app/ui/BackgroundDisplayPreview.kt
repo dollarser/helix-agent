@@ -45,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.helix.feature.conversation.presentation.DisplayExecutionState
-import com.helix.feature.conversation.presentation.DisplayExecutionUi
 import com.hilex.app.R
 import com.hilex.app.automation.AutomationModule
+import com.hilex.feature.conversation.presentation.DisplayExecutionState
+import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

@@ -1,8 +1,8 @@
 package com.hilex.app.localmodel
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.local.ModelAssetRef
-import com.helix.provider.api.local.ModelAssetStore
+import com.hilex.provider.api.local.ModelAssetRef
+import com.hilex.provider.api.local.ModelAssetStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

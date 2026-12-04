@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Binder
 import androidx.test.core.app.ApplicationProvider
-import com.helix.runtime.proot.client.PtySessionClient
+import com.hilex.runtime.proot.client.PtySessionClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

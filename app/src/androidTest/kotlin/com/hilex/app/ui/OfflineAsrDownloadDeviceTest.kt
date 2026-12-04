@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.ui.shared.HelixTheme
+import com.hilex.ui.shared.HelixTheme
 import com.hilex.app.voice.LocalSpeechModel
 import com.hilex.app.voice.OfflineAsrModel
 import kotlinx.coroutines.runBlocking
@@ -29,7 +29,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Synthetic model bytes and an injected transport only. No network, microphone, or permission grant. */
 class OfflineAsrDownloadDeviceTest {

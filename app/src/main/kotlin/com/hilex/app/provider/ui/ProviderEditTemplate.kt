@@ -1,8 +1,8 @@
 package com.hilex.app.provider.ui
 
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.catalog.ProviderTemplate
-import com.helix.provider.catalog.ProviderTemplateCatalog
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.catalog.ProviderTemplate
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 
 /** Presentation order must not change protocol/endpoint template resolution. */
 internal fun customProviderTemplate(): ProviderTemplate =

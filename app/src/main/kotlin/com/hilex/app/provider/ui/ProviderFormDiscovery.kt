@@ -1,11 +1,11 @@
 package com.hilex.app.provider.ui
 
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelPurpose
 import com.hilex.app.R
 import com.hilex.app.provider.ComposeOutcome
 import com.hilex.app.provider.ProviderComposer
 import com.hilex.app.provider.ProviderService
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelPurpose
 import kotlinx.coroutines.CancellationException
 
 internal data class ProviderFormDiscovery(

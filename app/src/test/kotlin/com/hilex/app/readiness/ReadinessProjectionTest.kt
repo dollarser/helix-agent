@@ -1,8 +1,8 @@
 package com.hilex.app.readiness
 
-import com.helix.core.model.Capability
-import com.helix.core.policy.CapabilityGrant
-import com.helix.core.policy.GrantState
+import com.hilex.core.model.Capability
+import com.hilex.core.policy.CapabilityGrant
+import com.hilex.core.policy.GrantState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

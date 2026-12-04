@@ -1,10 +1,10 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.core.workspace.WorkspaceFileInfo
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.WorkspaceFileInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

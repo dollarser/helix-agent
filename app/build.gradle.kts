@@ -49,7 +49,7 @@ android {
         }
         create("developer") {
             dimension = "distribution"
-            applicationIdSuffix = ".advanced"
+            applicationIdSuffix = ".pro"
         }
     }
 
@@ -58,7 +58,7 @@ android {
         debug {
             if (providers.gradleProperty("helix.asrValidation").orNull == "true") {
                 applicationIdSuffix = ".asrvalidation"
-                manifestPlaceholders["helixApplicationLabel"] = "Helix 验证"
+                manifestPlaceholders["helixApplicationLabel"] = "Hilex 验证"
             }
         }
         release {

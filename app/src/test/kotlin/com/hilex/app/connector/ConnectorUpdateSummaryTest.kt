@@ -1,13 +1,13 @@
 package com.hilex.app.connector
 
-import com.helix.extensions.plugin.PluginEndpoint
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginSkill
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.plugin.InstalledEndpoint
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginUpdateDiffEvaluator
+import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginSkill
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

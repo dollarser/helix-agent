@@ -2,28 +2,28 @@ package com.hilex.app.provider
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.CredentialLookup
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderDescriptor
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderDescriptor
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -479,7 +479,7 @@ class ProviderModelsIntegrationDeviceTest {
                 f.service.saveContextSettings(
                     "p",
                     "a",
-                    com.helix.provider.api
+                    com.hilex.provider.api
                         .ProviderContextSettings(manualWindow = 8192L),
                     expectedConfig = original,
                 )
@@ -491,7 +491,7 @@ class ProviderModelsIntegrationDeviceTest {
                 f.service.saveContextSettings(
                     "p",
                     "a",
-                    com.helix.provider.api
+                    com.hilex.provider.api
                         .ProviderContextSettings(manualWindow = 32768L),
                     expectedConfig = current,
                 )
@@ -511,7 +511,7 @@ class ProviderModelsIntegrationDeviceTest {
                             f.service.saveContextSettings(
                                 "p",
                                 "a",
-                                com.helix.provider.api
+                                com.hilex.provider.api
                                     .ProviderContextSettings(manualWindow = 65536L),
                                 expectedConfig = original,
                             )
@@ -655,7 +655,7 @@ class ProviderModelsIntegrationDeviceTest {
                         return WireResponse(
                             200,
                             emptyMap(),
-                            object : com.helix.provider.api.wire.WireBody {
+                            object : com.hilex.provider.api.wire.WireBody {
                                 override suspend fun bytes() =
                                     """{"data":[{"id":"a"},{"id":"b"},{"id":"new"}]}""".toByteArray()
 
@@ -708,7 +708,7 @@ class ProviderModelsIntegrationDeviceTest {
         private fun model(config: ProviderConfig) =
             object : ModelProvider, SubscriptionConnectionProvider {
                 override suspend fun connectionCatalog(): ModelCatalogResult? =
-                    if (config.provisioning == com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT) {
+                    if (config.provisioning == com.hilex.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT) {
                         listModels()
                     } else {
                         null
@@ -733,7 +733,7 @@ class ProviderModelsIntegrationDeviceTest {
                     return contextWindow
                 }
 
-                override suspend fun modelMetadata(): Map<String, com.helix.provider.api.ModelMetadata> {
+                override suspend fun modelMetadata(): Map<String, com.hilex.provider.api.ModelMetadata> {
                     metadataCalls++
                     return emptyMap()
                 }

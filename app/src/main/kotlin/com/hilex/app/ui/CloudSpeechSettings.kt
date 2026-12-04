@@ -20,9 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.SharedSheet
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod") // One existing settings sheet; transport selection keeps fields together.

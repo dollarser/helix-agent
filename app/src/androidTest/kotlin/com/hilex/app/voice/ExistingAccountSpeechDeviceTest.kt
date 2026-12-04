@@ -10,23 +10,23 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.conversation.input.appendVoiceDraft
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ConversationComposer
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketHandshakeFailure
-import com.helix.provider.api.wire.SocketMessage
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.OfficialServices
 import com.hilex.app.account.speechSocket
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.ui.InlineVoiceInput
+import com.hilex.feature.conversation.input.appendVoiceDraft
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ConversationComposer
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketHandshakeFailure
+import com.hilex.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -100,7 +100,7 @@ class ExistingAccountSpeechDeviceTest {
         val approved = args.getString("existingAccountSpeechApproved")
         assumeTrue("Explicit existing-account speech profile not supplied", approved != null)
         check(approved == "true")
-        check(context.packageName == "com.hilex.agent.advanced" && android.os.Build.HARDWARE == "ranchu")
+        check(context.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
         result.writeText("scope=existing-account,synthetic-audio,no-llm,no-microphone,no-logout\n")
         val authenticated =
             attempt("authentication") {

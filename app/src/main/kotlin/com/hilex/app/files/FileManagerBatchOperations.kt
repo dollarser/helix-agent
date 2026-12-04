@@ -1,10 +1,10 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService.BatchItem
 import com.hilex.app.files.FileManagerService.BatchResult
 import com.hilex.app.files.FileManagerService.FileOpResult
+import com.hilex.core.workspace.FileScopePath
 
 internal class FileManagerBatchOperations(
     private val files: FileManagerService,

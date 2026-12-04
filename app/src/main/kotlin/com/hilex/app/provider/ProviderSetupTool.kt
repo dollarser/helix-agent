@@ -1,14 +1,14 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ToolName
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.tool.DevicePageTool
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ToolName
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

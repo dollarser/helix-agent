@@ -1,15 +1,15 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 
 /** Separate fixed endpoints retain the existing bundled provider identity and permission pipeline. */
 class BuiltInAccountWire(
     private val account: AccountSession?,
     private val delegate: WireClient =
-        com.helix.provider.api.wire.OkHttpWireClient(
+        com.hilex.provider.api.wire.OkHttpWireClient(
             followRedirects = false,
         ),
 ) : WireClient {
@@ -31,8 +31,8 @@ class BuiltInAccountWire(
                 (request.method == "GET" && isBuiltInCatalogUrl(request.url) && request.body == null),
         )
         if (account == null) {
-            throw com.helix.provider.api.wire.WireRequestStateException(
-                com.helix.provider.api.wire.WireRequestStateException.Reason.SIGN_IN_REQUIRED,
+            throw com.hilex.provider.api.wire.WireRequestStateException(
+                com.hilex.provider.api.wire.WireRequestStateException.Reason.SIGN_IN_REQUIRED,
             )
         }
         val wire =

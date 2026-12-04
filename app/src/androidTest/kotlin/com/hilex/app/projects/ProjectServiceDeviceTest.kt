@@ -2,9 +2,9 @@ package com.hilex.app.projects
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

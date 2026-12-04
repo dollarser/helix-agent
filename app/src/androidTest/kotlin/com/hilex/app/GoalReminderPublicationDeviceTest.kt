@@ -15,13 +15,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.helix.core.agent.Checkpoint
 import com.hilex.app.goal.GoalReminderPayload
 import com.hilex.app.goal.GoalReminderPublication
 import com.hilex.app.goal.GoalReminderScheduler
 import com.hilex.app.goal.GoalReminderWorker
 import com.hilex.app.goal.ensureReminderChannel
 import com.hilex.app.test.ForegroundDeviceTestHost
+import com.hilex.core.agent.Checkpoint
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

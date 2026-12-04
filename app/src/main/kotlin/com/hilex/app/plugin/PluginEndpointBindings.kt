@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.plugin.PluginEndpoint
 
 /** Foreign search spellings keyed by the local ID allocated to each installed endpoint. */
 internal fun List<InstalledPlugin>.mcpEndpointAliases(): Map<String, Set<String>> =

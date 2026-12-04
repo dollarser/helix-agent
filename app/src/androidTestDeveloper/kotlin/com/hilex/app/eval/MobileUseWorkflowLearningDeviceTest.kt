@@ -5,24 +5,24 @@ import android.content.Intent
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
-import com.helix.extensions.mobileuse.MobileUseWorkflowManagement
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
 import com.hilex.app.proot.NaturalFailureLogTaskDeviceTest
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
+import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -679,7 +679,7 @@ class MobileUseWorkflowLearningDeviceTest {
     }
 
     private fun reviewMessageRefs(
-        rows: List<com.helix.core.storage.entity.MessageEntity>,
+        rows: List<com.hilex.core.storage.entity.MessageEntity>,
         modelCall: String,
         markerId: String?,
     ): JSONArray {

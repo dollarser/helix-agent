@@ -1,11 +1,11 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderHeaders
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.catalog.ProviderTemplate
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.R
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderHeaders
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.catalog.ProviderTemplate
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 
 /**
  * A fully validated, not-yet-persisted provider (HXA-028). Built by

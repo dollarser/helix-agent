@@ -20,13 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.export.SessionExportService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** One user-selected session and a newly created target; never invokes the agent. */
 @Composable

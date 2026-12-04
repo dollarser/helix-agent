@@ -1,7 +1,7 @@
 package com.hilex.app.scheduled
 
-import com.helix.core.model.ModelRequest
-import com.helix.provider.api.ProviderDescriptor
+import com.hilex.core.model.ModelRequest
+import com.hilex.provider.api.ProviderDescriptor
 
 /** Shared by the loop and scheduled host; registration does not depend on a conversation facade. */
 class ScheduledModelRequestGuard {

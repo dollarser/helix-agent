@@ -1,16 +1,16 @@
 package com.hilex.app.mcp.oauth
 
 import android.net.Uri
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.storage.SecretStore
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.oauth.McpOAuthAuthRequest
-import com.helix.extensions.mcp.oauth.McpOAuthClient
-import com.helix.extensions.mcp.oauth.McpOAuthDiscovery
-import com.helix.extensions.mcp.oauth.McpOAuthPkce
-import com.helix.extensions.mcp.oauth.McpOAuthRevocationResult
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
-import com.helix.extensions.mcp.oauth.McpOAuthTokens
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.storage.SecretStore
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.oauth.McpOAuthAuthRequest
+import com.hilex.extensions.mcp.oauth.McpOAuthClient
+import com.hilex.extensions.mcp.oauth.McpOAuthDiscovery
+import com.hilex.extensions.mcp.oauth.McpOAuthPkce
+import com.hilex.extensions.mcp.oauth.McpOAuthRevocationResult
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
+import com.hilex.extensions.mcp.oauth.McpOAuthTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -166,7 +166,7 @@ class McpOAuthCoordinator(
         clientId: String,
         scope: String,
         preparationId: String? = null,
-    ): com.helix.extensions.mcp.oauth.McpDeviceCodeResponse {
+    ): com.hilex.extensions.mcp.oauth.McpDeviceCodeResponse {
         val prepared = preparationId ?: beginPreparation(serverId)
         check(credentials.isGeneration(serverId, prepared)) { "OAUTH_PREPARATION_CANCELLED_OR_REPLACED" }
         val response =
@@ -196,7 +196,7 @@ class McpOAuthCoordinator(
         serverId: String,
         resource: String,
         state: String,
-    ): com.helix.extensions.mcp.oauth.McpDevicePollResult {
+    ): com.hilex.extensions.mcp.oauth.McpDevicePollResult {
         val attempt = requireNotNull(attemptStore.peekAttempt(state)) { "OAUTH_DEVICE_EXPIRED" }
         NormalizedEndpoint.parse(resource)
         require(attempt.serverId == serverId && attempt.resource == resource)
@@ -208,7 +208,7 @@ class McpOAuthCoordinator(
                 attemptStore.verifier(state),
                 attempt.resource,
             )
-        if (result is com.helix.extensions.mcp.oauth.McpDevicePollResult.Success) {
+        if (result is com.hilex.extensions.mcp.oauth.McpDevicePollResult.Success) {
             currentCoroutineContext().ensureActive()
             requireNotNull(attemptStore.consumeAttempt(state))
             credentials.save(attempt.binding(), result.tokens)

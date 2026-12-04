@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.internal.LineStore
+import com.hilex.provider.api.ProviderContextSettings
 import java.security.MessageDigest
 
 class ProviderContextSettingsStore(

@@ -1,17 +1,17 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.provider.api.ProviderConfig
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobRecord
-import com.helix.runtime.cli.client.CliModelJobState
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobRecord
+import com.hilex.runtime.cli.client.CliModelJobState
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -25,24 +25,24 @@ class CodexSubscriptionProviderTest {
     @Test fun missingDirectoryNeverListsTheConfiguredModel() =
         runBlocking {
             val provider = provider { error("Listing models must not start generation") }
-            assertEquals(com.helix.provider.api.ModelCatalogResult.Unsupported, provider.listModels())
+            assertEquals(com.hilex.provider.api.ModelCatalogResult.Unsupported, provider.listModels())
         }
 
     @Test fun accountCheckPublishesOnlyDeclaredDirectoryWindowsWithoutGenerating() =
         runBlocking {
             val entries =
                 listOf(
-                    com.helix.runtime.cli.client
+                    com.hilex.runtime.cli.client
                         .CliModelInfo("new-model", null, null, 131072L),
-                    com.helix.runtime.cli.client
+                    com.hilex.runtime.cli.client
                         .CliModelInfo("unknown", null, null, null),
                 )
             val provider =
                 CodexSubscriptionProvider(config(), SubscriptionJobExecutor { error("Unexpected generation") }) {
-                    com.helix.runtime.cli.client.CliModelCatalog
+                    com.hilex.runtime.cli.client.CliModelCatalog
                         .Listed(entries)
                 }
-            val listed = provider.connectionCatalog() as com.helix.provider.api.ModelCatalogResult.Listed
+            val listed = provider.connectionCatalog() as com.hilex.provider.api.ModelCatalogResult.Listed
             assertEquals(listOf("new-model", "unknown"), listed.models)
             assertEquals(mapOf("new-model" to 131072L), listed.contextWindows)
         }
@@ -66,7 +66,7 @@ class CodexSubscriptionProviderTest {
         runBlocking {
             val provider =
                 provider {
-                    throw com.helix.core.model
+                    throw com.hilex.core.model
                         .ImageReselectionRequiredException()
                 }
             assertEquals(

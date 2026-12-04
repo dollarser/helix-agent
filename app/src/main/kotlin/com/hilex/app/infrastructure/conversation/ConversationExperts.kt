@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.Clock
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertLibraryRepository
-import com.helix.core.storage.repository.ExpertProfile
+import com.hilex.core.model.Clock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertLibraryRepository
+import com.hilex.core.storage.repository.ExpertProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async

@@ -2,16 +2,16 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.DataOrigin
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.DataOrigin
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

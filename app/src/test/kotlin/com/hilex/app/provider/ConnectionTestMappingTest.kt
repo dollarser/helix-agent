@@ -1,11 +1,11 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
+import com.hilex.core.model.ModelErrorCode
 import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ConnectionTestMappingTest {
     @Test

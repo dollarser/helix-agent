@@ -25,8 +25,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ConversationComposer
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ConversationComposer
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +46,7 @@ class PinyinComposerDeviceTest {
         val draft = mutableStateOf("")
         var sends = 0
         val skill =
-            com.helix.core.model.input
+            com.hilex.core.model.input
                 .InputSkillActivation("BUILT_IN", "browser", "a".repeat(64), "")
         val activations = mutableStateOf(if (withSkill) listOf(skill) else emptyList())
         compose.setContent {

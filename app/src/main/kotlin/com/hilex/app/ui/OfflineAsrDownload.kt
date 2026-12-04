@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.hilex.app.R
 import com.hilex.app.account.AccountStatus
 import com.hilex.app.voice.OfflineAsrModel
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Download consent precedes microphone permission; finishing a download never starts recording. */
 @Composable

@@ -22,13 +22,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

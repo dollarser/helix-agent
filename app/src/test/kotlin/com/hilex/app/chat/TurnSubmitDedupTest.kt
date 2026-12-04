@@ -1,14 +1,14 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.turn.SubmitReceiptDecision
-import com.helix.core.agent.turn.TurnInputAttachment
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.application.agent.TurnInputFingerprint
 import com.hilex.app.infrastructure.agent.SubmitReceipt
+import com.hilex.core.agent.turn.SubmitReceiptDecision
+import com.hilex.core.agent.turn.TurnInputAttachment
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.feature.conversation.application.ChatService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -34,7 +34,7 @@ class TurnSubmitDedupTest {
             selectionKind = ConversationReferenceKind.HISTORY,
             sourceMessageIds = listOf("m1"),
             content =
-                com.helix.core.model.input
+                com.hilex.core.model.input
                     .ConversationReferenceManifest(
                         1,
                         java.security.MessageDigest

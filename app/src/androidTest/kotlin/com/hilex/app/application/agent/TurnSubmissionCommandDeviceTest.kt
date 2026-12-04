@@ -1,21 +1,21 @@
 package com.hilex.app.application.agent
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.agent.TurnStartBlocked
-import com.helix.core.agent.TurnSubmissionBlock
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionId
-import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.agent.TurnStartBlocked
+import com.hilex.core.agent.TurnSubmissionBlock
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.TurnBudgets
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -170,7 +170,7 @@ class TurnSubmissionCommandDeviceTest {
                 )
                 val record = requireNotNull(container.storage.sessionInputs.get(first.record.inputId))
                 assertEquals(targetTurn, record.consumedTurnId)
-                assertEquals(com.helix.core.storage.repository.SessionInputState.APPENDED, record.state)
+                assertEquals(com.hilex.core.storage.repository.SessionInputState.APPENDED, record.state)
                 assertTrue(requests.any { "[MODEL_DELEGATION]" in it && "Also mention the scope." in it })
                 assertTerminalSteer(container, caller, target, targetTurn, first.record.inputId)
             } finally {
@@ -218,7 +218,7 @@ class TurnSubmissionCommandDeviceTest {
                         .forEach { chat.stopTurn(it.id) }
                     compose.waitUntil(10_000) {
                         container.storage.turns.listBySession(session).all {
-                            com.helix.core.model.TurnState
+                            com.hilex.core.model.TurnState
                                 .valueOf(it.state)
                                 .isTerminal
                         }
@@ -252,36 +252,36 @@ private suspend fun delegationCaller(
     container: com.hilex.app.AppContainer,
     provider: String,
     name: String,
-): com.helix.core.storage.repository.SessionHistoryCaller {
+): com.hilex.core.storage.repository.SessionHistoryCaller {
     val source = container.chatService.createSession("Delegation source", provider, "fixture-model-a")
     var turn = container.storage.turns.start(UUID.randomUUID().toString(), source, System.currentTimeMillis())
     listOf(
-        com.helix.core.model.TurnState.BUILDING_CONTEXT,
-        com.helix.core.model.TurnState.WAITING_MODEL,
-        com.helix.core.model.TurnState.RECEIVING_MODEL,
-        com.helix.core.model.TurnState.RUNNING_TOOL,
+        com.hilex.core.model.TurnState.BUILDING_CONTEXT,
+        com.hilex.core.model.TurnState.WAITING_MODEL,
+        com.hilex.core.model.TurnState.RECEIVING_MODEL,
+        com.hilex.core.model.TurnState.RUNNING_TOOL,
     ).forEach {
         turn = container.storage.turns.updateState(turn, it, 0, null, null)
     }
     val call = UUID.randomUUID().toString()
     container.storage.toolCalls.append(call, turn.id, call, name, "1", "{}", "RUNNING")
-    return com.helix.core.storage.repository
+    return com.hilex.core.storage.repository
         .SessionHistoryCaller(source, turn.id, call, name)
 }
 
 private fun closeDelegationCaller(
     container: com.hilex.app.AppContainer,
-    caller: com.helix.core.storage.repository.SessionHistoryCaller,
+    caller: com.hilex.core.storage.repository.SessionHistoryCaller,
 ) {
     container.storage.toolCalls.updateState(
         container.storage.toolCalls.resolve(caller.callId),
-        com.helix.core.model.ToolCallState.COMPLETED,
+        com.hilex.core.model.ToolCallState.COMPLETED,
     )
     val turn = container.storage.turns.resolve(caller.turnId)
-    val stopping = container.storage.turns.updateState(turn, com.helix.core.model.TurnState.CANCELLING, 0, null, null)
+    val stopping = container.storage.turns.updateState(turn, com.hilex.core.model.TurnState.CANCELLING, 0, null, null)
     container.storage.turns.updateState(
         stopping,
-        com.helix.core.model.TurnState.CANCELLED,
+        com.hilex.core.model.TurnState.CANCELLED,
         0,
         System.currentTimeMillis(),
         null,
@@ -309,21 +309,21 @@ private fun delegationTextStream(): String =
 
 private suspend fun configureDelegatedRename(
     container: com.hilex.app.AppContainer,
-    caller: com.helix.core.storage.repository.SessionHistoryCaller,
+    caller: com.hilex.core.storage.repository.SessionHistoryCaller,
     target: String,
     server: LoopbackModelServer,
 ): List<String> {
     container.sessionPermissionEdit.saveSessionConfig(
         caller.sessionId,
-        com.helix.core.policy.SessionPermissionConfig.of(
-            com.helix.core.model.SessionPermissionMode.READ_ONLY,
+        com.hilex.core.policy.SessionPermissionConfig.of(
+            com.hilex.core.model.SessionPermissionMode.READ_ONLY,
         ),
         System.currentTimeMillis(),
     )
     container.sessionPermissionEdit.saveSessionConfig(
         target,
-        com.helix.core.policy.SessionPermissionConfig.of(
-            com.helix.core.model.SessionPermissionMode.FULL_ACCESS,
+        com.hilex.core.policy.SessionPermissionConfig.of(
+            com.hilex.core.model.SessionPermissionMode.FULL_ACCESS,
         ),
         System.currentTimeMillis(),
     )
@@ -364,7 +364,7 @@ private suspend fun configureDelegatedRename(
 
 private fun assertQueuedDelegation(
     container: com.hilex.app.AppContainer,
-    caller: com.helix.core.storage.repository.SessionHistoryCaller,
+    caller: com.hilex.core.storage.repository.SessionHistoryCaller,
     target: String,
     inputId: String,
     goalsBefore: Set<String>,
@@ -389,7 +389,7 @@ private fun assertQueuedDelegation(
     )
     assertEquals(null, container.storage.goalTurnBindings.byTurn(turn.id))
     val record = requireNotNull(container.storage.sessionInputs.get(inputId))
-    assertEquals(com.helix.core.model.input.SessionInputOrigin.MODEL_DELEGATION, record.origin)
+    assertEquals(com.hilex.core.model.input.SessionInputOrigin.MODEL_DELEGATION, record.origin)
     assertEquals(turn.id, record.consumedTurnId)
     assertTrue(requests.any { "[MODEL_DELEGATION]" in it && caller.sessionId in it })
     assertEquals(
@@ -402,7 +402,7 @@ private fun assertQueuedDelegation(
 
 private suspend fun assertTerminalSteer(
     container: com.hilex.app.AppContainer,
-    caller: com.helix.core.storage.repository.SessionHistoryCaller,
+    caller: com.hilex.core.storage.repository.SessionHistoryCaller,
     target: String,
     targetTurn: String,
     inputId: String,

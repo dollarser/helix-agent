@@ -1,19 +1,19 @@
 package com.hilex.app.ui
 
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ConversationSearchController
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.RecoveryFacts
-import com.helix.feature.conversation.presentation.SubscriptionRecoveryUi
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.ToolTimelineRow
-import com.helix.feature.conversation.presentation.TurnRecoveryPanelUi
-import com.helix.feature.conversation.presentation.TurnUi
-import com.helix.feature.conversation.presentation.conversationTimelineProjection
-import com.helix.feature.conversation.presentation.findMatches
-import com.helix.feature.conversation.presentation.recoverySummary
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ConversationSearchController
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.RecoveryFacts
+import com.hilex.feature.conversation.presentation.SubscriptionRecoveryUi
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.feature.conversation.presentation.TurnRecoveryPanelUi
+import com.hilex.feature.conversation.presentation.TurnUi
+import com.hilex.feature.conversation.presentation.conversationTimelineProjection
+import com.hilex.feature.conversation.presentation.findMatches
+import com.hilex.feature.conversation.presentation.recoverySummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -66,7 +66,7 @@ class ConversationSearchTest {
                             null,
                             null,
                             position =
-                                com.helix.feature.conversation.presentation
+                                com.hilex.feature.conversation.presentation
                                     .ToolTimelinePosition(sequence, 0),
                         )
                     },

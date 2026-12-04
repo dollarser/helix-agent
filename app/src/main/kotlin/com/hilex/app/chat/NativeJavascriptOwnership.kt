@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ExecutionOwnership
 import java.util.UUID
 
 /** Write-ahead physical-execution identity, not a second task journal or a rollback claim. */

@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.GoalBudgets
+import com.hilex.core.model.GoalBudgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,7 +28,7 @@ class GoalEditorDeviceTest {
         var saved: GoalBudgets? = null
         compose.setContent {
             MaterialTheme {
-                GoalEditor(com.helix.core.agent.GoalBudgetDefaults.VALUE, {}, { budgets ->
+                GoalEditor(com.hilex.core.agent.GoalBudgetDefaults.VALUE, {}, { budgets ->
                     saved = budgets
                 })
             }
@@ -36,7 +36,7 @@ class GoalEditorDeviceTest {
         compose.onNodeWithTag("goal-save").assertIsEnabled()
         compose.runOnIdle { assertNull(saved) }
         compose.onNodeWithTag("goal-save").performClick()
-        compose.runOnIdle { assertEquals(com.helix.core.agent.GoalBudgetDefaults.VALUE, saved) }
+        compose.runOnIdle { assertEquals(com.hilex.core.agent.GoalBudgetDefaults.VALUE, saved) }
     }
 
     @Test
@@ -70,7 +70,7 @@ class GoalEditorDeviceTest {
     private fun renderEditor(save: suspend () -> Unit) {
         compose.setContent {
             MaterialTheme {
-                GoalEditor(com.helix.core.agent.GoalBudgetDefaults.VALUE, {}, { save() })
+                GoalEditor(com.hilex.core.agent.GoalBudgetDefaults.VALUE, {}, { save() })
             }
         }
     }

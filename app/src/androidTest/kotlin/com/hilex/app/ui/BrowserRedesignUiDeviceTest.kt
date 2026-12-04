@@ -11,12 +11,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserTab
-import com.helix.feature.browser.BrowserTabController
-import com.helix.feature.browser.BrowserViewOwner
-import com.helix.feature.browser.ui.BrowserScreen
-import com.helix.feature.browser.ui.BrowserTabSwitcher
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserTab
+import com.hilex.feature.browser.BrowserTabController
+import com.hilex.feature.browser.BrowserViewOwner
+import com.hilex.feature.browser.ui.BrowserScreen
+import com.hilex.feature.browser.ui.BrowserTabSwitcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -127,10 +127,10 @@ class BrowserRedesignUiDeviceTest {
         compose.onNodeWithTag("browser-menu").performClick()
         compose
             .onNodeWithText(
-                context.getString(com.helix.feature.browser.R.string.browser_menu_downloads),
+                context.getString(com.hilex.feature.browser.R.string.browser_menu_downloads),
             ).performClick()
         compose
-            .onNodeWithText(context.getString(com.helix.feature.browser.R.string.browser_downloads_empty))
+            .onNodeWithText(context.getString(com.hilex.feature.browser.R.string.browser_downloads_empty))
             .assertIsDisplayed()
     }
 
@@ -185,7 +185,7 @@ class BrowserRedesignUiDeviceTest {
         compose.setContent {
             noHistoryLabel =
                 androidx.compose.ui.res
-                    .stringResource(com.helix.feature.browser.R.string.browser_tab_incognito)
+                    .stringResource(com.hilex.feature.browser.R.string.browser_tab_incognito)
             MaterialTheme { BrowserScreen(controller) }
         }
         compose.onNodeWithTag("browser-tabs").performClick()

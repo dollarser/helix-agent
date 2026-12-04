@@ -1,6 +1,6 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.feature.conversation.presentation.PendingAttachmentUi
+import com.hilex.feature.conversation.presentation.PendingAttachmentUi
 import java.nio.file.Path
 
 /** The in-memory facts of one staged attachment (internal; the UI sees [PendingAttachmentUi]). */

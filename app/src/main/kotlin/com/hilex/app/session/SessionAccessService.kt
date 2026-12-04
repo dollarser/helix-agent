@@ -1,7 +1,7 @@
 package com.hilex.app.session
 
-import com.helix.core.storage.repository.SessionAccessRepository
-import com.helix.feature.conversation.presentation.SessionAccessSelection
+import com.hilex.core.storage.repository.SessionAccessRepository
+import com.hilex.feature.conversation.presentation.SessionAccessSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

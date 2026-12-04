@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.feature.conversation.input.PendingInputView
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.feature.conversation.input.PendingInputView
 
 /** Durable delivery state stays here; the composer receives only undelivered presentation facts. */
 internal fun SessionInputRecord.toPendingInputView(): PendingInputView? =

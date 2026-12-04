@@ -1,10 +1,10 @@
 package com.hilex.app.mcp
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.extensions.mcp.McpResourceBlob
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.extensions.mcp.McpResourceBlob
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

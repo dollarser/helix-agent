@@ -2,9 +2,9 @@ package com.hilex.app.eval
 
 import android.graphics.Bitmap
 import android.util.Base64
-import com.helix.core.model.ToolImageOmission
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.ToolImageOmission
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive

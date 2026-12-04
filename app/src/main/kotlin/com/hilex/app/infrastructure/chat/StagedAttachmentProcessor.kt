@@ -1,15 +1,15 @@
 package com.hilex.app.infrastructure.chat
 
 import android.graphics.BitmapFactory
-import com.helix.core.model.AttachmentClassification
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.ContentProbe
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.AttachmentImportResult
-import com.helix.feature.files.ImageNormalizer
-import com.helix.feature.files.NormalizationOutcome
 import com.hilex.app.R
+import com.hilex.core.model.AttachmentClassification
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.ContentProbe
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.AttachmentImportResult
+import com.hilex.feature.files.ImageNormalizer
+import com.hilex.feature.files.NormalizationOutcome
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -150,7 +150,7 @@ internal class StagedAttachmentProcessor(
             }
         val file = realPath.toFile()
         if (!file.isFile || file.length() != artifact.size ||
-            com.helix.core.storage.content.FileContentStore
+            com.hilex.core.storage.content.FileContentStore
                 .sha256Hex(file) != artifact.sha256
         ) {
             return null
@@ -202,7 +202,7 @@ internal class StagedAttachmentProcessor(
         rawMediaType: String,
     ): NormalizedStagedImage {
         val key =
-            com.helix.core.storage.content.FileContentStore.sha256Hex(
+            com.hilex.core.storage.content.FileContentStore.sha256Hex(
                 "$sessionId\n$rawArtifactId\n$rawHash".toByteArray(Charsets.UTF_8),
             )
         val derivedId = "art_normalized_$key"
@@ -267,7 +267,7 @@ internal class StagedAttachmentProcessor(
     ): FileScopePath? {
         val rawStillBound =
             runCatching {
-                com.helix.core.storage.content.FileContentStore
+                com.hilex.core.storage.content.FileContentStore
                     .sha256Hex(rawFile.toFile()) == rawHash
             }.getOrDefault(false)
         return if (!rawStillBound) {
@@ -319,7 +319,7 @@ internal class StagedAttachmentProcessor(
     /** Re-verifies an existing normalized snapshot before reusing it after process recovery. */
     @Suppress("ReturnCount")
     private fun verifyExistingNormalizedImage(
-        artifact: com.helix.core.storage.entity.ArtifactEntity,
+        artifact: com.hilex.core.storage.entity.ArtifactEntity,
         normalizedRelative: FileScopePath,
     ): NormalizedStagedImage? {
         if (artifact.mediaType !in VisionLimits.NORMALIZED_MEDIA_TYPES ||
@@ -336,7 +336,7 @@ internal class StagedAttachmentProcessor(
         if (actualSize != artifact.size) return null
         val actualHash =
             runCatching {
-                com.helix.core.storage.content.FileContentStore
+                com.hilex.core.storage.content.FileContentStore
                     .sha256Hex(file.toFile())
             }.getOrNull()
         if (actualHash != artifact.sha256) return null

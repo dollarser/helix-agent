@@ -111,7 +111,7 @@ CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持
 
 使用官方 [ModelScope Hub CLI](https://github.com/modelscope/modelscope_hub#ms-hub-upload)，无需克隆数据集或配置 Git/LFS 上传凭据。本机发布前先核对 `modelscope --version`、`modelscope upload --help` 与 `modelscope whoami`；本次确认的 CLI 为 modelscope-hub 0.7.1。认证由 CLI 本地登录管理，令牌不写进文档、脚本或日志。
 
-以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 仅有这两个 ARM64 文件：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.advanced`）。
+以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 仅有这两个 ARM64 文件：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.pro`）。
 
 ```bash
 modelscope upload dollars/Helix "${stage:?}/releases/v0.1.0" releases/v0.1.0 \

@@ -24,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** The production prompt waits for local facts, without selecting or granting anything. */
 class MobileUseSessionPromptDeviceTest {

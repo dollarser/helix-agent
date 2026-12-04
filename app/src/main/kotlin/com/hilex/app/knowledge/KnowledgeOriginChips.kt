@@ -8,8 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.helix.core.storage.repository.KnowledgeOrigin
-import com.helix.ui.shared.SharedSheet
+import com.hilex.core.storage.repository.KnowledgeOrigin
+import com.hilex.ui.shared.SharedSheet
 
 /** Explicitly saved provenance remains a frozen excerpt, separate from live chat read authority. */
 @Composable

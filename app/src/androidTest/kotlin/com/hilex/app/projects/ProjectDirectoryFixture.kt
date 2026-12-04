@@ -5,15 +5,15 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeGrantCheck
-import com.helix.feature.files.SafTreeGrantFacts
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.chat.SessionWorkspaceService
 import com.hilex.app.files.SafManualFileBackend
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeGrantCheck
+import com.hilex.feature.files.SafTreeGrantFacts
+import com.hilex.feature.files.SafTreeScopeService
 import java.io.File
 import java.util.UUID
 

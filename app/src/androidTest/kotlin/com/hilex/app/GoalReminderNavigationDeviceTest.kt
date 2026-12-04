@@ -13,17 +13,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnBudgets
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.goal.GoalReminderPayload
 import com.hilex.app.goal.goalReminderId
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnBudgets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -116,7 +116,7 @@ class GoalReminderNavigationDeviceTest {
             )
         kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
         started.coordinator.settleFixtureTerminal(
-            ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null),
+            ModelStreamTerminal(com.hilex.core.model.TurnState.COMPLETED, null),
         )
     }
 
@@ -155,7 +155,7 @@ class GoalReminderNavigationDeviceTest {
             scheduler.scheduleReminder(
                 id,
                 label,
-                com.helix.core.agent
+                com.hilex.core.agent
                     .Checkpoint(now),
                 now,
             )

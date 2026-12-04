@@ -1,14 +1,14 @@
 package com.hilex.app.knowledge
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -33,7 +33,7 @@ class SemanticLiveModelDeviceTest {
             require(flag == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val app = context.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             app.account.restore()
             check(app.account.signedIn.value)
             val name = "semantic-live-" + UUID.randomUUID()

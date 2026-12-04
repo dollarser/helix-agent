@@ -2,17 +2,17 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -359,7 +359,7 @@ private fun verifyJavascriptOutcome(
     id: String,
     callState: String,
     turnState: String,
-    result: com.helix.core.storage.entity.ToolResultEntity,
+    result: com.hilex.core.storage.entity.ToolResultEntity,
     content: String,
     audit: kotlinx.serialization.json.JsonObject?,
     stoppedExecutionId: String?,

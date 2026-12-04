@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.ImageReference
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
 import java.nio.file.Files
 
 /**
@@ -48,7 +48,7 @@ internal class ImageReferenceVerifier(
 
     @Suppress("ThrowsCount") // one throw per closed re-verification failure (existence / path / hash / magic)
     private suspend fun verifiedImageBinding(
-        binding: com.helix.core.storage.entity.MessageAttachmentEntity,
+        binding: com.hilex.core.storage.entity.MessageAttachmentEntity,
     ): ImageBindingFacts? {
         val artifact =
             runCatching { storage.artifacts.resolve(binding.artifactId) }
@@ -82,7 +82,7 @@ internal class ImageReferenceVerifier(
                 ImageReference(
                     ArtifactRef(artifact.id),
                     artifact.mediaType,
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ImageBinding(artifact.sessionId, binding.messageId, binding.boundSha256),
                 ),
             base64Bytes = ((bytes.size + 2L) / 3L) * 4L,

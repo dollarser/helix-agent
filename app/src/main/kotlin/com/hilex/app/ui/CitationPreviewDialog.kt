@@ -17,11 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.core.model.citation.Citation
-import com.helix.core.model.citation.CitationContent
+import com.hilex.core.model.citation.Citation
+import com.hilex.core.model.citation.CitationContent
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "TooGenericExceptionCaught")

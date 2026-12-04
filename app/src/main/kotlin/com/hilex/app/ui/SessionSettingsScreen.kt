@@ -18,13 +18,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.labelRes
-import com.helix.feature.conversation.presentation.modeLabel
-import com.helix.ui.shared.SharedSheet
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.labelRes
+import com.hilex.feature.conversation.presentation.modeLabel
+import com.hilex.ui.shared.SharedSheet
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.chat.TaskDashboardProjection
@@ -32,8 +32,8 @@ import com.hilex.app.infrastructure.conversation.conversationModelSources
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.discoverReasoningOptions
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Single authority for configuration that belongs to the currently open Conversation. */
 @Composable
@@ -42,7 +42,7 @@ internal fun SessionSettingsScreen(
     chatService: ChatService,
     dashboard: TaskDashboardProjection,
     accountEntry: @Composable (() -> Unit) -> Unit = {},
-    skills: com.helix.extensions.skills.SkillRepository? = null,
+    skills: com.hilex.extensions.skills.SkillRepository? = null,
     projects: com.hilex.app.projects.ProjectService? = null,
     projectParent: com.hilex.app.projects.ProjectParentDirectory,
     onProject: (String) -> Unit = {},
@@ -102,7 +102,7 @@ internal fun SessionSettingsScreen(
     val currentProject = projectRows.firstOrNull { it.id == screen.projectId }
     val projectDirectory =
         currentProject?.let {
-            com.helix.core.workspace
+            com.hilex.core.workspace
                 .FileScopePath(it.workspaceId, it.relativePath)
                 .toModelReference()
         }

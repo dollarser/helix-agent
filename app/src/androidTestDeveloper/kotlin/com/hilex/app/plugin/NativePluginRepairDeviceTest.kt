@@ -1,9 +1,9 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test

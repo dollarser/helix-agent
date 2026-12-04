@@ -1,6 +1,6 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.HttpFailureDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

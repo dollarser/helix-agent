@@ -1,7 +1,7 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

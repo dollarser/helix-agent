@@ -24,9 +24,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.helix.provider.catalog.ProviderTemplateCatalog
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.provider.ProviderModelSelection
+import com.hilex.provider.catalog.ProviderTemplateCatalog
+import com.hilex.ui.shared.IndicatedLazyColumn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule

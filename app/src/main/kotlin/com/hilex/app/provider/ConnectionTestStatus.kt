@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ProviderCapabilities
 import com.hilex.app.R
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * The persisted, user-visible connection-test state of one provider (HXA-028).

@@ -22,10 +22,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.ShellDestination
 import com.hilex.app.navigationArguments
 import com.hilex.app.navigationRoute
@@ -33,6 +29,10 @@ import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
 import com.hilex.app.provider.ProviderSetupTool
 import com.hilex.app.ui.DevicePageNavigation
 import com.hilex.app.ui.NavigationDeparture
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -276,7 +276,7 @@ class ProviderUnifiedSettingsDeviceTest {
                 fixture.service.saveSelectedModels("p", listOf("a"))
                 assertTrue(
                     fixture.service.runConnectionTest("p", "a", verifyGeneration = true) is
-                        com.helix.provider.api.ProbeOutcome.Ok,
+                        com.hilex.provider.api.ProbeOutcome.Ok,
                 )
                 fixture.generations = 0
                 fixture.requests.clear()

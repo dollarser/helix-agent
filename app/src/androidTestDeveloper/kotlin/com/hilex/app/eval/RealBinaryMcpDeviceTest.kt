@@ -2,21 +2,6 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.McpServerId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.mcp.McpClients
-import com.helix.extensions.mcp.McpDynamicToolBridge
-import com.helix.extensions.mcp.McpResourceTools
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.McpToolCaller
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.HelixApplication
 import com.hilex.app.ToolArtifactRegistrationSink
 import com.hilex.app.account.BuiltInAccountWire
@@ -24,6 +9,21 @@ import com.hilex.app.mcp.McpResourceArtifactPublisher
 import com.hilex.app.proot.LogComparisonWire
 import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.mcp.McpClients
+import com.hilex.extensions.mcp.McpDynamicToolBridge
+import com.hilex.extensions.mcp.McpResourceTools
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpToolCaller
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -114,7 +114,7 @@ class RealBinaryMcpDeviceTest {
                     },
                 )
             val resourceName =
-                com.helix.tools.framework.RemoteToolNames
+                com.hilex.tools.framework.RemoteToolNames
                     .mcp(serverId, "read_mcp_resource")
                     .value
             val registry = c.toolPipeline.registry
@@ -124,7 +124,7 @@ class RealBinaryMcpDeviceTest {
             require(args.getString("binaryLanOrigin") == origin)
             val previousLan = c.lanScopeStore.current()
             val target =
-                com.helix.core.policy
+                com.hilex.core.policy
                     .NetworkOriginScope("127.0.0.1", 19093)
             val addedLan = target !in previousLan
             try {
@@ -135,7 +135,7 @@ class RealBinaryMcpDeviceTest {
                 val allowed =
                     setOf("tools_search", "tools_read_result", "read") +
                         McpResourceTools.names.map {
-                            com.helix.tools.framework.RemoteToolNames
+                            com.hilex.tools.framework.RemoteToolNames
                                 .mcp(serverId, it)
                                 .value
                         }

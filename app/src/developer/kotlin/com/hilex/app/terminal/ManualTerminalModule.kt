@@ -1,8 +1,8 @@
 package com.hilex.app.terminal
 
 import android.content.Context
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.profile.SafetyProfileStore
+import com.hilex.tools.framework.ExecutionOwnership
 
 internal object ManualTerminalModule {
     fun open(

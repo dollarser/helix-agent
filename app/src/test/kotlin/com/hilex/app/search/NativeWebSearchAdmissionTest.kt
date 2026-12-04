@@ -1,17 +1,17 @@
 package com.hilex.app.search
 
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.ToolName
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.builtInConfig
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.ToolName
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,11 +63,11 @@ class NativeWebSearchAdmissionTest {
             val discovery =
                 com.hilex.app.mcp
                     .McpToolDiscovery(
-                        com.helix.tools.framework
+                        com.hilex.tools.framework
                             .ToolRegistry(),
                     )
             val descriptor =
-                com.helix.tools.android.WebSearchTool
+                com.hilex.tools.android.WebSearchTool
                     .descriptor()
             val visible = discovery.visible("new-session", listOf(descriptor), defaults).map { it.name }
             val first = request.copy(tools = request.tools.filter { it.name in visible })

@@ -4,32 +4,32 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnState
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.feature.conversation.presentation.ChatImageRef
-import com.helix.feature.files.AttachmentImporter
-import com.helix.feature.files.SafImportPipeline
-import com.helix.feature.files.SafSourceMetadata
-import com.helix.feature.files.SafSourceOpener
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.CredentialLookup
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.feature.conversation.presentation.ChatImageRef
+import com.hilex.feature.files.AttachmentImporter
+import com.hilex.feature.files.SafImportPipeline
+import com.hilex.feature.files.SafSourceMetadata
+import com.hilex.feature.files.SafSourceOpener
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.composition.ConversationComposition
@@ -75,7 +75,7 @@ import java.util.Base64
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * HXA-056: the fixture-based attachment E2E (roadmap §9A: "固定 fixture 完成纯文本与图片附件
@@ -363,7 +363,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             fixture.service.createGoal(
                 "Check synthetic output",
                 listOf("Verified output"),
-                com.helix.core.model
+                com.hilex.core.model
                     .GoalBudgets(maxGoalRounds = maxGoalRounds),
             )
         }
@@ -378,7 +378,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     fixture.service.createGoal(
                         "One call",
                         listOf("Checked"),
-                        com.helix.core.model
+                        com.hilex.core.model
                             .GoalBudgets(maxGoalRounds = 1),
                     )
                 }
@@ -441,7 +441,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     fixture.service.createGoal(
                         "Bound tools",
                         listOf("Checked"),
-                        com.helix.core.model
+                        com.hilex.core.model
                             .GoalBudgets(maxGoalRounds = 1),
                     )
                 }
@@ -500,7 +500,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     fixture.service.createGoal(
                         "Bound duration",
                         listOf("Checked"),
-                        com.helix.core.model
+                        com.hilex.core.model
                             .GoalBudgets(maxGoalRounds = 256),
                     )
                 }
@@ -593,16 +593,16 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            fixture.service.setMode(com.helix.core.model.AgentMode.CHAT)
+            fixture.service.setMode(com.hilex.core.model.AgentMode.CHAT)
             fixture.service.setChatToolsEnabled(false)
             fixture.service.setTurnBudgets(
-                com.helix.core.model
+                com.hilex.core.model
                     .TurnBudgets(maxOutputTokens = 20_000),
             )
             fixture.wire.script(sseResponse(textAnswerStream("done")))
             awaitBudget(
                 fixture,
-                com.helix.core.model
+                com.hilex.core.model
                     .TurnBudgets(maxOutputTokens = 20_000),
             )
             fixture.service.sendTestMessage("1234")
@@ -620,7 +620,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                         .toLong()
                 }
             val estimatedInput =
-                com.helix.core.agent.TokenEstimator
+                com.hilex.core.agent.TokenEstimator
                     .estimateTokens(inputBytes) +
                     // ModelInputEstimate adds the conservative 16-token envelope per message.
                     messages.length() * 16L
@@ -643,15 +643,15 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val fixture = newFixture(vision = false)
         try {
             await(fixture, "session opens") { fixture.service.screen.value.openSessionId == SESSION_ID }
-            fixture.service.setMode(com.helix.core.model.AgentMode.CHAT)
+            fixture.service.setMode(com.hilex.core.model.AgentMode.CHAT)
             fixture.service.setChatToolsEnabled(false)
             fixture.service.setTurnBudgets(
-                com.helix.core.model
+                com.hilex.core.model
                     .TurnBudgets(maxOutputTokens = 1),
             )
             awaitBudget(
                 fixture,
-                com.helix.core.model
+                com.hilex.core.model
                     .TurnBudgets(maxOutputTokens = 1),
             )
             fixture.wire.script(sseResponse(textAnswerStream("done")))
@@ -888,7 +888,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     File(fixture.workspaceRoot, FileScopePath.fromModelReference(artifact.relativePath).relativePath)
                 assertEquals(
                     artifact.sha256,
-                    com.helix.core.workspace.AtomicFileWriter
+                    com.hilex.core.workspace.AtomicFileWriter
                         .sha256Hex(file.toPath()),
                 )
             }
@@ -1292,7 +1292,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             val directory = FileScopePath.fromModelReference(directoryReference)
             val projectId = "project-${UUID.randomUUID()}"
             fixture.storage.projects.create(
-                com.helix.core.storage.entity.ProjectEntity(
+                com.hilex.core.storage.entity.ProjectEntity(
                     projectId,
                     "Attachment project",
                     "",
@@ -1370,15 +1370,15 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     rules =
                         config.rules +
                             (
-                                com.helix.core.model.OperationEffect.FILE_MUTATION_WORKSPACE to
-                                    com.helix.core.model.OperationRule.ALLOW
+                                com.hilex.core.model.OperationEffect.FILE_MUTATION_WORKSPACE to
+                                    com.hilex.core.model.OperationRule.ALLOW
                             ),
                 ),
                 System.currentTimeMillis(),
             )
-            fixture.service.setMode(com.helix.core.model.AgentMode.ACT)
+            fixture.service.setMode(com.hilex.core.model.AgentMode.ACT)
             await(fixture, "user execution mode persists") {
-                fixture.service.runControl.value.mode == com.helix.core.model.AgentMode.ACT
+                fixture.service.runControl.value.mode == com.hilex.core.model.AgentMode.ACT
             }
             stageTextAttachment(fixture, "PROJECT_REUSABLE_ATTACHMENT")
             val source =
@@ -1387,7 +1387,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     .single()
             val directory = FileScopePath.fromModelReference(fixture.storage.workspaces.defaultDirectory(SESSION_ID, 1))
             val project =
-                com.helix.core.storage.entity.ProjectEntity(
+                com.hilex.core.storage.entity.ProjectEntity(
                     "project-${UUID.randomUUID()}",
                     "Reuse",
                     "",
@@ -1459,12 +1459,12 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     /** Synthetic user configuration, never model-granted permission or a production default change. */
     private fun authorizeFixtureAttachmentRead(fixture: Fixture) {
         val previous = requireNotNull(fixture.storage.sessionPermissionConfigs.forSession(SESSION_ID))
-        val externalRead = com.helix.core.model.OperationEffect.FILE_READ_EXTERNAL
-        val allow = com.helix.core.model.OperationRule.ALLOW
+        val externalRead = com.hilex.core.model.OperationEffect.FILE_READ_EXTERNAL
+        val allow = com.hilex.core.model.OperationRule.ALLOW
         fixture.storage.sessionPermissionConfigs.setForSession(
             SESSION_ID,
             previous.copy(
-                mode = com.helix.core.model.SessionPermissionMode.CUSTOM,
+                mode = com.hilex.core.model.SessionPermissionMode.CUSTOM,
                 rules = previous.rules + (externalRead to allow),
             ),
             System.currentTimeMillis(),
@@ -2243,11 +2243,11 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
 
     private fun awaitBudget(
         fixture: Fixture,
-        budgets: com.helix.core.model.TurnBudgets,
+        budgets: com.hilex.core.model.TurnBudgets,
     ) {
         await(fixture, "session run control is durable") {
             fixture.storage.sessionRunControls.forSession(SESSION_ID)?.let {
-                it.mode == com.helix.core.model.AgentMode.CHAT && !it.chatToolsEnabled && it.budgets == budgets
+                it.mode == com.hilex.core.model.AgentMode.CHAT && !it.chatToolsEnabled && it.budgets == budgets
             } == true
         }
     }
@@ -2375,7 +2375,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         val shared = app.appContainer.toolPipeline
         val registry = fixtureImplementations(shared, storage, attachmentRoot)
         val clock =
-            com.helix.core.model
+            com.hilex.core.model
                 .SystemClock()
         val broker =
             com.hilex.app.approval.StorageApprovalBroker(
@@ -2400,12 +2400,12 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 workspace,
             )
         val dispatcher =
-            com.helix.tools.framework.ToolDispatcher(
+            com.hilex.tools.framework.ToolDispatcher(
                 clock = clock,
                 registry = registry,
                 capabilityCenter = app.appContainer.capabilityCenter,
                 policyEngine =
-                    com.helix.core.policy
+                    com.hilex.core.policy
                         .PolicyEngine(clock),
                 approvals = broker,
                 audit = audit,
@@ -2421,7 +2421,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 dispatcher,
                 broker,
                 audit,
-                com.helix.tools.framework
+                com.hilex.tools.framework
                     .ToolScheduler(clock, dispatcher, registry),
             ).also { pipeline ->
                 discoverAttachmentTools(storage, pipeline)
@@ -2444,9 +2444,9 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         shared: com.hilex.app.tool.ToolPipeline,
         storage: HelixStorage,
         attachmentRoot: File,
-    ): com.helix.tools.framework.ToolRegistry {
+    ): com.hilex.tools.framework.ToolRegistry {
         val registry =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolRegistry()
         val store =
             WorkspaceArtifactStore(
@@ -2458,12 +2458,12 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             val executor =
                 when (descriptor.name.value) {
                     "read" -> {
-                        com.helix.tools.files.ReadTool
+                        com.hilex.tools.files.ReadTool
                             .executor(store)
                     }
 
                     "files_copy" -> {
-                        com.helix.tools.files.FilesCopyTool
+                        com.hilex.tools.files.FilesCopyTool
                             .executor(store)
                     }
 

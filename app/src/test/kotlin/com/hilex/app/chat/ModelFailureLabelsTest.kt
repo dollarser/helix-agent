@@ -75,7 +75,7 @@ class ModelFailureLabelsTest {
 
     @Test fun toolArgumentOverflowIsAModelResponseErrorNotAnExecutedToolFailure() {
         ModelFailureLabels.format(
-            com.helix.core.agent.ModelStreamState.TOOL_ARGUMENTS_OVERFLOW,
+            com.hilex.core.agent.ModelStreamState.TOOL_ARGUMENTS_OVERFLOW,
             "arguments overflow",
             null,
             strings,

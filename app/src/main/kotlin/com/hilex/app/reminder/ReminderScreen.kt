@@ -33,9 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ReminderRepeat
-import com.helix.core.storage.reminder.LocalReminder
 import com.hilex.app.R
+import com.hilex.core.model.ReminderRepeat
+import com.hilex.core.storage.reminder.LocalReminder
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneId

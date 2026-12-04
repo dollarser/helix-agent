@@ -1,8 +1,8 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginEndpoint
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
+import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

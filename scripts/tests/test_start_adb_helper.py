@@ -65,7 +65,7 @@ class ComputerHelperProcessTest(unittest.TestCase):
                     patch.object(helper.subprocess, "run") as run:
                 with self.assertRaisesRegex(RuntimeError, "monolithic Advanced"):
                     helper.start_helper(["adb"], "emulator-5554", Path("unused.json"))
-                shell.assert_called_with(["adb"], "pm", "path", "com.hilex.agent.advanced", text=True)
+                shell.assert_called_with(["adb"], "pm", "path", "com.hilex.agent.pro", text=True)
                 run.assert_not_called()
 
     def test_failed_stop_still_cleans_all_owned_files_without_masking_startup_failure(self):

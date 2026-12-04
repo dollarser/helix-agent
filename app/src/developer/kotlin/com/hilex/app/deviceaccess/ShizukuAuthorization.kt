@@ -12,10 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.tools.deviceaccess.ShizukuGrant
-import com.helix.tools.deviceaccess.ShizukuPermissionActivity
-import com.helix.tools.deviceaccess.readShizukuGrant
 import com.hilex.app.R
+import com.hilex.tools.deviceaccess.ShizukuGrant
+import com.hilex.tools.deviceaccess.ShizukuPermissionActivity
+import com.hilex.tools.deviceaccess.readShizukuGrant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

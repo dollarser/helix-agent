@@ -19,10 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.agent.TurnBudgetBounds
 import com.hilex.app.R
 import com.hilex.app.runcontrol.RunControlStore
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.ui.shared.R as SharedR
 
 /** Bounded, profile-independent Turn budget editor (HXA-099). */
 @Composable

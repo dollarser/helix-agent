@@ -1,7 +1,7 @@
 package com.hilex.app.ui
 
-import com.helix.feature.conversation.presentation.ComposerAvailability
-import com.helix.feature.conversation.presentation.hasSelectedConversationModel
+import com.hilex.feature.conversation.presentation.ComposerAvailability
+import com.hilex.feature.conversation.presentation.hasSelectedConversationModel
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -10,8 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.core.storage.knowledge.KnowledgeStore
 import com.hilex.app.R
+import com.hilex.core.storage.knowledge.KnowledgeStore
 
 /** Explicit recovery; dismissing the dialog does not publish, delete or overwrite anything. */
 @Composable

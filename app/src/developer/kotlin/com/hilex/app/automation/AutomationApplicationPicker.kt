@@ -30,11 +30,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.helix.extensions.mobileuse.automation.AutomationApplication
-import com.helix.extensions.mobileuse.automation.AutomationApplicationChoices
-import com.helix.extensions.mobileuse.automation.AutomationApplicationFilter
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
+import com.hilex.extensions.mobileuse.automation.AutomationApplication
+import com.hilex.extensions.mobileuse.automation.AutomationApplicationChoices
+import com.hilex.extensions.mobileuse.automation.AutomationApplicationFilter
+import com.hilex.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProtocol
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

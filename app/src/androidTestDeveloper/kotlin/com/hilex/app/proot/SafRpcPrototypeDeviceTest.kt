@@ -4,15 +4,15 @@ import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeGrantCheck
-import com.helix.feature.files.SafTreeGrantFacts
-import com.helix.feature.files.SafTreeScopeService
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.files.BoundDocumentBackend
 import com.hilex.app.files.ManualFileOperations
 import com.hilex.app.files.SafManualFileBackend
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeGrantCheck
+import com.hilex.feature.files.SafTreeGrantFacts
+import com.hilex.feature.files.SafTreeScopeService
+import com.hilex.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,7 +86,7 @@ class SafRpcPrototypeDeviceTest {
 
     @Test fun closingPrototypeInterruptsIncompleteRequestAndReleasesSocket() {
         val backend =
-            object : com.helix.core.workspace.WorkspaceFileBackend {
+            object : com.hilex.core.workspace.WorkspaceFileBackend {
                 override fun validateMutation(path: String) = error("No writes")
 
                 override fun stat(path: String) = error("No document request")

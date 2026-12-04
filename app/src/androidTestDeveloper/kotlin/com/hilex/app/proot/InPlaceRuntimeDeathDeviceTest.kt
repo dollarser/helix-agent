@@ -3,13 +3,13 @@ package com.hilex.app.proot
 import android.os.DeadObjectException
 import android.os.Parcel
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.proot.client.ProotConnection
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.runtime.proot.client.ProotConnection
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -24,7 +24,7 @@ class InPlaceRuntimeDeathDeviceTest {
     @Test fun directorySwitchAndRuntimeDeathKeepOriginalIdentityAndRejectForeignLogReaders() {
         check(
             InstrumentationRegistry.getInstrumentation().targetContext.packageName ==
-                "com.hilex.agent.advanced.asrvalidation",
+                "com.hilex.agent.pro.asrvalidation",
         ) { "Runtime death validation requires the isolated asrvalidation package" }
         val f = InPlaceLogCloseoutDeviceTest.Fixture(runtimeAccessibleStorage = true)
         try {

@@ -64,7 +64,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
     def test_owned_reinstall_rejects_physical_targets_before_device_access(self):
         with tempfile.TemporaryDirectory() as directory:
             arguments = ["run-release-smoke.py", "--serial", "physical-fixture", "--verify-reinstall",
-                         "--application-id", "com.helix.validation.smoke", "--apk", "unused.apk",
+                         "--application-id", "com.hilex.validation.smoke", "--apk", "unused.apk",
                          "--test-apk", "unused-test.apk", "--out-dir", str(Path(directory) / "out"),
                          "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
             with patch("sys.argv", arguments), patch.object(runner, "command") as command, \
@@ -73,8 +73,8 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
             command.assert_not_called()
 
     def test_daily_packages_and_shell_fragments_are_rejected(self):
-        for value in ("com.hilex.agent", "com.hilex.agent.advanced", "com.helix.agent", "com.helix.agent.developer",
-                      "com.helix.validation.smoke.developer", "com.helix.validation", "com.helix.validation.x;id"):
+        for value in ("com.hilex.agent", "com.hilex.agent.pro", "com.helix.agent", "com.helix.agent.developer",
+                      "com.hilex.validation.smoke.developer", "com.hilex.validation", "com.hilex.validation.x;id"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 runner.isolated_package(value)
 
@@ -83,7 +83,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
             self.assertEqual(value, runner.isolated_package(value))
 
     def test_accessibility_cleanup_preserves_other_services_and_removes_only_owned_service(self):
-        service = "com.helix.validation.smoke/OwnedService"
+        service = "com.hilex.validation.smoke/OwnedService"
         original = {"enabled_accessibility_services": "daily.app/Original", "accessibility_enabled": "1"}
         calls = []
         def settings(_adb, key, value=None):
@@ -97,7 +97,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
         self.assertNotIn("accessibility_enabled", [key for key, _ in calls])
 
     def test_accessibility_cleanup_restores_disabled_empty_baseline(self):
-        service = "com.helix.validation.smoke/OwnedService"
+        service = "com.hilex.validation.smoke/OwnedService"
         original = {"enabled_accessibility_services": "null", "accessibility_enabled": "0"}
         with patch.object(runner, "secure_setting", side_effect=[service, "", "", "null"]) as settings:
             self.assertTrue(runner.restore_accessibility([], service, original))
@@ -112,16 +112,16 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
                 apk.write_bytes(b"fixture")
                 test_apk.write_bytes(b"fixture")
                 arguments = ["run-release-smoke.py", "--serial", "fixture", "--application-id",
-                             "com.helix.validation.smoke", "--apk", str(apk), "--test-apk", str(test_apk),
+                             "com.hilex.validation.smoke", "--apk", str(apk), "--test-apk", str(test_apk),
                              "--out-dir", str(root / "out"), "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
 
                 def read_only_command(command, **_):
                     if "application-id" in command:
                         if command[-1] == str(test_apk):
-                            return "com.helix.validation.orderedchecks.test"
-                        return "com.hilex.agent" if wrong_apk else "com.helix.validation.smoke"
+                            return "com.hilex.validation.orderedchecks.test"
+                        return "com.hilex.agent" if wrong_apk else "com.hilex.validation.smoke"
                     if "list" in command:
-                        return "package:com.helix.validation.smoke"
+                        return "package:com.hilex.validation.smoke"
                     self.fail(f"Unexpected mutation: {command}")
 
                 with patch("sys.argv", arguments), patch.object(runner, "command", side_effect=read_only_command):
@@ -131,7 +131,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
     def test_nonisolated_test_apk_is_rejected_before_device_access(self):
         with tempfile.TemporaryDirectory() as directory:
             arguments = ["run-release-smoke.py", "--serial", "emulator-5554", "--application-id",
-                         "com.helix.validation.smoke", "--apk", "unused.apk", "--test-apk", "test.apk",
+                         "com.hilex.validation.smoke", "--apk", "unused.apk", "--test-apk", "test.apk",
                          "--out-dir", str(Path(directory) / "out"),
                          "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
             with patch("sys.argv", arguments), patch.object(runner, "command", return_value="daily.app.test") as command:
@@ -155,14 +155,14 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
             apk, host = root / "app.apk", root / "test.apk"
             apk.write_bytes(b"fixture")
             host.write_bytes(b"fixture")
-            package = "com.helix.validation.smoke"
+            package = "com.hilex.validation.smoke"
             arguments = ["run-release-smoke.py", "--serial", "fixture", "--application-id", package,
                          "--apk", str(apk), "--test-apk", str(host), "--out-dir", str(root / "out"),
                          "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
 
             def command(args, **_):
                 if "application-id" in args:
-                    return package if args[-1] == str(apk) else "com.helix.validation.orderedchecks.test"
+                    return package if args[-1] == str(apk) else "com.hilex.validation.orderedchecks.test"
                 if "debuggable" in args:
                     return "false"
                 return "Success"
@@ -175,14 +175,14 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
                     patch.object(runner, "to_xml", return_value="<testsuite/>"):
                 with self.assertRaisesRegex(RuntimeError, "cleanup incomplete"):
                     runner.main()
-            self.assertIn("com.helix.validation.orderedchecks.test/androidx.test.runner.AndroidJUnitRunner",
+            self.assertIn("com.hilex.validation.orderedchecks.test/androidx.test.runner.AndroidJUnitRunner",
                           instrument.call_args.args[0])
             instrumentation_args = instrument.call_args.args[0]
             selected_classes = instrumentation_args[instrumentation_args.index("class") + 1].split(",")
             self.assertIn(runner.CORE_CONVERSATION_CASE[0], selected_classes)
             called = [call.args[0] for call in commands.call_args_list]
-            self.assertIn(["fixture-adb", "-s", "fixture", "uninstall", "com.helix.validation.orderedchecks.test"], called)
-            self.assertFalse(any("com.helix.validation.releasechecks.test" in arg for call in called for arg in call))
+            self.assertIn(["fixture-adb", "-s", "fixture", "uninstall", "com.hilex.validation.orderedchecks.test"], called)
+            self.assertFalse(any("com.hilex.validation.releasechecks.test" in arg for call in called for arg in call))
             metadata = json.loads((root / "out/result.json").read_text())
             self.assertEqual("failed", metadata["status"])
             self.assertEqual("CleanupIncomplete", metadata["failure"])

@@ -4,8 +4,8 @@ import android.os.Binder
 import android.os.DeadObjectException
 import android.os.Parcel
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.runtime.cli.client.CliRuntimeProtocol
-import com.helix.runtime.cli.client.CliStatusHandshakeClient
+import com.hilex.runtime.cli.client.CliRuntimeProtocol
+import com.hilex.runtime.cli.client.CliStatusHandshakeClient
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

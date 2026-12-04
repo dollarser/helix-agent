@@ -1,16 +1,16 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.client.ProotEnvScreen
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.core.JobArchiveException
-import com.helix.runtime.proot.core.ZipJobExtractor
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.proot.LinuxRunTool.LinuxExecutor
 import com.hilex.app.proot.LinuxRunTool.MAX_CAPTURE_BYTES
 import com.hilex.app.proot.LinuxRunTool.ParsedLinuxCall
 import com.hilex.app.proot.LinuxRunTool.failed
+import com.hilex.runtime.proot.client.ProotEnvScreen
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.core.JobArchiveException
+import com.hilex.runtime.proot.core.ZipJobExtractor
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -31,7 +31,7 @@ internal class LinuxJobExecution(
     private val recheckBeforeSubmit: (ParsedLinuxCall) -> ToolExecutorResult?,
     private val beforeSubmit: (ParsedLinuxCall, ProotJobSpec) -> Unit,
     private val persistVerifiedResult: (ParsedLinuxCall, ProotJobRecord, File) -> Unit,
-    ownership: com.helix.tools.framework.ExecutionOwnership? = null,
+    ownership: com.hilex.tools.framework.ExecutionOwnership? = null,
     private val registeredArtifacts: ((ParsedLinuxCall) -> kotlinx.serialization.json.JsonObject)? = null,
 ) : LinuxExecutor {
     private val executionOwner = ownership?.let(::ForegroundProotOwnership)
@@ -79,9 +79,9 @@ internal class LinuxJobExecution(
     }
 
     /** The stable, user-presentable line for a connection failure (the UI's 连接失败 / 需更新 split). */
-    private fun unavailableDetail(cause: com.helix.runtime.proot.ipc.UnavailableCause): String =
+    private fun unavailableDetail(cause: com.hilex.runtime.proot.ipc.UnavailableCause): String =
         when (cause) {
-            com.helix.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> {
+            com.hilex.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> {
                 "the installed Linux environment no longer matches the bundled version — " +
                     "ask the user to update or repair it in Environment details; " +
                     "the next retry creates a new ToolCall/approval/jobId."
@@ -93,10 +93,10 @@ internal class LinuxJobExecution(
             }
         }
 
-    private fun submissionFailure(cause: com.helix.runtime.proot.ipc.UnavailableCause): ToolExecutorResult.Failed {
+    private fun submissionFailure(cause: com.hilex.runtime.proot.ipc.UnavailableCause): ToolExecutorResult.Failed {
         val uncertain =
-            cause == com.helix.runtime.proot.ipc.UnavailableCause.DEAD_OBJECT ||
-                cause == com.helix.runtime.proot.ipc.UnavailableCause.PROTOCOL_MISMATCH
+            cause == com.hilex.runtime.proot.ipc.UnavailableCause.DEAD_OBJECT ||
+                cause == com.hilex.runtime.proot.ipc.UnavailableCause.PROTOCOL_MISMATCH
         return failed(
             if (uncertain) {
                 "the Runtime submission result is unknown — reconcile the original job; nothing was replayed."
@@ -110,9 +110,9 @@ internal class LinuxJobExecution(
     }
 
     /** The stable audit code: NEEDS_UPDATE is the 需更新 split of the connection failure. */
-    private fun unavailableCode(cause: com.helix.runtime.proot.ipc.UnavailableCause): String =
+    private fun unavailableCode(cause: com.hilex.runtime.proot.ipc.UnavailableCause): String =
         when (cause) {
-            com.helix.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> "NEEDS_UPDATE"
+            com.hilex.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> "NEEDS_UPDATE"
             else -> "UNAVAILABLE_" + cause.name
         }
 
@@ -188,7 +188,7 @@ internal class LinuxJobExecution(
                 scriptSnapshotHash = call.scriptSnapshotHash,
                 toolBridge =
                     call.toolBridge?.endpoint?.let {
-                        com.helix.runtime.proot.ipc
+                        com.hilex.runtime.proot.ipc
                             .ProotToolBridgeEndpoint(it.socketName, it.proof)
                     },
             )
@@ -373,7 +373,7 @@ internal class LinuxJobExecution(
                 requiresReview = true,
             )
         }
-        if (record.state != com.helix.runtime.proot.ipc.ProotJobState.SUCCEEDED) {
+        if (record.state != com.hilex.runtime.proot.ipc.ProotJobState.SUCCEEDED) {
             return terminalFailure(
                 record,
                 buildJsonObject {
@@ -388,7 +388,7 @@ internal class LinuxJobExecution(
                 }.toString(),
                 "JOB_" + record.state.wire,
                 sideEffectFree = false,
-                requiresReview = record.state == com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
+                requiresReview = record.state == com.hilex.runtime.proot.ipc.ProotJobState.ORPHANED,
             )
         }
         return ToolExecutorResult.Completed(
@@ -432,7 +432,7 @@ internal class LinuxJobExecution(
             } else {
                 bytes
             }
-        return com.helix.core.policy.DiagnosticRedaction
+        return com.hilex.core.policy.DiagnosticRedaction
             .redact(String(slice, Charsets.UTF_8), knownSecretValues())
     }
 

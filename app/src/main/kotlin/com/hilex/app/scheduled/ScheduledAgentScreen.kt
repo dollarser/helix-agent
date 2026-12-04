@@ -29,9 +29,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledOccurrence
-import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledOccurrence
+import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -40,7 +40,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod") // Local list/editor navigation, all effects go through the service.

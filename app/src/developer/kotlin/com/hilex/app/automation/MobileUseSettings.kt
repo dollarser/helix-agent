@@ -27,12 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.extensions.mobileuse.automation.AutomationApplicationCatalog
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.extensions.mobileuse.automation.AutomationApplicationCatalog
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Global plugin configuration; saving never selects a conversation or grants Android permissions. */
 @Composable

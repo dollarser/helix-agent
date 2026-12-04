@@ -1,4 +1,4 @@
-package com.helix.jgit;
+package com.hilex.jgit;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

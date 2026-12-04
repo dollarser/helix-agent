@@ -2,15 +2,15 @@ package com.hilex.app.infrastructure.conversation
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.Clock
-import com.helix.core.model.citation.Citation
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.DocumentSnapshotRepository
-import com.helix.feature.conversation.application.ConversationHistoryReader
-import com.helix.feature.conversation.application.ConversationHistoryRequest
-import com.helix.feature.conversation.presentation.ChatScreenProjection
+import com.hilex.core.model.Clock
+import com.hilex.core.model.citation.Citation
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.DocumentSnapshotRepository
+import com.hilex.feature.conversation.application.ConversationHistoryReader
+import com.hilex.feature.conversation.application.ConversationHistoryRequest
+import com.hilex.feature.conversation.presentation.ChatScreenProjection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

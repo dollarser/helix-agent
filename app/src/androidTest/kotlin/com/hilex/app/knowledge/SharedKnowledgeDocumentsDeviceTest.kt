@@ -6,11 +6,11 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.storage.content.MediaStoreDocuments
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.core.workspace.AtomicFileWriter
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.content.MediaStoreDocuments
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.workspace.AtomicFileWriter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -32,7 +32,7 @@ class SharedKnowledgeDocumentsDeviceTest {
             try {
                 val other = MediaStoreDocuments(context, otherName)
                 val file = other.save("notes", "other.md", "Other collection".toByteArray())
-                val sharing = store.documents as com.helix.core.storage.content.DocumentShareAccess
+                val sharing = store.documents as com.hilex.core.storage.content.DocumentShareAccess
                 try {
                     sharing.shareReference(file.reference)
                     fail("A resource reference must not grant another collection")

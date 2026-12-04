@@ -24,15 +24,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.GoalBudgets
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.GoalSummaryUi
-import com.helix.ui.shared.ExpandableSummary
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.model.GoalBudgets
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
+import com.hilex.ui.shared.ExpandableSummary
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 @Composable
 @Suppress("FunctionName", "LongMethod") // Goal management is a single scrollable dialog surface.
@@ -233,7 +233,7 @@ private suspend fun reportGoalSaveFailure(onFailure: () -> Unit, save: suspend (
 internal fun parseGoalBudgetFields(fields: List<String>): GoalBudgets? {
     val rounds = fields.singleOrNull()?.toIntOrNull() ?: return null
     return if (rounds > 0) {
-        com.helix.core.agent.GoalBudgetDefaults.VALUE
+        com.hilex.core.agent.GoalBudgetDefaults.VALUE
             .copy(maxGoalRounds = rounds)
     } else {
         null

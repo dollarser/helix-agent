@@ -10,18 +10,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.SubscriptionRecoveryStatus
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.HelixApplication
 import com.hilex.app.ui.AppConversationRoute
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.SubscriptionRecoveryStatus
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -82,14 +82,14 @@ class CliGoalProcessKillDeviceTest {
                 setProperty("budgets", previous.budgets.toStorageString())
             }
         save(facts)
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         setModel(provider, "helix-fixture")
         fixture = SubscriptionBoundaryFixture(app, listOf(provider))
         fixture.providers.refreshManagedAccounts()
         fixture.status.recordPassed(
             provider,
             System.currentTimeMillis(),
-            com.helix.provider.api.ProviderCapabilities.parse(
+            com.hilex.provider.api.ProviderCapabilities.parse(
                 container.storage.providerConfigs
                     .resolve(provider)
                     .capabilitySnapshot,

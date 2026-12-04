@@ -7,16 +7,16 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderResidence
-import com.helix.feature.conversation.presentation.ComposerModelMenu
 import com.hilex.app.infrastructure.conversation.conversationModelSources
 import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ManagedAccountSnapshot
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ui.ProviderConnectionTestAction
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderResidence
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +58,7 @@ class SubscriptionSetupUiDeviceTest {
                     null,
                     true,
                     { _, _, _ -> error("must not select") },
-                    sourceGroups = listOf(com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT),
+                    sourceGroups = listOf(com.hilex.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT),
                     onConfigureSource = { navigations++ },
                 )
             }

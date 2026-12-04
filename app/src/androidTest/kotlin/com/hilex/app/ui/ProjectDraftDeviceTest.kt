@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.FileProvider
 import androidx.test.espresso.Espresso
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 import com.hilex.app.MainActivity
 import com.hilex.app.projects.createProjectFixture
 import kotlinx.coroutines.runBlocking
@@ -21,7 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Real UI and Room, synthetic local files only; no model requests or device authorization changes. */
 class ProjectDraftDeviceTest {

@@ -6,21 +6,6 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.extensions.mobileuse.automation.backend.RootAutomationBackend
-import com.helix.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.deviceaccess.DeviceAccess
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.ChatHistoryBuilder
@@ -29,6 +14,21 @@ import com.hilex.app.eval.MobileUseEvaluationSelection
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.automation.backend.RootAutomationBackend
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.deviceaccess.DeviceAccess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -135,7 +135,7 @@ class ProgressiveSkillModelDeviceTest {
             val outcomes = mutableListOf<Boolean>()
             try {
                 check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.firstLaunch.markSeen()
                 try {
                     returnToHelix()

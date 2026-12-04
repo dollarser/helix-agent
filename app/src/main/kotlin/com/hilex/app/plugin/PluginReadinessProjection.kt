@@ -1,13 +1,13 @@
 package com.hilex.app.plugin
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.extensions.plugin.PluginComponentKind
-import com.helix.extensions.plugin.PluginComponentState
-import com.helix.extensions.plugin.PluginRegistry
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
 import com.hilex.app.mcp.McpAppService
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.extensions.plugin.PluginComponentKind
+import com.hilex.extensions.plugin.PluginComponentState
+import com.hilex.extensions.plugin.PluginRegistry
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
 
 /** Saved, loaded and request facts stay distinct; display names never replace the original owner identity. */
 internal class PluginReadinessProjection(
@@ -20,7 +20,7 @@ internal class PluginReadinessProjection(
         record: InstalledPlugin,
         items: Map<SkillKey, SkillListItem>,
         readable: Set<SkillKey>?,
-        nativeFacts: Map<String, com.helix.extensions.plugin.NativeContentSnapshot>? = null,
+        nativeFacts: Map<String, com.hilex.extensions.plugin.NativeContentSnapshot>? = null,
     ) = PluginReadinessSnapshot(
         record.id,
         record.revision,
@@ -89,7 +89,7 @@ internal class PluginReadinessProjection(
 
     private fun nativeStatus(
         id: String,
-        captured: Map<String, com.helix.extensions.plugin.NativeContentSnapshot>?,
+        captured: Map<String, com.hilex.extensions.plugin.NativeContentSnapshot>?,
     ): Pair<String?, Boolean> {
         if (captured != null) {
             val fact = captured[id]
@@ -105,7 +105,7 @@ internal class PluginReadinessProjection(
     private fun nativeFact(
         record: InstalledPlugin,
         native: NativePluginComponent,
-        captured: Map<String, com.helix.extensions.plugin.NativeContentSnapshot>?,
+        captured: Map<String, com.hilex.extensions.plugin.NativeContentSnapshot>?,
     ): PluginComponentFact {
         val (error, loaded) = nativeStatus(native.pluginId, captured)
         val reason = pluginSetupReason(error)

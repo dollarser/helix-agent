@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ConversationWorkspace
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ConversationWorkspace
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -22,9 +22,9 @@ internal class RoomConversationWorkspace(
             if (storage.workspaces.find(path.scopeId)?.ownership == "MANAGED") {
                 val root = storage.workspaces.managedDirectory(path.scopeId)
                 val directory =
-                    com.helix.core.workspace.resolveFileScopePath(
+                    com.hilex.core.workspace.resolveFileScopePath(
                         path,
-                        com.helix.core.workspace
+                        com.hilex.core.workspace
                             .ScopeRootResolver { root },
                     )
                 require(
@@ -101,7 +101,7 @@ internal fun availableWorkspaceDirectory(
         validate(reference).takeIf { it == reference }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
-    } catch (_: com.helix.core.workspace.ScopeNotAvailable) {
+    } catch (_: com.hilex.core.workspace.ScopeNotAvailable) {
         null
     } catch (_: IOException) {
         null

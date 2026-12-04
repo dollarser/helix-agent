@@ -1,13 +1,13 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

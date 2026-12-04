@@ -13,7 +13,7 @@ class AuxiliaryLedgerRelationsTest(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.db.execute('PRAGMA foreign_keys=ON')
         for name in ('reminder.ReminderDatabase', 'scheduled.ScheduledAgentDatabase'):
-            schema = json.loads((ASSETS / ('com.helix.core.storage.' + name) / '1.json').read_text())
+            schema = json.loads((ASSETS / ('com.hilex.core.storage.' + name) / '1.json').read_text())
             for table in schema['database']['entities']:
                 for item in [table, *table.get('indices', [])]:
                     self.db.execute(item['createSql'].replace('${TABLE_NAME}', table['tableName']))

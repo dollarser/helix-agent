@@ -2,18 +2,18 @@ package com.hilex.app.proot
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -88,7 +88,7 @@ class DetachedJobRegistrationDeviceTest {
             assertEquals(2, budgetAccesses)
         } finally {
             val binding = ProotJobBindingStore(storage).resolveDetached(id, id)
-            com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client
                 .DetachedJobClient(context)
                 .cancel(binding)
             storage.sessions.archive(id, 3)

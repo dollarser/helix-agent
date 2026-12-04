@@ -2,13 +2,13 @@ package com.hilex.app.runtimebridge
 
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ApprovalEntity
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ApprovalEntity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

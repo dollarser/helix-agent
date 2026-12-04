@@ -20,10 +20,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.goals.PlanReview
-import com.helix.feature.conversation.application.goals.PlanReviewState
 import com.hilex.app.R
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.goals.PlanReview
+import com.hilex.feature.conversation.application.goals.PlanReviewState
 import kotlinx.coroutines.launch
 
 /**

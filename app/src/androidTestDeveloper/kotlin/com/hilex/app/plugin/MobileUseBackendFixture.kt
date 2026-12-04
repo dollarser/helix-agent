@@ -3,8 +3,8 @@ package com.hilex.app.plugin
 import android.app.UiAutomation
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 
 /** The host must explicitly enable this test installation's service; the fixture grants nothing. */
 internal fun awaitMobileUseTestBackend() {

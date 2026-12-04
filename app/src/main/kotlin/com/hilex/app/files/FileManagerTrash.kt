@@ -1,14 +1,14 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ListResult
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService.FileOpResult
 import com.hilex.app.files.FileManagerService.TrashEntryView
 import com.hilex.app.files.FileManagerService.TrashIdentity
 import com.hilex.app.files.FileManagerService.TrashPage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ListResult
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
 import java.io.FileNotFoundException
 import java.nio.file.FileAlreadyExistsException
 
@@ -57,9 +57,9 @@ internal class FileManagerTrash(
         return try {
             val info = store.stat(ref)
             if (info.exists) TrashEntryView(id, info.sizeBytes, info.isDirectory) else null
-        } catch (_: com.helix.core.workspace.SymlinkInPath) {
+        } catch (_: com.hilex.core.workspace.SymlinkInPath) {
             TrashEntryView(id, null)
-        } catch (_: com.helix.core.workspace.SymlinkEscapesRoot) {
+        } catch (_: com.hilex.core.workspace.SymlinkEscapesRoot) {
             TrashEntryView(id, null)
         }
     }

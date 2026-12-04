@@ -2,10 +2,10 @@ package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.input.ChatSubmission
 import com.hilex.app.HelixApplication
 import com.hilex.app.projects.createProjectFixture
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.input.ChatSubmission
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

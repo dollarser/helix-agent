@@ -17,7 +17,7 @@ import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Opening the tab reads current facts only; retries never repair, authorize or reconnect. */
 @Composable

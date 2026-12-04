@@ -2,23 +2,23 @@ package com.hilex.app.application.agent
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.CancelResult
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.runtime.LiveTurnHandle
-import com.helix.core.agent.runtime.PendingTurnApprovalCancellation
-import com.helix.core.agent.runtime.StopTurnCommandHandler
-import com.helix.core.agent.runtime.TurnDeliveryControl
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.GoalContinuationDriver
 import com.hilex.app.infrastructure.agent.RoomGoalContinuationFacts
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.CancelResult
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.runtime.LiveTurnHandle
+import com.hilex.core.agent.runtime.PendingTurnApprovalCancellation
+import com.hilex.core.agent.runtime.StopTurnCommandHandler
+import com.hilex.core.agent.runtime.TurnDeliveryControl
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -274,7 +274,7 @@ class StopTurnCommandHandlerDeviceTest {
                 },
             )
 
-        suspend fun claimLive(): com.helix.core.agent.runtime.LiveTurnHandle {
+        suspend fun claimLive(): com.hilex.core.agent.runtime.LiveTurnHandle {
             val entered = CompletableDeferred<Unit>()
             val job =
                 scope.launch {

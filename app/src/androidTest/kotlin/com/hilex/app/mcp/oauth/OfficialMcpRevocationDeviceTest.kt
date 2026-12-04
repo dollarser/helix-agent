@@ -2,8 +2,8 @@ package com.hilex.app.mcp.oauth
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SecretAlias
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.SecretAlias
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -3,16 +3,16 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.discoverFixtureTool
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -119,7 +119,7 @@ class BrowserGoalProcessKillDeviceTest {
         port: Int,
         facts: Properties,
     ) {
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(
@@ -159,7 +159,7 @@ class BrowserGoalProcessKillDeviceTest {
             }
         }
         val latch = java.util.concurrent.CountDownLatch(1)
-        var value: com.helix.feature.browser.snapshot.SnapshotResult? = null
+        var value: com.hilex.feature.browser.snapshot.SnapshotResult? = null
         main {
             container.browser.snapshot(tabId) {
                 value = it
@@ -167,7 +167,7 @@ class BrowserGoalProcessKillDeviceTest {
             }
         }
         check(latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
-        val snapshot = (value as com.helix.feature.browser.snapshot.SnapshotResult.Success).snapshot
+        val snapshot = (value as com.hilex.feature.browser.snapshot.SnapshotResult.Success).snapshot
         facts.setProperty("token", snapshot.nodes.single { it.role == "link" }.token)
         save(facts)
     }

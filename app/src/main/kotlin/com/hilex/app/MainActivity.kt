@@ -54,10 +54,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.browser.BrowserViewOwner
-import com.helix.feature.browser.ui.BrowserScreen
-import com.helix.ui.shared.HelixUiDesign
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.projects.ProjectParentDirectory
 import com.hilex.app.projects.ui.ProjectConversationList
@@ -112,6 +108,10 @@ import com.hilex.app.ui.pluginConfigurationDestination
 import com.hilex.app.ui.returnFrom
 import com.hilex.app.ui.secondaryRouteTitle
 import com.hilex.app.ui.tasksTurnRoute
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.browser.BrowserViewOwner
+import com.hilex.feature.browser.ui.BrowserScreen
+import com.hilex.ui.shared.HelixUiDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -436,7 +436,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                     container.conversationDetails::messageRunMetrics,
                 ) { metricsMessageId = null }
         }
-        citationUrl?.let(com.helix.core.model.citation.Citation::parse)?.let { citation ->
+        citationUrl?.let(com.hilex.core.model.citation.Citation::parse)?.let { citation ->
             com.hilex.app.ui.CitationPreviewDialog(citation, resolve = {
                 if (it.kind ==
                     "session"
@@ -503,7 +503,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
             ) { padding ->
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.hilex.app.ui.LocalNavigationDeparture provides departure,
-                    com.helix.ui.shared.LocalCitationHandler provides { url -> citationUrl = url },
+                    com.hilex.ui.shared.LocalCitationHandler provides { url -> citationUrl = url },
                     com.hilex.app.ui.LocalRunMetricsHandler provides { id -> metricsMessageId = id },
                     com.hilex.app.ui.LocalFileLocation provides { path ->
                         navController.navigate(
@@ -578,7 +578,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                         ) { entry ->
                             val directory = entry.arguments?.getBoolean("directory") == true
                             val path =
-                                com.helix.core.workspace.FileScopePath.fromModelReference(
+                                com.hilex.core.workspace.FileScopePath.fromModelReference(
                                     requireNotNull(entry.arguments?.getString("reference")),
                                 )
                             FilesScreen(
@@ -1032,7 +1032,7 @@ private fun DestinationScreen(
                                 container.chatService
                                     .stageSkillActivation(
                                         target,
-                                        com.helix.core.model.input.InputSkillActivation(
+                                        com.hilex.core.model.input.InputSkillActivation(
                                             activation.key.source.name,
                                             activation.key.name,
                                             activation.key.snapshotHash,
@@ -1150,7 +1150,7 @@ private fun PermissionsScreenDestination(
             },
         advancedPermissions =
             if (com.hilex.app.profile.ChannelCapabilities.ADVANCED_AVAILABLE &&
-                profile == com.helix.core.model.SafetyProfile.ADVANCED
+                profile == com.hilex.core.model.SafetyProfile.ADVANCED
             ) {
                 {
                     com.hilex.app.root.RootModule

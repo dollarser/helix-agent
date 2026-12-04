@@ -2,9 +2,9 @@ package com.hilex.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.R
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillSource
 
 /** Host labels never replace SkillKey identity or localize imported metadata by name. */
 @Composable

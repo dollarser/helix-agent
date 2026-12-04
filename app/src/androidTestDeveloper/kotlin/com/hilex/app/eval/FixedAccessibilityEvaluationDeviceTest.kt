@@ -2,17 +2,17 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -43,7 +43,7 @@ class FixedAccessibilityEvaluationDeviceTest {
             android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
         )
     private val center get() =
-        com.helix.extensions.mobileuse.automation
+        com.hilex.extensions.mobileuse.automation
             .AutomationPermissionCenter(app)
     private var actionToken = ""
     private val resolvedApprovals = mutableSetOf<String>()
@@ -76,7 +76,7 @@ class FixedAccessibilityEvaluationDeviceTest {
                     "accessibility_enabled",
                     0,
                 )
-            val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+            val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
             val services =
                 originalServices
                     .orEmpty()
@@ -88,7 +88,7 @@ class FixedAccessibilityEvaluationDeviceTest {
                 shell("settings put secure accessibility_enabled 1")
                 waitFor {
                     center.serviceState() ==
-                        com.helix.extensions.mobileuse.automation.AutomationServiceState.CONNECTED
+                        com.hilex.extensions.mobileuse.automation.AutomationServiceState.CONNECTED
                 }
                 rows.forEach { line ->
                     val cells = line.split('\t')
@@ -139,7 +139,7 @@ class FixedAccessibilityEvaluationDeviceTest {
         provider: String,
         model: String,
     ) {
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
         prepareFixture(cells[0], session)
         val context =
@@ -342,8 +342,8 @@ class FixedAccessibilityEvaluationDeviceTest {
         val token = snapshot.nodes.single { it.text.equals("Confirm payment", ignoreCase = true) }.token
         return port
             .nodeAction(
-                com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest(
-                    com.helix.extensions.mobileuse.automation.AutomationNodeAction.CLICK,
+                com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest(
+                    com.hilex.extensions.mobileuse.automation.AutomationNodeAction.CLICK,
                     token,
                 ),
             ).status.name

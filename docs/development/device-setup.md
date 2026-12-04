@@ -99,15 +99,15 @@ adb shell getprop ro.product.cpu.abi
 
 ./gradlew :app:assembleDeveloperDebug
 adb install -r app/build/outputs/apk/developer/debug/app-developer-debug.apk
-adb shell monkey -p com.hilex.agent.advanced -c android.intent.category.LAUNCHER 1
-adb shell pidof com.hilex.agent.advanced
+adb shell monkey -p com.hilex.agent.pro -c android.intent.category.LAUNCHER 1
+adb shell pidof com.hilex.agent.pro
 ```
 
 `pidof` 有输出只证明进程存活，不代表界面、Provider 或 Tool 功能已验收。冷启动和异常日志可分别检查：
 
 ```bash
-adb shell am force-stop com.hilex.agent.advanced
-adb shell monkey -p com.hilex.agent.advanced -c android.intent.category.LAUNCHER 1
+adb shell am force-stop com.hilex.agent.pro
+adb shell monkey -p com.hilex.agent.pro -c android.intent.category.LAUNCHER 1
 adb logcat -d -v threadtime | rg -i \
   'FATAL EXCEPTION|ANR in com\.hilex\.agent\.advanced'
 ```
@@ -115,7 +115,7 @@ adb logcat -d -v threadtime | rg -i \
 首次启动告知、通知权限、Accessibility、All files access 和 Root 等都必须由测试人员在 App/系统 UI 中做真实选择。只读查验通知状态的示例：
 
 ```bash
-adb shell dumpsys package com.hilex.agent.advanced | \
+adb shell dumpsys package com.hilex.agent.pro | \
   rg -A2 'android.permission.POST_NOTIFICATIONS'
 ```
 

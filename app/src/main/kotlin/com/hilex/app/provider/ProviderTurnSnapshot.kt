@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderHeaders
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderHeaders
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -49,7 +49,7 @@ internal object ProviderTurnSnapshot {
         config: ProviderConfig,
     ) {
         if (!matchesTarget(snapshot, config)) {
-            throw com.helix.core.agent
+            throw com.hilex.core.agent
                 .ProviderBindingChangedException()
         }
     }

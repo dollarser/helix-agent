@@ -1,7 +1,7 @@
 package com.hilex.app.eval
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ChatService
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ChatService
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 

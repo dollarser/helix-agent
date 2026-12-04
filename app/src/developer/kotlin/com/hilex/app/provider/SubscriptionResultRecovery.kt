@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
 import android.content.Context
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelEvent
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.SubscriptionRecoveredOutput
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.SubscriptionRecoveredOutput
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
@@ -61,7 +61,7 @@ internal class SubscriptionResultRecovery(
 
     private fun fetchAndPersist(
         ownership: LocalModelCallContext,
-        expected: com.helix.runtime.cli.client.CliModelJobRecord,
+        expected: com.hilex.runtime.cli.client.CliModelJobRecord,
     ): List<ModelEvent> {
         val fetched = client.fetchResult(expected.jobId) as CliModelJobClient.StateOutcome.Ok
         check(fetched.record.copy(reconciledAtEpochMillis = null) == expected.copy(reconciledAtEpochMillis = null))

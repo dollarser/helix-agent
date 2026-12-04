@@ -2,9 +2,9 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.HelixApplication
 import com.hilex.app.terminal.ManualTerminalActivity
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -29,7 +29,7 @@ class ProotMediaTerminalDeviceTest {
             runBlocking {
                 var session: String? = null
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     session = terminal.start(relative, 60_000).sessionId
                     val connection = terminal.attach(session)
                     try {

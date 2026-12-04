@@ -1,7 +1,7 @@
 package com.hilex.app.test
 
-import com.helix.core.model.ToolCallState
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.storage.HelixStorage
 
 internal fun HelixStorage.pendingApprovalIdsOn(sessionId: String): List<String> =
     turns.listBySession(sessionId).flatMap { turn ->

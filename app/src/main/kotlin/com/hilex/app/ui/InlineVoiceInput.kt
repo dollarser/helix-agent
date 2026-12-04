@@ -36,13 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.helix.feature.conversation.presentation.ContinuousVoiceOptions
+import com.hilex.feature.conversation.presentation.ContinuousVoiceOptions
 import com.hilex.app.R
 import com.hilex.app.voice.VoiceCapture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Foreground capture adapter. Preview is transient composer state; only a final result commits a draft. */
 @Composable

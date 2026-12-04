@@ -4,8 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafTreeSource
 import com.hilex.app.files.ConflictPolicy
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileManagerService.BatchItem
@@ -15,6 +13,8 @@ import com.hilex.app.files.FileManagerService.TrashPage
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.SortKey
 import com.hilex.app.files.TransferResult
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafTreeSource
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class OverwriteConfirmation(
@@ -68,7 +68,7 @@ internal class FilesScreenState(
     var listingTruncated by mutableStateOf(false)
     var selected by mutableStateOf<Set<String>>(emptySet())
     var status by mutableStateOf<String?>(null)
-    var batchDestination by mutableStateOf<com.helix.core.workspace.FileScopePath?>(null)
+    var batchDestination by mutableStateOf<com.hilex.core.workspace.FileScopePath?>(null)
     var batchFailures by mutableStateOf<List<BatchItem>>(emptyList())
     var safPanelOpen by mutableStateOf(false)
     var safLoadFailed by mutableStateOf(false)

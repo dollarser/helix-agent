@@ -25,9 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.PreviewDatabaseResetRequired
-import com.helix.ui.shared.HelixTheme
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.storage.PreviewDatabaseResetRequired
+import com.hilex.ui.shared.HelixTheme
+import com.hilex.ui.shared.R as SharedR
 
 /** Draw a first frame without reading any service or storage-backed preferences. */
 @Composable

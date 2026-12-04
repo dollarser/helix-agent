@@ -2,20 +2,20 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -57,7 +57,7 @@ class AutoContextLongTaskDeviceTest {
                 )
             val all = JSONArray()
             try {
-                check(c.providerService.runConnectionTest(provider) is com.helix.provider.api.ProbeOutcome.Ok)
+                check(c.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
                 for (enabled in listOf(false, true)) {
                     c.providerService.saveContextSettings(
                         provider,

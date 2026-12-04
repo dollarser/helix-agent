@@ -14,12 +14,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderEvent
-import com.helix.core.storage.reminder.ReminderStore
 import com.hilex.app.reminder.ReminderDelivery
 import com.hilex.app.reminder.ReminderScreen
 import com.hilex.app.reminder.ReminderService
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderEvent
+import com.hilex.core.storage.reminder.ReminderStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

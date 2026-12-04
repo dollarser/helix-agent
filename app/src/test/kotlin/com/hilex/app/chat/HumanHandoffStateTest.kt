@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.feature.conversation.presentation.HumanHandoffState
+import com.hilex.feature.conversation.presentation.HumanHandoffState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

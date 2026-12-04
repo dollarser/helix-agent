@@ -4,11 +4,11 @@
 
 ## 当前承接（2026-11-18）
 
-以下第 1–11 节保留 2026-10-14/15 设计与验收快照，其中“仅英文”“未传实际渠道”等是当时缺口。当前 [HelixUserGuide](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/HelixUserGuide.kt) 已打包英文与[中文索引/八章](../../../extensions/skills/src/main/resources/helix-docs/index.zh-CN.md)；[HelixHelpIdentity](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/HelixHelpIdentity.kt) 接收宿主 versionName、versionCode、distribution、applicationId 和 debuggable，未提供值保留 null。revision 覆盖实际资源内容，仍不包含 sourceRevision/dirty、签名或正式发布证明。英文正文仍位于 Kotlin，中文为受跟踪资源，不是整库文档自动发布。
+以下第 1–11 节保留 2026-10-14/15 设计与验收快照，其中“仅英文”“未传实际渠道”等是当时缺口。当前 [HelixUserGuide](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HelixUserGuide.kt) 已打包英文与[中文索引/八章](../../../extensions/skills/src/main/resources/helix-docs/index.zh-CN.md)；[HelixHelpIdentity](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HelixHelpIdentity.kt) 接收宿主 versionName、versionCode、distribution、applicationId 和 debuggable，未提供值保留 null。revision 覆盖实际资源内容，仍不包含 sourceRevision/dirty、签名或正式发布证明。英文正文仍位于 Kotlin，中文为受跟踪资源，不是整库文档自动发布。
 
 2026-11-18 文本修订同步英文 Mobile Use 的“插件与专家”入口、电脑 ADB helper 与后台屏边界，并将入门说明从仅自配 API 改为模型来源配置。仍未提供独立内容生成管线、完整模型设置分项说明或截图专题；双语章节主题对应不等于每句内容逐字等价。
 
-本次核对代码与文档事实，并通过 `:extensions:skills:test --tests com.helix.extensions.skills.BuiltInSkillsTest`；未重新运行模型问答、APK 构建或安装；帮助文字修订须随后续成功构建交付，旧 APK 不会因仓库文档更新而改变。下方历史数量、失败和未验证范围保持原日期归属。
+本次核对代码与文档事实，并通过 `:extensions:skills:test --tests com.hilex.extensions.skills.BuiltInSkillsTest`；未重新运行模型问答、APK 构建或安装；帮助文字修订须随后续成功构建交付，旧 APK 不会因仓库文档更新而改变。下方历史数量、失败和未验证范围保持原日期归属。
 
 ## 1. 产品定位与结论
 
@@ -22,16 +22,16 @@
 
 | 方面 | 已核实实现 | 设计影响 |
 | --- | --- | --- |
-| Skill 正文与资源 | [SkillTools](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillTools.kt) 提供 `skills_list/read/read_resource`；[SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) 校验启用、来源和调用资格，内置资源也走同一路径 | 复用 `source/name/snapshotHash`，不新建文档专用读取协议作为前提 |
-| 内置资源完整性 | [SkillLoader.loadBuiltIn](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt) 把资源路径、长度和字节纳入内容 hash；资源只允许 references／assets，拒绝路径穿越 | 可将 manifest、索引、帮助章节打包为资源；包内更新必须更新内容身份 |
-| 装载边界 | [PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) 区分目录、必要短指导和已激活正文；[BrowserPlugin](../../../extensions/browser/src/main/kotlin/com/helix/extensions/browser/BrowserPlugin.kt) 已示范 APK 内 Skill＋参考资料 | 可复用包装方式。当前 packaged resources 是内存字符串 map，按需进入模型不等于资源 IO／内存完全懒加载；MVP 控制包大小 |
+| Skill 正文与资源 | [SkillTools](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillTools.kt) 提供 `skills_list/read/read_resource`；[SkillRepository](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillRepository.kt) 校验启用、来源和调用资格，内置资源也走同一路径 | 复用 `source/name/snapshotHash`，不新建文档专用读取协议作为前提 |
+| 内置资源完整性 | [SkillLoader.loadBuiltIn](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillLoader.kt) 把资源路径、长度和字节纳入内容 hash；资源只允许 references／assets，拒绝路径穿越 | 可将 manifest、索引、帮助章节打包为资源；包内更新必须更新内容身份 |
+| 装载边界 | [PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginExecutionContext.kt) 区分目录、必要短指导和已激活正文；[BrowserPlugin](../../../extensions/browser/src/main/kotlin/com/hilex/extensions/browser/BrowserPlugin.kt) 已示范 APK 内 Skill＋参考资料 | 可复用包装方式。当前 packaged resources 是内存字符串 map，按需进入模型不等于资源 IO／内存完全懒加载；MVP 控制包大小 |
 | 工具发现 | [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) 的 `tools_search` 按名称／描述／来源等发现工具，新 schema 在下一请求生效 | 工具检索不等于 Skill 内容检索。Skill 身份来自 `skills_list` 或真实目录；不能让模型猜 hash，不能在同一响应搜索后立即调用尚未曝光工具 |
 | 初始可发现性 | [ModelToolExposureOrder](../../../app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt) 默认集合包含 `skills_read` 和 `skills_read_resource`，不包含所有 Skill 的全文或 `skills_list`；`helix-docs` 的简短目录提示由插件装配，其他插件目录仍受会话选择约束 | 新增 SKILL.md 本身不保证自然语言发现；当前短元数据、默认工具及真实模型按需读取已完成有界验证，见 第 11 节 |
-| 网页访问 | [http_fetch](../../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchTool.kt) 支持有界 GET／HEAD，返回 finalUrl、状态、类型和截断标记；实现按重定向检查 SSRF／DNS／目标范围 | 可取官方 Markdown 页面；不是互联网搜索引擎，也没有现成的“仅官方文档”语义过滤或版本解析 |
-| 浏览器 | [browser_snapshot](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserInspectionTools.kt) 返回有界页面语义树、URL、origin 和 generation | 仅在已选 Browser 插件、确实需要渲染页面时采用；URL／标题不是正文证据，不为简单帮助问题启动浏览器操作 |
+| 网页访问 | [http_fetch](../../../tools/android/src/main/kotlin/com/hilex/tools/android/HttpFetchTool.kt) 支持有界 GET／HEAD，返回 finalUrl、状态、类型和截断标记；实现按重定向检查 SSRF／DNS／目标范围 | 可取官方 Markdown 页面；不是互联网搜索引擎，也没有现成的“仅官方文档”语义过滤或版本解析 |
+| 浏览器 | [browser_snapshot](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserInspectionTools.kt) 返回有界页面语义树、URL、origin 和 generation | 仅在已选 Browser 插件、确实需要渲染页面时采用；URL／标题不是正文证据，不为简单帮助问题启动浏览器操作 |
 | 官方入口 | [README](../../../README.md) 和 [AboutHelixSection](../../../app/src/main/kotlin/com/hilex/app/ui/AboutHelixSection.kt) 指向 `github.com/dollarser/helix-agent`、发布页与问题页 | 已有官方仓库身份。未发现本轮可依赖的独立官方帮助站配置，不发明 `docs.helix…` 域名或假链接 |
 | 版本信息 | [app/build.gradle.kts](../../../app/build.gradle.kts) 当前为 versionName `0.0.5`、versionCode `1`；About 显示 PackageInfo，consumer／developer 有不同应用 ID | 版本名不足以区分开发构建；当前 manifest 记录 app version/versionCode、distribution 集合和 docs revision，但不记录 buildId、sourceRevision、dirty 状态或实际渠道 flavor，因此不能识别某个安装候选 |
-| 当前状态诊断 | [DiagnosticReportService](../../../app/src/main/kotlin/com/hilex/app/diagnostics/DiagnosticReportService.kt) 是用户触发的无正文支持快照；[ui_device](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationDeviceTools.kt) 是插件领域的当前观察 | 没有据此证明存在统一、模型可调用的 App 版本／权限诊断工具。UI 诊断不能直接冒充模型接口，文档也不能证明当前设备已授权或连接成功 |
+| 当前状态诊断 | [DiagnosticReportService](../../../app/src/main/kotlin/com/hilex/app/diagnostics/DiagnosticReportService.kt) 是用户触发的无正文支持快照；[ui_device](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/tools/AutomationDeviceTools.kt) 是插件领域的当前观察 | 没有据此证明存在统一、模型可调用的 App 版本／权限诊断工具。UI 诊断不能直接冒充模型接口，文档也不能证明当前设备已授权或连接成功 |
 | 用户文档 | [文档中心](../../README.md) 同时索引产品、架构、ADR、任务、研究和历史证据；[product](../../product/README.md) 也混合已实现行为与产品方案 | 尚不适合作为整库用户问答语料。先明确发布白名单和用户说明来源，防止把 accepted 设计或历史报告当可用功能 |
 
 既有 [ADR-SKILLS-001](../../adr/skills/001-authoring-and-installation.md) 和 [Plugin 归属契约](../../adr/connectors/003-ownership-and-installation.md) 已允许零工具内容包，`allowed-tools`、安装、启用和来源声明均不授予执行权限。设计不需要绕过这些契约。

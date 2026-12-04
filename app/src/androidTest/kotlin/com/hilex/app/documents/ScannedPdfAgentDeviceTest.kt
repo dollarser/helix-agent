@@ -6,20 +6,20 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -44,7 +44,7 @@ class ScannedPdfAgentDeviceTest {
             org.junit.Assume.assumeTrue("Explicit real-model opt-in absent", flag != null)
             require(flag == "true")
             val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             app.account.restore()
             check(app.account.signedIn.value) { "Existing account must be signed in" }
             val c = app.awaitAppContainer()

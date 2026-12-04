@@ -1,8 +1,8 @@
 package com.hilex.app.chat
 
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.presentation.ToolInspectionContent
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.presentation.ToolInspectionContent
 
 /** Read-only user inspection of the original session-owned result. Never dispatches or acknowledges work. */
 internal class ToolInspectionQuery(

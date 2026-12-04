@@ -2,25 +2,25 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SettledCall
-import com.helix.core.model.AssistantToolCall
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.chat.ChatToolMessages
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.SettledCall
+import com.hilex.core.model.AssistantToolCall
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.runtime.proot.ipc.ProotJobState
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -121,7 +121,7 @@ class ResultLogLiveModelDeviceTest {
         return messages
     }
 
-    private fun originalFailure(record: com.helix.runtime.proot.ipc.ProotJobRecord) =
+    private fun originalFailure(record: com.hilex.runtime.proot.ipc.ProotJobRecord) =
         ToolDispatchOutcome.ExecutionFailed(
             DispatchOutcomeCode.TOOL_FAILED,
             terminalFailure(

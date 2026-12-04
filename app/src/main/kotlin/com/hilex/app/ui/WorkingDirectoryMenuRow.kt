@@ -9,10 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.presentation.ConversationMenuRow
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

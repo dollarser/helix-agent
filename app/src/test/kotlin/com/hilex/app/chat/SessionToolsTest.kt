@@ -1,23 +1,23 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.model.isReviewModeAdmitted
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.content.ContentStore
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.dao.SessionHistoryDao
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.core.storage.entity.MessageReferenceSnapshotEntity
-import com.helix.core.storage.entity.SessionEntity
-import com.helix.core.storage.repository.SessionHistoryRepository
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.model.isReviewModeAdmitted
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.content.ContentStore
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.dao.SessionHistoryDao
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.entity.MessageReferenceSnapshotEntity
+import com.hilex.core.storage.entity.SessionEntity
+import com.hilex.core.storage.repository.SessionHistoryRepository
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -98,7 +98,7 @@ class SessionToolsTest {
         body("shared", "see earlier conversation", 1)
         val frozen =
             store.write(
-                com.helix.core.model.input
+                com.hilex.core.model.input
                     .ConversationReferenceManifest(1, "a".repeat(64), 1, 42)
                     .encode(),
             )
@@ -306,13 +306,13 @@ class SessionToolsTest {
         val bodyRef = body("long", text, 1, session = "source")
         val shared = share()
         val manifest =
-            com.helix.core.model.input.ConversationReferenceManifest
+            com.hilex.core.model.input.ConversationReferenceManifest
                 .parse(store.read(shared))
         val snapshot =
-            com.helix.core.storage.repository.ConversationReferenceSnapshot(
+            com.hilex.core.storage.repository.ConversationReferenceSnapshot(
                 "source",
                 "Selected source",
-                com.helix.core.model.input.ConversationReferenceKind.HISTORY,
+                com.hilex.core.model.input.ConversationReferenceKind.HISTORY,
                 emptyList(),
                 store.read(shared),
                 shared.sha256,
@@ -528,11 +528,11 @@ class SessionToolsTest {
 
         override fun references(messageId: String) = snapshots.filter { it.messageId == messageId }
 
-        fun accessRepository(): com.helix.core.storage.repository.SessionAccessRepository {
+        fun accessRepository(): com.hilex.core.storage.repository.SessionAccessRepository {
             val accessDao =
                 java.lang.reflect.Proxy.newProxyInstance(
-                    com.helix.core.storage.dao.SessionAccessDao::class.java.classLoader,
-                    arrayOf(com.helix.core.storage.dao.SessionAccessDao::class.java),
+                    com.hilex.core.storage.dao.SessionAccessDao::class.java.classLoader,
+                    arrayOf(com.hilex.core.storage.dao.SessionAccessDao::class.java),
                 ) { _, method, args ->
                     when (method.name) {
                         "rename" -> {
@@ -558,8 +558,8 @@ class SessionToolsTest {
                             error("Unexpected ${method.name}")
                         }
                     }
-                } as com.helix.core.storage.dao.SessionAccessDao
-            return com.helix.core.storage.repository
+                } as com.hilex.core.storage.dao.SessionAccessDao
+            return com.hilex.core.storage.repository
                 .SessionAccessRepository(accessDao, this)
         }
 

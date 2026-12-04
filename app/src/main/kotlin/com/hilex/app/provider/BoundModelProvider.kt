@@ -1,14 +1,14 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.SizeRetryAuthorization
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.SizeRetryAuthorization
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow

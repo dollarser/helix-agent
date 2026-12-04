@@ -1,8 +1,8 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketMessage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -62,17 +62,17 @@ class WebSocketSpeechTest {
         val connector =
             SocketConnector { _, _ ->
                 connections++
-                throw com.helix.provider.api.wire
+                throw com.hilex.provider.api.wire
                     .SocketHandshakeFailure(503)
             }
         val asr =
-            assertThrows(com.helix.provider.api.wire.SocketHandshakeFailure::class.java) {
+            assertThrows(com.hilex.provider.api.wire.SocketHandshakeFailure::class.java) {
                 WebSocketAsr("wss://api.hilex.me/ws/asr", connector)
             }
         assertEquals(SpeechFailure.SERVICE, speechFailure(asr))
         var requestedText = false
         val tts =
-            assertThrows(com.helix.provider.api.wire.SocketHandshakeFailure::class.java) {
+            assertThrows(com.hilex.provider.api.wire.SocketHandshakeFailure::class.java) {
                 WebSocketTts("wss://api.hilex.me/ws/tts", connector).generateStream({
                     requestedText = true
                     "hello"

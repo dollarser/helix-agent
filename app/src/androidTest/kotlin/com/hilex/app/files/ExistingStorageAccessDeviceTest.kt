@@ -1,8 +1,8 @@
 package com.hilex.app.files
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.HelixApplication
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -20,7 +20,7 @@ class ExistingStorageAccessDeviceTest {
             org.junit.Assume.assumeTrue("Existing-storage probe opt-in absent", flag != null)
             require(flag == "true")
             val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             val access = SharedStorageAccess(app)
             check(access.isGranted()) { "Existing owner storage permission is required; it was not changed" }
             val fixture =

@@ -15,11 +15,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 class OAuthClientSetupDeviceTest {
     @get:Rule val compose = createComposeRule()

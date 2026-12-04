@@ -2,17 +2,17 @@ package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.application.ChatService
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -152,7 +152,7 @@ class GoalModelCancellationDeviceTest : com.hilex.app.test.ForegroundDeviceTestH
     }
 
     private fun verifySettlement(
-        storage: com.helix.core.storage.HelixStorage,
+        storage: com.hilex.core.storage.HelixStorage,
         goal: String,
         session: String,
         stop: Boolean,

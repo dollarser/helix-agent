@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch

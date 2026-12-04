@@ -1,8 +1,8 @@
 package com.hilex.app.reminder
 
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderEvent
-import com.helix.core.storage.reminder.ReminderStore
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderEvent
+import com.hilex.core.storage.reminder.ReminderStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +18,7 @@ import java.util.UUID
 /** Durable state is authoritative; AlarmManager/WorkManager are replaceable wake projections. */
 @Suppress("TooManyFunctions") // One serialized persistence/publication boundary for reminder mutations.
 class ReminderService internal constructor(
-    private val dao: com.helix.core.storage.reminder.ReminderDao,
+    private val dao: com.hilex.core.storage.reminder.ReminderDao,
     private val delivery: ReminderDelivery,
     private val clock: () -> Long,
     private val transaction: suspend (suspend () -> Unit) -> Unit,

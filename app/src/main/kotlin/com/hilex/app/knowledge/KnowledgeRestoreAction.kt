@@ -14,11 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.core.storage.content.DocumentReadAccess
 import com.hilex.app.R
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.ui.WorkspaceTreePicker
 import com.hilex.app.ui.rememberWorkspaceStoragePermission
+import com.hilex.core.storage.content.DocumentReadAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

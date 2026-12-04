@@ -1,6 +1,6 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.ModelRole
+import com.hilex.core.model.ModelRole
 
 /** Model-history policy for successor Turns: old execution protocol is replaced by RecoverySummary facts. */
 internal object RecoveryContextPolicy {
@@ -14,6 +14,6 @@ internal object RecoveryContextPolicy {
         role: String,
         predecessorTurnId: String?,
     ): Boolean =
-        com.helix.core.agent.RecoveryContextFilter
+        com.hilex.core.agent.RecoveryContextFilter
             .keep(turnId, role, predecessorTurnId)
 }

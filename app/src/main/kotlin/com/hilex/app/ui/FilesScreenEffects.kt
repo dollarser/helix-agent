@@ -145,7 +145,7 @@ internal fun FilesPreviewEffects(
                     state.viewerIdentity = loaded.info
                     actions.updateLibrary {
                         visited(
-                            com.helix.core.workspace
+                            com.hilex.core.workspace
                                 .FileScopePath(scopeId, file.relativePath),
                             false,
                         )

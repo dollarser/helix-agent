@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ui.SubscriptionSetupHint
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** First-use shortcut for an unconfigured source; it never selects or bypasses provider testing. */
 @Composable

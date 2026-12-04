@@ -1,12 +1,12 @@
 package com.hilex.app.network
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SafetyProfile
-import com.helix.core.policy.NetworkOriginScope
-import com.helix.core.policy.SsrfAddressPolicy
-import com.helix.core.policy.SsrfCheckResult
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.policy.NetworkOriginScope
+import com.hilex.core.policy.SsrfAddressPolicy
+import com.hilex.core.policy.SsrfCheckResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

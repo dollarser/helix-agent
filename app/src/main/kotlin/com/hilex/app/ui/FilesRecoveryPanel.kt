@@ -18,7 +18,7 @@ import com.hilex.app.files.FileTransferRecovery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Explicit recovery, including on the file home screen. No startup storage mutation. */
 @Composable

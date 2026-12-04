@@ -62,7 +62,7 @@ class ShizukuSettingsDeviceTest {
         val component =
             android.content.ComponentName(
                 app,
-                com.helix.tools.deviceaccess.ShizukuPermissionActivity::class.java,
+                com.hilex.tools.deviceaccess.ShizukuPermissionActivity::class.java,
             )
         val info = app.packageManager.getActivityInfo(component, 0)
         assertEquals(android.R.style.Theme_NoDisplay, info.themeResource)
@@ -72,7 +72,7 @@ class ShizukuSettingsDeviceTest {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         app.appContainer
         val mobile =
-            com.helix.tools.deviceaccess.DeviceAccess
+            com.hilex.tools.deviceaccess.DeviceAccess
                 .root("mobile-use")
         val before = mobile?.status()
         var opened: Intent? = null
@@ -103,7 +103,7 @@ class ShizukuSettingsDeviceTest {
             runCatching { compose.onNodeWithTag("permission-shizuku-manage").assertIsEnabled() }.isSuccess
         }
         compose.onNodeWithTag("permission-shizuku-manage").performClick()
-        if (!com.helix.tools.deviceaccess.DeviceAccess
+        if (!com.hilex.tools.deviceaccess.DeviceAccess
                 .shizukuReady() &&
             app.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") == null
         ) {

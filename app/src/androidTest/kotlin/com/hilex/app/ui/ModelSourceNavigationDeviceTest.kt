@@ -8,8 +8,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule

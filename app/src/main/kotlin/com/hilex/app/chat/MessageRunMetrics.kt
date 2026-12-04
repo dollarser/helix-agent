@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ModelClientObservation
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.agent.ModelClientObservation
+import com.hilex.core.storage.HelixStorage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

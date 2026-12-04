@@ -14,13 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.storage.repository.SessionPermissionDraft
-import com.helix.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
-import com.helix.feature.conversation.presentation.labelRes
 import com.hilex.app.R
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.storage.repository.SessionPermissionDraft
+import com.hilex.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
+import com.hilex.feature.conversation.presentation.labelRes
 
 /**
  * The HXA-209 CUSTOM rule editor (ADR-PERMISSIONS-001 section 4). A CUSTOM snapshot is a FIXED

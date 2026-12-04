@@ -3,15 +3,15 @@ package com.hilex.app.infrastructure.conversation
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.storage.knowledge.KnowledgeStore
 import com.hilex.app.infrastructure.chat.ConversationReferenceResolver
 import com.hilex.app.knowledge.KnowledgeFixtureDocuments
 import com.hilex.app.knowledge.KnowledgeNoteService
 import com.hilex.app.knowledge.KnowledgeReferenceService
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,7 +167,7 @@ class ConversationReferenceKnowledgeDeviceTest {
         private val context =
             ApplicationProvider.getApplicationContext<Context>().also {
                 assertEquals(Application::class.java, it.javaClass)
-                assertEquals("com.hilex.agent.advanced.asrvalidation", it.packageName)
+                assertEquals("com.hilex.agent.pro.asrvalidation", it.packageName)
             }
         private val name = "reference-knowledge-${UUID.randomUUID()}.db"
         private val root = File(context.cacheDir, name)

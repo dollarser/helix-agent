@@ -7,8 +7,8 @@
     {"id":"memory-off-on","tests":[{"class":"com.hilex.app.memory.MemoryServiceTest","method":"memoryOffOnABUsesTheSameSummaryWithoutChangingTopicsOrProjectIdentity"}]},
     {"id":"explicit-remember","tests":[{"class":"com.hilex.app.memory.MemoryToolsTest","method":"explicitRememberPersistsMarkdownAndLaterReadDiscoversIt"}]},
     {"id":"read-only-mode","tests":[{"class":"com.hilex.app.memory.MemoryToolsTest","method":"planAllowsDiscoveryButNeverDurableMemoryMutations"}]},
-    {"id":"scope-isolation","tests":[{"class":"com.helix.core.workspace.memory.MarkdownMemoryStoreTest","method":"projectsAndGlobalArePhysicallyIsolated"}]},
-    {"id":"bounded-context","tests":[{"class":"com.helix.core.workspace.memory.MarkdownMemoryStoreTest","method":"summaryOnlyContextIsBoundedAndTopicsRequireExplicitDiscovery"}]},
+    {"id":"scope-isolation","tests":[{"class":"com.hilex.core.workspace.memory.MarkdownMemoryStoreTest","method":"projectsAndGlobalArePhysicallyIsolated"}]},
+    {"id":"bounded-context","tests":[{"class":"com.hilex.core.workspace.memory.MarkdownMemoryStoreTest","method":"summaryOnlyContextIsBoundedAndTopicsRequireExplicitDiscovery"}]},
     {"id":"external-effects","tests":[{"class":"com.hilex.app.tool.SessionToolEffectClassifierTest","method":"memoryNeverBorrowsWorkspaceOrMetadataPrivileges"}]}
   ]
 }

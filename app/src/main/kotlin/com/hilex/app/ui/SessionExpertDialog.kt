@@ -18,10 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.feature.conversation.presentation.ConversationMenuRow
-import com.helix.ui.shared.SharedSheet
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.ConversationExperts
 import com.hilex.app.plugin.ExpertAbilityChoice
@@ -33,8 +33,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Session selection only. Global authoring lives in the shared capabilities page. */
 @Composable

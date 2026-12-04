@@ -3,11 +3,11 @@ package com.hilex.app.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.helix.core.model.input.InputSkillActivation
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillRepository
 import com.hilex.app.plugin.PluginService
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

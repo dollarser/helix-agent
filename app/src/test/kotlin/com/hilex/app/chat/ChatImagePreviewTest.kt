@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.VisionLimits
 import com.hilex.app.infrastructure.chat.boundedImageBytes
+import com.hilex.core.model.VisionLimits
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

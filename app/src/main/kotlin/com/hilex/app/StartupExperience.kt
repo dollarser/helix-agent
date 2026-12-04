@@ -1,10 +1,10 @@
 package com.hilex.app
 
 import androidx.compose.runtime.Composable
-import com.helix.core.storage.PreviewDatabaseResetRequired
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.ui.FirstLaunchNoticeScreen
 import com.hilex.app.ui.StartupPermissionsScreen
+import com.hilex.core.storage.PreviewDatabaseResetRequired
+import com.hilex.ui.shared.HelixTheme
 
 /** Error/reset review always wins; readiness never interrupts notice or permission review. */
 @Composable

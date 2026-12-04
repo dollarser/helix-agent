@@ -1,7 +1,7 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.repository.MessageAttachmentRepository
 
 internal data class TurnStartSpec(
     val sessionId: String,

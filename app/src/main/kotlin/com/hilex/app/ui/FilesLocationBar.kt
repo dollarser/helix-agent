@@ -26,13 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.indicatedHorizontalScroll
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.indicatedHorizontalScroll
 import com.hilex.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

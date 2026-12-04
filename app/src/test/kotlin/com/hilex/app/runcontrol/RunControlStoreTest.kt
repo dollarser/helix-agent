@@ -1,11 +1,11 @@
 package com.hilex.app.runcontrol
 
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnBudgets
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnBudgets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -31,7 +31,7 @@ class RunControlStoreTest {
         assertEquals(original, store.current)
         assertThrows(IllegalStateException::class.java) {
             store.setGoalBudgets(
-                com.helix.core.model
+                com.hilex.core.model
                     .GoalBudgets(maxGoalRounds = 7),
             )
         }

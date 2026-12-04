@@ -2,29 +2,29 @@ package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.OperationFootprint
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.policy.SessionPermissionResolution
-import com.helix.core.policy.SessionPermissionResolver
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.OperationFootprint
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.policy.SessionPermissionResolution
+import com.hilex.core.policy.SessionPermissionResolver
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -46,7 +46,7 @@ import kotlin.time.Duration.Companion.seconds
  * session-permission resolver, the two-state tool availability, and the preset rule tables are
  * enforced at the REAL execution entry (production Room + the storage-backed broker + the real
  * dispatcher, driven through the chat service's per-call entry
- * [com.helix.feature.conversation.application.ChatService.dispatchToolCall]). Every test asserts BOTH the side-effect
+ * [com.hilex.feature.conversation.application.ChatService.dispatchToolCall]). Every test asserts BOTH the side-effect
  * facts (did the tool actually run? was a card created? what is the durable call state?) and the
  * availability decision — never the outcome code alone.
  *

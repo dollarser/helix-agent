@@ -2,15 +2,15 @@ package com.hilex.app.backup
 
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.workspace.memory.MemoryScope
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.workspace.memory.MemoryScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -194,7 +194,7 @@ class BackupReinstallDeviceTest {
         artifactPath: String,
     ) {
         val restoredRoot =
-            com.helix.core.workspace.FileScopePath
+            com.hilex.core.workspace.FileScopePath
                 .fromModelReference(artifactPath)
                 .relativePath
                 .substringBefore('/')
@@ -203,15 +203,15 @@ class BackupReinstallDeviceTest {
         assertFalse(File(app.filesDir, "workspaces/app/work/skills/backup-fixture/SKILL.md").exists())
         val draftDirectory = File(app.filesDir, "workspaces/app/$restoredRoot/workspace/work/skills/backup-fixture")
         val draft =
-            com.helix.extensions.skills.SkillLoader().load(
+            com.hilex.extensions.skills.SkillLoader().load(
                 draftDirectory.toPath(),
-                com.helix.extensions.skills.SkillSource.USER_IMPORTED,
+                com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
             )
         assertEquals("Review before use.", draft.body.trim())
     }
 
     companion object {
-        const val PACKAGE = "com.helix.validation.backup.advanced.asrvalidation"
+        const val PACKAGE = "com.hilex.validation.backup.advanced.asrvalidation"
         private const val ARCHIVE = "synthetic-reinstall.zip"
         private const val PASSWORD = "SyntheticReinstallPass42"
         private const val FAKE_KEY = "FAKE_REINSTALL_KEY_NOT_A_REAL_CREDENTIAL"

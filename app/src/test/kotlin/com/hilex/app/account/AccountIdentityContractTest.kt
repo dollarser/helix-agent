@@ -1,9 +1,9 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.provider.api.wire.readHttpFailure
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.provider.api.wire.readHttpFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -125,7 +125,7 @@ class AccountIdentityContractTest {
                 val error = pending.await()
                 assertTrue(
                     "$operation must reject stale account",
-                    error is com.helix.provider.api.wire.WireRequestStateException,
+                    error is com.hilex.provider.api.wire.WireRequestStateException,
                 )
                 assertEquals("$operation must not reach transport", 0, sends)
                 assertTrue(account.signedIn.value)

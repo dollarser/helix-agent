@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.ScopeRootResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

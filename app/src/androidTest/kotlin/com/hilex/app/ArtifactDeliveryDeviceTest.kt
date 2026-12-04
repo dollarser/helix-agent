@@ -16,11 +16,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ArtifactEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafCancelToken
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.files.ConflictPolicy
 import com.hilex.app.files.ExportTarget
@@ -34,6 +29,11 @@ import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.openArtifactExternal
 import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.app.ui.startArtifactExport
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ArtifactEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafCancelToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

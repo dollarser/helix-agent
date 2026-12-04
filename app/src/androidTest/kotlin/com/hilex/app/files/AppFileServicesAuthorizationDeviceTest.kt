@@ -2,12 +2,12 @@ package com.hilex.app.files
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.AppDocumentBackends
 import com.hilex.app.AppFileServices
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

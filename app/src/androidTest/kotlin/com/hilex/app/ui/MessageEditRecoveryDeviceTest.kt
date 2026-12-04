@@ -1,16 +1,6 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.input.ChatSubmission
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.TurnInputFingerprint
@@ -19,6 +9,16 @@ import com.hilex.app.infrastructure.conversation.toInputSnapshot
 import com.hilex.app.test.bindFixtureLifecycle
 import com.hilex.app.test.fixtureAdmissionCommand
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.input.ChatSubmission
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

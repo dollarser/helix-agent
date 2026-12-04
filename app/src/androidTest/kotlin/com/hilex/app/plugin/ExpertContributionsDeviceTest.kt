@@ -1,12 +1,12 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillEnablementScope
 import com.hilex.app.HelixApplication
 import com.hilex.app.infrastructure.agent.ExpertProfileSnapshotCodec
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillEnablementScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

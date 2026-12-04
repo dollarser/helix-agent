@@ -1,16 +1,16 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.PromptContentRetention
-import com.helix.core.agent.PromptSource
-import com.helix.core.model.AgentMode
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.memory.MemoryContextSnapshot
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.MemorySummarySnapshot
 import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
+import com.hilex.core.agent.PromptContentRetention
+import com.hilex.core.agent.PromptSource
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.memory.MemoryContextSnapshot
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.MemorySummarySnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame

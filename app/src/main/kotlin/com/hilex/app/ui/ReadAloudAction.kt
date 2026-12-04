@@ -18,12 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.ui.shared.SharedSheet
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.account.AccountStatus
 import com.hilex.app.voice.ReadAloudPhase
 import com.hilex.app.voice.ReadAloudService
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

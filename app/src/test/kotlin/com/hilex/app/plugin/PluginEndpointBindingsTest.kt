@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.plugin.PluginEndpoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows

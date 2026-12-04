@@ -1,15 +1,15 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCompiler
-import com.helix.core.agent.ContextSegments
-import com.helix.core.agent.ContextSourceRow
-import com.helix.core.agent.ContextSourceSnapshot
-import com.helix.core.agent.ContextSummaryFormat
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.workspace.FileScopePath
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.agent.ContextCompiler
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.agent.ContextSourceRow
+import com.hilex.core.agent.ContextSourceSnapshot
+import com.hilex.core.agent.ContextSummaryFormat
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

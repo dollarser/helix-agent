@@ -2,10 +2,10 @@ package com.hilex.app.skills
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import com.helix.extensions.skills.BuiltInSkills
-import com.helix.extensions.skills.HelixHelpIdentity
-import com.helix.extensions.skills.SkillDocument
 import com.hilex.app.DistributionModuleRegistry
+import com.hilex.extensions.skills.BuiltInSkills
+import com.hilex.extensions.skills.HelixHelpIdentity
+import com.hilex.extensions.skills.SkillDocument
 
 /** PackageManager is the authority even for an isolated validation applicationId. */
 internal fun bundledSkills(context: Context): List<SkillDocument> {

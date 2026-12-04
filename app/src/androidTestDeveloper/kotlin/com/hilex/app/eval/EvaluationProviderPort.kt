@@ -1,7 +1,7 @@
 package com.hilex.app.eval
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProtocol
 
 /** Host-selected port on the dedicated emulator host, never a model-selected endpoint. */
 internal fun evaluationProviderPort(): Int {

@@ -5,12 +5,12 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.helix.core.agent.CancelResult
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.provider.api.ProbeOutcome
+import com.hilex.core.agent.CancelResult
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.provider.LoopbackModelServer
@@ -24,7 +24,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ConversationStopConsistencyDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()

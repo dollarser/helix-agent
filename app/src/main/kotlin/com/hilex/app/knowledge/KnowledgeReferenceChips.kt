@@ -26,9 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.input.KnowledgeReference
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.ui.shared.R as SharedR
 
 /** Same preview for editable drafts and immutable historical message citations. */
 @Composable

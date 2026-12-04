@@ -2,13 +2,13 @@ package com.hilex.app.runtimebridge
 
 import android.net.LocalSocket
 import android.os.Process
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.HostToolBridge
-import com.helix.tools.framework.ToolBridgeEndpoint
 import com.hilex.app.application.tools.ScriptReadObservations
 import com.hilex.app.application.tools.ScriptReadOwner
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.HostToolBridge
+import com.hilex.tools.framework.ToolBridgeEndpoint
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -147,7 +147,7 @@ internal class ScriptBridgeSession(
                 unresolved.remove(id)
             }
             reply
-        } catch (_: com.helix.core.model.ApprovalWaitCancelledException) {
+        } catch (_: com.hilex.core.model.ApprovalWaitCancelledException) {
             unresolved.remove(id)
             bridgeResult(id, ToolDispatchOutcome.Cancelled)
         } catch (_: Exception) {

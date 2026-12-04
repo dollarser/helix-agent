@@ -16,7 +16,7 @@ import com.hilex.app.projects.ProjectRecords
 import com.hilex.app.ui.ArtifactsScreenDestination
 import com.hilex.app.ui.TasksScreen
 import kotlinx.coroutines.CancellationException
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "TooGenericExceptionCaught", "SwallowedException")

@@ -1,7 +1,7 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.model.AgentMode
-import com.helix.core.storage.repository.ExpertProfile
+import com.hilex.core.model.AgentMode
+import com.hilex.core.storage.repository.ExpertProfile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray

@@ -10,11 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.wire.HttpFailureDetails
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.R
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.AccountTokenStorage
@@ -27,6 +22,11 @@ import com.hilex.app.voice.OfflineAsrModel
 import com.hilex.app.voice.ReadAloudService
 import com.hilex.app.voice.SpeechServiceSettings
 import com.hilex.app.voice.SpeechSettingsStore
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

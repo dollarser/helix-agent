@@ -6,12 +6,12 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.resolveFileScopePath
 import com.hilex.app.AppContainer
 import com.hilex.app.files.SafManualFileBackend
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.resolveFileScopePath
 import java.nio.file.Files
 
 /** A default location is a preference, not an authorization. All operations run on IO. */

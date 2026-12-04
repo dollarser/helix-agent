@@ -1,9 +1,9 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
 import com.hilex.app.eval.OwnedAccessibilityBackend
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,7 +39,7 @@ class MobileUsePluginRegistrationDeviceTest {
         val globalKey = globalKey()
         val originalLines = lines.lines(globalKey)
         val grants =
-            com.helix.extensions.mobileuse.config
+            com.hilex.extensions.mobileuse.config
                 .MobileUseGrantStore(lines::lines, lines::setLines, { service.catalog.selectionId(it, "mobile-use") })
         grants.configureGlobal(setOf(app.packageName), false)
         try {
@@ -51,13 +51,13 @@ class MobileUsePluginRegistrationDeviceTest {
             service.catalog.select(session, record.id, true)
             assertEquals(true, service.catalog.sourceAvailable(source, session))
             val center =
-                com.helix.extensions.mobileuse.automation
+                com.hilex.extensions.mobileuse.automation
                     .AutomationPermissionCenter(app)
             assertNotNull(center.conversationGrant(session))
             val persisted = service.catalog.selected(session)
             val accessibility = center.serviceState()
             val root =
-                com.helix.tools.deviceaccess.DeviceAccess
+                com.hilex.tools.deviceaccess.DeviceAccess
                     .root("mobile-use")
             val rootGrant = root?.cachedAppGrant
             service.setEnabled(record.id, false)
@@ -83,7 +83,7 @@ class MobileUsePluginRegistrationDeviceTest {
         }
     }
 
-    private fun globalKey() = com.helix.extensions.mobileuse.config.MobileUseGrantStore.CONFIG_KEY
+    private fun globalKey() = com.hilex.extensions.mobileuse.config.MobileUseGrantStore.CONFIG_KEY
 
     private fun mobileUseBinding() =
         container.toolPipeline.registry

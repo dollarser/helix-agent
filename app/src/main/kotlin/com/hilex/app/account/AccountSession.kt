@@ -1,10 +1,10 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -151,8 +151,8 @@ class AccountSession(
             gate.withLock {
                 if (expectedRevision != revision) {
                     if (tokens == null && !blocked) return@withLock null
-                    throw com.helix.provider.api.wire.WireRequestStateException(
-                        com.helix.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
+                    throw com.hilex.provider.api.wire.WireRequestStateException(
+                        com.hilex.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
                     )
                 }
                 load()
@@ -319,7 +319,7 @@ class AccountSession(
             try {
                 if (response.status !in 200..299) {
                     val details =
-                        com.helix.provider.api.wire
+                        com.hilex.provider.api.wire
                             .readHttpFailure(response)
                     cooldown.record(scope, endpoint, details)
                     throw AccountRequestFailure(details)
@@ -376,15 +376,15 @@ private class AccountServiceWire(
         }
         boundIdentity.compareAndSet(null, current.identity)
         if (boundIdentity.get() != current.identity) {
-            throw com.helix.provider.api.wire.WireRequestStateException(
-                com.helix.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
+            throw com.hilex.provider.api.wire.WireRequestStateException(
+                com.hilex.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
             )
         }
         val logicalRequest =
             WireRequest(
                 request.method,
                 request.url,
-                com.helix.provider.api.wire.RequestDiagnostics
+                com.hilex.provider.api.wire.RequestDiagnostics
                     .headers(request.headers),
                 request.body,
             )
@@ -400,8 +400,8 @@ private class AccountServiceWire(
         fun checkIdentity() {
             if (account.revision != revision || account.identity != current.identity) {
                 body.close()
-                throw com.helix.provider.api.wire.WireRequestStateException(
-                    com.helix.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
+                throw com.hilex.provider.api.wire.WireRequestStateException(
+                    com.hilex.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
                 )
             }
         }
@@ -432,7 +432,7 @@ private class AccountServiceWire(
     ): WireResponse {
         val details =
             try {
-                com.helix.provider.api.wire
+                com.hilex.provider.api.wire
                     .readHttpFailure(response)
             } finally {
                 response.body.close()
@@ -446,8 +446,8 @@ private class AccountServiceWire(
                 return errorResponse(failure.details)
             } ?: return errorResponse(401)
         if (next.identity != current.identity) {
-            throw com.helix.provider.api.wire.WireRequestStateException(
-                com.helix.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
+            throw com.hilex.provider.api.wire.WireRequestStateException(
+                com.hilex.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_CHANGED,
             )
         }
         if (request.method != "GET") return errorResponse(details)
@@ -468,7 +468,7 @@ private class AccountServiceWire(
         if (response.status != 429) return response
         val details =
             try {
-                com.helix.provider.api.wire
+                com.hilex.provider.api.wire
                     .readHttpFailure(response)
             } finally {
                 response.body.close()
@@ -498,11 +498,11 @@ private class AccountServiceWire(
 
     private fun errorResponse(status: Int) =
         errorResponse(
-            com.helix.provider.api.wire
+            com.hilex.provider.api.wire
                 .HttpFailureDetails(status),
         )
 
-    private fun errorResponse(details: com.helix.provider.api.wire.HttpFailureDetails): WireResponse {
+    private fun errorResponse(details: com.hilex.provider.api.wire.HttpFailureDetails): WireResponse {
         val bytes =
             if (details.detail == null && details.errorCode == null) {
                 ByteArray(0)
@@ -549,10 +549,10 @@ private class AccountServiceWire(
 }
 
 internal class AccountRequestFailure(
-    val details: com.helix.provider.api.wire.HttpFailureDetails,
+    val details: com.hilex.provider.api.wire.HttpFailureDetails,
 ) : IOException("Account request failed: HTTP ${details.status}") {
     constructor(status: Int) : this(
-        com.helix.provider.api.wire
+        com.hilex.provider.api.wire
             .HttpFailureDetails(status),
     )
 
@@ -561,6 +561,6 @@ internal class AccountRequestFailure(
 
 /** Sanitized local response/storage failure; never mislabeled as a network outage. */
 internal class AccountDataFailure :
-    com.helix.provider.api.wire.WireRequestStateException(
-        com.helix.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_UNAVAILABLE,
+    com.hilex.provider.api.wire.WireRequestStateException(
+        com.hilex.provider.api.wire.WireRequestStateException.Reason.ACCOUNT_UNAVAILABLE,
     )

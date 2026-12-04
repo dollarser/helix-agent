@@ -2,7 +2,7 @@ package com.hilex.app.audit
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,7 +50,7 @@ class CommandOutputSearchDeviceTest {
                 assertEquals("CREATED", storage.turns.resolve("turn").state)
                 val result = requireNotNull(storage.toolResults.byToolCall("call-1"))
                 val ref =
-                    com.helix.core.storage.content.ContentRef
+                    com.hilex.core.storage.content.ContentRef
                         .parse(requireNotNull(result.contentRef))
                 File(content, ref.relativePath).writeText("synthetic corruption")
                 val corrupted =

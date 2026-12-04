@@ -1,16 +1,16 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.Clock
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.policy.ApprovalBinding
-import com.helix.core.storage.dao.ApprovalDao
-import com.helix.core.storage.entity.ApprovalEntity
-import com.helix.core.storage.repository.ApprovalRepository
-import com.helix.tools.framework.ApprovalAcquisition
-import com.helix.tools.framework.ApprovalRequest
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.policy.ApprovalBinding
+import com.hilex.core.storage.dao.ApprovalDao
+import com.hilex.core.storage.entity.ApprovalEntity
+import com.hilex.core.storage.repository.ApprovalRepository
+import com.hilex.tools.framework.ApprovalAcquisition
+import com.hilex.tools.framework.ApprovalRequest
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant

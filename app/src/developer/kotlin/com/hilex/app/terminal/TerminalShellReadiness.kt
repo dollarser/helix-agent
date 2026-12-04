@@ -1,7 +1,7 @@
 package com.hilex.app.terminal
 
-import com.helix.runtime.proot.core.PtyOutputPage
-import com.helix.runtime.proot.ipc.PtySessionReply
+import com.hilex.runtime.proot.core.PtyOutputPage
+import com.hilex.runtime.proot.ipc.PtySessionReply
 
 /** Read the new PTY's shell prompt, without sending input or replaying a user command. */
 internal fun awaitShellPrompt(

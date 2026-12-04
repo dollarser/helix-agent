@@ -1,6 +1,6 @@
 package com.hilex.app.goal
 
-import com.helix.core.agent.Checkpoint
+import com.hilex.core.agent.Checkpoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.concurrent.ConcurrentLinkedQueue

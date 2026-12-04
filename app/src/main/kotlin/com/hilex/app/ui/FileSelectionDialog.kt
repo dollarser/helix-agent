@@ -20,14 +20,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafTreeScopeService
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.FeatureFiles
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileSourceKind
-import com.helix.ui.shared.R as SharedR
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafTreeScopeService
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.R as SharedR
 
 typealias FileSelectionContent = @Composable ((FileScopePath) -> Unit, () -> Unit) -> Unit
 

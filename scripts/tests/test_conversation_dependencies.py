@@ -4,7 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / 'app/src/main/kotlin/com/hilex/app/ui'
-PRESENTATION = ROOT / 'feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation'
+PRESENTATION = ROOT / 'feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation'
 
 
 class ConversationDependenciesTest(unittest.TestCase):

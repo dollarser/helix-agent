@@ -5,8 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import com.helix.core.storage.content.DocumentReadAccess
-import com.helix.core.storage.content.DocumentStorage
+import com.hilex.core.storage.content.DocumentReadAccess
+import com.hilex.core.storage.content.DocumentStorage
 
 /** Reads one library within its actual OS-granted tree. Never acquires a grant or writes. */
 internal class LibraryRestoreTree(

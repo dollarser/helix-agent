@@ -1,9 +1,9 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

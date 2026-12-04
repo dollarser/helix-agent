@@ -1,8 +1,8 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import java.util.UUID
 
 /** Persisted historical fixtures; not a replacement production creation API. */

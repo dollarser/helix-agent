@@ -1,6 +1,6 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.RecoveryInspectionIdentity
+import com.hilex.core.agent.RecoveryInspectionIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

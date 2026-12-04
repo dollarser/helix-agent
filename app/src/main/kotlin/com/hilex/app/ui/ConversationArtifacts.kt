@@ -20,16 +20,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.SharedSheet
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Read-only session outputs. Closing or switching sessions discards only presentation state. */
 @Composable

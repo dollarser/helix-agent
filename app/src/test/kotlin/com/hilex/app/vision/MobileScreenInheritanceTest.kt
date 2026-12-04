@@ -1,15 +1,15 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.Clock
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.VisualArtifact
-import com.helix.core.policy.AutomationSessionScope
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.VisualArtifact
+import com.hilex.core.policy.AutomationSessionScope
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

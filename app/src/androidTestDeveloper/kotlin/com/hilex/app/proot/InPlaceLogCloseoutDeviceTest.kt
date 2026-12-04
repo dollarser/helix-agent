@@ -3,24 +3,24 @@ package com.hilex.app.proot
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolCallState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.core.LiveJobWorkspace
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.chat.ToolResultReadTool
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.core.LiveJobWorkspace
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -362,7 +362,7 @@ class InPlaceLogCloseoutDeviceTest {
                     put("jobId", spec.jobId)
                     put("inputHash", spec.inputManifestSha256)
                 }
-            com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client
                 .ProotResultClient(supervisor)
                 .acknowledge(terminal())
             storage.close()
@@ -375,7 +375,7 @@ class InPlaceLogCloseoutDeviceTest {
                 client.cancel(spec.jobId)
                 val record = terminal()
                 if (discardUnstoredResult || store.readLocal("turn", "call") != null) {
-                    com.helix.runtime.proot.client
+                    com.hilex.runtime.proot.client
                         .ProotResultClient(supervisor)
                         .acknowledge(record)
                 }

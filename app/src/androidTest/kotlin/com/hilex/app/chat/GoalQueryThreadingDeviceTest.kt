@@ -2,8 +2,8 @@ package com.hilex.app.chat
 
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.HelixApplication
+import com.hilex.feature.conversation.application.ChatService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -29,7 +29,7 @@ class GoalQueryThreadingDeviceTest {
                 service.createGoal(
                     "Owned threading fixture",
                     emptyList(),
-                    com.helix.core.model
+                    com.hilex.core.model
                         .GoalBudgets(1),
                 )
             try {

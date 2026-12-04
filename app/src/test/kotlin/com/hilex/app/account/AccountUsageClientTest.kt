@@ -1,7 +1,7 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -15,7 +15,7 @@ class AccountUsageClientTest {
                 AccountUsageClient(
                     testAccount(),
                     object : WireClient {
-                        override suspend fun open(request: WireRequest): com.helix.provider.api.wire.WireResponse {
+                        override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
                             requests += request
                             return accountResponse(
                                 200,
@@ -84,7 +84,7 @@ class AccountUsageClientTest {
             var requests = 0
             val transport =
                 object : WireClient {
-                    override suspend fun open(request: WireRequest): com.helix.provider.api.wire.WireResponse {
+                    override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
                         requests++
                         return accountResponse(200, document)
                     }
@@ -102,7 +102,7 @@ class AccountUsageClientTest {
             AccountUsageClient(
                 account,
                 object : WireClient {
-                    override suspend fun open(request: WireRequest): com.helix.provider.api.wire.WireResponse {
+                    override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
                         requests++
                         account.logout()
                         return accountResponse(200, "{}")

@@ -3,23 +3,23 @@ package com.hilex.app.plugin
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -196,7 +196,7 @@ class PluginFileWorkflowModelDeviceTest {
             else -> error("Invalid pluginFileFormat")
         }
 
-    private fun verifyPromptDiagnostics(calls: List<com.helix.core.storage.entity.ModelCallEntity>) {
+    private fun verifyPromptDiagnostics(calls: List<com.hilex.core.storage.entity.ModelCallEntity>) {
         assertTrue("No real model request records", calls.isNotEmpty())
         calls.forEach { call ->
             val sections = Json.parseToJsonElement(requireNotNull(call.promptSections)).jsonArray.map { it.jsonObject }

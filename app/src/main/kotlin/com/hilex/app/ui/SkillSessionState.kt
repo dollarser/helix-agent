@@ -4,10 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

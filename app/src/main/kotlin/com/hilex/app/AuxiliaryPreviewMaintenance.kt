@@ -2,8 +2,8 @@ package com.hilex.app
 
 import android.content.Context
 import android.util.Log
-import com.helix.core.storage.AuxiliaryPreviewDatabase
-import com.helix.core.storage.PreviewDatabaseResetRequired
+import com.hilex.core.storage.AuxiliaryPreviewDatabase
+import com.hilex.core.storage.PreviewDatabaseResetRequired
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 

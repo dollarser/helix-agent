@@ -13,7 +13,7 @@ import time
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 
 PACKAGE = ADVANCED
-SERVICE = 'com.helix.runtime.cli.app.CliRuntimeService'
+SERVICE = 'com.hilex.runtime.cli.app.CliRuntimeService'
 COMPONENT = PACKAGE + '/' + SERVICE
 
 

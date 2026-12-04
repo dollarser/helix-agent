@@ -27,9 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.helix.extensions.mcp.McpHandshakeSnapshot
-import com.helix.extensions.mcp.oauth.McpOAuthVendor
-import com.helix.extensions.mcp.oauth.mcpOAuthVendor
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.oauth.McpOAuthVendor
+import com.hilex.extensions.mcp.oauth.mcpOAuthVendor
 import com.hilex.app.R
 import com.hilex.app.mcp.oauth.McpOAuthResult
 import com.hilex.app.plugin.InstalledEndpoint
@@ -47,7 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 // Shared import action state preserves cancellation; settings/permission destinations remain explicit UI callbacks.
@@ -656,7 +656,7 @@ private fun OAuthAuthSection(
     var connecting by remember(endpoint.id) { mutableStateOf(false) }
     var clientSetupBusy by remember(endpoint.id, endpoint.endpoint.url) { mutableStateOf(false) }
     var deviceCodeResp by remember(endpoint.id) {
-        mutableStateOf<com.helix.extensions.mcp.oauth.McpDeviceCodeResponse?>(null)
+        mutableStateOf<com.hilex.extensions.mcp.oauth.McpDeviceCodeResponse?>(null)
     }
     var devicePolling by remember(endpoint.id) { mutableStateOf(false) }
     var pollingJob by remember(endpoint.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -888,7 +888,7 @@ private fun OAuthAuthSection(
 @Composable
 @Suppress("FunctionName")
 private fun GitHubDeviceCodeCard(
-    resp: com.helix.extensions.mcp.oauth.McpDeviceCodeResponse,
+    resp: com.hilex.extensions.mcp.oauth.McpDeviceCodeResponse,
     devicePolling: Boolean,
     onCancel: () -> Unit,
 ) {
@@ -931,7 +931,7 @@ private fun GitHubDeviceCodeCard(
 private suspend fun pollDeviceTokenUntilFinished(
     service: PluginService,
     endpoint: InstalledEndpoint,
-    resp: com.helix.extensions.mcp.oauth.McpDeviceCodeResponse,
+    resp: com.hilex.extensions.mcp.oauth.McpDeviceCodeResponse,
     onSuccess: suspend () -> Unit,
     onError: (String?) -> Unit,
 ) {
@@ -947,20 +947,20 @@ private suspend fun pollDeviceTokenUntilFinished(
                     service.pollDeviceTokenOnce(endpoint, resp.attemptState)
                 }
             when (pollResult) {
-                is com.helix.extensions.mcp.oauth.McpDevicePollResult.Success -> {
+                is com.hilex.extensions.mcp.oauth.McpDevicePollResult.Success -> {
                     onSuccess()
                     finished = true
                 }
 
-                is com.helix.extensions.mcp.oauth.McpDevicePollResult.SlowDown -> {
+                is com.hilex.extensions.mcp.oauth.McpDevicePollResult.SlowDown -> {
                     interval += 5L
                 }
 
-                is com.helix.extensions.mcp.oauth.McpDevicePollResult.Pending -> {
+                is com.hilex.extensions.mcp.oauth.McpDevicePollResult.Pending -> {
                     // Continue polling
                 }
 
-                is com.helix.extensions.mcp.oauth.McpDevicePollResult.Error -> {
+                is com.hilex.extensions.mcp.oauth.McpDevicePollResult.Error -> {
                     onError(pollResult.message)
                     finished = true
                 }
@@ -979,7 +979,7 @@ private suspend fun pollDeviceTokenUntilFinished(
 @Suppress("FunctionName")
 private fun PluginSkillPreview(
     service: PluginService,
-    key: com.helix.extensions.skills.SkillKey,
+    key: com.hilex.extensions.skills.SkillKey,
 ) {
     var content by remember(key) { mutableStateOf<String?>(null) }
     var failed by remember(key) { mutableStateOf(false) }

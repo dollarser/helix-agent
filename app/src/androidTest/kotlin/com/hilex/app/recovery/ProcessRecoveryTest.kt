@@ -3,19 +3,19 @@ package com.hilex.app.recovery
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.RecoveryCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalState
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.feature.conversation.application.recovery.TurnRecoveryClaim
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.RecoveryCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.feature.conversation.application.recovery.TurnRecoveryClaim
 import com.hilex.app.AppInitialization
 import com.hilex.app.infrastructure.agent.RoomTurnRecoveryStore
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
@@ -33,7 +33,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import com.helix.core.model.TurnState as Phase
+import com.hilex.core.model.TurnState as Phase
 
 /**
  * Process-restart recovery fixture (verification matrix HXA-015, "进程恢复 fixture").

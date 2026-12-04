@@ -5,13 +5,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.helix.feature.conversation.presentation.EmptyConversationHint
+import com.hilex.feature.conversation.presentation.EmptyConversationHint
 import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** UI-only fixture. No model, network, permissions or device controls are invoked. */
 class TaskFirstEntryDeviceTest {

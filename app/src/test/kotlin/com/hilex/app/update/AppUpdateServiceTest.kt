@@ -91,9 +91,9 @@ class AppUpdateServiceTest {
     @Test fun bothOfficialIdentitiesSelectTheirOwnArtifactAndLabel() {
         val releases =
             UpdateManifest.parse(
-                manifest(row(pkg = "com.hilex.agent"), row(pkg = "com.hilex.agent.advanced")),
+                manifest(row(pkg = "com.hilex.agent"), row(pkg = "com.hilex.agent.pro")),
             )
-        for ((pkg, label) in listOf("com.hilex.agent" to "Standard", "com.hilex.agent.advanced" to "Advanced")) {
+        for ((pkg, label) in listOf("com.hilex.agent" to "Standard", "com.hilex.agent.pro" to "Advanced")) {
             val selected = UpdateManifest.newestCompatible(releases, pkg, releases.first().abis)
             assertEquals(pkg, selected?.packageName)
             assertEquals(label, selected?.channel?.label)
@@ -104,7 +104,7 @@ class AppUpdateServiceTest {
         runBlocking {
             for (pkg in listOf(
                 "com.helix.agent",
-                "com.helix.agent.developer",
+                "com.hilex.agent.developer",
                 "com.hilex.agent.developer",
                 "com.hilex.agent.extra",
             )) {
@@ -253,7 +253,7 @@ class AppUpdateServiceTest {
                     ).build()
                     .newCall(request)
             }
-        return AppUpdateService("0.1.0", "com.hilex.agent.advanced", listOf("arm64-v8a"), factory, timeoutMillis)
+        return AppUpdateService("0.1.0", "com.hilex.agent.pro", listOf("arm64-v8a"), factory, timeoutMillis)
     }
 
     private suspend fun failure(
@@ -328,7 +328,7 @@ class AppUpdateServiceTest {
 
     private fun row(
         version: String = "0.1.0",
-        pkg: String = "com.hilex.agent.advanced",
+        pkg: String = "com.hilex.agent.pro",
         abi: String = "arm64-v8a",
     ) = """
         {"versionName":"$version","versionCode":1,"packageName":"$pkg","abis":["$abi"],

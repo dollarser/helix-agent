@@ -7,20 +7,20 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationDeviceOperation
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.extensions.mobileuse.automation.backend.RootAutomationBackend
-import com.helix.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
-import com.helix.tools.deviceaccess.DeviceAccess
 import com.hilex.app.HelixApplication
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.automation.backend.RootAutomationBackend
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
+import com.hilex.tools.deviceaccess.DeviceAccess
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -69,7 +69,7 @@ class BackendInstallModelDeviceTest {
             var failure: String? = null
             var passed = false
             try {
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.pluginService.setEnabled(plugin.id, true)
                 selection.select(session, emptySet(), true)
                 c.sessionPermissionEdit.saveSessionConfig(
@@ -186,6 +186,6 @@ class BackendInstallModelDeviceTest {
     }
 
     companion object {
-        const val PACKAGE = "com.helix.validation.installfixture"
+        const val PACKAGE = "com.hilex.validation.installfixture"
     }
 }

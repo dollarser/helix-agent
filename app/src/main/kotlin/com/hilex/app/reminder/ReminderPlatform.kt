@@ -9,10 +9,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderEvent
 import com.hilex.app.MainActivity
 import com.hilex.app.R
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderEvent
 
 interface ReminderDelivery {
     fun schedule(item: LocalReminder): String
@@ -160,6 +160,6 @@ class ReminderPlatform(
 
     companion object {
         const val CHANNEL = "local-reminders-v1"
-        const val ACTION_FIRE = "com.helix.reminder.FIRE"
+        const val ACTION_FIRE = "com.hilex.reminder.FIRE"
     }
 }

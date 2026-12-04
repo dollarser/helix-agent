@@ -6,22 +6,22 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.NoCancellation
-import com.helix.extensions.documents.DocumentSnapshot
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.LoadedImage
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.VisionImageSource
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.NoCancellation
+import com.hilex.extensions.documents.DocumentSnapshot
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -46,7 +46,7 @@ class ScannedPdfLiveModelDeviceTest {
             org.junit.Assume.assumeTrue("Explicit scanned-PDF model opt-in absent", optIn != null)
             require(optIn == "true")
             val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             app.account.restore()
             check(app.account.signedIn.value)
             val root = File(app.cacheDir, "scanned-live-${UUID.randomUUID()}").apply { mkdirs() }

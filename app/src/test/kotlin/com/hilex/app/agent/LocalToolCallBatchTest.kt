@@ -1,7 +1,7 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.BufferedModelToolCall
-import com.helix.core.agent.LocalToolCallBatch
+import com.hilex.core.agent.BufferedModelToolCall
+import com.hilex.core.agent.LocalToolCallBatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows

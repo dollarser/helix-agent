@@ -1,9 +1,9 @@
 package com.hilex.app.mcp
 
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.model.ToolName
-import com.helix.tools.framework.ToolDescriptor
 import com.hilex.app.application.tools.ToolModelSchemaProjection
+import com.hilex.core.agent.ModelInputEstimate
+import com.hilex.core.model.ToolName
+import com.hilex.tools.framework.ToolDescriptor
 
 /** Exposure-only byte budgets. New discoveries remain complete; context admission is authoritative. */
 internal object ToolDiscoveryWorkset {

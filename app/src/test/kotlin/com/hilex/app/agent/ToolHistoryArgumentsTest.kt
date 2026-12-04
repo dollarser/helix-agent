@@ -1,8 +1,8 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.BufferedModelToolCall
-import com.helix.core.agent.LocalToolCallBatch
 import com.hilex.app.chat.ChatToolMessageEncoder
+import com.hilex.core.agent.BufferedModelToolCall
+import com.hilex.core.agent.LocalToolCallBatch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

@@ -2,14 +2,14 @@ package com.hilex.app.documents
 
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.extensions.documents.DocumentLimits
-import com.helix.extensions.documents.HtmlPdfTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutor
 import com.hilex.app.APP_SCOPE_ID
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.extensions.documents.DocumentLimits
+import com.hilex.extensions.documents.HtmlPdfTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay

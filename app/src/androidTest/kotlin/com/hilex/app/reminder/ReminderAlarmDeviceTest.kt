@@ -1,9 +1,9 @@
 package com.hilex.app.reminder
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderStore
 import com.hilex.app.HelixApplication
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

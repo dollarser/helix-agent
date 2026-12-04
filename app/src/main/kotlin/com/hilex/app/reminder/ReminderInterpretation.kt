@@ -1,9 +1,9 @@
 package com.hilex.app.reminder
 
-import com.helix.core.model.ReminderRepeat
-import com.helix.core.storage.reminder.LocalReminder
 import com.hilex.app.provider.ConfirmedTextAnalysis
 import com.hilex.app.provider.PreparedTextAnalysis
+import com.hilex.core.model.ReminderRepeat
+import com.hilex.core.storage.reminder.LocalReminder
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.time.Instant

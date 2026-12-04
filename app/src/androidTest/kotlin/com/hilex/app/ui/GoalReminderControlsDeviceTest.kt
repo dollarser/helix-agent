@@ -16,18 +16,18 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkManager
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.goal.GoalReminderPayload
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -117,7 +117,7 @@ class GoalReminderControlsDeviceTest {
                 compose.onNodeWithTag("goal-budget-$index").performScrollTo().performTextReplacement(value)
             }
             val expected =
-                com.helix.core.agent.GoalBudgetDefaults.VALUE
+                com.hilex.core.agent.GoalBudgetDefaults.VALUE
                     .copy(maxGoalRounds = 5)
             compose.onNodeWithTag("goal-save").performClick()
             compose.waitUntil(10_000) {

@@ -1,7 +1,7 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ToolCallState
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ToolCallState
 
 /** A commit returns only after all durable result and Goal-accounting facts are committed. */
 internal interface ToolSettlementStore {

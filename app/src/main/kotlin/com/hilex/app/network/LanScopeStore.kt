@@ -1,8 +1,8 @@
 package com.hilex.app.network
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.policy.NetworkOriginScope
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.policy.NetworkOriginScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

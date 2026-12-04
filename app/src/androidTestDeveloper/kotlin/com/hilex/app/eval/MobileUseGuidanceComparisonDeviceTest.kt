@@ -2,17 +2,17 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.provider.api.ModelProvider
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.provider.api.ModelProvider
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking

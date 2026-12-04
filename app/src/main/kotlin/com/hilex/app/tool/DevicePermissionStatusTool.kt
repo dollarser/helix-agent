@@ -2,15 +2,15 @@ package com.hilex.app.tool
 
 import android.content.Context
 import android.content.pm.PackageManager
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.deviceaccess.DeviceAccessModule
 import com.hilex.app.ui.PermissionFlow
 import com.hilex.app.ui.SystemPermissionRequest
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 
 internal object DevicePermissionStatusTool {
     const val NAME = "device_permission_status"

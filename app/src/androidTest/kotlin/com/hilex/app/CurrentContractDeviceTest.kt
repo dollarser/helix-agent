@@ -2,12 +2,12 @@ package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.repository.SessionRunControlRecord
 import com.hilex.app.mcp.ToolDiscoveryWorkset
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.repository.SessionRunControlRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

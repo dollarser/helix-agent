@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.feature.conversation.application.ConversationLaunchStore
-import com.helix.feature.conversation.application.ConversationLaunchTarget
 import com.hilex.app.internal.LineStore
+import com.hilex.feature.conversation.application.ConversationLaunchStore
+import com.hilex.feature.conversation.application.ConversationLaunchTarget
 
 /**
  * App-level navigation preference for the conversation-first shell.

@@ -1,8 +1,8 @@
 package com.hilex.app.files
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.ScopeRootResolver
 import com.hilex.app.HelixApplication
+import com.hilex.core.workspace.ScopeRootResolver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

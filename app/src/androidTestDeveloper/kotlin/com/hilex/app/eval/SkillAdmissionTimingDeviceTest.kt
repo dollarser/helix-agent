@@ -4,27 +4,27 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnContextAssembler
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.agent.turn.TurnAdmissionCommand
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.agent.turn.TurnLifecycleStore
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.chat.sseResponse
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnContextAssembler
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.agent.turn.TurnAdmissionCommand
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnLifecycleStore
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -157,7 +157,7 @@ class SkillAdmissionTimingDeviceTest {
                         try {
                             withTimeout(240_000) {
                                 var at = now()
-                                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                                 times["profile_switch_ms"] = now() - at
                                 at = now()
                                 val permissions = SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)

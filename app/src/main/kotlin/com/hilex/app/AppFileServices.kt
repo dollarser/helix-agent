@@ -2,30 +2,30 @@ package com.hilex.app
 
 import android.content.Context
 import androidx.core.net.toUri
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.feature.files.ContentResolverSafDestinationOpener
-import com.helix.feature.files.ContentResolverSafDestinationReReader
-import com.helix.feature.files.ContentResolverSafDestinationVerifier
-import com.helix.feature.files.ContentResolverSafGrantProbe
-import com.helix.feature.files.ContentResolverSafMetadataReader
-import com.helix.feature.files.ContentResolverSafPermissionRelease
-import com.helix.feature.files.ContentResolverSafSourceOpener
-import com.helix.feature.files.ContentResolverSafTreeCheck
-import com.helix.feature.files.ContentResolverSafTreeDestination
-import com.helix.feature.files.ContentResolverSafTreeLister
-import com.helix.feature.files.ContentResolverSafTreeReader
-import com.helix.feature.files.SafExportPipeline
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafImportExportAccess
-import com.helix.feature.files.SafImportPipeline
-import com.helix.feature.files.SafTreeScopeAccess
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.files.BoundDocumentBackend
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.SafManualFileBackend
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.feature.files.ContentResolverSafDestinationOpener
+import com.hilex.feature.files.ContentResolverSafDestinationReReader
+import com.hilex.feature.files.ContentResolverSafDestinationVerifier
+import com.hilex.feature.files.ContentResolverSafGrantProbe
+import com.hilex.feature.files.ContentResolverSafMetadataReader
+import com.hilex.feature.files.ContentResolverSafPermissionRelease
+import com.hilex.feature.files.ContentResolverSafSourceOpener
+import com.hilex.feature.files.ContentResolverSafTreeCheck
+import com.hilex.feature.files.ContentResolverSafTreeDestination
+import com.hilex.feature.files.ContentResolverSafTreeLister
+import com.hilex.feature.files.ContentResolverSafTreeReader
+import com.hilex.feature.files.SafExportPipeline
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafImportExportAccess
+import com.hilex.feature.files.SafImportPipeline
+import com.hilex.feature.files.SafTreeScopeAccess
+import com.hilex.feature.files.SafTreeScopeService
 
 /**
  * SAF file import/export bundle (HXA-044, platform adapter layer). [SafGrantStore] holds the
@@ -233,7 +233,7 @@ internal class AppFileServices(
 
                             id.startsWith(SafGrantStore.SCOPE_ID_PREFIX) -> {
                                 runCatching {
-                                    safTree.resolve(id, com.helix.feature.files.SafAccessMode.WRITE)
+                                    safTree.resolve(id, com.hilex.feature.files.SafAccessMode.WRITE)
                                 }.isSuccess
                             }
 

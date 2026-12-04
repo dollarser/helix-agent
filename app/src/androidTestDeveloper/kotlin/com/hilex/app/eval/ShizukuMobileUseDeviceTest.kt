@@ -3,19 +3,19 @@ package com.hilex.app.eval
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -61,7 +61,7 @@ class ShizukuMobileUseDeviceTest {
         require(plugin.enabled) { "Mobile Use must already be enabled" }
         container.pluginService.catalog.select(session, plugin.id, true)
         try {
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             if (rootMode) prepareRoot()
             com.hilex.app.eval
                 .selectMobileUseForTest(session, emptySet(), wholePhone = true)
@@ -164,7 +164,7 @@ class ShizukuMobileUseDeviceTest {
         installer: String,
     ) {
         val call =
-            com.helix.tools.framework.ExecutableToolCall(
+            com.hilex.tools.framework.ExecutableToolCall(
                 "observe-installer",
                 "ui_device",
                 "3",
@@ -173,16 +173,16 @@ class ShizukuMobileUseDeviceTest {
                 java.time.Instant
                     .now()
                     .plusSeconds(30),
-                com.helix.core.model.NoCancellation,
+                com.hilex.core.model.NoCancellation,
                 sessionId = session,
                 authorizationScopeRef = center.conversationGrant(session)?.scope?.toScopeRef(),
             )
         val port =
-            com.helix.extensions.mobileuse.automation
+            com.hilex.extensions.mobileuse.automation
                 .PermissionCenterDevicePort(center)
                 .forCall(call)
         val deadline = SystemClock.elapsedRealtime() + 25_000
-        var previous: com.helix.extensions.mobileuse.automation.AutomationDisplayTarget? = null
+        var previous: com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget? = null
         var stable = 0
         while (stable < 6 && SystemClock.elapsedRealtime() < deadline) {
             val current = port.observe().frame?.target

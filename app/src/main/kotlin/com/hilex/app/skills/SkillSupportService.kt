@@ -1,12 +1,12 @@
 package com.hilex.app.skills
 
-import com.helix.extensions.skills.SkillDocument
-import com.helix.extensions.skills.SkillFileInfo
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.PluginSetupReason
+import com.hilex.extensions.skills.SkillDocument
+import com.hilex.extensions.skills.SkillFileInfo
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillSource
 
 /** Describes content and published capabilities. It never connects, selects or authorizes a tool. */
 class SkillSupportService(
@@ -75,5 +75,5 @@ internal fun browserCapabilityProvided(
 ): Boolean =
     snapshot.enabled && (!sessionBound || snapshot.selected) &&
         snapshot.components.any {
-            it.kind == com.helix.extensions.plugin.PluginComponentKind.BROWSER && it.ready
+            it.kind == com.hilex.extensions.plugin.PluginComponentKind.BROWSER && it.ready
         }

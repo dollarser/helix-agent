@@ -1,21 +1,21 @@
 package com.hilex.app.connector
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SecretAlias
-import com.helix.core.policy.NetworkOriginScope
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.mcp.McpAppService
 import com.hilex.app.mcp.McpStorageBridge
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.provider.InAppMcpServer
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.policy.NetworkOriginScope
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -277,8 +277,8 @@ class ConnectorSendBoundaryDeviceTest {
                     },
             )
         private val endpoint = record.endpoints.single()
-        private val descriptor: com.helix.tools.framework.ToolDescriptor
-        private val captured: com.helix.tools.framework.ToolExecutor
+        private val descriptor: com.hilex.tools.framework.ToolDescriptor
+        private val captured: com.hilex.tools.framework.ToolExecutor
 
         init {
             c.storage.sessions.create(session, "Send boundary", null, null, 0)

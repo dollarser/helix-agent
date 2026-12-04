@@ -7,15 +7,15 @@ import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.extensions.mobileuse.automation.AutomationActionStatus
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationPoint
-import com.helix.extensions.mobileuse.automation.AutomationStroke
-import com.helix.extensions.mobileuse.automation.PermissionCenterDevicePort
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
+import com.hilex.extensions.mobileuse.automation.AutomationStroke
+import com.hilex.extensions.mobileuse.automation.PermissionCenterDevicePort
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -163,7 +163,7 @@ class InstallerTouchFilterDeviceTest {
         }
 
     private fun installed(automation: UiAutomation): Boolean =
-        shell(automation, "pm path com.helix.validation.installfixture").startsWith("package:")
+        shell(automation, "pm path com.hilex.validation.installfixture").startsWith("package:")
 
     private fun stableInstallerBounds(automation: UiAutomation): Rect {
         val deadline = SystemClock.elapsedRealtime() + 10_000
@@ -184,11 +184,11 @@ class InstallerTouchFilterDeviceTest {
     }
 
     private fun stableCapture(
-        device: com.helix.extensions.mobileuse.automation.AutomationDevicePort,
+        device: com.hilex.extensions.mobileuse.automation.AutomationDevicePort,
         call: ExecutableToolCall,
     ): Pair<
-        com.helix.extensions.mobileuse.automation.AutomationFrame,
-        com.helix.extensions.mobileuse.automation.AutomationScreenshot,
+        com.hilex.extensions.mobileuse.automation.AutomationFrame,
+        com.hilex.extensions.mobileuse.automation.AutomationScreenshot,
     > {
         repeat(10) {
             Thread.sleep(300)

@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** The same model list and adder are used before and after a service is created. */
 @Suppress("LongParameterList", "LongMethod")

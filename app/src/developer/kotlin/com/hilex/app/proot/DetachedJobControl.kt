@@ -1,12 +1,12 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -54,7 +54,7 @@ internal class DetachedJobControl(
     companion object {
         fun create(
             context: android.content.Context,
-            storage: com.helix.core.storage.HelixStorage,
+            storage: com.hilex.core.storage.HelixStorage,
             ownership: ExecutionOwnership,
         ): DetachedJobControl {
             val bindings = ProotJobBindingStore(storage)

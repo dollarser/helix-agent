@@ -46,14 +46,14 @@ class ManualSharedFileDeviceTest {
             val pipeline = compose.container().toolPipeline
             val descriptor =
                 pipeline.registry.resolve(
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName("read"),
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolVersion(1),
                 )
             val result =
                 pipeline.registry.executor(descriptor.name, descriptor.version).execute(
-                    com.helix.tools.framework.ExecutableToolCall(
+                    com.hilex.tools.framework.ExecutableToolCall(
                         toolCallId = "manual-boundary",
                         toolName = "read",
                         toolVersion = "1",
@@ -61,15 +61,15 @@ class ManualSharedFileDeviceTest {
                             kotlinx.serialization.json.buildJsonObject {
                                 put("path", kotlinx.serialization.json.JsonPrimitive("scope:$scope:$name/original.txt"))
                             },
-                        executionTarget = com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                        executionTarget = com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                         deadline =
                             java.time.Instant
                                 .now()
                                 .plusSeconds(10),
-                        cancel = com.helix.core.model.NoCancellation,
+                        cancel = com.hilex.core.model.NoCancellation,
                     ),
                 )
-            assertTrue(result is com.helix.tools.framework.ToolExecutorResult.Failed)
+            assertTrue(result is com.hilex.tools.framework.ToolExecutorResult.Failed)
             assertTrue(manager.makeDirectory(scope, name, "destination") is FileOpResult.Ok)
             assertTrue(
                 manager.copy(scope, "$name/original.txt", "$name/destination/copy.txt", false) is FileOpResult.Ok,

@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.agent.ContextSegments
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolImageOmission
-import com.helix.core.model.ToolName
 import com.hilex.app.localmodel.LocalRuntimeCodec
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.agent.ModelInputEstimate
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolImageOmission
+import com.hilex.core.model.ToolName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,21 +38,21 @@ class ToolImageProjectionContractTest {
             val message = original.copy(imageOmission = reason)
             val request = request(message)
             val responses =
-                com.helix.provider.openai.responses
+                com.hilex.provider.openai.responses
                     .ResponsesRequestEncoder(
-                        com.helix.provider.openai.responses
+                        com.hilex.provider.openai.responses
                             .ImageResolver { error("no pixels permitted") },
                     ).encode(request)
             val chat =
-                com.helix.provider.openai.chat
+                com.hilex.provider.openai.chat
                     .ChatCompletionsRequestEncoder(
-                        com.helix.provider.openai.chat
+                        com.hilex.provider.openai.chat
                             .ImageResolver { error("no pixels permitted") },
                     ).encode(request)
             val anthropic =
-                com.helix.provider.anthropic
+                com.hilex.provider.anthropic
                     .AnthropicRequestEncoder(
-                        com.helix.provider.anthropic
+                        com.hilex.provider.anthropic
                             .ImageResolver { error("no pixels permitted") },
                     ).encode(request)
             val local = LocalRuntimeCodec.encode(request).toString(Charsets.UTF_8)
@@ -68,7 +68,7 @@ class ToolImageProjectionContractTest {
 
     private fun request(message: ModelMessage): ModelRequest {
         val call =
-            com.helix.core.model
+            com.hilex.core.model
                 .AssistantToolCall(ToolCallId("call"), ToolName("view_image"), "{}")
         return ModelRequest(
             "vision",

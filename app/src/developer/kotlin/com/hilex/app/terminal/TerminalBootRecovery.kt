@@ -1,7 +1,7 @@
 package com.hilex.app.terminal
 
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.internal.LineStore
+import com.hilex.tools.framework.ExecutionOwnership
 
 /** A missing Runtime journal is not exit proof. A later OS boot is; retain the observation/receipt. */
 internal class TerminalBootRecovery(

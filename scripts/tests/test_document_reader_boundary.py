@@ -13,7 +13,7 @@ A = GUARD.A
 
 class DocumentReaderBoundaryTest(unittest.TestCase):
     def test_both_channels_require_an_isolated_non_exported_parser(self):
-        for package in ('com.hilex.agent', 'com.hilex.agent.advanced'):
+        for package in ('com.hilex.agent', 'com.hilex.agent.pro'):
             for process in (':document_reader', package + ':document_reader'):
                 app = ET.Element('application')
                 service = ET.SubElement(app, 'service', {A + 'name': 'com.hilex.app.documents.DocumentReaderService',

@@ -1,20 +1,20 @@
 package com.hilex.app.eval
 
 import android.os.SystemClock
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.goals.ConversationGoalRuntime
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.openTestSessionControl
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.goals.ConversationGoalRuntime
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -484,7 +484,7 @@ private class LiveGoalScenario(
     }
 
     private fun approvalDelivery(
-        approval: com.helix.core.storage.entity.ApprovalEntity,
+        approval: com.hilex.core.storage.entity.ApprovalEntity,
         pending: ToolCallEntity,
         target: File,
     ): Boolean {
@@ -516,7 +516,7 @@ private class LiveGoalScenario(
     private fun exactPendingWrite(
         pending: ToolCallEntity,
         target: File,
-        approval: com.helix.core.storage.entity.ApprovalEntity,
+        approval: com.hilex.core.storage.entity.ApprovalEntity,
     ): Boolean {
         val goal = storage.goals.resolve(requireNotNull(run(turns.first())).goalId)
         val exact =

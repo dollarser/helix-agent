@@ -7,10 +7,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeAnswer
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeAnswer
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

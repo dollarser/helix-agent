@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProviderConfigEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

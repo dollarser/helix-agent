@@ -29,12 +29,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "LongParameterList", "TooGenericExceptionCaught")
@@ -44,7 +44,7 @@ internal fun KnowledgeNoteEditor(
     modifier: Modifier,
     isNew: Boolean = false,
     onKnowledgeCreated: ((String) -> Unit)? = null,
-    onReference: (suspend (List<com.helix.core.model.input.KnowledgeReference>) -> Boolean)? = null,
+    onReference: (suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean)? = null,
     referenceService: KnowledgeReferenceService? = null,
     onBack: () -> Unit,
 ) {
@@ -236,7 +236,7 @@ internal fun KnowledgeNoteEditor(
         }
     }
     if (management) {
-        com.helix.ui.shared.SharedSheet(stringResource(R.string.knowledge_more), "knowledge-note-more", {
+        com.hilex.ui.shared.SharedSheet(stringResource(R.string.knowledge_more), "knowledge-note-more", {
             management = false
         }) {
             KnowledgeNoteManagement(note, service, dirty)
@@ -260,7 +260,7 @@ internal fun KnowledgeNoteEditor(
         }
     }
     if (tools) {
-        com.helix.ui.shared.SharedSheet(
+        com.hilex.ui.shared.SharedSheet(
             stringResource(
                 R.string.knowledge_model_tools,
             ),
@@ -271,7 +271,7 @@ internal fun KnowledgeNoteEditor(
         ) {
             Text(stringResource(R.string.knowledge_generated_unreviewed))
             SelectionContainer {
-                com.helix.ui.shared
+                com.hilex.ui.shared
                     .MarkdownText(note.generatedDraft)
             }
             TextButton(onClick = {
@@ -284,7 +284,7 @@ internal fun KnowledgeNoteEditor(
         }
     }
     if (showSources) {
-        com.helix.ui.shared.SharedSheet(
+        com.hilex.ui.shared.SharedSheet(
             stringResource(
                 R.string.knowledge_source_details,
             ),
@@ -294,7 +294,7 @@ internal fun KnowledgeNoteEditor(
             },
         ) {
             val origins =
-                com.helix.core.storage.repository.KnowledgeOrigins
+                com.hilex.core.storage.repository.KnowledgeOrigins
                     .decode(note.originReferencesJson)
             if (note.originMessageId.isNotBlank()) Text(stringResource(R.string.knowledge_reply_provenance))
             if (origins.isNotEmpty()) KnowledgeOriginChips(origins)
@@ -388,7 +388,7 @@ internal fun KnowledgeNoteEditor(
                 }
                 item {
                     SelectionContainer {
-                        com.helix.ui.shared.MarkdownText(
+                        com.hilex.ui.shared.MarkdownText(
                             body.ifBlank { stringResource(R.string.knowledge_note_blank) },
                             Modifier.fillMaxWidth().testTag("knowledge-note-preview"),
                         )

@@ -1,19 +1,19 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.GoalContinuationRequest
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalId
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SessionId
 import com.hilex.app.agent.AutomaticGoalContinuation
+import com.hilex.core.agent.GoalContinuationRequest
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalId
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SessionId
 
 /** Called only under ChatService's turn gate. Room owns facts; this owns revocable live activation. */
 @Suppress("TooManyFunctions") // One process-local owner for activation, claims and handoff lifetime.
 internal class GoalContinuationDriver(
     private val factsReader: GoalContinuationFactsReader,
-) : com.helix.feature.conversation.application.recovery.GoalContinuationHandoff {
+) : com.hilex.feature.conversation.application.recovery.GoalContinuationHandoff {
     private data class Activation(
         val id: String,
         val goalId: String,

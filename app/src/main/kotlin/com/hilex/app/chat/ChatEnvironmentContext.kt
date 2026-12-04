@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.workspace.FileScopePath
 
 /** Only packaged, allowlisted templates can become harness system instructions. */
 internal object ChatEnvironmentContext {

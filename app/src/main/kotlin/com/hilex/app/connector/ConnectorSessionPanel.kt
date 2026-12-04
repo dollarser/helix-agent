@@ -27,15 +27,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.SharedSheet
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.PluginSessionRow
 import com.hilex.app.plugin.PluginSetupReason
 import com.hilex.app.plugin.pluginSetupExplanation
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Keep primary device/browser capabilities first; stable sorting retains the other catalog order. */
 internal fun pluginSelectionPriority(row: PluginSessionRow): Int =

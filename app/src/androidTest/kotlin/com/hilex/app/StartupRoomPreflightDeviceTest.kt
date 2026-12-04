@@ -3,11 +3,11 @@ package com.hilex.app
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.AuxiliaryPreviewDatabase
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderStore
-import com.helix.core.storage.scheduled.ScheduledAgentStore
+import com.hilex.core.storage.AuxiliaryPreviewDatabase
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderStore
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

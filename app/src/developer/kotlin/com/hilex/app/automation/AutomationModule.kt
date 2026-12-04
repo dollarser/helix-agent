@@ -2,12 +2,12 @@ package com.hilex.app.automation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import com.helix.core.policy.UserScope
-import com.helix.extensions.mobileuse.MobileUsePlugin
-import com.helix.extensions.mobileuse.automation.AutomationPrivilegedBackend
-import com.helix.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.extensions.plugin.PluginRegistry
+import com.hilex.core.policy.UserScope
+import com.hilex.extensions.mobileuse.MobileUsePlugin
+import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedBackend
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.plugin.PluginRegistry
 
 /** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
 @Suppress("TooManyFunctions") // One flavor-local Mobile Use composition/configuration adapter.
@@ -15,24 +15,24 @@ internal object AutomationModule {
     @Volatile internal var computerAdbBackend: AutomationPrivilegedBackend? = null
 
     fun isConfigurationResetRequired(error: Exception): Boolean =
-        error is com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable
+        error is com.hilex.extensions.mobileuse.config.MobileUseConfigurationUnreadable
 
     private var appContext: Context? = null
     private var runtime: MobileUsePlugin? = null
     private var settingsStore: MobileUseGrantStore? = null
 
     private fun permissionCenter(context: Context) =
-        com.helix.extensions.mobileuse.automation.AutomationPermissionCenter(
+        com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter(
             context.applicationContext,
             ShizukuAutomationBackend(context.applicationContext),
-            com.helix.extensions.mobileuse.automation.backend.RootAutomationBackend {
-                com.helix.tools.deviceaccess.DeviceAccess
+            com.hilex.extensions.mobileuse.automation.backend.RootAutomationBackend {
+                com.hilex.tools.deviceaccess.DeviceAccess
                     .root("mobile-use")
             },
             adb = { computerAdbBackend },
         )
 
-    fun backgroundApplicationName(value: com.helix.feature.conversation.presentation.DisplayExecutionUi): String? {
+    fun backgroundApplicationName(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi): String? {
         val context = appContext
         val name = value.lastObservedPackage
         return if (context == null || name == null) {
@@ -51,7 +51,7 @@ internal object AutomationModule {
     }
 
     fun backgroundPreview(
-        value: com.helix.feature.conversation.presentation.DisplayExecutionUi,
+        value: com.hilex.feature.conversation.presentation.DisplayExecutionUi,
         width: Int,
     ): android.graphics.Bitmap? =
         runtime?.permissionCenter?.backgroundPreview(value.sessionId, value.turnId, value.generation, width)
@@ -65,9 +65,9 @@ internal object AutomationModule {
 
     private fun backgroundDefault(): Boolean =
         android.os.Build.VERSION.SDK_INT >= 31 &&
-            com.helix.tools.deviceaccess.DeviceAccess
+            com.hilex.tools.deviceaccess.DeviceAccess
                 .shizukuReady() &&
-            com.helix.tools.deviceaccess.DeviceAccess
+            com.hilex.tools.deviceaccess.DeviceAccess
                 .shizukuGranted()
 
     private fun createGrants(
@@ -81,20 +81,20 @@ internal object AutomationModule {
     fun register(
         context: Context,
         plugins: PluginRegistry,
-        images: com.helix.tools.framework.ToolImagePublication,
+        images: com.hilex.tools.framework.ToolImagePublication,
         readConfiguration: (String) -> List<String>,
         writeConfiguration: (String, List<String>) -> Unit,
         selectionId: (String) -> String?,
         conversationExists: (String) -> Boolean,
         callActive: (String, String) -> Boolean = { _, _ -> false },
-        displayPresentation: (com.helix.feature.conversation.presentation.DisplayExecutionUi) -> Unit = {},
-        taskHost: com.helix.extensions.plugin.PluginTaskHost? = null,
+        displayPresentation: (com.hilex.feature.conversation.presentation.DisplayExecutionUi) -> Unit = {},
+        taskHost: com.hilex.extensions.plugin.PluginTaskHost? = null,
     ) {
-        com.helix.tools.deviceaccess.DeviceAccess
+        com.hilex.tools.deviceaccess.DeviceAccess
             .configure(
                 context,
                 "mobile-use",
-                com.helix.extensions.mobileuse.automation.backend.RootAutomationService::class.java,
+                com.hilex.extensions.mobileuse.automation.backend.RootAutomationService::class.java,
                 enabled = { plugins.hasPublishedTools(MobileUsePlugin.PLUGIN_ID) },
             )
         val grants = createGrants(readConfiguration, writeConfiguration, selectionId)
@@ -123,10 +123,10 @@ internal object AutomationModule {
         if (plugins.find(MobileUsePlugin.PLUGIN_ID) == null) plugins.register(plugin)
         plugin.permissionCenter.displayPresentation = { event ->
             displayPresentation(
-                com.helix.feature.conversation.presentation.DisplayExecutionUi(
+                com.hilex.feature.conversation.presentation.DisplayExecutionUi(
                     event.sessionId,
                     event.turnId,
-                    com.helix.feature.conversation.presentation.DisplayExecutionState
+                    com.hilex.feature.conversation.presentation.DisplayExecutionState
                         .valueOf(event.lifecycle.name),
                     event.lastObservedPackage,
                     event.generation,
@@ -134,9 +134,9 @@ internal object AutomationModule {
             )
         }
         plugin.permissionCenter.configureConversations(grants, conversationExists, plugin::isAvailable)
-        if (plugins.find(com.helix.extensions.chatreply.ChatReplyPlugin.PLUGIN_ID) == null) {
+        if (plugins.find(com.hilex.extensions.chatreply.ChatReplyPlugin.PLUGIN_ID) == null) {
             plugins.register(
-                com.helix.extensions.chatreply
+                com.hilex.extensions.chatreply
                     .ChatReplyPlugin(context.applicationContext),
             )
         }
@@ -144,11 +144,11 @@ internal object AutomationModule {
         settingsStore = grants
     }
 
-    fun capabilityState(): com.helix.core.policy.GrantState =
+    fun capabilityState(): com.hilex.core.policy.GrantState =
         if (runtime?.isAvailable() == true) {
-            com.helix.core.policy.GrantState.GRANTED
+            com.hilex.core.policy.GrantState.GRANTED
         } else {
-            com.helix.core.policy.GrantState.UNAVAILABLE
+            com.hilex.core.policy.GrantState.UNAVAILABLE
         }
 
     fun scopeFor(

@@ -1,6 +1,6 @@
 package com.hilex.app.marketplace
 
-import com.helix.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

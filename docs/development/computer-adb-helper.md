@@ -1,6 +1,6 @@
 # 电脑 ADB helper
 
-当前源码支持 Android 12／API31+ 的 Advanced Debug 和非 debuggable Release 单 APK，包名为 `com.hilex.agent.advanced`。新路径已随 [v0.0.11 开发预览](https://github.com/dollarser/helix-agent/releases/tag/v0.0.11)的 Advanced APK 公开提供；v0.0.10 的公开 Release APK 不包含入口，不能使用其附件尝试以下路径。Standard 当前没有手机操作宿主适配，不提供 helper 入口。其他 API/OEM、工作资料和多用户场景须分别验证。
+当前源码支持 Android 12／API31+ 的 Advanced Debug 和非 debuggable Release 单 APK，包名为 `com.hilex.agent.pro`。新路径已随 [v0.0.11 开发预览](https://github.com/dollarser/helix-agent/releases/tag/v0.0.11)的 Advanced APK 公开提供；v0.0.10 的公开 Release APK 不包含入口，不能使用其附件尝试以下路径。Standard 当前没有手机操作宿主适配，不提供 helper 入口。其他 API/OEM、工作资料和多用户场景须分别验证。
 
 ## 启动
 

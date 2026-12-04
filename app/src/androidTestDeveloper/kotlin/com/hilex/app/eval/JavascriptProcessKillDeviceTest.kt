@@ -3,13 +3,13 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.ProbeOutcome
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderDraft
@@ -20,7 +20,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.util.Properties
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Dedicated host fixture owns the remote request while this process is killed. */
 class JavascriptProcessKillDeviceTest {
@@ -111,7 +111,7 @@ class JavascriptProcessKillDeviceTest {
         port: Int,
         facts: Properties,
     ) {
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(

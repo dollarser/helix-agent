@@ -2,14 +2,14 @@ package com.hilex.app.plan
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanExecutionBinding
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
-import com.helix.core.model.SystemClock
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanExecutionBinding
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
+import com.hilex.core.model.SystemClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

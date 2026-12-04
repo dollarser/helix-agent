@@ -1,8 +1,8 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginEndpoint
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
+import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -46,9 +46,9 @@ data class InstalledPlugin(
         require(native == null || skills.isEmpty()) { "PLUGIN_NATIVE_SKILLS_HOST_OWNED" }
     }
 
-    val componentDiagnostics: List<com.helix.extensions.plugin.PluginDiagnostic>
+    val componentDiagnostics: List<com.hilex.extensions.plugin.PluginDiagnostic>
         get() =
-            com.helix.extensions.plugin.PluginDiagnostics.components(
+            com.hilex.extensions.plugin.PluginDiagnostics.components(
                 endpoints.map { it.endpoint },
                 skills.map { it.name },
                 diagnostics,

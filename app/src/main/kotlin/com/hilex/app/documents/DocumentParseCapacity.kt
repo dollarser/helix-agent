@@ -1,6 +1,6 @@
 package com.hilex.app.documents
 
-import com.helix.extensions.documents.DocumentException
+import com.hilex.extensions.documents.DocumentException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit

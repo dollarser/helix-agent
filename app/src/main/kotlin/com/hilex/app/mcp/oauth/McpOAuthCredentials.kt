@@ -1,11 +1,11 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.oauth.McpOAuthClient
-import com.helix.extensions.mcp.oauth.McpOAuthRevocationResult
-import com.helix.extensions.mcp.oauth.McpOAuthTokens
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.oauth.McpOAuthClient
+import com.hilex.extensions.mcp.oauth.McpOAuthRevocationResult
+import com.hilex.extensions.mcp.oauth.McpOAuthTokens
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -72,7 +72,7 @@ internal class McpOAuthCredentials(
         locks.getOrPut(id) { Mutex() }.withLock {
             val record = read(id)
             check(
-                com.helix.core.model.NormalizedEndpoint
+                com.hilex.core.model.NormalizedEndpoint
                     .parse(record.binding.resource)
                     .full == config.endpoint.full,
             ) {

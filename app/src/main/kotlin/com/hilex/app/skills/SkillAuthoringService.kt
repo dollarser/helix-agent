@@ -1,11 +1,11 @@
 package com.hilex.app.skills
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.skills.SkillImportPreview
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillLoader
-import com.helix.extensions.skills.SkillSource
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.skills.SkillImportPreview
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
@@ -60,7 +60,7 @@ class SkillAuthoringService(
     internal fun <T> withStaged(
         path: String,
         cancelled: () -> Boolean,
-        use: (com.helix.extensions.skills.StagedSkillImport) -> T,
+        use: (com.hilex.extensions.skills.StagedSkillImport) -> T,
     ): T =
         source.capture(path, cancelled) { captured ->
             val staged =

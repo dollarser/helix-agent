@@ -19,15 +19,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.account.AccountPasswordRecoveryClient
 import com.hilex.app.account.AccountProfileClient
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.AccountTokenStorage
 import com.hilex.app.account.AccountTokens
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -49,7 +49,7 @@ class AccountRecoveryResetLiveDeviceTest {
         val args = InstrumentationRegistry.getArguments()
         assumeTrue(args.getString("recoveryLiveReset") == "true")
         check(android.os.Build.HARDWARE == "ranchu")
-        check(InstrumentationRegistry.getInstrumentation().targetContext.packageName == "com.hilex.agent.advanced")
+        check(InstrumentationRegistry.getInstrumentation().targetContext.packageName == "com.hilex.agent.pro")
         val email = requireNotNull(args.getString("recoveryEmail"))
         val transport = RecoveryAcceptanceTransport(email)
         val account = AccountSession(RecoveryMemoryStorage(), transport)

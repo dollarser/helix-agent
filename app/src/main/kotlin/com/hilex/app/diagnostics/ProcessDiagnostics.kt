@@ -139,7 +139,7 @@ class ProcessEvidenceStore internal constructor(
         private const val KEY_LAST_TURN_STATE = "last-turn-state"
         private val ALLOWED_STATES = setOf(STATE_STARTING, STATE_ACTIVE, STATE_BACKGROUND, STATE_UNKNOWN)
         private val ALLOWED_TURN_STATES =
-            com.helix.core.model.TurnState.entries
+            com.hilex.core.model.TurnState.entries
                 .mapTo(mutableSetOf()) { it.name }
         private val ID_PATTERN = Regex("[A-Za-z0-9._:-]+")
     }

@@ -1,8 +1,8 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -54,7 +54,7 @@ class AccountSessionTest {
                 .close()
             val blocked = account.wire(target, delegate).open(request)
             val details =
-                com.helix.provider.api.wire
+                com.hilex.provider.api.wire
                     .readHttpFailure(blocked)
             assertEquals(429, details.status)
             assertTrue(requireNotNull(details.retryAfterMillis) in 1..30_000L)
@@ -109,7 +109,7 @@ class AccountSessionTest {
                     store,
                     wire {
                         val original = accountResponse(403, """{"detail":"Change password first"}""")
-                        com.helix.provider.api.wire.WireResponse(
+                        com.hilex.provider.api.wire.WireResponse(
                             403,
                             mapOf("X-Request-ID" to listOf("req_refresh")),
                             original.body,
@@ -119,7 +119,7 @@ class AccountSessionTest {
                 )
             val response = account.wire(url, wire { error("Must not send model request") }).open(request())
             val details =
-                com.helix.provider.api.wire
+                com.hilex.provider.api.wire
                     .readHttpFailure(response)
             assertEquals(403, details.status)
             assertEquals("Change password first", details.detail)

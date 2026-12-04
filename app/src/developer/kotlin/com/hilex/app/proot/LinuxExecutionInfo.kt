@@ -1,6 +1,6 @@
 package com.hilex.app.proot
 
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

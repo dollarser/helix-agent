@@ -20,11 +20,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.tools.android.WebSearchProvider
 import com.hilex.app.R
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.tools.android.WebSearchProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

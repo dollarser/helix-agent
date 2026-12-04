@@ -16,9 +16,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.NavigationMenuIcon
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.NavigationMenuIcon
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

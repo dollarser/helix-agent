@@ -2,14 +2,14 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.policy.SessionPermissionConfig
 import com.hilex.app.HelixApplication
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

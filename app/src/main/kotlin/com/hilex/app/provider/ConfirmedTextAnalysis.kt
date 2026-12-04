@@ -1,11 +1,11 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.conversation.application.EgressDisclosure
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.conversation.application.EgressDisclosure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect

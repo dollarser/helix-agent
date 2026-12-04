@@ -1,14 +1,14 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ConversationContent
-import com.helix.feature.conversation.presentation.ConversationEntry
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.ToolTimelineRow
-import com.helix.feature.conversation.presentation.TurnUi
-import com.helix.feature.conversation.presentation.conversationEntries
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ConversationContent
+import com.hilex.feature.conversation.presentation.ConversationEntry
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.feature.conversation.presentation.TurnUi
+import com.hilex.feature.conversation.presentation.conversationEntries
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

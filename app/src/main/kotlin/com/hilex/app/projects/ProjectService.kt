@@ -1,8 +1,8 @@
 package com.hilex.app.projects
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ProjectEntity
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProjectEntity
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -225,7 +225,7 @@ private fun ProjectDirectoryAccess.creationMatch(
 private fun ProjectDirectoryAccess.availableIdentity(path: FileScopePath): ProjectDirectoryIdentity? =
     try {
         identity(path)
-    } catch (_: com.helix.core.workspace.ScopeNotAvailable) {
+    } catch (_: com.hilex.core.workspace.ScopeNotAvailable) {
         null
     } catch (_: IllegalArgumentException) {
         null

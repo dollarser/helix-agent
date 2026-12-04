@@ -8,9 +8,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.storage.repository.ExpertLibraryRepository
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.storage.repository.ExpertLibraryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -77,7 +77,7 @@ class ExpertManagementUiDeviceTest {
                         .onNodeWithTag("expert-dependency-${key.source.name}/${key.name}/${key.snapshotHash}")
                         .assertDoesNotExist()
                 }
-                val reference = "native:" + com.helix.extensions.browser.BrowserPlugin.PLUGIN_ID
+                val reference = "native:" + com.hilex.extensions.browser.BrowserPlugin.PLUGIN_ID
                 compose.onNodeWithTag("expert-dependency-$reference").performScrollTo().performClick()
                 compose.onNodeWithTag("session-expert-save").assertIsDisplayed()
                 androidx.test.espresso.Espresso

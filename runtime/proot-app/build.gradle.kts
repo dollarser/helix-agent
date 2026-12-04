@@ -78,7 +78,7 @@ extensions.configure<LibraryExtension> {
 }
 
 android {
-    namespace = "com.helix.runtime.proot.app"
+    namespace = "com.hilex.runtime.proot.app"
     compileSdk = 37
 
     defaultConfig {

@@ -1,15 +1,15 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderConnection
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.R
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderConnection
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -54,15 +54,15 @@ object BuiltInModel {
      * 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0 (low/medium/xhigh).
      * The deployment template is unconfirmed; this is not detected gateway or directory evidence.
      */
-    fun reasoningOptionsFor(model: String): List<com.helix.core.model.ReasoningEffort> =
+    fun reasoningOptionsFor(model: String): List<com.hilex.core.model.ReasoningEffort> =
         when (model) {
             QWEN_MODEL_ID -> {
-                com.helix.core.model.ReasoningEffort.FALLBACK
+                com.hilex.core.model.ReasoningEffort.FALLBACK
             }
 
             MODEL_ID -> {
                 listOf("none", "low", "medium", "high", "xhigh", "max").map {
-                    com.helix.core.model.ReasoningEffort
+                    com.hilex.core.model.ReasoningEffort
                         .fromWire(it)
                 }
             }
@@ -119,7 +119,7 @@ object BuiltInModel {
     }
 
     internal fun errorLabelForTurn(
-        storage: com.helix.core.storage.HelixStorage,
+        storage: com.hilex.core.storage.HelixStorage,
         turnId: String,
         code: String,
     ): Int? =

@@ -214,7 +214,7 @@ class JobAwaitLoopDeviceTest {
             ProotToolModule.performBackgroundJobAction(job, BackgroundJobAction.CANCEL) { false }
             val binding = ProotJobBindingStore(fixture.storage).resolveDetached(job.sessionId, job.callId)
             val client =
-                com.helix.runtime.proot.client
+                com.hilex.runtime.proot.client
                     .DetachedJobClient(app)
             compose.waitUntil(30_000) {
                 client

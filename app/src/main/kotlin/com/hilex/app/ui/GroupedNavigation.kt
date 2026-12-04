@@ -33,10 +33,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.ShellDestination
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 private val drawerGroupOrder =
     listOf(

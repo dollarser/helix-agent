@@ -6,9 +6,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeStore
 import com.hilex.app.HelixApplication
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,7 +26,7 @@ class SemanticSettingsDeviceTest {
             require(flag == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val app = context.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             val store = KnowledgeStore(KnowledgeFixtureDocuments(), KnowledgeFixtureDocuments())
             store.saveNote(KnowledgeNote("synthetic", "Synthetic settings fixture", "Synthetic only", 1, 1))
             val service = KnowledgeService(app, store = store)

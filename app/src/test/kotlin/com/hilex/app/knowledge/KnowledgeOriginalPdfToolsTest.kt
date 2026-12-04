@@ -1,7 +1,7 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.citation.Citation
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.citation.Citation
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -53,7 +53,7 @@ class KnowledgeOriginalPdfToolsTest {
         var cancelled = false
         f.afterOriginalRead = { cancelled = true }
         f.originalFailure =
-            com.helix.extensions.documents
+            com.hilex.extensions.documents
                 .DocumentException("PARSER_CONNECTION_FAILED")
         val result =
             f.execute(
@@ -64,7 +64,7 @@ class KnowledgeOriginalPdfToolsTest {
                     ),
                 ),
                 cancel =
-                    object : com.helix.core.model.CancelSignal {
+                    object : com.hilex.core.model.CancelSignal {
                         override fun isCancelled() = cancelled
                     },
             )
@@ -100,7 +100,7 @@ class KnowledgeOriginalPdfToolsTest {
         )
         assertEquals(57, output.getValue("page").jsonPrimitive.int)
         assertTrue(
-            com.helix.core.model.citation.Citation
+            com.hilex.core.model.citation.Citation
                 .parse(output.getValue("citation").jsonPrimitive.content) != null,
         )
         listOf(false, true).forEach { global ->

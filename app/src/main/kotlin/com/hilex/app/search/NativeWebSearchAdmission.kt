@@ -1,9 +1,9 @@
 package com.hilex.app.search
 
-import com.helix.core.agent.TurnContextRequest
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.openai.responses.OpenAiResponsesProvider
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.openai.responses.OpenAiResponsesProvider
 
 /** Request-time opt-in, after the existing session/mode/availability exposure filters. */
 internal object NativeWebSearchAdmission {

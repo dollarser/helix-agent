@@ -1,6 +1,6 @@
 package com.hilex.app.foreground
 
-import com.helix.core.model.TurnState
+import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

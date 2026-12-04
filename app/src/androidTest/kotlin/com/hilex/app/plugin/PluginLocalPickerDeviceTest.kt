@@ -22,7 +22,7 @@ import java.io.File
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Production local picker -> bounded import -> persistence. No external endpoint/Skill execution. */
 class PluginLocalPickerDeviceTest {

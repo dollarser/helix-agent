@@ -3,13 +3,13 @@ package com.hilex.app.chat
 import android.os.Process
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.quickjs.JsCancellation
-import com.helix.runtime.quickjs.JsExecuteParams
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.runtime.quickjs.JsExecutionLimits
-import com.helix.runtime.quickjs.JsExecutionStatus
-import com.helix.runtime.quickjs.JsNativeExecutionService
 import com.hilex.app.MainActivity
+import com.hilex.runtime.quickjs.JsCancellation
+import com.hilex.runtime.quickjs.JsExecuteParams
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.runtime.quickjs.JsExecutionLimits
+import com.hilex.runtime.quickjs.JsExecutionStatus
+import com.hilex.runtime.quickjs.JsNativeExecutionService
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,20 +34,20 @@ class NativeJavascriptDeviceTest {
 
     @Before fun enableNativeFixture() {
         val settings =
-            com.helix.runtime.quickjs
+            com.hilex.runtime.quickjs
                 .JsNativeAccessSettings(context)
         originalNativeAccess = settings.enabled
         settings.setEnabled(true)
     }
 
     @After fun restoreNativeGrant() {
-        com.helix.runtime.quickjs
+        com.hilex.runtime.quickjs
             .JsNativeAccessSettings(context)
             .setEnabled(originalNativeAccess)
     }
 
     @Test fun disabledNativeAccessCannotBeRequestedByModelArguments() {
-        com.helix.runtime.quickjs
+        com.hilex.runtime.quickjs
             .JsNativeAccessSettings(context)
             .setEnabled(false)
         val result = client.execute(params("return 42"))
@@ -57,7 +57,7 @@ class NativeJavascriptDeviceTest {
 
     @Test fun reEnablingDoesNotRenewAnEarlierExecutionGrant() {
         val settings =
-            com.helix.runtime.quickjs
+            com.hilex.runtime.quickjs
                 .JsNativeAccessSettings(context)
         val revision = settings.revision
         assertTrue(settings.allows(revision))
@@ -275,7 +275,7 @@ class NativeJavascriptDeviceTest {
     @Test fun revokingAndReenablingWhileRunningDoesNotRenewTheOldGrant() {
         val marker = File(context.cacheDir, "native-revoke-${UUID.randomUUID()}")
         val settings =
-            com.helix.runtime.quickjs
+            com.hilex.runtime.quickjs
                 .JsNativeAccessSettings(context)
         var revoked = false
         try {

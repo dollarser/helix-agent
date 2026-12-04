@@ -1,10 +1,10 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextSegments
-import com.helix.core.agent.ContextSourceRow
-import com.helix.core.agent.ContextSourceSnapshot
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ReasoningEffort
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.agent.ContextSourceRow
+import com.hilex.core.agent.ContextSourceSnapshot
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ReasoningEffort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test

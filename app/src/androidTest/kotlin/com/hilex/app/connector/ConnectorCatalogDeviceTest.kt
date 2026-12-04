@@ -2,10 +2,10 @@ package com.hilex.app.connector
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.chat.SessionFork
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginCatalog
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

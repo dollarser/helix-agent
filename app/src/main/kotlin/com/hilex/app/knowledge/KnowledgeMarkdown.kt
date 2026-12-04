@@ -1,7 +1,7 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
 
 /** Export only saved user text and frozen evidence; never promotes an unreviewed generated draft. */
 internal fun knowledgeMarkdown(
@@ -21,7 +21,7 @@ internal fun knowledgeMarkdown(
         }
         appendLine()
         appendLine("## Frozen references")
-        com.helix.core.storage.repository.KnowledgeOrigins.decode(note.originReferencesJson).forEach { origin ->
+        com.hilex.core.storage.repository.KnowledgeOrigins.decode(note.originReferencesJson).forEach { origin ->
             appendLine()
             appendLine("### ${origin.title.replace('\n', ' ')}")
             appendLine("Resource: ${origin.kind}:${origin.resourceId}")

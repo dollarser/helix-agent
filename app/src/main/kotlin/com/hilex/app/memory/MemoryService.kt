@@ -1,11 +1,11 @@
 package com.hilex.app.memory
 
-import com.helix.core.workspace.memory.MarkdownMemoryStore
-import com.helix.core.workspace.memory.MemoryContext
-import com.helix.core.workspace.memory.MemoryEntry
-import com.helix.core.workspace.memory.MemoryMarkdown
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.ProjectMemoryScopeKey
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.workspace.memory.MemoryContext
+import com.hilex.core.workspace.memory.MemoryEntry
+import com.hilex.core.workspace.memory.MemoryMarkdown
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.ProjectMemoryScopeKey
 
 /** User settings are separate from model-writable Markdown. Models cannot enable their own access. */
 @Suppress("TooManyFunctions") // One application facade for scoped management, settings and tool access.
@@ -118,7 +118,7 @@ class MemoryService(
         }
     }
 
-    fun contextSnapshot(sessionId: String): com.helix.core.workspace.memory.MemoryContextSnapshot? =
+    fun contextSnapshot(sessionId: String): com.hilex.core.workspace.memory.MemoryContextSnapshot? =
         if (!enabled) {
             null
         } else {

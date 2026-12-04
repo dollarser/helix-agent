@@ -10,11 +10,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ModelCatalogResult
 import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ManagedAccountSnapshot
 import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ModelCatalogResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

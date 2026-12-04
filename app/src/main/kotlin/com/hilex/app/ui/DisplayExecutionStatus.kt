@@ -13,9 +13,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.helix.feature.conversation.presentation.DisplayExecutionState
-import com.helix.feature.conversation.presentation.DisplayExecutionUi
 import com.hilex.app.R
+import com.hilex.feature.conversation.presentation.DisplayExecutionState
+import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 
 internal fun displayExecutionLabel(state: DisplayExecutionState): Int =
     when (state) {

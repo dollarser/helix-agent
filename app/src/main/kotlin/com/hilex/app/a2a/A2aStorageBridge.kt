@@ -1,18 +1,18 @@
 package com.hilex.app.a2a
 
-import com.helix.core.model.A2aAgentId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.EntityMappers
-import com.helix.core.storage.repository.A2aAgentSpec
-import com.helix.core.storage.repository.A2aSkillSpec
-import com.helix.extensions.a2a.A2aAgentCardSnapshot
-import com.helix.extensions.a2a.A2aAgentConfig
-import com.helix.extensions.a2a.A2aBinding
-import com.helix.extensions.a2a.A2aCredentialLookup
-import com.helix.extensions.a2a.A2aEnabledSkill
-import com.helix.extensions.a2a.A2aInterfaceSnapshot
+import com.hilex.core.model.A2aAgentId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.EntityMappers
+import com.hilex.core.storage.repository.A2aAgentSpec
+import com.hilex.core.storage.repository.A2aSkillSpec
+import com.hilex.extensions.a2a.A2aAgentCardSnapshot
+import com.hilex.extensions.a2a.A2aAgentConfig
+import com.hilex.extensions.a2a.A2aBinding
+import com.hilex.extensions.a2a.A2aCredentialLookup
+import com.hilex.extensions.a2a.A2aEnabledSkill
+import com.hilex.extensions.a2a.A2aInterfaceSnapshot
 
 class A2aStorageBridge(
     private val storage: HelixStorage,

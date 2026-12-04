@@ -1,15 +1,15 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferences
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferences
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
@@ -67,7 +67,7 @@ internal class OfficeKnowledgeSelection(
     private fun execute(
         name: String,
         fields: JsonObjectBuilder.() -> Unit,
-    ): com.helix.tools.framework.ToolExecutorResult {
+    ): com.hilex.tools.framework.ToolExecutorResult {
         val args: JsonObject =
             buildJsonObject {
                 put("referenceInputId", "input")

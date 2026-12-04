@@ -1,6 +1,6 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelEvent
+import com.hilex.core.model.ModelEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin

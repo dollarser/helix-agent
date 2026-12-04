@@ -4,37 +4,37 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceManifest
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.backup.AppBackupArchive
-import com.helix.core.storage.backup.AuxiliaryBackupRepository.TurnOwner
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.storage.content.MediaStoreDocuments
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAgentStore
-import com.helix.core.storage.scheduled.ScheduledAttempt
-import com.helix.core.storage.scheduled.ScheduledOccurrence
-import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.android.WebSearchProvider
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
 import com.hilex.app.knowledge.KnowledgeService
 import com.hilex.app.scheduled.ScheduledAgentScope
 import com.hilex.app.search.WebSearchSettings
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceManifest
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.backup.AppBackupArchive
+import com.hilex.core.storage.backup.AuxiliaryBackupRepository.TurnOwner
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.content.MediaStoreDocuments
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
+import com.hilex.core.storage.scheduled.ScheduledAttempt
+import com.hilex.core.storage.scheduled.ScheduledOccurrence
+import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.tools.android.WebSearchProvider
+import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -318,7 +318,7 @@ class AppBackupRestoreDeviceTest {
     ) {
         val ref = source.workspaces.defaultDirectory("session", 1)
         val workspaceId =
-            com.helix.core.workspace.FileScopePath
+            com.hilex.core.workspace.FileScopePath
                 .fromModelReference(ref)
                 .scopeId
         val workspace = source.workspaces.managedDirectory(workspaceId).toFile()
@@ -871,12 +871,12 @@ private class RecoveryFixture(
     init {
         context
             .getSharedPreferences(
-                "com.helix.app.language",
+                "com.hilex.app.language",
                 Context.MODE_PRIVATE,
             ).edit()
             .putString("choice", "en")
             .commit()
-        val local = context.getSharedPreferences("com.helix.app.language", Context.MODE_PRIVATE)
+        val local = context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE)
         check(
             local
                 .edit()
@@ -900,7 +900,7 @@ private class RecoveryFixture(
         File(stage, "restore-state.json").writeText(
             """
             {"files":[],"searchNamespace":"${UUID.randomUUID()}","libraryIncluded":false,"preferences":{
-              "com.helix.app.language":{"choice":{"type":"string","value":"zh-CN"}}}}
+              "com.hilex.app.language":{"choice":{"type":"string","value":"zh-CN"}}}}
             """.trimIndent(),
         )
         File(stage, "archive-index.json").writeText("{}")
@@ -913,7 +913,7 @@ private class RecoveryFixture(
     }
 
     fun transaction(checkpoint: (String, Int) -> Unit = { _, _ -> }) =
-        com.helix.core.storage.backup.RestoreFileTransaction(
+        com.hilex.core.storage.backup.RestoreFileTransaction(
             requireNotNull(context.filesDir.parentFile),
             stage,
             { it in setOf("files/native-hosts.txt", "databases/helix.db") },
@@ -921,7 +921,7 @@ private class RecoveryFixture(
         )
 
     fun assertOriginalRestored() {
-        val local = context.getSharedPreferences("com.helix.app.language", Context.MODE_PRIVATE)
+        val local = context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE)
         assertEquals(42, local.getInt("local", -1))
         assertEquals(1.5f, local.getFloat("scale", 0f), 0f)
         assertEquals(setOf("a", "b"), local.getStringSet("tags", null))
@@ -934,7 +934,7 @@ private class RecoveryFixture(
         assertFalse(File(stage.parentFile, "cleanup-${stage.name}").exists())
         assertEquals(
             "en",
-            context.getSharedPreferences("com.helix.app.language", Context.MODE_PRIVATE).getString("choice", null),
+            context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE).getString("choice", null),
         )
     }
 }

@@ -1,12 +1,12 @@
 package com.hilex.app.backup
 
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 
 /** Only importer-owned immutable snapshots keep their location across profile restoration. */
 internal object AttachmentRestorePath {
     fun target(reference: String): String? {
         val path = FileScopePath.fromModelReference(reference)
-        return if (com.helix.core.workspace.AttachmentSnapshotPath
+        return if (com.hilex.core.workspace.AttachmentSnapshotPath
                 .contains(path)
         ) {
             "files/workspaces/app/${path.relativePath}"

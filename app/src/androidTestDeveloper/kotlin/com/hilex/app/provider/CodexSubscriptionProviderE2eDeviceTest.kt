@@ -3,10 +3,10 @@ package com.hilex.app.provider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.ProbeOutcome
-import com.helix.runtime.cli.client.CliModelProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.runtime.cli.client.CliModelProvider
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -21,7 +21,7 @@ class CodexSubscriptionProviderE2eDeviceTest {
         runBlocking {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val intent = SubscriptionProviderModule.accountIntent(app, SubscriptionProviderModule.CLAUDE_ID)
-            assertEquals("com.helix.runtime.cli.app.ClaudeLoginActivity", intent.component?.className)
+            assertEquals("com.hilex.runtime.cli.app.ClaudeLoginActivity", intent.component?.className)
             assertEquals(app.packageName, intent.component?.packageName)
             assertEquals(
                 ManagedProviderAccountResult.OPENED,
@@ -56,7 +56,7 @@ class CodexSubscriptionProviderE2eDeviceTest {
         runBlocking {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             assertEquals(
-                "com.helix.runtime.cli.app.CopilotLoginActivity",
+                "com.hilex.runtime.cli.app.CopilotLoginActivity",
                 SubscriptionProviderModule
                     .accountIntent(
                         app,
@@ -74,7 +74,7 @@ class CodexSubscriptionProviderE2eDeviceTest {
         runBlocking {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             assertEquals(
-                "com.helix.runtime.cli.app.GrokLoginActivity",
+                "com.hilex.runtime.cli.app.GrokLoginActivity",
                 SubscriptionProviderModule.accountIntent(app, SubscriptionProviderModule.GROK_ID).component?.className,
             )
             assertEquals(
@@ -123,7 +123,7 @@ class CodexSubscriptionProviderE2eDeviceTest {
             app.appContainer.storage.providerConfigs
                 .resolve(providerId)
         val config =
-            com.helix.provider.api.ProviderConfig.fromStorage(
+            com.hilex.provider.api.ProviderConfig.fromStorage(
                 row.id,
                 row.displayName,
                 row.protocol,
@@ -142,8 +142,8 @@ class CodexSubscriptionProviderE2eDeviceTest {
                 config,
                 RuntimeSubscriptionJobExecutor(app, platform, null, config),
                 {
-                    com.helix.runtime.cli.client.CliModelCatalog.Failed(
-                        com.helix.core.model.ModelErrorCode.AUTH,
+                    com.hilex.runtime.cli.client.CliModelCatalog.Failed(
+                        com.hilex.core.model.ModelErrorCode.AUTH,
                         false,
                     )
                 },
@@ -153,23 +153,23 @@ class CodexSubscriptionProviderE2eDeviceTest {
         val events =
             provider
                 .stream(
-                    com.helix.core.model.ModelRequest(
+                    com.hilex.core.model.ModelRequest(
                         "helix-fixture",
                         listOf(
-                            com.helix.core.model
-                                .ModelMessage(com.helix.core.model.ModelRole.USER, "hello"),
+                            com.hilex.core.model
+                                .ModelMessage(com.hilex.core.model.ModelRole.USER, "hello"),
                         ),
                     ),
                 ).toList()
         assertTrue(
             events.contains(
-                com.helix.core.model.ModelEvent
+                com.hilex.core.model.ModelEvent
                     .TextDelta("HELIX_OK"),
             ),
         )
         assertTrue(
             events.contains(
-                com.helix.core.model.ModelEvent
+                com.hilex.core.model.ModelEvent
                     .Completed("stop"),
             ),
         )

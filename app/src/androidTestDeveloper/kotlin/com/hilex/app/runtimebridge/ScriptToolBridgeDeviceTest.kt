@@ -1,17 +1,17 @@
 package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.runtime.quickjs.JsExecuteParams
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.runtime.quickjs.JsExecutionStatus
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.runtime.quickjs.JsExecuteParams
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.runtime.quickjs.JsExecutionStatus
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

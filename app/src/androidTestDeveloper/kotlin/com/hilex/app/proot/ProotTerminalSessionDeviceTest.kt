@@ -2,10 +2,10 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.terminal.ManualTerminal
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -53,7 +53,7 @@ class ProotTerminalSessionDeviceTest {
                 val relative = "terminal-test-${UUID.randomUUID()}"
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     terminal.start(relative, 30_000)
                     assertTrue(terminal.hasSession())
                     verifyRetainedAdmission()
@@ -93,7 +93,7 @@ class ProotTerminalSessionDeviceTest {
             runBlocking {
                 val terminal = checkNotNull(container.manualTerminal)
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val start = runCatching { terminal.start(leaseMs = 1500) }
                     // A lease shorter than foreground handoff may expire before the shell is ready.
                     // That must be an explicit failed start, never a fabricated ready terminal or replay.
@@ -125,7 +125,7 @@ class ProotTerminalSessionDeviceTest {
                 val relative = "terminal-lease-${UUID.randomUUID()}"
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     terminal.start(relative, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
@@ -227,7 +227,7 @@ class ProotTerminalSessionDeviceTest {
         val store = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
         check(store.owners().isNotEmpty())
         val competing =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ExecutionOwnership(store)
         checkNotNull(competing.acquire("competing-local-write")).close()
     }

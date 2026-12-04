@@ -1,14 +1,14 @@
 package com.hilex.app.documents
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.core.workspace.WriteDestinationExists
-import com.helix.extensions.documents.DocumentException
-import com.helix.extensions.documents.DocumentLimits
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.core.workspace.WriteDestinationExists
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.extensions.documents.DocumentLimits
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -115,7 +115,7 @@ internal class DocumentArtifactExport(
             require(file.length() in 1..DocumentLimits.SOURCE_BYTES)
             val expectedProbe = if (mediaType == "application/pdf") mediaType else "application/zip"
             require(
-                com.helix.core.workspace.ContentProbe
+                com.hilex.core.workspace.ContentProbe
                     .probe(file.toPath())
                     .mimeType == expectedProbe,
             )

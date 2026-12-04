@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.InstalledPlugin
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Real installed records and native content; no external connection or provider request. */
 class PluginManagementDeviceTest {

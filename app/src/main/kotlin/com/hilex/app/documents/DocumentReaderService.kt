@@ -11,11 +11,11 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
-import com.helix.extensions.documents.DocumentException
-import com.helix.extensions.documents.DocumentLimits
-import com.helix.extensions.documents.DocxReader
-import com.helix.extensions.documents.PptReader
-import com.helix.extensions.documents.PptxReader
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.extensions.documents.DocumentLimits
+import com.hilex.extensions.documents.DocxReader
+import com.hilex.extensions.documents.PptReader
+import com.hilex.extensions.documents.PptxReader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -135,7 +135,7 @@ class DocumentReaderService : Service() {
         ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(source.fileDescriptor)).use { input ->
             val outputFd = ParcelFileDescriptor.dup(destination.fileDescriptor)
             ParcelFileDescriptor.AutoCloseOutputStream(outputFd).use { output ->
-                com.helix.extensions.documents.OfficeTextEditor.edit(
+                com.hilex.extensions.documents.OfficeTextEditor.edit(
                     input,
                     output,
                     format,

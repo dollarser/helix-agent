@@ -10,19 +10,19 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolName
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.provider.InAppMcpServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.provider.ScriptedTaskModelServer
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
@@ -217,7 +217,7 @@ class MainAppCombinedSoakDeviceTest {
                         .name
                 container.mcpService.enable(snapshot, setOf(toolName))
                 mcpToolName =
-                    com.helix.tools.framework.RemoteToolNames
+                    com.hilex.tools.framework.RemoteToolNames
                         .mcp(MCP_SERVER_ID, toolName)
                         .value
             }
@@ -721,7 +721,7 @@ class MainAppCombinedSoakDeviceTest {
     }
 
     private fun spec(
-        entity: com.helix.core.storage.entity.ProviderConfigEntity,
+        entity: com.hilex.core.storage.entity.ProviderConfigEntity,
         model: String,
     ) = ProviderConfigSpec(
         id = entity.id,
@@ -757,8 +757,8 @@ class MainAppCombinedSoakDeviceTest {
     // ===========================================================================================
 
     private fun requireTerminal(
-        turn: com.helix.core.storage.entity.TurnEntity?,
-    ): com.helix.core.storage.entity.TurnEntity {
+        turn: com.hilex.core.storage.entity.TurnEntity?,
+    ): com.hilex.core.storage.entity.TurnEntity {
         requireNotNull(turn) { "turn did not start" }
         val ts = TurnState.valueOf(turn.state)
         require(ts.isTerminal && ts == TurnState.COMPLETED) {
@@ -770,7 +770,7 @@ class MainAppCombinedSoakDeviceTest {
     private fun awaitTurn(
         session: String,
         block: Int,
-    ): com.helix.core.storage.entity.TurnEntity? {
+    ): com.hilex.core.storage.entity.TurnEntity? {
         val deadline = SystemClock.elapsedRealtime() + (taskMaxSeconds * 1000L)
         var lastProgress = SystemClock.elapsedRealtime()
         while (SystemClock.elapsedRealtime() < deadline) {

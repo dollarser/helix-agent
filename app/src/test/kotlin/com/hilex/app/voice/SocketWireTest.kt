@@ -1,8 +1,8 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.OkHttpSocketConnector
-import com.helix.provider.api.wire.SocketHandshakeFailure
-import com.helix.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.OkHttpSocketConnector
+import com.hilex.provider.api.wire.SocketHandshakeFailure
+import com.hilex.provider.api.wire.SocketMessage
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Response

@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.tools.framework.JobObservation
-import com.helix.tools.framework.JobObservationEvidence
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.tools.framework.JobObservation
+import com.hilex.tools.framework.JobObservationEvidence
 import kotlinx.serialization.json.JsonObject
 
 /** Immutable observations in the existing audit journal, not an execution database or a second chat history. */

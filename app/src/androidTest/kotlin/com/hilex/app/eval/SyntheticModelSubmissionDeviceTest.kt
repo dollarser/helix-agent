@@ -1,9 +1,9 @@
 package com.hilex.app.eval
 
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.feature.conversation.input.ChatSubmissionReceipt
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.feature.conversation.input.ChatSubmissionReceipt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

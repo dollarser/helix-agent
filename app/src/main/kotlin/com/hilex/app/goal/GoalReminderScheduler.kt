@@ -6,8 +6,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.helix.core.agent.Checkpoint
-import com.helix.core.agent.ReminderPlan
+import com.hilex.core.agent.Checkpoint
+import com.hilex.core.agent.ReminderPlan
 import java.util.concurrent.TimeUnit
 
 /**

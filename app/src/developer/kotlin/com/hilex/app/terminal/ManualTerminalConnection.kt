@@ -2,14 +2,14 @@ package com.hilex.app.terminal
 
 import android.content.Context
 import android.os.Binder
-import com.helix.runtime.proot.client.PtySessionClient
-import com.helix.runtime.proot.ipc.PtySessionKey
+import com.hilex.runtime.proot.client.PtySessionClient
+import com.hilex.runtime.proot.ipc.PtySessionKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.helix.runtime.proot.ipc.PtySessionProtocol as Wire
+import com.hilex.runtime.proot.ipc.PtySessionProtocol as Wire
 
 /** One view's connection, never an Activity reference. Detach closes transport even if its reply is lost. */
 internal class ManualTerminalConnection(
@@ -104,10 +104,10 @@ internal class ManualTerminalConnection(
 }
 
 /** A transport failure is not a valid observer connection. */
-internal fun terminalAttachmentIsWriter(reply: com.helix.runtime.proot.ipc.PtySessionReply): Boolean {
+internal fun terminalAttachmentIsWriter(reply: com.hilex.runtime.proot.ipc.PtySessionReply): Boolean {
     val record = checkNotNull(reply.record) { reply.outcome }
     check(reply.outcome in setOf("OK", "WRITER_BUSY")) { reply.outcome }
-    check(record.phase != com.helix.runtime.proot.core.PtySessionRecord.Phase.UNKNOWN && record.stopProof == null)
+    check(record.phase != com.hilex.runtime.proot.core.PtySessionRecord.Phase.UNKNOWN && record.stopProof == null)
     check(reply.connection != null) { "Missing terminal connection" }
     return reply.outcome == "OK"
 }

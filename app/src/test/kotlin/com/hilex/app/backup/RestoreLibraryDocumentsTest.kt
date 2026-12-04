@@ -1,9 +1,9 @@
 package com.hilex.app.backup
 
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.core.storage.knowledge.PortableKnowledgeRestore
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.PortableKnowledgeRestore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

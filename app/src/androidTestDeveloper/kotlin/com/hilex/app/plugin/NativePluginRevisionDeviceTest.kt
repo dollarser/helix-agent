@@ -2,26 +2,26 @@ package com.hilex.app.plugin
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.storage.HelixStorage
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.extensions.plugin.HelixPlugin
-import com.helix.extensions.plugin.PluginManifestReader
-import com.helix.extensions.plugin.PluginRegistry
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolBinding
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.storage.HelixStorage
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.plugin.HelixPlugin
+import com.hilex.extensions.plugin.PluginManifestReader
+import com.hilex.extensions.plugin.PluginRegistry
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolBinding
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -159,7 +159,7 @@ class NativePluginRevisionDeviceTest {
                 {
                   "${'$'}schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
                   "name":"mobile-use", "version":"1",
-                  "extensions":{"com.helix.agent":{"runtime":"mobile-use"}}
+                  "extensions":{"com.hilex.agent":{"runtime":"mobile-use"}}
                 }
                 """.trimIndent().toByteArray(),
             )
@@ -186,7 +186,7 @@ class NativePluginRevisionDeviceTest {
                     ToolBinding(
                         descriptor,
                         object : ToolExecutor {
-                            override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
+                            override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
                                 ToolExecutorResult.Completed(buildJsonObject {})
                         },
                     ),

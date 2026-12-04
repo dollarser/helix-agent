@@ -1,10 +1,10 @@
 package com.hilex.app.application.tools
 
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
-import com.helix.extensions.skills.SkillTools
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
+import com.hilex.extensions.skills.SkillTools
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

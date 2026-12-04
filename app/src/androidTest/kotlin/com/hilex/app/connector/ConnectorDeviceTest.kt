@@ -3,11 +3,11 @@ package com.hilex.app.connector
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.SecretAlias
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.PluginService
+import com.hilex.core.model.SecretAlias
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -132,7 +132,7 @@ class ConnectorDeviceTest {
         val repository = container.storage.mcpServers
         val server =
             repository.registerHttp(
-                com.helix.core.storage.repository
+                com.hilex.core.storage.repository
                     .McpHttpServerSpec(id, "https://example.com/mcp", null),
             )
         repository.update(server, true, server.trustState)
@@ -147,30 +147,30 @@ class ConnectorDeviceTest {
     @Suppress("LongMethod") // fixture setup plus replacement and disable lifecycle assertions
     fun disabledOrReplacedServerRejectsCapturedExecutorBeforeNetwork() {
         val registry =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolRegistry()
         val mcp =
             com.hilex.app.mcp.McpAppService(
                 com.hilex.app.mcp
                     .McpStorageBridge(container.storage),
-                { com.helix.core.model.SafetyProfile.STANDARD },
+                { com.hilex.core.model.SafetyProfile.STANDARD },
                 registry,
             )
         val config = mcp.registerDisabled("lifecycle-${UUID.randomUUID()}", "https://connector.invalid/mcp", null)
         // Synthetic metadata isolates activation lifecycle; this is not a connection-test result.
         val snapshot =
-            com.helix.extensions.mcp.McpHandshakeSnapshot(
+            com.hilex.extensions.mcp.McpHandshakeSnapshot(
                 config.id,
                 config.endpoint.full,
                 config.endpoint.origin,
                 config.endpoint.residence(),
-                com.helix.extensions.mcp
+                com.hilex.extensions.mcp
                     .McpServerIdentity("fixture", "1", "2025-03-26"),
-                com.helix.extensions.mcp.McpMetadataSnapshot(
-                    com.helix.extensions.mcp
+                com.hilex.extensions.mcp.McpMetadataSnapshot(
+                    com.hilex.extensions.mcp
                         .McpCapabilitySnapshot(true, false, false, false, false, false, false),
                     listOf(
-                        com.helix.extensions.mcp.McpToolMetadata(
+                        com.hilex.extensions.mcp.McpToolMetadata(
                             "search",
                             null,
                             "Fixture",
@@ -193,21 +193,21 @@ class ConnectorDeviceTest {
         val descriptor = registry.all().single()
         val captured = registry.executor(descriptor.name, descriptor.version)
         val call =
-            com.helix.tools.framework.ExecutableToolCall(
+            com.hilex.tools.framework.ExecutableToolCall(
                 "connector-lifecycle",
                 descriptor.name.value,
                 descriptor.version.value.toString(),
                 kotlinx.serialization.json.JsonObject(emptyMap()),
-                com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                 java.time.Instant
                     .now()
                     .plusSeconds(30),
-                com.helix.core.model.NoCancellation,
+                com.hilex.core.model.NoCancellation,
             )
         try {
             mcp.enable(snapshot, setOf("search"))
             assertTrue(mcp.isActive(config.id.value))
-            val replaced = captured.execute(call) as com.helix.tools.framework.ToolExecutorResult.Failed
+            val replaced = captured.execute(call) as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertTrue(replaced.detail.contains("request=NOT_SENT"))
             assertTrue(replaced.detail.contains("connectionAttempts=0"))
             assertFalse(replaced.requiresReview)
@@ -216,7 +216,7 @@ class ConnectorDeviceTest {
             mcp.disable(config.id.value)
             assertFalse(mcp.isActive(config.id.value))
             assertTrue(registry.all().isEmpty())
-            val disabled = current.execute(call) as com.helix.tools.framework.ToolExecutorResult.Failed
+            val disabled = current.execute(call) as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertTrue(disabled.detail.contains("request=NOT_SENT"))
             assertTrue(disabled.detail.contains("connectionAttempts=0"))
             assertFalse(disabled.requiresReview)

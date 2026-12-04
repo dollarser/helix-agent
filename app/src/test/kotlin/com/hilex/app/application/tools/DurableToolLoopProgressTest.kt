@@ -1,14 +1,14 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.agent.ToolLoopProgress
-import com.helix.core.model.Capability
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.TimeNowTool
-import com.helix.tools.framework.ToolDescriptor
 import com.hilex.app.application.tools.DurableToolLoopProgress
 import com.hilex.app.application.tools.ToolDispatchCall
 import com.hilex.app.application.tools.ToolLoopResult
+import com.hilex.core.agent.ToolLoopProgress
+import com.hilex.core.model.Capability
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.tools.framework.TimeNowTool
+import com.hilex.tools.framework.ToolDescriptor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

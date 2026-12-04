@@ -1,16 +1,5 @@
 package com.hilex.app.test
 
-import com.helix.core.agent.Checkpoint
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.ResponseInputBoundary
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.PlanId
-import com.helix.core.model.Sha256
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.agent.TurnSteeringDraft
 import com.hilex.app.agent.toRoundInput
@@ -19,6 +8,17 @@ import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
 import com.hilex.app.infrastructure.agent.RoomTurnRoundStore
 import com.hilex.app.infrastructure.agent.StartedGoalTurn
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
+import com.hilex.core.agent.Checkpoint
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.ResponseInputBoundary
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.Sha256
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.runBlocking
 import java.util.WeakHashMap
 
@@ -118,16 +118,16 @@ internal fun TurnRoundCoordinator.completeResponseOrContinueFixture(
 /** Fixture preparation only: constructs the same closed value command as the application owner. */
 internal fun fixtureAdmissionCommand(
     spec: TurnStartSpec,
-    control: com.helix.core.agent.RunControlConfig,
-    wakeReason: com.helix.core.agent.GoalWakeReason,
+    control: com.hilex.core.agent.RunControlConfig,
+    wakeReason: com.hilex.core.agent.GoalWakeReason,
     providerId: String,
     modelId: String,
     expectedSessionModelId: String? = modelId,
-    goal: com.helix.core.agent.turn.TurnGoalIntent = com.helix.core.agent.turn.TurnGoalIntent.None,
-): com.helix.core.agent.turn.TurnAdmissionCommand =
-    com.helix.core.agent.turn.TurnAdmissionCommand(
+    goal: com.hilex.core.agent.turn.TurnGoalIntent = com.hilex.core.agent.turn.TurnGoalIntent.None,
+): com.hilex.core.agent.turn.TurnAdmissionCommand =
+    com.hilex.core.agent.turn.TurnAdmissionCommand(
         identity =
-            com.helix.core.agent.turn.TurnAdmissionIdentity(
+            com.hilex.core.agent.turn.TurnAdmissionIdentity(
                 spec.sessionId,
                 spec.turnId,
                 spec.firstModelCallId,
@@ -135,20 +135,20 @@ internal fun fixtureAdmissionCommand(
                 spec.inputFingerprint,
             ),
         provider =
-            com.helix.core.agent.turn
+            com.hilex.core.agent.turn
                 .TurnModelBinding(providerId, modelId, spec.providerSnapshot),
         input =
-            com.helix.core.agent.turn.TurnAdmissionInput(
+            com.hilex.core.agent.turn.TurnAdmissionInput(
                 spec.userText,
                 spec.attachments.map {
-                    com.helix.core.agent.turn.TurnInputAttachment(
+                    com.hilex.core.agent.turn.TurnInputAttachment(
                         it.artifactId,
                         it.purpose,
                         it.boundSha256,
                     )
                 },
                 spec.references.map {
-                    com.helix.core.agent.ConversationReferenceIntent(
+                    com.hilex.core.agent.ConversationReferenceIntent(
                         it.sourceSessionId,
                         it.sourceSessionTitle,
                         it.selectionKind.name,
@@ -164,24 +164,24 @@ internal fun fixtureAdmissionCommand(
         history =
             when {
                 spec.revisedMessageId != null -> {
-                    com.helix.core.agent.turn.TurnHistoryMutation.Revise(
+                    com.hilex.core.agent.turn.TurnHistoryMutation.Revise(
                         requireNotNull(spec.revisedMessageId),
                     )
                 }
 
                 spec.regenerateMessageId != null -> {
-                    com.helix.core.agent.turn.TurnHistoryMutation.Regenerate(
+                    com.hilex.core.agent.turn.TurnHistoryMutation.Regenerate(
                         requireNotNull(spec.regenerateMessageId),
                     )
                 }
 
                 else -> {
-                    com.helix.core.agent.turn.TurnHistoryMutation.None
+                    com.hilex.core.agent.turn.TurnHistoryMutation.None
                 }
             },
         recovery =
             spec.recoveryFromTurnId?.let {
-                com.helix.core.agent.turn
+                com.hilex.core.agent.turn
                     .TurnRecoveryAdmission(it)
             },
         goal = goal,
@@ -194,10 +194,10 @@ internal fun seedFixtureProvider(
     modelId: String,
 ) {
     storage.providerConfigs.save(
-        com.helix.core.storage.repository.ProviderConfigSpec(
+        com.hilex.core.storage.repository.ProviderConfigSpec(
             id = providerId,
             displayName = "Synthetic admission provider",
-            protocol = com.helix.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+            protocol = com.hilex.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
             endpoint = "https://admission-fixture.invalid/v1",
             model = modelId,
             headersJson = "{}",

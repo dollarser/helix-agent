@@ -1,15 +1,15 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -105,7 +105,7 @@ class ToolDiscoveryHintsTest {
     }
 
     @Test fun catalogRevisionIncludesHintsRatherThanOnlyToolVersion() {
-        fun revision(tool: com.helix.tools.framework.ToolDescriptor): String {
+        fun revision(tool: com.hilex.tools.framework.ToolDescriptor): String {
             val catalog = ToolRegistry().also { it.register(tool, neverExecute) }
             val finder = McpToolDiscovery(catalog)
             finder.visible("s", catalog.all())

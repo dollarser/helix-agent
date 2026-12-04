@@ -1,13 +1,13 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.core.storage.entity.MessageReferenceSnapshotEntity
-import com.helix.core.storage.repository.SessionAccess
-import com.helix.core.storage.repository.SessionHistoryCaller
-import com.helix.core.storage.repository.SessionHistoryRepository
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolJsonNumbers
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.entity.MessageReferenceSnapshotEntity
+import com.hilex.core.storage.repository.SessionAccess
+import com.hilex.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.repository.SessionHistoryRepository
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -113,8 +113,8 @@ internal object SessionToolHistory {
 
     private fun historyResult(
         caller: SessionHistoryCaller,
-        reference: com.helix.core.storage.repository.SessionReferenceAccess?,
-        page: com.helix.core.storage.repository.SessionHistoryPage,
+        reference: com.hilex.core.storage.repository.SessionReferenceAccess?,
+        page: com.hilex.core.storage.repository.SessionHistoryPage,
         scan: ScanPage,
     ): JsonObject {
         val more = scan.scanned < page.messages.size || page.nextBeforeSequence != null
@@ -150,7 +150,7 @@ internal object SessionToolHistory {
     private data class ScanSource(
         val row: MessageEntity,
         val snapshot: MessageReferenceSnapshotEntity?,
-        val delegation: com.helix.core.model.input.ModelDelegationOrigin?,
+        val delegation: com.hilex.core.model.input.ModelDelegationOrigin?,
     )
 
     private fun scanContent(
@@ -158,7 +158,7 @@ internal object SessionToolHistory {
         caller: SessionHistoryCaller,
         source: ScanSource,
         query: String?,
-        reference: com.helix.core.storage.repository.SessionReferenceAccess?,
+        reference: com.hilex.core.storage.repository.SessionReferenceAccess?,
         access: SessionAccess?,
     ): ScanResult {
         val (row, snapshot, delegation) = source
@@ -197,7 +197,7 @@ internal object SessionToolHistory {
         ref: ContentRef,
         content: String?,
         query: String?,
-        delegation: com.helix.core.model.input.ModelDelegationOrigin?,
+        delegation: com.hilex.core.model.input.ModelDelegationOrigin?,
     ): JsonObject =
         buildJsonObject {
             put("messageId", row.id)
@@ -246,7 +246,7 @@ internal object SessionToolHistory {
             )
         if (reference != null || access != null) {
             require(
-                com.helix.core.policy.ForbiddenContentGuard
+                com.hilex.core.policy.ForbiddenContentGuard
                     .reasonFor(content.content) == null,
             ) {
                 "REFERENCE_CONTENT_BLOCKED"
@@ -294,14 +294,14 @@ internal object SessionToolHistory {
         caller: SessionHistoryCaller,
         messageId: String,
         ordinal: Int?,
-        reference: com.helix.core.storage.repository.SessionReferenceAccess?,
+        reference: com.hilex.core.storage.repository.SessionReferenceAccess?,
         access: SessionAccess?,
     ): String? =
         try {
             repository.read(caller, messageId, ordinal, reference, access).content.also {
                 if (reference != null || access != null) {
                     require(
-                        com.helix.core.policy.ForbiddenContentGuard
+                        com.hilex.core.policy.ForbiddenContentGuard
                             .reasonFor(it) == null,
                     )
                 }
@@ -317,7 +317,7 @@ internal object SessionToolHistory {
         caller: SessionHistoryCaller,
         call: ExecutableToolCall,
         checkActive: () -> Unit,
-    ): com.helix.core.storage.repository.SessionReferenceAccess? {
+    ): com.hilex.core.storage.repository.SessionReferenceAccess? {
         val id = call.args["referenceMessageId"]?.jsonPrimitive?.content
         val hash = call.args["referenceHash"]?.jsonPrimitive?.content
         require((id == null) == (hash == null))
@@ -374,7 +374,7 @@ private fun historyBefore(call: ExecutableToolCall): Long =
         requireNotNull(ToolJsonNumbers.longOrNull(it)) { "beforeSequence must be an exact 64-bit integer" }
     } ?: Long.MAX_VALUE
 
-private fun origin(value: com.helix.core.model.input.ModelDelegationOrigin): JsonObject =
+private fun origin(value: com.hilex.core.model.input.ModelDelegationOrigin): JsonObject =
     buildJsonObject {
         put("type", "MODEL_DELEGATION")
         put("sourceSessionId", value.sourceSessionId)

@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.plugin.PluginComponentState
-import com.helix.extensions.plugin.PluginDependencyRequirement
-import com.helix.extensions.plugin.PluginDiagnostic
 import com.hilex.app.R
+import com.hilex.extensions.plugin.PluginComponentState
+import com.hilex.extensions.plugin.PluginDependencyRequirement
+import com.hilex.extensions.plugin.PluginDiagnostic
 
 /** Package support is separate from a connection's current readiness and grants no permission. */
 @Composable

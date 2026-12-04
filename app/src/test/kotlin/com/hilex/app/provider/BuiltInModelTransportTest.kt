@@ -1,34 +1,34 @@
 package com.hilex.app.provider
 
-import com.helix.core.agent.ModelStreamState
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.AssistantToolCall
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ImageReselectionRequiredException
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderConnection
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolName
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatStatusLabels
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.core.agent.ModelStreamState
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AssistantToolCall
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ImageReselectionRequiredException
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderConnection
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatStatusLabels
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.account.testAccount
 import com.sun.net.httpserver.HttpExchange
@@ -50,7 +50,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Real local HTTP sockets behind the production pinned wire; no external service or credentials. */
 class BuiltInModelTransportTest {
@@ -87,7 +87,7 @@ class BuiltInModelTransportTest {
                 object : VisionImageSource {
                     override fun load(
                         image: ImageReference,
-                        config: com.helix.provider.api.ProviderConfig,
+                        config: com.hilex.provider.api.ProviderConfig,
                     ): LoadedImage {
                         assertEquals(BuiltInModel.PROVIDER_ID, config.id)
                         assertEquals("fixture-image", image.ref.value)
@@ -119,7 +119,7 @@ class BuiltInModelTransportTest {
             provider.stream(request).toList()
             assertTrue(requests.single().second.contains("\"reasoning_effort\":\"none\""))
             reply = { respond(it, 400, "{\"error\":{\"message\":\"Responses unavailable\"}}") }
-            val events = provider.stream(request.copy(reasoning = com.helix.core.model.ReasoningEffort.MEDIUM)).toList()
+            val events = provider.stream(request.copy(reasoning = com.hilex.core.model.ReasoningEffort.MEDIUM)).toList()
             assertTrue(events.any { it is ModelEvent.Error })
             assertEquals(2, requests.size)
             assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls)
@@ -140,7 +140,7 @@ class BuiltInModelTransportTest {
         runBlocking {
             val schema = ModelToolSchema(ToolName("echo"), "Echo fixture", """{"type":"object","properties":{}}""")
             reply = { respond(it, 200, LUNA_RESPONSE_TOOL_STREAM) }
-            val input = request.copy(reasoning = com.helix.core.model.ReasoningEffort.MEDIUM, tools = listOf(schema))
+            val input = request.copy(reasoning = com.hilex.core.model.ReasoningEffort.MEDIUM, tools = listOf(schema))
             val events = provider.stream(input).toList()
             assertTrue(events.any { it is ModelEvent.ToolCallStarted })
             assertTrue(events.any { it is ModelEvent.ToolCallFinished })
@@ -150,7 +150,7 @@ class BuiltInModelTransportTest {
                     ModelRole.TOOL,
                     "fixture-result",
                     toolCallId =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolCallId("c1"),
                     toolName = ToolName("echo"),
                 )
@@ -160,9 +160,9 @@ class BuiltInModelTransportTest {
                     "",
                     toolCalls =
                         listOf(
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .AssistantToolCall(
-                                    com.helix.core.model
+                                    com.hilex.core.model
                                         .ToolCallId("c1"),
                                     ToolName("echo"),
                                     "{}",
@@ -238,7 +238,7 @@ class BuiltInModelTransportTest {
 
     @Test fun officialQwenEffortsUseExactWireValuesAndDefaultOmitsTheParameter() =
         runBlocking {
-            val efforts = com.helix.core.model.ReasoningEffort.FALLBACK
+            val efforts = com.hilex.core.model.ReasoningEffort.FALLBACK
             for (effort in efforts) {
                 val events =
                     provider
@@ -252,8 +252,8 @@ class BuiltInModelTransportTest {
                 val encoded = (body as kotlinx.serialization.json.JsonObject)["reasoning_effort"]
                 val expected =
                     when (effort) {
-                        com.helix.core.model.ReasoningEffort.OFF -> null
-                        com.helix.core.model.ReasoningEffort.HIGH -> "xhigh"
+                        com.hilex.core.model.ReasoningEffort.OFF -> null
+                        com.hilex.core.model.ReasoningEffort.HIGH -> "xhigh"
                         else -> effort.name.lowercase()
                     }
                 assertEquals(expected, (encoded as? kotlinx.serialization.json.JsonPrimitive)?.content)
@@ -538,7 +538,7 @@ class BuiltInModelTransportTest {
             val fragments = events.filterIsInstance<ModelEvent.ToolArgumentsDelta>()
             val name = ToolName(started.name)
             val call =
-                com.helix.core.model.AssistantToolCall(
+                com.hilex.core.model.AssistantToolCall(
                     started.id,
                     name,
                     fragments.joinToString("") { it.jsonFragment },
@@ -562,11 +562,11 @@ class BuiltInModelTransportTest {
             assertFalse(events.any { it is ModelEvent.Completed })
             assertFalse(events.any { it is ModelEvent.ToolCallFinished })
             val stream =
-                com.helix.core.agent
+                com.hilex.core.agent
                     .ModelStreamState()
             events.forEach { stream.apply(it) }
             org.junit.Assert.assertNull(
-                com.helix.core.agent.ModelRecoveryPolicy.retryDelayMillis(
+                com.hilex.core.agent.ModelRecoveryPolicy.retryDelayMillis(
                     provider.allowsEmptyInferenceRetry,
                     0,
                     stream,
@@ -636,7 +636,7 @@ class BuiltInModelTransportTest {
             NormalizedEndpoint.parse("http://127.0.0.1:${server.address.port}/original"),
             "bound-model",
             mapOf("x-org" to "original-organization"),
-            com.helix.core.model
+            com.hilex.core.model
                 .SecretAlias("original-alias"),
             "{}",
         )
@@ -674,7 +674,7 @@ class BuiltInModelTransportTest {
             fun bind(config: ProviderConfig): BoundModelProvider {
                 ProviderTurnSnapshot.requireTarget(snapshot, config)
                 val adapter =
-                    com.helix.provider.openai.chat.OpenAiChatProvider(
+                    com.hilex.provider.openai.chat.OpenAiChatProvider(
                         config,
                         { "fixture" },
                         http,
@@ -696,7 +696,7 @@ class BuiltInModelTransportTest {
                 assertFalse(error.retryable)
             }
             org.junit.Assert.assertThrows(
-                com.helix.core.agent.ProviderBindingChangedException::class.java,
+                com.hilex.core.agent.ProviderBindingChangedException::class.java,
             ) { bind(replacement) }
             current = replacement.copy(headers = emptyMap())
             assertConfigurationFailure(bound)
@@ -711,7 +711,7 @@ class BuiltInModelTransportTest {
             val config = loopbackConfig()
             var current = config
             val adapter =
-                com.helix.provider.openai.chat.OpenAiChatProvider(
+                com.hilex.provider.openai.chat.OpenAiChatProvider(
                     config,
                     { "fixture" },
                     http,

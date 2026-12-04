@@ -1,7 +1,7 @@
 package com.hilex.app.connector
 
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillImportService
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillImportService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

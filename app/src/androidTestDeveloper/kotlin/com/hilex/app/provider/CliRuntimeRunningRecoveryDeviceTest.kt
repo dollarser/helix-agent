@@ -3,12 +3,12 @@ package com.hilex.app.provider
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,25 +19,25 @@ class CliRuntimeRunningRecoveryDeviceTest {
 
     @Test fun codexRunningCancelAndDeathNeverReplay() =
         verifyRunning(
-            com.helix.runtime.cli.client.CliModelProvider.CODEX,
+            com.hilex.runtime.cli.client.CliModelProvider.CODEX,
         )
 
     @Test fun claudeRunningCancelAndDeathNeverReplay() =
         verifyRunning(
-            com.helix.runtime.cli.client.CliModelProvider.CLAUDE,
+            com.hilex.runtime.cli.client.CliModelProvider.CLAUDE,
         )
 
-    @Test fun grokRunningCancelAndDeathNeverReplay() = verifyRunning(com.helix.runtime.cli.client.CliModelProvider.GROK)
+    @Test fun grokRunningCancelAndDeathNeverReplay() = verifyRunning(com.hilex.runtime.cli.client.CliModelProvider.GROK)
 
     @Test fun copilotRunningCancelAndDeathNeverReplay() =
         verifyRunning(
-            com.helix.runtime.cli.client.CliModelProvider.COPILOT,
+            com.hilex.runtime.cli.client.CliModelProvider.COPILOT,
         )
 
     @Test fun interruptedClientWaitCancelsRuntimeJob() {
         val supervisor = CliRuntimeSupervisor(context)
         val client = CliModelJobClient(supervisor)
-        val observer = supervisor.openConnection() as com.helix.runtime.cli.client.CliRuntimeConnection.Opened
+        val observer = supervisor.openConnection() as com.hilex.runtime.cli.client.CliRuntimeConnection.Opened
         val jobId =
             "job_" +
                 java.util.UUID
@@ -84,12 +84,12 @@ class CliRuntimeRunningRecoveryDeviceTest {
         }
     }
 
-    private fun verifyRunning(platform: com.helix.runtime.cli.client.CliModelProvider) {
+    private fun verifyRunning(platform: com.hilex.runtime.cli.client.CliModelProvider) {
         for (kill in listOf(false, true)) verifyInterruption(platform, kill)
     }
 
     private fun verifyInterruption(
-        platform: com.helix.runtime.cli.client.CliModelProvider,
+        platform: com.hilex.runtime.cli.client.CliModelProvider,
         kill: Boolean,
     ) {
         val client = CliModelJobClient(CliRuntimeSupervisor(context))

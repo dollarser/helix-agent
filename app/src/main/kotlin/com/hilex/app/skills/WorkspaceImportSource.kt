@@ -1,7 +1,7 @@
 package com.hilex.app.skills
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path

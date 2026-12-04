@@ -1,9 +1,9 @@
 package com.hilex.app.deviceaccess
 
-import com.helix.tools.root.RootAccessStatus
-import com.helix.tools.root.RootGrantState
-import com.helix.tools.root.RootServiceState
 import com.hilex.app.R
+import com.hilex.tools.root.RootAccessStatus
+import com.hilex.tools.root.RootGrantState
+import com.hilex.tools.root.RootServiceState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

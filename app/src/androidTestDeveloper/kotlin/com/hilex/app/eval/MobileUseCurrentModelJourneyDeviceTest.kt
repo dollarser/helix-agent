@@ -5,21 +5,21 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationDeviceOperation
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.backend.RootAutomationBackend
-import com.helix.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.tools.deviceaccess.DeviceAccess
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.backend.RootAutomationBackend
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.tools.deviceaccess.DeviceAccess
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -209,7 +209,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
         installing: Boolean,
         background: Boolean,
     ) = if (background) {
-        "请使用 Mobile Use 在后台任务屏打开专用测试应用 com.hilex.agent.advanced.test（Helix background fixture）。" +
+        "请使用 Mobile Use 在后台任务屏打开专用测试应用 com.hilex.agent.pro.test（Helix background fixture）。" +
             "把 Background text 输入框替换为“你好 Helix”，向下滚动页面内的 SCROLL_ROW 列表，点击 Increment 一次，" +
             "再观察确认 BACKGROUND_COUNT:1 和输入文字。只操作该测试应用，不使用终端，不登录、不操作其他应用。报告实际结果。"
     } else if (installing) {
@@ -231,7 +231,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
             assertTrue(
                 "Fixture not installed; retained session $session",
                 runCatching {
-                    app.packageManager.getPackageInfo("com.helix.validation.installfixture", 0)
+                    app.packageManager.getPackageInfo("com.hilex.validation.installfixture", 0)
                 }.isSuccess,
             )
         } else {
@@ -413,7 +413,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
                 .put(
                     "computerAdbConnected",
                     com.hilex.app.automation.AutomationModule.computerAdbBackend
-                        ?.state() == com.helix.extensions.mobileuse.automation.AutomationBackendState.READY,
+                        ?.state() == com.hilex.extensions.mobileuse.automation.AutomationBackendState.READY,
                 ).put("session", session)
                 .put("passed", passed)
                 .put("elapsedMs", SystemClock.elapsedRealtime() - started)

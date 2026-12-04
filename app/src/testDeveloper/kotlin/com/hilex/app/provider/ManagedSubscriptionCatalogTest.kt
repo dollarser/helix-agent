@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRequest
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderDescriptor
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRequest
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderDescriptor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

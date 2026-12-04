@@ -3,13 +3,6 @@ package com.hilex.app.application.agent
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.GoalBudgetDefaults
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.Clock
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.infrastructure.agent.RoomGoalBlockerResolution
@@ -18,6 +11,13 @@ import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.hilex.app.infrastructure.agent.StartedGoalTurn
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalBudgetDefaults
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.Clock
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -78,8 +78,8 @@ class GoalRoundAllowanceDeviceTest {
                 "session",
                 f.goal,
                 "synthetic-provider",
-                com.helix.core.agent.RunControlConfig(
-                    com.helix.core.model.AgentMode.GOAL,
+                com.hilex.core.agent.RunControlConfig(
+                    com.hilex.core.model.AgentMode.GOAL,
                     false,
                     TurnBudgetBounds.DEFAULT,
                 ),
@@ -119,7 +119,7 @@ class GoalRoundAllowanceDeviceTest {
                 )
             if (f.storage.goalControls.find(f.goal) == null) {
                 f.storage.goalControls.insert(
-                    com.helix.core.storage.entity
+                    com.hilex.core.storage.entity
                         .GoalControlEntity(f.goal, "session", 0, null, null),
                 )
             }

@@ -1,9 +1,9 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,13 +41,13 @@ internal object FileToolArguments {
         descriptor != null && (
             (descriptor.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value in names) ||
                 (
-                    com.helix.extensions.documents.DocumentTools
+                    com.hilex.extensions.documents.DocumentTools
                         .owns(descriptor) &&
                         descriptor.name.value in
                         setOf(
                             "documents_inspect",
-                            com.helix.extensions.documents.HtmlPdfTool.NAME,
-                            com.helix.extensions.documents.OfficeTextTool.NAME,
+                            com.hilex.extensions.documents.HtmlPdfTool.NAME,
+                            com.hilex.extensions.documents.OfficeTextTool.NAME,
                         )
                 )
         )
@@ -67,14 +67,14 @@ internal object FileToolArguments {
     ): String {
         val parsed =
             runCatching {
-                com.helix.core.model.JsonInputLimits
+                com.hilex.core.model.JsonInputLimits
                     .requireSafeNesting(arguments)
                 kotlinx.serialization.json.Json
                     .parseToJsonElement(arguments.ifBlank { "{}" })
             }.getOrNull()
                 .let { it as? JsonObject }
                 ?.takeIf {
-                    com.helix.tools.framework.ToolJsonBudget
+                    com.hilex.tools.framework.ToolJsonBudget
                         .violation(it, checkNumbers = false) == null
                 }
                 ?: return arguments
@@ -138,7 +138,7 @@ internal object FileToolArguments {
             if (descriptor.name.value == "skills_run") {
                 "Use the current session working directory or an explicit scope reference for workspace."
             } else if (descriptor.name.value in fileTools) {
-                com.helix.tools.files.FILE_PATH_HELP
+                com.hilex.tools.files.FILE_PATH_HELP
             } else {
                 "Use paths relative to the current session working directory or explicit scope references."
             }

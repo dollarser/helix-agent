@@ -11,23 +11,23 @@ import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mcp.McpStdioLimits
-import com.helix.extensions.mcp.McpStdioServerCommand
-import com.helix.runtime.proot.client.ProotEnvScreen
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobManifestEntry
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.core.ZipJobExtractor
-import com.helix.runtime.proot.core.sha256Hex
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobRefusal
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
 import com.hilex.app.mcp.McpStdioJobBridge
+import com.hilex.extensions.mcp.McpStdioLimits
+import com.hilex.extensions.mcp.McpStdioServerCommand
+import com.hilex.runtime.proot.client.ProotEnvScreen
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.core.ZipJobExtractor
+import com.hilex.runtime.proot.core.sha256Hex
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobRefusal
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.After
@@ -322,7 +322,7 @@ class ProotJobE2eDeviceTest {
                     shouldContinue = { System.currentTimeMillis() - startedAt < 2_000L },
                 ) as McpStdioJobBridge.Outcome.Cancelled
 
-            assertEquals(com.helix.runtime.proot.ipc.ProotJobState.CANCELLED, outcome.record?.state)
+            assertEquals(com.hilex.runtime.proot.ipc.ProotJobState.CANCELLED, outcome.record?.state)
             assertNotNull("cancelled stdio job must be reconciled", outcome.record?.reconciledAtEpochMs)
             Unit
         }
@@ -346,7 +346,7 @@ class ProotJobE2eDeviceTest {
                 ) as McpStdioJobBridge.Outcome.Failed
 
             assertEquals("PROTOCOL_INVALID", outcome.code)
-            assertEquals(com.helix.runtime.proot.ipc.ProotJobState.SUCCEEDED, outcome.record?.state)
+            assertEquals(com.hilex.runtime.proot.ipc.ProotJobState.SUCCEEDED, outcome.record?.state)
             assertEquals(null, outcome.record?.reconciledAtEpochMs)
             Unit
         }
@@ -372,7 +372,7 @@ class ProotJobE2eDeviceTest {
                 ) as McpStdioJobBridge.Outcome.Failed
 
             assertEquals("JOB_OUTPUT_LIMIT_EXCEEDED", outcome.code)
-            assertEquals(com.helix.runtime.proot.ipc.ProotJobState.OUTPUT_LIMIT_EXCEEDED, outcome.record?.state)
+            assertEquals(com.hilex.runtime.proot.ipc.ProotJobState.OUTPUT_LIMIT_EXCEEDED, outcome.record?.state)
             assertTrue("stderr must stay at its configured cap", outcome.record?.stderrBytes in 1L..1024L)
             assertTrue(
                 "stderr cap must kill the long-lived server promptly",
@@ -419,7 +419,7 @@ class ProotJobE2eDeviceTest {
                 }
                 val terminal = client.awaitTerminal(jobId, pollIntervalMs = 100, timeoutMs = 15_000)
                 val record = (terminal as ProotJobClient.AwaitOutcome.Terminal).record
-                assertEquals(com.helix.runtime.proot.ipc.ProotJobState.TIMED_OUT, record.state)
+                assertEquals(com.hilex.runtime.proot.ipc.ProotJobState.TIMED_OUT, record.state)
                 assertEquals(null, record.exitCode)
                 assertEquals(0L, record.stdoutBytes)
                 assertEquals(0L, output.length())

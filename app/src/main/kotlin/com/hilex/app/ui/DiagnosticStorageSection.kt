@@ -28,14 +28,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.helix.feature.conversation.presentation.formatToolPayload
+import com.hilex.feature.conversation.presentation.formatToolPayload
 import com.hilex.app.R
 import com.hilex.app.diagnostics.DiagnosticArchiveStatus
 import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.app.diagnostics.DiagnosticReportService
 import com.hilex.app.diagnostics.DiagnosticRetention
 import kotlinx.coroutines.CancellationException
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 @Composable
 internal fun DiagnosticStorageSection(service: DiagnosticReportService) {

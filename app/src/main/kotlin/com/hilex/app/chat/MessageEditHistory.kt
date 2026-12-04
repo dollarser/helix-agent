@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.add

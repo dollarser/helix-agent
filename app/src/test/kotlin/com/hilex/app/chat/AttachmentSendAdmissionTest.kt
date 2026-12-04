@@ -1,17 +1,17 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.AttachmentCategory
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderResidence
-import com.helix.core.model.TextAttachmentKind
-import com.helix.core.model.attachment.AttachmentMaterialization
-import com.helix.core.model.attachment.AttachmentSendDecision
-import com.helix.core.model.attachment.SnapshotKind
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.feature.conversation.R
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.feature.conversation.application.attachment.AttachmentSendAdmission
+import com.hilex.core.model.AttachmentCategory
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.model.TextAttachmentKind
+import com.hilex.core.model.attachment.AttachmentMaterialization
+import com.hilex.core.model.attachment.AttachmentSendDecision
+import com.hilex.core.model.attachment.SnapshotKind
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.feature.conversation.R
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.feature.conversation.application.attachment.AttachmentSendAdmission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,7 +28,7 @@ import org.junit.Test
 class AttachmentSendAdmissionTest {
     @Test fun knowledgeMetadataRequiresConfirmationAndScansTitles() {
         val reference =
-            com.helix.core.model.input.KnowledgeReference(
+            com.hilex.core.model.input.KnowledgeReference(
                 "NOTE",
                 "synthetic",
                 "Synthetic note",
@@ -126,7 +126,7 @@ class AttachmentSendAdmissionTest {
                 selectionKind = ConversationReferenceKind.HISTORY,
                 sourceMessageIds = listOf("message"),
                 content =
-                    com.helix.core.model.input
+                    com.hilex.core.model.input
                         .ConversationReferenceManifest(
                             1,
                             "a".repeat(64),
@@ -160,7 +160,7 @@ class AttachmentSendAdmissionTest {
                 selectionKind = ConversationReferenceKind.HISTORY,
                 sourceMessageIds = listOf("message"),
                 content =
-                    com.helix.core.model.input
+                    com.hilex.core.model.input
                         .ConversationReferenceManifest(
                             1,
                             "a".repeat(64),

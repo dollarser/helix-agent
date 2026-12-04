@@ -2,12 +2,12 @@ package com.hilex.app.terminal
 
 import android.content.Context
 import android.provider.Settings
-import com.helix.core.model.SafetyProfile
-import com.helix.runtime.proot.client.PtySessionClient
-import com.helix.runtime.proot.core.RuntimeExecutionCapacity
-import com.helix.runtime.proot.ipc.PtySessionKey
-import com.helix.runtime.proot.ipc.PtySessionReply
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.core.model.SafetyProfile
+import com.hilex.runtime.proot.client.PtySessionClient
+import com.hilex.runtime.proot.core.RuntimeExecutionCapacity
+import com.hilex.runtime.proot.ipc.PtySessionKey
+import com.hilex.runtime.proot.ipc.PtySessionReply
+import com.hilex.tools.framework.ExecutionOwnership
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.profile.SafetyProfileStore
 import com.hilex.app.proot.ExecutionOwnershipStore
@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import com.helix.runtime.proot.ipc.PtySessionProtocol as Wire
+import com.hilex.runtime.proot.ipc.PtySessionProtocol as Wire
 
 /** Shares the exact host admission instance used by tools. Construction performs no IPC. */
 @Suppress("TooManyFunctions") // Manual operations plus exact-identity settlement share this admission mutex.
@@ -182,7 +182,7 @@ internal class DeveloperManualTerminal(
                 removeRuntime = { owner ->
                     check(client.request(ptyKey(owner), Wire.RECLAIM) { it.writeInt(1) }.outcome == "OK")
                     // Covers a lost Runtime removal reply or a reboot-proven missing journal.
-                    com.helix.runtime.proot.core.PtyStateFiles.removeTemporary(
+                    com.hilex.runtime.proot.core.PtyStateFiles.removeTemporary(
                         File(context.filesDir, "runtime"),
                         owner.executionId,
                     )
@@ -332,7 +332,7 @@ private fun ptyKey(owner: ExecutionOwnership.Owner): PtySessionKey =
     PtySessionKey(owner.executionId, owner.generation, owner.executionId)
 
 internal fun terminalState(
-    reply: com.helix.runtime.proot.ipc.PtySessionReply,
+    reply: com.hilex.runtime.proot.ipc.PtySessionReply,
     retainedOwner: ExecutionOwnership.Owner? = null,
 ): ManualTerminal.State {
     val record =

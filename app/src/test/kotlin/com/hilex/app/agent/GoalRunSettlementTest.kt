@@ -1,8 +1,8 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.GoalEvent
-import com.helix.core.model.CorrelationId
-import com.helix.core.model.TurnState
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.model.CorrelationId
+import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -17,13 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.MessageEditResult
-import com.helix.feature.conversation.application.MessageEditSnapshot
-import com.helix.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.MessageEditResult
+import com.hilex.feature.conversation.application.MessageEditSnapshot
+import com.hilex.feature.conversation.presentation.ChatScreenState
 import com.hilex.app.R
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** An independent editor. The composer, attachments, submitted work and later replies remain intact. */
 @Composable

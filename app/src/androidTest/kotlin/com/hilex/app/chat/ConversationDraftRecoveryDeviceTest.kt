@@ -2,10 +2,10 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.input.ChatSubmission
 import com.hilex.app.infrastructure.conversation.toInputSnapshot
 import com.hilex.app.infrastructure.conversation.toSubmission
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.input.ChatSubmission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

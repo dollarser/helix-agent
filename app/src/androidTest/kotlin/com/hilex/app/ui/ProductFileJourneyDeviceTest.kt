@@ -9,17 +9,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.AppContainer
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.provider.ScriptedTaskModelServer
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -252,7 +252,7 @@ class ProductFileJourneyDeviceTest {
                                 .getInstance("SHA-256")
                                 .digest(observed)
                         val expected =
-                            com.helix.core.model.Hex
+                            com.hilex.core.model.Hex
                                 .encode(digest)
                         val result = requireNotNull(container.storage.toolResults.byToolCall(calls[1].id))
                         val receipt = JSONObject(requireNotNull(container.storage.toolResults.readContent(result)))
@@ -370,7 +370,7 @@ class ProductFileJourneyDeviceTest {
 
     private fun assertHashlessEdit(
         container: AppContainer,
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
     ) {
         val task = calls.filterNot { it.name == "tools_search" }
         assertEquals(listOf("read", "edit", "read"), task.map { it.name })

@@ -1,19 +1,19 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferences
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.core.storage.repository.SessionHistoryRepository
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.chat.SessionToolsTest
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferences
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.repository.SessionHistoryRepository
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -195,7 +195,7 @@ internal class KnowledgeReferenceFixture(
         callId: String = "call",
         cancel: CancelSignal = NoCancellation,
         deadline: Instant = Instant.now().plusSeconds(10),
-    ): com.helix.tools.framework.ToolExecutorResult {
+    ): com.hilex.tools.framework.ToolExecutorResult {
         dao.activeTurn = turn
         dao.activeCall = callId
         return KnowledgeReadTools.executor(name == "knowledge_search", backend).execute(

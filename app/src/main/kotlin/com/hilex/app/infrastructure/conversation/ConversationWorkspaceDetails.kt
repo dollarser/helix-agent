@@ -1,16 +1,5 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.TurnState
-import com.helix.core.model.citation.Citation
-import com.helix.core.model.citation.CitationContent
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ConversationHistoryReader
-import com.helix.feature.conversation.presentation.COMMAND_TOOL_NAMES
-import com.helix.feature.conversation.presentation.ChatScreenProjection
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.ToolInspectionContent
 import com.hilex.app.chat.ArtifactQuery
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.chat.MessageRunMetrics
@@ -20,6 +9,17 @@ import com.hilex.app.proot.CommandEntry
 import com.hilex.app.proot.CommandResultBrowser
 import com.hilex.app.proot.CommandResultProjection
 import com.hilex.app.proot.CommandResultView
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.citation.Citation
+import com.hilex.core.model.citation.CitationContent
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ConversationHistoryReader
+import com.hilex.feature.conversation.presentation.COMMAND_TOOL_NAMES
+import com.hilex.feature.conversation.presentation.ChatScreenProjection
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.ToolInspectionContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

@@ -1,36 +1,36 @@
 package com.hilex.app.localmodel
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.local.LoadedLocalModel
-import com.helix.provider.api.local.LocalCancelResult
-import com.helix.provider.api.local.LocalGenerationRequest
-import com.helix.provider.api.local.LocalInferenceRuntimePort
-import com.helix.provider.api.local.LocalModelInspection
-import com.helix.provider.api.local.LocalModelLoadRequest
-import com.helix.provider.api.local.LocalModelProvider
-import com.helix.provider.api.local.LocalRuntimeStatus
-import com.helix.provider.api.local.LocalUnloadResult
-import com.helix.provider.api.local.ModelAssetRef
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.composition.ConversationComposition
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTestStatusStore
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.local.LoadedLocalModel
+import com.hilex.provider.api.local.LocalCancelResult
+import com.hilex.provider.api.local.LocalGenerationRequest
+import com.hilex.provider.api.local.LocalInferenceRuntimePort
+import com.hilex.provider.api.local.LocalModelInspection
+import com.hilex.provider.api.local.LocalModelLoadRequest
+import com.hilex.provider.api.local.LocalModelProvider
+import com.hilex.provider.api.local.LocalRuntimeStatus
+import com.hilex.provider.api.local.LocalUnloadResult
+import com.hilex.provider.api.local.ModelAssetRef
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -108,7 +108,7 @@ class LocalProviderLoopDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
                     scope = scope,
                     attachmentStaging =
                         com.hilex.app.infrastructure.chat.AttachmentStagingSupport(
-                            com.helix.feature.files
+                            com.hilex.feature.files
                                 .AttachmentImporter(container.featureFiles.importPipeline),
                             "app",
                             { error("No attachment fixture") },

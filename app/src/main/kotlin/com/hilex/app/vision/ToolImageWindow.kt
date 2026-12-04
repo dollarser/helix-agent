@@ -1,6 +1,6 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.VisionLimits
+import com.hilex.core.model.VisionLimits
 
 /** Selection never loads old images. The global byte budget includes user reference images. */
 internal object ToolImageWindow {

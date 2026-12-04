@@ -8,12 +8,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.TurnStartSpec
@@ -23,6 +17,12 @@ import com.hilex.app.test.startFixtureTurn
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -135,7 +135,7 @@ class DetachedJobDashboardDeviceTest {
         try {
             val id = seed(storage)
             val ref =
-                com.helix.core.storage.content.ContentRef.parse(
+                com.hilex.core.storage.content.ContentRef.parse(
                     requireNotNull(storage.toolResults.byToolCall(id)?.contentRef),
                 )
             assertTrue(File(File(root, "content"), ref.relativePath).delete())

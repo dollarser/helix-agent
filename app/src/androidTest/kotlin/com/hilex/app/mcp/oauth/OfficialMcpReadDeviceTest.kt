@@ -2,13 +2,13 @@ package com.hilex.app.mcp.oauth
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json

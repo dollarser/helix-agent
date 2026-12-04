@@ -11,15 +11,15 @@
 | [启动与恢复](index.html#startup) | `startup` | [源码](../../../app/src/main/kotlin/com/hilex/app/AppStartupScreen.kt) | 启动、失败、预览库重建确认 | 专项场景；见下表 |
 | [请求用户输入](index.html#question-input) | `question-input` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/UserQuestionDialog.kt) | 单选、多选、自填、取消 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [后台工作与调用结果](index.html#background) | `background` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/BackgroundTaskDialog.kt) | 状态、停止、结果、调用清单 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [当前会话](index.html#chat) | `chat` | [源码](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatScreen.kt) | 发送、停止、消息操作、草稿 | 专项场景；见下表 |
-| [全部会话](index.html#history) | `history` | [源码](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationHistoryScreen.kt) | 搜索、筛选、打开、重命名、删除 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [会话内搜索](index.html#search) | `search` | [源码](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationSearch.kt) | 搜索、定位消息 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [当前会话](index.html#chat) | `chat` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatScreen.kt) | 发送、停止、消息操作、草稿 | 专项场景；见下表 |
+| [全部会话](index.html#history) | `history` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationHistoryScreen.kt) | 搜索、筛选、打开、重命名、删除 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [会话内搜索](index.html#search) | `search` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationSearch.kt) | 搜索、定位消息 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [会话设置](index.html#session) | `session` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SessionSettingsScreen.kt) | 工作区、专家、连接器、导出、归档 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [项目](index.html#projects) | `projects` | [源码](../../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectsScreen.kt) | 新建、检索、打开项目 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [项目详情](index.html#project) | `project` | [源码](../../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectDetailScreen.kt) | 说明、项目会话、工作目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [模型与连接](index.html#models) | `models` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt) | 来源分组、连接、配置、选择 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [自配 API](index.html#provider) | `provider` | [源码](../../../app/src/main/kotlin/com/hilex/app/provider/ui/ProviderFormDialog.kt) | 模板、校验、保存、连接检测 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [订阅服务](index.html#subscription) | `subscription` | [源码](../../../runtime/cli-app/src/main/kotlin/com/helix/runtime/cli/app/SubscriptionScreen.kt) | 登录、版本、认证目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [订阅服务](index.html#subscription) | `subscription` | [源码](../../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/SubscriptionScreen.kt) | 登录、版本、认证目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [本地模型](index.html#local) | `local` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/LocalModelStorageSection.kt) | 导入、加载、卸载、能力信息 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [账号与服务](index.html#account) | `account` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/AccountSettings.kt) | 未登录、已登录、过期、退出 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [全部任务](index.html#tasks) | `tasks` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/TasksScreen.kt) | 筛选、打开、精确停止 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
@@ -40,7 +40,7 @@
 | [文件编辑与预览](index.html#file) | `file` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/FilesScreen.kt) | 直接编辑、保存冲突、恢复 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [文件位置](index.html#location) | `location` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/FileLocationNavigation.kt) | 应用工作区、授权目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [终端](index.html#terminal) | `terminal` | [源码](../../../app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalScreen.kt) | 命令、运行、停止、会话 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [浏览器](index.html#browser) | `browser` | [源码](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt) | 地址、后退、标签、网页边界 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [浏览器](index.html#browser) | `browser` | [源码](../../../feature/browser/src/main/kotlin/com/hilex/feature/browser/ui/BrowserScreen.kt) | 地址、后退、标签、网页边界 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [Git 状态](index.html#git) | `git` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/GitStatusScreen.kt) | 当前会话仓库、差异、边界 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [插件](index.html#extensions) | `extensions` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/ExtensionsScreen.kt) | 已添加/发现/添加；配置/提示与工具/详情 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [插件详情](index.html#plugin) | `plugin` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/ExtensionsScreen.kt) | 能力、前置、配置、启用、卸载 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
@@ -53,7 +53,7 @@
 | [权限与安全](index.html#permissions) | `permissions` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt) | 会话预设、profile、LAN、出站规则 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [系统权限](index.html#system) | `system` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SystemPermissionsScreen.kt) | 麦克风、通知、文件授权、拒绝 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [运行环境](index.html#runtime) | `runtime` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt) | QuickJS、PRoot、订阅运行时 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [PRoot 环境](index.html#proot) | `proot` | [源码](../../../runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/ProotEnvScreen.kt) | 安装、进度、取消、状态 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [PRoot 环境](index.html#proot) | `proot` | [源码](../../../runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotEnvScreen.kt) | 安装、进度、取消、状态 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [存储管理](index.html#storage) | `storage` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/StorageUsageSection.kt) | 分类、缓存、模型、清理确认 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [诊断与审计](index.html#audit) | `audit` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/AuditScreen.kt) | 记录、筛选、报告、能力链接 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [就绪检查](index.html#readiness) | `readiness` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/CapabilityReadinessScreen.kt) | 检查、缺失条件、对应设置 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |

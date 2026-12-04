@@ -1,7 +1,7 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceFileBackend
 
 /** Re-resolves the registered resource and its live grant for each operation. */
 internal class BoundDocumentBackend(

@@ -3,25 +3,25 @@ package com.hilex.app.eval
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionId
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolBinding
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolBinding
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -73,7 +73,7 @@ class BfclPilotDeviceTest {
         private val syntheticApprovals = args.getString("helix.bfclSyntheticApprovals") == "true"
         private val approvalRequests = linkedMapOf<String, String>()
         private var capturedBeforeAssistance: String? = null
-        private var syntheticBindings = emptyMap<String, com.helix.tools.framework.RegisteredToolBinding>()
+        private var syntheticBindings = emptyMap<String, com.hilex.tools.framework.RegisteredToolBinding>()
         private var session: String? = null
         private var provider: String? = null
         private var turnId: String? = null
@@ -85,7 +85,7 @@ class BfclPilotDeviceTest {
         private var expectedToolNames = emptyList<String>()
         private val cleanupErrors = mutableListOf<String>()
         private val originalTools = c.toolPipeline.registry.all()
-        private val disabled = mutableListOf<com.helix.tools.framework.ToolDescriptor>()
+        private val disabled = mutableListOf<com.hilex.tools.framework.ToolDescriptor>()
 
         suspend fun execute() {
             try {
@@ -136,7 +136,7 @@ class BfclPilotDeviceTest {
             }
         }
 
-        private fun fixtureTools(): List<com.helix.tools.framework.ToolDescriptor> {
+        private fun fixtureTools(): List<com.hilex.tools.framework.ToolDescriptor> {
             val prototype = requireNotNull(c.toolPipeline.resolveLatest("tools_search"))
             val tools =
                 requireNotNull(input).getValue("functions").jsonArray.map { value ->
@@ -145,7 +145,7 @@ class BfclPilotDeviceTest {
                     require(name.matches(Regex("f[0-9]+")))
                     prototype.copy(
                         name =
-                            com.helix.tools.framework.RemoteToolNames
+                            com.hilex.tools.framework.RemoteToolNames
                                 .mcp(server, name),
                         description = function.getValue("description").jsonPrimitive.content,
                         inputSchema = function.getValue("parameters").jsonObject,
@@ -175,7 +175,7 @@ class BfclPilotDeviceTest {
                     null,
                 )
             val probe = c.providerService.runConnectionTest(requireNotNull(provider))
-            check(probe is com.helix.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
+            check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
             session = c.chatService.createSession("BFCL-$caseId-$attempt", requireNotNull(provider), model)
             originalTools.forEach { tool ->
                 c.storage.toolAvailability.set(
@@ -190,7 +190,7 @@ class BfclPilotDeviceTest {
             }
         }
 
-        private fun registerFixture(tools: List<com.helix.tools.framework.ToolDescriptor>) {
+        private fun registerFixture(tools: List<com.hilex.tools.framework.ToolDescriptor>) {
             c.toolPipeline.registry.replaceMcpServer(
                 server,
                 tools.map { tool ->
@@ -265,7 +265,7 @@ class BfclPilotDeviceTest {
             val settledBatch =
                 batch.isNotEmpty() &&
                     batch.all {
-                        com.helix.core.model.ToolCallState
+                        com.hilex.core.model.ToolCallState
                             .valueOf(it.state)
                             .isTerminal
                     }
@@ -275,8 +275,8 @@ class BfclPilotDeviceTest {
         }
 
         private fun approveSyntheticCalls(
-            first: com.helix.core.storage.entity.ModelCallEntity,
-            awaiting: List<com.helix.core.storage.entity.ToolCallEntity>,
+            first: com.hilex.core.storage.entity.ModelCallEntity,
+            awaiting: List<com.hilex.core.storage.entity.ToolCallEntity>,
         ) {
             val firstMessage =
                 requireNotNull(first.toolMessageId) {
@@ -290,8 +290,8 @@ class BfclPilotDeviceTest {
         }
 
         private fun approveSyntheticCall(
-            first: com.helix.core.storage.entity.ModelCallEntity,
-            call: com.helix.core.storage.entity.ToolCallEntity,
+            first: com.hilex.core.storage.entity.ModelCallEntity,
+            call: com.hilex.core.storage.entity.ToolCallEntity,
         ) {
             check(call.turnId == turnId && call.modelCallId == first.id) {
                 "BLOCKED: assistance only covers this attempt's first response"
@@ -343,7 +343,7 @@ class BfclPilotDeviceTest {
             }
         }
 
-        private fun verifyExposure(first: com.helix.core.storage.entity.ModelCallEntity?): Boolean {
+        private fun verifyExposure(first: com.hilex.core.storage.entity.ModelCallEntity?): Boolean {
             var firstExposureComplete = false
             if (first != null) {
                 try {

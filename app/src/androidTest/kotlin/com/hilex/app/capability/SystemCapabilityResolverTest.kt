@@ -11,10 +11,10 @@ import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.Capability
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.policy.GrantState
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.Capability
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.policy.GrantState
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

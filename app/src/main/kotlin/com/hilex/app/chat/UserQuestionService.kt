@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -88,7 +88,7 @@ class UserQuestionService(
             .distinctUntilChanged()
             .flowOn(Dispatchers.IO)
 
-    private fun pendingQuestion(facts: com.helix.core.storage.dao.QuestionRow): Question? {
+    private fun pendingQuestion(facts: com.hilex.core.storage.dao.QuestionRow): Question? {
         val row = facts.message
         val requestId = QuestionAnswerAttempt.next(row.id, facts.answerState, facts.answerSequence) ?: return null
         return try {
@@ -100,7 +100,7 @@ class UserQuestionService(
         }
     }
 
-    private fun readBody(row: com.helix.core.storage.entity.MessageEntity): String? =
+    private fun readBody(row: com.hilex.core.storage.entity.MessageEntity): String? =
         try {
             storage.messages.readContentBounded(row, 32 * 1024)
         } catch (_: java.io.IOException) {

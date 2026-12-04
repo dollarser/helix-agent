@@ -1,8 +1,8 @@
 package com.hilex.app
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
 
 /**
  * The artifact sink for app tool writes (doc 02 §8/§9.2): the write tool publishes the file
@@ -39,7 +39,7 @@ internal class ToolArtifactRegistrationSink(
                 registeredId =
                     storage.artifacts
                         .registerOrRefreshStream(
-                            com.helix.core.storage.entity.ArtifactEntity(
+                            com.hilex.core.storage.entity.ArtifactEntity(
                                 record.id,
                                 sessionId,
                                 scopePath.toModelReference(),

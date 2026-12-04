@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderConfig
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderConfig
 
 /** Variant-supplied operations for providers whose accounts belong to a separate runtime. */
 class ManagedProviderHooks(

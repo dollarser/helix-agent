@@ -19,15 +19,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ChatService
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ChatService
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** User-selected destination only. Staging never sends a message or grants tool access. */
 class FileConversationHandoff(

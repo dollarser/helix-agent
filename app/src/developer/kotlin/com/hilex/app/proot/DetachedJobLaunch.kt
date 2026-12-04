@@ -2,14 +2,14 @@ package com.hilex.app.proot
 
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.client.ProotEnvScreen
-import com.helix.runtime.proot.core.DetachedLease
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.client.ProotEnvScreen
+import com.hilex.runtime.proot.core.DetachedLease
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -158,7 +158,7 @@ internal class DetachedJobLaunch(
         artifactPaths = call.artifactPaths,
         toolBridge =
             call.toolBridge?.endpoint?.let {
-                com.helix.runtime.proot.ipc
+                com.hilex.runtime.proot.ipc
                     .ProotToolBridgeEndpoint(it.socketName, it.proof)
             },
     )

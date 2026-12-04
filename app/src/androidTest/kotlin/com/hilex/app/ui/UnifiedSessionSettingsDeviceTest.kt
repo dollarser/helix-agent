@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
+import com.hilex.core.model.AgentMode
 import com.hilex.app.MainActivity
 import com.hilex.app.projects.createProjectFixture
 import kotlinx.coroutines.runBlocking
@@ -21,7 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Production navigation and owned Room state, without external services or permission grants. */
 class UnifiedSessionSettingsDeviceTest {
@@ -123,7 +123,7 @@ class UnifiedSessionSettingsDeviceTest {
         val c = compose.container()
         val directory = requireNotNull(c.chatService.screen.value.directoryRef)
         val scope =
-            com.helix.core.workspace.FileScopePath
+            com.hilex.core.workspace.FileScopePath
                 .fromModelReference(directory)
                 .scopeId
         val workspace = c.storage.workspaces.find(scope)

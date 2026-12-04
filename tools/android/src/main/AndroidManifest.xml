@@ -17,7 +17,7 @@
              Helix in system settings (doc 09 §11); BIND_NOTIFICATION_LISTENER_SERVICE restricts binding
              to the system only. -->
         <service
-            android:name="com.helix.tools.android.HelixNotificationListenerService"
+            android:name="com.hilex.tools.android.HelixNotificationListenerService"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

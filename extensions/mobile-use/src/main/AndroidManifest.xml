@@ -17,7 +17,7 @@
 
     <application>
         <service
-            android:name="com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+            android:name="com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
             android:description="@string/automation_service_description"
             android:exported="true"
             android:foregroundServiceType="specialUse"
@@ -35,7 +35,7 @@
         </service>
 
         <receiver
-            android:name="com.helix.extensions.mobileuse.automation.AutomationStopReceiver"
+            android:name="com.hilex.extensions.mobileuse.automation.AutomationStopReceiver"
             android:exported="false" />
     </application>
 </manifest>

@@ -1,10 +1,10 @@
 package com.hilex.app.eval
 
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

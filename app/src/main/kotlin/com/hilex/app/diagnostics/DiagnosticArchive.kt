@@ -1,6 +1,6 @@
 package com.hilex.app.diagnostics
 
-import com.helix.core.workspace.AtomicFileWriter
+import com.hilex.core.workspace.AtomicFileWriter
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Files

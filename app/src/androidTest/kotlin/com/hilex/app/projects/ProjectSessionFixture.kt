@@ -1,8 +1,8 @@
 package com.hilex.app.projects
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ProjectEntity
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProjectEntity
+import com.hilex.core.workspace.FileScopePath
 import java.util.UUID
 
 /** Persistent synthetic membership for storage/memory tests, without invoking the chat UI. */

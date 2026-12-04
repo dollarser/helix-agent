@@ -2,15 +2,15 @@ package com.hilex.app.proot
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -108,9 +108,9 @@ class DetachedJobControlDeviceTest {
             )
         val control = DetachedJobControl.create(context, storage, ownership)
         private val observations =
-            com.helix.tools.framework.JobObservationService(
+            com.hilex.tools.framework.JobObservationService(
                 LinuxJobObservationPort.create(context, storage),
-                object : com.helix.core.model.Clock {
+                object : com.hilex.core.model.Clock {
                     override fun now(): Instant = Instant.now()
                 },
             )

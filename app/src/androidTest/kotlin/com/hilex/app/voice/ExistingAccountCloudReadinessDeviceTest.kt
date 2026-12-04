@@ -12,8 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.TurnState
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.account.AccountRequestFailure
@@ -22,6 +20,8 @@ import com.hilex.app.account.AccountUsageUnit
 import com.hilex.app.account.summary
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.ui.dismissFirstLaunchIfNeeded
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -53,7 +53,7 @@ class ExistingAccountCloudReadinessDeviceTest {
         val enabled = InstrumentationRegistry.getArguments().getString("existingAccountCloudReadiness")
         assumeTrue("Real services not requested; this is not a pass", enabled != null)
         require(enabled == "true")
-        check(app.packageName == "com.hilex.agent.advanced" && android.os.Build.HARDWARE == "ranchu")
+        check(app.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
         record("$stage=started")
         try {
             runBlocking { app.account.restore() }
@@ -238,7 +238,7 @@ class ExistingAccountCloudReadinessDeviceTest {
                 runBlocking {
                     container.memory
                         ?.list(
-                            com.helix.core.workspace.memory.MemoryScope.Global,
+                            com.hilex.core.workspace.memory.MemoryScope.Global,
                         ).isNullOrEmpty()
                 },
             )
@@ -382,7 +382,7 @@ class ExistingAccountCloudReadinessDeviceTest {
         val events =
             app.appContainer.storage.auditEvents
                 .listByCorrelation(callId)
-                .filter { it.type == com.helix.core.agent.ModelFailureDiagnostics.TYPE }
+                .filter { it.type == com.hilex.core.agent.ModelFailureDiagnostics.TYPE }
         events.forEach { event ->
             val payload =
                 try {
@@ -412,11 +412,11 @@ class ExistingAccountCloudReadinessDeviceTest {
     private fun diagnosticEnums(): Map<String, Set<String>> =
         mapOf(
             "stage" to
-                com.helix.core.model.ModelFailureDiagnostic.Stage.entries
+                com.hilex.core.model.ModelFailureDiagnostic.Stage.entries
                     .map { it.name }
                     .toSet(),
             "reason" to
-                com.helix.core.model.ModelFailureDiagnostic.Reason.entries
+                com.hilex.core.model.ModelFailureDiagnostic.Reason.entries
                     .map { it.name }
                     .toSet(),
             "recoveryDecision" to

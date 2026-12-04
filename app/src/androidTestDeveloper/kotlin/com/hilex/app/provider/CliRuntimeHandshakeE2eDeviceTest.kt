@@ -4,15 +4,15 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeProtocol
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
-import com.helix.runtime.cli.client.CliRuntimeVerification
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeProtocol
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.runtime.cli.client.CliRuntimeVerification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,7 +30,7 @@ class CliRuntimeHandshakeE2eDeviceTest {
             client.submitAndAwait(
                 jobId,
                 fixture(),
-                provider = com.helix.runtime.cli.client.CliModelProvider.CLAUDE,
+                provider = com.hilex.runtime.cli.client.CliModelProvider.CLAUDE,
             )
         assertTrue(result is CliModelJobClient.AwaitOutcome.Unavailable)
         assertTrue(client.query(jobId) is CliModelJobClient.StateOutcome.Unknown)
@@ -61,7 +61,7 @@ class CliRuntimeHandshakeE2eDeviceTest {
         assertEquals(CliRuntimeProtocol.VERSION, status.protocolVersion)
         assertEquals("arm64-v8a", status.abi)
         assertEquals("NOT_REGISTERED", status.agentBackendState)
-        for (provider in com.helix.runtime.cli.client.CliModelProvider.entries) {
+        for (provider in com.hilex.runtime.cli.client.CliModelProvider.entries) {
             val observed = CliRuntimeSupervisor(context).accountState(provider)
             assertEquals(status.accounts.getValue(provider.wireId), observed)
         }
@@ -94,18 +94,18 @@ class CliRuntimeHandshakeE2eDeviceTest {
     }
 
     @Test fun modelPayloadUsesPfdAndIsDeletedAfterReconcile() =
-        verifyPayload(com.helix.runtime.cli.client.CliModelProvider.CODEX)
+        verifyPayload(com.hilex.runtime.cli.client.CliModelProvider.CODEX)
 
     @Test fun claudePayloadSurvivesDisconnectAndIsDeletedAfterReconcile() =
-        verifyPayload(com.helix.runtime.cli.client.CliModelProvider.CLAUDE)
+        verifyPayload(com.hilex.runtime.cli.client.CliModelProvider.CLAUDE)
 
     @Test fun grokPayloadSurvivesDisconnectAndIsDeletedAfterReconcile() =
-        verifyPayload(com.helix.runtime.cli.client.CliModelProvider.GROK)
+        verifyPayload(com.hilex.runtime.cli.client.CliModelProvider.GROK)
 
     @Test fun copilotPayloadSurvivesDisconnectAndIsDeletedAfterReconcile() =
-        verifyPayload(com.helix.runtime.cli.client.CliModelProvider.COPILOT)
+        verifyPayload(com.hilex.runtime.cli.client.CliModelProvider.COPILOT)
 
-    private fun verifyPayload(platform: com.helix.runtime.cli.client.CliModelProvider) {
+    private fun verifyPayload(platform: com.hilex.runtime.cli.client.CliModelProvider) {
         val client = CliModelJobClient(CliRuntimeSupervisor(context))
         val jobId =
             "job_" +

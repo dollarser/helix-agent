@@ -14,11 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.feature.conversation.presentation.GoalSummaryUi
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "SwallowedException") // Show fixed localized errors for deletion/state races.

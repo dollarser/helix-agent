@@ -6,8 +6,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.plugin.PluginPackage
 import com.hilex.app.R
+import com.hilex.extensions.plugin.PluginPackage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

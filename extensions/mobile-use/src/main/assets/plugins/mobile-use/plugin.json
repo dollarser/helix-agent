@@ -4,7 +4,7 @@
   "version": "1",
   "description": "Observe and operate user-authorized Android apps or the whole phone with semantic nodes, gestures and screenshots.",
   "extensions": {
-    "com.helix.agent": {
+    "com.hilex.agent": {
       "runtime": "mobile-use"
     }
   }

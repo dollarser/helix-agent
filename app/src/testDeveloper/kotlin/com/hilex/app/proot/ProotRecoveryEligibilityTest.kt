@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

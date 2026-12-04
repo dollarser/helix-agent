@@ -1,6 +1,6 @@
 package com.hilex.app.ui
 
-import com.helix.extensions.skills.UserSkillActivation
+import com.hilex.extensions.skills.UserSkillActivation
 
 internal data class SkillUseActions(
     val context: SkillUseContext,

@@ -1,10 +1,10 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.JsonInputLimits
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.files.WriteTool
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.JsonInputLimits
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.files.WriteTool
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -21,7 +21,7 @@ class ToolArgumentPreparationTest {
 
     @Test fun javascriptModeIsPinnedOnlyWhenOmitted() {
         val descriptor =
-            com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
+            com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
                 .descriptor()
 
         fun bind(

@@ -10,11 +10,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.helix.core.agent.Checkpoint
 import com.hilex.app.goal.GoalReminderPayload
 import com.hilex.app.goal.GoalReminderScheduler
 import com.hilex.app.goal.GoalReminderWorker
 import com.hilex.app.test.ForegroundDeviceTestHost
+import com.hilex.core.agent.Checkpoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue

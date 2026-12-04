@@ -1,8 +1,8 @@
 package com.hilex.app.mcp
 
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.plugin.nativePluginName
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

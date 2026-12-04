@@ -24,7 +24,7 @@ fun oauthLiteral(value: String): String {
 }
 
 android {
-    namespace = "com.helix.runtime.cli.app"
+    namespace = "com.hilex.runtime.cli.app"
     compileSdk = 37
 
     defaultConfig {

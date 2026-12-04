@@ -14,9 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.citation.Citation
-import com.helix.core.model.citation.CitationContent
 import com.hilex.app.chat.MessageRunMetrics
+import com.hilex.core.model.citation.Citation
+import com.hilex.core.model.citation.CitationContent
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule

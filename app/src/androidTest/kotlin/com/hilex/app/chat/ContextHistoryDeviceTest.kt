@@ -2,10 +2,10 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ContextCapacityException
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextHistory
+import com.hilex.core.agent.ContextCapacityException
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,21 +18,21 @@ class ContextHistoryDeviceTest {
         withStorage { storage ->
             storage.messages.append("original", "s", null, "USER", "TEXT", "原始问题")
             val retained =
-                com.helix.core.agent.TurnContextRequest(
+                com.hilex.core.agent.TurnContextRequest(
                     "fixture",
                     listOf(
-                        com.helix.core.model
-                            .ModelMessage(com.helix.core.model.ModelRole.USER, "原始问题"),
+                        com.hilex.core.model
+                            .ModelMessage(com.hilex.core.model.ModelRole.USER, "原始问题"),
                     ),
                     emptyList(),
                     512,
-                    com.helix.core.model.ReasoningEffort.OFF,
+                    com.hilex.core.model.ReasoningEffort.OFF,
                     historySnapshot =
-                        com.helix.core.agent
+                        com.hilex.core.agent
                             .ContextSourceSnapshot(emptyList(), null, "turn", null, 0),
                 )
             val plan =
-                com.helix.core.agent
+                com.hilex.core.agent
                     .ContextCompactionPlan(0, retained.modelRequest(), retained)
             storage.messages.append(
                 "new-checkpoint",
@@ -61,12 +61,12 @@ class ContextHistoryDeviceTest {
                 storage.messageReferenceSnapshots.bind(
                     "quoted",
                     listOf(
-                        com.helix.core.model.input.ConversationReferenceSnapshotInput(
+                        com.hilex.core.model.input.ConversationReferenceSnapshotInput(
                             "source",
                             "引用来源",
-                            com.helix.core.model.input.ConversationReferenceKind.HISTORY,
+                            com.hilex.core.model.input.ConversationReferenceKind.HISTORY,
                             emptyList(),
-                            com.helix.core.model.input
+                            com.hilex.core.model.input
                                 .ConversationReferenceManifest(
                                     1,
                                     "a".repeat(64),
@@ -110,12 +110,12 @@ class ContextHistoryDeviceTest {
                 storage.messageReferenceSnapshots.bind(
                     "quoted",
                     listOf(
-                        com.helix.core.model.input.ConversationReferenceSnapshotInput(
+                        com.hilex.core.model.input.ConversationReferenceSnapshotInput(
                             "source",
                             "引用来源",
-                            com.helix.core.model.input.ConversationReferenceKind.HISTORY,
+                            com.hilex.core.model.input.ConversationReferenceKind.HISTORY,
                             emptyList(),
-                            com.helix.core.model.input
+                            com.hilex.core.model.input
                                 .ConversationReferenceManifest(
                                     1,
                                     "a".repeat(64),

@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.skills.SkillLoader
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.skills.SkillLoader
 
 /** Uses the same complete endpoint equality as installation, never guessed OAuth metadata. */
 data class PluginUpdateReport(

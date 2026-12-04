@@ -1,14 +1,14 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionInputAcceptResult
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.feature.conversation.application.input.AcceptedInputReceipt
-import com.helix.feature.conversation.application.input.InputAcceptance
-import com.helix.feature.conversation.application.input.InputDeliveryKey
-import com.helix.feature.conversation.application.input.SessionInputCommands
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionInputAcceptResult
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.feature.conversation.application.input.AcceptedInputReceipt
+import com.hilex.feature.conversation.application.input.InputAcceptance
+import com.hilex.feature.conversation.application.input.InputDeliveryKey
+import com.hilex.feature.conversation.application.input.SessionInputCommands
 
 /** Owns the accepted-input write sets; a caller cannot split edit/park or accept/title transactions. */
 @Suppress("TooManyFunctions") // Closed input lifecycle with atomic commands, not generic Room access.

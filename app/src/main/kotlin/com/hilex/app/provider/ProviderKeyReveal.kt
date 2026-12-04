@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

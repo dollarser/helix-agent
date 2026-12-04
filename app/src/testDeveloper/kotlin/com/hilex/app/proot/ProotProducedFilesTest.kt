@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.core.JobArchiveException
-import com.helix.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.core.JobArchiveException
+import com.hilex.runtime.proot.core.JobManifestEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -37,7 +37,7 @@ class ProotProducedFilesTest {
             Files.createSymbolicLink(alias, root.toPath())
             try {
                 val entries = listOf(entry(verified, "output/a.png", "content"))
-                assertThrows(com.helix.core.workspace.SymlinkEscapesRoot::class.java) {
+                assertThrows(com.hilex.core.workspace.SymlinkEscapesRoot::class.java) {
                     ProotProducedFiles.publish(alias.toFile(), verified, "job_001122334455", entries) {}
                 }
                 assertEquals("content", File(root, "output/jobs/job_001122334455/a.png").readText())
@@ -118,7 +118,7 @@ class ProotProducedFilesTest {
                 ProotProducedFiles.publish(root, verified, "job_001122334455", invalid) {}
             }
             Files.createSymbolicLink(File(root, "output").toPath(), verified.toPath())
-            assertThrows(com.helix.core.workspace.SymlinkInPath::class.java) {
+            assertThrows(com.hilex.core.workspace.SymlinkInPath::class.java) {
                 ProotProducedFiles.publish(root, verified, "job_001122334455", listOf(entry)) {}
             }
         }

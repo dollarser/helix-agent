@@ -1,13 +1,13 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ContextSegments
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.VisionLimits
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.infrastructure.chat.ImageReferenceVerifier.ImageBindingFacts
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.VisionLimits
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

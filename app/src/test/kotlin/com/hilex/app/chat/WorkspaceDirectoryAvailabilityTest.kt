@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.core.workspace.ScopeNotAvailable
 import com.hilex.app.infrastructure.conversation.availableWorkspaceDirectory
+import com.hilex.core.workspace.ScopeNotAvailable
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

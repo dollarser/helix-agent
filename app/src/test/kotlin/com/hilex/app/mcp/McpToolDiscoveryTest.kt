@@ -1,24 +1,24 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ModelToolBindings
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.extensions.plugin.PluginEndpoint
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.RemoteToolNames
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.application.tools.FileToolArguments
 import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginEndpointBindings
 import com.hilex.app.plugin.mcpEndpointAliases
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ModelToolBindings
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.RemoteToolNames
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -38,7 +38,7 @@ class McpToolDiscoveryTest {
                 .descriptor(),
         )
         registerFixture(
-            com.helix.tools.android.ClipboardReadTool
+            com.hilex.tools.android.ClipboardReadTool
                 .descriptor(),
         )
         assertTrue(discovery.search("s", "设置 配置", 8).any { it.name.value == "settings_inspect" })
@@ -122,7 +122,7 @@ class McpToolDiscoveryTest {
     }
 
     @Test fun skillReadersAndManagementCanBeDiscoveredWithoutEagerSchemas() {
-        com.helix.extensions.skills.SkillTools
+        com.hilex.extensions.skills.SkillTools
             .descriptors()
             .forEach(::registerFixture)
         val all = registry.all()
@@ -166,10 +166,10 @@ class McpToolDiscoveryTest {
 
     @Test fun fileSearchToolsKeepFileCategoryAndRespectAvailability() {
         val glob =
-            com.helix.tools.files.GlobTool
+            com.hilex.tools.files.GlobTool
                 .descriptor()
         val grep =
-            com.helix.tools.files.GrepTool
+            com.hilex.tools.files.GrepTool
                 .descriptor()
         listOf(glob, grep).forEach(::registerFixture)
         discovery.visible("s", registry.all())
@@ -190,7 +190,7 @@ class McpToolDiscoveryTest {
     private val search = requireNotNull(registry.resolveLatest(ToolName("tools_search")))
 
     private val fixtureExecutor =
-        object : com.helix.tools.framework.ToolExecutor {
+        object : com.hilex.tools.framework.ToolExecutor {
             override fun execute(call: ExecutableToolCall) =
                 ToolExecutorResult.Completed(kotlinx.serialization.json.buildJsonObject {})
         }
@@ -203,7 +203,7 @@ class McpToolDiscoveryTest {
     ) = registry.replaceMcpServer(
         server,
         descriptors.map {
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolBinding(it, fixtureExecutor)
         },
     )
@@ -504,7 +504,7 @@ class McpToolDiscoveryTest {
                 name = ToolName("files_archive"),
                 description = "Create ZIP",
                 discovery =
-                    com.helix.tools.framework
+                    com.hilex.tools.framework
                         .ToolDiscoveryHints(category = "files"),
             )
         listOf(screenshot, click, archive).forEach(::registerFixture)
@@ -633,7 +633,7 @@ class McpToolDiscoveryTest {
             }
         val estimate =
             tools.sumOf {
-                com.helix.core.agent.ModelInputEstimate
+                com.hilex.core.agent.ModelInputEstimate
                     .toolBytes(it.description, it.inputSchema.toString())
             }
         assertEquals(15920L, estimate)
@@ -737,8 +737,8 @@ class McpToolDiscoveryTest {
         assertFalse(currentRequest.contains(remote(499)))
         assertTrue(discovery.visible("session", registry.all()).contains(remote(499)))
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(search.outputSchema, result.output),
         )
     }
@@ -891,8 +891,8 @@ class McpToolDiscoveryTest {
                     ).execute(call) as ToolExecutorResult.Completed
             ).output
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(search.outputSchema, output),
         )
         return output.jsonObject

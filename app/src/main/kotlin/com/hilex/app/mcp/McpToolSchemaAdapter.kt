@@ -1,7 +1,7 @@
 package com.hilex.app.mcp
 
-import com.helix.extensions.mcp.McpToolMetadata
-import com.helix.tools.framework.ToolSchema
+import com.hilex.extensions.mcp.McpToolMetadata
+import com.hilex.tools.framework.ToolSchema
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 

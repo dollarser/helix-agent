@@ -3,7 +3,7 @@ package com.hilex.app.runtimebridge
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.os.Process
-import com.helix.tools.framework.ToolBridgeEndpoint
+import com.hilex.tools.framework.ToolBridgeEndpoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

@@ -1,8 +1,8 @@
 package com.hilex.app.knowledge
 
 import android.content.SharedPreferences
-import com.helix.core.storage.knowledge.KnowledgeSearchSnapshot
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.KnowledgeSearchSnapshot
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +19,7 @@ internal class KnowledgeAgentAccess(
     private val store: KnowledgeStore,
     private val semantic: KnowledgeSemanticService? = null,
     private val readOriginal: suspend (
-        com.helix.tools.framework.ExecutableToolCall,
+        com.hilex.tools.framework.ExecutableToolCall,
         String,
         KnowledgeOriginalLocation,
         String,
@@ -41,7 +41,7 @@ internal class KnowledgeAgentAccess(
 
     override suspend fun related(
         query: String,
-        references: List<com.helix.core.model.input.KnowledgeReference>?,
+        references: List<com.hilex.core.model.input.KnowledgeReference>?,
     ): List<JsonObject> =
         semantic?.search(query, references).orEmpty().map { hit ->
             val kind = hit.document.key.substringBefore(':')
@@ -70,7 +70,7 @@ internal class KnowledgeAgentAccess(
         }
 
     override suspend fun original(
-        call: com.helix.tools.framework.ExecutableToolCall,
+        call: com.hilex.tools.framework.ExecutableToolCall,
         id: String,
         location: KnowledgeOriginalLocation,
         revision: String,
@@ -91,7 +91,7 @@ internal class KnowledgeAgentAccess(
             val sourceItems =
                 sources
                     .filter {
-                        com.helix.core.policy.ForbiddenContentGuard
+                        com.hilex.core.policy.ForbiddenContentGuard
                             .reasonFor(it.extracted.ifBlank { it.rawText }) == null
                     }.take(8)
                     .map {
@@ -115,7 +115,7 @@ internal class KnowledgeAgentAccess(
             val noteItems =
                 notes
                     .filter {
-                        com.helix.core.policy.ForbiddenContentGuard
+                        com.hilex.core.policy.ForbiddenContentGuard
                             .reasonFor(it.body) == null
                     }.map { entry("note", it.id, it.title, it.body.take(512), it.state) }
             buildJsonObject {

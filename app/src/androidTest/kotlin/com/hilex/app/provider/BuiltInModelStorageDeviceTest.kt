@@ -2,15 +2,15 @@ package com.hilex.app.provider
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.feature.conversation.application.ConversationLaunchStore
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.infrastructure.conversation.LineConversationLaunchStore
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.application.ConversationLaunchStore
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -111,7 +111,7 @@ class BuiltInModelStorageDeviceTest {
                         BuiltInModelCatalog(
                             System.currentTimeMillis(),
                             listOf(BuiltInModel.MODEL_ID),
-                            purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                            purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
                         ),
                     )
                     val service =

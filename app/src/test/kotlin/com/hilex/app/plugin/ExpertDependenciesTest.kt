@@ -1,9 +1,9 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.skills.SkillInvocationPolicy
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillSource
+import com.hilex.extensions.skills.SkillInvocationPolicy
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -8,8 +8,8 @@ import android.os.Looper
 import android.os.Parcel
 import android.os.Process
 import androidx.annotation.Keep
-import com.helix.extensions.mobileuse.automation.backend.ShizukuUiUserService
 import com.hilex.app.BuildConfig
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuUiUserService
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 

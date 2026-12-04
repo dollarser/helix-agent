@@ -1,12 +1,12 @@
 package com.hilex.app.localmodel
 
-import com.helix.core.model.AssistantToolCall
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolName
+import com.hilex.core.model.AssistantToolCall
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,7 +22,7 @@ class LocalRuntimeCodecTest {
         assertEquals(
             listOf(
                 ModelEvent.Usage(12, 1),
-                ModelEvent.Error(com.helix.core.model.ModelErrorCode.LOCAL_OUTPUT_LIMIT, false),
+                ModelEvent.Error(com.hilex.core.model.ModelErrorCode.LOCAL_OUTPUT_LIMIT, false),
             ),
             LocalRuntimeCodec.decode(response.toByteArray()),
         )
@@ -76,7 +76,7 @@ class LocalRuntimeCodecTest {
         assertEquals(
             listOf(
                 ModelEvent.Usage(12, 8),
-                ModelEvent.Error(com.helix.core.model.ModelErrorCode.LOCAL_OUTPUT_LIMIT, false),
+                ModelEvent.Error(com.hilex.core.model.ModelErrorCode.LOCAL_OUTPUT_LIMIT, false),
             ),
             LocalRuntimeCodec.decode(response.replace("stop", "length").toByteArray()),
         )

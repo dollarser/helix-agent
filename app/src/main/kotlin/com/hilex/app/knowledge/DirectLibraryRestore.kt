@@ -1,10 +1,10 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.content.DocumentReadAccess
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.resolveFileScopePath
+import com.hilex.core.storage.content.DocumentReadAccess
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.resolveFileScopePath
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.file.Files

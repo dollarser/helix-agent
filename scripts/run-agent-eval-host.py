@@ -20,9 +20,9 @@ SOURCES = ['app', 'core', 'infrastructure', 'ui', 'provider', 'tools', 'extensio
 # storage relocation. Keep task, package and JUnit variant in one explicit map.
 HOST_TEST_MODULES = {
     'app': ('com.hilex.app.', ':app:testConsumerDebugUnitTest', 'testConsumerDebugUnitTest'),
-    'infrastructure/storage': ('com.helix.core.storage.', ':infrastructure:storage:testDebugUnitTest', 'testDebugUnitTest'),
-    'core/agent': ('com.helix.core.agent.', ':core:agent:test', 'test'),
-    'core/workspace': ('com.helix.core.workspace.', ':core:workspace:test', 'test'),
+    'infrastructure/storage': ('com.hilex.core.storage.', ':infrastructure:storage:testDebugUnitTest', 'testDebugUnitTest'),
+    'core/agent': ('com.hilex.core.agent.', ':core:agent:test', 'test'),
+    'core/workspace': ('com.hilex.core.workspace.', ':core:workspace:test', 'test'),
 }
 
 

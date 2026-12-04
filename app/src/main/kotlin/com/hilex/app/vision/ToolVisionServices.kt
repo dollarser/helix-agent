@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.Clock
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.ToolArtifactRegistrationSink
 import com.hilex.app.provider.ArtifactVisionImageSource
 import com.hilex.app.provider.ProviderService
+import com.hilex.core.model.Clock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
@@ -41,7 +41,7 @@ internal class ToolVisionServices(
             resolveFileScopePath(path, roots).toFile()
         }
 
-    val imagePublisher: com.helix.tools.framework.ToolImagePublication by lazy {
+    val imagePublisher: com.hilex.tools.framework.ToolImagePublication by lazy {
         WorkspaceToolImagePublisher(
             workspace,
             artifactSink,
@@ -69,8 +69,8 @@ internal class ToolVisionServices(
             MobileUseScreenTarget(session.id, providers.storedConfig(provider), model)
         }
 
-    fun registerTools(registry: com.helix.tools.framework.ToolRegistry) {
-        com.helix.tools.files.ViewImageTool
+    fun registerTools(registry: com.hilex.tools.framework.ToolRegistry) {
+        com.hilex.tools.files.ViewImageTool
             .register(registry, preparation)
     }
 

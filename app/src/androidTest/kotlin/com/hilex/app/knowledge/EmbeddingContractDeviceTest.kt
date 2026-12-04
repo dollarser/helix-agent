@@ -1,15 +1,15 @@
 package com.hilex.app.knowledge
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.EmbeddingClient
-import com.helix.provider.api.ModelCatalogDiscovery
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelPurpose
-import com.helix.provider.api.wire.OkHttpWireClient
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.account.OfficialServices
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.provider.api.EmbeddingClient
+import com.hilex.provider.api.ModelCatalogDiscovery
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelPurpose
+import com.hilex.provider.api.wire.OkHttpWireClient
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -27,7 +27,7 @@ class EmbeddingContractDeviceTest {
             require(flag == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val app = context.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             app.account.restore()
             check(app.account.signedIn.value) { "Existing account not signed in" }
             val discovery = BuiltInAccountWire(app.account)

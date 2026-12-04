@@ -213,7 +213,7 @@ developer APK 内置 PRoot/RootFS 与订阅 Runtime 模块，通过非导出的 
 
 发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；Standard 和 Advanced 分别使用 `consumer` 和 `developer` flavor，构建任务与 APK 路径沿用这两个名称。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
 
-正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.advanced`（Advanced）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
+正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.pro`（Advanced）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
 
 Release 已启用 R8 代码与资源优化，Debug 保持可调试。默认 APK 含 arm64-v8a/x86_64；分别生成未签名分发候选并验证最终边界：
 

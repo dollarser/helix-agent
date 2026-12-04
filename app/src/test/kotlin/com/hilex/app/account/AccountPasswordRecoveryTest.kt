@@ -1,7 +1,7 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -388,7 +388,7 @@ class AccountPasswordRecoveryTest {
 
     private fun body(request: WireRequest) = Json.parseToJsonElement(request.body!!.toString(Charsets.UTF_8)).jsonObject
 
-    private fun wire(block: suspend (WireRequest) -> com.helix.provider.api.wire.WireResponse) =
+    private fun wire(block: suspend (WireRequest) -> com.hilex.provider.api.wire.WireResponse) =
         object : WireClient {
             override suspend fun open(request: WireRequest) = block(request)
         }

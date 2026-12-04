@@ -7,8 +7,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.tools.deviceaccess.DeviceAccess
 import com.hilex.app.HelixApplication
+import com.hilex.tools.deviceaccess.DeviceAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -63,7 +63,7 @@ class AccessibilitySettingsIntentDeviceTest {
         val component =
             ComponentName(
                 app.packageName,
-                "com.helix.extensions.mobileuse.automation.HelixAccessibilityService",
+                "com.hilex.extensions.mobileuse.automation.HelixAccessibilityService",
             )
         val info = app.packageManager.getServiceInfo(component, 0)
         val label = info.loadLabel(app.packageManager).toString()

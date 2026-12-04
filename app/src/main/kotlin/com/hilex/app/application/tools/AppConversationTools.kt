@@ -1,8 +1,8 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.input.InputSkillActivation
-import com.helix.feature.conversation.application.ConversationTools
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.feature.conversation.application.ConversationTools
 
 /** Reads actual registered/disabled bindings and revalidates skill snapshots at admission. */
 internal class AppConversationTools(
@@ -36,8 +36,8 @@ internal class AppConversationTools(
             val repository = toolPipeline.skills ?: return@all false
             try {
                 repository.prepareUserActivation(
-                    com.helix.extensions.skills.SkillKey(
-                        com.helix.extensions.skills.SkillSource
+                    com.hilex.extensions.skills.SkillKey(
+                        com.hilex.extensions.skills.SkillSource
                             .valueOf(activation.source),
                         activation.name,
                         activation.snapshotHash,

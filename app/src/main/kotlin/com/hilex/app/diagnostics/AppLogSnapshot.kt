@@ -1,7 +1,7 @@
 package com.hilex.app.diagnostics
 
 import android.os.Process
-import com.helix.core.policy.DiagnosticRedaction
+import com.hilex.core.policy.DiagnosticRedaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async

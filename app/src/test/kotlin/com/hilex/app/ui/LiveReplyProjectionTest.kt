@@ -1,11 +1,11 @@
 package com.hilex.app.ui
 
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.MessagePresentation
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.TurnUi
 import com.hilex.app.voice.VisibleReplyFrame
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.MessagePresentation
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.TurnUi
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

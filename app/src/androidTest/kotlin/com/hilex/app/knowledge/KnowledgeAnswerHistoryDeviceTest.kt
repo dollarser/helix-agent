@@ -1,9 +1,9 @@
 package com.hilex.app.knowledge
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.knowledge.KnowledgeAnswer
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.KnowledgeAnswer
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

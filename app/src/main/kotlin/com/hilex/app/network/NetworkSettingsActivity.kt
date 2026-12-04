@@ -32,11 +32,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.policy.network.NativeNetwork
-import com.helix.ui.shared.HelixTheme
+import com.hilex.core.policy.network.NativeNetwork
+import com.hilex.ui.shared.HelixTheme
 import com.hilex.app.R
 import java.io.IOException
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 class NetworkSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +66,7 @@ private fun NetworkSettingsPage(onBack: () -> Unit) {
     var failure by remember { mutableStateOf(false) }
     val parsed =
         remember(draft) {
-            com.helix.core.policy.network.HostsDocument
+            com.hilex.core.policy.network.HostsDocument
                 .parse(draft)
         }
     Column(
@@ -147,11 +147,11 @@ private fun HostsTextField(
     )
 }
 
-private fun hostsErrorLabel(reason: com.helix.core.policy.network.HostsError.Reason): Int =
+private fun hostsErrorLabel(reason: com.hilex.core.policy.network.HostsError.Reason): Int =
     when (reason) {
-        com.helix.core.policy.network.HostsError.Reason.INVALID_IP -> R.string.network_hosts_invalid_ip
-        com.helix.core.policy.network.HostsError.Reason.MISSING_HOST -> R.string.network_hosts_missing_host
-        com.helix.core.policy.network.HostsError.Reason.INVALID_HOST -> R.string.network_hosts_invalid_host
-        com.helix.core.policy.network.HostsError.Reason.TOO_LARGE -> R.string.network_hosts_too_large
-        com.helix.core.policy.network.HostsError.Reason.TOO_MANY_ADDRESSES -> R.string.network_hosts_too_many
+        com.hilex.core.policy.network.HostsError.Reason.INVALID_IP -> R.string.network_hosts_invalid_ip
+        com.hilex.core.policy.network.HostsError.Reason.MISSING_HOST -> R.string.network_hosts_missing_host
+        com.hilex.core.policy.network.HostsError.Reason.INVALID_HOST -> R.string.network_hosts_invalid_host
+        com.hilex.core.policy.network.HostsError.Reason.TOO_LARGE -> R.string.network_hosts_too_large
+        com.hilex.core.policy.network.HostsError.Reason.TOO_MANY_ADDRESSES -> R.string.network_hosts_too_many
     }

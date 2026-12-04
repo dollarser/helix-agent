@@ -1,8 +1,8 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ToolCallState
-import com.helix.tools.framework.DecisionSource
 import com.hilex.app.application.tools.PreDispatchDenialKind
+import com.hilex.core.model.ToolCallState
+import com.hilex.tools.framework.DecisionSource
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

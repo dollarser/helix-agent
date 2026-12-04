@@ -14,30 +14,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SystemClock
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.criteria.StoredCriterion
-import com.helix.core.storage.entity.GoalControlEntity
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.feature.conversation.application.ChatService
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.chat.ArtifactQuery
 import com.hilex.app.provider.LoopbackModelServer
@@ -47,6 +23,30 @@ import com.hilex.app.test.startFixtureTurn
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.criteria.StoredCriterion
+import com.hilex.core.storage.entity.GoalControlEntity
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
@@ -594,11 +594,11 @@ class TaskJourneyDeviceTest {
     ): SettledTurnRow {
         chat.openSession(sessionId)
         chat.setMode(AgentMode.ACT)
-        chat.setTurnBudgets(com.helix.core.agent.TurnBudgetBounds.DEFAULT)
+        chat.setTurnBudgets(com.hilex.core.agent.TurnBudgetBounds.DEFAULT)
         stopAwait {
             storage.sessionRunControls.forSession(sessionId)?.mode == AgentMode.ACT &&
                 storage.sessionRunControls.forSession(sessionId)?.budgets ==
-                com.helix.core.agent.TurnBudgetBounds.DEFAULT &&
+                com.hilex.core.agent.TurnBudgetBounds.DEFAULT &&
                 chat.screen.value.openSessionId == sessionId
         }
         com.hilex.app.test
@@ -706,7 +706,7 @@ class TaskJourneyDeviceTest {
             ToolDescriptor(
                 name = ToolName("echo"),
                 version =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolVersion(nextVersion),
                 description = "Journey stop fixture",
                 inputSchema = JsonObject(emptyMap()),

@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.feature.conversation.presentation.ProviderBindingIssue
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.feature.conversation.presentation.ProviderBindingIssue
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -77,7 +77,7 @@ class ProviderBindingIssueTest {
             BuiltInModelCatalog(
                 100,
                 listOf("new"),
-                purposes = mapOf("new" to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                purposes = mapOf("new" to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
             )
         assertEquals(ProviderBindingIssue.MODEL_UNAVAILABLE, builtInBindingIssue(true, catalog, "old"))
         assertNull(builtInBindingIssue(true, catalog, "new"))

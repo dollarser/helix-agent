@@ -46,7 +46,7 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
 
     fun action(block: suspend () -> Unit) {
         actions.launch(onFailure = { failure ->
-            diagnostic = (failure as? com.helix.extensions.skills.InvalidSkillException)?.message?.take(512)
+            diagnostic = (failure as? com.hilex.extensions.skills.InvalidSkillException)?.message?.take(512)
         }) {
             diagnostic = null
             result = ""

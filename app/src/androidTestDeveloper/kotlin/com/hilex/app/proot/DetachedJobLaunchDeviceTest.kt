@@ -4,20 +4,20 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.client.ProotResultClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.ZipJobExtractor
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.client.ProotResultClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.ZipJobExtractor
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -175,7 +175,7 @@ class DetachedJobLaunchDeviceTest {
                 ),
             )
 
-        fun verifyOutput(record: com.helix.runtime.proot.ipc.ProotJobRecord) {
+        fun verifyOutput(record: com.hilex.runtime.proot.ipc.ProotJobRecord) {
             val results = ProotResultClient(ProotRuntimeSupervisor(context))
             requireNotNull(results.fetch(record)).use { archive ->
                 val zip = File(root, "verified.zip")

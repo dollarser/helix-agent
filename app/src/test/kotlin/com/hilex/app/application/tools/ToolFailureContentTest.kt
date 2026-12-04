@@ -1,10 +1,10 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.DiagnosticRedaction
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.chat.ToolModelResult
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.DiagnosticRedaction
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
@@ -22,9 +22,9 @@ class ToolFailureContentTest {
                 DispatchOutcomeCode.TOOL_FAILED,
                 "Tool returned a failure result",
                 result =
-                    com.helix.core.model.BoundToolResult(
+                    com.hilex.core.model.BoundToolResult(
                         payload,
-                        com.helix.core.model
+                        com.hilex.core.model
                             .Sha256("c".repeat(64)),
                         false,
                         1,
@@ -44,9 +44,9 @@ class ToolFailureContentTest {
                 DispatchOutcomeCode.TOOL_FAILED,
                 "Tool returned a failure result",
                 result =
-                    com.helix.core.model.BoundToolResult(
+                    com.hilex.core.model.BoundToolResult(
                         "{\"partial",
-                        com.helix.core.model
+                        com.hilex.core.model
                             .Sha256("b".repeat(64)),
                         true,
                         1,

@@ -26,7 +26,7 @@ data class SpeechServiceSettings(
     fun session(
         endpoint: String,
         account: com.hilex.app.account.AccountSession? = null,
-        transport: com.helix.provider.api.wire.WireClient? = null,
+        transport: com.hilex.provider.api.wire.WireClient? = null,
         configuredProviders: ConfiguredSpeechProviders? = null,
     ): HttpSpeechSession {
         val parsed = HttpSpeechSession.config(endpoint)
@@ -42,7 +42,7 @@ data class SpeechServiceSettings(
             }
         val target = config.endpoint.toString()
         val delegate =
-            transport ?: com.helix.provider.api.wire.OkHttpWireClient(
+            transport ?: com.hilex.provider.api.wire.OkHttpWireClient(
                 connectTimeoutMillis = 30000,
                 readTimeoutMillis = config.timeoutMillis.toLong(),
                 writeTimeoutMillis = config.timeoutMillis.toLong(),

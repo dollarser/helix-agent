@@ -5,11 +5,6 @@ import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.GoalTimeBudget
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.GoalContinuationDriver
@@ -20,6 +15,11 @@ import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.recovery.GoalUsageReservations
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,7 +101,7 @@ class GoalProcessKillDeviceTest {
         val started = requireNotNull(coordinator(storage).start(request(goalId, turnId)))
         if (storage.goalControls.find(goalId) == null) {
             storage.goalControls.insert(
-                com.helix.core.storage.entity
+                com.hilex.core.storage.entity
                     .GoalControlEntity(goalId, "session", 0, null, null),
             )
         }

@@ -1,8 +1,8 @@
 package com.hilex.app.terminal
 
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.internal.LineStore
 import com.hilex.app.proot.ExecutionOwnershipStore
+import com.hilex.tools.framework.ExecutionOwnership
 import java.io.File
 
 /** A tiny durable retry list bridges host settlement and Runtime removal; successful entries disappear. */
@@ -43,7 +43,7 @@ internal class TerminalReclamation(
                 removeRuntime(entry.owner)
                 check(binding.read() == null) { "Terminal control identity changed" }
                 check(
-                    com.helix.runtime.proot.core.PtyStateFiles.removeMetadata(
+                    com.hilex.runtime.proot.core.PtyStateFiles.removeMetadata(
                         directory,
                         entry.fileName,
                         java.nio.ByteBuffer
@@ -68,7 +68,7 @@ internal class TerminalReclamation(
         synchronized(lock) {
             require(binding.file.parentFile == directory)
             if (binding.read() == null) {
-                com.helix.runtime.proot.core.PtyStateFiles.removeMetadata(
+                com.hilex.runtime.proot.core.PtyStateFiles.removeMetadata(
                     directory,
                     binding.file.name,
                     java.nio.ByteBuffer

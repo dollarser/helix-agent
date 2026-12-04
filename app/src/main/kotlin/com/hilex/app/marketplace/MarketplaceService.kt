@@ -1,11 +1,11 @@
 package com.hilex.app.marketplace
 
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.plugin.PluginSkill
-import com.helix.extensions.skills.SkillRepository
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginSkill
+import com.hilex.extensions.skills.SkillRepository
 import java.security.MessageDigest
 
 class MarketplaceService(

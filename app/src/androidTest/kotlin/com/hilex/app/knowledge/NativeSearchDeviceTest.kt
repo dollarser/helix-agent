@@ -1,16 +1,16 @@
 package com.hilex.app.knowledge
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.files.GlobTool
-import com.helix.tools.files.GrepTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.tools.files.GlobTool
+import com.hilex.tools.files.GrepTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject

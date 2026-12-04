@@ -1,7 +1,7 @@
 package com.hilex.app.readiness
 
-import com.helix.core.model.Capability
-import com.helix.core.policy.CapabilityGrant
+import com.hilex.core.model.Capability
+import com.hilex.core.policy.CapabilityGrant
 
 /**
  * HXA-205 readiness goals — the user-facing objectives the readiness view reasons about. The goal
@@ -138,7 +138,7 @@ internal object CapabilityReadiness {
                     ReadinessState.READY
                 }
 
-                grant.state == com.helix.core.policy.GrantState.UNAVAILABLE -> {
+                grant.state == com.hilex.core.policy.GrantState.UNAVAILABLE -> {
                     ReadinessState.NOT_AVAILABLE
                 }
 

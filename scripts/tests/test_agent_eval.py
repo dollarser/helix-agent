@@ -221,9 +221,9 @@ class AgentEvalTest(unittest.TestCase):
         classes = {ref['class'] for case in manifest['cases'] for ref in case['tests']}
         groups = runner.host_test_groups(classes)
         self.assertEqual(classes, {name for names in groups.values() for name in names})
-        storage = 'com.helix.core.storage.repository.TurnReviewReceiptRepositoryTest'
+        storage = 'com.hilex.core.storage.repository.TurnReviewReceiptRepositoryTest'
         self.assertIn(storage, groups['infrastructure/storage'])
-        self.assertEqual(('com.helix.core.storage.', ':infrastructure:storage:testDebugUnitTest', 'testDebugUnitTest'),
+        self.assertEqual(('com.hilex.core.storage.', ':infrastructure:storage:testDebugUnitTest', 'testDebugUnitTest'),
                          runner.HOST_TEST_MODULES['infrastructure/storage'])
         for module, names in groups.items():
             for name in names:

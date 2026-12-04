@@ -15,10 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
+import com.hilex.ui.shared.IndicatedLazyColumn
 
 /** Session directories are an auxiliary collection, never additional home storage devices. */
 @Composable

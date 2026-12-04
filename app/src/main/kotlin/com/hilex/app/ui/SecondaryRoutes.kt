@@ -2,7 +2,7 @@ package com.hilex.app.ui
 
 import androidx.annotation.StringRes
 import com.hilex.app.R
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 internal const val SETUP_READINESS_ROUTE = "setup/readiness"
 internal const val SETUP_CAPABILITIES_ROUTE = "setup/capabilities"

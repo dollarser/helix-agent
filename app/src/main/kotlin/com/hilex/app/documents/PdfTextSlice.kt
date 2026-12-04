@@ -23,7 +23,7 @@ internal fun pdfTextSlice(
         val count = chunk.codePointCount(0, chunk.length)
         val next = total.toLong() + count
         if (next > Int.MAX_VALUE) {
-            throw com.helix.extensions.documents
+            throw com.hilex.extensions.documents
                 .DocumentException("TEXT_LIMIT")
         }
         val from = maxOf(total, offset)
@@ -39,7 +39,7 @@ internal fun pdfTextSlice(
         total = next.toInt()
     }
     if (offset > total) {
-        throw com.helix.extensions.documents
+        throw com.hilex.extensions.documents
             .DocumentException("RANGE_OUT_OF_BOUNDS")
     }
     return PdfTextSlice(result.toString(), offset, minOf(total.toLong(), stop).toInt(), total)

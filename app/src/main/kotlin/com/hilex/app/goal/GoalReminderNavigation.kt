@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation.NavHostController
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.ShellDestination
+import com.hilex.feature.conversation.application.ChatService
 
 /** Decode only a well-formed Goal route. Stored bindings determine the actual session. */
 internal fun goalReminderId(intent: Intent?): String? {

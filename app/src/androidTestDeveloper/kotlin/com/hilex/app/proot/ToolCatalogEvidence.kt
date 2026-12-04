@@ -1,8 +1,8 @@
 package com.hilex.app.proot
 
-import com.helix.core.agent.PromptRegistry
 import com.hilex.app.application.context.PromptContentContributions
 import com.hilex.app.mcp.ToolSourceCatalogSnapshot
+import com.hilex.core.agent.PromptRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull

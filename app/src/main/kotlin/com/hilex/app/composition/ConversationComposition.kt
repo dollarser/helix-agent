@@ -1,28 +1,6 @@
 package com.hilex.app.composition
 
 import android.util.Log
-import com.helix.core.agent.AgentRuntime
-import com.helix.core.agent.SessionInputConfiguration
-import com.helix.core.agent.runtime.StopTurnCommandHandler
-import com.helix.core.agent.runtime.TurnDeliveryControl
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.agent.turn.TurnSteeringInput
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.SystemClock
-import com.helix.core.policy.AutomationSessionScope
-import com.helix.core.policy.ForbiddenContentGuard
-import com.helix.core.policy.NetworkOriginScope
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.RoomInputRecoveryStore
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.ConversationLaunchStore
-import com.helix.feature.conversation.application.input.SessionInputDeliveryCoordinator
-import com.helix.feature.conversation.presentation.ChatStatusLabels
-import com.helix.feature.conversation.presentation.conversationScreenProjection
-import com.helix.provider.api.SubscriptionRecoveredOutput
-import com.helix.provider.api.SubscriptionRecoveryStatus
 import com.hilex.app.agent.AgentLoopHost
 import com.hilex.app.agent.GoalDetachedBudget
 import com.hilex.app.agent.GoalLeaseControl
@@ -91,6 +69,28 @@ import com.hilex.app.scheduled.ScheduledModelRequestGuard
 import com.hilex.app.tool.ToolPipeline
 import com.hilex.app.vision.MobileUseScreenConsent
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.agent.AgentRuntime
+import com.hilex.core.agent.SessionInputConfiguration
+import com.hilex.core.agent.runtime.StopTurnCommandHandler
+import com.hilex.core.agent.runtime.TurnDeliveryControl
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.agent.turn.TurnSteeringInput
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.SystemClock
+import com.hilex.core.policy.AutomationSessionScope
+import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.core.policy.NetworkOriginScope
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.RoomInputRecoveryStore
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.ConversationLaunchStore
+import com.hilex.feature.conversation.application.input.SessionInputDeliveryCoordinator
+import com.hilex.feature.conversation.presentation.ChatStatusLabels
+import com.hilex.feature.conversation.presentation.conversationScreenProjection
+import com.hilex.provider.api.SubscriptionRecoveredOutput
+import com.hilex.provider.api.SubscriptionRecoveryStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -367,7 +367,7 @@ internal class ConversationComposition(
                     }
                 }
                 val fingerprint = SessionInputConfiguration.hash(facts, control, control.mode.name)
-                com.helix.core.model.input.InputConfiguration(
+                com.hilex.core.model.input.InputConfiguration(
                     provider,
                     model,
                     control.mode.name,

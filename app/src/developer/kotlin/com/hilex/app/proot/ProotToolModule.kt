@@ -3,24 +3,24 @@ package com.hilex.app.proot
 import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
-import com.helix.core.model.IdGenerator
-import com.helix.core.model.RandomIdGenerator
-import com.helix.core.model.SafetyProfile
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.recovery.AutomaticRuntimeCollection
-import com.helix.feature.conversation.presentation.ProotRecoveredOutput
-import com.helix.feature.conversation.presentation.ProotRecoveryReport
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.client.RepairEntryResult
-import com.helix.runtime.proot.core.RuntimeInstallationState
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.application.runtime.ProotInstallationStatus
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.readiness.RuntimeReadiness
 import com.hilex.app.tool.SessionToolEffectClassifier
+import com.hilex.core.model.IdGenerator
+import com.hilex.core.model.RandomIdGenerator
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.recovery.AutomaticRuntimeCollection
+import com.hilex.feature.conversation.presentation.ProotRecoveredOutput
+import com.hilex.feature.conversation.presentation.ProotRecoveryReport
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.client.RepairEntryResult
+import com.hilex.runtime.proot.core.RuntimeInstallationState
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
@@ -55,7 +55,7 @@ internal object ProotToolModule {
         context: Context,
         storage: HelixStorage,
         sessionId: String,
-        ownership: com.helix.tools.framework.ExecutionOwnership,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
     ) = DetachedJobDeletion.stopSession(context, storage, sessionId, ownership)
 
     const val AVAILABLE: Boolean = true
@@ -67,7 +67,7 @@ internal object ProotToolModule {
     private lateinit var jobClient: ProotJobClient
     private lateinit var idGenerator: IdGenerator
     private lateinit var userJobActions: DetachedJobUserActions
-    private var executionOwnership: com.helix.tools.framework.ExecutionOwnership? = null
+    private var executionOwnership: com.hilex.tools.framework.ExecutionOwnership? = null
     private var foregroundObserver: AutomaticRuntimeCollection? = null
     private var secretValues: () -> Set<String> = { emptySet() }
     private val jobSeq =
@@ -95,17 +95,17 @@ internal object ProotToolModule {
         context: Context,
         registry: ToolRegistry,
         storage: HelixStorage,
-        ownership: com.helix.tools.framework.ExecutionOwnership,
-        chat: () -> com.helix.feature.conversation.application.ChatService,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
+        chat: () -> com.hilex.feature.conversation.application.ChatService,
         scope: kotlinx.coroutines.CoroutineScope? = null,
         resolveWorkspacePath: (
-            com.helix.core.workspace.FileScopePath,
+            com.hilex.core.workspace.FileScopePath,
         ) -> File = { error("Workspace resolver unavailable") },
         allowedWorkspaceRoots: () -> List<File> = {
             listOf("app", "managed").map { File(context.filesDir.canonicalFile, "workspaces/$it") }
         },
-        bridgeDecorator: (com.helix.tools.framework.ToolExecutor) -> com.helix.tools.framework.ToolExecutor = { it },
-        skills: com.helix.extensions.skills.SkillRepository? = null,
+        bridgeDecorator: (com.hilex.tools.framework.ToolExecutor) -> com.hilex.tools.framework.ToolExecutor = { it },
+        skills: com.hilex.extensions.skills.SkillRepository? = null,
     ) {
         wireForTest(context)
         idGenerator = RandomIdGenerator()
@@ -196,8 +196,8 @@ internal object ProotToolModule {
         executor: LinuxRunTool.LinuxExecutor,
         workspace: LinuxLiveWorkspace,
         storage: HelixStorage,
-        bridgeDecorator: (com.helix.tools.framework.ToolExecutor) -> com.helix.tools.framework.ToolExecutor,
-        skills: com.helix.extensions.skills.SkillRepository?,
+        bridgeDecorator: (com.hilex.tools.framework.ToolExecutor) -> com.hilex.tools.framework.ToolExecutor,
+        skills: com.hilex.extensions.skills.SkillRepository?,
     ) {
         val runner =
             LinuxRunTool.LinuxExecutor { call, cancel ->
@@ -220,7 +220,7 @@ internal object ProotToolModule {
     }
 
     private fun prepareForegroundRecovery(
-        ownership: com.helix.tools.framework.ExecutionOwnership,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
         scope: kotlinx.coroutines.CoroutineScope?,
     ) {
         executionOwnership = ownership
@@ -235,7 +235,7 @@ internal object ProotToolModule {
     private fun persistForegroundResult(
         storage: HelixStorage,
         call: LinuxRunTool.ParsedLinuxCall,
-        record: com.helix.runtime.proot.ipc.ProotJobRecord,
+        record: com.hilex.runtime.proot.ipc.ProotJobRecord,
         archive: File,
     ) {
         val results =
@@ -245,7 +245,7 @@ internal object ProotToolModule {
                 File(appContext.cacheDir, "proot-results"),
             )
         val client =
-            com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client
                 .ProotResultClient(supervisor)
         ProotResultCommitter(storage, results, client::acknowledge)
             .commit(requireNotNull(call.turnId), call.toolCallId, record, archive)
@@ -306,8 +306,8 @@ internal object ProotToolModule {
 
     private fun recoverForegroundOwner(
         storage: HelixStorage,
-        host: com.helix.tools.framework.ExecutionOwnership,
-        owner: com.helix.tools.framework.ExecutionOwnership.Owner,
+        host: com.hilex.tools.framework.ExecutionOwnership,
+        owner: com.hilex.tools.framework.ExecutionOwnership.Owner,
     ) {
         val binding = ProotJobBindingStore(storage).resolve(owner.generation)
         ForegroundProotOwnership(host).recover(binding, DetachedJobBootProof.current(appContext), jobClient::query)
@@ -383,7 +383,7 @@ internal object ProotToolModule {
         } catch (error: IllegalArgumentException) {
             Log.w("ProotToolModule", "Local archive format invalid", error)
             CommandBrowseFacts(binding, null, true)
-        } catch (error: com.helix.runtime.proot.ipc.ProotIpcException) {
+        } catch (error: com.hilex.runtime.proot.ipc.ProotIpcException) {
             Log.w("ProotToolModule", "Local Job identity invalid", error)
             CommandBrowseFacts(binding, null, true)
         }
@@ -418,13 +418,13 @@ internal object ProotToolModule {
         return when {
             cause != null -> {
                 when (cause) {
-                    com.helix.runtime.proot.ipc.UnavailableCause.NOT_INSTALLED -> {
+                    com.hilex.runtime.proot.ipc.UnavailableCause.NOT_INSTALLED -> {
                         LinuxRuntimeGate.NOT_INSTALLED
                     }
 
-                    com.helix.runtime.proot.ipc.UnavailableCause.PACKAGE_DISABLED,
-                    com.helix.runtime.proot.ipc.UnavailableCause.PACKAGE_FORCED_STOPPED,
-                    com.helix.runtime.proot.ipc.UnavailableCause.SIGNATURE_MISMATCH,
+                    com.hilex.runtime.proot.ipc.UnavailableCause.PACKAGE_DISABLED,
+                    com.hilex.runtime.proot.ipc.UnavailableCause.PACKAGE_FORCED_STOPPED,
+                    com.hilex.runtime.proot.ipc.UnavailableCause.SIGNATURE_MISMATCH,
                     -> {
                         LinuxRuntimeGate.DISABLED_OR_FORCED_STOPPED
                     }

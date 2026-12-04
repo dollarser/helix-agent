@@ -1,7 +1,7 @@
 package com.hilex.app.terminal
 
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.proot.ExecutionControlUnreadable
+import com.hilex.tools.framework.ExecutionOwnership
 
 /** Durable control identities are history, never physical execution slots. */
 internal class ManualTerminalBindings(

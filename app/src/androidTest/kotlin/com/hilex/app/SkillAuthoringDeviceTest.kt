@@ -2,14 +2,14 @@ package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -28,8 +28,8 @@ class SkillAuthoringDeviceTest {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val root = Files.createTempDirectory(app.cacheDir.toPath(), "creator-recovery-")
         val store =
-            com.helix.core.workspace.WorkspaceArtifactStore(
-                com.helix.core.workspace
+            com.hilex.core.workspace.WorkspaceArtifactStore(
+                com.hilex.core.workspace
                     .ScopeRootResolver { root.resolve("workspace") },
             )
         store.ensureLayout("app")
@@ -37,7 +37,7 @@ class SkillAuthoringDeviceTest {
         fun service() =
             com.hilex.app.skills.SkillAuthoringService(
                 store,
-                com.helix.extensions.skills
+                com.hilex.extensions.skills
                     .SkillImportService(root.resolve("staging")),
                 root.resolve("temporary"),
             )

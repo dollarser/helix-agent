@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 APPLICATION_IDS = {
     "consumer": "com.hilex.agent",
-    "developer": "com.hilex.agent.advanced",
+    "developer": "com.hilex.agent.pro",
 }
 
 STANDARD = APPLICATION_IDS["consumer"]
@@ -36,8 +36,8 @@ def verify_apk_target(sdk, app_apk, test_apk, runner):
     app, test = manifests
     package = app.get("package")
     if not package or package in {
-        "com.helix.runtime.cli", "com.helix.runtime.proot",
-        "com.helix.runtime.cli.app.test", "com.helix.runtime.proot.app.test",
+        "com.hilex.runtime.cli", "com.hilex.runtime.proot",
+        "com.hilex.runtime.cli.app.test", "com.hilex.runtime.proot.app.test",
     }:
         raise ValueError("Runtime product acceptance requires the integrated Helix APK, not a retired Runtime or library test host")
     runner_package, separator, runner_class = runner.partition("/")

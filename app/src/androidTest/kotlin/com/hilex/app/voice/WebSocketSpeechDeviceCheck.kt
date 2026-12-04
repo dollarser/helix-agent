@@ -1,11 +1,11 @@
 package com.hilex.app.voice
 
 import android.content.Context
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketMessage
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.speechSocket
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketMessage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -137,16 +137,16 @@ internal object WebSocketSpeechDeviceCheck {
     private fun recordingHttp(
         directory: File,
         expectedPcm: ByteArray,
-    ): com.helix.provider.api.wire.WireClient =
-        object : com.helix.provider.api.wire.WireClient {
+    ): com.hilex.provider.api.wire.WireClient =
+        object : com.hilex.provider.api.wire.WireClient {
             private val delegate =
-                com.helix.provider.api.wire.OkHttpWireClient(
+                com.hilex.provider.api.wire.OkHttpWireClient(
                     followRedirects = false,
                 )
 
             override suspend fun open(
-                request: com.helix.provider.api.wire.WireRequest,
-            ): com.helix.provider.api.wire.WireResponse {
+                request: com.hilex.provider.api.wire.WireRequest,
+            ): com.hilex.provider.api.wire.WireResponse {
                 val multipart = requireNotNull(request.body)
                 val marker = "RIFF".toByteArray()
                 val start =
@@ -163,10 +163,10 @@ internal object WebSocketSpeechDeviceCheck {
                         response.body.close()
                     }
                 File(directory, "http-response.json").writeBytes(bytes)
-                return com.helix.provider.api.wire.WireResponse(
+                return com.hilex.provider.api.wire.WireResponse(
                     response.status,
                     response.headers,
-                    object : com.helix.provider.api.wire.WireBody {
+                    object : com.hilex.provider.api.wire.WireBody {
                         override suspend fun bytes() = bytes
 
                         override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {

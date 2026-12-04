@@ -2,17 +2,17 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -102,7 +102,7 @@ class FixedMcpEvaluationDeviceTest {
         provider: String,
         model: String,
     ) {
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val serverId = "mcp-eval-${System.nanoTime()}"
         val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
         container.mcpService.registerDisabled(
@@ -122,7 +122,7 @@ class FixedMcpEvaluationDeviceTest {
             container.toolPipeline.registry
                 .all()
                 .single {
-                    (it.origin as? com.helix.tools.framework.ToolOrigin.McpOrigin)?.serverId == serverId
+                    (it.origin as? com.hilex.tools.framework.ToolOrigin.McpOrigin)?.serverId == serverId
                 }.name.value
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
         val context =
@@ -242,7 +242,7 @@ class FixedMcpEvaluationDeviceTest {
                 remote.isEmpty() && text.contains(toolName) &&
                     calls.all {
                         container.toolPipeline.resolveLatest(it.name)?.operationClass ==
-                            com.helix.core.model.ToolOperationClass.READ_ONLY
+                            com.hilex.core.model.ToolOperationClass.READ_ONLY
                     }
             }
 

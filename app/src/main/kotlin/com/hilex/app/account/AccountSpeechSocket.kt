@@ -1,10 +1,10 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.OkHttpSocketConnector
-import com.helix.provider.api.wire.SocketConnection
-import com.helix.provider.api.wire.SocketConnector
-import com.helix.provider.api.wire.SocketHandshakeFailure
-import com.helix.provider.api.wire.SocketMessage
+import com.hilex.provider.api.wire.OkHttpSocketConnector
+import com.hilex.provider.api.wire.SocketConnection
+import com.hilex.provider.api.wire.SocketConnector
+import com.hilex.provider.api.wire.SocketHandshakeFailure
+import com.hilex.provider.api.wire.SocketMessage
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -34,7 +34,7 @@ internal fun AccountSession.speechSocket(
         val identity = credential.identity
 
         val diagnostics =
-            com.helix.provider.api.wire.RequestDiagnostics
+            com.hilex.provider.api.wire.RequestDiagnostics
                 .headers(emptyMap())
 
         fun connect(): SocketConnection =

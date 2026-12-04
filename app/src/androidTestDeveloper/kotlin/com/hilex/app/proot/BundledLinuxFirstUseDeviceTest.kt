@@ -2,14 +2,14 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
-import com.helix.runtime.proot.app.ProotRuntimeInstaller
-import com.helix.runtime.proot.app.ProotRuntimeRemoval
-import com.helix.runtime.proot.core.RootFsInstaller
-import com.helix.runtime.proot.core.RuntimeInstallation
-import com.helix.runtime.proot.core.RuntimeInstallationState
 import com.hilex.app.HelixApplication
 import com.hilex.app.terminal.ManualTerminalActivity
+import com.hilex.core.model.SafetyProfile
+import com.hilex.runtime.proot.app.ProotRuntimeInstaller
+import com.hilex.runtime.proot.app.ProotRuntimeRemoval
+import com.hilex.runtime.proot.core.RootFsInstaller
+import com.hilex.runtime.proot.core.RuntimeInstallation
+import com.hilex.runtime.proot.core.RuntimeInstallationState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -80,7 +80,7 @@ class BundledLinuxFirstUseDeviceTest : com.hilex.app.test.ForegroundDeviceTestHo
                 val relative = "first-use-${UUID.randomUUID()}"
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     terminal.start(relative, 120_000)
                     val connection = terminal.attach()
                     try {

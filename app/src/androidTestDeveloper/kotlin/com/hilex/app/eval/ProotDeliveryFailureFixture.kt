@@ -2,9 +2,9 @@ package com.hilex.app.eval
 
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
 import com.hilex.app.HelixApplication
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.io.File
@@ -83,10 +83,10 @@ private fun awaitProotRunning(
 @androidx.compose.runtime.Composable
 @Suppress("FunctionName")
 internal fun ProotFixtureRecoveryActions(
-    row: com.helix.feature.conversation.presentation.ToolTimelineRow,
-    chat: com.helix.feature.conversation.application.ChatService,
+    row: com.hilex.feature.conversation.presentation.ToolTimelineRow,
+    chat: com.hilex.feature.conversation.application.ChatService,
 ) {
-    com.helix.feature.conversation.presentation.ProotRecoveryActions(
+    com.hilex.feature.conversation.presentation.ProotRecoveryActions(
         row,
         chat::inspectInterruptedProot,
         chat::recoverInterruptedProot,

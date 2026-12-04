@@ -1,14 +1,14 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.PromptContentRetention
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.TrustLevel
-import com.helix.extensions.plugin.NativePluginState
-import com.helix.extensions.plugin.PluginContentContribution
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.mcp.ToolSourceCatalogEntry
 import com.hilex.app.mcp.ToolSourceCatalogSnapshot
+import com.hilex.core.agent.PromptContentRetention
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.TrustLevel
+import com.hilex.extensions.plugin.NativePluginState
+import com.hilex.extensions.plugin.PluginContentContribution
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

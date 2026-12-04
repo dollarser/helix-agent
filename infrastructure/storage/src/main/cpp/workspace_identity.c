@@ -10,7 +10,7 @@
 
 /* Bionic's renameat2 wrapper arrived at API 30; the kernel syscall also exists on API 29. */
 JNIEXPORT jint JNICALL
-Java_com_helix_core_storage_WorkspaceNativeIdentity_renameExclusive(JNIEnv *env, jobject self,
+Java_com_hilex_core_storage_WorkspaceNativeIdentity_renameExclusive(JNIEnv *env, jobject self,
                                                                     jbyteArray source, jbyteArray target) {
     (void)self;
     jbyte *src = (*env)->GetByteArrayElements(env, source, NULL);
@@ -28,7 +28,7 @@ Java_com_helix_core_storage_WorkspaceNativeIdentity_renameExclusive(JNIEnv *env,
 
 /* Read-only identity query. Never use mtime/ctime as a substitute for birth time. */
 JNIEXPORT jstring JNICALL
-Java_com_helix_core_storage_WorkspaceNativeIdentity_read(JNIEnv *env, jobject self, jstring path) {
+Java_com_hilex_core_storage_WorkspaceNativeIdentity_read(JNIEnv *env, jobject self, jstring path) {
     (void)self;
     const char *name = (*env)->GetStringUTFChars(env, path, NULL);
     if (name == NULL) return NULL;

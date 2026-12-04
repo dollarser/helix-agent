@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.SettledCall
-import com.helix.core.model.BoundToolResult
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolDispatchOutcome
+import com.hilex.core.agent.SettledCall
+import com.hilex.core.model.BoundToolResult
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolDispatchOutcome
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,7 +18,7 @@ class ChatToolDeliveryFactsTest {
 
     @Test fun directCaptureRequiresTypedRegistrationAndSuccessfulNativeScreenshot() {
         val capture =
-            com.helix.core.model
+            com.hilex.core.model
                 .VisualArtifact("image", "a".repeat(64), "image/png", 3, 1, 1, true)
         val result = BoundToolResult("""{"registeredScreenCapture":true}""", Sha256("b".repeat(64)), false, 1, capture)
 

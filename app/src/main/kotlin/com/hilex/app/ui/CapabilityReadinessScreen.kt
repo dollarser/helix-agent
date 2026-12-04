@@ -28,8 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.helix.core.model.Capability
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.proot.ProotToolModule
@@ -41,6 +39,8 @@ import com.hilex.app.readiness.ReadinessItemKind
 import com.hilex.app.readiness.ReadinessProjection
 import com.hilex.app.readiness.ReadinessState
 import com.hilex.app.readiness.RuntimeReadiness
+import com.hilex.core.model.Capability
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

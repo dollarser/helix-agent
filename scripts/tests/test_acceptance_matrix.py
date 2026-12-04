@@ -30,8 +30,8 @@ class CoreConversationMatrixTest(unittest.TestCase):
     def test_candidate_package_guard_rejects_cross_channel_and_preview_apks(self):
         from candidate_identity import require_candidate_package
 
-        for flavor, expected, other in (("consumer", "com.hilex.agent", "com.hilex.agent.advanced"),
-                                        ("developer", "com.hilex.agent.advanced", "com.hilex.agent")):
+        for flavor, expected, other in (("consumer", "com.hilex.agent", "com.hilex.agent.pro"),
+                                        ("developer", "com.hilex.agent.pro", "com.hilex.agent")):
             require_candidate_package(flavor, expected)
             for wrong in (other, "com.helix.agent", "com.helix.agent.developer", None):
                 with self.subTest(flavor=flavor, wrong=wrong), self.assertRaises(ValueError):
@@ -98,8 +98,8 @@ class CoreConversationMatrixTest(unittest.TestCase):
                 self.assertEqual(1, matrix.main())
             command = launch.call_args.args[0]
             env = launch.call_args.kwargs["env"]
-            self.assertEqual("com.hilex.agent.advanced", env["HXA207_APP_PACKAGE"])
-            self.assertEqual("com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner", env["HXA207_RUNNER"])
+            self.assertEqual("com.hilex.agent.pro", env["HXA207_APP_PACKAGE"])
+            self.assertEqual("com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner", env["HXA207_RUNNER"])
             self.assertEqual(env["HXA207_RUNNER"], command[command.index("--runner") + 1])
             self.assertIn("app-developer-debug.apk", command[command.index("--apk") + 1])
 

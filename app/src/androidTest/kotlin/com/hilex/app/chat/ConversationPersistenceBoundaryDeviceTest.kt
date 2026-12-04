@@ -3,12 +3,12 @@ package com.hilex.app.chat
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.MessageEditResult
-import com.helix.feature.conversation.application.MessageRevisionAvailability
 import com.hilex.app.infrastructure.conversation.RoomConversationTurnHistory
 import com.hilex.app.infrastructure.conversation.UserMessageEditor
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.MessageEditResult
+import com.hilex.feature.conversation.application.MessageRevisionAvailability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -96,7 +96,7 @@ class ConversationPersistenceBoundaryDeviceTest {
     private fun withStorage(block: (HelixStorage) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(Application::class.java, context.javaClass)
-        assertEquals("com.hilex.agent.advanced.asrvalidation", context.packageName)
+        assertEquals("com.hilex.agent.pro.asrvalidation", context.packageName)
         val name = "conversation-persistence-${UUID.randomUUID()}.db"
         val root = File(context.cacheDir, "conversation-persistence-${UUID.randomUUID()}")
         val storage = HelixStorage.open(context, name, File(root, "content"))

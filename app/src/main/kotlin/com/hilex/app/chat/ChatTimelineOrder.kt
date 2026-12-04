@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextHistory
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 internal object ChatTimelineOrder {
     fun positions(
         storage: HelixStorage,
-        history: List<com.helix.core.storage.entity.MessageEntity>,
+        history: List<com.hilex.core.storage.entity.MessageEntity>,
     ): Map<Pair<String, String>, ToolTimelinePosition> =
         history
             .filter { it.kind == ChatHistoryBuilder.KIND_TOOL_CALLS && it.role == "ASSISTANT" && it.turnId != null }

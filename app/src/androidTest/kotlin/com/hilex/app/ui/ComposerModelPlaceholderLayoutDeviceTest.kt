@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ComposerModelPlaceholderLayoutDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()

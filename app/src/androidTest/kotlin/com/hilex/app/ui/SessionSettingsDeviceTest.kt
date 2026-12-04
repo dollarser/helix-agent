@@ -81,14 +81,14 @@ class SessionSettingsDeviceTest {
         assertNull(container.storage.sessions.find(id))
         compose.onNodeWithTag("chat-permission-FULL_ACCESS").performClick()
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            edit.activeConfigFor(id)?.mode == com.helix.core.model.SessionPermissionMode.FULL_ACCESS
+            edit.activeConfigFor(id)?.mode == com.hilex.core.model.SessionPermissionMode.FULL_ACCESS
         }
         assertEquals(default, edit.appDefault())
         chat.newUnassignedDraft()
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId != id }
         val next = requireNotNull(chat.screen.value.openSessionId)
         assertEquals(default.mode, (edit.activeConfigFor(next) ?: edit.appDefault()).mode)
-        assertEquals(com.helix.core.model.SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor(id)?.mode)
+        assertEquals(com.hilex.core.model.SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor(id)?.mode)
     }
 
     @Test
@@ -160,9 +160,9 @@ class SessionSettingsDeviceTest {
 
     private fun assertLibraryEditRequiresReselection(
         experts: ConversationExperts,
-        storage: com.helix.core.storage.HelixStorage,
+        storage: com.hilex.core.storage.HelixStorage,
         id: String,
-        saved: com.helix.core.storage.repository.ExpertProfile,
+        saved: com.hilex.core.storage.repository.ExpertProfile,
     ) {
         kotlinx.coroutines.runBlocking {
             check(experts.saveExpert(saved.id, saved.displayName, "Updated library instruction.").await())

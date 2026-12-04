@@ -1,20 +1,20 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionResolution
-import com.helix.core.policy.SessionPermissionResolver
-import com.helix.core.policy.SessionPermissionSource
-import com.helix.core.policy.ToolAvailabilitySource
-import com.helix.core.policy.effectiveAvailability
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchRequest
-import com.helix.tools.framework.ToolEffectClassifier
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.proot.LinuxRunTool.ParsedLinuxCall
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionResolution
+import com.hilex.core.policy.SessionPermissionResolver
+import com.hilex.core.policy.SessionPermissionSource
+import com.hilex.core.policy.ToolAvailabilitySource
+import com.hilex.core.policy.effectiveAvailability
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolEffectClassifier
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -63,7 +63,7 @@ internal class LinuxSessionPermissionRecheck(
         val descriptor =
             descriptor.copy(
                 name =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName(call.originalToolName),
             )
         val sessionId =

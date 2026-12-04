@@ -1,9 +1,9 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

@@ -3,12 +3,6 @@ package com.hilex.app.scheduled
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAgentStore
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.HelixApplication
 import com.hilex.app.chat.ScriptedSseWire
 import com.hilex.app.chat.sseResponse
@@ -16,6 +10,12 @@ import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ProviderTestStatusStore
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -37,7 +37,7 @@ class ScheduledWorkManagerDeviceTest {
     fun realDelayedWorkSettlesSyntheticTaskAndHonorsNotificationPermission(): Unit =
         runBlocking {
             val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+            require(app.packageName == "com.hilex.agent.pro.asrvalidation")
             val review = InstrumentationRegistry.getArguments().getString("helix.notificationReview")
             require(review == null || review == "true")
             if (review != null) {

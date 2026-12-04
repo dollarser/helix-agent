@@ -8,7 +8,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
-import com.helix.core.policy.network.NativeNetwork
+import com.hilex.core.policy.network.NativeNetwork
 
 /** Debug-only, non-exported observation of the real subscriptions process. Never performs network I/O. */
 class NativeDnsProbeService : Service() {

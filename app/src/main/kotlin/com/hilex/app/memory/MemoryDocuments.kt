@@ -2,8 +2,8 @@ package com.hilex.app.memory
 
 import android.content.ContentResolver
 import android.net.Uri
-import com.helix.core.policy.ForbiddenContentGuard
-import com.helix.core.workspace.memory.MemoryMarkdown
+import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.core.workspace.memory.MemoryMarkdown
 
 /** Only invoked for a document URI returned by an explicit system picker action. */
 class MemoryDocuments(
@@ -28,7 +28,7 @@ class MemoryDocuments(
                 .decode(java.nio.ByteBuffer.wrap(bytes))
                 .toString()
         require(
-            com.helix.core.policy.ForbiddenContentGuard
+            com.hilex.core.policy.ForbiddenContentGuard
                 .reasonFor(markdown) == null,
         ) { "MEMORY_SENSITIVE_CONTENT" }
         return markdown
@@ -40,7 +40,7 @@ class MemoryDocuments(
     ) {
         require(markdown.toByteArray(Charsets.UTF_8).size <= MemoryMarkdown.MAX_BYTES)
         require(
-            com.helix.core.policy.ForbiddenContentGuard
+            com.hilex.core.policy.ForbiddenContentGuard
                 .reasonFor(markdown) == null,
         ) { "MEMORY_SENSITIVE_CONTENT" }
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(markdown.toByteArray(Charsets.UTF_8)) }

@@ -2,8 +2,8 @@ package com.hilex.app.eval
 
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationBackendState
 import com.hilex.app.automation.AutomationModule
+import com.hilex.extensions.mobileuse.automation.AutomationBackendState
 
 /** Host starts the computer helper only after instrumentation has established its actual app process. */
 internal fun awaitComputerAdbHelper() {

@@ -1,11 +1,11 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.ToolName
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ToolName
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.runtime.cli.client.CliReplayEntry
-import com.helix.runtime.cli.client.CliReplayMaintenance
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.runtime.cli.client.CliReplayEntry
+import com.hilex.runtime.cli.client.CliReplayMaintenance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue

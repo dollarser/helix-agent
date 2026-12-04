@@ -1,22 +1,22 @@
 package com.hilex.app.connector
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -63,7 +63,7 @@ class ConnectorDispatchDeviceTest {
         pipeline.registry.register(
             descriptor,
             object : ToolExecutor {
-                override fun execute(call: com.helix.tools.framework.ExecutableToolCall): ToolExecutorResult {
+                override fun execute(call: com.hilex.tools.framework.ExecutableToolCall): ToolExecutorResult {
                     count.incrementAndGet()
                     return ToolExecutorResult.Completed(JsonObject(emptyMap()))
                 }

@@ -1,11 +1,11 @@
 package com.hilex.app.marketplace
 
-import com.helix.extensions.plugin.MarketplacePluginEntry
-import com.helix.extensions.plugin.PluginEndpoint
-import com.helix.extensions.plugin.PluginMarketplace
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.plugin.PluginSkill
+import com.hilex.extensions.plugin.MarketplacePluginEntry
+import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.plugin.PluginMarketplace
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginSkill
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

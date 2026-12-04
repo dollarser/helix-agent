@@ -1,14 +1,14 @@
 package com.hilex.app.plan
 
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanExecutionBinding
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
-import com.helix.core.storage.entity.PlanEntity
-import com.helix.core.storage.repository.PlanLifecycleState
-import com.helix.feature.conversation.application.goals.PlanReview
-import com.helix.feature.conversation.application.goals.PlanReviewState
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanExecutionBinding
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
+import com.hilex.core.storage.entity.PlanEntity
+import com.hilex.core.storage.repository.PlanLifecycleState
+import com.hilex.feature.conversation.application.goals.PlanReview
+import com.hilex.feature.conversation.application.goals.PlanReviewState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows

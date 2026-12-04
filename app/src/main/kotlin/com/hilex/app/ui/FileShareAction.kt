@@ -16,9 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

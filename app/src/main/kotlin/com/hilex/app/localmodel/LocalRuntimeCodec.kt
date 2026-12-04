@@ -1,11 +1,11 @@
 package com.hilex.app.localmodel
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolCallId
-import com.helix.provider.api.local.LocalRuntimeException
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolCallId
+import com.hilex.provider.api.local.LocalRuntimeException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject

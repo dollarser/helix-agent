@@ -2,7 +2,7 @@ package com.hilex.app.diagnostics
 
 import android.content.Context
 import android.content.pm.PackageManager
-import com.helix.provider.api.wire.RequestDiagnostics
+import com.hilex.provider.api.wire.RequestDiagnostics
 import java.io.File
 import java.io.IOException
 import java.util.UUID

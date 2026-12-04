@@ -1,6 +1,6 @@
 package com.hilex.app.profile
 
-import com.helix.core.model.SafetyProfile
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

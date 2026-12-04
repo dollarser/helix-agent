@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ProotRecoveredFile
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ProotRecoveredFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -265,7 +265,7 @@ object CommandResultProjection {
 
     private fun isSettled(callState: String): Boolean =
         runCatching {
-            com.helix.core.model.ToolCallState
+            com.hilex.core.model.ToolCallState
                 .valueOf(callState)
                 .isTerminal
         }.getOrDefault(false)

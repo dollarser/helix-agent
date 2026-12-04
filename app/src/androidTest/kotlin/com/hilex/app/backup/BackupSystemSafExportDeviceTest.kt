@@ -42,7 +42,7 @@ class BackupSystemSafExportDeviceTest {
         val folder = requireNotNull(argument)
         require(folder.matches(Regex("Helix-backup-[a-f0-9]{8}")))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(context.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(context.packageName == "com.hilex.agent.pro.asrvalidation")
         val app = context.applicationContext as HelixApplication
         val controls = SystemSafPickerControls()
         try {

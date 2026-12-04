@@ -40,20 +40,20 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.provider.api.CleartextWarning
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.catalog.ProviderTemplate
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.UiLabels
-import com.helix.ui.shared.indicatedVerticalScroll
-import com.helix.ui.shared.localizedString
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.provider.api.CleartextWarning
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.catalog.ProviderTemplate
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.UiLabels
+import com.hilex.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.localizedString
 import com.hilex.app.R
 import com.hilex.app.provider.ComposeOutcome
 import com.hilex.app.provider.ProviderComposer
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ProviderService
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** The un-persisted provider form (create when [providerId] is null). */
 internal data class ProviderForm(
@@ -63,7 +63,7 @@ internal data class ProviderForm(
     val hasStoredKey: Boolean,
     val error: SaveResult.Rejected?,
     val preservedHeaders: Map<String, String> = emptyMap(),
-    val protocol: com.helix.core.model.ProviderProtocol = template.protocol,
+    val protocol: com.hilex.core.model.ProviderProtocol = template.protocol,
     val savedConfig: ProviderConfig? = null,
 ) {
     data class FormFields(
@@ -374,9 +374,9 @@ private fun ProviderConnectionFields(
                 )
                 ExposedDropdownMenu(protocolsOpen, { protocolsOpen = false }) {
                     listOf(
-                        com.helix.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        com.helix.core.model.ProviderProtocol.OPENAI_RESPONSES,
-                        com.helix.core.model.ProviderProtocol.ANTHROPIC_MESSAGES,
+                        com.hilex.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                        com.hilex.core.model.ProviderProtocol.OPENAI_RESPONSES,
+                        com.hilex.core.model.ProviderProtocol.ANTHROPIC_MESSAGES,
                     ).forEach { protocol ->
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(UiLabels.protocolLabel(protocol)) },

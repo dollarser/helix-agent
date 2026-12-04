@@ -10,11 +10,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

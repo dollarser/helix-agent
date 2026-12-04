@@ -43,10 +43,10 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
-import com.helix.feature.conversation.presentation.DisplayExecutionState
-import com.helix.feature.conversation.presentation.DisplayExecutionUi
 import com.hilex.app.ui.BackgroundDisplayPreview
 import com.hilex.app.ui.LocalizedComposeActivity
+import com.hilex.feature.conversation.presentation.DisplayExecutionState
+import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

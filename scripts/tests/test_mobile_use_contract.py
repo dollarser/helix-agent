@@ -16,7 +16,7 @@ class MobileUseContractTest(unittest.TestCase):
         host = ROOT / 'app/src/developer/kotlin/com/hilex/app/deviceaccess'
         for path in host.glob('*.kt'):
             source = path.read_text()
-            self.assertNotIn('com.helix.extensions.mobileuse', source, path.name)
+            self.assertNotIn('com.hilex.extensions.mobileuse', source, path.name)
             self.assertNotIn('com.hilex.app.automation', source, path.name)
             self.assertNotIn('.root("mobile-use")', source, path.name)
             self.assertNotIn('R.string.mobile_', source, path.name)
@@ -28,7 +28,7 @@ class MobileUseContractTest(unittest.TestCase):
     def setUp(self):
         self.app = ET.Element('application')
         self.service = ET.SubElement(self.app, 'service', {
-            A + 'name': 'com.helix.extensions.mobileuse.automation.HelixAccessibilityService',
+            A + 'name': 'com.hilex.extensions.mobileuse.automation.HelixAccessibilityService',
             A + 'exported': 'true', A + 'permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
         })
         self.metadata = ET.SubElement(self.service, 'meta-data', {
@@ -52,7 +52,7 @@ class MobileUseContractTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             GUARD.verify_shizuku(app, False)
         for tag, name in [('provider', 'rikka.shizuku.ShizukuProvider'),
-                          ('activity', 'com.helix.tools.deviceaccess.ShizukuPermissionActivity')]:
+                          ('activity', 'com.hilex.tools.deviceaccess.ShizukuPermissionActivity')]:
             copy = ET.fromstring(ET.tostring(app))
             component = next(item for item in copy.findall(tag) if item.get(A + 'name') == name)
             if tag == 'provider':

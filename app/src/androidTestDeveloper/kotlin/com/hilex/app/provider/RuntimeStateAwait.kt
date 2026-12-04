@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
 import android.os.SystemClock
-import com.helix.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobClient
 
 /** Wait for query-only cold rebind after real process death; never re-submit a job. */
 internal fun awaitRuntimeState(read: () -> CliModelJobClient.StateOutcome): CliModelJobClient.StateOutcome.Ok {

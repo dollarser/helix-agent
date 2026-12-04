@@ -3,23 +3,23 @@ package com.hilex.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.MessageAttachmentRepository
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.test.parkFixtureForReview
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.MessageAttachmentRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -46,14 +46,14 @@ class TurnCoordinatorDeviceTest {
                     TurnStartSpec("summary-session", "summary-turn", "summary-call", "snapshot", "hello"),
                 )
             val prompt =
-                com.helix.core.agent
+                com.hilex.core.agent
                     .PromptRegistry()
                     .register(
-                        com.helix.core.agent.PromptSection(
+                        com.hilex.core.agent.PromptSection(
                             "context.compaction",
                             0,
-                            com.helix.core.agent.PromptScope.RUNTIME,
-                            com.helix.core.agent.PromptSource.BUILTIN_TEMPLATE,
+                            com.hilex.core.agent.PromptScope.RUNTIME,
+                            com.hilex.core.agent.PromptSource.BUILTIN_TEMPLATE,
                             verbatim = true,
                         ) { "Synthetic summary SYSTEM.\nHISTORY DATA:\n" },
                     ).resolveAndAssemble()

@@ -1,7 +1,7 @@
 package com.hilex.app.terminal
 
-import com.helix.tools.framework.ExecutionOwnership
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.tools.framework.ExecutionOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

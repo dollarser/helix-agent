@@ -1,6 +1,6 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.runtime.GoalDeadlineControl
+import com.hilex.core.agent.runtime.GoalDeadlineControl
 
 /** Host-only atomic Room lease handoff on the original clock, never a second timer registry. */
 internal interface GoalLeaseControl : GoalDeadlineControl {

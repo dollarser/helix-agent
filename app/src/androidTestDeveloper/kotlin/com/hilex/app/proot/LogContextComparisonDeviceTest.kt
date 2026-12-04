@@ -2,23 +2,23 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -286,7 +286,7 @@ class LogContextComparisonDeviceTest {
 
     private fun callEvidence(
         c: AppContainer,
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
     ) = JsonArray(
         calls.map { call ->
             buildJsonObject {

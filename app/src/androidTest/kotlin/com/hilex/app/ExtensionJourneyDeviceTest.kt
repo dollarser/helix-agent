@@ -4,21 +4,21 @@ import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.policy.SsrfDenialCode
-import com.helix.extensions.mcp.McpEndpointDeniedException
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.provider.InAppMcpServer
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.policy.SsrfDenialCode
+import com.hilex.extensions.mcp.McpEndpointDeniedException
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -194,7 +194,7 @@ class ExtensionJourneyDeviceTest {
     }
 
     /** The MCP descriptors currently registered for [serverId] in the shared registry. */
-    private fun mcpDescriptors(serverId: String): List<com.helix.tools.framework.ToolDescriptor> =
+    private fun mcpDescriptors(serverId: String): List<com.hilex.tools.framework.ToolDescriptor> =
         container.toolPipeline.registry.all().filter {
             (it.origin as? ToolOrigin.McpOrigin)?.serverId == serverId
         }
@@ -216,7 +216,7 @@ class ExtensionJourneyDeviceTest {
         )
 
         val scope = "http://127.0.0.1:$port"
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         container.lanScopeStore.add(scope)
         try {
             return block()
@@ -246,7 +246,7 @@ class ExtensionJourneyDeviceTest {
 
     /** The full name the production MCP source gives the fixture tool under [serverId]. */
     private fun mcpToolFullName(serverId: String) =
-        com.helix.tools.framework.RemoteToolNames
+        com.hilex.tools.framework.RemoteToolNames
             .mcp(serverId, InAppMcpServer.TOOL_NAME)
             .value
 
@@ -421,7 +421,7 @@ class ExtensionJourneyDeviceTest {
                     }
                 assertEquals(
                     "consumer (STANDARD) must deny loopback with the stable gate code",
-                    com.helix.core.policy.SsrfDenialCode.LAN_NOT_ALLOWED,
+                    com.hilex.core.policy.SsrfDenialCode.LAN_NOT_ALLOWED,
                     e.code,
                 )
             }

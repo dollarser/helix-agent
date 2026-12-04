@@ -1,6 +1,6 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.Goal
+import com.hilex.core.agent.Goal
 
 /** Durable facts only. Reading these facts never grants or restores a live activation. */
 internal fun interface GoalContinuationFactsReader {

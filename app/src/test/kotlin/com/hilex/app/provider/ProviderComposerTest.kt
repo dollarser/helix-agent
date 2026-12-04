@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderHeaders
-import com.helix.core.model.ProviderResidence
-import com.helix.provider.api.CleartextWarning
-import com.helix.provider.catalog.ProviderTemplateCatalog
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderHeaders
+import com.hilex.core.model.ProviderResidence
+import com.hilex.provider.api.CleartextWarning
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

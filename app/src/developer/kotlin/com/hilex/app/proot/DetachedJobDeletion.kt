@@ -2,12 +2,12 @@ package com.hilex.app.proot
 
 import android.content.Context
 import android.os.SystemClock
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CancellationException
@@ -25,7 +25,7 @@ internal object DetachedJobDeletion {
         val client = DetachedJobClient(context)
         // Write-ahead facts, not the bounded recent-jobs projection or the start ToolResult:
         // both AUTO and BACKGROUND can outlive their originating Turn.
-        lateinit var jobs: List<com.helix.core.storage.entity.AuditEventEntity>
+        lateinit var jobs: List<com.hilex.core.storage.entity.AuditEventEntity>
         storage.withTransaction {
             jobs = storage.auditEvents.listByCorrelationAndType(sessionId, "proot.job_prepared")
             storage.turns.countForDeletion(sessionId)

@@ -5,7 +5,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.os.Bundle
 import android.os.PowerManager
-import com.helix.tools.framework.ToolScheduler
+import com.hilex.tools.framework.ToolScheduler
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Real Android resource facts sampled at every scheduler admission. */

@@ -6,17 +6,17 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.cli.app.ClaudeLoginActivity
-import com.helix.runtime.cli.app.CliRuntimeHomeActivity
-import com.helix.runtime.cli.app.CodexLoginActivity
-import com.helix.runtime.cli.app.CopilotLoginActivity
-import com.helix.runtime.cli.app.GrokLoginActivity
+import com.hilex.runtime.cli.app.ClaudeLoginActivity
+import com.hilex.runtime.cli.app.CliRuntimeHomeActivity
+import com.hilex.runtime.cli.app.CodexLoginActivity
+import com.hilex.runtime.cli.app.CopilotLoginActivity
+import com.hilex.runtime.cli.app.GrokLoginActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import kotlin.math.abs
-import com.helix.runtime.cli.app.R as SubscriptionR
+import com.hilex.runtime.cli.app.R as SubscriptionR
 
 /** Real :subscriptions pages, without starting OAuth or any model request. */
 class SubscriptionThemeDeviceTest {

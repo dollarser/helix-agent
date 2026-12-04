@@ -23,11 +23,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ProviderResidence
-import com.helix.core.storage.reminder.LocalReminder
 import com.hilex.app.R
 import com.hilex.app.provider.ConfirmedTextAnalysis
 import com.hilex.app.provider.ProviderService
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.storage.reminder.LocalReminder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

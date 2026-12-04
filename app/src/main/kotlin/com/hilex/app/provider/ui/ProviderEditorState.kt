@@ -14,7 +14,7 @@ internal class ProviderEditorState(
     var requestedSetup by mutableStateOf<com.hilex.app.provider.ProviderSetup?>(null)
 
     fun startNew(
-        template: com.helix.provider.catalog.ProviderTemplate,
+        template: com.hilex.provider.catalog.ProviderTemplate,
         session: com.hilex.app.provider.ProviderDraftSaveSession,
         prefill: com.hilex.app.provider.ProviderSetup.Custom? = null,
     ) {

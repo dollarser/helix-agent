@@ -1,10 +1,10 @@
 package com.hilex.app.documents
 
 import androidx.test.filters.SdkSuppress
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolDispatchOutcome
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolDispatchOutcome
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals

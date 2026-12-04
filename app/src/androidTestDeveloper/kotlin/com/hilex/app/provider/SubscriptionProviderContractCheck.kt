@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
 import com.hilex.app.AppContainer
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
 import kotlinx.coroutines.flow.toList
 import org.junit.Assert.assertEquals
 
@@ -74,23 +74,23 @@ internal object SubscriptionProviderContractCheck {
             androidx.test.core.app.ApplicationProvider
                 .getApplicationContext<com.hilex.app.HelixApplication>()
         val path =
-            com.helix.core.workspace.FileScopePath
+            com.hilex.core.workspace.FileScopePath
                 .fromModelReference(artifact.relativePath)
         assertEquals("app", path.scopeId)
         val bytes = java.io.File(app.filesDir, "workspaces/app/${path.relativePath}").readBytes()
         assertEquals(
             artifact.sha256,
-            com.helix.core.storage.content.FileContentStore
+            com.hilex.core.storage.content.FileContentStore
                 .sha256Hex(bytes),
         )
         val binding = SubscriptionJobBindingStore(container.storage).resolve(call.id)
         val jobId = (binding.getValue("jobId") as kotlinx.serialization.json.JsonPrimitive).content
         val client =
-            com.helix.runtime.cli.client.CliModelJobClient(
-                com.helix.runtime.cli.client
+            com.hilex.runtime.cli.client.CliModelJobClient(
+                com.hilex.runtime.cli.client
                     .CliRuntimeSupervisor(app),
             )
-        val record = (client.query(jobId) as com.helix.runtime.cli.client.CliModelJobClient.StateOutcome.Ok).record
+        val record = (client.query(jobId) as com.hilex.runtime.cli.client.CliModelJobClient.StateOutcome.Ok).record
         org.junit.Assert.assertNotNull(record.reconciledAtEpochMillis)
         assertEquals(record.outputSha256, artifact.sha256)
     }

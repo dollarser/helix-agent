@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.TextAttachmentKind
-import com.helix.core.model.attachment.AttachmentMaterialization
-import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.application.attachment.AttachmentContextBlock
-import com.helix.feature.files.AttachmentMaterializer
+import com.hilex.core.model.TextAttachmentKind
+import com.hilex.core.model.attachment.AttachmentMaterialization
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.application.attachment.AttachmentContextBlock
+import com.hilex.feature.files.AttachmentMaterializer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * HXA-049 (ADR-0014 §4): [AttachmentContext] — the PURE model-visible injection of materialized
- * chat attachments. Every inlined body is bounded to [com.helix.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES]
+ * chat attachments. Every inlined body is bounded to [com.hilex.core.model.input.InputAttachmentLimits.MAX_INLINE_TEXT_BYTES]
  * leading UTF-8 bytes (never more — the remainder is chunked-read through the path), every block is
  * source-labelled, UNTRUSTED-marked, hash-bound, and the ONLY path-shaped value is the scope-relative
  * workspace path (no `/`-prefixed absolute path ever appears). With no blocks the typed text is
@@ -33,7 +33,7 @@ class AttachmentContextTest {
             val block =
                 AttachmentContextBlock.Text(
                     text,
-                    com.helix.core.workspace.FileScopePath.fromModelReference(
+                    com.hilex.core.workspace.FileScopePath.fromModelReference(
                         "scope:attachment-scope:input/attachments/paper.pdf",
                     ),
                 )
@@ -73,7 +73,7 @@ class AttachmentContextTest {
         kind: TextAttachmentKind = TextAttachmentKind.TXT,
     ) = AttachmentContextBlock.Text(
         AttachmentMaterialization.Text(fileName, kind, content, sha, truncated, content.toByteArray().size.toLong()),
-        com.helix.core.workspace
+        com.hilex.core.workspace
             .FileScopePath("app", relativePath),
     )
 

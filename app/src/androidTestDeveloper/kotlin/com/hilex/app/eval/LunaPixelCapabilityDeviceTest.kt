@@ -4,11 +4,11 @@ import android.graphics.Bitmap
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.httpFailureDetails
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.httpFailureDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -48,7 +48,7 @@ class LunaPixelCapabilityDeviceTest {
     @Test fun existingAccountRecognizesIndependentPixelInputs() =
         runBlocking(Dispatchers.IO) {
             assumeTrue(InstrumentationRegistry.getArguments().getString("lunaPixels") == "true")
-            check(app.packageName == "com.hilex.agent.advanced" && android.os.Build.HARDWARE == "ranchu")
+            check(app.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
             check(
                 app.appContainer.storage.turns
                     .listActive()

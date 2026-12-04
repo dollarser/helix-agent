@@ -4,15 +4,15 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.deviceaccess.ShizukuGrant
-import com.helix.tools.deviceaccess.ShizukuPermissionActivity
-import com.helix.tools.deviceaccess.readShizukuGrant
 import com.hilex.app.tool.PermissionRecovery
 import com.hilex.app.tool.PermissionRequestStatus
 import com.hilex.app.ui.PermissionFlow
 import com.hilex.app.ui.permissionGranted
 import com.hilex.app.ui.unsupportedPermission
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.deviceaccess.ShizukuGrant
+import com.hilex.tools.deviceaccess.ShizukuPermissionActivity
+import com.hilex.tools.deviceaccess.readShizukuGrant
 
 /** Host system permissions only; independent of plugin registration and configuration. */
 internal object DeviceAccessModule {

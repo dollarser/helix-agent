@@ -3,13 +3,13 @@ package com.hilex.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
 import com.hilex.app.eval.finishOwnedSkillModelRun
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -57,7 +57,7 @@ class SkillCreatorModelDeviceTest {
                 check(
                     container.providerService.runConnectionTest(
                         ownedProvider,
-                    ) is com.helix.provider.api.ProbeOutcome.Ok,
+                    ) is com.hilex.provider.api.ProbeOutcome.Ok,
                 )
                 val ownedSession = chat.createSession("Skill Creator evaluation", ownedProvider, model)
                 session = ownedSession

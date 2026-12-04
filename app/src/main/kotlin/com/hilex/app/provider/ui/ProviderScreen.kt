@@ -20,12 +20,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.conversation.application.ChatService
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderConfig
-import com.helix.ui.shared.ModelSourceTabs
 import com.hilex.app.R
 import com.hilex.app.provider.ManagedProviderAccountResult
 import com.hilex.app.provider.ProviderRowUi
@@ -33,6 +27,12 @@ import com.hilex.app.provider.ProviderService
 import com.hilex.app.ui.LocalModelDialog
 import com.hilex.app.ui.modelSourceDescription
 import com.hilex.app.ui.modelSourceEmpty
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.ui.shared.ModelSourceTabs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -235,9 +235,9 @@ fun ProviderManager(
                                                     ProviderCheckFeedback(
                                                         baseline,
                                                         row.accountState,
-                                                        com.helix.provider.api.ProbeOutcome.Failed(
+                                                        com.hilex.provider.api.ProbeOutcome.Failed(
                                                             1,
-                                                            com.helix.core.model.ModelErrorCode.PROTOCOL,
+                                                            com.hilex.core.model.ModelErrorCode.PROTOCOL,
                                                             "CONNECTION_CHECK_FAILED",
                                                             false,
                                                         ),

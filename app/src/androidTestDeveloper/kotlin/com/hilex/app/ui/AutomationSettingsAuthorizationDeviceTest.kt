@@ -19,8 +19,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.mobileuse.MobileUseWorkflowEntry
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.automation.MobileUseDisplayOptions
@@ -31,6 +29,8 @@ import com.hilex.app.automation.MobileUseWorkflowSettings
 import com.hilex.app.automation.MobileUseWorkflowSettingsState
 import com.hilex.app.eval.OwnedAccessibilityBackend
 import com.hilex.app.eval.WorkflowIsolationFixture
+import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject

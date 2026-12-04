@@ -1,11 +1,11 @@
 package com.hilex.app.eval
 
-import com.helix.core.policy.NetworkOriginScope
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.network.LanScopeStore
 import com.hilex.app.proot.LogComparisonWire
+import com.hilex.core.policy.NetworkOriginScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -64,7 +64,7 @@ internal fun publishLiveResourceEvidence(
         results
             .filter {
                 it.optString("tool") ==
-                    com.helix.tools.framework.RemoteToolNames
+                    com.hilex.tools.framework.RemoteToolNames
                         .mcp(serverId, "read_mcp_resource")
                         .value &&
                     it.optString("status") == "SUCCEEDED"
@@ -217,7 +217,7 @@ internal class LiveResourceLanScope(
     private var attempted = false
 
     init {
-        check(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(app.packageName == "com.hilex.agent.pro.asrvalidation")
         check(TARGET !in previous) { "Refuse to replace an existing LAN origin" }
         check(durable() == previous) { "Initial LAN memory and disk differ" }
     }

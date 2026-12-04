@@ -9,11 +9,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.terminal.ManualTerminal
 import com.hilex.app.terminal.ManualTerminalActivity
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,7 +37,7 @@ class TerminalReclamationDeviceTest {
             ensureInstalledRuntime(context)
             val terminal = checkNotNull(container.manualTerminal)
             check(terminal.sessions().isEmpty()) { "Fixture must not interrupt retained sessions" }
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             val relative = "reclaim-${UUID.randomUUID()}"
             val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
             val created = mutableSetOf<String>()
@@ -86,7 +86,7 @@ class TerminalReclamationDeviceTest {
         runBlocking {
             check(context.packageName.endsWith(".asrvalidation"))
             ensureInstalledRuntime(context)
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             val terminal = checkNotNull(container.manualTerminal)
             val state = File(context.cacheDir, "terminal-replacement-fixture")
             when (InstrumentationRegistry.getArguments().getString("reclaim.phase")) {

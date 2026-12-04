@@ -1,16 +1,16 @@
 package com.hilex.app.goal
 
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolJsonNumbers
 import com.hilex.app.infrastructure.agent.RoomGoalEditSettlement
 import com.hilex.app.infrastructure.agent.RoomGoalOwnership
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -88,7 +88,7 @@ internal class GoalLifecycleService(
             call.args
                 .getValue("objective")
                 .jsonPrimitive.content
-        require(objective.isNotBlank() && objective.length <= com.helix.core.agent.Goal.MAX_OBJECTIVE_LENGTH)
+        require(objective.isNotBlank() && objective.length <= com.hilex.core.agent.Goal.MAX_OBJECTIVE_LENGTH)
         val budgets = budgets(call.args, defaults)
         val id = RoomGoalRunCommands(storage, clock, ids).create(objective, emptyList(), budgets, null, null)
         bind(id, session)
@@ -144,7 +144,7 @@ internal class GoalLifecycleService(
         requireUser(call)
         require(goal.planId == null || "objective" !in call.args) { "Edit and review the bound plan first" }
         call.args["objective"]?.jsonPrimitive?.content?.let {
-            require(it.isNotBlank() && it.length <= com.helix.core.agent.Goal.MAX_OBJECTIVE_LENGTH) {
+            require(it.isNotBlank() && it.length <= com.hilex.core.agent.Goal.MAX_OBJECTIVE_LENGTH) {
                 "Objective must be 1..16384 nonblank characters"
             }
         }
@@ -261,7 +261,7 @@ internal class GoalLifecycleService(
         private val REPORT_ACTIONS = setOf("complete", "in_progress", "blocked")
 
         val TERMINAL =
-            com.helix.core.model.GoalState.TERMINAL
+            com.hilex.core.model.GoalState.TERMINAL
                 .map { it.name }
                 .toSet()
     }

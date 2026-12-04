@@ -1,8 +1,8 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceFileBackend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -133,7 +133,7 @@ class ManualFileOperationsTest {
                 roots,
                 "manual",
                 localPathAlternative = {
-                    com.helix.core.workspace
+                    com.hilex.core.workspace
                         .FileScopePath(
                             sharedScope,
                             "Download",

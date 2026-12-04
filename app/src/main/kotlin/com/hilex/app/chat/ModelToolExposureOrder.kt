@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.tools.framework.ToolDescriptor
 import com.hilex.app.goal.GoalLifecycleTools
+import com.hilex.tools.framework.ToolDescriptor
 
 /**
  * Stable model-surface ordering. Request capacity is governed by context and provider constraints.

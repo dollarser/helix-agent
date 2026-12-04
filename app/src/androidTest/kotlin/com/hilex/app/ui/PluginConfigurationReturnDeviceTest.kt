@@ -13,9 +13,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
 import com.hilex.app.connector.ConnectorSessionPanel
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test

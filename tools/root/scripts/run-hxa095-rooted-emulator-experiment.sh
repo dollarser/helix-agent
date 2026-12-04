@@ -20,7 +20,7 @@ printf 'EVIDENCE serial=%s avd=%s api=%s abi=%s pageSize=%s fingerprint=%s manag
     "$device_serial" "$(adb -s "$device_serial" emu avd name | tr -d '\r' | head -n 1)" "$api" "$abi" \
     "$(adb -s "$device_serial" shell getconf PAGE_SIZE | tr -d '\r')" \
     "$(adb -s "$device_serial" shell getprop ro.build.fingerprint | tr -d '\r')" "$manager_evidence"
-printf 'Grant com.helix.tools.root.test in the Root manager. This script never injects policy with adb shell su.\n'
+printf 'Grant com.hilex.tools.root.test in the Root manager. This script never injects policy with adb shell su.\n'
 
 cd "$project_root"
 ./gradlew --no-daemon --max-workers=2 :tools:root:assembleDebugAndroidTest --no-configuration-cache
@@ -29,8 +29,8 @@ readonly output_file="$(mktemp "${TMPDIR:-/tmp}/hxa095-emulator.XXXXXX")"
 trap 'rm -f "$output_file"' EXIT
 adb -s "$device_serial" shell am instrument -w -r \
     -e hxa095ExpectedRoot granted \
-    -e class com.helix.tools.root.RootHighLevelToolsDeviceTest \
-    com.helix.tools.root.test/androidx.test.runner.AndroidJUnitRunner | tee "$output_file"
+    -e class com.hilex.tools.root.RootHighLevelToolsDeviceTest \
+    com.hilex.tools.root.test/androidx.test.runner.AndroidJUnitRunner | tee "$output_file"
 grep -Eq '^OK \(1 test\)$' "$output_file" || { printf 'JUnit OK (1 test) marker missing.\n' >&2; exit 1; }
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_STATUS_CODE: -2|-4' "$output_file" || { printf 'JUnit failure/skip marker found.\n' >&2; exit 1; }
 printf 'HXA-095 rooted emulator tool matrix passed. This is emulator evidence only.\n'

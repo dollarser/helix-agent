@@ -11,9 +11,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillLoader
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Rule

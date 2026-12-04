@@ -1,9 +1,9 @@
 package com.hilex.app.documents
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.extensions.documents.DocumentException
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,7 +71,7 @@ class DocumentParseCapacityTest {
                     DocumentParseWork.from(
                         call().copy(
                             cancel =
-                                object : com.helix.core.model.CancelSignal {
+                                object : com.hilex.core.model.CancelSignal {
                                     override fun isCancelled() = true
                                 },
                         ),

@@ -26,14 +26,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferenceCodec
-import com.helix.ui.shared.SharedSheet
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferenceCodec
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Selection is local until Add; neither reading nor checking a row submits a conversation. */
 @Composable

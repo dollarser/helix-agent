@@ -78,7 +78,7 @@ class WorkBuddySuppliedArchiveDeviceTest {
 
     private fun assertSkill(
         app: HelixApplication,
-        key: com.helix.extensions.skills.SkillKey,
+        key: com.hilex.extensions.skills.SkillKey,
         files: Map<String, ByteArray>,
     ) {
         val service = app.appContainer.pluginService

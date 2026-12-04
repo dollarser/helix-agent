@@ -2,12 +2,12 @@ package com.hilex.app.knowledge
 
 import android.content.Context
 import android.os.Build
-import com.helix.core.model.TextAttachmentKind
-import com.helix.extensions.documents.DocumentException
-import com.helix.feature.files.DocumentTextExtractor
-import com.helix.feature.files.ExtractedText
 import com.hilex.app.documents.AndroidDocumentParser
 import com.hilex.app.documents.DocumentParseWork
+import com.hilex.core.model.TextAttachmentKind
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.feature.files.DocumentTextExtractor
+import com.hilex.feature.files.ExtractedText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

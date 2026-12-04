@@ -1,9 +1,9 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.RequestProvenanceStore
-import com.helix.core.agent.WorkspaceBindingSnapshot
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.SessionWorkspaceEntity
+import com.hilex.core.agent.RequestProvenanceStore
+import com.hilex.core.agent.WorkspaceBindingSnapshot
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SessionWorkspaceEntity
 
 /** Persists the exact already-frozen request binding; it never resolves a newer Workspace. */
 internal class RoomRequestProvenance(

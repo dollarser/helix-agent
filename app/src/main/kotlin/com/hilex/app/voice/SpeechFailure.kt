@@ -1,7 +1,7 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.SocketHandshakeFailure
 import com.hilex.app.account.AccountRequestFailure
+import com.hilex.provider.api.wire.SocketHandshakeFailure
 import java.io.IOException
 
 /** Safe categories only: server bodies, credentials and transcript text never become UI errors. */
@@ -19,8 +19,8 @@ enum class SpeechFailure {
 
 internal class SpeechHttpFailure(
     val status: Int,
-    val details: com.helix.provider.api.wire.HttpFailureDetails =
-        com.helix.provider.api.wire.HttpFailureDetails(
+    val details: com.hilex.provider.api.wire.HttpFailureDetails =
+        com.hilex.provider.api.wire.HttpFailureDetails(
             status,
         ),
 ) : IllegalStateException("SPEECH_HTTP_$status")

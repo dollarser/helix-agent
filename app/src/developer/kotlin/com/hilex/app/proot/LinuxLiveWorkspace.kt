@@ -1,8 +1,8 @@
 package com.hilex.app.proot
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.runtime.proot.core.JobPath
-import com.helix.runtime.proot.core.LiveJobWorkspace
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.runtime.proot.core.JobPath
+import com.hilex.runtime.proot.core.LiveJobWorkspace
 import java.io.File
 
 /** Resolve only the approval-bound resource, never the session's later selected directory. */

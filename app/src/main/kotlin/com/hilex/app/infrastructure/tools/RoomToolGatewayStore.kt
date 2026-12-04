@@ -1,11 +1,5 @@
 package com.hilex.app.infrastructure.tools
 
-import com.helix.core.agent.ToolLoopProgress
-import com.helix.core.model.Clock
-import com.helix.core.model.ToolCallState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.storage.repository.ToolCallOrigin
 import com.hilex.app.application.tools.PrepareToolCall
 import com.hilex.app.application.tools.ScriptParentCommand
 import com.hilex.app.application.tools.ToolCallFact
@@ -16,6 +10,12 @@ import com.hilex.app.application.tools.ToolLoopHistory
 import com.hilex.app.application.tools.ToolLoopResult
 import com.hilex.app.approval.StorageAuditSink
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
+import com.hilex.core.agent.ToolLoopProgress
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.repository.ToolCallOrigin
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,7 +44,7 @@ internal class RoomToolGatewayStore(
                 .byToolCall(read.id)
                 ?.takeIf { it.verified && it.status == "SUCCEEDED" }
                 ?.contentRef
-                ?.let(com.helix.core.storage.content.ContentRef::parse)
+                ?.let(com.hilex.core.storage.content.ContentRef::parse)
                 ?.sha256
         }
 

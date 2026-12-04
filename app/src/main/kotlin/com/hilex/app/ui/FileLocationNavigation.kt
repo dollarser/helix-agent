@@ -8,9 +8,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
+import com.hilex.core.workspace.FileScopePath
 
 internal const val FILE_LOCATION_ROUTE = "file-location?reference={reference}&directory={directory}"
 internal val LocalFileLocation = staticCompositionLocalOf<((FileScopePath) -> Unit)?> { null }

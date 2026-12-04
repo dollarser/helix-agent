@@ -11,13 +11,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginComponentKind
-import com.helix.extensions.plugin.PluginComponentState
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.PluginComponentFact
 import com.hilex.app.plugin.PluginName
 import com.hilex.app.plugin.PluginReadinessDetails
 import com.hilex.app.plugin.PluginReadinessSnapshot
+import com.hilex.extensions.plugin.PluginComponentKind
+import com.hilex.extensions.plugin.PluginComponentState
 import org.junit.Rule
 import org.junit.Test
 

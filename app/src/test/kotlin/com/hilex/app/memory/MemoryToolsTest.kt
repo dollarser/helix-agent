@@ -1,19 +1,19 @@
 package com.hilex.app.memory
 
-import com.helix.core.agent.ModeDecision
-import com.helix.core.agent.ModePolicy
-import com.helix.core.agent.ToolModeProfile
-import com.helix.core.model.AgentMode
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.workspace.memory.MarkdownMemoryStore
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.agent.ModeDecision
+import com.hilex.core.agent.ModePolicy
+import com.hilex.core.agent.ToolModeProfile
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -34,10 +34,10 @@ class MemoryToolsTest {
                     """{"scope":"global","path":"user.md","expectedHash":"new"}"""
                 }
             assertTrue(
-                com.helix.tools.framework.ToolSchemaValidator.validate(
+                com.hilex.tools.framework.ToolSchemaValidator.validate(
                     registry.resolve(ToolName(name), ToolVersion(1)).inputSchema,
                     Json.parseToJsonElement(args),
-                ) is com.helix.tools.framework.ToolSchemaValidation.Invalid,
+                ) is com.hilex.tools.framework.ToolSchemaValidation.Invalid,
             )
         }
     }
@@ -52,8 +52,8 @@ class MemoryToolsTest {
             )
                 as ToolExecutorResult.Completed
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator.validate(
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator.validate(
                 MemoryToolSchemas.output("memory_write"),
                 write.output,
             ),
@@ -62,14 +62,14 @@ class MemoryToolsTest {
             execute("memory_read", """{"scope":"global","path":"user.md"}""")
                 as ToolExecutorResult.Completed
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(MemoryToolSchemas.output("memory_read"), read.output),
         )
         val list = execute("memory_list", """{"scope":"global"}""") as ToolExecutorResult.Completed
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(MemoryToolSchemas.output("memory_list"), list.output),
         )
     }

@@ -1,8 +1,8 @@
 package com.hilex.app.reminder
 
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderDao
-import com.helix.core.storage.reminder.ReminderEvent
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderDao
+import com.hilex.core.storage.reminder.ReminderEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel

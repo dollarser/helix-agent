@@ -22,8 +22,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.IndicatedLazyColumn
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.files.FileLibrary
 import com.hilex.app.files.FileManagerService.FileEntry
@@ -31,7 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Suppress("TooGenericExceptionCaught")
 internal fun FilesScreenActions.updateLibrary(

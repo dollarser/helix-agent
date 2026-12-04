@@ -54,7 +54,7 @@ class ProotPtyNativeDeviceTest {
             }
         val intent =
             Intent().setComponent(
-                ComponentName(context.packageName, "com.helix.runtime.proot.app.PtyNativeProbeService"),
+                ComponentName(context.packageName, "com.hilex.runtime.proot.app.PtyNativeProbeService"),
             )
         val bound = context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
         try {
@@ -63,7 +63,7 @@ class ProotPtyNativeDeviceTest {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
             try {
-                data.writeInterfaceToken("com.helix.runtime.proot.PtyNativeProbe")
+                data.writeInterfaceToken("com.hilex.runtime.proot.PtyNativeProbe")
                 assertTrue(checkNotNull(endpoint).transact(code, data, reply, 0))
                 reply.readException()
                 assertNotEquals(Process.myPid(), reply.readInt())

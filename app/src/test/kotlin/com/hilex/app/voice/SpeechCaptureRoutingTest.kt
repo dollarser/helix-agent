@@ -1,12 +1,12 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.AccountTokens
 import com.hilex.app.account.MemoryAccountTokens
 import com.hilex.app.account.accountResponse
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

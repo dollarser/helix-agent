@@ -32,7 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Controlled local reads exercise the production picker, including the unresolved first frame. */
 class LocalPickerPresentationDeviceTest {

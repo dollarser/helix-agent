@@ -1,6 +1,6 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderProvisioningKind
 
 /** Billing does not select a channel. Only managed account authentication is Advanced-only. */
 internal object ProviderChannelPolicy {

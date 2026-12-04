@@ -26,14 +26,14 @@ class AgentLayerBoundariesTest(unittest.TestCase):
     def test_agent_engine_does_not_import_host_or_room(self):
         self.assertEqual([], forbidden_imports(
             'core/agent/src/main/kotlin',
-            ('android.', 'androidx.', 'com.hilex.app.', 'com.helix.core.storage.',
-             'com.helix.tools.', 'com.helix.runtime.', 'com.helix.extensions.'),
+            ('android.', 'androidx.', 'com.hilex.app.', 'com.hilex.core.storage.',
+             'com.hilex.tools.', 'com.hilex.runtime.', 'com.hilex.extensions.'),
         ))
 
     def test_plugin_content_does_not_import_app_or_orchestration(self):
         self.assertEqual([], forbidden_imports(
             'extensions/plugin/src/main/kotlin',
-            ('com.hilex.app.', 'com.helix.core.agent.'),
+            ('com.hilex.app.', 'com.hilex.core.agent.'),
         ))
 
     def test_migrated_context_mapping_does_not_import_presentation(self):
@@ -72,23 +72,23 @@ class AgentLayerBoundariesTest(unittest.TestCase):
             for path in sources:
                 with self.subTest(path=str(path.relative_to(ROOT))):
                     source = path.read_text()
-                    self.assertNotRegex(source, r'com\.helix\.core\.storage\.')
+                    self.assertNotRegex(source, r'com\.hilex\.core\.storage\.')
                     self.assertNotRegex(source, r'com\.hilex\.app\.infrastructure\.')
 
     def test_round_and_cancellation_have_no_retired_forwarding_paths(self):
         for name in ('TurnCoordinator', 'RoomTurnJournal'):
             self.assertFalse((ROOT / f'app/src/main/kotlin/com/hilex/app/agent/{name}.kt').exists())
-        execution = (ROOT / 'tools/framework/src/main/kotlin/com/helix/tools/framework/ToolExecution.kt').read_text()
+        execution = (ROOT / 'tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolExecution.kt').read_text()
         self.assertNotIn('interface CancelSignal', execution)
         self.assertNotIn('object NoCancellation', execution)
-        self.assertTrue((ROOT / 'core/model/src/main/kotlin/com/helix/core/model/CancelSignal.kt').is_file())
+        self.assertTrue((ROOT / 'core/model/src/main/kotlin/com/hilex/core/model/CancelSignal.kt').is_file())
 
     def test_lifecycle_and_stop_are_not_host_facades(self):
         for name in ('TurnEngine', 'TurnExecutionDriver', 'TurnLiveRegistry', 'TurnLaunchGate', 'TurnObservationHub'):
             self.assertFalse((ROOT / f'app/src/main/kotlin/com/hilex/app/engine/{name}.kt').exists())
-            self.assertTrue((ROOT / f'core/agent/src/main/kotlin/com/helix/core/agent/runtime/{name}.kt').exists())
+            self.assertTrue((ROOT / f'core/agent/src/main/kotlin/com/hilex/core/agent/runtime/{name}.kt').exists())
         self.assertFalse((ROOT / 'app/src/main/kotlin/com/hilex/app/application/agent/StopTurnCommandHandler.kt').exists())
-        self.assertTrue((ROOT / 'core/agent/src/main/kotlin/com/helix/core/agent/runtime/StopTurnCommandHandler.kt').exists())
+        self.assertTrue((ROOT / 'core/agent/src/main/kotlin/com/hilex/core/agent/runtime/StopTurnCommandHandler.kt').exists())
         admission = (ROOT / 'app/src/main/kotlin/com/hilex/app/infrastructure/agent/TurnAdmission.kt').read_text()
         self.assertNotIn('freshGuard:', admission)
         self.assertNotIn('resolveGoal:', admission)
@@ -107,5 +107,5 @@ class AgentLayerBoundariesTest(unittest.TestCase):
             'application/tools/ToolSettlementStore.kt',
         ):
             source = (ROOT / 'app/src/main/kotlin/com/hilex/app' / relative).read_text()
-            self.assertNotRegex(source, r'import com\.helix\.core\.storage\.')
+            self.assertNotRegex(source, r'import com\.hilex\.core\.storage\.')
             self.assertNotIn('withTransaction', source)

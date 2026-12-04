@@ -1,17 +1,17 @@
 package com.hilex.app.proot
 
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.model.ToolName
-import com.helix.tools.browser.BrowserDownloadTool
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.mcp.McpToolDiscovery
 import com.hilex.app.mcp.ToolDiscoveryWorkset
 import com.hilex.app.plan.PlanTools
+import com.hilex.core.agent.ModelInputEstimate
+import com.hilex.core.model.ToolName
+import com.hilex.tools.browser.BrowserDownloadTool
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -41,7 +41,7 @@ class TerminalToolDiscoveryTest {
             registry.register(
                 descriptor,
                 object : ToolExecutor {
-                    override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
+                    override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
                         ToolExecutorResult.Completed(buildJsonObject {})
                 },
             )

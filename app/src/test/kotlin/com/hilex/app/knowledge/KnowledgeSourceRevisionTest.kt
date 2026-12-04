@@ -1,6 +1,6 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.CollectedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

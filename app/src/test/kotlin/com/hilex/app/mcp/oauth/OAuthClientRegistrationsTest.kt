@@ -1,9 +1,9 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.extensions.mcp.McpEndpointGate
-import com.helix.extensions.mcp.McpNetworkPermit
-import com.helix.extensions.mcp.oauth.McpOAuthClientRegistration
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
+import com.hilex.extensions.mcp.McpEndpointGate
+import com.hilex.extensions.mcp.McpNetworkPermit
+import com.hilex.extensions.mcp.oauth.McpOAuthClientRegistration
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol

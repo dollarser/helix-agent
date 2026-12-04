@@ -1,8 +1,8 @@
 package com.hilex.app.proot
 
 import android.os.RemoteException
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.ipc.ProotJobRecord
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.ipc.ProotJobRecord
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File

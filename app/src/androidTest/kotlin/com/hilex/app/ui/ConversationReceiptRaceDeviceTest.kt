@@ -15,18 +15,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnState
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.feature.conversation.input.ComposerEditClock
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.TurnInputFingerprint
@@ -35,6 +23,18 @@ import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.TransferTestDocumentsProvider
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.feature.conversation.input.ComposerEditClock
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -95,15 +95,15 @@ class ConversationReceiptRaceDeviceTest {
                 val binding =
                     MessageAttachmentRepository.Binding(attachmentId, "REFERENCE", artifact.sha256)
                 val acceptedBody =
-                    com.helix.feature.conversation.application.attachment.AttachmentContext.buildUserMessageContent(
+                    com.hilex.feature.conversation.application.attachment.AttachmentContext.buildUserMessageContent(
                         request.text,
                         listOf(
-                            com.helix.feature.conversation.application.attachment.AttachmentContextBlock.Text(
+                            com.hilex.feature.conversation.application.attachment.AttachmentContextBlock.Text(
                                 "honest.txt",
-                                com.helix.core.model.TextAttachmentKind.TXT,
+                                com.hilex.core.model.TextAttachmentKind.TXT,
                                 artifact.sha256,
                                 6,
-                                com.helix.core.workspace.FileScopePath(
+                                com.hilex.core.workspace.FileScopePath(
                                     "app",
                                     "input/attachments/$attachmentId/honest.txt",
                                 ),
@@ -131,7 +131,7 @@ class ConversationReceiptRaceDeviceTest {
                                 TurnInputFingerprint.of(
                                     acceptedBody,
                                     listOf(
-                                        com.helix.core.agent.turn.TurnInputAttachment(
+                                        com.hilex.core.agent.turn.TurnInputAttachment(
                                             binding.artifactId,
                                             binding.purpose,
                                             binding.boundSha256,
@@ -262,7 +262,7 @@ class ConversationReceiptRaceDeviceTest {
                 try {
                     chat.openSession(session)
                     awaitEditableComposer()
-                    val fixtureBudgets = com.helix.core.agent.TurnBudgetBounds.DEFAULT
+                    val fixtureBudgets = com.hilex.core.agent.TurnBudgetBounds.DEFAULT
                     chat.setTurnBudgets(fixtureBudgets)
                     compose.waitUntil(WAIT_MILLIS) { chat.runControl.value.budgets == fixtureBudgets }
                     chat.stageAttachment(attachmentUri())

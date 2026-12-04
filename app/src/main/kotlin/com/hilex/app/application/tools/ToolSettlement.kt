@@ -1,11 +1,11 @@
 package com.hilex.app.application.tools
 
 import android.util.Log
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.tools.framework.DecisionSource
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.tools.framework.DecisionSource
+import com.hilex.tools.framework.ToolOrigin
 
 /** Only disposable projection work is isolated. Persistence failures must propagate. */
 @Suppress("TooGenericExceptionCaught")

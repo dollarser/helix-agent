@@ -3,15 +3,15 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,7 +29,7 @@ class UiGoalProcessKillDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
     private val center get() =
-        com.helix.extensions.mobileuse.automation
+        com.hilex.extensions.mobileuse.automation
             .AutomationPermissionCenter(app)
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val automation get() =
@@ -124,7 +124,7 @@ class UiGoalProcessKillDeviceTest {
     ) {
         val host = InstrumentationRegistry.getArguments().getString("ui.goal.kill.host") ?: "10.0.2.2"
         require(host in setOf("10.0.2.2", "127.0.0.1"))
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val provider =
             container.providerService.create(
                 ProviderDraft(
@@ -168,7 +168,7 @@ class UiGoalProcessKillDeviceTest {
     private fun prepareUi(facts: Properties) {
         observeEvents()
         instrumentation.sendStatus(2, Bundle().apply { putString("stream", "UI_SERVICE_READY\n") })
-        await { center.serviceState() == com.helix.extensions.mobileuse.automation.AutomationServiceState.CONNECTED }
+        await { center.serviceState() == com.hilex.extensions.mobileuse.automation.AutomationServiceState.CONNECTED }
         val session = facts.getProperty("session")
         val fixturePackage = instrumentation.context.packageName
         com.hilex.app.eval
@@ -341,7 +341,7 @@ private fun fixtureClicked(automation: android.app.UiAutomation): Boolean =
     automation.rootInActiveWindow?.findAccessibilityNodeInfosByText("FIXTURE_CLICKED")?.isNotEmpty() == true
 
 private fun recordUiKillRequests(
-    storage: com.helix.core.storage.HelixStorage,
+    storage: com.hilex.core.storage.HelixStorage,
     facts: Properties,
 ) {
     facts.setProperty(
@@ -355,7 +355,7 @@ private fun recordUiKillRequests(
 
 private fun uiKillDiagnostic(
     marker: File,
-    storage: com.helix.core.storage.HelixStorage,
+    storage: com.hilex.core.storage.HelixStorage,
 ): String {
     val facts = Properties().apply { marker.inputStream().use { load(it) } }
     val turns = facts.getProperty("session")?.let(storage.turns::listBySession).orEmpty()

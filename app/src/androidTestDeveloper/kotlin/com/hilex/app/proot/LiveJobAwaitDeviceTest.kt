@@ -2,15 +2,15 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderId
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.policy.SessionPermissionConfig
 import com.hilex.app.HelixApplication
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -28,7 +28,7 @@ class LiveJobAwaitDeviceTest {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
 
-            check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             ensureInstalledRuntime(app)
             val jobs =
                 DetachedJobDashboard.read(c.storage).filter {
@@ -47,7 +47,7 @@ class LiveJobAwaitDeviceTest {
                 ProotToolModule.performBackgroundJobAction(job, BackgroundJobAction.CANCEL) { false }
                 val binding = ProotJobBindingStore(c.storage).resolveDetached(job.sessionId, job.callId)
                 val client =
-                    com.helix.runtime.proot.client
+                    com.hilex.runtime.proot.client
                         .DetachedJobClient(app)
                 withTimeout(30_000) {
                     while (client
@@ -104,8 +104,8 @@ class LiveJobAwaitDeviceTest {
             var failure: Throwable? = null
             try {
                 ensureInstalledRuntime(app)
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
-                check(ProotToolModule.verifyNow() is com.helix.runtime.proot.ipc.ProotRuntimeAvailability.Verified)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
+                check(ProotToolModule.verifyNow() is com.hilex.runtime.proot.ipc.ProotRuntimeAvailability.Verified)
                 c.storage.sessionPermissionConfigs.setForSession(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -215,7 +215,7 @@ class LiveJobAwaitDeviceTest {
                         ProotToolModule.performBackgroundJobAction(job, BackgroundJobAction.CANCEL) { false }
                         val binding = ProotJobBindingStore(c.storage).resolveDetached(session, job.callId)
                         val client =
-                            com.helix.runtime.proot.client
+                            com.hilex.runtime.proot.client
                                 .DetachedJobClient(app)
                         withTimeout(30_000) {
                             while (client
@@ -241,7 +241,7 @@ class LiveJobAwaitDeviceTest {
             }
         }
 
-    private fun assertManualJourney(calls: List<com.helix.core.storage.entity.ToolCallEntity>) {
+    private fun assertManualJourney(calls: List<com.hilex.core.storage.entity.ToolCallEntity>) {
         assertTrue(calls.any { it.name == "time_now" && it.state == "COMPLETED" })
         assertTrue(calls.any { it.name == DetachedJobTools.AWAIT && it.state == "COMPLETED" })
         assertTrue(calls.any { it.name == DetachedJobTools.COLLECT && it.state == "COMPLETED" })

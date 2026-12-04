@@ -1,14 +1,14 @@
 package com.hilex.app.plugin
 
 import android.content.Context
-import com.helix.extensions.plugin.PluginTaskApproval
-import com.helix.feature.conversation.presentation.ApprovalCardUi
-import com.helix.feature.conversation.presentation.ToolPurpose
-import com.helix.feature.conversation.presentation.approvalProfileLabel
+import com.hilex.extensions.plugin.PluginTaskApproval
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
+import com.hilex.feature.conversation.presentation.ToolPurpose
+import com.hilex.feature.conversation.presentation.approvalProfileLabel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** The same immutable request-time card facts as chat, localized for trusted native surfaces. */
 internal object NativeApprovalDisplay {

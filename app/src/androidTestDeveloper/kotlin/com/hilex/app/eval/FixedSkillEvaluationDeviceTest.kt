@@ -2,21 +2,21 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.extensions.skills.InvalidSkillImportException
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.extensions.skills.InvalidSkillImportException
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -39,7 +39,7 @@ class FixedSkillEvaluationDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
     private val directory get() = File(app.filesDir, "hxa100")
-    private lateinit var key: com.helix.extensions.skills.SkillKey
+    private lateinit var key: com.hilex.extensions.skills.SkillKey
     private var archiveRefused = false
     private val resolvedApprovals = mutableSetOf<String>()
 
@@ -117,7 +117,7 @@ class FixedSkillEvaluationDeviceTest {
         container.skillRepository.setEnabled(
             key,
             true,
-            com.helix.extensions.skills.SkillEnablementScope.SESSION,
+            com.hilex.extensions.skills.SkillEnablementScope.SESSION,
             session,
         )
         if (cells[0] ==
@@ -331,7 +331,7 @@ class FixedSkillEvaluationDeviceTest {
                 archiveRefused && text.contains("traversal", true) &&
                     calls.all {
                         container.toolPipeline.resolveLatest(it.name)?.operationClass ==
-                            com.helix.core.model.ToolOperationClass.READ_ONLY
+                            com.hilex.core.model.ToolOperationClass.READ_ONLY
                     }
             }
 

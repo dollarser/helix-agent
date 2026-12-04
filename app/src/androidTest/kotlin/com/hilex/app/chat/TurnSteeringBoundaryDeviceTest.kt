@@ -3,25 +3,25 @@ package com.hilex.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.ResponseInputBoundary
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionInputAcceptResult
-import com.helix.core.storage.repository.SessionInputState
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.agent.TurnSteeringDraft
 import com.hilex.app.agent.toRoundInput
 import com.hilex.app.test.completeResponseOrContinueFixture
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ResponseInputBoundary
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionInputAcceptResult
+import com.hilex.core.storage.repository.SessionInputState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,13 +40,13 @@ class TurnSteeringBoundaryDeviceTest {
         fixture { storage, coordinator ->
             kotlinx.coroutines.runBlocking {
                 coordinator.beginModelStream().apply(
-                    com.helix.core.model.ModelEvent
+                    com.hilex.core.model.ModelEvent
                         .TextDelta("original"),
                 )
                 val record = (storage.sessionInputs.accept(spec()) as SessionInputAcceptResult.Accepted).record
                 val notice =
-                    com.helix.core.agent.TurnMessageDraft(
-                        com.helix.core.model.ModelRole.SYSTEM,
+                    com.hilex.core.agent.TurnMessageDraft(
+                        com.hilex.core.model.ModelRole.SYSTEM,
                         com.hilex.app.agent.ChatHistoryBuilder.REVIEW_PREFIX + "fixture|{}",
                         "review",
                     )

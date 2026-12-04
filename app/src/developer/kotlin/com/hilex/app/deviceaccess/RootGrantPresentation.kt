@@ -1,9 +1,9 @@
 package com.hilex.app.deviceaccess
 
-import com.helix.tools.root.RootAccessStatus
-import com.helix.tools.root.RootGrantState
-import com.helix.tools.root.RootServiceState
 import com.hilex.app.R
+import com.hilex.tools.root.RootAccessStatus
+import com.hilex.tools.root.RootGrantState
+import com.hilex.tools.root.RootServiceState
 
 internal data class RootGrantPresentation(
     val label: Int,

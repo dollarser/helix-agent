@@ -17,7 +17,7 @@ import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Real navigation and persistence with no model calls, microphone or permission grants. */
 class TaskPreparationFlowDeviceTest {

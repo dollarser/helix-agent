@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.RecoveryInspectionIdentity
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.entity.TurnEntity
+import com.hilex.core.agent.RecoveryInspectionIdentity
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.entity.TurnEntity
 
 internal object AutomaticRecoveryPolicy {
     fun requestId(parent: String) = RecoveryInspectionIdentity.requestId(parent)

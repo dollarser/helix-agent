@@ -22,7 +22,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.R
@@ -30,6 +29,7 @@ import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.terminal.ManualTerminal
 import com.hilex.app.terminal.ManualTerminalActivity
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -60,7 +60,7 @@ class ProotTerminalUiDeviceTest {
         runBlocking { check(!terminal.hasSession()) { "Retained user terminal must not be replaced by this fixture" } }
         val relative = "terminal-ui-${UUID.randomUUID()}"
         val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val intent =
             Intent(
                 context,
@@ -153,7 +153,7 @@ class ProotTerminalUiDeviceTest {
         runBlocking { check(!terminal.hasSession()) { "Retained user terminal must not be replaced by this fixture" } }
         val relative = "terminal-pressure-${UUID.randomUUID()}"
         val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val intent =
             Intent(context, ManualTerminalActivity::class.java)
                 .putExtra(ManualTerminalActivity.DIRECTORY, relative)

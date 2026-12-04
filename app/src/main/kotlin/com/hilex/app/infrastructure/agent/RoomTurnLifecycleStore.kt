@@ -1,20 +1,20 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TerminalCommitCommand
-import com.helix.core.agent.TurnReviewCheckpoint
-import com.helix.core.agent.turn.CancelTurnCommand
-import com.helix.core.agent.turn.ReviewResolutionCommand
-import com.helix.core.agent.turn.TurnAdmissionCommand
-import com.helix.core.agent.turn.TurnCancellationReceipt
-import com.helix.core.agent.turn.TurnLifecycleSnapshot
-import com.helix.core.agent.turn.TurnLifecycleStore
-import com.helix.core.agent.turn.TurnTerminalReleaseReceipt
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.AutomaticGoalContinuation
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TerminalCommitCommand
+import com.hilex.core.agent.TurnReviewCheckpoint
+import com.hilex.core.agent.turn.CancelTurnCommand
+import com.hilex.core.agent.turn.ReviewResolutionCommand
+import com.hilex.core.agent.turn.TurnAdmissionCommand
+import com.hilex.core.agent.turn.TurnCancellationReceipt
+import com.hilex.core.agent.turn.TurnLifecycleSnapshot
+import com.hilex.core.agent.turn.TurnLifecycleStore
+import com.hilex.core.agent.turn.TurnTerminalReleaseReceipt
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 
 /** The single Room lifecycle adapter. Durable facts commit before Core signals or releases owners. */
 @Suppress("TooManyFunctions") // Implements one closed durable lifecycle port.
@@ -121,9 +121,9 @@ internal class RoomTurnLifecycleStore(
             storage.sessionInputs
                 .listPending(sessionId)
                 .filter {
-                    it.delivery == com.helix.core.model.input.SessionInputDelivery.STEER &&
+                    it.delivery == com.hilex.core.model.input.SessionInputDelivery.STEER &&
                         it.expectedTurnId == turnId &&
-                        it.state == com.helix.core.storage.repository.SessionInputState.PENDING
+                        it.state == com.hilex.core.storage.repository.SessionInputState.PENDING
                 }.forEach {
                     storage.sessionInputs.markNeedsAttention(
                         it.inputId,
@@ -215,7 +215,7 @@ internal class RoomTurnLifecycleStore(
     }
 
     private fun recordUserStop(
-        turn: com.helix.core.storage.entity.TurnEntity,
+        turn: com.hilex.core.storage.entity.TurnEntity,
         phase: TurnState,
         reason: String,
         ownsDelivery: Boolean,

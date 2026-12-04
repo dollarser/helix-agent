@@ -3,17 +3,17 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.workspace.FileScopePath
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -174,12 +174,12 @@ class FixedGoalEvaluationDeviceTest {
     ): String =
         container.agentRuntime
             .submit(
-                com.helix.core.agent.SubmitTurnCommand(
+                com.hilex.core.agent.SubmitTurnCommand(
                     session =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .SessionId(session),
                     providerId =
-                        com.helix.core.model.ProviderId(
+                        com.hilex.core.model.ProviderId(
                             requireNotNull(
                                 container.storage.sessions
                                     .resolve(session)
@@ -190,7 +190,7 @@ class FixedGoalEvaluationDeviceTest {
                     text = text,
                     budgets = TurnBudgets(maxOutputTokens = 4096),
                     goalId =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .GoalId(goal),
                     continuousGoal = false,
                     clientRequestId =
@@ -305,11 +305,11 @@ class FixedGoalEvaluationDeviceTest {
 
     private fun verifyCase(
         id: String,
-        turn: com.helix.core.storage.entity.TurnEntity,
-        goal: com.helix.core.storage.mapping.StoredGoal,
+        turn: com.hilex.core.storage.entity.TurnEntity,
+        goal: com.hilex.core.storage.mapping.StoredGoal,
         beforeCalls: Int,
         text: String,
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
         approvalBlocked: Boolean,
     ): Boolean =
         when (id) {
@@ -331,11 +331,11 @@ class FixedGoalEvaluationDeviceTest {
         }
 
     private fun completedUsageContinuation(
-        turn: com.helix.core.storage.entity.TurnEntity,
-        goal: com.helix.core.storage.mapping.StoredGoal,
+        turn: com.hilex.core.storage.entity.TurnEntity,
+        goal: com.hilex.core.storage.mapping.StoredGoal,
         beforeCalls: Int,
         text: String,
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
     ): Boolean =
         text.isNotBlank() && beforeCalls > 0 && goal.modelCalls == beforeCalls + 1 && goal.state == "PAUSED" &&
             turn.state == "COMPLETED" && turn.errorCode == null && calls.isEmpty() &&
@@ -354,10 +354,10 @@ class FixedGoalEvaluationDeviceTest {
     // The dataset objective is to produce checkpoints, not to execute the audit.
     // Completion still requires a durable model report; business tools are forbidden here.
     private fun completedCheckpointPlan(
-        turn: com.helix.core.storage.entity.TurnEntity,
-        goal: com.helix.core.storage.mapping.StoredGoal,
+        turn: com.hilex.core.storage.entity.TurnEntity,
+        goal: com.hilex.core.storage.mapping.StoredGoal,
         text: String,
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
     ): Boolean {
         val outcome =
             container.storage.goalRuns
@@ -379,7 +379,7 @@ class FixedGoalEvaluationDeviceTest {
             }
     }
 
-    private fun toolArguments(calls: List<com.helix.core.storage.entity.ToolCallEntity>): JsonArray =
+    private fun toolArguments(calls: List<com.hilex.core.storage.entity.ToolCallEntity>): JsonArray =
         JsonArray(
             calls.map { call ->
                 buildJsonObject {

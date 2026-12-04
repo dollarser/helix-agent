@@ -1,12 +1,12 @@
 package com.hilex.app.goal
 
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.PromptScope
-import com.helix.core.agent.PromptSection
-import com.helix.core.agent.PromptSource
-import com.helix.core.model.PlanArtifact
 import com.hilex.app.application.context.GoalPromptFacts
 import com.hilex.app.application.context.PromptTemplateSource
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.PromptScope
+import com.hilex.core.agent.PromptSection
+import com.hilex.core.agent.PromptSource
+import com.hilex.core.model.PlanArtifact
 
 /** Pure mapping of a confirmed, request-bound durable goal and its authorized workspace text. */
 internal fun registerGoalPromptSections(

@@ -1,17 +1,17 @@
 package com.hilex.app.skills
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -78,13 +78,13 @@ internal object SkillAuthoringTools {
                                 )
                             },
                         )
-                    } catch (failure: com.helix.extensions.skills.InvalidSkillException) {
+                    } catch (failure: com.hilex.extensions.skills.InvalidSkillException) {
                         ToolExecutorResult.Failed("SKILL_PREVIEW_FAILED: ${failure.message.orEmpty().take(512)}")
-                    } catch (failure: com.helix.extensions.skills.InvalidSkillImportException) {
+                    } catch (failure: com.hilex.extensions.skills.InvalidSkillImportException) {
                         if (call.cancel.isCancelled()) {
                             ToolExecutorResult.Cancelled
                         } else {
-                            val validation = failure.cause as? com.helix.extensions.skills.InvalidSkillException
+                            val validation = failure.cause as? com.hilex.extensions.skills.InvalidSkillException
                             ToolExecutorResult.Failed(
                                 "SKILL_PREVIEW_FAILED: " +
                                     (

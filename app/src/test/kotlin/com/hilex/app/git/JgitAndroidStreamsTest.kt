@@ -1,6 +1,6 @@
 package com.hilex.app.git
 
-import com.helix.jgit.AndroidInputStreams
+import com.hilex.jgit.AndroidInputStreams
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows

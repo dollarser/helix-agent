@@ -125,7 +125,7 @@
 #### P2-2 `mobile-tool-orchestration.md` 采纳矩阵"A2A 外部 Agent Client | M7 已接受，**未实现**"
 
 **问题描述**：矩阵仍标未实现，但 HXA-077/078/079 已交付，生产 A2A Client 模块存在且双 flavor 引入。
-**证据**：`docs/architecture/mobile-tool-orchestration.md:31`；`extensions/a2a/src/main/kotlin/com/helix/extensions/a2a/`（A2aDynamicToolBridge.kt、A2aDiscoveryClient.kt、OkHttpA2aTaskClient.kt 等 7 文件）；`app/build.gradle.kts:108`（shared implementation）；`roadmap.md:116-118`"已交付"。
+**证据**：`docs/architecture/mobile-tool-orchestration.md:31`；`extensions/a2a/src/main/kotlin/com/hilex/extensions/a2a/`（A2aDynamicToolBridge.kt、A2aDiscoveryClient.kt、OkHttpA2aTaskClient.kt 等 7 文件）；`app/build.gradle.kts:108`（shared implementation）；`roadmap.md:116-118`"已交付"。
 **影响**：低估 A2A 交付状态。**严重度**：P2（该页自我声明"只定义推荐路线"，且 09-22 后未复核）。
 **建议**：矩阵行改为"M7 已接受，HXA-077~079 已交付（Client/发现/Task bridge）"。
 
@@ -144,13 +144,13 @@
 #### P2-5 `TurnReducer` 在文档中作为已交付核心状态机，但生产路径零引用（历史发现复验：仍成立）
 
 **问题描述**：roadmap 记 HXA-011"Turn reducer 已交付"，core/agent 保留 694 行串行状态机，但生产用 `BatchTurnRuntime`（并行批次），TurnReducer 仅被 KDoc 提及。文档未反映该架构分叉，core:agent 的测试覆盖不覆盖线上行为。
-**证据**：`roadmap.md:54`；`core/agent/src/main/kotlin/com/helix/core/agent/TurnReducer.kt`；app/src/main 中唯一引用为注释 `app/.../agent/TurnCoordinator.kt:60`（"It deliberately does not reuse the M1 serial TurnReducer"）。
+**证据**：`roadmap.md:54`；`core/agent/src/main/kotlin/com/hilex/core/agent/TurnReducer.kt`；app/src/main 中唯一引用为注释 `app/.../agent/TurnCoordinator.kt:60`（"It deliberately does not reuse the M1 serial TurnReducer"）。
 **严重度**：P2（非文档撒谎，HXA-011 当时确实交付；属"文档未跟踪分叉"）。**建议**：overview.md/roadmap 明确标注 TurnReducer 为 M1 参考实现，或按历史审查 F5 方案合并/下线。
 
 #### P2-6 UI 层持有 storage repository（7 文件），overview.md 分层规则未表态（历史发现复验：仍成立，略减弱）
 
 **问题描述**：overview.md:9 字面规则"（UI）不直接访问 DAO、网络客户端或执行器"成立（ui/feature 中 androidx.room/okhttp3/retrofit2 引用 0 命中），但 7 个 ui 文件直接 import `core.storage.repository.*`，与"UI 不承担持久化职责"的意图相悖，文档未给出边界。
-**证据**：`docs/architecture/overview.md:9`；`grep com.helix.core.storage.repository app/src/main/.../ui/` = 7 文件（历史审查为 10，略有收敛）。
+**证据**：`docs/architecture/overview.md:9`；`grep com.hilex.core.storage.repository app/src/main/.../ui/` = 7 文件（历史审查为 10，略有收敛）。
 **严重度**：P2。**建议**：按历史审查建议二选一：文档明确"UI 可持有 repository，不可持有 DAO"，或把 repository 下沉到协调层。
 
 #### P2-7 "turn regeneration（重新生成）"功能已进 main，但无任何文档足迹（代码有、文档无）
@@ -180,7 +180,7 @@
 #### P2-11 `android-platform-capabilities.md 第 3.2 节` 浏览器模块树与实际包结构不符
 
 **问题描述**：文档给出 `feature/browser/{api, engine-webview, automation, downloads, ui}` 规划树，实际为扁平包 + `engine/webview/snapshot/storage/ui` 子包，无 `api`/`automation`/独立 `downloads` 目录（下载逻辑为 BrowserDownload*.kt 顶层文件）。
-**证据**：`docs/architecture/android-platform-capabilities.md:55-61` vs `ls feature/browser/src/main/kotlin/com/helix/feature/browser/`（BrowserController.kt、engine/、webview/、snapshot/、storage/、ui/ 等 21 条目）。
+**证据**：`docs/architecture/android-platform-capabilities.md:55-61` vs `ls feature/browser/src/main/kotlin/com/hilex/feature/browser/`（BrowserController.kt、engine/、webview/、snapshot/、storage/、ui/ 等 21 条目）。
 **严重度**：P2（2026-08-31 基线设计树未更新，不影响行为）。**建议**：更新为实际包结构，或标注"设计期规划，实际结构以代码为准"。
 
 ### 未单列的轻微观察
@@ -197,7 +197,7 @@
 | 1 | P1 roadmap.md 三处状态矛盾（:5/:19/:24） | **仍成立**，且扩大为 5 处 | 三处原矛盾逐一复现（见 P1-1）；新增 `roadmap.md:26`"三份提案"、`:39`"后续按 status 整理 198"；ADR-AGENT-010 仍 accepted（`adr/agent/010:3`） |
 | 2 | P2 HXA-218.md:43"未合入main"与 status.md:16 矛盾 | **仍成立**（证据链由收敛记录保全） | `HXA-218.md` 边界节原文未变；git `1c1b8ab7` 为 HEAD 祖先；`branch-convergence-2026-09-22.md` 记载合并 |
 | 3 | P2 TurnReducer 生产未用但文档当核心状态机 | **仍成立** | `TurnCoordinator.kt:60` 注释仍在；app/src/main 0 生产引用 |
-| 4 | P2 UI 持有 storage repository（10 文件），overview.md:9 未表态 | **仍成立（减弱：7 文件）** | `grep com.helix.core.storage.repository app/.../ui/` = 7；DAO/okhttp/retrofit 0 命中 |
+| 4 | P2 UI 持有 storage repository（10 文件），overview.md:9 未表态 | **仍成立（减弱：7 文件）** | `grep com.hilex.core.storage.repository app/.../ui/` = 7；DAO/okhttp/retrofit 0 命中 |
 | 5 | 8 项关键声明核验表（QuickJS isolated 进程、PRoot/订阅私有进程、consumer 排除、STANDARD/ADVANCED 切换、32 模块、HXA-209、UI 分层、ADR accepted≠实现） | **全部仍成立** | 本次独立复证：manifest（quickjs :13-17 / proot-app :9-25 / cli-app :9-29）、`app/build.gradle.kts:129-141`、consumer 桩（ProotToolModule AVAILABLE=false、AdvancedProfileAvailability=false）、`SafetyProfile.kt:13`、`settings.gradle.kts:30-63`、`SessionPermissionResolver.kt` 等 |
 
 ## 改进建议汇总（按优先级）

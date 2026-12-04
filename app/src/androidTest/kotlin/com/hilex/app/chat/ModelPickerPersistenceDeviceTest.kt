@@ -8,22 +8,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.ConversationLaunchStore
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.SessionModelSelectionResult
-import com.helix.feature.conversation.presentation.SessionModelSelectionSnapshot
-import com.helix.feature.files.AttachmentImporter
-import com.helix.feature.files.SafImportPipeline
-import com.helix.feature.files.SafSourceOpener
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.composition.ConversationComposition
 import com.hilex.app.infrastructure.chat.AttachmentStagingSupport
@@ -39,6 +23,22 @@ import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTestStatusStore
 import com.hilex.app.sendTestMessage
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.ConversationLaunchStore
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
+import com.hilex.feature.conversation.presentation.SessionModelSelectionSnapshot
+import com.hilex.feature.files.AttachmentImporter
+import com.hilex.feature.files.SafImportPipeline
+import com.hilex.feature.files.SafSourceOpener
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -374,7 +374,7 @@ class ModelPickerPersistenceDeviceTest {
                     f.chat.screen.first {
                         it.openSessionId == "orphan" &&
                             it.modelBindingIssue ==
-                            com.helix.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED
+                            com.hilex.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED
                     }
                 }
                 val staleDisplay = f.chat.screen.value
@@ -428,7 +428,7 @@ class ModelPickerPersistenceDeviceTest {
                         f.chat.screen.first {
                             it.isDraft &&
                                 it.modelBindingIssue ==
-                                com.helix.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED
+                                com.hilex.feature.conversation.presentation.ProviderBindingIssue.SOURCE_DELETED
                         }
                     }
                 val id = requireNotNull(draft.openSessionId)
@@ -514,7 +514,7 @@ class ModelPickerPersistenceDeviceTest {
                     listOf(BuiltInModel.MODEL_ID, "future"),
                     purposes =
                         listOf(BuiltInModel.MODEL_ID, "future").associateWith {
-                            setOf(com.helix.provider.api.ModelPurpose.CHAT)
+                            setOf(com.hilex.provider.api.ModelPurpose.CHAT)
                         },
                 ),
             )
@@ -554,7 +554,7 @@ class ModelPickerPersistenceDeviceTest {
                 ConversationComposition(
                     storage,
                     providers,
-                    ChannelSafetyProfileStore(com.helix.core.model.SafetyProfile.STANDARD),
+                    ChannelSafetyProfileStore(com.hilex.core.model.SafetyProfile.STANDARD),
                     conversationLaunchStore = LineConversationLaunchStore(preferences),
                     toolPipeline = (context.applicationContext as HelixApplication).appContainer.toolPipeline,
                     idGenerator = { UUID.randomUUID().toString() },

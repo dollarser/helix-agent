@@ -1,13 +1,13 @@
 package com.hilex.app.backup
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.repository.ExpertDefinition
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.workspace.memory.MemoryScope
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.workspace.memory.MemoryScope
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ class BackupSystemJourneyDeviceTest {
         val args = InstrumentationRegistry.getArguments()
         require(args.getString("helix.backupSystemJourney") == "true")
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-        require(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+        require(app.packageName == "com.hilex.agent.pro.asrvalidation")
         app.account.restore()
         check(!app.account.signedIn.value) { "Synthetic backup journey must not contain a real account" }
         app.awaitAppContainer()
@@ -148,7 +148,7 @@ class BackupSystemJourneyDeviceTest {
             assertFalse(c.storage.secrets.contains(SecretAlias(facts.getString("oldAlias"))))
             assertFalse(c.storage.secrets.contains(SecretAlias("helix-account-session")))
             val schedules =
-                com.helix.core.storage.scheduled
+                com.hilex.core.storage.scheduled
                     .ScheduledAgentStore(app)
             try {
                 assertTrue(schedules.dao.rules().all { !it.enabled && it.nextAt == null })

@@ -10,13 +10,13 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.workspace.FileScopePath
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -74,7 +74,7 @@ class LinuxRunToolE2eDeviceTest {
             val result = supervisor.verify(System.currentTimeMillis())
             assertTrue(
                 "the zero-Job verification must succeed on a warm companion: $result",
-                result is com.helix.runtime.proot.ipc.ProotRuntimeAvailability.Verified,
+                result is com.hilex.runtime.proot.ipc.ProotRuntimeAvailability.Verified,
             )
             Unit
         }
@@ -94,27 +94,27 @@ class LinuxRunToolE2eDeviceTest {
         // denied BEFORE any approval or execution, at the Policy Engine boundary.
         val d = LinuxRunTool.descriptor()
         val input =
-            com.helix.core.policy.PolicyInput(
+            com.hilex.core.policy.PolicyInput(
                 operationClass = d.operationClass,
-                mode = com.helix.core.model.AgentMode.ACT,
-                profile = com.helix.core.model.SafetyProfile.STANDARD,
-                source = com.helix.core.policy.ToolCallSource.BuiltIn,
+                mode = com.hilex.core.model.AgentMode.ACT,
+                profile = com.hilex.core.model.SafetyProfile.STANDARD,
+                source = com.hilex.core.policy.ToolCallSource.BuiltIn,
                 executionTarget = d.executionTarget,
-                dataOrigin = com.helix.core.policy.DataOrigin.WORKSPACE,
+                dataOrigin = com.hilex.core.policy.DataOrigin.WORKSPACE,
                 scope = null,
             )
         val evaluation =
-            com.helix.core.policy
+            com.hilex.core.policy
                 .PolicyEngine(
-                    com.helix.core.model
+                    com.hilex.core.model
                         .SystemClock(),
                 ).evaluate(input)
         val deny = evaluation.decision
-        assertTrue("STANDARD must not run PRoot jobs: $deny", deny is com.helix.core.policy.PolicyDecision.Deny)
+        assertTrue("STANDARD must not run PRoot jobs: $deny", deny is com.hilex.core.policy.PolicyDecision.Deny)
         assertEquals(
             "the denial must name the advanced-only target",
-            com.helix.core.policy.PolicyDenialCode.ISOLATED_RUNTIME_REQUIRES_ADVANCED,
-            (deny as com.helix.core.policy.PolicyDecision.Deny).code,
+            com.hilex.core.policy.PolicyDenialCode.ISOLATED_RUNTIME_REQUIRES_ADVANCED,
+            (deny as com.hilex.core.policy.PolicyDecision.Deny).code,
         )
     }
 
@@ -127,32 +127,32 @@ class LinuxRunToolE2eDeviceTest {
             // Real importer output is an attachment reference, not a fabricated terminal path.
             val bytes = "SEED-FROM-MAIN-APP\n".toByteArray()
             val imported =
-                com.helix.feature.files
+                com.hilex.feature.files
                     .AttachmentImporter(
-                        com.helix.feature.files.SafImportPipeline(
+                        com.hilex.feature.files.SafImportPipeline(
                             scopeRoots =
-                                com.helix.core.workspace
+                                com.hilex.core.workspace
                                     .ScopeRootResolver { workspace.toPath() },
                             opener =
-                                com.helix.feature.files
+                                com.hilex.feature.files
                                     .SafSourceOpener { bytes.inputStream() },
                         ),
                     ).importAttachment(
                         workspaceScopeId = "app",
                         sourceUri = "content://synthetic-attachment/seed",
                         reported =
-                            com.helix.feature.files.SafSourceMetadata(
+                            com.hilex.feature.files.SafSourceMetadata(
                                 bytes.size.toLong(),
                                 "text/plain",
                                 "e2e-linux-seed.txt",
                             ),
                         cancel =
-                            com.helix.feature.files
+                            com.hilex.feature.files
                                 .SafCancelToken { false },
                         sink = null,
                         sessionId = "session",
                     )
-            assertEquals(com.helix.feature.files.ImportStatus.COMPLETED, imported.status)
+            assertEquals(com.hilex.feature.files.ImportStatus.COMPLETED, imported.status)
             val inputRef = FileScopePath.fromModelReference(requireNotNull(imported.modelRef))
             val source = workspace.resolve(inputRef.relativePath)
             val sourceDirectory = requireNotNull(source.parentFile)
@@ -420,10 +420,10 @@ class LinuxRunToolE2eDeviceTest {
             ProotLiveArtifacts.summary(requireNotNull(call.workspaceReference), emptyList())
         },
         knownSecretValues: Set<String> = emptySet(),
-        beforeSubmit: (LinuxRunTool.ParsedLinuxCall, com.helix.runtime.proot.ipc.ProotJobSpec) -> Unit = { _, _ -> },
+        beforeSubmit: (LinuxRunTool.ParsedLinuxCall, com.hilex.runtime.proot.ipc.ProotJobSpec) -> Unit = { _, _ -> },
         persistVerifiedResult: (
             LinuxRunTool.ParsedLinuxCall,
-            com.helix.runtime.proot.ipc.ProotJobRecord,
+            com.hilex.runtime.proot.ipc.ProotJobRecord,
             File,
         ) -> Unit = { _, _, _ -> },
     ): LinuxRunTool.LinuxExecutor {
@@ -464,7 +464,7 @@ class LinuxRunToolE2eDeviceTest {
         return when {
             cause != null -> {
                 when (cause) {
-                    com.helix.runtime.proot.ipc.UnavailableCause.NOT_INSTALLED -> {
+                    com.hilex.runtime.proot.ipc.UnavailableCause.NOT_INSTALLED -> {
                         LinuxRuntimeGate.NOT_INSTALLED
                     }
 

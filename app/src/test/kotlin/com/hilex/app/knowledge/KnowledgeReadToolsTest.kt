@@ -1,11 +1,11 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ExecutionTargetType
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -31,7 +31,7 @@ class KnowledgeReadToolsTest {
                 call: ExecutableToolCall,
                 inputId: String,
                 hash: String,
-            ): List<com.helix.core.model.input.KnowledgeReference> = error("No references in this fixture")
+            ): List<com.hilex.core.model.input.KnowledgeReference> = error("No references in this fixture")
 
             override suspend fun search(query: String): JsonObject {
                 reads++
@@ -198,33 +198,33 @@ class KnowledgeReadToolsTest {
 
     @Test fun readToolsAreAvailableInReviewModesAndChatRequiresItsToolSwitch() {
         val descriptors = listOf(KnowledgeReadTools.descriptor(true), KnowledgeReadTools.descriptor(false))
-        for (mode in listOf(com.helix.core.model.AgentMode.PLAN, com.helix.core.model.AgentMode.ACT)) {
+        for (mode in listOf(com.hilex.core.model.AgentMode.PLAN, com.hilex.core.model.AgentMode.ACT)) {
             val visible =
-                com.helix.core.agent.ModePolicy.filterTools(mode, descriptors, false) {
-                    com.helix.core.agent
+                com.hilex.core.agent.ModePolicy.filterTools(mode, descriptors, false) {
+                    com.hilex.core.agent
                         .ToolModeProfile(it.operationClass)
                 }
             assertEquals(descriptors, visible)
         }
         assertTrue(
-            com.helix.core.agent.ModePolicy
+            com.hilex.core.agent.ModePolicy
                 .filterTools(
-                    com.helix.core.model.AgentMode.CHAT,
+                    com.hilex.core.model.AgentMode.CHAT,
                     descriptors,
                     false,
                 ) {
-                    com.helix.core.agent
+                    com.hilex.core.agent
                         .ToolModeProfile(it.operationClass)
                 }.isEmpty(),
         )
         assertEquals(
             descriptors,
-            com.helix.core.agent.ModePolicy.filterTools(
-                com.helix.core.model.AgentMode.CHAT,
+            com.hilex.core.agent.ModePolicy.filterTools(
+                com.hilex.core.model.AgentMode.CHAT,
                 descriptors,
                 true,
             ) {
-                com.helix.core.agent
+                com.hilex.core.agent
                     .ToolModeProfile(it.operationClass)
             },
         )

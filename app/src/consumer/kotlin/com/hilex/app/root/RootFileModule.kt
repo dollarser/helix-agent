@@ -1,10 +1,10 @@
 package com.hilex.app.root
 
 import android.content.Context
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.core.workspace.WorkspaceFileInfo
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.RootFileOperations
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.WorkspaceFileInfo
 import java.io.File
 import java.io.FileNotFoundException
 

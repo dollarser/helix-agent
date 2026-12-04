@@ -8,10 +8,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.feature.conversation.input.PendingInputView
-import com.helix.feature.conversation.presentation.SessionInputQueueActions
-import com.helix.feature.conversation.presentation.SessionInputQueuePreview
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.feature.conversation.input.PendingInputView
+import com.hilex.feature.conversation.presentation.SessionInputQueueActions
+import com.hilex.feature.conversation.presentation.SessionInputQueuePreview
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

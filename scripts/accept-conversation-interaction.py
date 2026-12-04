@@ -130,9 +130,9 @@ PROCESS_RECOVERY_SCOPE_BY_SCENARIO = {
 }
 
 STORAGE_216 = [
-    "com.helix.core.storage.SessionInputStorageDeviceTest",
-    "com.helix.core.storage.FreshSchemaDeviceTest",
-    "com.helix.core.storage.PreviewDatabaseGateDeviceTest",
+    "com.hilex.core.storage.SessionInputStorageDeviceTest",
+    "com.hilex.core.storage.FreshSchemaDeviceTest",
+    "com.hilex.core.storage.PreviewDatabaseGateDeviceTest",
 ]
 
 
@@ -408,7 +408,7 @@ def main():
                 "--test-apk",
                 storage_apk,
                 "--runner",
-                "com.helix.core.storage.test/androidx.test.runner.AndroidJUnitRunner",
+                "com.hilex.core.storage.test/androidx.test.runner.AndroidJUnitRunner",
                 "--classes",
                 ",".join(STORAGE_216),
                 "--output",

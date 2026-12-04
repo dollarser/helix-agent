@@ -1,6 +1,6 @@
 package com.hilex.app.scheduled
 
-import com.helix.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
 import java.math.BigDecimal
 
 /** A disclosed initial value, never a product-wide execution ceiling. */

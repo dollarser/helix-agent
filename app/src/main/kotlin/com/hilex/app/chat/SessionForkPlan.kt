@@ -1,14 +1,14 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ContextCheckpoint
-import com.helix.core.model.ModelRole
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.feature.conversation.application.ForkPrefixException
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextHistory
+import com.hilex.core.agent.ContextCheckpoint
+import com.hilex.core.model.ModelRole
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.feature.conversation.application.ForkPrefixException
 
 /** A fork contains a protocol-complete prefix, not an execution snapshot. */
 internal data class SessionForkPlan(

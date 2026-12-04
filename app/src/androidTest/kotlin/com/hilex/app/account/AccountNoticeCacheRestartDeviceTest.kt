@@ -3,10 +3,10 @@ package com.hilex.app.account
 import android.os.Process
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -24,7 +24,7 @@ class AccountNoticeCacheRestartDeviceTest {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val phase = InstrumentationRegistry.getArguments().getString("noticeCachePhase")
             assumeTrue(phase in setOf("write", "read"))
-            check(instrumentation.targetContext.packageName == "com.helix.validation.settingsfinal.advanced")
+            check(instrumentation.targetContext.packageName == "com.hilex.validation.settingsfinal.advanced")
             val root = File(instrumentation.targetContext.noBackupFilesDir, "notice-restart-fixture")
             val pages = File(root, "pages")
             val pid = File(root, "writer-pid.txt")

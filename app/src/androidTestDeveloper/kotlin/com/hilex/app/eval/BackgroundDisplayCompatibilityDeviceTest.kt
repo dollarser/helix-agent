@@ -3,12 +3,12 @@ package com.hilex.app.eval
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
-import com.helix.core.model.SafetyProfile
-import com.helix.extensions.mobileuse.automation.AutomationDeviceOperation
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.core.model.SafetyProfile
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,9 +39,9 @@ class BackgroundDisplayCompatibilityDeviceTest {
         c.storage.sessions.create(session, "Old platform synthetic display", null, null, now)
         c.storage.turns.start(session, session, now)
         try {
-            check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             c.pluginService.setEnabled(plugin.id, true)
-            store.configureGlobal(setOf("com.hilex.agent.advanced.test"), false)
+            store.configureGlobal(setOf("com.hilex.agent.pro.test"), false)
             store.configureExecution(background = true, allowMoveFromMain = false)
             val refused =
                 org.junit.Assert.assertThrows(IllegalStateException::class.java) {

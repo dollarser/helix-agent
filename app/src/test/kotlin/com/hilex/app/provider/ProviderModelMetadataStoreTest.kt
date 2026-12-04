@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.ModelMetadata
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.ModelMetadata
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
@@ -39,7 +39,7 @@ class ProviderModelMetadataStoreTest {
         store.catalog(
             "p",
             "endpoint",
-            com.helix.provider.api.ModelCatalogResult.Listed(
+            com.hilex.provider.api.ModelCatalogResult.Listed(
                 listOf("exact", "unknown"),
                 outputLimits = mapOf("exact" to 4096),
             ),
@@ -50,7 +50,7 @@ class ProviderModelMetadataStoreTest {
         store.catalog(
             "p",
             "endpoint",
-            com.helix.provider.api.ModelCatalogResult
+            com.hilex.provider.api.ModelCatalogResult
                 .Listed(listOf("exact")),
         )
         assertEquals(null, store.read("p", "endpoint").getValue("exact").maxOutputTokens)

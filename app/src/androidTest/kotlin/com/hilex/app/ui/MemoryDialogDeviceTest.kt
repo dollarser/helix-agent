@@ -8,10 +8,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.memory.MarkdownMemoryStore
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.ProjectMemoryScopeKey
 import com.hilex.app.memory.MemoryService
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.ProjectMemoryScopeKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

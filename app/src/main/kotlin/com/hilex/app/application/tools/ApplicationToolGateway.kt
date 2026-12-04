@@ -1,31 +1,31 @@
 package com.hilex.app.application.tools
 
 import android.util.Log
-import com.helix.core.agent.AgentToolGateway
-import com.helix.core.agent.BufferedModelToolCall
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.SettledBatch
-import com.helix.core.agent.SettledCall
-import com.helix.core.agent.runtime.TurnExecutionHandles
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.ApprovalWaitCancelledException
-import com.helix.core.model.Clock
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.policy.DataOrigin
-import com.helix.tools.browser.BrowserSearchExecutor
-import com.helix.tools.framework.ApprovalRequest
-import com.helix.tools.framework.CanonicalArgs
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchRequest
-import com.helix.tools.framework.ToolScheduler
 import com.hilex.app.agent.UnresolvedEffectPolicy
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.AgentToolGateway
+import com.hilex.core.agent.BufferedModelToolCall
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.SettledBatch
+import com.hilex.core.agent.SettledCall
+import com.hilex.core.agent.runtime.TurnExecutionHandles
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.ApprovalWaitCancelledException
+import com.hilex.core.model.Clock
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.policy.DataOrigin
+import com.hilex.tools.browser.BrowserSearchExecutor
+import com.hilex.tools.framework.ApprovalRequest
+import com.hilex.tools.framework.CanonicalArgs
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -45,7 +45,7 @@ internal class ApplicationToolGateway(
     private val workScope: CoroutineScope,
     private val presentation: ToolPresentationSink,
     private val liveHandles: TurnExecutionHandles,
-    private val lanScopes: () -> Set<com.helix.core.policy.NetworkOriginScope>,
+    private val lanScopes: () -> Set<com.hilex.core.policy.NetworkOriginScope>,
     private val workspaceScopeId: String,
     private val absoluteFilePaths: AbsoluteFileToolPath?,
     private val fileIdentity: BoundFileIdentity,
@@ -131,7 +131,7 @@ internal class ApplicationToolGateway(
     override fun onApprovalCard(
         approvalId: String,
         request: ApprovalRequest,
-    ): Pair<ToolDescriptor, com.helix.extensions.plugin.PluginTaskIdentity> {
+    ): Pair<ToolDescriptor, com.hilex.extensions.plugin.PluginTaskIdentity> {
         val callId = request.binding.toolCallId
         val facts = dispatchFacts[callId]
         val descriptor = facts?.descriptor
@@ -161,19 +161,19 @@ internal class ApplicationToolGateway(
             ),
         )
         return descriptor to
-            com.helix.extensions.plugin
+            com.hilex.extensions.plugin
                 .PluginTaskIdentity(sessionId, facts.turnId)
     }
 
     override fun prepareModelCalls(
         calls: List<BufferedModelToolCall>,
-        directory: com.helix.core.workspace.FileScopePath?,
+        directory: com.hilex.core.workspace.FileScopePath?,
         request: ModelRequest,
         sessionId: String,
     ): List<BufferedModelToolCall> {
         val exposedTools = request.tools
         val exposed =
-            com.helix.core.model
+            com.hilex.core.model
                 .ModelToolBindings(exposedTools)
         return calls.map { call ->
             val ref = exposed.resolve(call.name)
@@ -225,7 +225,7 @@ internal class ApplicationToolGateway(
         val turnId: String,
         /** The call's egress facet (null when the call does not egress) — the card shows
          * origin / residence / data category from these trusted facts. */
-        val egress: com.helix.core.policy.EgressRequest? = null,
+        val egress: com.hilex.core.policy.EgressRequest? = null,
     )
 
     /**
@@ -249,8 +249,8 @@ internal class ApplicationToolGateway(
 
     @Suppress("TooGenericExceptionCaught") // settle every slot before propagating a batch failure
     override suspend fun executeBatch(
-        request: com.helix.core.agent.ToolBatchRequest,
-        observer: com.helix.core.agent.ToolBatchObserver,
+        request: com.hilex.core.agent.ToolBatchRequest,
+        observer: com.hilex.core.agent.ToolBatchObserver,
     ): SettledBatch {
         val turn = store.batchTurn(request.turnId, request.sessionId, request.modelCallId)
         val calls = request.calls
@@ -387,7 +387,7 @@ internal class ApplicationToolGateway(
         modelIntent: String?,
         mode: AgentMode,
         chatToolsEnabled: Boolean,
-        bindingRef: com.helix.core.model.ToolBindingRef? = null,
+        bindingRef: com.hilex.core.model.ToolBindingRef? = null,
         bindingRequired: Boolean = false,
         origin: ToolSettlementOrigin? = null,
     ): PreparedToolCall {
@@ -435,7 +435,7 @@ internal class ApplicationToolGateway(
         modelIntent: String?,
         mode: AgentMode,
         chatToolsEnabled: Boolean,
-        bindingRef: com.helix.core.model.ToolBindingRef? = null,
+        bindingRef: com.hilex.core.model.ToolBindingRef? = null,
         bindingRequired: Boolean = false,
         origin: ToolSettlementOrigin? = null,
     ): PreparedToolCall {
@@ -490,7 +490,7 @@ internal class ApplicationToolGateway(
         modelIntent: String?,
         mode: AgentMode,
         chatToolsEnabled: Boolean,
-        bindingRef: com.helix.core.model.ToolBindingRef? = null,
+        bindingRef: com.hilex.core.model.ToolBindingRef? = null,
         origin: ToolSettlementOrigin? = null,
     ): PreparedToolCall {
         val canonical = CanonicalArgs.canonicalize(args)
@@ -704,8 +704,8 @@ internal class ApplicationToolGateway(
         rawArgsJson: String,
         mode: AgentMode,
         chatToolsEnabled: Boolean,
-        parent: com.helix.tools.framework.ExecutableToolCall?,
-        callbackCancel: com.helix.core.model.CancelSignal?,
+        parent: com.hilex.tools.framework.ExecutableToolCall?,
+        callbackCancel: com.hilex.core.model.CancelSignal?,
     ): ToolDispatchOutcome {
         val turn = store.turn(turnId)
         parent?.let { recordScriptParent(it, toolCallId, turnId, turn.sessionId) }
@@ -763,11 +763,11 @@ internal class ApplicationToolGateway(
 
     /** Generated code supplies only business arguments; original mode, session and cancellation are host facts. */
     override fun dispatchScriptToolCall(
-        parent: com.helix.tools.framework.ExecutableToolCall,
+        parent: com.hilex.tools.framework.ExecutableToolCall,
         id: String,
         tool: String,
         arguments: kotlinx.serialization.json.JsonObject,
-        cancel: com.helix.core.model.CancelSignal,
+        cancel: com.hilex.core.model.CancelSignal,
     ): ToolDispatchOutcome =
         dispatchToolCall(
             id,
@@ -781,7 +781,7 @@ internal class ApplicationToolGateway(
         )
 
     private fun recordScriptParent(
-        parent: com.helix.tools.framework.ExecutableToolCall,
+        parent: com.hilex.tools.framework.ExecutableToolCall,
         toolCallId: String,
         turnId: String,
         sessionId: String,
@@ -801,8 +801,8 @@ internal class ApplicationToolGateway(
 
     private fun bindScriptBudget(
         initial: PreparedToolCall,
-        parent: com.helix.tools.framework.ExecutableToolCall?,
-        callbackCancel: com.helix.core.model.CancelSignal?,
+        parent: com.hilex.tools.framework.ExecutableToolCall?,
+        callbackCancel: com.hilex.core.model.CancelSignal?,
     ): PreparedToolCall =
         if (parent == null || initial.request == null) {
             initial
@@ -812,7 +812,7 @@ internal class ApplicationToolGateway(
                 request =
                     request.copy(
                         cancel =
-                            object : com.helix.core.model.CancelSignal {
+                            object : com.hilex.core.model.CancelSignal {
                                 override fun isCancelled() =
                                     request.cancel.isCancelled() || parent.cancel.isCancelled() ||
                                         callbackCancel?.isCancelled() == true ||

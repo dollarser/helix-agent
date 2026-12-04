@@ -48,7 +48,7 @@
 
 ### 3.2 模块
 
-实际浏览器宿主位于 `feature/browser/src/main/kotlin/com/helix/feature/browser/`，工具与内置 Skill 贡献位于 `extensions/browser`，App 组合根注入 bridge 与视觉服务。WebView 由浏览器宿主及其资源 owner 持有；Agent 通过受控接口调用，不直接持有 WebView。生命周期、当前表单/等待/正文能力以 [Browser ADR](../adr/platform/002-browser-lifecycle.md) 为准。
+实际浏览器宿主位于 `feature/browser/src/main/kotlin/com/hilex/feature/browser/`，工具与内置 Skill 贡献位于 `extensions/browser`，App 组合根注入 bridge 与视觉服务。WebView 由浏览器宿主及其资源 owner 持有；Agent 通过受控接口调用，不直接持有 WebView。生命周期、当前表单/等待/正文能力以 [Browser ADR](../adr/platform/002-browser-lifecycle.md) 为准。
 
 ### 3.3 首批浏览器工具
 
@@ -166,7 +166,7 @@ flowchart LR
 | 操作与截图 | 节点动作、声明能力后的手势；截图受 API/声明/窗口限制 | 节点动作、输入事件注入、截图等自动化接口；实际能力受执行身份/API/系统限制 |
 | 额外权限 | 开启服务本身不授予 shell 或 Root | 提供 shell/测试权限管理接口，普通应用不能靠实例化它取得这些权限；Shizuku shell 身份不等于 UID 0 |
 
-Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAutomation，获取自己的 serviceInfo 并配置窗口/节点读取；没有借用 `HelixAccessibilityService`。Shizuku 路径需要 Shizuku 已启动、Helix 已授权、特权服务实际连接及操作能力可用，不需要用户开启 Helix 的无障碍服务。此机制也用于当前共享的特权观察实现，不意味着每个 Root/OEM 已验收。代码入口为 [ShizukuHierarchy.kt](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/backend/ShizukuHierarchy.kt) 与 [PrivilegedDeviceService.kt](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/backend/PrivilegedDeviceService.kt)；服务不可用、锁屏、窗口保护和用户范围仍真实拒绝，不因特权接入绕过 Dispatcher/Policy/Approval。
+Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAutomation，获取自己的 serviceInfo 并配置窗口/节点读取；没有借用 `HelixAccessibilityService`。Shizuku 路径需要 Shizuku 已启动、Helix 已授权、特权服务实际连接及操作能力可用，不需要用户开启 Helix 的无障碍服务。此机制也用于当前共享的特权观察实现，不意味着每个 Root/OEM 已验收。代码入口为 [ShizukuHierarchy.kt](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/backend/ShizukuHierarchy.kt) 与 [PrivilegedDeviceService.kt](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/backend/PrivilegedDeviceService.kt)；服务不可用、锁屏、窗口保护和用户范围仍真实拒绝，不因特权接入绕过 Dispatcher/Policy/Approval。
 
 ### 5.1.2 抑制、不抑制与不使用无障碍
 

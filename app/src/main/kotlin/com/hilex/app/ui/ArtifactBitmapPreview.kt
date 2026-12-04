@@ -5,7 +5,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
-import com.helix.ui.shared.decodePreviewBitmap
+import com.hilex.ui.shared.decodePreviewBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

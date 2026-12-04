@@ -17,12 +17,12 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.connector.MOBILE_USE_PLUGIN_ID
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.PluginSetupReason
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 private const val PLUGIN_CONFIGURATION_ROUTE = "extensions/plugin-configuration/{pluginId}"
 

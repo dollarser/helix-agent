@@ -22,15 +22,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.projects.ProjectParentDirectory
 import com.hilex.app.projects.ProjectService
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** The composer and session settings share project selection and directory access resolution. */
 @Composable

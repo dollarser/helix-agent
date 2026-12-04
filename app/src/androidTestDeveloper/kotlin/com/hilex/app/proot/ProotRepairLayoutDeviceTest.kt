@@ -4,7 +4,7 @@ import android.content.Intent
 import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.proot.app.ProotRepairActivity
+import com.hilex.runtime.proot.app.ProotRepairActivity
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +16,7 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
         val context = instrumentation.targetContext
         ensureInstalledRuntime(context)
         val original =
-            com.helix.runtime.proot.client
+            com.hilex.runtime.proot.client
                 .ProotRuntimeSupervisor(context)
                 .installation()
                 .manifest
@@ -34,25 +34,25 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
         }
         context.startActivity(Intent(context, ProotRepairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
-            val more = text(com.helix.runtime.proot.app.R.string.proot_environment_more)
-            val remove = text(com.helix.runtime.proot.app.R.string.proot_repair_remove)
+            val more = text(com.hilex.runtime.proot.app.R.string.proot_environment_more)
+            val remove = text(com.hilex.runtime.proot.app.R.string.proot_repair_remove)
             click(more)
             click(remove)
             click(text(android.R.string.cancel))
             org.junit.Assert.assertEquals(
                 original,
-                com.helix.runtime.proot.client
+                com.hilex.runtime.proot.client
                     .ProotRuntimeSupervisor(context)
                     .installation()
                     .manifest,
             )
             click(remove)
-            click(text(com.helix.runtime.proot.app.R.string.proot_environment_confirm))
-            val success = text(com.helix.runtime.proot.app.R.string.proot_remove_success)
+            click(text(com.hilex.runtime.proot.app.R.string.proot_environment_confirm))
+            val success = text(com.hilex.runtime.proot.app.R.string.proot_remove_success)
             waitForText(success)
             org.junit.Assert.assertEquals("HXA305_KEEP", marker.readText())
             assertTrue(
-                !com.helix.runtime.proot.client
+                !com.hilex.runtime.proot.client
                     .ProotRuntimeSupervisor(context)
                     .installationReady(),
             )
@@ -82,7 +82,7 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
         java.nio.file.Files.createSymbolicLink(
             java.io
                 .File(
-                    com.helix.runtime.proot.app.ProotRuntimeInstaller
+                    com.hilex.runtime.proot.app.ProotRuntimeInstaller
                         .runtimeRoot(context),
                     "external-link",
                 ).toPath(),
@@ -94,10 +94,10 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
     @Test fun legalPageKeepsTitleAndCloseInsideSystemBars() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val title = context.getString(com.helix.runtime.proot.app.R.string.proot_legal_title)
-        val done = context.getString(com.helix.runtime.proot.app.R.string.proot_legal_done)
+        val title = context.getString(com.hilex.runtime.proot.app.R.string.proot_legal_title)
+        val done = context.getString(com.hilex.runtime.proot.app.R.string.proot_legal_done)
         context.startActivity(
-            Intent(context, com.helix.runtime.proot.app.ProotLegalActivity::class.java)
+            Intent(context, com.hilex.runtime.proot.app.ProotLegalActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         try {
@@ -136,7 +136,7 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
     @Test fun repairContentStaysBelowStatusBar() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val title = context.getString(com.helix.runtime.proot.app.R.string.proot_repair_title)
+        val title = context.getString(com.hilex.runtime.proot.app.R.string.proot_repair_title)
         context.startActivity(Intent(context, ProotRepairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             val deadline = System.currentTimeMillis() + 10_000

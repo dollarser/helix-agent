@@ -1,20 +1,20 @@
 package com.hilex.app.tool
 
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.policy.OperationFootprint
-import com.helix.core.policy.RmCommandRule
-import com.helix.core.workspace.FileScopePath
-import com.helix.extensions.documents.HtmlPdfTool
-import com.helix.extensions.documents.OfficeTextTool
-import com.helix.tools.framework.CallEffectClassification
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchRequest
-import com.helix.tools.framework.ToolEffectClassifier
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.application.tools.BoundFileIdentity
 import com.hilex.app.documents.HtmlPdfExport
 import com.hilex.app.documents.OfficeTextExport
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.policy.OperationFootprint
+import com.hilex.core.policy.RmCommandRule
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.documents.HtmlPdfTool
+import com.hilex.extensions.documents.OfficeTextTool
+import com.hilex.tools.framework.CallEffectClassification
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolEffectClassifier
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -106,7 +106,7 @@ class SessionToolEffectClassifier(
         descriptor: ToolDescriptor,
     ): CallEffectClassification? =
         when {
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .owns(descriptor) -> {
                 documentFootprint(request, descriptor)
             }
@@ -185,7 +185,7 @@ class SessionToolEffectClassifier(
                 CallEffectClassification(OperationFootprint())
             }
 
-            com.helix.core.model.Capability.WEB_BROWSING in descriptor.requiredCapabilities -> {
+            com.hilex.core.model.Capability.WEB_BROWSING in descriptor.requiredCapabilities -> {
                 undetermined(OperationEffect.REMOTE_BUSINESS_MUTATION)
             }
 

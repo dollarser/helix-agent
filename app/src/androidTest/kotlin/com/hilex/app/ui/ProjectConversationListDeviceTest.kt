@@ -11,13 +11,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +82,7 @@ class ProjectConversationListDeviceTest {
             clickItem("history-create")
             compose.onNodeWithTag("history-create-project").performClick()
             awaitTag("project-name")
-            val cancel = compose.activity.getString(com.helix.ui.shared.R.string.common_cancel)
+            val cancel = compose.activity.getString(com.hilex.ui.shared.R.string.common_cancel)
             compose.onNodeWithText(cancel).performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                 compose.onAllNodesWithTag("project-name").fetchSemanticsNodes().isEmpty()

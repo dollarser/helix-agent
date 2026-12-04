@@ -15,13 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.provider.api.wire.HttpFailureDetails
 import com.hilex.app.R
 import com.hilex.app.account.AccountRequestFailure
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.AccountUsageClient
 import com.hilex.app.account.AccountUsageSummary
 import com.hilex.app.account.summary
+import com.hilex.provider.api.wire.HttpFailureDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 

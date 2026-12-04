@@ -3,10 +3,10 @@ package com.hilex.app.ui
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Process
-import com.helix.core.model.TurnState
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.MessageAttachmentRepository
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.MessageAttachmentRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

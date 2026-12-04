@@ -19,11 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginCatalogHeader
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 @Suppress("FunctionName", "TooGenericExceptionCaught")
 internal fun StandaloneSkillsSection(
     service: PluginService,
-    onUse: (com.helix.extensions.skills.SkillKey) -> Unit,
+    onUse: (com.hilex.extensions.skills.SkillKey) -> Unit,
     query: String = "",
     onSearchResult: ((Boolean?) -> Unit)? = null,
 ) {
@@ -62,7 +62,7 @@ internal fun StandaloneSkillsSection(
 @Suppress("FunctionName")
 internal fun StandaloneSkillCatalog(
     rows: List<SkillListItem>,
-    onUse: (com.helix.extensions.skills.SkillKey) -> Unit,
+    onUse: (com.hilex.extensions.skills.SkillKey) -> Unit,
     query: String = "",
     service: PluginService? = null,
 ) {
@@ -85,7 +85,7 @@ internal fun StandaloneSkillCatalog(
 @Suppress("FunctionName")
 private fun StandaloneSkillCard(
     row: SkillListItem,
-    onUse: (com.helix.extensions.skills.SkillKey) -> Unit,
+    onUse: (com.hilex.extensions.skills.SkillKey) -> Unit,
     service: PluginService?,
 ) {
     var expanded by rememberSaveable(row.key) { mutableStateOf(false) }

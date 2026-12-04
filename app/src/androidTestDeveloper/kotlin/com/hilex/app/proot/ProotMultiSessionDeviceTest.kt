@@ -4,15 +4,15 @@ import android.content.Context
 import android.os.Parcel
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
-import com.helix.runtime.proot.client.ProotConnection
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.PtySessionRecord
-import com.helix.runtime.proot.core.PtySessionStore
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.terminal.ManualTerminal
+import com.hilex.core.model.SafetyProfile
+import com.hilex.runtime.proot.client.ProotConnection
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.PtySessionRecord
+import com.hilex.runtime.proot.core.PtySessionStore
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -44,7 +44,7 @@ class ProotMultiSessionDeviceTest {
                 val nextId = requireNotNull(storage.workspaces.binding(next.id)).workspaceId
                 val nextRoot = storage.workspaces.managedDirectory(nextId)
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val session = terminal.start("scope:$id:", 30_000)
                     val connection = terminal.attach(session.sessionId)
                     try {
@@ -90,7 +90,7 @@ class ProotMultiSessionDeviceTest {
                 val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
 
@@ -150,7 +150,7 @@ class ProotMultiSessionDeviceTest {
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 val dir3 = File(context.filesDir, "workspaces/app/terminal/$rel3").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel1, 30_000)
                     assertEquals(2, terminal.sessions().size)
@@ -189,7 +189,7 @@ class ProotMultiSessionDeviceTest {
                 val rel = "multi-obs-${UUID.randomUUID()}"
                 val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val session = terminal.start(rel, 30_000)
 
                     val writerConn = terminal.attach(session.sessionId)
@@ -240,7 +240,7 @@ class ProotMultiSessionDeviceTest {
                 val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
                     verifyRetainedAdmission(context)
@@ -294,7 +294,7 @@ class ProotMultiSessionDeviceTest {
                 val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 val ownership = checkNotNull(container.executionOwnership)
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val session = terminal.start(rel, 30_000)
 
                     // A live terminal retains its own identity without blocking independent work.
@@ -344,7 +344,7 @@ class ProotMultiSessionDeviceTest {
                 val initialFds = File("/proc/self/fd").listFiles()?.size ?: -1
                 val initialThreads = File("/proc/self/task").listFiles()?.size ?: Thread.activeCount()
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     repeat(20) { iteration ->
                         MultiSessionTestSupport.runSoakCycle(terminal, rel, dir, iteration, observedPids)
                     }
@@ -368,7 +368,7 @@ class ProotMultiSessionDeviceTest {
                 val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
-                    check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     val s1 = terminal.start(rel1, 30_000)
                     val s2 = terminal.start(rel2, 30_000)
                     assertEquals(2, terminal.sessions().size)
@@ -584,7 +584,7 @@ private fun verifyRetainedAdmission(context: android.content.Context) {
     val store = ExecutionOwnershipStore(File(context.filesDir, "execution-admission/owner"))
     check(store.owners().isNotEmpty())
     val competing =
-        com.helix.tools.framework
+        com.hilex.tools.framework
             .ExecutionOwnership(store)
     checkNotNull(competing.acquire("competing-local-write")).close()
 }

@@ -1,9 +1,9 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.PromptContentIdentity
-import com.helix.core.agent.PromptSnapshot
-import com.helix.core.agent.ResolvedPromptSection
-import com.helix.core.agent.TokenEstimator
+import com.hilex.core.agent.PromptContentIdentity
+import com.hilex.core.agent.PromptSnapshot
+import com.hilex.core.agent.ResolvedPromptSection
+import com.hilex.core.agent.TokenEstimator
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject

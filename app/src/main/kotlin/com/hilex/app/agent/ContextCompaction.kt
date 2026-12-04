@@ -1,16 +1,16 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCheckpoint
-import com.helix.core.agent.ContextCompactionPlan
-import com.helix.core.agent.TokenEstimator
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.agent.ContextCheckpoint
+import com.hilex.core.agent.ContextCompactionPlan
+import com.hilex.core.agent.TokenEstimator
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -24,9 +24,9 @@ import kotlinx.serialization.json.put
 /** Durable, file-backed checkpoints use the existing message/content transaction and privacy erasure. */
 internal object ContextCompaction {
     const val KIND = "CONTEXT_CHECKPOINT_V1"
-    const val MAX_SUMMARY_CHARS = com.helix.core.agent.ContextSummaryFormat.MAX_SUMMARY_CHARS
+    const val MAX_SUMMARY_CHARS = com.hilex.core.agent.ContextSummaryFormat.MAX_SUMMARY_CHARS
     val summaries =
-        com.helix.core.agent.ContextSummaryFormat(
+        com.hilex.core.agent.ContextSummaryFormat(
             com.hilex.app.infrastructure.prompt.packagedPromptTemplates
                 .text("compaction")
                 .trim(),
@@ -35,7 +35,7 @@ internal object ContextCompaction {
                 .trim(),
         )
     private val compiler =
-        com.helix.core.agent
+        com.hilex.core.agent
             .ContextCompiler(summaries)
 
     fun checkpoint(
@@ -98,7 +98,7 @@ internal object ContextCompaction {
     ): ContextCompactionPlan? {
         require(inputScale.isFinite() && inputScale >= 1.0)
         val floor = ContextPressure.inputFloor(storage, sessionId, currentTurnId, request.model)
-        if (!com.helix.core.agent.ContextCompiler
+        if (!com.hilex.core.agent.ContextCompiler
                 .needsPlan(request, settings, force, floor)
         ) {
             return null
@@ -110,11 +110,11 @@ internal object ContextCompaction {
                 ?.also {
                     require(it.currentTurnId == currentTurnId && it.predecessorTurnId == turn.recoveryFromTurnId)
                     if (ContextHistory.checkpoint(storage, sessionId) != it.checkpoint) {
-                        throw com.helix.core.agent
+                        throw com.hilex.core.agent
                             .ContextCapacityException("CONTEXT_CHECKPOINT_CHANGED")
                     }
                 }?.copy(inputFloor = floor) ?: ContextHistory.load(storage, sessionId).let { history ->
-                com.helix.core.agent.ContextSourceSnapshot(
+                com.hilex.core.agent.ContextSourceSnapshot(
                     ContextHistoryMapping.rows(
                         storage,
                         history.rows,

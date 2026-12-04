@@ -10,15 +10,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToLog
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.feature.conversation.R
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.feature.conversation.R
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,14 +72,14 @@ class SessionForkFlowDeviceTest {
                     compose.onNodeWithTag("chat-conversation-details-close").performClick()
                     assertTrue(storage.turns.listBySession(branch).isEmpty())
                     // Keep source/history assertions independent of a persisted one-token AVD default.
-                    chat.setTurnBudgets(com.helix.core.agent.TurnBudgetBounds.DEFAULT)
+                    chat.setTurnBudgets(com.hilex.core.agent.TurnBudgetBounds.DEFAULT)
                     chat.sendTestMessage("Continue the alternate approach")
                     awaitBranchAnswer(branch)
                     assertRequest(server.lastChatRequest.get().orEmpty())
                     assertEquals(3, storage.messages.listBySession(source).size)
                     compose.waitUntil(10_000) { chat.screen.value.messages.size >= 4 }
                     val entries =
-                        com.helix.feature.conversation.presentation
+                        com.hilex.feature.conversation.presentation
                             .conversationEntries(chat.screen.value)
                     assertEquals(
                         "KEEP-ORANGE-42",

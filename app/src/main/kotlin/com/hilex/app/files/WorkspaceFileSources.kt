@@ -1,7 +1,7 @@
 package com.hilex.app.files
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
 
 /** IO-only projection. Eligibility is advisory; cleanup rechecks references under admission. */
 internal fun workspaceFileSources(

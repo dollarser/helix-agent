@@ -20,8 +20,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.HelixApplication
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test

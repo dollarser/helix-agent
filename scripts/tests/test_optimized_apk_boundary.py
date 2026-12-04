@@ -32,12 +32,12 @@ class OptimizedApkBoundaryTest(unittest.TestCase):
     def test_mapping_reconstructs_only_classes_actually_defined(self):
         mapping = 'com.helix.runtime.cli.Live -> a:\ncom.helix.removed.Gone -> b:\n'
         identities = GUARD.original_dex_identities({'a'}, mapping)
-        self.assertIn(b'Lcom/helix/runtime/cli/Live;', identities)
+        self.assertIn(b'Lcom/hilex/runtime/cli/Live;', identities)
         self.assertNotIn(b'Lcom/helix/removed/Gone;', identities)
 
     def test_mapping_does_not_hide_forbidden_original_namespace(self):
-        mapping = 'com.helix.runtime.cli.Leaked -> x:\n'
-        self.assertIn(b'Lcom/helix/runtime/cli/', GUARD.original_dex_identities({'x'}, mapping))
+        mapping = 'com.hilex.runtime.cli.Leaked -> x:\n'
+        self.assertIn(b'Lcom/hilex/runtime/cli/', GUARD.original_dex_identities({'x'}, mapping))
 
     def test_valid_single_encoded_payload_passes(self):
         with self.archive() as archive:

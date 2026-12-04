@@ -1,7 +1,7 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

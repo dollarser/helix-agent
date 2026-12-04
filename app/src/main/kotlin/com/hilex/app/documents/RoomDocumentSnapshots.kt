@@ -1,19 +1,19 @@
 package com.hilex.app.documents
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.entity.DocumentSnapshotEntity
-import com.helix.core.storage.repository.DocumentSnapshotRepository
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.documents.DocumentException
-import com.helix.extensions.documents.DocumentLimits
-import com.helix.extensions.documents.DocumentParser
-import com.helix.extensions.documents.DocumentResult
-import com.helix.extensions.documents.DocumentSnapshot
-import com.helix.extensions.documents.DocumentSnapshots
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.DocumentSnapshotEntity
+import com.hilex.core.storage.repository.DocumentSnapshotRepository
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.documents.DocumentException
+import com.hilex.extensions.documents.DocumentLimits
+import com.hilex.extensions.documents.DocumentParser
+import com.hilex.extensions.documents.DocumentResult
+import com.hilex.extensions.documents.DocumentSnapshot
+import com.hilex.extensions.documents.DocumentSnapshots
+import com.hilex.tools.framework.ExecutableToolCall
 import java.io.File
 
 /** Composition only: durable facts and binary lifecycle belong to storage. */

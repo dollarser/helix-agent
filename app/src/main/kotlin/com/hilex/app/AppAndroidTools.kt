@@ -1,22 +1,22 @@
 package com.hilex.app
 
 import android.content.Context
-import com.helix.tools.android.AndroidSystemBridgeImpl
-import com.helix.tools.android.AndroidSystemTools
-import com.helix.tools.android.CalendarBridgeImpl
-import com.helix.tools.android.EgressPolicyProvider
-import com.helix.tools.android.HttpFetchBridgeImpl
-import com.helix.tools.android.HttpFetchTools
-import com.helix.tools.android.NotificationsBridgeImpl
-import com.helix.tools.android.NotificationsCalendarTools
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.tools.android.AndroidSystemBridgeImpl
+import com.hilex.tools.android.AndroidSystemTools
+import com.hilex.tools.android.CalendarBridgeImpl
+import com.hilex.tools.android.EgressPolicyProvider
+import com.hilex.tools.android.HttpFetchBridgeImpl
+import com.hilex.tools.android.HttpFetchTools
+import com.hilex.tools.android.NotificationsBridgeImpl
+import com.hilex.tools.android.NotificationsCalendarTools
+import com.hilex.tools.framework.ToolRegistry
 
 internal object AppAndroidTools {
     fun register(
         context: Context,
         toolRegistry: ToolRegistry,
         egressPolicy: EgressPolicyProvider,
-        storage: com.helix.core.storage.HelixStorage,
+        storage: com.hilex.core.storage.HelixStorage,
     ) {
         com.hilex.app.tool.DevicePageTool
             .register(toolRegistry)
@@ -58,7 +58,7 @@ internal object AppAndroidTools {
             object : com.hilex.app.reminder.DeviceReminderTools.Backend {
                 override suspend fun list() = reminders.list()
 
-                override suspend fun save(reminder: com.helix.core.storage.reminder.LocalReminder) =
+                override suspend fun save(reminder: com.hilex.core.storage.reminder.LocalReminder) =
                     requireNotNull(reminders.get(reminders.save(reminder)))
 
                 override suspend fun cancel(
@@ -81,13 +81,13 @@ internal object AppAndroidTools {
                 egressPolicy,
             ),
         )
-        com.helix.tools.android.WebSearchTool.register(
+        com.hilex.tools.android.WebSearchTool.register(
             toolRegistry,
             egressPolicy,
             com.hilex.app.search.WebSearchSettings
                 .create(context, storage.secrets),
         )
-        com.helix.tools.android.WebFetchTool
+        com.hilex.tools.android.WebFetchTool
             .register(toolRegistry, egressPolicy)
     }
 }

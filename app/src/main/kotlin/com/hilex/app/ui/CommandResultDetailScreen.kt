@@ -24,13 +24,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
 import com.hilex.app.proot.CommandDetailState
 import com.hilex.app.proot.CommandLiveOutput
 import com.hilex.app.proot.CommandLogObserver
 import com.hilex.app.proot.CommandResultView
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.delay
 
 /**

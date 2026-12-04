@@ -3,12 +3,12 @@ package com.hilex.app.provider
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.runtime.cli.client.CliModelCatalog
-import com.helix.runtime.cli.client.CliModelCatalogClient
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.runtime.cli.client.CliModelCatalog
+import com.hilex.runtime.cli.client.CliModelCatalogClient
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +25,7 @@ class SubscriptionRegistrationDeviceTest {
             // No request with a real credential in this fixture.
             check(supervisor.accountState(target)?.state == "LOGGED_OUT")
             val result = client.fetch(target)
-            val expected = CliModelCatalog.Failed(com.helix.core.model.ModelErrorCode.AUTH, false)
+            val expected = CliModelCatalog.Failed(com.hilex.core.model.ModelErrorCode.AUTH, false)
             org.junit.Assert.assertEquals(target.name, expected, result)
         }
     }

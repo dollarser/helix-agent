@@ -1,7 +1,7 @@
 package com.hilex.app.ui
 
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.provider.ui.providerTemplateChoices
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

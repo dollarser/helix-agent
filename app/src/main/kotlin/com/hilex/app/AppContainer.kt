@@ -1,16 +1,5 @@
 package com.hilex.app
 
-import com.helix.core.agent.AgentRuntime
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.plugin.PluginRegistry
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillRepository
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.a2a.A2aAppService
 import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.audit.AuditLogService
@@ -21,6 +10,17 @@ import com.hilex.app.profile.SafetyProfileStore
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.runcontrol.RunControlStore
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.AgentRuntime
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.plugin.PluginRegistry
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeScopeService
 
 /**
  * The app's own private workspace scope id (HXA-042); the only file scope wired yet. Internal
@@ -51,7 +51,7 @@ interface AppContainer {
     val manualTerminal: com.hilex.app.terminal.ManualTerminal?
         get() = null
 
-    val executionOwnership: com.helix.tools.framework.ExecutionOwnership?
+    val executionOwnership: com.hilex.tools.framework.ExecutionOwnership?
         get() = null
 
     val shellRepository: ShellRepository
@@ -96,7 +96,7 @@ interface AppContainer {
     val agentRuntime: AgentRuntime
 
     /** Wave-1 durable lifecycle owner. UI still reaches turns through AgentRuntime/services. */
-    val turnEngine: com.helix.core.agent.runtime.TurnEngine?
+    val turnEngine: com.hilex.core.agent.runtime.TurnEngine?
         get() = null
 
     val capabilityCenter: CapabilityCenter

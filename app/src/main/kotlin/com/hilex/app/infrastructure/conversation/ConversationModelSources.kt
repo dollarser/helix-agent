@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.feature.conversation.presentation.ConversationModelCatalogFeedbackUi
-import com.helix.feature.conversation.presentation.ConversationModelCatalogState
-import com.helix.feature.conversation.presentation.ConversationModelChoiceUi
-import com.helix.feature.conversation.presentation.ConversationModelFailureUi
-import com.helix.feature.conversation.presentation.ConversationModelLabel
-import com.helix.feature.conversation.presentation.ConversationModelSetupStep
-import com.helix.feature.conversation.presentation.ConversationModelSourceUi
+import com.hilex.feature.conversation.presentation.ConversationModelCatalogFeedbackUi
+import com.hilex.feature.conversation.presentation.ConversationModelCatalogState
+import com.hilex.feature.conversation.presentation.ConversationModelChoiceUi
+import com.hilex.feature.conversation.presentation.ConversationModelFailureUi
+import com.hilex.feature.conversation.presentation.ConversationModelLabel
+import com.hilex.feature.conversation.presentation.ConversationModelSetupStep
+import com.hilex.feature.conversation.presentation.ConversationModelSourceUi
 import com.hilex.app.R
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.ConnectionTestMapping
@@ -14,8 +14,8 @@ import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ProviderSetupStep
 import com.hilex.app.provider.reasoningOptionsFor
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** Capture the current binding too: a hidden model is not necessarily in the refreshed catalog. */
 fun List<ProviderRowUi>.conversationModelSources(

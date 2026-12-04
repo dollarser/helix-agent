@@ -1,6 +1,6 @@
 package com.hilex.app.voice
 
-import com.helix.core.model.ReadAloudText
+import com.hilex.core.model.ReadAloudText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +31,7 @@ data class ReadAloudState(
     val phase: ReadAloudPhase = ReadAloudPhase.IDLE,
     val busy: Boolean = false,
     val serviceFailure: SpeechFailure? = null,
-    val errorDetails: com.helix.provider.api.wire.HttpFailureDetails? = null,
+    val errorDetails: com.hilex.provider.api.wire.HttpFailureDetails? = null,
 )
 
 /** One physical synthesis/output owner. Cancel signals do not release capacity before native exit. */

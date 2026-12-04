@@ -2,17 +2,17 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -238,9 +238,9 @@ class FixedBrowserEvaluationDeviceTest {
         error("browser fixture did not load")
     }
 
-    private fun snapshot(): com.helix.feature.browser.snapshot.BrowserSnapshot {
+    private fun snapshot(): com.hilex.feature.browser.snapshot.BrowserSnapshot {
         val latch = java.util.concurrent.CountDownLatch(1)
-        var value: com.helix.feature.browser.snapshot.SnapshotResult? = null
+        var value: com.hilex.feature.browser.snapshot.SnapshotResult? = null
         main {
             container.browser.snapshot(tabId) {
                 value = it
@@ -248,7 +248,7 @@ class FixedBrowserEvaluationDeviceTest {
             }
         }
         check(latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
-        return (value as com.helix.feature.browser.snapshot.SnapshotResult.Success).snapshot
+        return (value as com.hilex.feature.browser.snapshot.SnapshotResult.Success).snapshot
     }
 
     private fun <T> main(action: () -> T): T {

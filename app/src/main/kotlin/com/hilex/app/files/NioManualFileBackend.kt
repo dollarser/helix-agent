@@ -1,11 +1,11 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.core.workspace.WorkspaceFileInfo
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.core.workspace.resolveFileScopePath
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.WorkspaceFileInfo
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.core.workspace.resolveFileScopePath
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -77,10 +77,10 @@ internal class NioManualFileBackend(
             ) {
                 requireWrite()
                 if (workspace) {
-                    com.helix.core.workspace.WorkspaceQuota.ensureRoom(
+                    com.hilex.core.workspace.WorkspaceQuota.ensureRoom(
                         roots.resolveRoot(scopeId),
                         length.toLong(),
-                        com.helix.core.workspace.WorkspaceQuotaPolicy.default.maxWorkspaceBytes,
+                        com.hilex.core.workspace.WorkspaceQuotaPolicy.default.maxWorkspaceBytes,
                     )
                 }
                 out.write(bytes, offset, length)

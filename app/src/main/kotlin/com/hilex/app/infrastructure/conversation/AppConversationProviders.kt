@@ -1,9 +1,9 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.ReasoningEffort
-import com.helix.feature.conversation.application.ConversationProviders
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTurnSnapshot
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.application.ConversationProviders
 import kotlinx.coroutines.flow.combine
 
 /** Reads the current provider authority; returned UI snapshots do not bypass subsequent admission. */

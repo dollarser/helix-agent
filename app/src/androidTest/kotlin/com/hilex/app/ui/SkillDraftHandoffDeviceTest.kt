@@ -1,9 +1,9 @@
 package com.hilex.app.ui
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.input.InputSkillActivation
-import com.helix.feature.conversation.input.ChatSubmission
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.feature.conversation.input.ChatSubmission
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

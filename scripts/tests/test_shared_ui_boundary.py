@@ -13,7 +13,7 @@ class SharedUiBoundaryTest(unittest.TestCase):
         for path in SHARED.rglob("*.kt"):
             with self.subTest(path=path.relative_to(ROOT)):
                 self.assertIsNone(re.search(
-                    r"\bcom\.helix\.(?:app|feature|infrastructure|core\.storage)\.",
+                    r"\bcom\.hilex\.(?:app|feature|infrastructure|core\.storage)\.",
                     path.read_text(),
                 ))
 

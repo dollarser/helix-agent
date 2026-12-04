@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelRequest
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliModelRequestCodec
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliModelRequestCodec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -21,7 +21,7 @@ internal class SubscriptionJobBindingStore(
         jobId: String,
         request: ModelRequest,
         platform: CliModelProvider,
-        images: List<com.helix.runtime.cli.client.CliImageSnapshot> = emptyList(),
+        images: List<com.hilex.runtime.cli.client.CliImageSnapshot> = emptyList(),
         replayOwner: String? = null,
         accountRevision: String? = null,
     ) {

@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ui.ProviderForm
 import com.hilex.app.provider.ui.ProviderFormDialog
@@ -23,6 +22,7 @@ import com.hilex.app.provider.ui.ProviderModelsEditorState
 import com.hilex.app.provider.ui.TemplatePickerDialog
 import com.hilex.app.provider.ui.providerErrorField
 import com.hilex.app.provider.ui.validateProviderForm
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -174,7 +174,7 @@ class ProviderSettingsFormDeviceTest {
         compose.onNodeWithTag("provider-form-protocol").performScrollTo().performClick()
         compose.onNodeWithTag("provider-protocol-ANTHROPIC_MESSAGES").performClick()
         compose.runOnIdle {
-            assertEquals(com.helix.core.model.ProviderProtocol.ANTHROPIC_MESSAGES, state.value.protocol)
+            assertEquals(com.hilex.core.model.ProviderProtocol.ANTHROPIC_MESSAGES, state.value.protocol)
         }
         compose.onNodeWithTag("provider-form-key").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("provider-form-save").assertIsEnabled()

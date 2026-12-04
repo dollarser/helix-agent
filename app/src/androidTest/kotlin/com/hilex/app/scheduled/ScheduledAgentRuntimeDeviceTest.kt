@@ -1,19 +1,19 @@
 package com.hilex.app.scheduled
 
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
-import com.helix.tools.framework.TimeNowTool
 import com.hilex.app.chat.ScriptedSseWire
 import com.hilex.app.chat.sseResponse
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
+import com.hilex.tools.framework.TimeNowTool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -84,16 +84,16 @@ class ScheduledAgentRuntimeDeviceTest {
                 val descriptor =
                     TimeNowTool.descriptor().copy(
                         name =
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .ToolName("synthetic_write"),
                         operationClass = ToolOperationClass.LOCAL_MUTATION,
                     )
                 f.pipeline.registry.register(
                     descriptor,
-                    object : com.helix.tools.framework.ToolExecutor {
+                    object : com.hilex.tools.framework.ToolExecutor {
                         override fun execute(
-                            call: com.helix.tools.framework.ExecutableToolCall,
-                        ): com.helix.tools.framework.ToolExecutorResult {
+                            call: com.hilex.tools.framework.ExecutableToolCall,
+                        ): com.hilex.tools.framework.ToolExecutorResult {
                             executed = true
                             error("Must not execute")
                         }
@@ -162,7 +162,7 @@ class ScheduledAgentRuntimeDeviceTest {
                 val binding = requireNotNull(f.storage.workspaces.binding("bound"))
                 f.storage.workspaces.bind(
                     "bound",
-                    com.helix.core.workspace
+                    com.hilex.core.workspace
                         .FileScopePath(binding.workspaceId, "changed")
                         .toModelReference(),
                 )
@@ -173,12 +173,12 @@ class ScheduledAgentRuntimeDeviceTest {
 
     @Test fun persistentToolIdentityExcludesOnlyProcessIncarnation() {
         val registry =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolRegistry()
         registry.register(
             TimeNowTool.descriptor(),
             TimeNowTool.executor(
-                com.helix.core.model
+                com.hilex.core.model
                     .SystemClock(),
             ),
         )
@@ -197,7 +197,7 @@ class ScheduledAgentRuntimeDeviceTest {
         runBlocking {
             ScheduledRuntimeFixture(ScriptedSseWire().wireClient).use { f ->
                 val attempt =
-                    com.helix.core.storage.scheduled.ScheduledAttempt(
+                    com.hilex.core.storage.scheduled.ScheduledAttempt(
                         "lost",
                         "rule",
                         1,
@@ -291,7 +291,7 @@ class ScheduledAgentRuntimeDeviceTest {
 
     /** Only isolated synthetic state; do not expose request headers or prompt/history bodies. */
     private fun ScheduledRuntimeFixture.failureFacts(
-        attempt: com.helix.core.storage.scheduled.ScheduledAttempt,
+        attempt: com.hilex.core.storage.scheduled.ScheduledAttempt,
         wire: ScriptedSseWire,
     ): String {
         val turn = storage.turns.find(attempt.turnId)

@@ -2,7 +2,7 @@ package com.hilex.app.localmodel
 
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.local.ModelAssetStore
+import com.hilex.provider.api.local.ModelAssetStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue

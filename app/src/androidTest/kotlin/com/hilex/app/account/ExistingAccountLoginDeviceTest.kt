@@ -1,9 +1,9 @@
 package com.hilex.app.account
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.HelixApplication
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -21,7 +21,7 @@ class ExistingAccountLoginDeviceTest {
             assumeTrue("Explicit login authorization is absent", enabled != null)
             require(enabled == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.hilex.agent.advanced" && android.os.Build.HARDWARE == "ranchu")
+            check(context.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
             check(OfficialServices.ACCOUNT_BASE_URL == "https://accounts.hilex.me")
             val bridge = args.getString("accountCredentialBridge")
             require(bridge == "http://127.0.0.1:19091/one-shot-credentials")

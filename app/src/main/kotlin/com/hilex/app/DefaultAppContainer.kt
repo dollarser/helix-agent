@@ -2,43 +2,6 @@ package com.hilex.app
 
 import android.app.Application
 import android.content.Context
-import com.helix.core.agent.AgentRuntime
-import com.helix.core.model.IdGenerator
-import com.helix.core.model.RandomIdGenerator
-import com.helix.core.model.SystemClock
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.policy.LiveEgressRules
-import com.helix.core.policy.PolicyEngine
-import com.helix.core.policy.effectiveAvailability
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.publishNewWorkspaceFile
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.extensions.a2a.A2aClients
-import com.helix.extensions.plugin.imageScopes
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillRepository
-import com.helix.extensions.skills.SkillTools
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserToolBridgeImpl
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.files.AttachmentImporter
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeScopeService
-import com.helix.provider.api.CredentialLookup
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
-import com.helix.tools.android.EgressPolicy
-import com.helix.tools.android.EgressPolicyProvider
-import com.helix.tools.framework.TimeNowTool
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatcher
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.framework.ToolScheduler
 import com.hilex.app.a2a.A2aAppService
 import com.hilex.app.a2a.A2aStorageBridge
 import com.hilex.app.a2a.A2aTaskRunner
@@ -85,6 +48,43 @@ import com.hilex.app.tool.ApprovalCardSinkHolder
 import com.hilex.app.tool.SessionToolEffectClassifier
 import com.hilex.app.tool.ToolPipeline
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.agent.AgentRuntime
+import com.hilex.core.model.IdGenerator
+import com.hilex.core.model.RandomIdGenerator
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.policy.LiveEgressRules
+import com.hilex.core.policy.PolicyEngine
+import com.hilex.core.policy.effectiveAvailability
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.publishNewWorkspaceFile
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.extensions.a2a.A2aClients
+import com.hilex.extensions.plugin.imageScopes
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillTools
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserToolBridgeImpl
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.files.AttachmentImporter
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeScopeService
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
+import com.hilex.tools.android.EgressPolicy
+import com.hilex.tools.android.EgressPolicyProvider
+import com.hilex.tools.framework.TimeNowTool
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatcher
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.ToolScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -125,7 +125,7 @@ internal class DefaultAppContainer(
         )
 
     override val executionOwnership =
-        com.helix.tools.framework.ExecutionOwnership(
+        com.hilex.tools.framework.ExecutionOwnership(
             com.hilex.app.proot
                 .ExecutionOwnershipStore
                 .shared(
@@ -188,7 +188,7 @@ internal class DefaultAppContainer(
     override val lanScopeStore =
         com.hilex.app.network.LanScopeStore(
             PrefsLineStore(context, "helix-lan-scopes", synchronous = true),
-            { profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED },
+            { profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED },
         )
 
     private val resourceGate =
@@ -338,11 +338,11 @@ internal class DefaultAppContainer(
             .RoomDocumentSnapshots(storage, workspaceStore)
     }
 
-    override val pluginRegistry: com.helix.extensions.plugin.PluginRegistry =
-        com.helix.extensions.plugin.PluginRegistry(
+    override val pluginRegistry: com.hilex.extensions.plugin.PluginRegistry =
+        com.hilex.extensions.plugin.PluginRegistry(
             toolRegistry,
             com.hilex.app.plugin
-                .RoomNativePluginCatalog(pluginCatalog, setOf(com.helix.extensions.browser.BrowserPlugin.PLUGIN_ID)),
+                .RoomNativePluginCatalog(pluginCatalog, setOf(com.hilex.extensions.browser.BrowserPlugin.PLUGIN_ID)),
         )
 
     override val skillRepository: SkillRepository =
@@ -363,9 +363,9 @@ internal class DefaultAppContainer(
             metadataLock = pluginCatalog.mutationLock,
             userActivations = { session, turn ->
                 storage.sessionInputs.skillActivations(session, turn).map { activation ->
-                    com.helix.extensions.skills.UserSkillActivation(
-                        com.helix.extensions.skills.SkillKey(
-                            com.helix.extensions.skills.SkillSource
+                    com.hilex.extensions.skills.UserSkillActivation(
+                        com.hilex.extensions.skills.SkillKey(
+                            com.hilex.extensions.skills.SkillSource
                                 .valueOf(activation.source),
                             activation.name,
                             activation.snapshotHash,
@@ -500,7 +500,7 @@ internal class DefaultAppContainer(
 
     /**
      * The main-process QuickJS execution client (HXA-053): a stateless Binder façade that binds
-     * the non-exported one-shot [com.helix.runtime.quickjs.JsExecutionService] per execution.
+     * the non-exported one-shot [com.hilex.runtime.quickjs.JsExecutionService] per execution.
      * Constructed once for the process; the Service manifest entry ships with :runtime:quickjs
      * and merges into both variants. The QuickJS tool executes through it on the dispatcher's
      * (never main) executor thread.
@@ -595,13 +595,13 @@ internal class DefaultAppContainer(
                 context,
                 project = { sessionId ->
                     storage.projects.forSession(sessionId)?.id?.let {
-                        com.helix.core.workspace.memory
+                        com.hilex.core.workspace.memory
                             .ProjectMemoryScopeKey(it)
                     }
                 },
                 projectForTool = { sessionId, turnId, toolCallId ->
                     storage.projects.forTool(sessionId, turnId, toolCallId)?.id?.let {
-                        com.helix.core.workspace.memory
+                        com.hilex.core.workspace.memory
                             .ProjectMemoryScopeKey(it)
                     }
                 },
@@ -695,10 +695,10 @@ internal class DefaultAppContainer(
             callActive = { session, turn ->
                 storage.turns.find(turn)?.let { row ->
                     val state =
-                        com.helix.core.model.TurnState.entries
+                        com.hilex.core.model.TurnState.entries
                             .singleOrNull { it.name == row.state }
                     row.sessionId == session && row.pauseRequestedAt == null &&
-                        state != com.helix.core.model.TurnState.CANCELLING &&
+                        state != com.hilex.core.model.TurnState.CANCELLING &&
                         state?.canBecomeInterruptedOnProcessDeath() == true
                 } == true
             },
@@ -740,7 +740,7 @@ internal class DefaultAppContainer(
                 resolveSource = sessionWorkspaces::source,
             )
         pluginRegistry.register(
-            com.helix.extensions.documents.DocumentsPlugin(
+            com.hilex.extensions.documents.DocumentsPlugin(
                 context,
                 documentSnapshots,
                 documentParser,
@@ -759,7 +759,7 @@ internal class DefaultAppContainer(
             ),
         )
         pluginRegistry.register(
-            com.helix.extensions.browser.BrowserPlugin(
+            com.hilex.extensions.browser.BrowserPlugin(
                 context,
                 BrowserToolBridgeImpl(browser, workspaceStore, APP_SCOPE_ID),
                 toolVision.preparation,
@@ -964,7 +964,7 @@ internal class DefaultAppContainer(
             },
         )
 
-    override val turnEngine: com.helix.core.agent.runtime.TurnEngine by lazy {
+    override val turnEngine: com.hilex.core.agent.runtime.TurnEngine by lazy {
         com.hilex.app.infrastructure.agent.createRoomTurnEngine(
             storage = storage,
             clock = appClock,
@@ -1009,12 +1009,12 @@ internal class DefaultAppContainer(
 
     override val mcpOAuthCoordinator: com.hilex.app.mcp.oauth.McpOAuthCoordinator by lazy {
         val gate =
-            com.helix.extensions.mcp.McpSsrfEndpointGate(
+            com.hilex.extensions.mcp.McpSsrfEndpointGate(
                 { profileStore.profile },
                 lanScopeStore::current,
             )
         val oauthClient =
-            com.helix.extensions.mcp.oauth
+            com.hilex.extensions.mcp.oauth
                 .McpOAuthClient(gate)
         val attemptStore =
             com.hilex.app.mcp.oauth.McpOAuthAttemptStore(
@@ -1041,7 +1041,7 @@ internal class DefaultAppContainer(
                     .snapshot()
                     .filter {
                         it.descriptor.origin ==
-                            com.helix.tools.framework.ToolOrigin.BuiltInOrigin
+                            com.hilex.tools.framework.ToolOrigin.BuiltInOrigin
                     }.map { it.descriptor.name.value }
                     .toSet()
             },
@@ -1097,7 +1097,7 @@ internal class DefaultAppContainer(
 
     override val scheduledAgents by lazy {
         val ledger =
-            com.helix.core.storage.scheduled
+            com.hilex.core.storage.scheduled
                 .ScheduledAgentStore(appContext)
         com.hilex.app.scheduled.ScheduledAgentService(
             ledger,
@@ -1118,7 +1118,7 @@ internal class DefaultAppContainer(
 
     private val conversation =
         com.hilex.app.composition.ConversationComposition(
-            defaultNativeJavascript = com.helix.runtime.quickjs
+            defaultNativeJavascript = com.hilex.runtime.quickjs
                 .JsNativeAccessSettings(context)::enabled,
             fileIdentity = fileIdentity,
             absoluteFilePaths =
@@ -1151,7 +1151,7 @@ internal class DefaultAppContainer(
                     pluginRegistry
                         .imageScopes(
                             id,
-                        ).filterIsInstance<com.helix.core.policy.AutomationSessionScope>()
+                        ).filterIsInstance<com.hilex.core.policy.AutomationSessionScope>()
                         .singleOrNull()
                 } else {
                     null
@@ -1273,7 +1273,7 @@ internal class DefaultAppContainer(
 private fun productionProviderFactory(
     context: Context,
     account: com.hilex.app.account.AccountSession,
-    credentials: com.helix.provider.api.CredentialLookup,
+    credentials: com.hilex.provider.api.CredentialLookup,
     localModels: com.hilex.app.localmodel.LocalModelService,
     debugCustomApis: com.hilex.app.provider.DebugCustomApiStore,
     images: () -> com.hilex.app.provider.VisionImageSource,

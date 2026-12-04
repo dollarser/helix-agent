@@ -1,17 +1,17 @@
 package com.hilex.app.memory
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -161,7 +161,7 @@ internal object MemoryTools {
     private fun result(
         service: MemoryService,
         call: ExecutableToolCall,
-        scope: com.helix.core.workspace.memory.MemoryScope,
+        scope: com.hilex.core.workspace.memory.MemoryScope,
     ): JsonObject {
         val arg = { key: String ->
             call.args
@@ -218,7 +218,7 @@ internal object MemoryTools {
         }
     }
 
-    private fun entryList(entries: List<com.helix.core.workspace.memory.MemoryEntry>): JsonObject =
+    private fun entryList(entries: List<com.hilex.core.workspace.memory.MemoryEntry>): JsonObject =
         buildJsonObject {
             put(
                 "entries",

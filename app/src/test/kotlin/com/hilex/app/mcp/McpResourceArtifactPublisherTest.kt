@@ -1,12 +1,12 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.mcp.McpResourceBlob
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.mcp.McpResourceBlob
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
@@ -84,7 +84,7 @@ class McpResourceArtifactPublisherTest {
         val publisher =
             McpResourceArtifactPublisher(store, { _, _ -> fail("must not register") }, "app") { _, _ -> true }
         val cancel =
-            object : com.helix.core.model.CancelSignal {
+            object : com.hilex.core.model.CancelSignal {
                 override fun isCancelled() =
                     temporary.root
                         .resolve("output")
@@ -107,18 +107,18 @@ class McpResourceArtifactPublisherTest {
     @Test fun laterQuotaFailureDoesNotEraseAnEarlierArtifact() {
         store.ensureLayout("app")
         val used =
-            com.helix.core.workspace.WorkspaceQuota
+            com.hilex.core.workspace.WorkspaceQuota
                 .usageBytes(temporary.root.toPath())
         val limited =
             WorkspaceArtifactStore(
                 ScopeRootResolver { temporary.root.toPath() },
-                com.helix.core.workspace
+                com.hilex.core.workspace
                     .WorkspaceQuotaPolicy(used + blob.bytes.size),
             )
         var registrations = 0
         val publisher = McpResourceArtifactPublisher(limited, { _, _ -> registrations++ }, "app") { _, _ -> true }
         val saved = publisher.publish(call(), blob, 0)
-        assertThrows(com.helix.core.workspace.WorkspaceQuota.QuotaExceeded::class.java) {
+        assertThrows(com.hilex.core.workspace.WorkspaceQuota.QuotaExceeded::class.java) {
             publisher.publish(call(), blob, 1)
         }
         assertEquals(1, registrations)

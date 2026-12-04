@@ -1,6 +1,6 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.HttpFailureDetails
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

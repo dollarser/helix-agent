@@ -1,8 +1,8 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeNoteSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeNoteSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,7 +76,7 @@ class KnowledgeNoteService(
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
                 val origin =
-                    com.helix.core.storage.repository.KnowledgeOrigin(
+                    com.hilex.core.storage.repository.KnowledgeOrigin(
                         source.kind,
                         source.id,
                         source.title,
@@ -93,7 +93,7 @@ class KnowledgeNoteService(
                         now,
                         kind = "KNOWLEDGE",
                         originReferencesJson =
-                            com.helix.core.storage.repository.KnowledgeOrigins
+                            com.hilex.core.storage.repository.KnowledgeOrigins
                                 .encode(listOf(origin)),
                     )
                 store.saveNote(note, store.noteSources(source.id).map { it.copy(noteId = id) })
@@ -102,7 +102,7 @@ class KnowledgeNoteService(
         }
 
     suspend fun createFromSources(
-        selected: List<com.helix.core.storage.knowledge.CollectedSource>,
+        selected: List<com.hilex.core.storage.knowledge.CollectedSource>,
         title: String,
         body: String,
     ): String =
@@ -142,7 +142,7 @@ class KnowledgeNoteService(
         messageId: String,
         title: String,
         text: String,
-        references: List<com.helix.core.model.input.KnowledgeReference>,
+        references: List<com.hilex.core.model.input.KnowledgeReference>,
     ): String =
         withContext(Dispatchers.IO) {
             require(sessionId.isNotBlank() && messageId.isNotBlank())
@@ -160,7 +160,7 @@ class KnowledgeNoteService(
                             now,
                             now,
                             originReferencesJson =
-                                com.helix.core.storage.repository.KnowledgeOrigins
+                                com.hilex.core.storage.repository.KnowledgeOrigins
                                     .encode(KnowledgeReferenceService(store).freeze(references)),
                             originSessionId = sessionId,
                             originMessageId = messageId,

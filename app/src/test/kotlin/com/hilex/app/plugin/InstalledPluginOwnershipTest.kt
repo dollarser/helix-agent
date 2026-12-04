@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test

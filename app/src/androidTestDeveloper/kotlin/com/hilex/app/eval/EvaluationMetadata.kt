@@ -1,38 +1,38 @@
 package com.hilex.app.eval
 
-import com.helix.core.agent.ModePolicy
-import com.helix.core.agent.ToolModeProfile
-import com.helix.core.model.AgentMode
-import com.helix.extensions.plugin.preferredTools
 import com.hilex.app.AppContainer
 import com.hilex.app.chat.ModelToolExposureOrder
 import com.hilex.app.goal.GoalLifecycleTools
+import com.hilex.core.agent.ModePolicy
+import com.hilex.core.agent.ToolModeProfile
+import com.hilex.core.model.AgentMode
+import com.hilex.extensions.plugin.preferredTools
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Opt-in fixture observation uses the exact saved Conversation grant, never a global session. */
 internal fun evaluationAutomationPort(
-    center: com.helix.extensions.mobileuse.automation.AutomationPermissionCenter,
+    center: com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter,
     conversationId: String,
-): com.helix.extensions.mobileuse.automation.AutomationToolPort {
+): com.hilex.extensions.mobileuse.automation.AutomationToolPort {
     val grant = requireNotNull(center.conversationGrant(conversationId))
     val call =
-        com.helix.tools.framework.ExecutableToolCall(
+        com.hilex.tools.framework.ExecutableToolCall(
             "fixture-observe",
             "ui_snapshot",
             "1",
             JsonObject(emptyMap()),
-            com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+            com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
             java.time.Instant
                 .now()
                 .plusSeconds(120),
-            com.helix.core.model.NoCancellation,
+            com.hilex.core.model.NoCancellation,
             conversationId,
             "fixture-setup",
             grant.scope.toScopeRef(),
         )
-    return com.helix.extensions.mobileuse.automation
+    return com.hilex.extensions.mobileuse.automation
         .PermissionCenterAutomationToolPort(center)
         .forCall(call)
 }

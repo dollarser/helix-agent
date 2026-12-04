@@ -1,19 +1,19 @@
 package com.hilex.app
 
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.files.EditTool
-import com.helix.tools.files.FilesArchiveTool
-import com.helix.tools.files.FilesCopyTool
-import com.helix.tools.files.FilesDeleteTool
-import com.helix.tools.files.FilesExtractTool
-import com.helix.tools.files.FilesMkdirTool
-import com.helix.tools.files.FilesMoveTool
-import com.helix.tools.files.FilesStatTool
-import com.helix.tools.files.GlobTool
-import com.helix.tools.files.GrepTool
-import com.helix.tools.files.ReadTool
-import com.helix.tools.files.WriteTool
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.tools.files.EditTool
+import com.hilex.tools.files.FilesArchiveTool
+import com.hilex.tools.files.FilesCopyTool
+import com.hilex.tools.files.FilesDeleteTool
+import com.hilex.tools.files.FilesExtractTool
+import com.hilex.tools.files.FilesMkdirTool
+import com.hilex.tools.files.FilesMoveTool
+import com.hilex.tools.files.FilesStatTool
+import com.hilex.tools.files.GlobTool
+import com.hilex.tools.files.GrepTool
+import com.hilex.tools.files.ReadTool
+import com.hilex.tools.files.WriteTool
+import com.hilex.tools.framework.ToolRegistry
 
 internal object AppWorkspaceTools {
     fun register(

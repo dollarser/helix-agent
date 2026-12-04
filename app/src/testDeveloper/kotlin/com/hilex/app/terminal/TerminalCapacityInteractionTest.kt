@@ -1,8 +1,8 @@
 package com.hilex.app.terminal
 
-import com.helix.runtime.proot.core.RuntimeExecutionCapacity
 import com.hilex.app.R
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.runtime.proot.core.RuntimeExecutionCapacity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

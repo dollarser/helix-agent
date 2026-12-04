@@ -1,6 +1,6 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.extensions.mcp.oauth.McpOAuthTokens
+import com.hilex.extensions.mcp.oauth.McpOAuthTokens
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject

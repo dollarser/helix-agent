@@ -1,7 +1,7 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCheckpoint
-import com.helix.core.model.ModelRole
+import com.hilex.core.agent.ContextCheckpoint
+import com.hilex.core.model.ModelRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

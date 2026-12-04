@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackage
 import java.util.UUID
 
 /** Captured target revision: refresh must never silently authorize a newer installed version. */

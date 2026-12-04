@@ -8,9 +8,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.policy.NetworkOriginScope
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.network.LanScopeStore
+import com.hilex.core.policy.NetworkOriginScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

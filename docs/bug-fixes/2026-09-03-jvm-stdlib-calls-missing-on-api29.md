@@ -117,6 +117,6 @@ Affected modules: `core:workspace`, `app`
 - [HXA-048 完成记录](../completion-records/HXA-048.md)（API 29 设备验证暴露本缺陷）
 - [status.md](../development/status.md)（设备矩阵状态）
 - [Room 迁移 `RENAME COLUMN` 记录](2026-09-03-room-migration-sqlite-rename-column.md)（同缺陷类）
-- `core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt`（`listDir`）
-- `core/workspace/src/main/kotlin/com/helix/core/workspace/ReadWindow.kt`（`read`）
+- `core/workspace/src/main/kotlin/com/hilex/core/workspace/WorkspaceArtifactStore.kt`（`listDir`）
+- `core/workspace/src/main/kotlin/com/hilex/core/workspace/ReadWindow.kt`（`read`）
 - `app/src/androidTest/kotlin/com/hilex/app/ui/FilesScreenTest.kt`（设备级回归 ×6 + 预算常量）

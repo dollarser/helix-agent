@@ -38,10 +38,10 @@ class DetachedJobHostJourneyDeviceTest {
             val f = DetachedGoalFixture(app, server)
             f.prepare()
             compose.waitUntil(10_000) { f.container.chatService.screen.value.openSessionId == f.session }
-            f.container.chatService.setMode(com.helix.core.model.AgentMode.ACT)
+            f.container.chatService.setMode(com.hilex.core.model.AgentMode.ACT)
             compose.waitUntil(10_000) {
                 f.container.chatService.runControl.value.mode ==
-                    com.helix.core.model.AgentMode.ACT
+                    com.hilex.core.model.AgentMode.ACT
             }
             val facts =
                 Properties().apply {

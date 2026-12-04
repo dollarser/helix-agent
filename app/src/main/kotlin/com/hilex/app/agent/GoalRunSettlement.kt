@@ -1,16 +1,16 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
-import com.helix.core.model.Clock
-import com.helix.core.model.ErrorCode
-import com.helix.core.model.GoalState
-import com.helix.core.model.HelixError
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.goal.goalModelReport
 import com.hilex.app.goal.toRuntimeGoal
 import com.hilex.app.goal.toStoredGoal
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.agent.GoalReducer
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ErrorCode
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.HelixError
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 
 /** Settles only a durably terminal Turn. Called inside TurnCoordinator's terminal transaction. */
 internal class GoalRunSettlement(
@@ -102,7 +102,7 @@ internal class GoalRunSettlement(
         }
 
     private fun recordReport(
-        goal: com.helix.core.agent.Goal,
+        goal: com.hilex.core.agent.Goal,
         report: com.hilex.app.goal.GoalModelReport?,
     ) {
         if (report != null) {
@@ -118,7 +118,7 @@ internal class GoalRunSettlement(
     }
 
     internal companion object {
-        private fun inspectionFinished(correlationId: com.helix.core.model.CorrelationId): Pair<GoalEvent, String> =
+        private fun inspectionFinished(correlationId: com.hilex.core.model.CorrelationId): Pair<GoalEvent, String> =
             GoalEvent.WakeFailed(
                 HelixError(
                     ErrorCode.EXECUTION,
@@ -130,7 +130,7 @@ internal class GoalRunSettlement(
             ) to "RECOVERY_INSPECTION_FINISHED"
 
         fun decision(
-            correlationId: com.helix.core.model.CorrelationId,
+            correlationId: com.hilex.core.model.CorrelationId,
             state: TurnState,
             errorCode: String?,
             uncertain: Boolean,
@@ -148,7 +148,7 @@ internal class GoalRunSettlement(
                     GoalEvent.RunFinished to "RUN_FINISHED"
                 }
 
-                errorCode in com.helix.core.agent.BudgetStopReasons.capacity -> {
+                errorCode in com.hilex.core.agent.BudgetStopReasons.capacity -> {
                     GoalEvent.Blocked to "BLOCKED(CONTEXT_WINDOW_LIMIT)"
                 }
 
@@ -179,6 +179,6 @@ internal class GoalRunSettlement(
                 }
             }
 
-        private val TURN_LIMITS = com.helix.core.agent.BudgetStopReasons.turn + "GOAL_BUDGET_LIMIT"
+        private val TURN_LIMITS = com.hilex.core.agent.BudgetStopReasons.turn + "GOAL_BUDGET_LIMIT"
     }
 }

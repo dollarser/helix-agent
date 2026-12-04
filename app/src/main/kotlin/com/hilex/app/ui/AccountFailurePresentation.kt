@@ -1,10 +1,10 @@
 package com.hilex.app.ui
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.wire.mapHttpStatus
 import com.hilex.app.R
 import com.hilex.app.account.AccountDataFailure
 import com.hilex.app.account.AccountRequestFailure
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.wire.mapHttpStatus
 import java.io.IOException
 import java.net.SocketTimeoutException
 

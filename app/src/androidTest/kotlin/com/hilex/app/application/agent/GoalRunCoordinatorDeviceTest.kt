@@ -3,13 +3,6 @@ package com.hilex.app.application.agent
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalState
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.GoalRunSettlement
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.GoalTurnStart
@@ -17,6 +10,13 @@ import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.recovery.GoalDurableUsageLedger
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,7 +101,7 @@ class GoalRunCoordinatorDeviceTest {
             val coordinator = coordinator(storage)
             val id = coordinator.create("Check output", listOf("Verified output exists"), budgets)
             val checkpoint =
-                com.helix.core.agent
+                com.hilex.core.agent
                     .Checkpoint(99_000L)
             assertFalse(coordinator.setCheckpoint(id, checkpoint))
             val started = requireNotNull(coordinator.start(request(id, "first")))
@@ -149,7 +149,7 @@ class GoalRunCoordinatorDeviceTest {
             val started = requireNotNull(coordinator.start(request(id, "first")))
             coordinator.setCheckpoint(
                 id,
-                com.helix.core.agent
+                com.hilex.core.agent
                     .Checkpoint(99_000L),
             )
             reconciler.reconcileAll()
@@ -167,18 +167,18 @@ class GoalRunCoordinatorDeviceTest {
             assertEquals(id, cancelled.last())
             coordinator.setCheckpoint(
                 id,
-                com.helix.core.agent
+                com.hilex.core.agent
                     .Checkpoint(99_000L),
             )
             val next = requireNotNull(coordinator.start(request(id, "second")))
-            next.coordinator.settleFixtureTerminal(ModelStreamTerminal(com.helix.core.model.TurnState.CANCELLED, null))
+            next.coordinator.settleFixtureTerminal(ModelStreamTerminal(com.hilex.core.model.TurnState.CANCELLED, null))
             reconciler.reconcileAll()
             assertTrue(queue.isEmpty())
             assertEquals(GoalState.CANCELLED.name, storage.goals.resolve(id).state)
             assertFalse(
                 coordinator.setCheckpoint(
                     id,
-                    com.helix.core.agent
+                    com.hilex.core.agent
                         .Checkpoint(100_000L),
                 ),
             )
@@ -211,7 +211,7 @@ class GoalRunCoordinatorDeviceTest {
             val id = coordinator.create("Check output", listOf("Verified output exists"), budgets)
             val first = requireNotNull(coordinator.start(request(id, "first")))
             kotlinx.coroutines.runBlocking { first.coordinator.beginModelStream() }
-            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null))
+            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(com.hilex.core.model.TurnState.COMPLETED, null))
             assertEquals(GoalState.PAUSED.name, storage.goals.resolve(id).state)
             val closed = storage.goalRuns.resolve(first.runId)
             assertEquals("RUN_FINISHED", closed.outcome)
@@ -223,7 +223,7 @@ class GoalRunCoordinatorDeviceTest {
 
     @Test
     fun cancelledAndFailedTurnsCloseGoalsAndCannotContinue() {
-        for (state in listOf(com.helix.core.model.TurnState.CANCELLED, com.helix.core.model.TurnState.FAILED)) {
+        for (state in listOf(com.hilex.core.model.TurnState.CANCELLED, com.hilex.core.model.TurnState.FAILED)) {
             withStorage { storage ->
                 val coordinator = coordinator(storage)
                 val id = coordinator.create("Check output", listOf("Verified output exists"), budgets)
@@ -245,7 +245,7 @@ class GoalRunCoordinatorDeviceTest {
             storage.toolCalls.append("uncertain", "first", "uncertain", "files.write", "1", "{}", "NEEDS_REVIEW")
             kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
             started.coordinator.settleFixtureTerminal(
-                ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null),
+                ModelStreamTerminal(com.hilex.core.model.TurnState.COMPLETED, null),
             )
             assertEquals(GoalState.BLOCKED.name, storage.goals.resolve(id).state)
             assertEquals("BLOCKED(NEEDS_REVIEW)", storage.goalRuns.resolve(started.runId).outcome)

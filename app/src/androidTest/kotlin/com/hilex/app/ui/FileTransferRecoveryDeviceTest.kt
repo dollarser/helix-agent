@@ -7,12 +7,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceFileBackend
 import com.hilex.app.MainActivity
 import com.hilex.app.files.ManualFileOperations
 import com.hilex.app.files.ManualTransferJournal
 import com.hilex.app.files.NioManualFileBackend
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceFileBackend
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows

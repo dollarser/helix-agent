@@ -1,8 +1,8 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.readHttpFailure
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.readHttpFailure
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
@@ -95,7 +95,7 @@ internal class AccountProfileClient(
         account.cooldown.record(
             revision,
             OfficialServices.ACCOUNT_BASE_URL + path,
-            com.helix.provider.api.wire
+            com.hilex.provider.api.wire
                 .HttpFailureDetails(429, retryAfterMillis = seconds.coerceAtMost(86400L) * 1000),
         )
     }

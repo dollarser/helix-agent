@@ -2,10 +2,10 @@ package com.hilex.app.eval
 
 import android.os.Binder
 import android.os.Parcel
-import com.helix.extensions.mobileuse.automation.AutomationActionStatus
-import com.helix.extensions.mobileuse.automation.AutomationDeviceOperation
-import com.helix.extensions.mobileuse.automation.AutomationDeviceRequest
-import com.helix.extensions.mobileuse.automation.backend.AdbAutomationBackend
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
+import com.hilex.extensions.mobileuse.automation.backend.AdbAutomationBackend
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

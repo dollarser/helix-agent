@@ -1,19 +1,19 @@
 package com.hilex.app.provider
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.policy.network.NativeNetwork
-import com.helix.core.storage.AndroidKeystoreSecretStore
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.account.AccountSecretStorage
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.BuiltInAccountWire
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.policy.network.NativeNetwork
+import com.hilex.core.storage.AndroidKeystoreSecretStore
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -33,7 +33,7 @@ class BuiltInContextProbeDeviceTest {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             check(InstrumentationRegistry.getArguments().getString("helix.context.probe") == "true")
             val context = instrumentation.targetContext
-            check(context.packageName == "com.hilex.agent.advanced")
+            check(context.packageName == "com.hilex.agent.pro")
             NativeNetwork.initialize(context.filesDir)
             val account = AccountSession(AccountSecretStorage(AndroidKeystoreSecretStore.create(context)))
             account.restore()
@@ -70,13 +70,13 @@ class BuiltInContextProbeDeviceTest {
             val args = InstrumentationRegistry.getArguments()
             org.junit.Assume.assumeTrue(args.getString("helix.catalog.refresh") == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.hilex.agent.advanced")
+            check(context.packageName == "com.hilex.agent.pro")
             NativeNetwork.initialize(context.filesDir)
             val account = AccountSession(AccountSecretStorage(AndroidKeystoreSecretStore.create(context)))
             account.restore()
             check(account.signedIn.value)
             val storage =
-                com.helix.core.storage.HelixStorage
+                com.hilex.core.storage.HelixStorage
                     .create(context)
             val lines =
                 com.hilex.app.internal

@@ -45,7 +45,7 @@ class CameraFileProviderDeviceTest {
                 com.hilex.app.infrastructure.chat
                     .CopiedCameraSource(context)
             val sha =
-                com.helix.core.workspace.AtomicFileWriter
+                com.hilex.core.workspace.AtomicFileWriter
                     .sha256Hex(file.toPath())
             cleanup.release(uri.toString(), "0".repeat(64))
             assertTrue(file.isFile)

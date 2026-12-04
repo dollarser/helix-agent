@@ -1,9 +1,9 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.workspace.AttachmentSnapshotPath
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.AttachmentSnapshotPath
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS

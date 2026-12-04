@@ -6,38 +6,38 @@ import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ImageReselectionRequiredException
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderConnection
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.SystemClock
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.feature.files.AttachmentImportResult
-import com.helix.feature.files.AttachmentImporter
-import com.helix.feature.files.ImportStatus
-import com.helix.feature.files.SafCancelToken
-import com.helix.feature.files.SafImportPipeline
-import com.helix.feature.files.SafSourceMetadata
-import com.helix.feature.files.SafSourceOpener
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.infrastructure.chat.AttachmentStagingSupport
 import com.hilex.app.infrastructure.chat.StagedAttachmentEntry
 import com.hilex.app.infrastructure.chat.StagedAttachmentProcessor
 import com.hilex.app.provider.ArtifactVisionImageSource
 import com.hilex.app.vision.BoundImageAccess
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ImageReselectionRequiredException
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderConnection
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.SystemClock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.feature.files.AttachmentImportResult
+import com.hilex.feature.files.AttachmentImporter
+import com.hilex.feature.files.ImportStatus
+import com.hilex.feature.files.SafCancelToken
+import com.hilex.feature.files.SafImportPipeline
+import com.hilex.feature.files.SafSourceMetadata
+import com.hilex.feature.files.SafSourceOpener
+import com.hilex.provider.api.ProviderConfig
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -573,7 +573,7 @@ class AttachmentNormalizationBindingDeviceTest {
         fun installLocalProvider(): ProviderConfig {
             val local = provider
             storage.providerConfigs.save(
-                com.helix.core.storage.repository.ProviderConfigSpec(
+                com.hilex.core.storage.repository.ProviderConfigSpec(
                     local.id,
                     local.displayName,
                     null,

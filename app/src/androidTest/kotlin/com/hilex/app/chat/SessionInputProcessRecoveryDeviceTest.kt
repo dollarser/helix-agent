@@ -2,18 +2,18 @@ package com.hilex.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnState
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
@@ -242,7 +242,7 @@ class SessionInputProcessRecoveryDeviceTest {
     private fun verifyRecoveryInspection(
         parent: String,
         scenario: String,
-        turns: List<com.helix.core.storage.entity.TurnEntity>,
+        turns: List<com.hilex.core.storage.entity.TurnEntity>,
     ): String? {
         val storage = compose.container().storage
         val inspections = turns.filter { it.clientRequestId == "auto-recovery:$parent" }
@@ -258,7 +258,7 @@ class SessionInputProcessRecoveryDeviceTest {
             com.hilex.app.infrastructure.agent.TurnRuntimeRecordCodec.decode(
                 storage.turnRuntimeRecords.resolve(inspection.id),
             )
-        assertEquals(com.helix.core.model.AgentMode.PLAN, snapshot.control.mode)
+        assertEquals(com.hilex.core.model.AgentMode.PLAN, snapshot.control.mode)
         assertEquals(MODEL, snapshot.modelId)
         val calls = storage.modelCalls.listByTurn(inspection.id)
         assertEquals(1, calls.size)

@@ -1,21 +1,21 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ToolImageOmission
-import com.helix.core.model.VisualArtifact
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageAttachmentEntity
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.vision.ToolImageWindow
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ToolImageOmission
+import com.hilex.core.model.VisualArtifact
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageAttachmentEntity
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -25,7 +25,7 @@ import kotlinx.serialization.json.long
 /** Rebuilds TOOL pixels from committed attachment relations, never from arbitrary tool JSON alone. */
 internal class ToolVisualFeedback(
     private val attachmentsFor: (String) -> List<MessageAttachmentEntity>,
-    private val artifactFor: (String) -> com.helix.core.storage.entity.ArtifactEntity,
+    private val artifactFor: (String) -> com.hilex.core.storage.entity.ArtifactEntity,
     private val visionAvailable: suspend (String, String) -> Boolean,
     private val configFor: suspend (String) -> ProviderConfig,
     private val consent: ToolVisionConsent,

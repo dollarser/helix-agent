@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.ModelErrorCode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +16,7 @@ data class BuiltInModelCatalog(
     val checkedAt: Long = 0,
     val models: List<String> = emptyList(),
     val failure: ModelErrorCode? = null,
-    val purposes: Map<String, Set<com.helix.provider.api.ModelPurpose>> = emptyMap(),
+    val purposes: Map<String, Set<com.hilex.provider.api.ModelPurpose>> = emptyMap(),
     val partial: Boolean = false,
     val successfulAt: Long = if (failure == null) checkedAt else 0,
     /** Complete membership, plus later positively observed partial entries. Null means not yet known. */
@@ -62,7 +62,7 @@ internal class BuiltInModelCatalogStore(
                     .mapValues { (_, value) ->
                         (value as JsonArray)
                             .map {
-                                com.helix.provider.api.ModelPurpose.valueOf(
+                                com.hilex.provider.api.ModelPurpose.valueOf(
                                     it.jsonPrimitive.content,
                                 )
                             }.toSet()
@@ -100,7 +100,7 @@ internal class BuiltInModelCatalogStore(
         require(value.checkedAt > 0)
         val models =
             JsonArray(
-                com.helix.provider.api.ModelCatalogResult
+                com.hilex.provider.api.ModelCatalogResult
                     .Listed(
                         value.models,
                         value.purposes.filterKeys { it in value.models },
@@ -138,7 +138,7 @@ internal class BuiltInModelCatalogStore(
                     primitive.content
                 }
             if (models.isNotEmpty()) {
-                com.helix.provider.api.ModelCatalogResult
+                com.hilex.provider.api.ModelCatalogResult
                     .Listed(models)
             }
             models

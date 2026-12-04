@@ -1,16 +1,16 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.AssistantToolCall
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolName
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireRequestRejectedException
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AssistantToolCall
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireRequestRejectedException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -213,13 +213,13 @@ class HilexLunaRequestContractTest {
         val request = ModelRequest(BuiltInModel.MODEL_ID, messages)
         val data = "A".repeat(120_000)
         val chat =
-            com.helix.provider.openai.chat.ChatCompletionsRequestEncoder {
-                com.helix.provider.openai.chat.ImagePayload
+            com.hilex.provider.openai.chat.ChatCompletionsRequestEncoder {
+                com.hilex.provider.openai.chat.ImagePayload
                     .Base64(data)
             }
         val responses =
-            com.helix.provider.openai.responses.ResponsesRequestEncoder {
-                com.helix.provider.openai.responses.ImagePayload
+            com.hilex.provider.openai.responses.ResponsesRequestEncoder {
+                com.hilex.provider.openai.responses.ImagePayload
                     .Base64(data)
             }
         for ((encoder, useResponses) in listOf(chat to false, responses to true)) {
@@ -251,13 +251,13 @@ class HilexLunaRequestContractTest {
         for (images in listOf(emptyList(), listOf(image))) {
             val original = longToolHistory(images)
             val chat =
-                com.helix.provider.openai.chat.ChatCompletionsRequestEncoder {
-                    com.helix.provider.openai.chat.ImagePayload
+                com.hilex.provider.openai.chat.ChatCompletionsRequestEncoder {
+                    com.hilex.provider.openai.chat.ImagePayload
                         .Base64("aW1hZ2U=")
                 }
             val responses =
-                com.helix.provider.openai.responses.ResponsesRequestEncoder {
-                    com.helix.provider.openai.responses.ImagePayload
+                com.hilex.provider.openai.responses.ResponsesRequestEncoder {
+                    com.hilex.provider.openai.responses.ImagePayload
                         .Base64("aW1hZ2U=")
                 }
             for ((encoder, useResponses) in listOf(chat to false, responses to true)) {
@@ -296,7 +296,7 @@ class HilexLunaRequestContractTest {
             )
         val original = ModelRequest(BuiltInModel.MODEL_ID, messages)
         val encoder =
-            com.helix.provider.openai.chat
+            com.hilex.provider.openai.chat
                 .ChatCompletionsRequestEncoder { error("No images expected") }
         val encoded = HilexLunaRequestContract.budgetToolHistory(encoder, false).encode(original)
         assertEquals(encoder.encode(original), encoded)

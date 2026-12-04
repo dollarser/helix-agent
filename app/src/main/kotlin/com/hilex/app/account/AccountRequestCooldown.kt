@@ -1,6 +1,6 @@
 package com.hilex.app.account
 
-import com.helix.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.HttpFailureDetails
 
 /** Session-owned, monotonic deadlines only. Never retains credentials or another account's error text. */
 internal class AccountRequestCooldown(

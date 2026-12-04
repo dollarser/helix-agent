@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.VisualArtifact
-import com.helix.core.policy.AutomationSessionScope
-import com.helix.provider.api.ProviderConfig
-import com.helix.tools.framework.ExecutableToolCall
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.VisualArtifact
+import com.hilex.core.policy.AutomationSessionScope
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.tools.framework.ExecutableToolCall
 import java.security.MessageDigest
 
 /** Information only: a user-selected model change does not revoke Conversation screen sharing. */

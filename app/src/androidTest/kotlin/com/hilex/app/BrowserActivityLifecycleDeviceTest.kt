@@ -5,8 +5,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserNavResult
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserNavResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull

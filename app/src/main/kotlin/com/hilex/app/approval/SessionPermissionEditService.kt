@@ -1,14 +1,14 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.repository.SessionPermissionConfigRepository
-import com.helix.core.storage.repository.SessionPermissionDraft
-import com.helix.core.storage.repository.ToolAvailabilityRepository
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.repository.SessionPermissionConfigRepository
+import com.hilex.core.storage.repository.SessionPermissionDraft
+import com.hilex.core.storage.repository.ToolAvailabilityRepository
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject

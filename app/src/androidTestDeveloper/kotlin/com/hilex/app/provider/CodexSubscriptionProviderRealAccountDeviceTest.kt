@@ -3,15 +3,15 @@ package com.hilex.app.provider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.sendTestMessage
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -98,7 +98,7 @@ class CodexSubscriptionProviderRealAccountDeviceTest {
     private suspend fun verifyAndReportRuntimeState(app: HelixApplication) {
         val runtimeState =
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.helix.runtime.cli.client
+                com.hilex.runtime.cli.client
                     .CliRuntimeSupervisor(app)
                     .verify()
             }
@@ -115,7 +115,7 @@ class CodexSubscriptionProviderRealAccountDeviceTest {
                     .setComponent(
                         android.content.ComponentName(
                             app.packageName,
-                            "com.helix.runtime.cli.app.CliRuntimeHomeActivity",
+                            "com.hilex.runtime.cli.app.CliRuntimeHomeActivity",
                         ),
                     ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
@@ -137,7 +137,7 @@ class CodexSubscriptionProviderRealAccountDeviceTest {
                 runCatching {
                     SubscriptionResultStore(container.storage, java.io.File(app.filesDir, "workspaces/app"))
                         .readLocal(LocalModelCallContext(turn.id, modelCall.id))
-                        ?.filterIsInstance<com.helix.core.model.ModelEvent.Error>()
+                        ?.filterIsInstance<com.hilex.core.model.ModelEvent.Error>()
                 }.fold({ "errors=$it" }, { "localResult=" + it.javaClass.simpleName })
             }
         assertEquals(

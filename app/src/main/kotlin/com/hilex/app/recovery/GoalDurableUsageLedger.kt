@@ -1,8 +1,8 @@
 package com.hilex.app.recovery
 
-import com.helix.core.model.GoalState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.StoredGoal
+import com.hilex.core.model.GoalState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.StoredGoal
 import java.util.UUID
 
 /**

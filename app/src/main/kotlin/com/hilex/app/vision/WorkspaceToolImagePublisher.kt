@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.VisionLimits
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.PublishedToolImage
-import com.helix.tools.framework.ToolImagePublication
-import com.helix.tools.framework.ToolVisualPreparation
-import com.helix.tools.framework.VisualPreparationException
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.PublishedToolImage
+import com.hilex.tools.framework.ToolImagePublication
+import com.hilex.tools.framework.ToolVisualPreparation
+import com.hilex.tools.framework.VisualPreparationException
 import java.time.Instant
 import java.util.UUID
 
@@ -18,7 +18,7 @@ internal class WorkspaceToolImagePublisher(
     private val sink: WorkspaceArtifactStore.ArtifactSink,
     private val scopeId: String,
     private val preparation: ToolVisualPreparation,
-    private val registerScreenImage: (ExecutableToolCall, com.helix.core.model.VisualArtifact, String, String) -> Unit,
+    private val registerScreenImage: (ExecutableToolCall, com.hilex.core.model.VisualArtifact, String, String) -> Unit,
     private val ownsTurn: (String, String) -> Boolean,
 ) : ToolImagePublication {
     @Suppress("SwallowedException") // An existing directory is expected; writeArtifact still rejects files/symlinks.

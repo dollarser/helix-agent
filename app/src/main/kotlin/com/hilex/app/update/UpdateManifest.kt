@@ -15,7 +15,7 @@ internal enum class ReleaseChannel(
     val label: String,
 ) {
     STANDARD("com.hilex.agent", "Standard"),
-    ADVANCED("com.hilex.agent.advanced", "Advanced"),
+    ADVANCED("com.hilex.agent.pro", "Advanced"),
     ;
 
     companion object {

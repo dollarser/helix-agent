@@ -1,8 +1,8 @@
 package com.hilex.app.skills
 
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.skills.SkillImportService
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.skills.SkillImportService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -43,45 +43,45 @@ class SkillAuthoringServiceTest {
         fixture { root, service ->
             val path = service.saveDraft("example", "Example", "Body")
             val registry =
-                com.helix.tools.framework
+                com.hilex.tools.framework
                     .ToolRegistry()
             SkillAuthoringTools.register(registry, service)
 
             fun preview(
                 source: String,
                 cancelled: Boolean = false,
-            ): com.helix.tools.framework.ToolExecutorResult =
+            ): com.hilex.tools.framework.ToolExecutorResult =
                 registry
                     .executor(
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolName("skills_preview"),
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolVersion(1),
                     ).execute(
-                        com.helix.tools.framework.ExecutableToolCall(
+                        com.hilex.tools.framework.ExecutableToolCall(
                             "preview",
                             "skills_preview",
                             "1",
                             kotlinx.serialization.json.buildJsonObject {
                                 put("path", kotlinx.serialization.json.JsonPrimitive(source))
                             },
-                            com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                            com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                             java.time.Instant
                                 .now()
                                 .plusSeconds(30),
-                            object : com.helix.core.model.CancelSignal {
+                            object : com.hilex.core.model.CancelSignal {
                                 override fun isCancelled() = cancelled
                             },
                         ),
                     )
             Files.writeString(root.resolve("workspace/work/skills/example/SKILL.md"), "# Missing frontmatter")
-            val invalid = preview(path) as com.helix.tools.framework.ToolExecutorResult.Failed
+            val invalid = preview(path) as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertEquals("SKILL_PREVIEW_FAILED: SKILL.md must start with YAML frontmatter", invalid.detail)
             assertFalse(invalid.detail.contains(root.toString()))
-            val missing = preview("scope:app:missing") as com.helix.tools.framework.ToolExecutorResult.Failed
+            val missing = preview("scope:app:missing") as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertFalse(missing.detail.contains(root.toString()))
             assertFalse(missing.detail.contains("NoSuchFileException"))
-            assertEquals(com.helix.tools.framework.ToolExecutorResult.Cancelled, preview(path, cancelled = true))
+            assertEquals(com.hilex.tools.framework.ToolExecutorResult.Cancelled, preview(path, cancelled = true))
         }
 
     @Test
@@ -107,7 +107,7 @@ class SkillAuthoringServiceTest {
             val draft = service.loadDraft(path)
             service.saveEditedDraft(path, draft.manifest.replace("Body", "New body"), draft.contentHash)
             assertEquals(original.replace("Body", "New body"), service.loadDraft(path).manifest)
-            assertThrows(com.helix.core.workspace.PreconditionHashMismatch::class.java) {
+            assertThrows(com.hilex.core.workspace.PreconditionHashMismatch::class.java) {
                 service.saveEditedDraft(path, draft.manifest, draft.contentHash)
             }
             assertEquals(original.replace("Body", "New body"), service.loadDraft(path).manifest)
@@ -119,7 +119,7 @@ class SkillAuthoringServiceTest {
             val path = service.saveDraft("example", "Example", "Body")
             val link = root.resolve("workspace/work/skills/example/references.txt")
             Files.createSymbolicLink(link, root.resolve("workspace/work/skills/example/SKILL.md"))
-            assertThrows(com.helix.core.workspace.SymlinkInPath::class.java) { service.preview(path) }
+            assertThrows(com.hilex.core.workspace.SymlinkInPath::class.java) { service.preview(path) }
             Files.delete(link)
             Files.write(link, ByteArray(16 * 1024 * 1024 + 1))
             assertThrows(IllegalArgumentException::class.java) { service.preview(path) }

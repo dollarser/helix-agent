@@ -1,16 +1,16 @@
 package com.hilex.app.knowledge
 
 import android.content.Context
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.policy.ForbiddenContentGuard
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.core.storage.knowledge.KnowledgeSearchSnapshot
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.provider.api.EmbeddingClient
-import com.helix.provider.api.ModelPurpose
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.OfficialServices
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.KnowledgeSearchSnapshot
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.provider.api.EmbeddingClient
+import com.hilex.provider.api.ModelPurpose
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,8 +58,8 @@ internal class KnowledgeSemanticService(
     private val store: KnowledgeStore,
     private val account: AccountSession?,
     storageName: String = "knowledge-semantic",
-    private val transport: com.helix.provider.api.wire.WireClient =
-        com.helix.provider.api.wire
+    private val transport: com.hilex.provider.api.wire.WireClient =
+        com.hilex.provider.api.wire
             .OkHttpWireClient(followRedirects = false),
 ) {
     private val prefs = context.getSharedPreferences(storageName, Context.MODE_PRIVATE)

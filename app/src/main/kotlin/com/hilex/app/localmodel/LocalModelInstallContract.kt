@@ -1,6 +1,6 @@
 package com.hilex.app.localmodel
 
-import com.helix.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProbeOutcome
 
 enum class LocalModelTransferPhase {
     DOWNLOADING,

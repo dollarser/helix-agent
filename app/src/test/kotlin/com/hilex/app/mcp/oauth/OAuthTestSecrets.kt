@@ -1,7 +1,7 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
 import java.util.concurrent.ConcurrentHashMap
 
 internal class OAuthTestSecrets : SecretStore {

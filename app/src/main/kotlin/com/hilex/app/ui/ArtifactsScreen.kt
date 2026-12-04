@@ -36,11 +36,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.MarkdownText
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.MarkdownText
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
@@ -50,7 +50,7 @@ import com.hilex.app.files.FileManagerService
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /**
  * The Artifact Center (P0-B, research doc section 28 / PX-02 "结果可交付"): one first-class page

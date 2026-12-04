@@ -2,16 +2,16 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ContextSegments
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.repository.MessageAttachmentRepository
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextHistory
 import com.hilex.app.infrastructure.conversation.RoomConversationWorkspace
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.repository.MessageAttachmentRepository
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -405,27 +405,27 @@ class SessionForkDeviceTest {
             storage.sessions.create("sender", "Sender", null, null, 0)
             val sender = storage.turns.start("sender-turn", "sender", 0)
             listOf(
-                com.helix.core.model.TurnState.BUILDING_CONTEXT,
-                com.helix.core.model.TurnState.WAITING_MODEL,
-                com.helix.core.model.TurnState.RECEIVING_MODEL,
-                com.helix.core.model.TurnState.RUNNING_TOOL,
+                com.hilex.core.model.TurnState.BUILDING_CONTEXT,
+                com.hilex.core.model.TurnState.WAITING_MODEL,
+                com.hilex.core.model.TurnState.RECEIVING_MODEL,
+                com.hilex.core.model.TurnState.RUNNING_TOOL,
             ).fold(sender) { current, state -> storage.turns.updateState(current, state, 0, null, null) }
             storage.toolCalls.append("sender-call", "sender-turn", "wire", "session_queue", "1", "{}", "RUNNING")
             storage.sessionAccess.setGrant("sender", "s", false, false, true)
             val spec =
-                com.helix.core.model.input.SessionInputSpec(
+                com.hilex.core.model.input.SessionInputSpec(
                     "delegated",
                     "s",
-                    com.helix.core.model.input.SessionInputDelivery.QUEUE,
+                    com.hilex.core.model.input.SessionInputDelivery.QUEUE,
                     null,
                     0,
                     "Read source-context /same-name/file",
                     emptyList(),
-                    com.helix.core.model.input
+                    com.hilex.core.model.input
                         .InputConfiguration("p", "m", "ACT", "fingerprint"),
                     1,
                     delegation =
-                        com.helix.core.model.input.ModelDelegationOrigin(
+                        com.hilex.core.model.input.ModelDelegationOrigin(
                             "sender",
                             "sender-turn",
                             "sender-call",

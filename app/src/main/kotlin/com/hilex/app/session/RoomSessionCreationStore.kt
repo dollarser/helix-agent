@@ -1,9 +1,9 @@
 package com.hilex.app.session
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.SessionCreationGrantEntity
-import com.helix.core.storage.entity.SessionCreationReceiptEntity
-import com.helix.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SessionCreationGrantEntity
+import com.hilex.core.storage.entity.SessionCreationReceiptEntity
+import com.hilex.core.storage.repository.SessionHistoryCaller
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 

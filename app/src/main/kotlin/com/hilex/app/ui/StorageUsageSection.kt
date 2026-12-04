@@ -17,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.provider.ui.ProviderEvidenceCleanupSection
 import com.hilex.app.storage.StorageUsageCategory
 import com.hilex.app.storage.StorageUsageEntry
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 
 /** Read-only usage opens directly; cleanup retains its separate explicit confirmation. */

@@ -26,17 +26,17 @@ class ConversationInputBoundaryTest(unittest.TestCase):
             with self.subTest(source=path.relative_to(ROOT)):
                 source = path.read_text()
                 self.assertNotIn('com.hilex.app', source)
-                self.assertNotIn('com.helix.core.storage', source)
+                self.assertNotIn('com.hilex.core.storage', source)
                 self.assertNotIn('androidx.room', source)
 
     def test_input_models_do_not_depend_on_storage(self):
-        model = ROOT / 'core/model/src/main/kotlin/com/helix/core/model/input'
+        model = ROOT / 'core/model/src/main/kotlin/com/hilex/core/model/input'
         sources = list(model.rglob('*.kt'))
         self.assertTrue(sources)
         for path in sources:
             with self.subTest(source=path.relative_to(ROOT)):
                 source = path.read_text()
-                self.assertNotIn('com.helix.core.storage', source)
+                self.assertNotIn('com.hilex.core.storage', source)
                 self.assertNotIn('FileContentStore', source)
 
 

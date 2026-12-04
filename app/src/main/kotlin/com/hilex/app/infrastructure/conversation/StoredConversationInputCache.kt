@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.storage.input.ComposerInputCache
-import com.helix.feature.conversation.application.ConversationInputCache
-import com.helix.feature.conversation.input.ChatSubmission
+import com.hilex.core.storage.input.ComposerInputCache
+import com.hilex.feature.conversation.application.ConversationInputCache
+import com.hilex.feature.conversation.input.ChatSubmission
 
 internal class StoredConversationInputCache(
     private val cache: ComposerInputCache,

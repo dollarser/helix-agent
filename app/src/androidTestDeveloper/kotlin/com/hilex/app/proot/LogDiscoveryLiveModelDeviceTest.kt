@@ -2,16 +2,16 @@ package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolName
 import com.hilex.app.HelixApplication
 import com.hilex.app.mcp.McpToolDiscovery
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolName
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -164,7 +164,7 @@ class LogDiscoveryLiveModelDeviceTest {
                                 "",
                                 toolCalls =
                                     listOf(
-                                        com.helix.core.model
+                                        com.hilex.core.model
                                             .AssistantToolCall(call.id, ToolName(call.name), arguments),
                                     ),
                             )
@@ -198,7 +198,7 @@ class LogDiscoveryLiveModelDeviceTest {
         discovery: McpToolDiscovery,
         query: String,
         arguments: String,
-    ): List<com.helix.tools.framework.ToolDescriptor> {
+    ): List<com.hilex.tools.framework.ToolDescriptor> {
         val fields = Json.parseToJsonElement(arguments).jsonObject
         return discovery.search(
             "session",

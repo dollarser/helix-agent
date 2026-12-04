@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap

@@ -3,10 +3,6 @@ package com.hilex.app.files
 import android.view.KeyEvent
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.chat.ResourceReferenceConsumptionDeviceTest
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
@@ -16,6 +12,10 @@ import com.hilex.app.test.registeredFixtureToolDescription
 import com.hilex.app.test.registeredFixtureToolName
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.workspace.FileScopePath
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

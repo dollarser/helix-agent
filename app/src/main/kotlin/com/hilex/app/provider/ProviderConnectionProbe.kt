@@ -1,14 +1,14 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CapabilityProbe
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.CapabilityProbe
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 
 @Suppress("LongParameterList")
 internal class ProviderConnectionProbe(
@@ -49,7 +49,7 @@ internal class ProviderConnectionProbe(
     ): ProbeOutcome {
         val account = refreshAccount(providerId)
         if (account != null && !account.ready) {
-            return ProbeOutcome.Failed(1, com.helix.core.model.ModelErrorCode.AUTH, "ACCOUNT_NOT_READY", false)
+            return ProbeOutcome.Failed(1, com.hilex.core.model.ModelErrorCode.AUTH, "ACCOUNT_NOT_READY", false)
         }
         val (token, snapshot) =
             gate.begin(providerId, if (detectCapabilities) "capabilities:$modelId" else "connection") {
@@ -62,7 +62,7 @@ internal class ProviderConnectionProbe(
                 storage.providerConfigs.resolve(providerId) to current
             }
         val config = snapshot.second.copy(model = modelId)
-        if (config.transport is com.helix.core.model.ProviderTransport.OnDeviceLocal) {
+        if (config.transport is com.hilex.core.model.ProviderTransport.OnDeviceLocal) {
             require(modelId == snapshot.second.model)
         }
         val verification = testStatus.modelEvidence.read(providerId, config.transport.cacheKey).verifications[modelId]
@@ -92,7 +92,7 @@ internal class ProviderConnectionProbe(
         } else {
             ProbeOutcome.Failed(
                 0,
-                com.helix.core.model.ModelErrorCode.PROTOCOL,
+                com.hilex.core.model.ModelErrorCode.PROTOCOL,
                 "PROBE_SUPERSEDED",
                 false,
             )
@@ -169,12 +169,12 @@ internal class ProviderConnectionProbe(
 
     private data class Result(
         val outcome: ProbeOutcome,
-        val metadata: Map<String, com.helix.provider.api.ModelMetadata> = emptyMap(),
+        val metadata: Map<String, com.hilex.provider.api.ModelMetadata> = emptyMap(),
         val window: Long? = null,
         val generationAttempted: Boolean = false,
         val sourceFailure: Boolean = false,
         val directoryOnly: Boolean = false,
-        val directory: com.helix.provider.api.ModelCatalogResult.Listed? = null,
+        val directory: com.hilex.provider.api.ModelCatalogResult.Listed? = null,
     )
 
     private suspend fun collectResult(
@@ -184,7 +184,7 @@ internal class ProviderConnectionProbe(
     ): Result =
         try {
             val provider = factory.create(config)
-            if (config.transport is com.helix.core.model.ProviderTransport.Network) onNetworkOperation()
+            if (config.transport is com.hilex.core.model.ProviderTransport.Network) onNetworkOperation()
             val connection =
                 if (!detectCapabilities) {
                     ProviderConnectionCheck.inspect(config, provider, null, verifyGeneration)
@@ -194,7 +194,7 @@ internal class ProviderConnectionProbe(
             val outcome =
                 connection?.outcome ?: managed.probe(config, provider) ?: probe.probe(
                     provider,
-                    includeVision = config.transport !is com.helix.core.model.ProviderTransport.OnDeviceLocal,
+                    includeVision = config.transport !is com.hilex.core.model.ProviderTransport.OnDeviceLocal,
                 )
             val directoryOnly =
                 !detectCapabilities && !verifyGeneration &&
@@ -211,22 +211,22 @@ internal class ProviderConnectionProbe(
                 window,
                 connection?.generationAttempted == true,
                 connection?.sourceFailure == true ||
-                    (outcome is ProbeOutcome.Failed && outcome.code == com.helix.core.model.ModelErrorCode.AUTH),
+                    (outcome is ProbeOutcome.Failed && outcome.code == com.hilex.core.model.ModelErrorCode.AUTH),
                 directoryOnly,
                 connection?.directory,
             )
-        } catch (failure: com.helix.provider.api.local.LocalRuntimeException) {
+        } catch (failure: com.hilex.provider.api.local.LocalRuntimeException) {
             Result(ProbeOutcome.Failed(1, failure.code, failure.code.name, false))
         }
 
     private suspend fun collectMetadata(
-        provider: com.helix.provider.api.ModelProvider,
+        provider: com.hilex.provider.api.ModelProvider,
         config: ProviderConfig,
         outcome: ProbeOutcome,
         directoryOnly: Boolean,
-    ): Map<String, com.helix.provider.api.ModelMetadata> =
+    ): Map<String, com.hilex.provider.api.ModelMetadata> =
         if (!directoryOnly &&
-            (outcome is ProbeOutcome.Ok || config.transport is com.helix.core.model.ProviderTransport.Network)
+            (outcome is ProbeOutcome.Ok || config.transport is com.hilex.core.model.ProviderTransport.Network)
         ) {
             provider.modelMetadata()
         } else {

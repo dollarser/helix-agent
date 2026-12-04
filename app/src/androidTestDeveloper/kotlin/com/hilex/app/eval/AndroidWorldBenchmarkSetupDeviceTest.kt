@@ -2,9 +2,9 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 

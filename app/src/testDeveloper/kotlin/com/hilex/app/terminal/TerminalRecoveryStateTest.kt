@@ -1,10 +1,10 @@
 package com.hilex.app.terminal
 
-import com.helix.runtime.proot.core.PtyProcessIdentity
-import com.helix.runtime.proot.core.PtySessionOrigin
-import com.helix.runtime.proot.core.PtySessionRecord
-import com.helix.runtime.proot.ipc.PtySessionReply
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.runtime.proot.core.PtyProcessIdentity
+import com.hilex.runtime.proot.core.PtySessionOrigin
+import com.hilex.runtime.proot.core.PtySessionRecord
+import com.hilex.runtime.proot.ipc.PtySessionReply
+import com.hilex.tools.framework.ExecutionOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

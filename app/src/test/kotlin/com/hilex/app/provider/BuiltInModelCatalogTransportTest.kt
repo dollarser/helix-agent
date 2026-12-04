@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.account.testAccount
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer

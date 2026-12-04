@@ -21,15 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.provider.api.ProviderContextSettings
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.provider.api.ProviderContextSettings
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.ui.SettingsCheckbox
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")
@@ -88,7 +88,7 @@ internal fun ProviderContextEditor(
     var retry by remember { mutableStateOf(0) }
     var discoveryFailed by remember { mutableStateOf(false) }
     val maximumWindow =
-        if (row.provisioning == com.helix.core.model.ProviderProvisioningKind.ON_DEVICE_ASSET) {
+        if (row.provisioning == com.hilex.core.model.ProviderProvisioningKind.ON_DEVICE_ASSET) {
             32768L
         } else {
             ProviderContextSettings.MAX_WINDOW

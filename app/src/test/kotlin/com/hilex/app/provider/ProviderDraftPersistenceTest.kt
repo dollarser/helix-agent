@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.core.storage.dao.ProviderConfigDao
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.core.storage.repository.ProviderConfigRepository
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.core.storage.dao.ProviderConfigDao
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.repository.ProviderConfigRepository
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 
-PACKAGE = 'com.hilex.agent.advanced'
-SERVICE = PACKAGE + ':helix_js:com.helix.runtime.quickjs.JsExecutionService:'
+PACKAGE = 'com.hilex.agent.pro'
+SERVICE = PACKAGE + ':helix_js:com.hilex.runtime.quickjs.JsExecutionService:'
 CASE = 'com.hilex.app.CodeJavascriptRunDeviceTest#gatewayDeliversOmittedNullAndStructuredInputToJavascript'
 EVENT = re.compile(r'^\s*(\d+\.\d+).*?\b(am_proc_start|am_proc_bound|am_proc_died|am_anr)\s*:\s*\[\d+,(\d+),')
 

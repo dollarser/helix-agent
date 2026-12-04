@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
-import com.helix.extensions.skills.SkillRepository
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.ui.shared.indicatedVerticalScroll
 
 @Composable
 @Suppress("FunctionName")

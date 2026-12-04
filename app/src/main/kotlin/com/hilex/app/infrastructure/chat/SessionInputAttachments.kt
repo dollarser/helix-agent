@@ -1,22 +1,22 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.VisionLimits
-import com.helix.core.model.attachment.AttachmentSendDecision
-import com.helix.core.model.attachment.SnapshotKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.application.attachment.AttachmentContextBlock
-import com.helix.feature.conversation.application.attachment.AttachmentSendAdmission
-import com.helix.feature.conversation.application.input.AcceptedInputDisclosure
-import com.helix.feature.conversation.application.input.InputDeliveryKey
-import com.helix.feature.files.AttachmentSendGate
-import com.helix.feature.files.StagedAttachment
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.model.attachment.AttachmentSendDecision
+import com.hilex.core.model.attachment.SnapshotKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.application.attachment.AttachmentContextBlock
+import com.hilex.feature.conversation.application.attachment.AttachmentSendAdmission
+import com.hilex.feature.conversation.application.input.AcceptedInputDisclosure
+import com.hilex.feature.conversation.application.input.InputDeliveryKey
+import com.hilex.feature.files.AttachmentSendGate
+import com.hilex.feature.files.StagedAttachment
 
 /** Reopens the exact admitted artifact, never normalizes an image again or touches the composer. */
 internal class SessionInputAttachments(
@@ -26,8 +26,8 @@ internal class SessionInputAttachments(
 ) : AcceptedInputDisclosure {
     fun materialize(input: SessionInputRecord): Pair<String, List<MessageAttachmentRepository.Binding>> {
         val text =
-            com.helix.core.model.input.KnowledgeReferences.message(
-                com.helix.feature.conversation.application.input.skillInputText(
+            com.hilex.core.model.input.KnowledgeReferences.message(
+                com.hilex.feature.conversation.application.input.skillInputText(
                     storage.sessionInputs.readText(input),
                     input.skillActivations,
                 ),
@@ -46,16 +46,16 @@ internal class SessionInputAttachments(
         val blocks =
             ready.attachments.mapIndexed { index, value ->
                 when (value) {
-                    is com.helix.core.model.attachment.AttachmentMaterialization.Text -> {
+                    is com.hilex.core.model.attachment.AttachmentMaterialization.Text -> {
                         AttachmentContextBlock.Text(
                             value,
-                            com.helix.core.workspace.FileScopePath.fromModelReference(
+                            com.hilex.core.workspace.FileScopePath.fromModelReference(
                                 storage.artifacts.resolve(input.attachments[index].artifactId).relativePath,
                             ),
                         )
                     }
 
-                    is com.helix.core.model.attachment.AttachmentMaterialization.Image -> {
+                    is com.hilex.core.model.attachment.AttachmentMaterialization.Image -> {
                         AttachmentContextBlock.Image(
                             value.fileName,
                             value.mediaType,
@@ -92,7 +92,7 @@ internal class SessionInputAttachments(
             } ?: return AttachmentSendAdmission.Outcome.Blocked("INPUT_REVISION_CHANGED")
         return AttachmentSendAdmission.admit(
             verified(input),
-            com.helix.feature.conversation.application.input.skillInputText(
+            com.hilex.feature.conversation.application.input.skillInputText(
                 storage.sessionInputs.readText(input),
                 input.skillActivations,
             ),

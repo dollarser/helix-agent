@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginComponentKind
-import com.helix.extensions.plugin.PluginComponentState
+import com.hilex.extensions.plugin.PluginComponentKind
+import com.hilex.extensions.plugin.PluginComponentState
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

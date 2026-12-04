@@ -3,10 +3,10 @@ package com.hilex.app.provider
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.cli.client.CliReplayEntry
-import com.helix.runtime.cli.client.CliReplayMaintenance
 import com.hilex.app.chat.SessionFork
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.cli.client.CliReplayEntry
+import com.hilex.runtime.cli.client.CliReplayMaintenance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,11 +70,11 @@ class SubscriptionReplayRetentionDeviceTest {
             androidx.room.Room
                 .inMemoryDatabaseBuilder(
                     context,
-                    com.helix.core.storage.HelixDatabase::class.java,
+                    com.hilex.core.storage.HelixDatabase::class.java,
                 ).build()
         try {
             val sessions =
-                com.helix.core.storage.repository
+                com.hilex.core.storage.repository
                     .SessionRepository(database.sessionDao())
             sessions.create("", "Fixture", null, null, 1)
             assertEquals(listOf(""), sessions.pageIds(null, 128))

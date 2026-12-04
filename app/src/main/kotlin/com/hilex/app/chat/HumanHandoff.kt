@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.HumanHandoffPort
-import com.helix.feature.conversation.presentation.HumanHandoffState
-import com.helix.feature.conversation.presentation.HumanHandoffUi
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.HumanHandoffPort
+import com.hilex.feature.conversation.presentation.HumanHandoffState
+import com.hilex.feature.conversation.presentation.HumanHandoffUi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

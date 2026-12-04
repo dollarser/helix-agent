@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.conversation
 
 import android.database.sqlite.SQLiteException
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ConversationKnowledge
 import com.hilex.app.knowledge.KnowledgeNoteService
 import com.hilex.app.knowledge.KnowledgeReferenceService
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ConversationKnowledge
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 

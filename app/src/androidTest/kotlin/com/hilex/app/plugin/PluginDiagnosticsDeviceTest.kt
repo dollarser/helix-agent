@@ -2,10 +2,10 @@ package com.hilex.app.plugin
 
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginMeasurement
-import com.helix.extensions.plugin.preferredTools
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.tools.ToolModelSchemaProjection
+import com.hilex.extensions.plugin.PluginMeasurement
+import com.hilex.extensions.plugin.preferredTools
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

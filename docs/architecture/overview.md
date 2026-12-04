@@ -61,7 +61,7 @@ Chat、Plan、Act、Goal 共用执行循环，差异由工具曝光与 Policy �
 
 ## 模块、权限与资源边界
 
-`core:model`、`core:agent`、`core:policy`、`core:workspace` 是 JVM 模块；`infrastructure:storage` 是承载 Room/ContentStore 的 Android Library，不再作为 Core 模块。其 `com.helix.core.storage` 包名、JNI 符号与数据库 schema 身份保留，不代表保留旧 Gradle 模块或兼容门面。`core:agent` 通过中立端口复用，完整 TurnEngine/driver/live owner 在 Core，经闭合生命周期/round 端口工作，Room 持久适配在 App infrastructure；当前没有另一个独立 Turn Server。`feature:conversation` 只依赖所需 Core、provider:api 与 ui:shared；`ui:shared` 不依赖 App、feature 或 storage。真实模块依赖见[Gradle 声明](../../build.gradle.kts)和[模块列表](../../settings.gradle.kts)。
+`core:model`、`core:agent`、`core:policy`、`core:workspace` 是 JVM 模块；`infrastructure:storage` 是承载 Room/ContentStore 的 Android Library，不再作为 Core 模块。其 `com.hilex.core.storage` 包名、JNI 符号与数据库 schema 身份保留，不代表保留旧 Gradle 模块或兼容门面。`core:agent` 通过中立端口复用，完整 TurnEngine/driver/live owner 在 Core，经闭合生命周期/round 端口工作，Room 持久适配在 App infrastructure；当前没有另一个独立 Turn Server。`feature:conversation` 只依赖所需 Core、provider:api 与 ui:shared；`ui:shared` 不依赖 App、feature 或 storage。真实模块依赖见[Gradle 声明](../../build.gradle.kts)和[模块列表](../../settings.gradle.kts)。
 
 一次工具调用按原 Registry 绑定和 schema 校验，进入 live capability / Policy 硬约束、工具可用性与会话授权，再按需要取得精确审批；等待后开始执行前复检取消、权限和绑定。安装、会话选择、系统权限、配置就绪和某次调用的批准分别记录：系统权限满足能力条件，readiness 只说明可观察准备事实，均不能替代 Dispatcher 准入。具体规则归[权限 ADR](../adr/permissions/001-session-authorization.md)和[工具 ADR](../adr/tools/001-descriptor-contract.md)。
 

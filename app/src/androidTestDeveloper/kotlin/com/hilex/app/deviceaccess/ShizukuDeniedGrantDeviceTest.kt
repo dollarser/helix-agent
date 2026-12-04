@@ -2,8 +2,8 @@ package com.hilex.app.deviceaccess
 
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.tools.deviceaccess.ShizukuGrant
-import com.helix.tools.deviceaccess.readShizukuGrant
+import com.hilex.tools.deviceaccess.ShizukuGrant
+import com.hilex.tools.deviceaccess.readShizukuGrant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue

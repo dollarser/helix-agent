@@ -17,8 +17,8 @@ class ToolModelResultTest {
             }
         assertEquals(0, ToolResultReadTool.requestedOffset(input))
         assertEquals(
-            com.helix.tools.framework.ToolSchemaValidation.Valid,
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidation.Valid,
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(ToolResultReadTool.descriptor.inputSchema, input),
         )
         val wrong =
@@ -26,9 +26,9 @@ class ToolModelResultTest {
                 put("path", kotlinx.serialization.json.JsonPrimitive("scope:ws:note.txt"))
             }
         assertTrue(
-            com.helix.tools.framework.ToolSchemaValidator
+            com.hilex.tools.framework.ToolSchemaValidator
                 .validate(ToolResultReadTool.descriptor.inputSchema, wrong)
-                is com.helix.tools.framework.ToolSchemaValidation.Invalid,
+                is com.hilex.tools.framework.ToolSchemaValidation.Invalid,
         )
         for (offset in listOf(
             kotlinx.serialization.json.JsonPrimitive(-1),
@@ -37,9 +37,9 @@ class ToolModelResultTest {
         )) {
             val args = kotlinx.serialization.json.JsonObject(input + ("offset" to offset))
             assertTrue(
-                com.helix.tools.framework.ToolSchemaValidator
+                com.hilex.tools.framework.ToolSchemaValidator
                     .validate(ToolResultReadTool.descriptor.inputSchema, args)
-                    is com.helix.tools.framework.ToolSchemaValidation.Invalid,
+                    is com.hilex.tools.framework.ToolSchemaValidation.Invalid,
             )
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 ToolResultReadTool.requestedOffset(args)
@@ -225,8 +225,8 @@ class ToolModelResultTest {
                     .contains("exitCode"),
             )
             assertEquals(
-                com.helix.tools.framework.ToolSchemaValidation.Valid,
-                com.helix.tools.framework.ToolSchemaValidator
+                com.hilex.tools.framework.ToolSchemaValidation.Valid,
+                com.hilex.tools.framework.ToolSchemaValidator
                     .validate(ToolResultReadTool.outputSchema, page),
             )
         }
@@ -269,8 +269,8 @@ class ToolModelResultTest {
             assertEquals("unknown", logs.getValue("stderr").jsonPrimitive.content)
             assertEquals("unknown", logs.getValue("stdout").jsonPrimitive.content)
             assertEquals(
-                com.helix.tools.framework.ToolSchemaValidation.Valid,
-                com.helix.tools.framework.ToolSchemaValidator
+                com.hilex.tools.framework.ToolSchemaValidation.Valid,
+                com.hilex.tools.framework.ToolSchemaValidator
                     .validate(ToolResultReadTool.outputSchema, page),
             )
         }
@@ -297,8 +297,8 @@ class ToolModelResultTest {
         do {
             val page = ToolResultReadTool.page(reference, payload, offset)
             assertEquals(
-                com.helix.tools.framework.ToolSchemaValidation.Valid,
-                com.helix.tools.framework.ToolSchemaValidator
+                com.hilex.tools.framework.ToolSchemaValidation.Valid,
+                com.hilex.tools.framework.ToolSchemaValidator
                     .validate(ToolResultReadTool.outputSchema, page),
             )
             assertTrue(page.toString().toByteArray().size < 16_384)
@@ -324,8 +324,8 @@ class ToolModelResultTest {
             assertEquals(8192, first.getValue("nextOffset").jsonPrimitive.int)
             assertTrue(first.toString().toByteArray().size < 65_536)
             assertEquals(
-                com.helix.tools.framework.ToolSchemaValidation.Valid,
-                com.helix.tools.framework.ToolSchemaValidator
+                com.hilex.tools.framework.ToolSchemaValidation.Valid,
+                com.hilex.tools.framework.ToolSchemaValidator
                     .validate(ToolResultReadTool.outputSchema, first),
             )
             val last = ToolResultReadTool.page("t/c", payload, 8192, maxCharacters = 8192)

@@ -40,7 +40,7 @@ python3 scripts/with-host-slot.py -- python3 scripts/run-owned-emulator.py \
   --raw-results \
   --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk \
   --test-apk app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk \
-  --runner com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner \
+  --runner com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner \
   --classes YOUR_CURRENT_CLASSES --output build/debug/YOUR_FRESH_ATTEMPT
 ```
 

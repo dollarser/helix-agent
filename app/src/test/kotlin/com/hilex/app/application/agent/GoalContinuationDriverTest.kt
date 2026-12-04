@@ -1,13 +1,13 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.Goal
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.model.AgentMode
-import com.helix.core.model.CorrelationId
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalId
-import com.helix.core.model.GoalState
-import com.helix.core.model.TurnBudgets
+import com.hilex.core.agent.Goal
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.CorrelationId
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalId
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.TurnBudgets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.SharedSheet
 import com.hilex.app.R
+import com.hilex.ui.shared.SharedSheet
 
 /** A fixed entry opens the same settings authorities without displacing conversation navigation. */
 @Composable

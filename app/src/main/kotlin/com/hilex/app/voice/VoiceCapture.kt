@@ -33,7 +33,7 @@ class VoiceCapture(
         val failure: Failure? = null,
         val committedText: String = "",
         val serviceFailure: SpeechFailure? = null,
-        val errorDetails: com.helix.provider.api.wire.HttpFailureDetails? = null,
+        val errorDetails: com.hilex.provider.api.wire.HttpFailureDetails? = null,
     ) {
         val retryable get() = phase == Phase.FAILED || (phase == Phase.REVIEW && text.isBlank())
         val processing get() = phase in setOf(Phase.LOADING, Phase.FINISHING)

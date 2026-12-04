@@ -1,13 +1,13 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.Clock
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.goals.ConversationGoals
-import com.helix.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.app.chat.GoalSummaryQuery
 import com.hilex.app.infrastructure.agent.RoomGoalBlockerResolution
 import com.hilex.app.infrastructure.agent.RoomGoalOwnership
 import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
+import com.hilex.core.model.Clock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.goals.ConversationGoals
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -17,7 +17,7 @@ internal class RoomConversationGoals(
     private val storage: HelixStorage,
     private val clock: Clock,
     private val idGenerator: () -> String,
-    private val contextFits: suspend (sessionId: String, goal: com.helix.core.storage.mapping.StoredGoal) -> Boolean,
+    private val contextFits: suspend (sessionId: String, goal: com.hilex.core.storage.mapping.StoredGoal) -> Boolean,
     private val turnGate: Any,
     private val goalReminderSync: (String) -> Unit,
 ) : ConversationGoals {
@@ -25,7 +25,7 @@ internal class RoomConversationGoals(
     override suspend fun createGoal(
         objective: String,
         criteria: List<String>,
-        budgets: com.helix.core.model.GoalBudgets,
+        budgets: com.hilex.core.model.GoalBudgets,
     ): String =
         withContext(Dispatchers.IO) {
             RoomGoalRunCommands(storage, clock, idGenerator).create(objective, criteria, budgets)
@@ -48,7 +48,7 @@ internal class RoomConversationGoals(
             val checkpoint =
                 delayMillis?.let {
                     require(it >= 0)
-                    com.helix.core.agent
+                    com.hilex.core.agent
                         .Checkpoint(Math.addExact(clock.now().toEpochMilli(), it))
                 }
             val changed = RoomGoalRunCommands(storage, clock, idGenerator).setCheckpoint(goalId, checkpoint)
@@ -77,7 +77,7 @@ internal class RoomConversationGoals(
 
     override suspend fun updateGoalBudgets(
         goalId: String,
-        budgets: com.helix.core.model.GoalBudgets,
+        budgets: com.hilex.core.model.GoalBudgets,
         expectedRevision: Long?,
     ): Boolean =
         withContext(Dispatchers.IO) {
@@ -102,7 +102,7 @@ internal class RoomConversationGoals(
                     val control = storage.goalControls.find(goalId)
                     val editable = goal.planId == null && goal.state in EDITABLE_STATES
                     val valid =
-                        objective.isNotBlank() && objective.length <= com.helix.core.agent.Goal.MAX_OBJECTIVE_LENGTH
+                        objective.isNotBlank() && objective.length <= com.hilex.core.agent.Goal.MAX_OBJECTIVE_LENGTH
                     val unchanged = (control?.revision ?: 0) == revision && control?.pendingJson == null
                     // A refused edit must not claim an unbound Goal as a side effect.
                     if (unchanged && editable && valid) {

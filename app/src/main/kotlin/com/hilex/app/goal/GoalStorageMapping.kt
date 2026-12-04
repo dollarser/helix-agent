@@ -1,16 +1,16 @@
 package com.hilex.app.goal
 
-import com.helix.core.agent.Checkpoint
-import com.helix.core.agent.Criterion
-import com.helix.core.agent.Goal
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.model.CorrelationId
-import com.helix.core.model.GoalId
-import com.helix.core.model.GoalState
-import com.helix.core.model.PlanId
-import com.helix.core.model.Sha256
-import com.helix.core.storage.criteria.StoredCriterion
-import com.helix.core.storage.mapping.StoredGoal
+import com.hilex.core.agent.Checkpoint
+import com.hilex.core.agent.Criterion
+import com.hilex.core.agent.Goal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.model.CorrelationId
+import com.hilex.core.model.GoalId
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.Sha256
+import com.hilex.core.storage.criteria.StoredCriterion
+import com.hilex.core.storage.mapping.StoredGoal
 
 internal fun StoredGoal.toRuntimeGoal(): Goal =
     Goal(

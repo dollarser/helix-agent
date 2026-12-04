@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
 import android.content.Context
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.SubscriptionRecoveredOutput
-import com.helix.provider.api.SubscriptionRecoveryStatus
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.SubscriptionRecoveredOutput
+import com.hilex.provider.api.SubscriptionRecoveryStatus
 
 /** Shared variant contract; Consumer supplies no registration, client, probe override or account UI. */
 internal interface SubscriptionProviderIntegration {

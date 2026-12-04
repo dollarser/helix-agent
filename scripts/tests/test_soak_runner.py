@@ -15,7 +15,7 @@ spec.loader.exec_module(runner)
 class SoakRunnerTest(unittest.TestCase):
     def test_live_mobile_workload_is_explicit_and_cannot_replace_resource_inputs(self):
         identity = runner.workload_identity('mobile-model', 'developer')
-        self.assertEqual(identity['measure_pkg'], 'com.hilex.agent.advanced')
+        self.assertEqual(identity['measure_pkg'], 'com.hilex.agent.pro')
         self.assertIn('ContinuousMobileModelResourceDeviceTest', identity['test'])
         with self.assertRaises(ValueError):
             runner.workload_identity('mobile-model', 'consumer')
@@ -93,8 +93,8 @@ class SoakRunnerTest(unittest.TestCase):
 
     def test_developer_uses_its_own_app_and_runner_without_mutating_defaults(self):
         identity = runner.workload_identity('app', 'developer')
-        self.assertEqual(identity['measure_pkg'], 'com.hilex.agent.advanced')
-        self.assertEqual(identity['component'], 'com.hilex.agent.advanced.test/com.hilex.app.HelixAndroidJUnitRunner')
+        self.assertEqual(identity['measure_pkg'], 'com.hilex.agent.pro')
+        self.assertEqual(identity['component'], 'com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner')
         self.assertEqual(runner.WORKLOADS['app']['measure_pkg'], 'com.hilex.agent')
 
     def test_invalid_flavor_and_misattributed_library_fail_before_adb(self):

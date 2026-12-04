@@ -6,12 +6,12 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.feature.files.SafAccessMode
 import com.hilex.app.AppContainer
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.feature.files.SafAccessMode
 import kotlinx.coroutines.CancellationException
 import java.nio.file.Files
 import java.nio.file.Path

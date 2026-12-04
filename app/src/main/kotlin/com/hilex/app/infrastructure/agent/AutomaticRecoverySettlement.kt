@@ -1,16 +1,16 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
-import com.helix.core.agent.TurnInterruptionNotice
-import com.helix.core.model.Clock
-import com.helix.core.model.ErrorCode
-import com.helix.core.model.HelixError
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.goal.toRuntimeGoal
 import com.hilex.app.goal.toStoredGoal
 import com.hilex.app.recovery.GoalUsageReservations
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.agent.GoalReducer
+import com.hilex.core.agent.TurnInterruptionNotice
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ErrorCode
+import com.hilex.core.model.HelixError
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 
 /** Ends recovery without rewriting any original executor result, review decision, or ownership lease. */
 internal class AutomaticRecoverySettlement(
@@ -51,7 +51,7 @@ internal class AutomaticRecoverySettlement(
 
     /** Called only within the lifecycle transaction; one message per original task. */
     private fun appendNotice(
-        parent: com.helix.core.storage.entity.TurnEntity,
+        parent: com.hilex.core.storage.entity.TurnEntity,
         inspectionFailed: Boolean,
     ) {
         val original = AutomaticRecoveryPolicy.noticeOwner(parent, storage.turns::resolve)

@@ -1,17 +1,17 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.LocalToolCallBatch
-import com.helix.core.agent.SettledCall
-import com.helix.core.agent.TestRunResult
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolDispatchOutcome
+import com.hilex.core.agent.LocalToolCallBatch
+import com.hilex.core.agent.SettledCall
+import com.hilex.core.agent.TestRunResult
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.application.tools.ToolFailureContent
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Encodes ordered tool messages; never dispatches or settles a call. */
 internal class ChatToolMessageEncoder(
@@ -110,7 +110,7 @@ internal class ChatToolMessageEncoder(
         )
     }
 
-    private fun visualArtifact(settled: SettledCall): com.helix.core.model.VisualArtifact? {
+    private fun visualArtifact(settled: SettledCall): com.hilex.core.model.VisualArtifact? {
         val outcome = settled.outcome
         val visual =
             when (outcome) {

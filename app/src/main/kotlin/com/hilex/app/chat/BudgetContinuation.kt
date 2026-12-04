@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.BudgetStopReasons
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.TurnEntity
+import com.hilex.core.agent.BudgetStopReasons
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.TurnEntity
 
 /** Explicit user continuation of settled ordinary work. Goal activation keeps its own path. */
 internal object BudgetContinuation {

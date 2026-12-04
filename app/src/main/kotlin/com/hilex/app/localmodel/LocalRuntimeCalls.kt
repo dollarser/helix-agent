@@ -1,7 +1,7 @@
 package com.hilex.app.localmodel
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.local.LocalRuntimeException
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.local.LocalRuntimeException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.SynchronousQueue

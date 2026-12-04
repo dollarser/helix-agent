@@ -4,11 +4,11 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.MainActivity
 import com.hilex.app.ui.container
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.storage.HelixStorage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -59,12 +59,12 @@ class SessionProjectionLoadDeviceTest {
                 val building =
                     storage.turns.updateState(
                         turn,
-                        com.helix.core.model.TurnState.BUILDING_CONTEXT,
+                        com.hilex.core.model.TurnState.BUILDING_CONTEXT,
                         0,
                         null,
                         null,
                     )
-                storage.turns.updateState(building, com.helix.core.model.TurnState.FAILED, 0, i.toLong(), "SYNTHETIC")
+                storage.turns.updateState(building, com.hilex.core.model.TurnState.FAILED, 0, i.toLong(), "SYNTHETIC")
                 storage.messages.append("projection-message-$i", HEAVY, turn.id, "USER", "TEXT", body)
             }
         }

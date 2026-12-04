@@ -1,12 +1,12 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.extensions.plugin.PluginTaskIdentity
-import com.helix.tools.framework.ApprovalRequest
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDescriptor
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.extensions.plugin.PluginTaskIdentity
+import com.hilex.tools.framework.ApprovalRequest
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDescriptor
 import kotlinx.serialization.json.JsonObject
 
 /** App execution entry points; conversation presentation does not own dispatch. */

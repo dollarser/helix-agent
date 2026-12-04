@@ -1,15 +1,15 @@
 package com.hilex.app.proot
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.workspace.AtomicFileWriter
-import com.helix.core.workspace.FileScopePath
-import com.helix.runtime.proot.core.JobArchiveLimits
-import com.helix.runtime.proot.core.ZipJobExtractor
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotJobRecordCodec
-import com.helix.runtime.proot.ipc.ProotJobState
 import com.hilex.app.APP_SCOPE_ID
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.workspace.AtomicFileWriter
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.runtime.proot.core.JobArchiveLimits
+import com.hilex.runtime.proot.core.ZipJobExtractor
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotJobRecordCodec
+import com.hilex.runtime.proot.ipc.ProotJobState
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -205,7 +205,7 @@ internal class ProotResultStore(
                 .listBySession(session)
                 .filter { it.turnId == turnId && it.relativePath.startsWith(prefix) }
                 .map {
-                    com.helix.runtime.proot.core.JobManifestEntry(
+                    com.hilex.runtime.proot.core.JobManifestEntry(
                         "output/" + it.relativePath.removePrefix(prefix),
                         it.sha256,
                         it.size,
@@ -271,7 +271,7 @@ internal fun ProotResultStore.hasSavedLogs(
         false // No binding for a pre-execution failure.
     } catch (_: IllegalStateException) {
         false // Local archive no longer matches its registered identity.
-    } catch (_: com.helix.runtime.proot.ipc.ProotIpcException) {
+    } catch (_: com.hilex.runtime.proot.ipc.ProotIpcException) {
         false // Invalid job identity.
     } catch (_: java.io.IOException) {
         false

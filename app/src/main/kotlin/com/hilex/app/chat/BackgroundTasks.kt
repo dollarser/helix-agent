@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 
 /** Durable Turn identities, independent of whichever conversation is on screen. */
 data class BackgroundTaskUi(

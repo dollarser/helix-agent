@@ -21,20 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.Clock
-import com.helix.core.model.SafetyProfile
-import com.helix.core.policy.GrantState
-import com.helix.core.policy.UserScope
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.root.LibsuRootAccess
-import com.helix.tools.root.RootAccessStatus
-import com.helix.tools.root.RootGrantState
-import com.helix.tools.root.RootRequestStatus
-import com.helix.tools.root.RootServiceState
-import com.helix.tools.root.RootSessionManager
-import com.helix.tools.root.RootSessionStatus
-import com.helix.tools.root.RootTools
 import com.hilex.app.R
+import com.hilex.core.model.Clock
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.policy.GrantState
+import com.hilex.core.policy.UserScope
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.root.LibsuRootAccess
+import com.hilex.tools.root.RootAccessStatus
+import com.hilex.tools.root.RootGrantState
+import com.hilex.tools.root.RootRequestStatus
+import com.hilex.tools.root.RootServiceState
+import com.hilex.tools.root.RootSessionManager
+import com.hilex.tools.root.RootSessionStatus
+import com.hilex.tools.root.RootTools
 import kotlinx.coroutines.delay
 
 /** Developer-only explicit Root capability and short-lived RootSession UI. */
@@ -49,14 +49,14 @@ internal object RootModule {
         registry: ToolRegistry,
     ) {
         if (access != null) return
-        com.helix.tools.deviceaccess.DeviceAccess.configure(
+        com.hilex.tools.deviceaccess.DeviceAccess.configure(
             context,
             "root-diagnostics",
-            com.helix.tools.root.HelixRootService::class.java,
+            com.hilex.tools.root.HelixRootService::class.java,
         )
         val rootAccess =
             checkNotNull(
-                com.helix.tools.deviceaccess.DeviceAccess
+                com.hilex.tools.deviceaccess.DeviceAccess
                     .root("root-diagnostics"),
             )
         val manager = RootSessionManager(clock, rootAccess::status, rootAccess::disconnect)
@@ -73,7 +73,7 @@ internal object RootModule {
         }
 
     fun onAppBackgrounded() {
-        com.helix.tools.deviceaccess.DeviceAccess
+        com.hilex.tools.deviceaccess.DeviceAccess
             .onAppBackgrounded("root-diagnostics")
     }
 
@@ -134,7 +134,7 @@ internal object RootModule {
                 Button(
                     onClick = {
                         val result =
-                            com.helix.tools.deviceaccess.DeviceAccess
+                            com.hilex.tools.deviceaccess.DeviceAccess
                                 .connectRoot("root-diagnostics")
                         if (result != RootRequestStatus.ALREADY_GRANTED) sessionStatus = sessionManager.status()
                     },

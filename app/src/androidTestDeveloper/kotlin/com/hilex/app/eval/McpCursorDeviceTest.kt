@@ -1,14 +1,14 @@
 package com.hilex.app.eval
 
-import com.helix.extensions.mcp.McpClientSession
-import com.helix.extensions.mcp.McpMetadataLimits
-import com.helix.extensions.mcp.McpMetadataSnapshot
-import com.helix.extensions.mcp.McpResourceBlob
-import com.helix.extensions.mcp.McpResourcePage
-import com.helix.extensions.mcp.McpResourceTools
-import com.helix.extensions.mcp.McpServerIdentity
-import com.helix.extensions.mcp.McpToolResult
-import com.helix.extensions.mcp.McpToolResultLimits
+import com.hilex.extensions.mcp.McpClientSession
+import com.hilex.extensions.mcp.McpMetadataLimits
+import com.hilex.extensions.mcp.McpMetadataSnapshot
+import com.hilex.extensions.mcp.McpResourceBlob
+import com.hilex.extensions.mcp.McpResourcePage
+import com.hilex.extensions.mcp.McpResourceTools
+import com.hilex.extensions.mcp.McpServerIdentity
+import com.hilex.extensions.mcp.McpToolResult
+import com.hilex.extensions.mcp.McpToolResultLimits
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

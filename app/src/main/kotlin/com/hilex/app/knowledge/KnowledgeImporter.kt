@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,7 +30,7 @@ internal fun knowledgeOriginal(
     store: KnowledgeStore,
     item: CollectedSource,
     index: Int,
-): com.helix.core.storage.content.DocumentStorage.File {
+): com.hilex.core.storage.content.DocumentStorage.File {
     require(item.id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
     val files = JSONArray(item.filesJson)
     require(files.length() <= MAX_FILES && index in 0 until files.length())

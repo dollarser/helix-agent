@@ -1,6 +1,6 @@
 package com.hilex.app.goal
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 
 /** User-only deletion: keep active run state intact and cancel reminders before removing their owner. */
 internal class GoalDeletionCoordinator(

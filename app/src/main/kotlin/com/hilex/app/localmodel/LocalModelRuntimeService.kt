@@ -30,7 +30,7 @@ class LocalModelRuntimeService : Service() {
                         checkCaller()
                         check(active == null)
                         require(contextTokens in 512..32768 && threads in 1..8)
-                        require(size in 1..com.helix.provider.api.local.ModelAssetRef.MAX_ASSET_BYTES)
+                        require(size in 1..com.hilex.provider.api.local.ModelAssetRef.MAX_ASSET_BYTES)
                         require(sha256.matches(Regex("[a-f0-9]{64}")))
                         // Hash the handed-off descriptor, not a re-opened path.
                         val digest = MessageDigest.getInstance("SHA-256")

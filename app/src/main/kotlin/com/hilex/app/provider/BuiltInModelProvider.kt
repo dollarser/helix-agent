@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderCheckResult
 
 /** Reuses the protocol adapter; a catalog reply alone never proves generation authorization. */
 internal class BuiltInModelProvider(
@@ -12,15 +12,15 @@ internal class BuiltInModelProvider(
     private val window: suspend (String) -> Long?,
 ) : ModelProvider by delegate {
     override fun stream(
-        request: com.helix.core.model.ModelRequest,
-    ): kotlinx.coroutines.flow.Flow<com.helix.core.model.ModelEvent> {
+        request: com.hilex.core.model.ModelRequest,
+    ): kotlinx.coroutines.flow.Flow<com.hilex.core.model.ModelEvent> {
         if (request.model != BuiltInModel.MODEL_ID) return delegate.stream(request)
         // OFF must be explicit: Luna defaults to medium when the parameter is omitted.
         val normalized =
             request.copy(
                 reasoning =
-                    if (request.reasoning == com.helix.core.model.ReasoningEffort.OFF) {
-                        com.helix.core.model.ReasoningEffort
+                    if (request.reasoning == com.hilex.core.model.ReasoningEffort.OFF) {
+                        com.hilex.core.model.ReasoningEffort
                             .fromWire("none")
                     } else {
                         request.reasoning
@@ -50,7 +50,7 @@ internal class BuiltInModelProvider(
 
             ModelCatalogResult.Unsupported -> {
                 ProviderCheckResult.Failed(
-                    com.helix.core.model.ModelErrorCode.PROTOCOL,
+                    com.hilex.core.model.ModelErrorCode.PROTOCOL,
                     "Model directory unavailable",
                     false,
                 )

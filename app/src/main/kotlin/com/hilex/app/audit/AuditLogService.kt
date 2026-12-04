@@ -1,9 +1,9 @@
 package com.hilex.app.audit
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.AuditEventCursor
 import com.hilex.app.approval.AuditLogFilter
 import com.hilex.app.approval.DispatchAuditRecord
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.AuditEventCursor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

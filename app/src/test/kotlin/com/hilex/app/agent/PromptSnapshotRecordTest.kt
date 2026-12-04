@@ -1,9 +1,9 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.PromptScope
-import com.helix.core.agent.PromptSection
-import com.helix.core.agent.PromptSource
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.PromptScope
+import com.hilex.core.agent.PromptSection
+import com.hilex.core.agent.PromptSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -54,10 +54,10 @@ class PromptSnapshotRecordTest {
                         PromptScope.SKILL,
                         PromptSource.EXTERNAL_CONTENT,
                         identity =
-                            com.helix.core.agent
+                            com.hilex.core.agent
                                 .PromptContentIdentity("fixture", "revision", "resource"),
                         readReference =
-                            com.helix.core.agent.PromptContentReadReference(
+                            com.hilex.core.agent.PromptContentReadReference(
                                 "skills_read",
                                 "{\"name\":\"fixture\",\"snapshotHash\":\"revision\"}",
                             ),
@@ -138,7 +138,7 @@ class PromptSnapshotRecordTest {
     private fun snapshot(
         base: String,
         goal: String,
-    ): com.helix.core.agent.PromptSnapshot {
+    ): com.hilex.core.agent.PromptSnapshot {
         val registry =
             PromptRegistry()
                 .register(

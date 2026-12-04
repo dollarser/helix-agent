@@ -6,7 +6,7 @@
 
 - [应用构建](../../../app/build.gradle.kts)启用当前 AGP 的 Release R8 代码和资源优化；规则放在 `app/src/*/keepRules/`，保留平台默认规则，只对已核实的可选 TLS、桌面 JMX 和未提供的 ZIP 解码器精确处理。
 - 默认构建保留 arm64-v8a/x86_64 开发覆盖；[分发脚本](../../../scripts/build-release-apks.sh)分别生成两个 ABI、两个渠道的 unsigned Release APK，保存各自 mapping、元数据及校验值，并逐包运行制品门禁。x86_64 的 PRoot/FFmpeg 限制保持，不能把打包通过解释为这些能力可执行。
-- [构建编码器](../../../scripts/prepare-rootfs-payload.py)校验锁定 tar，生成确定性单流 XZ 并验证往返；APK 只携带压缩资产。[运行时解码器](../../../runtime/proot-core/src/main/kotlin/com/helix/runtime/proot/core/RootFsCompression.kt)限制输入、输出及字典内存，拒绝损坏、截断、拼接流和尾随数据，响应线程中断并关闭流。安装器继续校验原 tar 身份、原子激活与失败清理。
+- [构建编码器](../../../scripts/prepare-rootfs-payload.py)校验锁定 tar，生成确定性单流 XZ 并验证往返；APK 只携带压缩资产。[运行时解码器](../../../runtime/proot-core/src/main/kotlin/com/hilex/runtime/proot/core/RootFsCompression.kt)限制输入、输出及字典内存，拒绝损坏、截断、拼接流和尾随数据，响应线程中断并关闭流。安装器继续校验原 tar 身份、原子激活与失败清理。
 - XZ for Java 固定版本及校验元数据已纳入依赖管理，来源和许可补入随包说明。未删除 Python、Node、Git、媒体能力或许可证材料，未引入下载式 Runtime。RootFS 包裁剪的收益较小且会改变已锁定运行环境，本轮保留。
 - [最终 APK 门禁](../../../scripts/verify-integrated-runtime-apks.py)验证实际 ABI、必需 native 库、R8 mapping 对应的 DEX 定义、进程/权限/渠道以及解码后的 RootFS。门禁不靠保留无用类获得可扫描名称。
 

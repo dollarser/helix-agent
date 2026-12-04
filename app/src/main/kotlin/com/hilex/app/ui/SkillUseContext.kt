@@ -1,10 +1,10 @@
 package com.hilex.app.ui
 
 import androidx.compose.runtime.saveable.listSaver
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.PluginSetupReason
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 
 internal val skillKeySaver =
     listSaver<SkillKey?, String>(
@@ -20,8 +20,8 @@ internal data class SkillUseContext(
 )
 
 internal data class StandaloneSkillUseHost(
-    val repository: com.helix.extensions.skills.SkillRepository?,
+    val repository: com.hilex.extensions.skills.SkillRepository?,
     val plugins: PluginService,
-    val invoke: (suspend (String, com.helix.extensions.skills.UserSkillActivation) -> Boolean)?,
+    val invoke: (suspend (String, com.hilex.extensions.skills.UserSkillActivation) -> Boolean)?,
     val configure: (String, PluginSetupReason?) -> Unit,
 )

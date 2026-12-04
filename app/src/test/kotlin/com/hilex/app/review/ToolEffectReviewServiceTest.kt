@@ -1,18 +1,18 @@
 package com.hilex.app.review
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolEffectReviewDecision
-import com.helix.core.model.TurnState
-import com.helix.core.storage.dao.ToolCallDao
-import com.helix.core.storage.dao.ToolCallReviewDao
-import com.helix.core.storage.dao.TurnDao
-import com.helix.core.storage.dao.WindowToolCall
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.storage.entity.ToolCallReviewEntity
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.core.storage.repository.ToolCallRepository
-import com.helix.core.storage.repository.ToolCallReviewRepository
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolEffectReviewDecision
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.dao.ToolCallDao
+import com.hilex.core.storage.dao.ToolCallReviewDao
+import com.hilex.core.storage.dao.TurnDao
+import com.hilex.core.storage.dao.WindowToolCall
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.entity.ToolCallReviewEntity
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.core.storage.repository.ToolCallRepository
+import com.hilex.core.storage.repository.ToolCallReviewRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -271,7 +271,7 @@ class ToolEffectReviewServiceTest {
 
         override fun backgroundMetadata(
             ids: List<String>,
-        ): List<com.helix.core.storage.entity.BackgroundTurnMetadata> = error("Not used by this repository fixture")
+        ): List<com.hilex.core.storage.entity.BackgroundTurnMetadata> = error("Not used by this repository fixture")
 
         override fun unsettled(
             sessionId: String,

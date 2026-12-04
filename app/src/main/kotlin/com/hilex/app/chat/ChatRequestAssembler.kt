@@ -1,26 +1,5 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ContextCapacity
-import com.helix.core.agent.ContextCheckpoint
-import com.helix.core.agent.ModePolicy
-import com.helix.core.agent.PromptSection
-import com.helix.core.agent.PromptSnapshot
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.ToolModeProfile
-import com.helix.core.agent.TurnContextAssembler
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.VisionLimits
-import com.helix.core.model.hasRequestBoundary
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.SessionWorkspaceEntity
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.core.workspace.FileScopePath
-import com.helix.extensions.plugin.contentContributions
-import com.helix.extensions.plugin.preferredTools
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextPressure
@@ -43,6 +22,27 @@ import com.hilex.app.provider.ProviderService
 import com.hilex.app.search.NativeWebSearchAdmission
 import com.hilex.app.skills.directSkillToolNames
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.ContextCapacity
+import com.hilex.core.agent.ContextCheckpoint
+import com.hilex.core.agent.ModePolicy
+import com.hilex.core.agent.PromptSection
+import com.hilex.core.agent.PromptSnapshot
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.ToolModeProfile
+import com.hilex.core.agent.TurnContextAssembler
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.model.hasRequestBoundary
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SessionWorkspaceEntity
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.plugin.contentContributions
+import com.hilex.extensions.plugin.preferredTools
 
 /**
  * The single context-construction system (HX2-03; the doc section 34 ContextEngine entry):
@@ -61,17 +61,17 @@ internal class ChatRequestAssembler(
     private val toolPipeline: ToolPipeline,
     private val attachmentStaging: AttachmentStagingSupport,
     /** Resolves authorized workspace instructions for every request, including non-goal turns. */
-    private val projectInstructionsReader: (com.helix.core.workspace.FileScopePath) -> String = { "" },
+    private val projectInstructionsReader: (com.hilex.core.workspace.FileScopePath) -> String = { "" },
     private val memory: com.hilex.app.memory.MemoryService? = null,
     private val toolVisionConsent: com.hilex.app.vision.ToolVisionConsent =
         com.hilex.app.vision
             .ToolVisionConsent(
                 storage.interactionReceipts,
-                com.helix.core.model
+                com.hilex.core.model
                     .SystemClock(),
             ),
     private val nativeWebSearchEnabled: () -> Boolean = { false },
-    private val profile: () -> com.helix.core.model.SafetyProfile = { com.helix.core.model.SafetyProfile.STANDARD },
+    private val profile: () -> com.hilex.core.model.SafetyProfile = { com.hilex.core.model.SafetyProfile.STANDARD },
 ) : TurnContextAssembler {
     private val imageVerifier = ImageReferenceVerifier(storage, attachmentStaging)
 
@@ -83,7 +83,7 @@ internal class ChatRequestAssembler(
     private val systemPromptFacts = StoredSystemPromptFactsProvider(storage, projectInstructionsReader, memory)
 
     private fun SessionWorkspaceEntity.snapshot() =
-        com.helix.core.agent
+        com.hilex.core.agent
             .WorkspaceBindingSnapshot(sessionId, workspaceId, relativePath, revision)
 
     // AgentLoop port (HX2-02): the loop-facing names of the two plain request paths.
@@ -114,7 +114,7 @@ internal class ChatRequestAssembler(
             val projected = ContextCapacity.projectRequest(request, settings)
             val floor = ContextPressure.inputFloor(storage, sessionId, null, target.model)
             ContextCapacity.requestFailure(projected, maxOf(projected.inputTokens(), floor), settings.window) == null
-        } catch (_: com.helix.core.agent.ContextCapacityException) {
+        } catch (_: com.hilex.core.agent.ContextCapacityException) {
             false
         }
 
@@ -287,7 +287,7 @@ internal class ChatRequestAssembler(
         control: RunControlConfig,
         recoveryOnly: Boolean,
         directNames: Set<String>,
-        skillSelectors: Map<String, com.helix.extensions.skills.SkillKey>,
+        skillSelectors: Map<String, com.hilex.extensions.skills.SkillKey>,
     ): List<ModelToolSchema> {
         val preferred =
             toolPipeline.plugins?.preferredTools(sessionId).orEmpty() +
@@ -306,7 +306,7 @@ internal class ChatRequestAssembler(
                         (com.hilex.app.memory.MemoryTools.reads + com.hilex.app.memory.MemoryTools.writes) ||
                         memory?.enabled == true
                 }.filter {
-                    !recoveryOnly || it.operationClass == com.helix.core.model.ToolOperationClass.READ_ONLY
+                    !recoveryOnly || it.operationClass == com.hilex.core.model.ToolOperationClass.READ_ONLY
                 }.filter {
                     it.name.value !in GoalLifecycleTools.names ||
                         control.mode != AgentMode.PLAN
@@ -324,7 +324,7 @@ internal class ChatRequestAssembler(
                 it.name.value !in
                     (com.hilex.app.memory.MemoryTools.reads + com.hilex.app.memory.MemoryTools.writes) ||
                     memory?.enabled == true
-            }.filter { !recoveryOnly || it.operationClass == com.helix.core.model.ToolOperationClass.READ_ONLY }
+            }.filter { !recoveryOnly || it.operationClass == com.hilex.core.model.ToolOperationClass.READ_ONLY }
             .filter {
                 it.name.value !in GoalLifecycleTools.names || control.mode != AgentMode.PLAN
             }.let {
@@ -354,9 +354,9 @@ internal class ChatRequestAssembler(
     private data class History(
         val messages: List<ModelMessage>,
         val messageIds: Set<String>,
-        val messageRefs: List<com.helix.core.model.MessageRefEntry> = emptyList(),
+        val messageRefs: List<com.hilex.core.model.MessageRefEntry> = emptyList(),
         val checkpoint: Long? = null,
-        val snapshot: com.helix.core.agent.ContextSourceSnapshot? = null,
+        val snapshot: com.hilex.core.agent.ContextSourceSnapshot? = null,
         val reviewKind: String? = null,
         val reviewToolAvailable: Boolean = false,
     )
@@ -470,9 +470,9 @@ internal class ChatRequestAssembler(
         snapshot: com.hilex.app.agent.ContextHistory.Snapshot,
         currentTurnId: String?,
         predecessorId: String?,
-    ): com.helix.core.agent.ContextSourceSnapshot? =
+    ): com.hilex.core.agent.ContextSourceSnapshot? =
         currentTurnId?.let {
-            com.helix.core.agent.ContextSourceSnapshot(
+            com.hilex.core.agent.ContextSourceSnapshot(
                 com.hilex.app.agent.ContextHistoryMapping.rows(storage, snapshot.rows) {
                     snapshot.contents.getValue(it.id)
                 },
@@ -501,18 +501,18 @@ internal class ChatRequestAssembler(
 
     private fun toMessageRefs(
         historyRows: List<ChatHistoryBuilder.PersistedRow>,
-    ): List<com.helix.core.model.MessageRefEntry> =
+    ): List<com.hilex.core.model.MessageRefEntry> =
         historyRows.mapNotNull { row ->
             val id = row.messageId ?: return@mapNotNull null
             val role =
                 when (row.role.uppercase()) {
-                    "USER" -> com.helix.core.model.MessageRefEntry.ROLE_USER
-                    "ASSISTANT" -> com.helix.core.model.MessageRefEntry.ROLE_ASSISTANT
-                    "TOOL" -> com.helix.core.model.MessageRefEntry.ROLE_TOOL
-                    "SYSTEM" -> com.helix.core.model.MessageRefEntry.ROLE_SYSTEM
+                    "USER" -> com.hilex.core.model.MessageRefEntry.ROLE_USER
+                    "ASSISTANT" -> com.hilex.core.model.MessageRefEntry.ROLE_ASSISTANT
+                    "TOOL" -> com.hilex.core.model.MessageRefEntry.ROLE_TOOL
+                    "SYSTEM" -> com.hilex.core.model.MessageRefEntry.ROLE_SYSTEM
                     else -> return@mapNotNull null
                 }
-            com.helix.core.model
+            com.hilex.core.model
                 .MessageRefEntry(id, role)
         }
 
@@ -581,7 +581,7 @@ internal fun orderedChatHistory(
     messages.filter { it.leadingSystem } + listOfNotNull(summary) + messages.filterNot { it.leadingSystem }
 
 internal fun reviewHistoryRows(
-    rows: List<com.helix.core.storage.entity.MessageEntity>,
+    rows: List<com.hilex.core.storage.entity.MessageEntity>,
     activeMarkerId: String?,
-): List<com.helix.core.storage.entity.MessageEntity> =
+): List<com.hilex.core.storage.entity.MessageEntity> =
     rows.filterNot { it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX) && it.id != activeMarkerId }

@@ -1,9 +1,9 @@
 package com.hilex.app.recovery
 
-import com.helix.core.model.GoalState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.GoalUsageReservationEntity
-import com.helix.core.storage.mapping.StoredGoal
+import com.hilex.core.model.GoalState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.GoalUsageReservationEntity
+import com.hilex.core.storage.mapping.StoredGoal
 
 /** Admission journal. A true result authorizes only the first local execution, never a retry. */
 class GoalUsageReservations(

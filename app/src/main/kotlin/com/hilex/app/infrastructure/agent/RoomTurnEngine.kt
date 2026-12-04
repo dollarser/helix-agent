@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.agent
 
 import android.util.Log
-import com.helix.core.agent.runtime.TurnDiagnostics
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.model.Clock
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.agent.runtime.TurnDiagnostics
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.model.Clock
+import com.hilex.core.storage.HelixStorage
 
 /** Android composition only; lifecycle decisions and live ownership are in Core. */
 internal fun createRoomTurnEngine(

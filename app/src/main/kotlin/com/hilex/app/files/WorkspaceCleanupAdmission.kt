@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ExecutionOwnership
 import java.util.UUID
 
 /** Shares the Runtime/tool owner; cancellation requests never count as resource release. */

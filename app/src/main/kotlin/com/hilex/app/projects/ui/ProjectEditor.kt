@@ -17,16 +17,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.entity.ProjectEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.storage.entity.ProjectEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.projects.ProjectParentDirectory
 import com.hilex.app.projects.ProjectService
 import com.hilex.app.ui.ScopedPathText
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "LongParameterList")

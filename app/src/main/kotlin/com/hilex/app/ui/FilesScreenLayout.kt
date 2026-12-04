@@ -23,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.indicatedHorizontalScroll
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.indicatedHorizontalScroll
 import com.hilex.app.R
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")
@@ -156,7 +156,7 @@ private fun FilesDirectoryLayout(
                             modifier = Modifier.testTag("files-empty"),
                         )
                     } else if (viewMode == ViewMode.LIST) {
-                        com.helix.ui.shared.IndicatedLazyColumn(
+                        com.hilex.ui.shared.IndicatedLazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {

@@ -12,11 +12,11 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.policy.GrantState
 import com.hilex.app.MainActivity
 import com.hilex.app.ui.container
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.policy.GrantState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -194,7 +194,7 @@ class RootLifecycleDeviceTest {
         }
         assertTrue(
             "grant not reached within ${GRANT_TIMEOUT_MS}ms; check the Root manager policy for " +
-                "com.hilex.agent.advanced; last observed: $state",
+                "com.hilex.agent.pro; last observed: $state",
             state.contains("GRANTED") && state.contains("CONNECTED"),
         )
         assertEquals(GrantState.GRANTED, RootModule.capabilityState())

@@ -1,6 +1,6 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.input.ModelDelegationOrigin
+import com.hilex.core.model.input.ModelDelegationOrigin
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

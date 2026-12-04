@@ -1,9 +1,9 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ArtifactEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafGrantStore
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ArtifactEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafGrantStore
 
 /**
  * One row of the artifact center's files section (doc 02 §8): a file the agent's tools actually

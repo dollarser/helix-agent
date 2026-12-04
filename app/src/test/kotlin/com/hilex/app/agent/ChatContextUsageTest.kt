@@ -1,6 +1,6 @@
 package com.hilex.app.agent
 
-import com.helix.feature.conversation.presentation.ChatContextUsage
+import com.hilex.feature.conversation.presentation.ChatContextUsage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -122,7 +122,7 @@ class ChatContextUsageTest {
             id: String,
             usage: String?,
             state: String = "COMPLETED",
-        ) = com.helix.core.storage.entity
+        ) = com.hilex.core.storage.entity
             .ModelCallEntity(id, "turn", snapshot, state, usage, null)
         val measured = call("measured", """{"inputTokens":7474}""")
         val timing = call("timing", """{"clientObservation":{"durationMs":12,"summary":false}}""")

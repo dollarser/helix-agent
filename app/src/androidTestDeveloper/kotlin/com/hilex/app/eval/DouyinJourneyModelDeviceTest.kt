@@ -4,21 +4,21 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -75,7 +75,7 @@ class DouyinJourneyModelDeviceTest {
                 check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 val session = c.chatService.createSession("抖音自主完整旅程", provider, model)
                 createdSession = session
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.firstLaunch.markSeen()
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 if (requestedBackend == "accessibility") backend.connect()
@@ -83,14 +83,14 @@ class DouyinJourneyModelDeviceTest {
                     // Instrumentation may start without the normal provider-process binder handoff.
                     rikka.shizuku.ShizukuProvider.requestBinderForNonProviderProcess(app)
                     val connectedBy = SystemClock.elapsedRealtime() + 30_000
-                    while (!com.helix.tools.deviceaccess.DeviceAccess
+                    while (!com.hilex.tools.deviceaccess.DeviceAccess
                             .shizukuGranted() &&
                         SystemClock.elapsedRealtime() < connectedBy
                     ) {
                         delay(100)
                     }
                     check(
-                        com.helix.tools.deviceaccess.DeviceAccess
+                        com.hilex.tools.deviceaccess.DeviceAccess
                             .shizukuGranted(),
                     )
                 }

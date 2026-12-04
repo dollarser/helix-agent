@@ -6,45 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.SettledCall
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.BoundToolResult
-import com.helix.core.model.Clock
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderConnection
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.resolveFileScopePath
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserToolBridgeImpl
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.openai.responses.ImagePayload
-import com.helix.provider.openai.responses.ImageResolver
-import com.helix.provider.openai.responses.ResponsesRequestEncoder
-import com.helix.tools.browser.BrowserTools
-import com.helix.tools.files.ViewImageTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.ToolArtifactRegistrationSink
@@ -57,6 +18,45 @@ import com.hilex.app.provider.ArtifactVisionImageSource
 import com.hilex.app.vision.BoundImageAccess
 import com.hilex.app.vision.ToolImagePreparer
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.agent.SettledCall
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.BoundToolResult
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderConnection
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserToolBridgeImpl
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.openai.responses.ImagePayload
+import com.hilex.provider.openai.responses.ImageResolver
+import com.hilex.provider.openai.responses.ResponsesRequestEncoder
+import com.hilex.tools.browser.BrowserTools
+import com.hilex.tools.files.ViewImageTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -483,8 +483,8 @@ class ToolVisionFlowDeviceTest {
         private val workspace = WorkspaceArtifactStore(roots).apply { ensureLayout("ws") }
         val input = File(root, "workspace/input/sample.png")
         val coordinator: TurnRoundCoordinator
-        var phoneScope: com.helix.core.policy.AutomationSessionScope? =
-            com.helix.core.policy
+        var phoneScope: com.hilex.core.policy.AutomationSessionScope? =
+            com.hilex.core.policy
                 .AutomationSessionScope(emptySet(), emptySet(), 0, Instant.MAX, true, "fixture-grant")
         var allowCaptureLookups = true
         private val sources = InMemoryLineStore()
@@ -557,7 +557,7 @@ class ToolVisionFlowDeviceTest {
                 if (browser == null) {
                     "1"
                 } else {
-                    com.helix.tools.browser.BrowserScreenshotTool.VERSION
+                    com.hilex.tools.browser.BrowserScreenshotTool.VERSION
                         .toString()
                 },
                 if (browser == null) {

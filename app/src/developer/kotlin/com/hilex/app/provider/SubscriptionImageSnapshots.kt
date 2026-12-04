@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelRequest
-import com.helix.provider.api.ProviderConfig
-import com.helix.runtime.cli.client.CliImageSnapshot
+import com.hilex.core.model.ModelRequest
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.runtime.cli.client.CliImageSnapshot
 
 /** Resolve every distinct message binding before crossing the subscription Runtime boundary. */
 internal fun subscriptionImageSnapshots(

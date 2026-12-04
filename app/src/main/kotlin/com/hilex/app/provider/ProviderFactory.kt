@@ -1,17 +1,17 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.anthropic.AnthropicProvider
-import com.helix.provider.api.CredentialLookup
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.openai.chat.OpenAiChatProvider
-import com.helix.provider.openai.responses.OpenAiResponsesProvider
-import com.helix.provider.anthropic.ImageResolver as AnthropicImageResolver
-import com.helix.provider.openai.chat.ImageResolver as ChatImageResolver
-import com.helix.provider.openai.responses.ImageResolver as ResponsesImageResolver
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.anthropic.AnthropicProvider
+import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.openai.chat.OpenAiChatProvider
+import com.hilex.provider.openai.responses.OpenAiResponsesProvider
+import com.hilex.provider.anthropic.ImageResolver as AnthropicImageResolver
+import com.hilex.provider.openai.chat.ImageResolver as ChatImageResolver
+import com.hilex.provider.openai.responses.ImageResolver as ResponsesImageResolver
 
 /**
  * Builds the concrete protocol adapter for a persisted [ProviderConfig]
@@ -47,13 +47,13 @@ class ProviderFactory(
 
     fun create(config: ProviderConfig): ModelProvider {
         if (BuiltInModel.owns(config.id) ||
-            config.provisioning == com.helix.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
+            config.provisioning == com.hilex.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
         ) {
             return createBuiltIn(config)
         }
         val managed = additionalFactory(config)
         require(
-            config.connection.provisioning != com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT ||
+            config.connection.provisioning != com.hilex.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT ||
                 managed != null,
         ) { "No managed subscription adapter in this channel" }
         val apiWire =
@@ -116,7 +116,7 @@ class ProviderFactory(
                     bundledNativeSearch = true,
                 ) { HilexLunaRequestContract.budgetToolHistory(it, responses = true) },
             catalog = {
-                com.helix.provider.api.ModelCatalogDiscovery.fetch(
+                com.hilex.provider.api.ModelCatalogDiscovery.fetch(
                     accountWire,
                     BuiltInModel.CATALOG_URL,
                     emptyMap(),
@@ -124,7 +124,7 @@ class ProviderFactory(
                 )
             },
             window = { model ->
-                com.helix.provider.api.ContextWindowDiscovery.read(
+                com.hilex.provider.api.ContextWindowDiscovery.read(
                     accountWire,
                     builtInInferenceHeaders(model),
                     BuiltInModel.CATALOG_URL,
@@ -156,27 +156,27 @@ class ProviderFactory(
     /**
      * Adapts the shared [LoadedImage] to each protocol's independent payload type. Every
      * encoder builds the vendor shape (data URL / `input_image` / `image` block) and takes the
-     * `media_type` from [com.helix.core.model.ImageReference.mediaType] — the payload is raw
+     * `media_type` from [com.hilex.core.model.ImageReference.mediaType] — the payload is raw
      * base64 only.
      */
     private object ImagePayloads {
         fun chat(loaded: LoadedImage) =
-            com.helix.provider.openai.chat.ImagePayload
+            com.hilex.provider.openai.chat.ImagePayload
                 .Base64(loaded.base64)
 
         fun responses(loaded: LoadedImage) =
-            com.helix.provider.openai.responses.ImagePayload
+            com.hilex.provider.openai.responses.ImagePayload
                 .Base64(loaded.base64)
 
         fun anthropic(loaded: LoadedImage) =
-            com.helix.provider.anthropic.ImagePayload
+            com.hilex.provider.anthropic.ImagePayload
                 .Base64(loaded.base64)
     }
 
     companion object {
         /**
          * The stored alias of a keyless provider — a VALID
-         * [com.helix.core.model.SecretAlias] (the value class requires a
+         * [com.hilex.core.model.SecretAlias] (the value class requires a
          * letter/digit first char, so a bare "-" would fail closed in the
          * storage spec validation). The CredentialLookup returns a fixed
          * non-secret [NO_KEY_PLACEHOLDER] for it; adapters still send the auth

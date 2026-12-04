@@ -1,7 +1,7 @@
 package com.hilex.app.skills
 
-import com.helix.extensions.skills.SkillLoader
 import com.hilex.app.plugin.PluginName
+import com.hilex.extensions.skills.SkillLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,16 +32,16 @@ class SkillSupportSnapshotTest {
         val guidance =
             com.hilex.app.plugin.PluginComponentFact(
                 "guide",
-                com.helix.extensions.plugin.PluginComponentKind.SKILL,
-                com.helix.extensions.plugin.PluginComponentState.AVAILABLE,
+                com.hilex.extensions.plugin.PluginComponentKind.SKILL,
+                com.hilex.extensions.plugin.PluginComponentState.AVAILABLE,
                 true,
                 true,
             )
         val browser =
             guidance.copy(
                 ownerId = "browser",
-                kind = com.helix.extensions.plugin.PluginComponentKind.BROWSER,
-                state = com.helix.extensions.plugin.PluginComponentState.HOST_UNAVAILABLE,
+                kind = com.hilex.extensions.plugin.PluginComponentKind.BROWSER,
+                state = com.hilex.extensions.plugin.PluginComponentState.HOST_UNAVAILABLE,
             )
         val facts =
             com.hilex.app.plugin.PluginReadinessSnapshot(
@@ -59,7 +59,7 @@ class SkillSupportSnapshotTest {
             browserCapabilityProvided(
                 facts.copy(
                     components =
-                        listOf(browser.copy(state = com.helix.extensions.plugin.PluginComponentState.AVAILABLE)),
+                        listOf(browser.copy(state = com.hilex.extensions.plugin.PluginComponentState.AVAILABLE)),
                 ),
                 true,
             ),
@@ -70,8 +70,8 @@ class SkillSupportSnapshotTest {
         val browser =
             com.hilex.app.plugin.PluginComponentFact(
                 "browser",
-                com.helix.extensions.plugin.PluginComponentKind.BROWSER,
-                com.helix.extensions.plugin.PluginComponentState.AVAILABLE,
+                com.hilex.extensions.plugin.PluginComponentKind.BROWSER,
+                com.hilex.extensions.plugin.PluginComponentState.AVAILABLE,
                 true,
                 true,
             )

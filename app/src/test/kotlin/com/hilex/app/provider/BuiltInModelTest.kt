@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.R
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,7 +39,7 @@ class BuiltInModelTest {
                     BuiltInModelCatalog(
                         1,
                         listOf(BuiltInModel.MODEL_ID, "future-model"),
-                        purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                        purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
                     ),
             )
         assertEquals(ConnectionTestStatus.Untested, row.status)
@@ -61,7 +61,7 @@ class BuiltInModelTest {
             BuiltInModel.reasoningOptionsFor(BuiltInModel.MODEL_ID),
             row.reasoningOptionsFor(BuiltInModel.MODEL_ID),
         )
-        assertEquals(emptyList<com.helix.core.model.ReasoningEffort>(), row.reasoningOptionsFor("future-model"))
+        assertEquals(emptyList<com.hilex.core.model.ReasoningEffort>(), row.reasoningOptionsFor("future-model"))
         assertEquals(listOf(BuiltInModel.MODEL_ID), row.conversationModels)
         assertEquals(CapabilitySource.BUNDLED_CONTRACT, row.capabilities?.source)
         assertEquals(ProviderSetupStep.READY, ProviderSetupStep.forRow(row))
@@ -82,7 +82,7 @@ class BuiltInModelTest {
         assertFalse(BuiltInModel.capabilitiesFor("future-model").streaming)
         assertTrue(BuiltInModel.capabilitiesFor(BuiltInModel.QWEN_MODEL_ID).toolCalls)
         assertEquals(
-            com.helix.core.model.ReasoningEffort.FALLBACK,
+            com.hilex.core.model.ReasoningEffort.FALLBACK,
             BuiltInModel.reasoningOptionsFor(BuiltInModel.QWEN_MODEL_ID),
         )
     }

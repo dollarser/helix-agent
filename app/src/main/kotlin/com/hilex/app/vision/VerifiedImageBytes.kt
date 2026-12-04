@@ -1,7 +1,7 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.VisionLimits
-import com.helix.core.workspace.ContentProbe
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.workspace.ContentProbe
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException

@@ -14,12 +14,12 @@ internal fun holdSuccessfulProviderResult(
     val extra = factory.javaClass.getDeclaredField("additionalFactory").apply { isAccessible = true }
     val original =
         extra.get(factory) as (
-            com.helix.provider.api.ProviderConfig,
-        ) -> com.helix.provider.api.ModelProvider?
-    val wrapped: (com.helix.provider.api.ProviderConfig) -> com.helix.provider.api.ModelProvider? = { config ->
+            com.hilex.provider.api.ProviderConfig,
+        ) -> com.hilex.provider.api.ModelProvider?
+    val wrapped: (com.hilex.provider.api.ProviderConfig) -> com.hilex.provider.api.ModelProvider? = { config ->
         original(config)?.let { delegate ->
-            object : com.helix.provider.api.ModelProvider by delegate {
-                override fun stream(request: com.helix.core.model.ModelRequest) =
+            object : com.hilex.provider.api.ModelProvider by delegate {
+                override fun stream(request: com.hilex.core.model.ModelRequest) =
                     kotlinx.coroutines.flow.flow {
                         delegate.stream(request).collect { event ->
                             if (resultHeld.compareAndSet(false, true)) kotlinx.coroutines.awaitCancellation()

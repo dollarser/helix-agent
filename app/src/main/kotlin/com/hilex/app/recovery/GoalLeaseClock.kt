@@ -1,6 +1,6 @@
 package com.hilex.app.recovery
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 
 /** Adjusts only the Goal clock's unspent capacity. It never changes a Runtime lease or starts work. */
 internal class GoalLeaseClock(

@@ -1,8 +1,8 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int

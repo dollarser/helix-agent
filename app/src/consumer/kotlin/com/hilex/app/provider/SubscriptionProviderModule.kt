@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
 import android.content.Context
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderConfig
 
 /** Consumer contains no subscription transport or receipt-delivery service. */
 @Suppress("UnusedParameter")

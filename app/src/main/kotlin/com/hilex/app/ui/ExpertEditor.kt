@@ -30,14 +30,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.helix.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertDefinition
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.ConversationExperts
 import com.hilex.app.plugin.ExpertAbilityChoice
 import com.hilex.app.plugin.expertAbilityLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Full-height draft editor; only Save publishes a reusable definition. */
 @Composable

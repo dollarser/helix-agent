@@ -1,7 +1,7 @@
 package com.hilex.app.account
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

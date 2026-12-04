@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.SubscriptionRecoveryStatus
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobRecord
-import com.helix.runtime.cli.client.CliModelJobState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.SubscriptionRecoveryStatus
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobRecord
+import com.hilex.runtime.cli.client.CliModelJobState
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Explicit original-identity query/stop. Never submits, imports output or reconciles away evidence. */

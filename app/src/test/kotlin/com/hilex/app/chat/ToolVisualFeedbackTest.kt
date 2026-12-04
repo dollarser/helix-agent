@@ -1,31 +1,31 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.Clock
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderConnection
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolImageOmission
-import com.helix.core.model.ToolName
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.dao.InteractionReceiptDao
-import com.helix.core.storage.entity.ArtifactEntity
-import com.helix.core.storage.entity.InteractionReceiptEntity
-import com.helix.core.storage.entity.MessageAttachmentEntity
-import com.helix.core.storage.repository.InteractionReceiptRepository
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderConnection
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolImageOmission
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.dao.InteractionReceiptDao
+import com.hilex.core.storage.entity.ArtifactEntity
+import com.hilex.core.storage.entity.InteractionReceiptEntity
+import com.hilex.core.storage.entity.MessageAttachmentEntity
+import com.hilex.core.storage.repository.InteractionReceiptRepository
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -83,7 +83,7 @@ class ToolVisualFeedbackTest {
             val projected = fixture.restore(responseReview = true)
             assertEquals(user, projected.first())
             assertEquals(receipt, projected.last().withoutVisualProjection())
-            assertEquals(com.helix.core.model.ToolImageOmission.RESPONSE_REVIEW, projected.last().imageOmission)
+            assertEquals(com.hilex.core.model.ToolImageOmission.RESPONSE_REVIEW, projected.last().imageOmission)
             assertTrue(projected.last().images.isEmpty())
             assertEquals(0, fixture.imageReads)
             assertTrue(
@@ -361,8 +361,8 @@ class ToolVisualFeedbackTest {
         var relationPresent = true
         var vision = true
         var imageReads = 0
-        var phoneScope: com.helix.core.policy.AutomationSessionScope? =
-            com.helix.core.policy
+        var phoneScope: com.hilex.core.policy.AutomationSessionScope? =
+            com.hilex.core.policy
                 .AutomationSessionScope(emptySet(), emptySet(), 0, Instant.MAX, true, "grant")
         private val clock =
             object : Clock {
@@ -501,20 +501,20 @@ class ToolVisualFeedbackTest {
 
         fun registerNativeScreen() {
             val call =
-                com.helix.tools.framework.ExecutableToolCall(
+                com.hilex.tools.framework.ExecutableToolCall(
                     "call",
                     "ui_screenshot",
                     "1",
                     kotlinx.serialization.json.JsonObject(emptyMap()),
-                    com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                    com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                     Instant.MAX,
-                    com.helix.core.model.NoCancellation,
+                    com.hilex.core.model.NoCancellation,
                     "s",
                     "turn",
                 )
             consent.mobileScreens.register(
                 call,
-                com.helix.core.model
+                com.hilex.core.model
                     .VisualArtifact("image", hash, "image/png", 70, 1, 1),
                 phoneScope!!.toScopeRef(),
             )

@@ -105,7 +105,7 @@ class AndroidWorldOnboardingSetupDeviceTest {
                     put("onboardingRemaining", app.startupOnboarding.value != StartupOnboarding.COMPLETE)
                     put("cleanupErrors", JsonArray(emptyList()))
                     put("readySnapshot", observations.lastOrNull())
-                    put("navigationLabel", app.getString(com.helix.ui.shared.R.string.chat_app_navigation))
+                    put("navigationLabel", app.getString(com.hilex.ui.shared.R.string.chat_app_navigation))
                     put("elapsedMs", SystemClock.elapsedRealtime() - started)
                     put("events", JsonArray(events))
                     put("observations", JsonArray(observations.map(::JsonPrimitive)))
@@ -270,7 +270,7 @@ class AndroidWorldOnboardingSetupDeviceTest {
     }
 
     private fun classifyNavigation(screen: Screen): String {
-        val navigationLabel = app.getString(com.helix.ui.shared.R.string.chat_app_navigation)
+        val navigationLabel = app.getString(com.hilex.ui.shared.R.string.chat_app_navigation)
         val navigation =
             screen.nodes.any {
                 it.value.isVisibleToUser && it.value.contentDescription?.toString() == navigationLabel

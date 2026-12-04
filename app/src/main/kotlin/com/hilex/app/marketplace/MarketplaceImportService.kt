@@ -1,11 +1,11 @@
 package com.hilex.app.marketplace
 
 import android.net.Uri
-import com.helix.extensions.plugin.PluginMarketplace
-import com.helix.extensions.plugin.PluginPackage
 import com.hilex.app.R
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.plugin.PluginMarketplace
+import com.hilex.extensions.plugin.PluginPackage
 import java.security.MessageDigest
 
 /** Discovery-source imports reuse PluginService for every actual install; they own no plugin state. */

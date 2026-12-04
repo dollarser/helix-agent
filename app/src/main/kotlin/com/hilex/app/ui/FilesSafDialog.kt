@@ -16,8 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
@@ -87,7 +87,7 @@ internal fun FilesSafDialog(
 @Composable
 @Suppress("FunctionName")
 internal fun FilesSafSourceRow(
-    source: com.helix.feature.files.SafTreeSource,
+    source: com.hilex.feature.files.SafTreeSource,
     onRemove: () -> Unit,
 ) {
     Row(

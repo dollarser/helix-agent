@@ -2,24 +2,24 @@ package com.hilex.app.proot
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.runtime.proot.ipc.ProotRuntimeProtocol
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -315,7 +315,7 @@ class DetachedJobCollectionDeviceTest {
                             collector.collect(
                                 f.job.binding,
                                 ProotRuntimeProtocol.REPLY_JOB_NOT_FOUND,
-                                object : com.helix.core.model.CancelSignal {
+                                object : com.hilex.core.model.CancelSignal {
                                     override fun isCancelled() = true
                                 },
                                 permit,

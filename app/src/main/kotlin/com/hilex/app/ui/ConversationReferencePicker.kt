@@ -17,13 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.ConversationMenuRow
-import com.helix.feature.conversation.presentation.SessionRowUi
-import com.helix.ui.shared.SharedSheet
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
+import com.hilex.feature.conversation.presentation.SessionRowUi
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Directory facts are observed directly, independently of the conversation's message projection. */
 @Composable

@@ -1,7 +1,7 @@
 package com.hilex.app.skills
 
-import com.helix.extensions.plugin.PluginContentContribution
-import com.helix.extensions.skills.SkillTools
+import com.hilex.extensions.plugin.PluginContentContribution
+import com.hilex.extensions.skills.SkillTools
 
 /** Only the read schemas become direct; content identity and authority are revalidated at execution. */
 internal fun directSkillToolNames(contributions: List<PluginContentContribution>): Set<String> =

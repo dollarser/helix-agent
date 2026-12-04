@@ -5,22 +5,22 @@
              size/MIME/display name). Same APK as the tests, so no export/permission is
              needed; the tests drive it through the REAL ContentResolver adapters. -->
         <provider
-            android:name="com.helix.feature.files.test.LyingContentProvider"
-            android:authorities="com.helix.feature.files.test"
+            android:name="com.hilex.feature.files.test.LyingContentProvider"
+            android:authorities="com.hilex.feature.files.test"
             android:exported="false" />
 
         <!-- HXA-057: the in-APK FIXED SAF document tree (a small root/ tree) the tests drive the
              REAL ContentResolverSafTreeReader against through the real ContentResolver. Same APK
              as the tests, so no export/permission is needed. -->
         <provider
-            android:name="com.helix.feature.files.test.TreeDocumentsProvider"
-            android:authorities="com.helix.feature.files.tree"
+            android:name="com.hilex.feature.files.test.TreeDocumentsProvider"
+            android:authorities="com.hilex.feature.files.tree"
             android:exported="false" />
 
         <!-- HXA-058: standard DocumentsProvider creation and tree-scoped read/write fixture. -->
         <provider
-            android:name="com.helix.feature.files.test.ExportSinkTreeProvider"
-            android:authorities="com.helix.feature.files.exportsink"
+            android:name="com.hilex.feature.files.test.ExportSinkTreeProvider"
+            android:authorities="com.hilex.feature.files.exportsink"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS" />

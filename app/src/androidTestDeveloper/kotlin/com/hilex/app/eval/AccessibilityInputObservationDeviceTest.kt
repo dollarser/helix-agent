@@ -7,34 +7,34 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.TurnBudgets
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationActionStatus
-import com.helix.extensions.mobileuse.automation.AutomationNodeAction
-import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.extensions.mobileuse.automation.AutomationSnapshotStatus
-import com.helix.extensions.mobileuse.automation.PermissionCenterAutomationToolPort
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
+import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.automation.AutomationSnapshotStatus
+import com.hilex.extensions.mobileuse.automation.PermissionCenterAutomationToolPort
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -84,7 +84,7 @@ class AccessibilityInputObservationDeviceTest {
             }
             c.firstLaunch.markSeen()
             app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+            val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
             val services =
                 (
                     original
@@ -98,7 +98,7 @@ class AccessibilityInputObservationDeviceTest {
                 shell(automation, "settings put secure accessibility_enabled 1")
                 val center = AutomationPermissionCenter(app)
                 waitFor { center.serviceState() == AutomationServiceState.CONNECTED }
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 provider =
                     runBlocking {
                         c.providerService.create(

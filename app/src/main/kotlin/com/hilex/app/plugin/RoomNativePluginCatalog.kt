@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.NativePluginCatalog
-import com.helix.extensions.plugin.NativePluginState
+import com.hilex.extensions.plugin.NativePluginCatalog
+import com.hilex.extensions.plugin.NativePluginState
 
 /** The same installation manifest, version and session selection used by imported packages. */
 class RoomNativePluginCatalog(

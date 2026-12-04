@@ -1,7 +1,7 @@
 package com.hilex.app.backup
 
-import com.helix.tools.android.WebSearchProvider
 import com.hilex.app.search.WebSearchSettings
+import com.hilex.tools.android.WebSearchProvider
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

@@ -4,7 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 import java.io.File
 import java.util.UUID
 

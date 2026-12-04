@@ -1,31 +1,31 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.ContextCompactionPlan
-import com.helix.core.agent.ModelFailureDiagnostics
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.PromptSnapshot
-import com.helix.core.agent.ResponseInputBoundary
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.agent.TurnTerminalCheckpoint
-import com.helix.core.agent.turn.ResponseCommitReceipt
-import com.helix.core.agent.turn.ToolResultsCommitReceipt
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.agent.turn.TurnRoundStore
-import com.helix.core.agent.turn.TurnSteeringInput
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.storage.repository.SessionInputState
 import com.hilex.app.agent.AssistantToolResponseContent
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.agent.promptSnapshotRecord
 import com.hilex.app.infrastructure.agent.TurnSettlement
+import com.hilex.core.agent.ContextCompactionPlan
+import com.hilex.core.agent.ModelFailureDiagnostics
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.PromptSnapshot
+import com.hilex.core.agent.ResponseInputBoundary
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.TurnTerminalCheckpoint
+import com.hilex.core.agent.turn.ResponseCommitReceipt
+import com.hilex.core.agent.turn.ToolResultsCommitReceipt
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.agent.turn.TurnRoundStore
+import com.hilex.core.agent.turn.TurnSteeringInput
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.storage.repository.SessionInputState
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -95,7 +95,7 @@ internal class RoomTurnRoundStore(
                         "budget.result",
                         "tools.cost",
                         "context.compaction",
-                        com.helix.core.agent.ModelRecoveryPolicy.DIAGNOSTIC_TYPE,
+                        com.hilex.core.agent.ModelRecoveryPolicy.DIAGNOSTIC_TYPE,
                     ),
             )
             require(payload.length <= 512)
@@ -419,7 +419,7 @@ internal class RoomTurnRoundStore(
                     ConversationReferenceSnapshotInput(
                         reference.sourceSessionId,
                         reference.sourceSessionTitle,
-                        com.helix.core.model.input.ConversationReferenceKind
+                        com.hilex.core.model.input.ConversationReferenceKind
                             .valueOf(reference.selectionKind),
                         reference.sourceMessageIds,
                         reference.content,
@@ -517,7 +517,7 @@ internal class RoomTurnRoundStore(
     }
 
     /** Call inside the same transaction as the write: the stop intent precedes its coroutine signal. */
-    private fun requireNotCancelling(): com.helix.core.storage.entity.TurnEntity {
+    private fun requireNotCancelling(): com.hilex.core.storage.entity.TurnEntity {
         val turn = storage.turns.resolve(turnId)
         if (turn.state == TurnState.CANCELLING.name) throw CancellationException("Turn cancellation was persisted")
         return turn

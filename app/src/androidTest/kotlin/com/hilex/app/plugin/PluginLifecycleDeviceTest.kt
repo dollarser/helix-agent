@@ -1,9 +1,9 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SecretAlias
-import com.helix.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.SecretAlias
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

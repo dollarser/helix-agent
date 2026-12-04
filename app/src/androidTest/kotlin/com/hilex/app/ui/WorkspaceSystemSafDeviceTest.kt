@@ -15,11 +15,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafAccessMode
 import com.hilex.app.HelixApplication
 import com.hilex.app.files.SafManualFileBackend
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafAccessMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

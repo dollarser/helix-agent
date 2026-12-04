@@ -4,15 +4,15 @@ import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -87,17 +87,17 @@ class SkillCreationRealModelDeviceTest {
         val delegate = originalWire.newInvocation()
         wireField.set(
             factory,
-            object : com.helix.provider.api.wire.WireClient {
+            object : com.hilex.provider.api.wire.WireClient {
                 override suspend fun open(
-                    request: com.helix.provider.api.wire.WireRequest,
-                ): com.helix.provider.api.wire.WireResponse {
+                    request: com.hilex.provider.api.wire.WireRequest,
+                ): com.hilex.provider.api.wire.WireResponse {
                     requestGate.admit(request)
                     return delegate.open(request)
                 }
             },
         )
         try {
-            check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             c.sessionPermissionEdit.saveSessionConfig(
                 session,
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),

@@ -1,6 +1,6 @@
 package com.hilex.app.localmodel
 
-import com.helix.provider.api.local.LocalRuntimeException
+import com.hilex.provider.api.local.LocalRuntimeException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking

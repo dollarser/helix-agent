@@ -3,8 +3,8 @@ package com.hilex.app.proot
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.os.Process
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceFileBackend
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

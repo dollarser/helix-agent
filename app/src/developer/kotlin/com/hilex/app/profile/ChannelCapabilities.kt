@@ -1,6 +1,6 @@
 package com.hilex.app.profile
 
-import com.helix.core.model.SafetyProfile
+import com.hilex.core.model.SafetyProfile
 
 /** Compile-time capability identity; authorization is checked separately at execution. */
 internal object ChannelCapabilities {

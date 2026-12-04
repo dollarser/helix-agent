@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ImageBinding
-import com.helix.core.model.ImageReference
-import com.helix.core.model.ProviderTransport
-import com.helix.core.storage.repository.InteractionReceiptRepository
-import com.helix.core.storage.repository.ReceiptResult
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.R
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ImageBinding
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.storage.repository.InteractionReceiptRepository
+import com.hilex.core.storage.repository.ReceiptResult
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay

@@ -1,7 +1,7 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillListItem
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillListItem
 
 /** Portable dependency identity, distinct from a local installation UUID or execution grant. */
 internal fun expertPluginReference(plugin: InstalledPlugin): String =

@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.R
+import com.hilex.feature.conversation.application.ChatService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

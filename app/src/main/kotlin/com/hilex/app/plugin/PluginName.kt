@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive

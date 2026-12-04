@@ -1,7 +1,7 @@
 # HXA-077 standalone fallback entry points. This is not a production app rule set.
--keep public class com.helix.spikes.a2a.minimal.OkHttpA2aClientFacade { public *; }
--keep public interface com.helix.spikes.a2a.minimal.A2aClientFacade { public *; }
--keep public interface com.helix.spikes.a2a.minimal.A2aStreamListener { public *; }
+-keep public class com.hilex.spikes.a2a.minimal.OkHttpA2aClientFacade { public *; }
+-keep public interface com.hilex.spikes.a2a.minimal.A2aClientFacade { public *; }
+-keep public interface com.hilex.spikes.a2a.minimal.A2aStreamListener { public *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
 
 # OkHttp probes these optional JVM security providers by class name. Android uses its platform

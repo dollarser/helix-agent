@@ -1,12 +1,12 @@
 package com.hilex.app.ui
 
 import androidx.annotation.StringRes
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.GoalSummaryUi
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.app.R
 import com.hilex.app.chat.BackgroundTaskUi
 import com.hilex.app.chat.PlanRowUi
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * Display-state projection for the cross-session Tasks dashboard (HXA-202).

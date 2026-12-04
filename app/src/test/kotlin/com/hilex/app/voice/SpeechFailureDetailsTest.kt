@@ -1,8 +1,8 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.HttpFailureDetails
-import com.helix.provider.api.wire.SocketHandshakeFailure
 import com.hilex.app.account.AccountRequestFailure
+import com.hilex.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.SocketHandshakeFailure
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test

@@ -1,12 +1,12 @@
 package com.hilex.app.reminder
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderResidence
-import com.helix.core.storage.reminder.LocalReminder
-import com.helix.core.storage.reminder.ReminderEvent
-import com.helix.core.storage.reminder.ReminderStore
-import com.helix.feature.conversation.application.EgressDisclosure
 import com.hilex.app.provider.PreparedTextAnalysis
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.storage.reminder.LocalReminder
+import com.hilex.core.storage.reminder.ReminderEvent
+import com.hilex.core.storage.reminder.ReminderStore
+import com.hilex.feature.conversation.application.EgressDisclosure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin

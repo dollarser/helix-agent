@@ -2,11 +2,11 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch

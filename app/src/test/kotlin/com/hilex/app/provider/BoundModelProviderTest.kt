@@ -1,19 +1,19 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolName
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderDescriptor
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.flow
@@ -45,12 +45,12 @@ class BoundModelProviderTest {
         val bound = BoundModelProvider(Fixture(recovery = true), "b") { null }
         assertTrue(bound.allowsEmptyInferenceRetry)
         val failed =
-            com.helix.core.agent.ModelStreamState().apply {
+            com.hilex.core.agent.ModelStreamState().apply {
                 apply(ModelEvent.Error(ModelErrorCode.TRANSPORT, true))
             }
         assertEquals(
             1000L,
-            com.helix.core.agent.ModelRecoveryPolicy.retryDelayMillis(
+            com.hilex.core.agent.ModelRecoveryPolicy.retryDelayMillis(
                 bound.allowsEmptyInferenceRetry,
                 0,
                 failed,

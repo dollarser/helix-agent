@@ -230,18 +230,18 @@ def main():
             disabled_by_test = False
             try:
                 if offline:
-                    state = subprocess.check_output(base + ['shell', 'dumpsys', 'package', 'com.helix.runtime.proot'], text=True)
+                    state = subprocess.check_output(base + ['shell', 'dumpsys', 'package', 'com.hilex.runtime.proot'], text=True)
                     assert re.search(r'User 0:.*enabled=0', state), 'Runtime must start in the default enabled state'
-                    subprocess.run(base + ['shell', 'pm', 'disable-user', '--user', '0', 'com.helix.runtime.proot'], check=True, capture_output=True)
+                    subprocess.run(base + ['shell', 'pm', 'disable-user', '--user', '0', 'com.hilex.runtime.proot'], check=True, capture_output=True)
                     disabled_by_test = True
-                    disabled = subprocess.check_output(base + ['shell', 'pm', 'list', 'packages', '-d', 'com.helix.runtime.proot'], text=True)
-                    assert 'package:com.helix.runtime.proot' in disabled
+                    disabled = subprocess.check_output(base + ['shell', 'pm', 'list', 'packages', '-d', 'com.hilex.runtime.proot'], text=True)
+                    assert 'package:com.hilex.runtime.proot' in disabled
                     (args.output / 'runtime-disabled.txt').write_text(disabled)
                 records.append(phase(base, server.server_port, name, args.output))
                 assert before <= Fixture.model_requests <= before + 1, 'More than one recovery inspection'
             finally:
                 if disabled_by_test:
-                    subprocess.run(base + ['shell', 'pm', 'default-state', '--user', '0', 'com.helix.runtime.proot'], check=True, capture_output=True)
+                    subprocess.run(base + ['shell', 'pm', 'default-state', '--user', '0', 'com.hilex.runtime.proot'], check=True, capture_output=True)
         result = dict(serial=args.serial, resultBoundary=args.result_boundary, offlineFinal=args.offline_final, successful=args.successful, diagnosticOnly=False, boundary=args.boundary, afterRecovery=args.after_recovery, records=records, installedApks=hashes,
                       modelRequests=Fixture.model_requests, startupReplay=False,
                       scope='Scripted model; production Goal/Chat/Dispatcher/approval/PRoot guest/Room recovery and explicit original Job reconciliation')

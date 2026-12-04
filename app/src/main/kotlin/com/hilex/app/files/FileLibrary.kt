@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 

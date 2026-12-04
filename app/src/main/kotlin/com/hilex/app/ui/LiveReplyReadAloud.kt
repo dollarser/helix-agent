@@ -2,12 +2,12 @@ package com.hilex.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.MessagePresentation
-import com.helix.feature.conversation.presentation.ThinkingParser
 import com.hilex.app.voice.ReadAloudService
 import com.hilex.app.voice.VisibleReplyFrame
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.MessagePresentation
+import com.hilex.feature.conversation.presentation.ThinkingParser
 import kotlinx.coroutines.delay
 
 /** Uses exactly the visible text projection; tool timeline and reasoning are never inputs. */

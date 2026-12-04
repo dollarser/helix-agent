@@ -1,14 +1,14 @@
 package com.hilex.app.provider
 
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelEvent
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.workspace.AtomicFileWriter
-import com.helix.core.workspace.FileScopePath
-import com.helix.runtime.cli.client.CliModelEventCodec
-import com.helix.runtime.cli.client.CliModelJobRecord
 import com.hilex.app.APP_SCOPE_ID
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.workspace.AtomicFileWriter
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.runtime.cli.client.CliModelEventCodec
+import com.hilex.runtime.cli.client.CliModelJobRecord
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 

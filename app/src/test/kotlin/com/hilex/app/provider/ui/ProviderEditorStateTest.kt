@@ -1,7 +1,7 @@
 package com.hilex.app.provider.ui
 
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.R
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

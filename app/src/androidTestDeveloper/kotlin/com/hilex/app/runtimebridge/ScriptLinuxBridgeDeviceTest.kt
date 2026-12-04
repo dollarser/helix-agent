@@ -1,14 +1,14 @@
 package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillKey
 import com.hilex.app.HelixApplication
 import com.hilex.app.proot.ensureInstalledRuntime
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

@@ -1,8 +1,8 @@
 package com.hilex.app.chat
 
-import com.helix.feature.conversation.presentation.DisplayExecutionState
-import com.helix.feature.conversation.presentation.DisplayExecutionUi
-import com.helix.feature.conversation.presentation.mergeDisplayExecution
+import com.hilex.feature.conversation.presentation.DisplayExecutionState
+import com.hilex.feature.conversation.presentation.DisplayExecutionUi
+import com.hilex.feature.conversation.presentation.mergeDisplayExecution
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

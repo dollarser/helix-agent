@@ -1,13 +1,13 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolOperationClass
-import com.helix.runtime.proot.core.JobManifestEntry
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.approval.ApprovalUiMapper
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.runtime.proot.core.JobManifestEntry
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,7 +45,7 @@ class DetachedJobToolsTest {
         val cancelled =
             call().copy(
                 cancel =
-                    object : com.helix.core.model.CancelSignal {
+                    object : com.hilex.core.model.CancelSignal {
                         override fun isCancelled() = true
                     },
             )
@@ -100,8 +100,8 @@ class DetachedJobToolsTest {
                     buildJsonObject { put("script", "pwd") },
                 ),
             )
-        assertEquals(com.helix.feature.conversation.R.string.approval_yes, script.networkRes)
-        assertEquals(com.helix.feature.conversation.R.string.approval_yes, defaultLease.networkRes)
+        assertEquals(com.hilex.feature.conversation.R.string.approval_yes, script.networkRes)
+        assertEquals(com.hilex.feature.conversation.R.string.approval_yes, defaultLease.networkRes)
         assertEquals(listOf("1800"), script.limitsArgs)
         assertEquals(listOf("300"), defaultLease.limitsArgs)
         assertEquals("printf hello", script.code)

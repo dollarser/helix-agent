@@ -1,19 +1,19 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ModelCallUsage
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.agent.ModelStreamState
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalState
-import com.helix.core.model.ModelRequest
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.recovery.GoalUsageReservations
+import com.hilex.core.agent.ModelCallUsage
+import com.hilex.core.agent.ModelInputEstimate
+import com.hilex.core.agent.ModelStreamState
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.storage.HelixStorage
 
 /** The production model boundary: only a durably bound Goal Turn spends Goal capacity. */
 internal class GoalModelCallBudget(
     private val storage: HelixStorage,
     private val clock: Clock,
-) : com.helix.core.agent.GoalModelBudget {
+) : com.hilex.core.agent.GoalModelBudget {
     override suspend fun prepare(
         turnId: String,
         callId: String,

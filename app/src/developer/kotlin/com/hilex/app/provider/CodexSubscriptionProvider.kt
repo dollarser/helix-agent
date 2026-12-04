@@ -1,27 +1,27 @@
 package com.hilex.app.provider
 
 import android.content.Context
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProviderCheckResult
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderDescriptor
-import com.helix.runtime.cli.client.CliModelCatalog
-import com.helix.runtime.cli.client.CliModelCatalogClient
-import com.helix.runtime.cli.client.CliModelInfo
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.HelixApplication
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProviderCheckResult
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderDescriptor
+import com.hilex.runtime.cli.client.CliModelCatalog
+import com.hilex.runtime.cli.client.CliModelCatalogClient
+import com.hilex.runtime.cli.client.CliModelInfo
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.currentCoroutineContext
@@ -151,7 +151,7 @@ internal class CodexSubscriptionProvider(
             val remaining = if (events.take(delivered.size) == delivered) events.drop(delivered.size) else events
             remaining.forEach { send(it) }
         }.catch { failure ->
-            if (failure is com.helix.core.model.ImageReselectionRequiredException) {
+            if (failure is com.hilex.core.model.ImageReselectionRequiredException) {
                 emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
             } else {
                 throw failure
@@ -224,10 +224,10 @@ internal class RuntimeSubscriptionJobExecutor(
             val replayOwner =
                 if (platform == CliModelProvider.ANTIGRAVITY) {
                     if (ownership == null) {
-                        com.helix.runtime.cli.client.CliReplayMaintenance.EPHEMERAL
+                        com.hilex.runtime.cli.client.CliReplayMaintenance.EPHEMERAL
                     } else {
                         val app = context.applicationContext as HelixApplication
-                        com.helix.runtime.cli.client.CliReplayMaintenance.hash(
+                        com.hilex.runtime.cli.client.CliReplayMaintenance.hash(
                             app.appContainer.storage.turns
                                 .resolve(ownership.turnId)
                                 .sessionId,

@@ -13,9 +13,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.plugin.PluginDiagnostic
-import com.helix.extensions.plugin.PluginPackage
 import com.hilex.app.R
+import com.hilex.extensions.plugin.PluginDiagnostic
+import com.hilex.extensions.plugin.PluginPackage
 
 internal fun limitedPluginComponents(diagnostics: List<PluginDiagnostic>): Int =
     diagnostics.count { it.omitted || it.code in setOf("SKILL_REQUIRES_BINARY", "DESKTOP_SETUP_NOT_EXECUTED") }

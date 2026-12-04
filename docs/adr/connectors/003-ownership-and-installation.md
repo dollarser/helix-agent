@@ -229,7 +229,7 @@ HXA-274 同时覆盖无订阅与页面重建、重复读取不自动导航、旧
 所有者在五项优化执行期间进一步明确：无障碍、Root、Shizuku 的系统权限由 Helix 管理，可供其他插件使用；自动化能力、工具、skill 属于 Mobile Use。以此修正此前“保持 tools/automation 独立执行底座”的物理模块决定。
 
 - `tools/device-access` 提供被动权限查询、显式用户授权入口及按 consumer 隔离的 Root 服务连接。它不依赖 Mobile Use，也没有模型工具。
-- `extensions/mobile-use` 合并原 tools/automation 的观察、节点、手势、校验及测试，以及原 app 中的自动化专属 Root/Shizuku 适配器；类归属 `com.helix.extensions.mobileuse`。独立服务进程、Binder caller 校验与原执行容量限制保持。
+- `extensions/mobile-use` 合并原 tools/automation 的观察、节点、手势、校验及测试，以及原 app 中的自动化专属 Root/Shizuku 适配器；类归属 `com.hilex.extensions.mobileuse`。独立服务进程、Binder caller 校验与原执行容量限制保持。
 - 宿主装配已授权的服务与插件；插件使用原 Dispatcher、ToolImagePublication、PluginTaskHost，不获得 DAO 或第二个 AgentLoop。操作范围仍是独立的全局插件配置与会话选择。
 - 停用插件撤销工具发布并在动作前拒绝旧会话执行，不撤销系统权限。新鲜观察按操作能力选择 Root → Shizuku → 无障碍；已有 token/frame 固定原后端，不因失败或 UNKNOWN 跨后端重放。
 - `ui_click_match` 移除模型手选 backend 的参数；动作成功显式返回 observationRequired 与下一步观察提示。工具描述、内置 skill 与实际输出共同约束观察有效期。

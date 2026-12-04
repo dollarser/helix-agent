@@ -15,10 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.skills.SkillImportPreview
-import com.helix.extensions.skills.SkillKey
 import com.hilex.app.R
 import com.hilex.app.ui.rememberImportActionState
+import com.hilex.extensions.skills.SkillImportPreview
+import com.hilex.extensions.skills.SkillKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

@@ -2,32 +2,6 @@ package com.hilex.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.McpServerId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.mcp.McpClientSession
-import com.helix.extensions.mcp.McpDynamicToolBridge
-import com.helix.extensions.mcp.McpMetadataLimits
-import com.helix.extensions.mcp.McpMetadataSnapshot
-import com.helix.extensions.mcp.McpResourceBlob
-import com.helix.extensions.mcp.McpResourcePage
-import com.helix.extensions.mcp.McpResourceTools
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.McpServerIdentity
-import com.helix.extensions.mcp.McpToolCaller
-import com.helix.extensions.mcp.McpToolResult
-import com.helix.extensions.mcp.McpToolResultLimits
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.AppContainer
 import com.hilex.app.MainActivity
 import com.hilex.app.ToolArtifactRegistrationSink
@@ -40,6 +14,32 @@ import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.registeredFixtureToolName
 import com.hilex.app.ui.container
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.mcp.McpClientSession
+import com.hilex.extensions.mcp.McpDynamicToolBridge
+import com.hilex.extensions.mcp.McpMetadataLimits
+import com.hilex.extensions.mcp.McpMetadataSnapshot
+import com.hilex.extensions.mcp.McpResourceBlob
+import com.hilex.extensions.mcp.McpResourcePage
+import com.hilex.extensions.mcp.McpResourceTools
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpServerIdentity
+import com.hilex.extensions.mcp.McpToolCaller
+import com.hilex.extensions.mcp.McpToolResult
+import com.hilex.extensions.mcp.McpToolResultLimits
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -227,7 +227,7 @@ class ResourceReferenceConsumptionDeviceTest {
             val resource = BinarySession()
             val id = "binaryfixture${UUID.randomUUID().toString().take(8)}"
             val name =
-                com.helix.tools.framework.RemoteToolNames
+                com.hilex.tools.framework.RemoteToolNames
                     .mcp(id, "read_mcp_resource")
                     .value
             val bridge =
@@ -646,7 +646,7 @@ class ResourceReferenceConsumptionDeviceTest {
             val started = android.os.SystemClock.elapsedRealtime()
             var fixtureApprovals = 0
             try {
-                val memoryEmpty = c.memory?.list(com.helix.core.workspace.memory.MemoryScope.Global).isNullOrEmpty()
+                val memoryEmpty = c.memory?.list(com.hilex.core.workspace.memory.MemoryScope.Global).isNullOrEmpty()
                 evidence.put("globalMemoryEmpty", memoryEmpty)
                 check(memoryEmpty) { "Global Memory must be empty; do not clear owner context" }
                 withSession(c, provider, model) { source ->

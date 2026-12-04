@@ -1,7 +1,7 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.application.tools.FileToolArguments
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -25,9 +25,9 @@ class FileToolArgumentsTest {
                 ).jsonObject
         for (name in listOf("write", "bfcl_sample")) {
             val descriptor =
-                com.helix.tools.files.WriteTool.descriptor().copy(
+                com.hilex.tools.files.WriteTool.descriptor().copy(
                     name =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolName(name),
                     inputSchema = input,
                 )
@@ -42,7 +42,7 @@ class FileToolArgumentsTest {
 
     @Test fun officeEditFreezesOnlySourcePathBeforeApproval() {
         val descriptor =
-            com.helix.extensions.documents.OfficeTextTool
+            com.hilex.extensions.documents.OfficeTextTool
                 .descriptor()
         assertEquals(true, FileToolArguments.handles(descriptor))
         val args = """{"path":"report.docx","filename":"edited.docx","sourceSha256":"pinned","oldText":"../literal"}"""
@@ -58,7 +58,7 @@ class FileToolArgumentsTest {
 
     @Test fun inPlaceOfficeEditNeverRebindsToALaterDirectory() {
         val descriptor =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("edit")
         assertEquals(true, FileToolArguments.handles(descriptor))
         val args = """{"path":"deck.pptx","sourceSha256":"pinned","newText":"scope:other:not-a-path"}"""
@@ -102,9 +102,9 @@ class FileToolArgumentsTest {
 
     @Test fun modelFacingReadAndWriteRetainExecutionPreconditions() {
         for (descriptor in listOf(
-            com.helix.tools.files.WriteTool
+            com.hilex.tools.files.WriteTool
                 .descriptor(),
-            com.helix.tools.files.ReadTool
+            com.hilex.tools.files.ReadTool
                 .descriptor(),
         )) {
             val exposed = FileToolArguments.modelSchema(descriptor)
@@ -130,9 +130,9 @@ class FileToolArgumentsTest {
             )
         for (name in names) {
             val original =
-                com.helix.tools.files.WriteTool.descriptor().copy(
+                com.hilex.tools.files.WriteTool.descriptor().copy(
                     name =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolName(name),
                     description = "x".repeat(1024),
                 )
@@ -147,7 +147,7 @@ class FileToolArgumentsTest {
 
     @Test fun imageToolUsesTheSameFrozenDirectoryAndModelPathHelp() {
         val descriptor =
-            com.helix.tools.files.ViewImageTool
+            com.hilex.tools.files.ViewImageTool
                 .descriptor()
         org.junit.Assert.assertTrue(FileToolArguments.handles(descriptor))
         val schema = FileToolArguments.modelSchema(descriptor)
@@ -163,7 +163,7 @@ class FileToolArgumentsTest {
 
     @Test fun pdfReadingFreezesTheOriginalDirectoryBeforeApprovalAndDispatch() {
         val tool =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("inspect")
         org.junit.Assert.assertTrue(FileToolArguments.handles(tool))
         val bound = FileToolArguments.bindRequest("""{"path":"paper.pdf","page":2}""", FileScopePath("ws", "project"))
@@ -215,7 +215,7 @@ class FileToolArgumentsTest {
 
     @Test fun toolSchemaExplainsRelativePathsWithoutChangingRequiredFields() {
         val descriptor =
-            com.helix.tools.files.WriteTool
+            com.hilex.tools.files.WriteTool
                 .descriptor()
         val exposed = FileToolArguments.modelSchema(descriptor)
         val schema = Json.parseToJsonElement(exposed.inputSchemaJson).jsonObject
@@ -225,7 +225,7 @@ class FileToolArgumentsTest {
         org.junit.Assert.assertTrue(pathHelp.contains("current session working directory"))
         org.junit.Assert.assertTrue(pathHelp.contains("explicit scope references"))
         val read =
-            com.helix.tools.files.ReadTool
+            com.hilex.tools.files.ReadTool
                 .descriptor()
         val readSchema = Json.parseToJsonElement(FileToolArguments.modelSchema(read).inputSchemaJson).jsonObject
         assertEquals(read.inputSchema["properties"], readSchema["properties"])
@@ -234,31 +234,31 @@ class FileToolArgumentsTest {
     @Test fun nativePathFieldsExposeAllSupportedFormsAtRequestAssembly() {
         val descriptors =
             listOf(
-                com.helix.tools.files.ReadTool
+                com.hilex.tools.files.ReadTool
                     .descriptor(),
-                com.helix.tools.files.WriteTool
+                com.hilex.tools.files.WriteTool
                     .descriptor(),
-                com.helix.tools.files.EditTool
+                com.hilex.tools.files.EditTool
                     .descriptor(),
-                com.helix.tools.files.ViewImageTool
+                com.hilex.tools.files.ViewImageTool
                     .descriptor(),
-                com.helix.tools.files.FilesStatTool
+                com.hilex.tools.files.FilesStatTool
                     .descriptor(),
-                com.helix.tools.files.GlobTool
+                com.hilex.tools.files.GlobTool
                     .descriptor(),
-                com.helix.tools.files.GrepTool
+                com.hilex.tools.files.GrepTool
                     .descriptor(),
-                com.helix.tools.files.FilesMkdirTool
+                com.hilex.tools.files.FilesMkdirTool
                     .descriptor(),
-                com.helix.tools.files.FilesCopyTool
+                com.hilex.tools.files.FilesCopyTool
                     .descriptor(),
-                com.helix.tools.files.FilesMoveTool
+                com.hilex.tools.files.FilesMoveTool
                     .descriptor(),
-                com.helix.tools.files.FilesDeleteTool
+                com.hilex.tools.files.FilesDeleteTool
                     .descriptor(),
-                com.helix.tools.files.FilesArchiveTool
+                com.hilex.tools.files.FilesArchiveTool
                     .descriptor(),
-                com.helix.tools.files.FilesExtractTool
+                com.hilex.tools.files.FilesExtractTool
                     .descriptor(),
             )
         for (descriptor in descriptors) {
@@ -283,7 +283,7 @@ class FileToolArgumentsTest {
             }
         }
         val document =
-            com.helix.extensions.documents.DocumentTools
+            com.hilex.extensions.documents.DocumentTools
                 .descriptor("inspect")
         org.junit.Assert.assertFalse(
             "Android absolute path" in ToolModelSchemaProjection.project(document).inputSchemaJson,

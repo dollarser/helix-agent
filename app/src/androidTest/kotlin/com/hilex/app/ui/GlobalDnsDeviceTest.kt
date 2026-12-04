@@ -17,12 +17,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.policy.network.NativeNetwork
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.network.NativeDnsProbeService
 import com.hilex.app.network.NetworkSettingsActivity
+import com.hilex.core.policy.network.NativeNetwork
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

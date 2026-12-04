@@ -1,12 +1,12 @@
 package com.hilex.app.root
 
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.AppContainer
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -47,10 +47,10 @@ internal class RootDispatchProbe(
         )
         assertEquals("hosts", file.getValue("relativePath").jsonPrimitive.content)
         assertEquals(
-            "com.hilex.agent.advanced",
+            "com.hilex.agent.pro",
             success(
                 "root_package_info",
-                """{"packageName":"com.hilex.agent.advanced"}""",
+                """{"packageName":"com.hilex.agent.pro"}""",
             ).getValue("packageName").jsonPrimitive.content,
         )
         assertTrue(success("root_process_list", """{"limit":5}""").getValue("processes").jsonArray.size in 1..5)

@@ -2,8 +2,8 @@ package com.hilex.app.provider.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.helix.provider.catalog.ProviderTemplate
 import com.hilex.app.R
+import com.hilex.provider.catalog.ProviderTemplate
 
 /** Keep catalog configuration independent of Android resources and localize its built-in guidance. */
 @Composable

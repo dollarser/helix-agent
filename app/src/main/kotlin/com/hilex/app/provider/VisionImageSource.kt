@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ArtifactRef
-import com.helix.core.model.ImageReselectionRequiredException
-import com.helix.core.storage.repository.ArtifactRepository
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.NormalizedImageExif
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.provider.api.CapabilityProbe
 import com.hilex.app.vision.ImageReadPolicy
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ImageReselectionRequiredException
+import com.hilex.core.storage.repository.ArtifactRepository
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.NormalizedImageExif
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.provider.api.CapabilityProbe
 import java.util.Base64
 
 /**
@@ -34,8 +34,8 @@ data class LoadedImage(
  */
 fun interface VisionImageSource {
     fun load(
-        image: com.helix.core.model.ImageReference,
-        config: com.helix.provider.api.ProviderConfig,
+        image: com.hilex.core.model.ImageReference,
+        config: com.hilex.provider.api.ProviderConfig,
     ): LoadedImage
 }
 
@@ -49,15 +49,15 @@ class ArtifactVisionImageSource(
     private val artifacts: ArtifactRepository,
     private val workspace: WorkspaceArtifactStore,
     private val verifyBinding: (
-        com.helix.core.model.ImageReference,
-        com.helix.provider.api.ProviderConfig,
+        com.hilex.core.model.ImageReference,
+        com.hilex.provider.api.ProviderConfig,
     ) -> ImageReadPolicy =
         { _, _ -> throw IllegalArgumentException("No image binding verifier installed") },
 ) : VisionImageSource {
     @Suppress("TooGenericExceptionCaught") // Decode/scope failures must not leak private paths into model errors.
     override fun load(
-        image: com.helix.core.model.ImageReference,
-        config: com.helix.provider.api.ProviderConfig,
+        image: com.hilex.core.model.ImageReference,
+        config: com.hilex.provider.api.ProviderConfig,
     ): LoadedImage {
         val probe =
             when (image.ref) {
@@ -78,8 +78,8 @@ class ArtifactVisionImageSource(
     }
 
     private fun loadBound(
-        image: com.helix.core.model.ImageReference,
-        config: com.helix.provider.api.ProviderConfig,
+        image: com.hilex.core.model.ImageReference,
+        config: com.hilex.provider.api.ProviderConfig,
     ): LoadedImage {
         val binding = requireNotNull(image.binding) { "Image has no request binding" }
         checkInterrupted()

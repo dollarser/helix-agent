@@ -1,8 +1,8 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginComponentKind
-import com.helix.extensions.plugin.PluginComponentState
-import com.helix.extensions.plugin.PluginDiagnostics
+import com.hilex.extensions.plugin.PluginComponentKind
+import com.hilex.extensions.plugin.PluginComponentState
+import com.hilex.extensions.plugin.PluginDiagnostics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

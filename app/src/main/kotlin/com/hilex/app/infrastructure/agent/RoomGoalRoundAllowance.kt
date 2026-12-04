@@ -1,6 +1,6 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 
 /** Counts admitted automatic prompts, excluding human turns and recovery inspections. */
 internal class RoomGoalRoundAllowance(

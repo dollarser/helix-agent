@@ -112,7 +112,7 @@ class FileConversationHandoffDeviceTest {
 
     /** A visible metadata row precedes automatic retention/import; never race its preparation owner. */
     private fun awaitRetainedAttachment(
-        chat: com.helix.feature.conversation.application.ChatService,
+        chat: com.hilex.feature.conversation.application.ChatService,
         sessionId: String,
         original: java.io.File,
     ) {
@@ -129,7 +129,7 @@ class FileConversationHandoffDeviceTest {
         val artifact = storage.artifacts.listBySession(sessionId).single { it.id == pending.id }
         assertEquals(original.length(), artifact.size)
         assertEquals(
-            com.helix.core.storage.content.FileContentStore
+            com.hilex.core.storage.content.FileContentStore
                 .sha256Hex(original),
             artifact.sha256,
         )
@@ -137,14 +137,14 @@ class FileConversationHandoffDeviceTest {
     }
 
     private fun draftInput(
-        chat: com.helix.feature.conversation.application.ChatService,
-    ): com.helix.feature.conversation.application.ComposerInputState {
+        chat: com.hilex.feature.conversation.application.ChatService,
+    ): com.hilex.feature.conversation.application.ComposerInputState {
         val field = chat.javaClass.getDeclaredField("inputState").apply { isAccessible = true }
-        return field.get(chat) as com.helix.feature.conversation.application.ComposerInputState
+        return field.get(chat) as com.hilex.feature.conversation.application.ComposerInputState
     }
 
     private fun handoffState(
-        chat: com.helix.feature.conversation.application.ChatService,
+        chat: com.hilex.feature.conversation.application.ChatService,
         expected: String,
     ): String {
         val input = draftInput(chat)

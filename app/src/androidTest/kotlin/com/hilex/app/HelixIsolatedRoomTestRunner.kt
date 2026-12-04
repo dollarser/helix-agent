@@ -36,7 +36,7 @@ class HelixIsolatedRoomTestRunner : AndroidJUnitRunner() {
     }
 
     private companion object {
-        val ISOLATED_PACKAGES = setOf("com.hilex.agent.advanced.asrvalidation", "com.hilex.agent.asrvalidation")
+        val ISOLATED_PACKAGES = setOf("com.hilex.agent.pro.asrvalidation", "com.hilex.agent.asrvalidation")
         val CLASSES =
             setOf(
                 "com.hilex.app.infrastructure.conversation.ConversationReferenceKnowledgeDeviceTest",

@@ -19,7 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.quickjs.JsNativeAccessSettings
+import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import com.hilex.app.R
 import com.hilex.app.ui.QuickJsSettingsSection
 import org.junit.Assert.assertEquals
@@ -29,7 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Dedicated preference namespaces; never changes the daily script/native settings or grants. */
 class HostToolBridgeSettingsDeviceTest {

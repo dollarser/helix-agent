@@ -1,7 +1,7 @@
 package com.hilex.app.voice
 
-import com.helix.feature.conversation.input.VoiceDraftSession
-import com.helix.feature.conversation.input.appendVoiceDraft
+import com.hilex.feature.conversation.input.VoiceDraftSession
+import com.hilex.feature.conversation.input.appendVoiceDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

@@ -1,15 +1,15 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextCapacityException
-import com.helix.core.agent.ContextCheckpoint
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.ContentRef
-import com.helix.core.storage.entity.MessageEntity
+import com.hilex.core.agent.ContextCapacityException
+import com.hilex.core.agent.ContextCheckpoint
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.entity.MessageEntity
 
 /** Page metadata, then check retained body sizes before reading any body. */
 internal object ContextHistory {
-    const val MAX_BODY_BYTES = com.helix.core.agent.ContextSourceSnapshot.MAX_BODY_BYTES
-    private const val MAX_RETAINED_ROWS = com.helix.core.agent.ContextSourceSnapshot.MAX_ROWS
+    const val MAX_BODY_BYTES = com.hilex.core.agent.ContextSourceSnapshot.MAX_BODY_BYTES
+    private const val MAX_RETAINED_ROWS = com.hilex.core.agent.ContextSourceSnapshot.MAX_ROWS
     private const val PAGE_SIZE = 256
 
     data class Snapshot(
@@ -49,7 +49,7 @@ internal object ContextHistory {
                 }
                 val content = ContextHistoryContent.read(storage, row)
                 val materializedBytes =
-                    com.helix.core.agent.TokenEstimator
+                    com.hilex.core.agent.TokenEstimator
                         .utf8Bytes(content.orEmpty())
                 if (materializedBytes > MAX_BODY_BYTES - bytes) {
                     throw ContextCapacityException("CONTEXT_MATERIALIZATION_LIMIT")

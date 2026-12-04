@@ -8,8 +8,8 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
-import com.helix.extensions.mobileuse.automation.backend.AdbAutomationBackend
 import com.hilex.app.automation.AutomationModule
+import com.hilex.extensions.mobileuse.automation.backend.AdbAutomationBackend
 
 /** Computer bootstrap, bound to one authorized ADB process. Never grants a conversation scope. */
 class AdbHelperProvider : ContentProvider() {
@@ -43,7 +43,7 @@ class AdbHelperProvider : ContentProvider() {
         require(Binder.getCallingUid() == 2000 && Binder.getCallingPid() > 0)
         require(
             AutomationModule.computerAdbBackend?.state() !=
-                com.helix.extensions.mobileuse.automation.AutomationBackendState.READY,
+                com.hilex.extensions.mobileuse.automation.AutomationBackendState.READY,
         ) { "ADB_HELPER_ALREADY_CONNECTED" }
         val fields = requireNotNull(extras)
         val launch = requireNotNull(arg).also { require(it.matches(Regex("[a-f0-9]{32}"))) }
@@ -141,7 +141,7 @@ class AdbHelperProvider : ContentProvider() {
 }
 
 internal object AdbHelperProtocol {
-    const val DESCRIPTOR = "com.helix.agent.ComputerAdb"
+    const val DESCRIPTOR = "com.hilex.agent.ComputerAdb"
     const val IDENTITY = IBinder.FIRST_CALL_TRANSACTION + 200
 
     fun identity(

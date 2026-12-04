@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.Clock
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.model.Clock
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderContextSettings
 
 /** Per-model context operations preserve the configuration and account identity of each request. */
 @Suppress("LongParameterList")
@@ -50,7 +50,7 @@ internal class ProviderContextOperations(
         if (expectedConfig != null && !sameProviderEditableConfig(config, expectedConfig)) {
             throw ProviderDraftSaveConflictException()
         }
-        val local = config.transport is com.helix.core.model.ProviderTransport.OnDeviceLocal
+        val local = config.transport is com.hilex.core.model.ProviderTransport.OnDeviceLocal
         if (local) {
             require(settings.manualWindow == null || settings.manualWindow in 1024L..32768L)
             testStatus.modelEvidence.verify(

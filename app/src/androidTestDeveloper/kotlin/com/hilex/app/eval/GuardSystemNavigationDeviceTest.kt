@@ -6,7 +6,7 @@ import org.junit.Test
 
 class GuardSystemNavigationDeviceTest {
     @Test fun missingBoundServiceDoesNotProvePendingBindingWasRemoved() {
-        val component = "com.hilex.agent.advanced/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+        val component = "com.hilex.agent.pro/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
         assertFalse(
             GrantedAccessibilityReconnect.frameworkBindingCleared(
                 "Bound services:{}\nBinding services:{{$component}}",

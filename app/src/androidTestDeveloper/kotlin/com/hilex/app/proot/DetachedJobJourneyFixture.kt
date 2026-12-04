@@ -1,21 +1,21 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.ipc.ProotJobRecord
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -42,7 +42,7 @@ internal class DetachedJobJourneyFixture(
         script: String,
         prepareArguments: (JsonObject) -> JsonObject = { it },
     ) {
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         if (ProotToolModule.verifyNow() !is ProotRuntimeAvailability.Verified) {
             ensureInstalledRuntime(app)
             check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)

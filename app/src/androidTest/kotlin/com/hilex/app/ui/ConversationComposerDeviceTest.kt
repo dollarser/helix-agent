@@ -28,22 +28,22 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderResidence
-import com.helix.core.model.ReasoningEffort
-import com.helix.feature.conversation.presentation.ChatContextUsage
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ComposerHeader
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.ComposerReasoningMenu
-import com.helix.feature.conversation.presentation.ConversationComposer
-import com.helix.feature.conversation.presentation.SessionModelSelectionResult
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.infrastructure.conversation.conversationModelSources
 import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ProviderRowUi
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.presentation.ChatContextUsage
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ComposerHeader
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.ComposerReasoningMenu
+import com.hilex.feature.conversation.presentation.ConversationComposer
+import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -92,7 +92,7 @@ class ConversationComposerDeviceTest {
                 MaterialTheme {
                     Column(Modifier.width(width.value.dp)) {
                         ComposerHeader(
-                            mode = com.helix.core.model.AgentMode.ACT,
+                            mode = com.hilex.core.model.AgentMode.ACT,
                             pluginNames = plugins.value,
                             onPlugins = { selections++ },
                             permissionContent = {
@@ -433,7 +433,7 @@ class ConversationComposerDeviceTest {
                             false,
                             false,
                             ComposerActions(onFile = {}, onVoice = {}, onSend = {}, onStop = {}),
-                            permissionMode = com.helix.core.model.SessionPermissionMode.FULL_ACCESS,
+                            permissionMode = com.hilex.core.model.SessionPermissionMode.FULL_ACCESS,
                             headerStatus = { androidx.compose.material3.Text("Queued message") },
                             contextUsage =
                                 ChatContextUsage(8000, 10000),

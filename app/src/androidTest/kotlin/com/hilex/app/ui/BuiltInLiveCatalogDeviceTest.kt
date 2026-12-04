@@ -8,11 +8,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.SessionModelSelectionResult
-import com.helix.provider.api.ModelPurpose
 import com.hilex.app.HelixApplication
 import com.hilex.app.infrastructure.conversation.conversationModelSources
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
+import com.hilex.provider.api.ModelPurpose
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -31,7 +31,7 @@ class BuiltInLiveCatalogDeviceTest {
         runBlocking {
             assumeTrue(InstrumentationRegistry.getArguments().getString("helix.liveCatalog") == "true")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            check(app.packageName == "com.hilex.agent.advanced")
+            check(app.packageName == "com.hilex.agent.pro")
             app.account.restore()
             check(app.account.signedIn.value)
             val service = app.awaitAppContainer().providerService

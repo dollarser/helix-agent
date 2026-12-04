@@ -1,16 +1,16 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.feature.conversation.application.ConversationHistoryFocus
-import com.helix.feature.conversation.application.ConversationRetrySource
-import com.helix.feature.conversation.application.ConversationSteeringTarget
-import com.helix.feature.conversation.application.ConversationTurnHistory
-import com.helix.feature.conversation.application.ConversationTurnStatus
-import com.helix.feature.conversation.application.MessageRevisionAvailability
 import com.hilex.app.chat.BudgetContinuation
 import com.hilex.app.chat.RetryMessageSource
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.feature.conversation.application.ConversationHistoryFocus
+import com.hilex.feature.conversation.application.ConversationRetrySource
+import com.hilex.feature.conversation.application.ConversationSteeringTarget
+import com.hilex.feature.conversation.application.ConversationTurnHistory
+import com.hilex.feature.conversation.application.ConversationTurnStatus
+import com.hilex.feature.conversation.application.MessageRevisionAvailability
 
 /** Every multi-table decision is made from one Room snapshot. Runtime admission rechecks mutations. */
 @Suppress("TooManyFunctions") // One history port keeps cross-table decisions within owning Room snapshots.

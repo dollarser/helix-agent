@@ -1,13 +1,13 @@
 package com.hilex.app.voice
 
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
 import com.hilex.app.provider.configFrom
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,12 +22,12 @@ data class SpeechProviderOption(
 class ConfiguredSpeechProviders internal constructor(
     private val listConfigs: () -> List<ProviderConfig>,
     private val resolveConfig: (String) -> ProviderConfig,
-    private val credentials: com.helix.provider.api.CredentialLookup,
+    private val credentials: com.hilex.provider.api.CredentialLookup,
 ) {
     constructor(storage: () -> HelixStorage) : this(
         { storage().providerConfigs.list().map(::configFrom) },
         { id -> configFrom(storage().providerConfigs.resolve(id)) },
-        com.helix.provider.api
+        com.hilex.provider.api
             .CredentialLookup { alias -> storage().secrets.get(alias) },
     )
 
@@ -50,7 +50,7 @@ class ConfiguredSpeechProviders internal constructor(
                     require(eligible(config)) { "SPEECH_PROVIDER_UNAVAILABLE" }
                     val selected = option(config)
                     val normalized =
-                        com.helix.core.model.NormalizedEndpoint
+                        com.hilex.core.model.NormalizedEndpoint
                             .parse(target)
                             .full
                     val destinations = listOf(selected.asrEndpoint, selected.ttsEndpoint)

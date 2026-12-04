@@ -8,30 +8,30 @@ import android.util.Base64
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.extensions.plugin.executionContext
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.RegisteredToolBinding
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.plugin.executionContext
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.RegisteredToolBinding
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -82,7 +82,7 @@ class AndroidWorldApi33BrowserDeviceTest {
         private var effectivePermissionMode: String? = null
         private var originalSessionPermission: SessionPermissionConfig? = null
         private val approvalRequests = linkedMapOf<String, String>()
-        private val disabledTools = mutableListOf<com.helix.tools.framework.ToolDescriptor>()
+        private val disabledTools = mutableListOf<com.hilex.tools.framework.ToolDescriptor>()
         private val attempt = requireNotNull(args.getString("attempt")).toInt().also { require(it > 0) }
         private val destination = File(app.filesDir, "androidworld/$runId/$caseId/attempt-$attempt.json")
 
@@ -187,7 +187,7 @@ class AndroidWorldApi33BrowserDeviceTest {
             val ui = requireNotNull(automation)
             stage = "accessibility_reconnection"
             val center = AutomationPermissionCenter(app)
-            val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+            val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
             val services = readShell(ui, "settings get secure enabled_accessibility_services").trim()
             check(
                 component in
@@ -236,7 +236,7 @@ class AndroidWorldApi33BrowserDeviceTest {
             val provider = requireNotNull(provider)
             stage = "provider_connection_test"
             val probe = container.providerService.runConnectionTest(provider)
-            check(probe is com.helix.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
+            check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
             stage = "session_creation"
             session = container.chatService.createSession("AndroidWorld-$caseId-$attempt", provider, model)
             originalSessionPermission = container.storage.sessionPermissionConfigs.forSession(requireNotNull(session))
@@ -345,7 +345,7 @@ class AndroidWorldApi33BrowserDeviceTest {
             container.chatService.openTestSessionControl(
                 session,
                 AgentMode.ACT,
-                com.helix.core.agent.TurnBudgetBounds
+                com.hilex.core.agent.TurnBudgetBounds
                     .validate(TurnBudgets(maxOutputTokens = 4096)),
             )
         }
@@ -577,7 +577,7 @@ class AndroidWorldApi33BrowserDeviceTest {
         }
 
         private fun kotlinx.serialization.json.JsonObjectBuilder.identityEvidence(
-            turn: com.helix.core.storage.entity.TurnEntity?,
+            turn: com.hilex.core.storage.entity.TurnEntity?,
         ) {
             put("runId", runId)
             put("avdName", args.getString("avdName"))
@@ -673,7 +673,7 @@ class AndroidWorldApi33BrowserDeviceTest {
         }
 
         private fun kotlinx.serialization.json.JsonObjectBuilder.resultEvidence(
-            calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+            calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
         ) {
             put("maxOutputTokens", 4096)
             put("timeoutSeconds", 240)

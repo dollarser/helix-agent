@@ -14,11 +14,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.files.SortKey
+import com.hilex.core.workspace.FileScopePath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule

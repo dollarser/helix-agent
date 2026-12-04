@@ -33,14 +33,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.Capability
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.policy.GrantState
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.proot.ProotToolModule
+import com.hilex.core.model.Capability
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.policy.GrantState
+import com.hilex.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

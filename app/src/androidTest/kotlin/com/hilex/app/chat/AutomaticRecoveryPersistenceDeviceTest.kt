@@ -2,19 +2,19 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.Clock
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.InputRecoveryValidation
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.RoomInputRecoveryStore
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.feature.conversation.application.recovery.AutomaticInputRecovery
-import com.helix.feature.conversation.application.recovery.AutomaticTurnRecovery
 import com.hilex.app.infrastructure.agent.AutomaticRecoverySettlement
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
+import com.hilex.core.model.Clock
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.InputRecoveryValidation
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.RoomInputRecoveryStore
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.feature.conversation.application.recovery.AutomaticInputRecovery
+import com.hilex.feature.conversation.application.recovery.AutomaticTurnRecovery
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -172,7 +172,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                     1,
                     storage.messages.listBySession("session").count {
                         it.kind ==
-                            com.helix.core.agent.TurnInterruptionNotice.KIND
+                            com.hilex.core.agent.TurnInterruptionNotice.KIND
                     },
                 )
                 assertTrue(storage.auditEvents.listByCorrelation("session").any { it.type == "recovery.ended" })
@@ -204,7 +204,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 assertEquals(
                     0,
                     storage.messages.byTurn(turn.id).count {
-                        it.kind == com.helix.core.agent.TurnInterruptionNotice.KIND
+                        it.kind == com.hilex.core.agent.TurnInterruptionNotice.KIND
                     },
                 )
                 assertTrue(

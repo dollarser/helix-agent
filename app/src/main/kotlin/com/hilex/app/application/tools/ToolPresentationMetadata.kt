@@ -1,12 +1,12 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ToolCallPresentation
-import com.helix.core.policy.ForbiddenContentGuard
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolSchemaCanonicalizer
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ToolCallPresentation
+import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolSchemaCanonicalizer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

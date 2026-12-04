@@ -1,17 +1,17 @@
 package com.hilex.app.proot
 
 import android.content.Context
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ChatService
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.tool.SessionToolEffectClassifier
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import java.io.File
 
 /** Cold wiring only. Runtime and Goal calls happen inside an authorized executor, never during registration. */
@@ -57,9 +57,9 @@ internal object DetachedJobRegistration {
             }
         val control = DetachedJobControl.create(context, storage, ownership)
         val observations =
-            com.helix.tools.framework.JobObservationService(
+            com.hilex.tools.framework.JobObservationService(
                 LinuxJobObservationPort.create(context, storage),
-                object : com.helix.core.model.Clock {
+                object : com.hilex.core.model.Clock {
                     override fun now(): java.time.Instant = java.time.Instant.now()
                 },
             )
@@ -87,7 +87,7 @@ internal object DetachedJobRegistration {
     }
 
     private fun startWithWait(
-        observations: com.helix.tools.framework.JobObservationService,
+        observations: com.hilex.tools.framework.JobObservationService,
         launcher: DetachedJobLaunch,
         collection: DetachedJobCollection,
         ownership: ExecutionOwnership,
@@ -95,7 +95,7 @@ internal object DetachedJobRegistration {
         bridgeDecorator: (ToolExecutor) -> ToolExecutor,
     ): ToolExecutor {
         val clock =
-            object : com.helix.core.model.Clock {
+            object : com.hilex.core.model.Clock {
                 override fun now(): java.time.Instant = java.time.Instant.now()
             }
         val controlled =

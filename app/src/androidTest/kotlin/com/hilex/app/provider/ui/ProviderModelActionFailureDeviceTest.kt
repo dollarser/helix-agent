@@ -15,11 +15,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ModelCatalogResult
 import com.hilex.app.R
 import com.hilex.app.provider.ManagedAccountSnapshot
 import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ModelCatalogResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

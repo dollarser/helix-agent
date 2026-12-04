@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationPoint
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

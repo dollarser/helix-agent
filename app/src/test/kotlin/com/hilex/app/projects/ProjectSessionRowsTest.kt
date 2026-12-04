@@ -1,6 +1,6 @@
 package com.hilex.app.projects
 
-import com.helix.core.storage.SessionSummary
+import com.hilex.core.storage.SessionSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf

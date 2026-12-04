@@ -2,24 +2,6 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.workspace.memory.MemoryMarkdown
-import com.helix.core.workspace.memory.MemoryScope
-import com.helix.core.workspace.memory.ProjectMemoryScopeKey
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.tools.ToolFailureContent
@@ -33,6 +15,24 @@ import com.hilex.app.proot.minimalLogContext
 import com.hilex.app.proot.modelContext
 import com.hilex.app.proot.terminalFailure
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.workspace.memory.MemoryMarkdown
+import com.hilex.core.workspace.memory.MemoryScope
+import com.hilex.core.workspace.memory.ProjectMemoryScopeKey
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -76,7 +76,7 @@ class MemoryLogEffectDeviceTest {
             assumeTrue("Explicit model experiment absent", flag != null)
             require(flag == "true")
             app = ApplicationProvider.getApplicationContext()
-            require(app.packageName.startsWith("com.helix.validation.memorylog"))
+            require(app.packageName.startsWith("com.hilex.validation.memorylog"))
             var wasEnabled: Boolean? = null
             var batchFailure: String? = null
             var batchCompleted = false
@@ -355,7 +355,7 @@ class MemoryLogEffectDeviceTest {
                     put("exitCode", record.exitCode)
                     put(
                         "stderrSha256",
-                        com.helix.core.storage.content.FileContentStore
+                        com.hilex.core.storage.content.FileContentStore
                             .sha256Hex(fixture.log("local", "stderr").toByteArray()),
                     )
                 },

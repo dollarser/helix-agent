@@ -22,25 +22,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.input.InputSkillActivation
-import com.helix.extensions.skills.SkillRepository
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.application.recovery.RecoveryRepairDestination
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.feature.conversation.input.ChatSubmissionReceipt
-import com.helix.feature.conversation.input.ConversationDraftBuffer
-import com.helix.feature.conversation.presentation.ChatScreen
-import com.helix.feature.conversation.presentation.ChatSubmissionErrorMapper
-import com.helix.feature.conversation.presentation.ComposerAvailability
-import com.helix.feature.conversation.presentation.ContinuousVoiceOptions
-import com.helix.feature.conversation.presentation.ConversationIntents
-import com.helix.feature.conversation.presentation.ConversationMenuRow
-import com.helix.feature.conversation.presentation.DisclosureDialog
-import com.helix.feature.conversation.presentation.SessionInputQueuePanel
-import com.helix.feature.conversation.presentation.SessionRenameDialog
-import com.helix.feature.conversation.presentation.VoiceInputActions
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.application.recovery.RecoveryRepairDestination
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.feature.conversation.input.ChatSubmissionReceipt
+import com.hilex.feature.conversation.input.ConversationDraftBuffer
+import com.hilex.feature.conversation.presentation.ChatScreen
+import com.hilex.feature.conversation.presentation.ChatSubmissionErrorMapper
+import com.hilex.feature.conversation.presentation.ComposerAvailability
+import com.hilex.feature.conversation.presentation.ContinuousVoiceOptions
+import com.hilex.feature.conversation.presentation.ConversationIntents
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
+import com.hilex.feature.conversation.presentation.DisclosureDialog
+import com.hilex.feature.conversation.presentation.SessionInputQueuePanel
+import com.hilex.feature.conversation.presentation.SessionRenameDialog
+import com.hilex.feature.conversation.presentation.VoiceInputActions
 import com.hilex.app.R
 import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.infrastructure.conversation.conversationModelSources
@@ -52,17 +52,17 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * The chat UI (HXA-028). Two views over the service's observable state:
  * the session list (persisted sessions) and the open conversation
- * (persisted messages + the in-flight turn's [com.helix.feature.conversation.presentation.TurnUi]).
+ * (persisted messages + the in-flight turn's [com.hilex.feature.conversation.presentation.TurnUi]).
  *
  * The UI dispatches intents to [ChatService] and observes its StateFlows —
  * it NEVER holds a network Job (doc 02 section 12): the streaming Job lives
  * in the service. Error displays use the service's SAFE labels
- * ([com.helix.feature.conversation.presentation.TurnUi.errorLabel]) — never a raw exception message
+ * ([com.hilex.feature.conversation.presentation.TurnUi.errorLabel]) — never a raw exception message
  * (doc 02 section 13). The pre-send egress gate (ADR-0005 / doc 10 section
  * 2.6) surfaces as the [DisclosureDialog] when the service holds a pending
  * disclosure.
@@ -97,7 +97,7 @@ internal fun AppConversationRoute(
     projects: com.hilex.app.projects.ProjectService? = null,
     projectParent: com.hilex.app.projects.ProjectParentDirectory? = null,
     onOpenProject: (String) -> Unit = {},
-    onOpenWorkingDirectory: ((com.helix.core.workspace.FileScopePath) -> Unit)? = null,
+    onOpenWorkingDirectory: ((com.hilex.core.workspace.FileScopePath) -> Unit)? = null,
     onGit: () -> Unit = {},
     onOpenCommandDetail: (String, String) -> Unit = { _, _ -> },
     sessionExport: com.hilex.app.export.SessionExportService? = null,
@@ -122,7 +122,7 @@ internal fun AppConversationRoute(
     val startGlobalDraft = globalDraftAction(chatService)
     val context = LocalContext.current
     var renameId by remember { mutableStateOf<String?>(null) }
-    var accessSource by remember { mutableStateOf<com.helix.feature.conversation.presentation.SessionRowUi?>(null) }
+    var accessSource by remember { mutableStateOf<com.hilex.feature.conversation.presentation.SessionRowUi?>(null) }
     val sessionId = screen.openSessionId
     val boundProvider = screen.selectedModel?.providerId
     LaunchedEffect(sessionId, boundProvider) {
@@ -229,7 +229,7 @@ internal fun AppConversationRoute(
                 it.enabled && it.invocation.userInvocable && it.invocation.unsupportedExecutionFields.isEmpty()
             }.map { row ->
                 val (title, description) = skillCatalogPresentation(row)
-                com.helix.feature.conversation.presentation.composer.ComposerSuggestionItem(
+                com.hilex.feature.conversation.presentation.composer.ComposerSuggestionItem(
                     id = skillSuggestionId(row.key),
                     label = "/${row.key.name}",
                     detail =
@@ -240,7 +240,7 @@ internal fun AppConversationRoute(
                         } else {
                             "$title · $description"
                         },
-                    type = com.helix.feature.conversation.presentation.composer.ComposerSuggestionType.SKILL,
+                    type = com.hilex.feature.conversation.presentation.composer.ComposerSuggestionType.SKILL,
                     insertText = "",
                 )
             }
@@ -263,8 +263,8 @@ internal fun AppConversationRoute(
             sessionId,
             initial =
                 buffer.value.skillActivations.map {
-                    com.helix.extensions.skills.SkillKey(
-                        com.helix.extensions.skills.SkillSource
+                    com.hilex.extensions.skills.SkillKey(
+                        com.hilex.extensions.skills.SkillSource
                             .valueOf(it.source),
                         it.name,
                         it.snapshotHash,
@@ -530,7 +530,7 @@ internal fun AppConversationRoute(
     val onSendAction: () -> Unit = {
         val live = chatService.screen.value
         val selected =
-            com.helix.feature.conversation.presentation.hasSelectedConversationModel(
+            com.hilex.feature.conversation.presentation.hasSelectedConversationModel(
                 live.selectedModel?.providerId,
                 live.selectedModel?.model,
             )
@@ -546,8 +546,8 @@ internal fun AppConversationRoute(
             val steerTarget =
                 live.activeTurn
                     ?.takeIf {
-                        !it.state.isTerminal && it.state != com.helix.core.model.TurnState.CANCELLING &&
-                            it.state != com.helix.core.model.TurnState.NEEDS_REVIEW
+                        !it.state.isTerminal && it.state != com.hilex.core.model.TurnState.CANCELLING &&
+                            it.state != com.hilex.core.model.TurnState.NEEDS_REVIEW
                     }?.id
             val intent =
                 buffer.captureSubmission(
@@ -749,7 +749,7 @@ internal fun AppConversationRoute(
                                     }
                                 },
                             modelSelected =
-                                com.helix.feature.conversation.presentation.hasSelectedConversationModel(
+                                com.hilex.feature.conversation.presentation.hasSelectedConversationModel(
                                     screen.selectedModel?.providerId,
                                     screen.selectedModel?.model,
                                 ),
@@ -797,8 +797,8 @@ internal fun AppConversationRoute(
                                         ?.takeIf {
                                             !it.state.isTerminal && it.state !in
                                                 setOf(
-                                                    com.helix.core.model.TurnState.CANCELLING,
-                                                    com.helix.core.model.TurnState.NEEDS_REVIEW,
+                                                    com.hilex.core.model.TurnState.CANCELLING,
+                                                    com.hilex.core.model.TurnState.NEEDS_REVIEW,
                                                 )
                                         }?.id,
                             )
@@ -1058,7 +1058,7 @@ internal fun AppConversationRoute(
                                         withContext(Dispatchers.IO) {
                                             edit.saveSessionConfig(
                                                 id,
-                                                com.helix.core.policy.SessionPermissionConfig
+                                                com.hilex.core.policy.SessionPermissionConfig
                                                     .of(selected),
                                                 System.currentTimeMillis(),
                                             )
@@ -1109,7 +1109,7 @@ internal fun AppConversationRoute(
             displayExecutions
                 .filter {
                     it.sessionId == sessionId &&
-                        it.state == com.helix.feature.conversation.presentation.DisplayExecutionState.ACTIVE
+                        it.state == com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE
                 }.maxByOrNull { it.generation },
         )
     }
@@ -1137,7 +1137,7 @@ internal fun AppConversationRoute(
 
     accessSource?.let { source ->
         sessionAccess?.let { access ->
-            com.helix.feature.conversation.presentation.SessionAccessDialog(
+            com.hilex.feature.conversation.presentation.SessionAccessDialog(
                 source = source,
                 targets = referenceSessions,
                 load = { access.load(source.id) },

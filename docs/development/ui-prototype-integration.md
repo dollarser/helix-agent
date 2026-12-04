@@ -11,15 +11,15 @@
 | `startup` 启动与恢复 | [AppStartupScreen.kt](../../app/src/main/kotlin/com/hilex/app/AppStartupScreen.kt)；AppStartupScreen / StartupState | 启动、失败、预览库重建确认。独立启动首帧；不因视觉改版清库。 | 修复首帧主题；明暗加载帧设备测试通过 |
 | `question-input` 请求用户输入 | [UserQuestionDialog.kt](../../app/src/main/kotlin/com/hilex/app/ui/UserQuestionDialog.kt)；UserQuestionService / UserQuestionDialog | 单选、多选、自填、取消。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `background` 后台工作与调用结果 | [BackgroundTaskDialog.kt](../../app/src/main/kotlin/com/hilex/app/ui/BackgroundTaskDialog.kt)；ChatService / BackgroundTaskUi | 状态、停止、结果、调用清单。运行、停止请求、退出、结果读取及模型消费分别呈现。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
-| `chat` 当前会话 | [ConversationSection.kt](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatScreen.kt)；ChatService.screen / ConversationIntents | 发送、停止、消息操作、草稿。需薄 UI 状态：原处语音、保留草稿、独立消息编辑；不触发隐式发送。 | 重新设计导航/输入/独立编辑；交互回归通过 |
-| `history` 全部会话 | [ConversationHistoryScreen.kt](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationHistoryScreen.kt)；ChatService.sessions / sessionSearch | 搜索、筛选、打开、重命名、删除。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
-| `search` 会话内搜索 | [ConversationSearch.kt](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationSearch.kt)；ConversationSearchController / ChatService.findHistoryMessage | 搜索、定位消息。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
+| `chat` 当前会话 | [ConversationSection.kt](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatScreen.kt)；ChatService.screen / ConversationIntents | 发送、停止、消息操作、草稿。需薄 UI 状态：原处语音、保留草稿、独立消息编辑；不触发隐式发送。 | 重新设计导航/输入/独立编辑；交互回归通过 |
+| `history` 全部会话 | [ConversationHistoryScreen.kt](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationHistoryScreen.kt)；ChatService.sessions / sessionSearch | 搜索、筛选、打开、重命名、删除。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
+| `search` 会话内搜索 | [ConversationSearch.kt](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationSearch.kt)；ConversationSearchController / ChatService.findHistoryMessage | 搜索、定位消息。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `session` 会话设置 | [SessionSettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SessionSettingsScreen.kt)；ChatService / SessionPermissionEditService | 工作区、专家、连接器、导出、归档。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `projects` 项目 | [ProjectsScreen.kt](../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectsScreen.kt)；ProjectService / FileManagerService | 新建、检索、打开项目。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 统一内容卡片；四配置列表巡检通过；项目业务未逐项复验 |
 | `project` 项目详情 | [ProjectDetailScreen.kt](../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectDetailScreen.kt)；AppContainer / ProjectService / ProjectRecords | 说明、项目会话、工作目录。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用详情与会话操作；统一卡片；未单独设备验 |
 | `models` 模型与连接 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；ProviderService / ProviderManager | 来源分组、连接、配置、选择。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实来源/目录；主题与导航更新；四配置巡检通过 |
 | `provider` 自配 API | [ProviderFormDialog.kt](../../app/src/main/kotlin/com/hilex/app/provider/ui/ProviderFormDialog.kt)；ProviderService / ProviderFormDialog | 模板、校验、保存、连接检测。直接复用三协议与校验；不复制 HTML 校验器。 | 复用原表单/校验；主题更新；5 项表单设备回归通过 |
-| `subscription` 订阅服务 | [SubscriptionScreen.kt](../../runtime/cli-app/src/main/kotlin/com/helix/runtime/cli/app/SubscriptionScreen.kt)；SubscriptionScreen / CLI Runtime | 登录、版本、认证目录。保留独立 Runtime Activity 与认证所有权，不模拟订阅登录。 | 原生视图换色/字号/限宽；首页四配置通过；OAuth 未请求 |
+| `subscription` 订阅服务 | [SubscriptionScreen.kt](../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/SubscriptionScreen.kt)；SubscriptionScreen / CLI Runtime | 登录、版本、认证目录。保留独立 Runtime Activity 与认证所有权，不模拟订阅登录。 | 原生视图换色/字号/限宽；首页四配置通过；OAuth 未请求 |
 | `local` 本地模型 | [LocalModelStorageSection.kt](../../app/src/main/kotlin/com/hilex/app/ui/LocalModelStorageSection.kt)；LocalModelStorageSnapshot / 既有 load、clear 回调 | 导入、加载、卸载、能力信息。仅呈现真实资产状态；不新增推荐目录或自动下载。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `account` 账号与服务 | [AccountSettings.kt](../../app/src/main/kotlin/com/hilex/app/ui/AccountSettings.kt)；AccountSession / AccountSettings | 未登录、已登录、过期、退出。已有真实登录/过期；保留原模型搜索返回，不强制登录。 | 入口/视觉接入既有在途修改；3 项几何与入口回归通过；账号链独立记录 |
 | `tasks` 全部任务 | [TasksScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/TasksScreen.kt)；ChatService.backgroundTasks / recoveryPanels | 筛选、打开、精确停止。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实任务投影/动作；共享主题；四配置巡检通过 |
@@ -40,7 +40,7 @@
 | `file` 文件编辑与预览 | [FilesScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/FilesScreen.kt)；FileManagerService / FilesPreviewDialog | 直接编辑、保存冲突、恢复。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `location` 文件位置 | [FileLocationNavigation.kt](../../app/src/main/kotlin/com/hilex/app/ui/FileLocationNavigation.kt)；LocalFileLocation / FileConversationHandoff | 应用工作区、授权目录。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `terminal` 终端 | [ManualTerminalScreen.kt](../../app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalScreen.kt)；ManualTerminalViewModel / ManualTerminalModule | 命令、运行、停止、会话。Developer 条件能力；保留真实 PTY、停止/退出/UNKNOWN 与恢复边界。 | 复用现有终端与主题；10 项入口/恢复合成控制器回归通过；真实 PTY 布局未重验 |
-| `browser` 浏览器 | [BrowserScreen.kt](../../feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt)；BrowserController / BrowserScreen | 地址、后退、标签、网页边界。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 仅原生外壳共享主题；导航回归通过；不改外部网页内容 |
+| `browser` 浏览器 | [BrowserScreen.kt](../../feature/browser/src/main/kotlin/com/hilex/feature/browser/ui/BrowserScreen.kt)；BrowserController / BrowserScreen | 地址、后退、标签、网页边界。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 仅原生外壳共享主题；导航回归通过；不改外部网页内容 |
 | `git` Git 状态 | [GitStatusScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/GitStatusScreen.kt)；ChatService.gitWorkspaceReader / GitWorkspaceReader | 当前会话仓库、差异、边界。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `extensions` 插件 | [ExtensionsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/ExtensionsScreen.kt)；PluginService / ExtensionsScreen | 已添加/发现/添加；配置/提示与工具/详情。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 统一已装插件卡片与共享主题；四配置入口巡检通过 |
 | `plugin` 插件详情 | [ExtensionsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/ExtensionsScreen.kt)；PluginService / plugin setup | 能力、前置、配置、启用、卸载。不添加全局插件启用开关；配置/工具/会话选择分开。 | 复用真实配置/工具/详情与权限；共享卡片；未安装新插件 |
@@ -53,7 +53,7 @@
 | `permissions` 权限与安全 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；SafetyProfileStore / SessionPermissionEditService / EgressRuleService | 会话预设、profile、LAN、出站规则。保留既有权限权威，不能从原型开关授予权限。 | 复用既有安全语义；统一分组；四配置巡检通过；未扩大权限 |
 | `system` 系统权限 | [SystemPermissionsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SystemPermissionsScreen.kt)；SystemPermissionsScreen / system launchers | 麦克风、通知、文件授权、拒绝。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用系统 launcher；四配置巡检通过；未授予新权限 |
 | `runtime` 运行环境 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；ProotToolModule / RuntimeSetupScreen | QuickJS、PRoot、订阅运行时。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实运行时状态与入口；四配置巡检通过；未重建环境 |
-| `proot` PRoot 环境 | [ProotEnvScreen.kt](../../runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/ProotEnvScreen.kt)；ProotEnvScreen / Runtime client | 安装、进度、取消、状态。Developer 条件能力；重建/清理不在视觉验收中实际执行。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
+| `proot` PRoot 环境 | [ProotEnvScreen.kt](../../runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotEnvScreen.kt)；ProotEnvScreen / Runtime client | 安装、进度、取消、状态。Developer 条件能力；重建/清理不在视觉验收中实际执行。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `storage` 存储管理 | [StorageUsageSection.kt](../../app/src/main/kotlin/com/hilex/app/ui/StorageUsageSection.kt)；StorageUsageService / StorageUsageSection | 分类、缓存、模型、清理确认。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用存储管理；统一分组；四配置巡检通过；未实际清理 |
 | `audit` 诊断与审计 | [AuditScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/AuditScreen.kt)；AuditLogService | 记录、筛选、报告、能力链接。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实筛选/脱敏投影；纯列表提取；四配置巡检通过 |
 | `readiness` 就绪检查 | [CapabilityReadinessScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/CapabilityReadinessScreen.kt)；AppContainer / readiness projection | 检查、缺失条件、对应设置。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用就绪事实；共享主题；四配置巡检通过 |
@@ -168,9 +168,9 @@ UI/state：主题、导航布局、共享卡片/入口、composer、原处语音
 
 ### 会话长标题与时间布局（2026-11-18）
 
-会话行中标题原来没有受剩余宽度约束，长标题会挤压右侧时间使其逐字换行。现由标题使用剩余空间、最多两行省略，时间保持单行且不换行；底部操作使用可换行布局，保留归档状态和可点击动作。修改位于 [SessionListSection.kt](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/SessionListSection.kt)，没有改变会话数据或排序。
+会话行中标题原来没有受剩余宽度约束，长标题会挤压右侧时间使其逐字换行。现由标题使用剩余空间、最多两行省略，时间保持单行且不换行；底部操作使用可换行布局，保留归档状态和可点击动作。修改位于 [SessionListSection.kt](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/SessionListSection.kt)，没有改变会话数据或排序。
 
-[SessionListLayoutDeviceTest](../../feature/conversation/src/androidTest/kotlin/com/helix/feature/conversation/presentation/SessionListLayoutDeviceTest.kt) 覆盖窄屏、长中英文标题、大字体、状态与操作布局。最终整合候选通过完整 Debug 门禁及隔离 API36 的 24 项核心、9 项 UI 回归，已保数据覆盖日常模拟器；该数字是包含模型目录优化的整合套件，不全部归为布局测试。源码/制品/安装绑定及最终结果见 ignored `build/model-directory-refresh/`，当前候选边界见 [status](status.md#最新验收及未通过项)。未验真机或 Release/R8。
+[SessionListLayoutDeviceTest](../../feature/conversation/src/androidTest/kotlin/com/hilex/feature/conversation/presentation/SessionListLayoutDeviceTest.kt) 覆盖窄屏、长中英文标题、大字体、状态与操作布局。最终整合候选通过完整 Debug 门禁及隔离 API36 的 24 项核心、9 项 UI 回归，已保数据覆盖日常模拟器；该数字是包含模型目录优化的整合套件，不全部归为布局测试。源码/制品/安装绑定及最终结果见 ignored `build/model-directory-refresh/`，当前候选边界见 [status](status.md#最新验收及未通过项)。未验真机或 Release/R8。
 
 ### 实际安装入口复核与内部路径隐藏（2026-11-18）
 

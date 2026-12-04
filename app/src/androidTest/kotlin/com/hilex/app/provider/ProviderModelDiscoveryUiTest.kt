@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.ModelErrorCode
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.ui.container
@@ -29,6 +28,7 @@ import com.hilex.app.ui.editableProviderTag
 import com.hilex.app.ui.editableProviderText
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.ModelErrorCode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

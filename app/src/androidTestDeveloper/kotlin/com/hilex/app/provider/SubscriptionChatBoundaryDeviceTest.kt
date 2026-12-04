@@ -2,18 +2,18 @@ package com.hilex.app.provider
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.core.workspace.FileScopePath
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.HelixApplication
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -180,7 +180,7 @@ class SubscriptionChatBoundaryDeviceTest {
         }
 
     private fun spec(
-        original: com.helix.core.storage.entity.ProviderConfigEntity,
+        original: com.hilex.core.storage.entity.ProviderConfigEntity,
         model: String,
     ) = ProviderConfigSpec(
         original.id,
@@ -215,7 +215,7 @@ class SubscriptionChatBoundaryDeviceTest {
         return session
     }
 
-    private fun terminal(session: String): com.helix.core.storage.entity.TurnEntity {
+    private fun terminal(session: String): com.hilex.core.storage.entity.TurnEntity {
         awaitSubscriptionBoundary {
             storage.turns
                 .listBySession(session)
@@ -265,10 +265,10 @@ private suspend fun withBoundaryRuntime(
     // Offline fixtures bypass the network foreground lease; retain their service until terminal proof.
     val supervisor = CliRuntimeSupervisor(app)
     val connection = supervisor.openConnection()
-    assertTrue(connection is com.helix.runtime.cli.client.CliRuntimeConnection.Opened)
+    assertTrue(connection is com.hilex.runtime.cli.client.CliRuntimeConnection.Opened)
     try {
         check()
     } finally {
-        supervisor.closeConnection(connection as com.helix.runtime.cli.client.CliRuntimeConnection.Opened)
+        supervisor.closeConnection(connection as com.hilex.runtime.cli.client.CliRuntimeConnection.Opened)
     }
 }

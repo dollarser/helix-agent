@@ -1,11 +1,11 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.catalog.ProviderTemplateCatalog
-import com.helix.runtime.cli.client.CliAgentBackendEligibility
-import com.helix.runtime.cli.client.CliAgentBackendEvidence
-import com.helix.runtime.cli.client.CliBackendDisposition
-import com.helix.runtime.cli.client.CliProviderChannel
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.catalog.ProviderTemplateCatalog
+import com.hilex.runtime.cli.client.CliAgentBackendEligibility
+import com.hilex.runtime.cli.client.CliAgentBackendEvidence
+import com.hilex.runtime.cli.client.CliBackendDisposition
+import com.hilex.runtime.cli.client.CliProviderChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test

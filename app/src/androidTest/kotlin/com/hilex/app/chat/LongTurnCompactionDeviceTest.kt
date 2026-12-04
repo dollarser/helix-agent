@@ -2,25 +2,6 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ContextSegments
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelLoopAdmission
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetTracker
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextHistoryMapping
@@ -31,6 +12,25 @@ import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelLoopAdmission
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetTracker
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,7 +152,7 @@ class LongTurnCompactionDeviceTest {
             // Establish pressure explicitly: the preceding summary may now retain less old history.
             val nextRequest = request(storage)
             assertTrue(
-                com.helix.core.agent.ContextCapacity.shouldCompact(
+                com.hilex.core.agent.ContextCapacity.shouldCompact(
                     nextRequest,
                     settings,
                     Long.MAX_VALUE,
@@ -409,7 +409,7 @@ class LongTurnCompactionDeviceTest {
             val plan = requireNotNull(prepared.plan)
             assertTrue(plan.coveredThrough < uncalibrated.coveredThrough)
             assertTrue(
-                com.helix.core.agent.ModelInputEstimate
+                com.hilex.core.agent.ModelInputEstimate
                     .of(requireNotNull(prepared.request))
                     .total * 2 +
                     requireNotNull(prepared.request).maxOutputTokens!! <= settings.window,
@@ -544,8 +544,8 @@ class LongTurnCompactionDeviceTest {
             val smallWindow = ProviderContextSettings(manualWindow = 16384)
             val round = contextCompactionRound(storage, "s", current.id, smallWindow, false)
             val schema =
-                com.helix.core.model.ModelToolSchema(
-                    com.helix.core.model
+                com.hilex.core.model.ModelToolSchema(
+                    com.hilex.core.model
                         .ToolName("time_now"),
                     "Synthetic schema cost",
                     """{"type":"object","description":"${"x".repeat(52000)}"}""",

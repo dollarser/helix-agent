@@ -31,14 +31,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.git.GitChange
 import com.hilex.app.git.GitChangeKind
 import com.hilex.app.git.GitStatus
 import com.hilex.app.git.GitWorkspaceReader
 import com.hilex.app.git.GitWorkspaceResult
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
 @Composable
 @Suppress("FunctionName")
 internal fun GitStatusScreenDestination(
-    chat: com.helix.feature.conversation.application.ChatService,
+    chat: com.hilex.feature.conversation.application.ChatService,
     files: com.hilex.app.files.FileManagerService,
 ) {
     val screen by chat.screen.collectAsStateWithLifecycle()

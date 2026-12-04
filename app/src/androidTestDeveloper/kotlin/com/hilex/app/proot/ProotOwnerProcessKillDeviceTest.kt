@@ -5,15 +5,15 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.runtime.proot.ipc.ProotJobRecordCodec
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.runtime.proot.ipc.ProotJobState
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.runtime.proot.ipc.ProotJobRecordCodec
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.runtime.proot.ipc.ProotJobState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -79,7 +79,7 @@ class ProotOwnerProcessKillDeviceTest {
                 inputManifestSha256 = hash,
                 workspacePath = workspace.path,
                 workspaceWitness =
-                    com.helix.runtime.proot.core.LiveJobWorkspace
+                    com.hilex.runtime.proot.core.LiveJobWorkspace
                         .witness(workspace),
             )
         ParcelFileDescriptor.open(archive, ParcelFileDescriptor.MODE_READ_ONLY).use { input ->
@@ -169,7 +169,7 @@ class ProotOwnerProcessKillDeviceTest {
     }
 
     private fun verifyStableRecovery(
-        record: com.helix.runtime.proot.ipc.ProotJobRecord,
+        record: com.hilex.runtime.proot.ipc.ProotJobRecord,
         final: Boolean,
     ) {
         val recovered = File(directory, "recovered.json")

@@ -1,10 +1,10 @@
 package com.hilex.app.projects
 
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.chat.ArtifactQuery
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.chat.BackgroundTaskQuery
 import com.hilex.app.chat.BackgroundTaskUi
+import com.hilex.core.storage.HelixStorage
 
 internal data class ProjectRecords(
     val tasks: List<BackgroundTaskUi> = emptyList(),

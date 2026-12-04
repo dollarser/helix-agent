@@ -1,9 +1,9 @@
 package com.hilex.app.runtimebridge
 
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.HostToolBridgeProvider
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.HostToolBridgeProvider
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 
 /** The original call passed Dispatcher. The host supplies delegation only for its current grant. */
 internal class ScriptToolBridgeExecutor(
@@ -19,7 +19,7 @@ internal class ScriptToolBridgeExecutor(
                 call.copy(
                     hostToolBridge = lease,
                     cancel =
-                        object : com.helix.core.model.CancelSignal {
+                        object : com.hilex.core.model.CancelSignal {
                             override fun isCancelled() = call.cancel.isCancelled() || lease.reviewRequired
                         },
                 )

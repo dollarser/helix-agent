@@ -1,0 +1,155 @@
+package com.hilex.extensions.mobileuse
+
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+
+class MobileUseToolContractsTest {
+    private val descriptor =
+        ToolDescriptor(
+            ToolName("ui_snapshot"),
+            ToolVersion(1),
+            "Observe UI",
+            buildJsonObject {},
+            buildJsonObject {},
+            ToolOperationClass.READ_ONLY,
+            10.seconds,
+            1024,
+            emptySet(),
+            Idempotency.IDEMPOTENT,
+            ExecutionTargetType.LOCAL_ANDROID,
+            ToolOrigin.PluginOrigin("mobile-use", "1", "mobile-use"),
+        )
+    private val contracts = MobileUseToolContracts(listOf(descriptor))
+
+    @Test fun packagedSkillExplainsObservationRecoveryAndPermissionBoundaries() {
+        val root = java.io.File("src/main/assets/plugins/mobile-use/skills/android-ui-task")
+        val entry = root.resolve("SKILL.md").readText()
+        assertTrue(entry.toByteArray().size < 4096)
+        assertTrue(entry.contains("do not read every reference before starting"))
+        assertTrue(entry.contains("Observe the authorized target"))
+        assertTrue(entry.contains("Launch only if it is not already open"))
+        assertTrue(entry.contains("references/android-ui-reference.md"))
+        val text = entry + root.resolve("references/android-ui-reference.md").readText()
+        assertTrue(text.contains("name: android-ui-task"))
+        assertTrue(text.contains("ui_wait"))
+        assertTrue(text.contains("ACTION_OUTCOME_UNKNOWN"))
+        assertTrue(text.contains("does not grant permission"))
+    }
+
+    @Test fun progressiveReferencesArePackagedHashBoundAndKeepSpecializedRules() {
+        val root = java.io.File("src/main/assets/plugins/mobile-use/skills/android-ui-task")
+        val entry = root.resolve("SKILL.md").readText()
+        val resources = root.resolve("references").listFiles()!!.associate { "references/${it.name}" to it.readText() }
+        val document =
+            com.hilex.extensions.skills
+                .SkillLoader()
+                .loadBuiltIn(entry, "android-ui-task", resources)
+        assertTrue(resources.keys.all { it in entry && it in document.resources })
+        val semantic = resources.getValue("references/android-ui-reference.md")
+        val vision = resources.getValue("references/vision-and-gestures.md")
+        val display = resources.getValue("references/completion-and-display.md")
+        listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "longClick", "NOT_INSTALLED").forEach {
+            assertTrue("Missing semantic edge case: $it", semantic.contains(it))
+        }
+        listOf("pixelsAttached", "ui_gesture", "Point at the target you see", "contact sheet", "no audio").forEach {
+            assertTrue("Missing vision detail: $it", (entry + vision + semantic).contains(it))
+        }
+        listOf("MAIN_DISPLAY_IN_USE", "original conversation", "main screen", "external effects").forEach {
+            assertTrue("Missing display boundary: $it", (entry + display).contains(it))
+        }
+        for (surface in listOf(entry, semantic, display)) {
+            assertTrue(surface.contains("leave the current screen in place"))
+        }
+        val changed = resources + ("references/vision-and-gestures.md" to vision + "\nExtra fact.")
+        val updated =
+            com.hilex.extensions.skills
+                .SkillLoader()
+                .loadBuiltIn(entry, "android-ui-task", changed)
+        assertTrue(document.catalogEntry.contentHash != updated.catalogEntry.contentHash)
+    }
+
+    @Test fun shippedSaveExampleIsAcceptedByTheCurrentWorkflowFormat() {
+        val root = java.io.File("src/main/assets/plugins/mobile-use/skills/android-ui-task/references")
+        val reference = root.resolve("workflow-memory.md").readText()
+        val example = reference.substringAfter("```json\n").substringBefore("\n```")
+        val args = Json.parseToJsonElement(example).jsonObject
+        assertTrue(args.getValue("expectedRevision").jsonPrimitive.content == "new")
+        MobileWorkflowFormat.validate(JsonObject(args - "expectedRevision"))
+    }
+
+    @Test fun displayReleaseGuidanceDoesNotPromiseActivityDestructionOrConfirmedRetention() {
+        val text =
+            java.io
+                .File(
+                    "src/main/assets/plugins/mobile-use/skills/android-ui-task/references/completion-and-display.md",
+                ).readText()
+        assertFalse(text.contains("ends its activities"))
+        listOf("may move its existing tasks", "preserve task identity", "retention can remain", "unconfirmed").forEach {
+            assertTrue("Missing release boundary: $it", text.contains(it))
+        }
+        assertTrue(text.contains("does not roll back external effects or delete app data"))
+    }
+
+    @Test fun requiredGuidanceKeepsImmediateBoundariesAndDelegatesWorkflowDetails() {
+        val root = java.io.File("src/main/assets/plugins/mobile-use")
+        val required = root.resolve("required.md").readText()
+        val reference = root.resolve("skills/android-ui-task/references/android-ui-reference.md").readText()
+        assertTrue(required.toByteArray().size < 2048)
+        listOf(
+            "Read android-ui-task",
+            "skill selector from the current request",
+            "ui_workflow_lookup",
+            "candidates",
+            "ui_workflow_save",
+            "Check save status separately",
+            "ACTION_OUTCOME_UNKNOWN",
+            "actual attached pixels",
+            "both main and background displays",
+            "leave the current screen in place",
+            "bounded read",
+        ).forEach { assertTrue("Missing immediate boundary: $it", required.contains(it)) }
+        listOf(
+            "submit=true",
+            "canImeEnter=true",
+            "scrollDirections",
+            "text and editableValue as empty",
+            "ACTION_OUTCOME_UNKNOWN",
+            "ui_click_match",
+            "pollMillis",
+        ).forEach { assertTrue("Missing workflow detail: $it", reference.contains(it)) }
+        assertFalse(required.contains("expectedRevision"))
+        assertFalse(required.contains("snapshotHash"))
+        assertFalse(required.contains("submit=true"))
+        assertFalse(required.contains("pollMillis"))
+    }
+
+    @Test fun onlyTheOwnedContractReceivesMobileUseRouting() {
+        assertTrue(contracts.owns(descriptor.copy()))
+        assertFalse(contracts.owns(null))
+        assertFalse(contracts.owns(descriptor.copy(name = ToolName("ui_unregistered"))))
+        assertFalse(contracts.owns(descriptor.copy(origin = ToolOrigin.BuiltInOrigin)))
+        assertFalse(contracts.owns(descriptor.copy(origin = ToolOrigin.PluginOrigin("other", "1", "mobile-use"))))
+        assertFalse(contracts.owns(descriptor.copy(version = ToolVersion(2))))
+        assertFalse(contracts.owns(descriptor.copy(timeout = 20.seconds)))
+    }
+
+    @Test fun readinessNamesMustBelongToThePublishedContractSet() {
+        assertTrue(contracts.containsName("ui_snapshot"))
+        assertFalse(contracts.containsName("ui_unregistered"))
+        assertFalse(contracts.containsName(null))
+    }
+}

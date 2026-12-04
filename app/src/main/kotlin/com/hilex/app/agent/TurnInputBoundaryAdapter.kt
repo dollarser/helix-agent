@@ -1,8 +1,8 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.AgentInputBoundary
-import com.helix.core.agent.ResponseInputBoundary
-import com.helix.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.agent.AgentInputBoundary
+import com.hilex.core.agent.ResponseInputBoundary
+import com.hilex.core.agent.turn.TurnRoundCoordinator
 import kotlinx.coroutines.yield
 
 /** Input records and the terminal-vs-steering transaction stay in the existing host owner. */
@@ -11,9 +11,9 @@ internal class TurnInputBoundaryAdapter(
     private val coordinator: TurnRoundCoordinator,
     private val delivery: TurnInputDelivery,
     private val idGenerator: () -> String,
-    private val review: (List<com.helix.core.model.ModelToolSchema>) -> com.helix.core.agent.TurnMessageDraft?,
+    private val review: (List<com.hilex.core.model.ModelToolSchema>) -> com.hilex.core.agent.TurnMessageDraft?,
 ) : AgentInputBoundary {
-    override suspend fun openResponseReview(exposed: List<com.helix.core.model.ModelToolSchema>): Boolean =
+    override suspend fun openResponseReview(exposed: List<com.hilex.core.model.ModelToolSchema>): Boolean =
         review(exposed)?.let { coordinator.openResponseReview(it, idGenerator()) } == true
 
     override suspend fun appendBeforeRequest(

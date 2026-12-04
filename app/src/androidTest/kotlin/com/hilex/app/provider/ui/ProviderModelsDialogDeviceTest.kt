@@ -13,11 +13,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule

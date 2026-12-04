@@ -1,8 +1,8 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolJsonNumbers
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -152,7 +152,7 @@ internal class KnowledgeReadPages(
         val body = document.getValue("text").jsonPrimitive.content
         require((original || body.isNotBlank()) && body.length <= 200_000) { "KNOWLEDGE_TEXT_UNAVAILABLE" }
         require(
-            com.helix.core.policy.ForbiddenContentGuard
+            com.hilex.core.policy.ForbiddenContentGuard
                 .reasonFor(body + "\n" + document.toString()) == null,
         ) {
             "KNOWLEDGE_CONTENT_BLOCKED"
@@ -248,7 +248,7 @@ internal class KnowledgeReadPages(
         require(text("cursor") == null) { "KNOWLEDGE_CURSOR_REQUIRES_SELECTION" }
         val result = backend.search(query)
         require(
-            com.helix.core.policy.ForbiddenContentGuard
+            com.hilex.core.policy.ForbiddenContentGuard
                 .reasonFor(result.toString()) == null,
         ) {
             "KNOWLEDGE_CONTENT_BLOCKED"
@@ -260,7 +260,7 @@ internal class KnowledgeReadPages(
 
     private fun checkReferenceData(value: Any) {
         require(
-            com.helix.core.policy.ForbiddenContentGuard
+            com.hilex.core.policy.ForbiddenContentGuard
                 .reasonFor(value.toString()) == null,
         ) {
             "KNOWLEDGE_CONTENT_BLOCKED"

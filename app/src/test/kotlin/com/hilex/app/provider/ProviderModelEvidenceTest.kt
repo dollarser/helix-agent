@@ -1,15 +1,15 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderResidence
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

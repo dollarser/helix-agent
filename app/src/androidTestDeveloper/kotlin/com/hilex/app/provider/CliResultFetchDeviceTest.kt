@@ -4,17 +4,17 @@ import android.content.Context
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.workspace.FileScopePath
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliModelRequestCodec
-import com.helix.runtime.cli.client.CliRuntimeConnection
-import com.helix.runtime.cli.client.CliRuntimeProtocol
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliModelRequestCodec
+import com.hilex.runtime.cli.client.CliRuntimeConnection
+import com.hilex.runtime.cli.client.CliRuntimeProtocol
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -66,10 +66,10 @@ class CliResultFetchDeviceTest {
     }
 
     private fun verifyCorruptionIsRejected(
-        storage: com.helix.core.storage.HelixStorage,
+        storage: com.hilex.core.storage.HelixStorage,
         root: java.io.File,
         ownership: LocalModelCallContext,
-        record: com.helix.runtime.cli.client.CliModelJobRecord,
+        record: com.hilex.runtime.cli.client.CliModelJobRecord,
         store: SubscriptionResultStore,
     ) {
         val file =
@@ -103,7 +103,7 @@ class CliResultFetchDeviceTest {
         val name = "cli-durable-${UUID.randomUUID()}"
         val root = java.io.File(context.cacheDir, name)
         val storage =
-            com.helix.core.storage.HelixStorage
+            com.hilex.core.storage.HelixStorage
                 .open(context, name, java.io.File(root, "content"))
         try {
             storage.sessions.create("session", "Result fixture", null, null, 1)
@@ -138,7 +138,7 @@ class CliResultFetchDeviceTest {
                     ).readBytes()
             assertEquals(
                 fetched.events,
-                com.helix.runtime.cli.client.CliModelEventCodec
+                com.hilex.runtime.cli.client.CliModelEventCodec
                     .decode(bytes),
             )
             val deletion = storage.deleteSessionPermanently("session")

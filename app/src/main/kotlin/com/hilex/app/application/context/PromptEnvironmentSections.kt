@@ -1,12 +1,12 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.PromptOmissionReason
-import com.helix.core.agent.PromptRegistry
-import com.helix.core.agent.PromptScope
-import com.helix.core.agent.PromptSection
-import com.helix.core.agent.PromptSource
-import com.helix.core.model.AgentMode
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.agent.PromptOmissionReason
+import com.hilex.core.agent.PromptRegistry
+import com.hilex.core.agent.PromptScope
+import com.hilex.core.agent.PromptSection
+import com.hilex.core.agent.PromptSource
+import com.hilex.core.model.AgentMode
+import com.hilex.core.workspace.FileScopePath
 
 /**
  * The harness environment sections EVERY mode assembles (the cross-mode half of HX2-04, the

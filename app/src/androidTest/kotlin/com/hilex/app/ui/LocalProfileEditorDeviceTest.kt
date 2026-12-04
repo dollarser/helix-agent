@@ -12,10 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.account.AccountSession
 import com.hilex.app.account.AccountTokenStorage
 import com.hilex.app.account.AccountTokens
@@ -23,6 +19,10 @@ import com.hilex.app.account.AccountUser
 import com.hilex.app.account.LocalUserProfile
 import com.hilex.app.account.LocalUserProfilePersistence
 import com.hilex.app.account.LocalUserProfileStore
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule

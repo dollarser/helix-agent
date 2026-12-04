@@ -1,16 +1,16 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.model.Clock
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.goals.ConversationGoalRuntime
-import com.helix.feature.conversation.application.recovery.GoalContinuationHandoff
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
 import com.hilex.app.application.agent.GoalContinuationDriver
 import com.hilex.app.application.agent.GoalRequestAuthority
 import com.hilex.app.application.agent.GoalUserRequest
 import com.hilex.app.goal.GoalLifecycleService
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.model.Clock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.goals.ConversationGoalRuntime
+import com.hilex.feature.conversation.application.recovery.GoalContinuationHandoff
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 
 /** Goal tools and request evidence stay in App; the conversation sees only revocable runtime intent. */
 internal class AppConversationGoalRuntime(

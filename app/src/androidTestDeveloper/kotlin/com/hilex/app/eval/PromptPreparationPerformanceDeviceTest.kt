@@ -67,7 +67,7 @@ class PromptPreparationPerformanceDeviceTest {
         assembler: ChatRequestAssembler,
         session: String,
         turn: String,
-        control: com.helix.core.agent.RunControlConfig,
+        control: com.hilex.core.agent.RunControlConfig,
     ) = buildJsonArray {
         repeat(8) { iteration ->
             val before =
@@ -112,7 +112,7 @@ class PromptPreparationPerformanceDeviceTest {
         }
     }
 
-    private fun schemaFingerprint(tools: List<com.helix.core.model.ModelToolSchema>): String =
+    private fun schemaFingerprint(tools: List<com.hilex.core.model.ModelToolSchema>): String =
         java.security.MessageDigest
             .getInstance("SHA-256")
             .digest(

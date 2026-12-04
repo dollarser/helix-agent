@@ -5,12 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationDeviceOperation
-import com.helix.extensions.mobileuse.automation.AutomationDeviceRequest
-import com.helix.extensions.mobileuse.automation.AutomationDisplayTarget
-import com.helix.extensions.mobileuse.automation.AutomationPoint
-import com.helix.extensions.mobileuse.automation.AutomationStroke
 import com.hilex.app.automation.AutomationModule
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
+import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
+import com.hilex.extensions.mobileuse.automation.AutomationStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue

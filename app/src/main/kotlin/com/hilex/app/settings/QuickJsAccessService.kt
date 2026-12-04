@@ -1,7 +1,7 @@
 package com.hilex.app.settings
 
 import android.content.Context
-import com.helix.runtime.quickjs.JsNativeAccessSettings
+import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

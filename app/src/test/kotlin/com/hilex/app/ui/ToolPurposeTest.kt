@@ -1,10 +1,10 @@
 package com.hilex.app.ui
 
-import com.helix.feature.conversation.presentation.ToolPurpose
+import com.hilex.feature.conversation.presentation.ToolPurpose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ToolPurposeTest {
     @Test fun mobileActionsDescribeTheActualStepWithoutShowingInputPayloads() {

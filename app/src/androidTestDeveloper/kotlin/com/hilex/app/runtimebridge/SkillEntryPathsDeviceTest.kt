@@ -2,13 +2,13 @@ package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.skills.SkillKey
 import com.hilex.app.HelixApplication
 import com.hilex.app.proot.ensureInstalledRuntime
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.skills.SkillKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -72,7 +72,7 @@ class SkillEntryPathsDeviceTest {
                 )
             val key =
                 SkillKey(
-                    com.helix.extensions.skills.SkillSource.USER_IMPORTED,
+                    com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
                     result.getValue("name").jsonPrimitive.content,
                     result.getValue("snapshotHash").jsonPrimitive.content,
                 )
@@ -109,7 +109,7 @@ class SkillEntryPathsDeviceTest {
             return identity
         }
         try {
-            check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             call("files_mkdir", path(root))
             val name = "created-${UUID.randomUUID()}"
             val directory = "$root/.agents/skills/$name"

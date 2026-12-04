@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ToolCallOrigin
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ToolCallOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

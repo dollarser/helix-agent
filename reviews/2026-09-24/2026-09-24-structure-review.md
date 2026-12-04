@@ -162,7 +162,7 @@ app/ui/
 
 | 同名 | 位置 A | 位置 B | 性质 |
 | --- | --- | --- | --- |
-| **`TurnState`** | `core/model/.../TurnState.kt:37` → `enum class TurnState`（阶段枚举） | `core/agent/.../TurnState.kt:103` → `data class TurnState`（运行时状态容器） | **真冲突**。`core/agent/TurnState.kt:13` 已被迫写 `import com.helix.core.model.TurnState as TurnPhase` —— **团队自己已经感到痛了** |
+| **`TurnState`** | `core/model/.../TurnState.kt:37` → `enum class TurnState`（阶段枚举） | `core/agent/.../TurnState.kt:103` → `data class TurnState`（运行时状态容器） | **真冲突**。`core/agent/TurnState.kt:13` 已被迫写 `import com.hilex.core.model.TurnState as TurnPhase` —— **团队自己已经感到痛了** |
 | **`SkillRepository`** | `core/storage/.../repository/SkillRepository.kt:6`（Room/DAO 后端，被 `HelixStorage.kt:161` 使用） | `extensions/skills/.../SkillRepository.kt:43`（文件系统后端，被 app 全面使用） | **真冲突，两份都在用** |
 | `ProtocolViolation` | `provider/anthropic/.../AnthropicStreamDecoder.kt` | `provider/openai-chat/...`、`provider/openai-responses/...` | 三份平行 SSE 解码器的产物（见 第 四.3 节） |
 | `SnapshotNode` | `feature/browser/.../snapshot/BrowserSnapshot.kt` | `tools/automation/.../AutomationSnapshotEngine.kt` | 两个领域各自的节点模型，可接受 |

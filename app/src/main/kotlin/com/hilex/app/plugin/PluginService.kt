@@ -2,20 +2,20 @@ package com.hilex.app.plugin
 
 import android.content.Context
 import android.net.Uri
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.extensions.mcp.McpHandshakeSnapshot
-import com.helix.extensions.mcp.oauth.McpOAuthVendor
-import com.helix.extensions.mcp.oauth.mcpOAuthVendor
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.plugin.skillPresentation
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
 import com.hilex.app.connector.ConnectorOAuthClientSetup
 import com.hilex.app.mcp.McpAppService
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.oauth.McpOAuthVendor
+import com.hilex.extensions.mcp.oauth.mcpOAuthVendor
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.skillPresentation
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
 import java.nio.file.Files
 
 /** UI facade: bounded metadata and references enter Room; credentials remain in SecretStore. */
@@ -29,7 +29,7 @@ class PluginService(
     val oauthCoordinator: com.hilex.app.mcp.oauth.McpOAuthCoordinator? = null,
     val catalog: PluginCatalog = PluginCatalog(storage),
     private val installBoundary: (String) -> Unit = {},
-    private val nativeRegistry: com.helix.extensions.plugin.PluginRegistry? = null,
+    private val nativeRegistry: com.hilex.extensions.plugin.PluginRegistry? = null,
     private val browserHostAvailable: () -> Boolean = { false },
     toolNames: () -> Set<String> = { emptySet() },
 ) {
@@ -50,13 +50,13 @@ class PluginService(
         }
 
     fun selectSkill(
-        key: com.helix.extensions.skills.SkillKey,
+        key: com.hilex.extensions.skills.SkillKey,
         sessionId: String,
         selected: Boolean,
     ) {
         require(catalog.independentlyInstalled(key)) { "PLUGIN_OWNED_SKILL" }
         require(nativeRegistry?.ownsSkill(key) != true) { "PLUGIN_OWNED_SKILL" }
-        skills.setEnabled(key, selected, com.helix.extensions.skills.SkillEnablementScope.SESSION, sessionId)
+        skills.setEnabled(key, selected, com.hilex.extensions.skills.SkillEnablementScope.SESSION, sessionId)
     }
 
     fun preview(
@@ -66,7 +66,7 @@ class PluginService(
 
     fun previewFile(
         files: com.hilex.app.files.FileManagerService,
-        path: com.helix.core.workspace.FileScopePath,
+        path: com.hilex.core.workspace.FileScopePath,
         cancelled: () -> Boolean = { false },
     ): PluginPackage = previewBytes(files.captureImport(path, PluginPackageReader.MAX_BYTES.toLong(), cancelled))
 
@@ -251,7 +251,7 @@ class PluginService(
                     readiness.snapshot(it, items, readable, nativeFacts).copy(selected = it.id in selected)
                 }
             PluginPromptContext(
-                com.helix.extensions.plugin
+                com.hilex.extensions.plugin
                     .presentationContributions(native, skillFacts),
                 pluginReadinessContext(
                     snapshots,
@@ -383,10 +383,10 @@ class PluginService(
     private suspend fun resolveOAuthMetadata(
         coordinator: com.hilex.app.mcp.oauth.McpOAuthCoordinator,
         endpointUrl: String,
-    ): com.helix.extensions.mcp.oauth.McpOAuthServerMetadata =
+    ): com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata =
         when (mcpOAuthVendor(endpointUrl)) {
             McpOAuthVendor.SLACK -> {
-                com.helix.extensions.mcp.oauth.McpOAuthServerMetadata(
+                com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata(
                     issuer = "https://slack.com",
                     authorizationEndpoint = "https://slack.com/oauth/v2/authorize",
                     tokenEndpoint = "https://slack.com/api/oauth.v2.access",
@@ -395,7 +395,7 @@ class PluginService(
             }
 
             McpOAuthVendor.GITHUB -> {
-                com.helix.extensions.mcp.oauth.McpOAuthServerMetadata(
+                com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata(
                     issuer = "https://github.com",
                     authorizationEndpoint = "https://github.com/login/oauth/authorize",
                     tokenEndpoint = "https://github.com/login/oauth/access_token",
@@ -408,7 +408,7 @@ class PluginService(
             }
         }
 
-    suspend fun getOAuthMetadata(endpoint: InstalledEndpoint): com.helix.extensions.mcp.oauth.McpOAuthServerMetadata {
+    suspend fun getOAuthMetadata(endpoint: InstalledEndpoint): com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata {
         val coordinator = requireNotNull(oauthCoordinator) { "OAuth coordinator not available" }
         requireOwned(endpoint)
         return resolveOAuthMetadata(coordinator, endpoint.endpoint.url)
@@ -420,7 +420,7 @@ class PluginService(
         endpoint: InstalledEndpoint,
         clientId: String,
         scope: String = "",
-    ): com.helix.extensions.mcp.oauth.McpDeviceCodeResponse {
+    ): com.hilex.extensions.mcp.oauth.McpDeviceCodeResponse {
         val coordinator = requireNotNull(oauthCoordinator) { "OAuth coordinator not available" }
         requireOwned(endpoint)
         val preparation = coordinator.beginPreparation(endpoint.id)
@@ -441,7 +441,7 @@ class PluginService(
     suspend fun pollDeviceTokenOnce(
         endpoint: InstalledEndpoint,
         state: String,
-    ): com.helix.extensions.mcp.oauth.McpDevicePollResult {
+    ): com.hilex.extensions.mcp.oauth.McpDevicePollResult {
         requireOwned(endpoint)
         return requireNotNull(oauthCoordinator).pollDeviceTokenOnce(endpoint.id, endpoint.endpoint.url, state)
     }
@@ -470,7 +470,7 @@ class PluginService(
         return mcp.testConnection(endpoint.id)
     }
 
-    suspend fun revokeOAuth(endpoint: InstalledEndpoint): com.helix.extensions.mcp.oauth.McpOAuthRevocationResult {
+    suspend fun revokeOAuth(endpoint: InstalledEndpoint): com.hilex.extensions.mcp.oauth.McpOAuthRevocationResult {
         requireOwned(endpoint)
         disable(endpoint)
         val coordinator = requireNotNull(oauthCoordinator) { "OAuth coordinator not available" }

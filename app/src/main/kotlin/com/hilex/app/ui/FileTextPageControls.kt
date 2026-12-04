@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.viewerPageCount
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod")

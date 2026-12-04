@@ -1,12 +1,12 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.agent.ToolLoopProgress
-import com.helix.core.model.Capability
-import com.helix.core.model.ToolOperationClass
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.JobObservationEvidence
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.agent.ToolLoopProgress
+import com.hilex.core.model.Capability
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.JobObservationEvidence
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

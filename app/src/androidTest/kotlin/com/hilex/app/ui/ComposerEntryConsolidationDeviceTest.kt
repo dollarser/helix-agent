@@ -8,15 +8,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.feature.conversation.presentation.ChatScreen
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ComposerAddSheet
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.ConversationIntents
-import com.helix.feature.conversation.presentation.ProviderBindingIssue
-import com.helix.feature.conversation.presentation.VoiceInputModeSheet
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.feature.conversation.presentation.ChatScreen
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ComposerAddSheet
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.ConversationIntents
+import com.hilex.feature.conversation.presentation.ProviderBindingIssue
+import com.hilex.feature.conversation.presentation.VoiceInputModeSheet
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -77,10 +77,10 @@ class ComposerEntryConsolidationDeviceTest {
                         null,
                         modelBindingIssue = ProviderBindingIssue.SOURCE_DELETED,
                     ),
-                    com.helix.core.agent.RunControlConfig(
-                        com.helix.core.model.AgentMode.ACT,
+                    com.hilex.core.agent.RunControlConfig(
+                        com.hilex.core.model.AgentMode.ACT,
                         false,
-                        com.helix.core.agent.TurnBudgetBounds.DEFAULT,
+                        com.hilex.core.agent.TurnBudgetBounds.DEFAULT,
                     ),
                     "retained draft",
                     {},

@@ -1,9 +1,9 @@
 package com.hilex.app.eval
 
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.TurnState
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.AppContainer
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.TurnState
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext

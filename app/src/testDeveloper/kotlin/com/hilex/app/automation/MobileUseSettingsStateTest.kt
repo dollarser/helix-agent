@@ -1,7 +1,7 @@
 package com.hilex.app.automation
 
 import androidx.compose.runtime.saveable.SaverScope
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

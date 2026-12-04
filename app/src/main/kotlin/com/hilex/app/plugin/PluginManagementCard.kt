@@ -104,8 +104,8 @@ internal fun PluginManagementCard(
                         PluginReadinessSection(record, service, actions.refreshKey)
                         PluginCompatibilityDetails(
                             record.componentDiagnostics.filter {
-                                it.state != com.helix.extensions.plugin.PluginComponentState.AVAILABLE ||
-                                    it.requirement != com.helix.extensions.plugin.PluginDependencyRequirement.NONE
+                                it.state != com.hilex.extensions.plugin.PluginComponentState.AVAILABLE ||
+                                    it.requirement != com.hilex.extensions.plugin.PluginDependencyRequirement.NONE
                             },
                         )
                         details()

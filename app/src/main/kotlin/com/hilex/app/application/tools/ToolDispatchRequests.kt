@@ -1,25 +1,25 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.agent.runtime.TurnCancelSignal
-import com.helix.core.agent.runtime.TurnExecutionHandles
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.DataOrigin
-import com.helix.extensions.plugin.executionContext
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.root.RootModule
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.runtime.TurnCancelSignal
+import com.hilex.core.agent.runtime.TurnExecutionHandles
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.DataOrigin
+import com.hilex.extensions.plugin.executionContext
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.JsonObject
 
 /** Builds a trusted request from live facts; cancellation and dispatch state stay with their owners. */
 internal class ToolDispatchRequests(
     private val toolPipeline: ToolPipeline,
     private val liveHandles: TurnExecutionHandles,
-    private val lanScopes: () -> Set<com.helix.core.policy.NetworkOriginScope>,
+    private val lanScopes: () -> Set<com.hilex.core.policy.NetworkOriginScope>,
 ) {
     /**
      * The trusted dispatch request (doc 11: the dispatcher receives the contract target —
@@ -44,7 +44,7 @@ internal class ToolDispatchRequests(
                     toolCallId = toolCallId,
                     descriptor = it,
                     arguments = args,
-                    sensitivity = com.helix.core.policy.DataSensitivity.NORMAL,
+                    sensitivity = com.hilex.core.policy.DataSensitivity.NORMAL,
                 )
             }
         val a2aFacts =
@@ -53,7 +53,7 @@ internal class ToolDispatchRequests(
                     sessionId = turn.sessionId,
                     descriptor = it,
                     arguments = args,
-                    sensitivity = com.helix.core.policy.DataSensitivity.NORMAL,
+                    sensitivity = com.hilex.core.policy.DataSensitivity.NORMAL,
                 )
             }
         val egressFacts =
@@ -76,7 +76,7 @@ internal class ToolDispatchRequests(
             pluginContext?.dataOrigin == DataOrigin.ACCESSIBILITY ||
                 (
                     pluginContext == null &&
-                        com.helix.core.model.Capability.MOBILE_USE in descriptor?.requiredCapabilities.orEmpty()
+                        com.hilex.core.model.Capability.MOBILE_USE in descriptor?.requiredCapabilities.orEmpty()
                 )
         return ToolDispatchRequest(
             toolCallId = toolCallId,

@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.app.R
 import com.hilex.app.provider.ConnectionTestMapping
 import com.hilex.app.provider.ConnectionTestStatus
@@ -35,7 +35,7 @@ import com.hilex.app.provider.sameProviderEditableConfig
 import com.hilex.app.ui.managedAccountLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Account checks use the same service and durable evidence as the source list. */
 @Composable

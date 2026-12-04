@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ProviderConfig
 
 /** Publishes one complete directory under the same config/account generation that requested it. */
 internal class ProviderCatalogDiscovery(
@@ -52,7 +52,7 @@ internal class ProviderCatalogDiscovery(
 
     private data class Discovery(
         val catalog: ModelCatalogResult,
-        val metadata: Map<String, com.helix.provider.api.ModelMetadata> = emptyMap(),
+        val metadata: Map<String, com.hilex.provider.api.ModelMetadata> = emptyMap(),
     )
 
     @Suppress("ReturnCount") // Keep built-in, failed catalog and external metadata paths distinct.
@@ -65,7 +65,7 @@ internal class ProviderCatalogDiscovery(
             val metadata =
                 catalog.models.associateWith { model ->
                     val server =
-                        declared[model] ?: com.helix.provider.api
+                        declared[model] ?: com.hilex.provider.api
                             .ModelMetadata()
                     server.copy(
                         reasoningEfforts =

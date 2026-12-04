@@ -1,9 +1,9 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ContextSegments
-import com.helix.core.agent.ContextSourceRow
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageEntity
+import com.hilex.core.agent.ContextSegments
+import com.hilex.core.agent.ContextSourceRow
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
 
 /** Storage and persisted-history parsing only; selection is owned by Core's ContextSegments. */
 internal object ContextHistoryMapping {

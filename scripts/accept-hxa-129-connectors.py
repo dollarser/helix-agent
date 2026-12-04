@@ -30,9 +30,9 @@ classes = ','.join([
     'com.hilex.app.connector.ConnectorUiDeviceTest',
 ])
 storage_classes = ','.join([
-    'com.helix.core.storage.FreshSchemaDeviceTest',
-    'com.helix.core.storage.PreviewDatabaseGateDeviceTest',
-    'com.helix.core.storage.RoomGuardAndConfigTablesTest',
+    'com.hilex.core.storage.FreshSchemaDeviceTest',
+    'com.hilex.core.storage.PreviewDatabaseGateDeviceTest',
+    'com.hilex.core.storage.RoomGuardAndConfigTablesTest',
 ])
 summary = []
 port = 5660
@@ -63,7 +63,7 @@ for api in (29, 36):
         result = subprocess.run([sys.executable, 'scripts/run-owned-emulator.py',
                                  '--avd', f'Helix191_API{api}', '--port', str(port),
                                  '--apk', apk, '--test-apk', apk,
-                                 '--runner', 'com.helix.core.storage.test/androidx.test.runner.AndroidJUnitRunner',
+                                 '--runner', 'com.hilex.core.storage.test/androidx.test.runner.AndroidJUnitRunner',
                                  '--classes', storage_classes,
                                  '--output', str(output / batch), '--timeout', '600'],
                                 stdout=log, stderr=subprocess.STDOUT, check=False)

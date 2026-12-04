@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.launchExternalUi
+import com.hilex.ui.shared.launchExternalUi
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.files.FileManagerService
@@ -27,7 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 // HXA-203: the artifact file dialog's delivery actions, split out of ArtifactsScreen.kt
 // (same package): the system "create document" picker, the outcome texts and the
@@ -285,6 +285,6 @@ internal class ArtifactFilePresentation {
 
 internal fun ArtifactRowUi.canExportFile(): Boolean =
     parsedScopePath()?.let {
-        !isSafScope && com.helix.core.workspace.WorkspaceLayout
+        !isSafScope && com.hilex.core.workspace.WorkspaceLayout
             .regionOf(it.relativePath) != null
     } ?: false

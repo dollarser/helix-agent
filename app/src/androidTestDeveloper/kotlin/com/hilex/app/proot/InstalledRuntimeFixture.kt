@@ -1,10 +1,10 @@
 package com.hilex.app.proot
 
 import android.content.Context
-import com.helix.runtime.proot.app.ProotNative
-import com.helix.runtime.proot.app.ProotRuntimeInstaller
-import com.helix.runtime.proot.core.InstallOutcome
-import com.helix.runtime.proot.core.RootFsInstaller
+import com.hilex.runtime.proot.app.ProotNative
+import com.hilex.runtime.proot.app.ProotRuntimeInstaller
+import com.hilex.runtime.proot.core.InstallOutcome
+import com.hilex.runtime.proot.core.RootFsInstaller
 
 /** Each job suite owns its prerequisite instead of depending on JUnit class ordering. */
 internal fun ensureInstalledRuntime(context: Context) {

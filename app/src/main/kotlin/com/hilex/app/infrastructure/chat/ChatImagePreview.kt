@@ -1,11 +1,11 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.VisionLimits
-import com.helix.core.storage.HelixStorage
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.application.DraftAttachment
-import com.helix.feature.conversation.presentation.ChatImageRef
-import com.helix.feature.conversation.presentation.ChatImageUi
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.application.DraftAttachment
+import com.hilex.feature.conversation.presentation.ChatImageRef
+import com.hilex.feature.conversation.presentation.ChatImageUi
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.file.Files

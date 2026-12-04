@@ -1,10 +1,10 @@
 package com.hilex.app.proot
 
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobSpec
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

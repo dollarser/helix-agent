@@ -5,19 +5,19 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -56,7 +56,7 @@ class RootMobileUseDeviceTest {
         require(plugin.enabled)
         container.pluginService.catalog.select(session, plugin.id, true)
         try {
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             com.hilex.app.eval
                 .selectMobileUseForTest(session, emptySet(), wholePhone = true)
             app.startActivity(
@@ -116,7 +116,7 @@ class RootMobileUseDeviceTest {
         val cancelled =
             request("cancelled").copy(
                 cancel =
-                    object : com.helix.core.model.CancelSignal {
+                    object : com.hilex.core.model.CancelSignal {
                         override fun isCancelled() = true
                     },
             )
@@ -181,11 +181,11 @@ class RootMobileUseDeviceTest {
         await { DeviceAccess.root("mobile-use")?.connectedBinder() == null }
         await { !oldBinder.pingBinder() }
         val refused =
-            com.helix.extensions.mobileuse.automation.backend
+            com.hilex.extensions.mobileuse.automation.backend
                 .RootAutomationBackend {
                     DeviceAccess.root("mobile-use")
                 }.click(
-                    com.helix.extensions.mobileuse.automation.AutomationPrivilegedSelector(
+                    com.hilex.extensions.mobileuse.automation.AutomationPrivilegedSelector(
                         target,
                         "android:id/button1",
                         "Fixture click",
@@ -195,7 +195,7 @@ class RootMobileUseDeviceTest {
                         true
                     },
                 )
-        assertEquals(com.helix.extensions.mobileuse.automation.AutomationActionStatus.ROOT_UNAVAILABLE, refused.status)
+        assertEquals(com.hilex.extensions.mobileuse.automation.AutomationActionStatus.ROOT_UNAVAILABLE, refused.status)
         await {
             val before = snapshot()
             SystemClock.sleep(300)
@@ -258,7 +258,7 @@ class RootMobileUseDeviceTest {
     )
 
     private fun callForObservation() =
-        com.helix.tools.framework.ExecutableToolCall(
+        com.hilex.tools.framework.ExecutableToolCall(
             "observe",
             "ui_snapshot",
             "5",
@@ -267,7 +267,7 @@ class RootMobileUseDeviceTest {
             java.time.Instant
                 .now()
                 .plusSeconds(30),
-            com.helix.core.model.NoCancellation,
+            com.hilex.core.model.NoCancellation,
             sessionId = session,
             authorizationScopeRef = center.conversationGrant(session)?.scope?.toScopeRef(),
         )
@@ -278,7 +278,7 @@ class RootMobileUseDeviceTest {
         }
 
     private fun snapshot() =
-        com.helix.extensions.mobileuse.automation
+        com.hilex.extensions.mobileuse.automation
             .PermissionCenterAutomationToolPort(center)
             .forCall(callForObservation())
             .snapshot()

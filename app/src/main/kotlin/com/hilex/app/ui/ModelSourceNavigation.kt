@@ -1,7 +1,7 @@
 package com.hilex.app.ui
 
-import com.helix.core.model.ProviderProvisioningKind
 import com.hilex.app.R
+import com.hilex.core.model.ProviderProvisioningKind
 
 internal fun modelSourceDescription(source: ProviderProvisioningKind): Int =
     when (source) {

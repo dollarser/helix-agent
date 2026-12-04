@@ -38,8 +38,8 @@ class CandidateInstallerTest(unittest.TestCase):
             runner = 'com.hilex.app.HelixAndroidJUnitRunner'
             for target, app_id, test_id, entry, expected in (
                 (package, package, package + '.test', 'other.Runner', 'does not target'),
-                ('com.hilex.agent.advanced', package, package + '.test', runner, 'does not target'),
-                (package, package, 'com.hilex.agent.advanced.test', runner, 'Runner package'),
+                ('com.hilex.agent.pro', package, package + '.test', runner, 'does not target'),
+                (package, package, 'com.hilex.agent.pro.test', runner, 'Runner package'),
                 ('com.helix.agent', 'com.helix.agent', package + '.test', runner, 'Expected consumer package'),
             ):
                 with self.subTest(app=app_id, target=target, entry=entry, test=test_id):

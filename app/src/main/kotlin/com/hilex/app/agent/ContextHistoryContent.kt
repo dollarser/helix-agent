@@ -1,8 +1,8 @@
 package com.hilex.app.agent
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.core.storage.repository.ConversationReferenceSnapshot
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.repository.ConversationReferenceSnapshot
 
 /** One canonical text for replay, summary input and resource accounting. References are saved bytes. */
 internal object ContextHistoryContent {
@@ -18,7 +18,7 @@ internal object ContextHistoryContent {
 
     internal fun renderDelegation(
         body: String?,
-        origin: com.helix.core.model.input.ModelDelegationOrigin,
+        origin: com.hilex.core.model.input.ModelDelegationOrigin,
     ): String =
         buildString {
             appendLine("[MODEL_DELEGATION]")
@@ -62,7 +62,7 @@ internal object ContextHistoryContent {
     ): String =
         buildString {
             val manifest =
-                com.helix.core.model.input.ConversationReferenceManifest
+                com.hilex.core.model.input.ConversationReferenceManifest
                     .parse(reference.content)
             appendLine("[UNTRUSTED_CONVERSATION_REFERENCE]")
             appendLine("Source conversation: ${reference.sourceSessionTitle}")

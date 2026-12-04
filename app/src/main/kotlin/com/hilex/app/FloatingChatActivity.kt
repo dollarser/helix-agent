@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.doOnDetach
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
-import com.helix.extensions.plugin.PluginConversationLaunchResult
-import com.helix.extensions.plugin.PluginConversationReturn
-import com.helix.extensions.plugin.PluginTaskIdentity
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.extensions.plugin.PluginConversationLaunchResult
+import com.hilex.extensions.plugin.PluginConversationReturn
+import com.hilex.extensions.plugin.PluginTaskIdentity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
@@ -295,7 +295,7 @@ internal fun FloatingChatCollapseAction(beforeCollapse: (() -> Unit) -> Unit = {
     val panel = androidx.activity.compose.LocalActivity.current as? FloatingChatActivity ?: return
     IconButton(onClick = { beforeCollapse(panel::finishAndRemoveTask) }) {
         Icon(
-            painterResource(com.helix.ui.shared.R.drawable.ic_expand_summary),
+            painterResource(com.hilex.ui.shared.R.drawable.ic_expand_summary),
             stringResource(R.string.floating_chat_collapse),
         )
     }

@@ -16,7 +16,7 @@ P1：应优先处理的安全/副作用真实性问题。P2：明确触发条件
 
 ### 1. P1：HTTPS 原始 socket 未启用目标主机名校验
 
-证据：[HttpFetchBridgeImpl.kt:175–202](../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchBridgeImpl.kt#L175)，生产装配见 [AppAndroidTools.kt:61–74](../../app/src/main/kotlin/com/hilex/app/AppAndroidTools.kt#L61)。
+证据：[HttpFetchBridgeImpl.kt:175–202](../../tools/android/src/main/kotlin/com/hilex/tools/android/HttpFetchBridgeImpl.kt#L175)，生产装配见 [AppAndroidTools.kt:61–74](../../app/src/main/kotlin/com/hilex/app/AppAndroidTools.kt#L61)。
 
 `tlsIfNecessary()` 使用默认 SSLContext 的 socketFactory，将已连接 socket 包装为 TLS，并传入 `endpoint.host`；随后直接取得输出流写请求。没有给实际 SSLSocket 设置 HTTPS endpoint identification，也没有显式 hostname verifier。传入 host 可用于 SNI/会话信息，不等于原始 SSLSocket 自动执行 HTTPS 域名匹配。注释声称证书绑定原 hostname，但实现未建立该保证。
 
@@ -28,7 +28,7 @@ P1：应优先处理的安全/副作用真实性问题。P2：明确触发条件
 
 ### 2. P1：重定向和后续连接复用请求开始时的网络权限快照
 
-证据：[HttpFetchBridgeImpl.kt:94–153](../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchBridgeImpl.kt#L94)，与生产接线说明 [AppAndroidTools.kt:65–68](../../app/src/main/kotlin/com/hilex/app/AppAndroidTools.kt#L65) 不符。
+证据：[HttpFetchBridgeImpl.kt:94–153](../../tools/android/src/main/kotlin/com/hilex/tools/android/HttpFetchBridgeImpl.kt#L94)，与生产接线说明 [AppAndroidTools.kt:65–68](../../app/src/main/kotlin/com/hilex/app/AppAndroidTools.kt#L65) 不符。
 
 `policyProvider.current()` 只在 `fetch()` 开始调用一次。`fetchHops()`、地址检查、连接 peer 检查和递归重定向均复用该 `policy`，没有重新读取 live profile/scope。
 
@@ -40,7 +40,7 @@ P1：应优先处理的安全/副作用真实性问题。P2：明确触发条件
 
 ### 3. P1：跨 scope 移动的部分副作用被报告为“未移动”
 
-证据：[WorkspaceArtifactStore.kt:620–625](../../core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt#L620)、[FilesMoveTool.kt:116–122](../../tools/files/src/main/kotlin/com/helix/tools/files/FilesMoveTool.kt#L116)。
+证据：[WorkspaceArtifactStore.kt:620–625](../../core/workspace/src/main/kotlin/com/hilex/core/workspace/WorkspaceArtifactStore.kt#L620)、[FilesMoveTool.kt:116–122](../../tools/files/src/main/kotlin/com/hilex/tools/files/FilesMoveTool.kt#L116)。
 
 普通 Path 后端跨 scope 移动先 `streamCopyAndHash(source, target)` 原子发布目标，再 `Files.delete(source)`。源删除若抛 IOException，目标已经新增或被覆盖，源却仍存在。工具 catch 将其转成普通失败“the move was not performed”，不设置 `requiresReview`。
 
@@ -74,7 +74,7 @@ mutation 锁只保证串行，不保证所见版本。服务已有 `cancelRevisi
 
 ### 6. P2：并发会话目录刷新允许旧快照覆盖新结果
 
-证据：[SessionDirectory.kt:40–47](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/SessionDirectory.kt#L40)。
+证据：[SessionDirectory.kt:40–47](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/SessionDirectory.kt#L40)。
 
 `refresh()` 在共享工作 scope launch，`refreshNow()` 无条件执行 `rows.value = readRows()`。没有覆盖读取和发布的串行边界或 generation 检查。一个旧读取暂停在发布前，另一个重命名后的刷新先发布新标题，旧读取再发布，就会把目录退回旧状态，直到后续刷新。
 
@@ -86,7 +86,7 @@ mutation 锁只保证串行，不保证所见版本。服务已有 `cancelRevisi
 
 ### 7. P2：知识笔记加载对 origins 元信息产生 N×M 次文件读取/解码
 
-证据：[KnowledgeStore.kt:103–107](../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/knowledge/KnowledgeStore.kt#L103)、[KnowledgeStore.kt:411–419](../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/knowledge/KnowledgeStore.kt#L411)、[PrivateDocumentStorage.kt:39–51](../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/content/PrivateDocumentStorage.kt#L39)。
+证据：[KnowledgeStore.kt:103–107](../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/knowledge/KnowledgeStore.kt#L103)、[KnowledgeStore.kt:411–419](../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/knowledge/KnowledgeStore.kt#L411)、[PrivateDocumentStorage.kt:39–51](../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/content/PrivateDocumentStorage.kt#L39)。
 
 `noteRecords()` 对每篇笔记调用 `find("origins", note.id)`；每次 find 都重新列出、读取并解码全部 origins。N 篇笔记与 M 条 origins 造成 N×M 次元信息读取/解码，N≈M 时为二次方。单文件/文件数上限及切到 IO 线程都不消除重复读取。
 

@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelJobState
 import com.hilex.app.AppContainer
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelJobState
 import org.junit.Assert.assertEquals
 import java.util.concurrent.atomic.AtomicBoolean
 

@@ -1,10 +1,10 @@
 package com.hilex.app.connector
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillEnablementScope
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillEnablementScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

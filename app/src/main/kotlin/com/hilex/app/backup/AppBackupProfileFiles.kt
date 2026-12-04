@@ -1,7 +1,7 @@
 package com.hilex.app.backup
 
-import com.helix.core.model.PlanArtifact
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -75,7 +75,7 @@ internal class AppBackupProfileFiles(
                 val existing = roots[target]
                 if (existing != null) {
                     require(
-                        com.helix.core.workspace.AtomicFileWriter
+                        com.hilex.core.workspace.AtomicFileWriter
                             .sha256Hex(existing.toPath()) ==
                             descriptor.getValue("sha256").jsonPrimitive.content,
                     ) {

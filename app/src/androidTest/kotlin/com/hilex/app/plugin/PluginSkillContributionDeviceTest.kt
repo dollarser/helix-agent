@@ -1,8 +1,8 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -28,13 +28,13 @@ class PluginSkillContributionDeviceTest {
                 val entry = document.catalogEntry
                 assertEquals(owner.pluginId, entry.ownerId)
                 val key =
-                    com.helix.extensions.skills
+                    com.hilex.extensions.skills
                         .SkillKey(entry.source, entry.name, entry.contentHash, entry.ownerId)
                 assertFalse(key in choices)
                 assertFalse(expertSkillReference(key) in expertChoices)
                 val error =
                     assertThrows(IllegalArgumentException::class.java) {
-                        c.skillRepository.setEnabled(key, true, com.helix.extensions.skills.SkillEnablementScope.GLOBAL)
+                        c.skillRepository.setEnabled(key, true, com.hilex.extensions.skills.SkillEnablementScope.GLOBAL)
                     }
                 assertEquals("PLUGIN_OWNED_SKILL", error.message)
             }
@@ -82,7 +82,7 @@ class PluginSkillContributionDeviceTest {
                     c.skillRepository.setEnabled(
                         key,
                         false,
-                        com.helix.extensions.skills.SkillEnablementScope.SESSION,
+                        com.hilex.extensions.skills.SkillEnablementScope.SESSION,
                         session,
                     )
                 }
@@ -120,7 +120,7 @@ class PluginSkillContributionDeviceTest {
                 requireNotNull(initial.readiness)
                     .components
                     .single {
-                        it.kind == com.helix.extensions.plugin.PluginComponentKind.MCP
+                        it.kind == com.hilex.extensions.plugin.PluginComponentKind.MCP
                     }.saved,
             )
             // Explicit configuration action; installation alone does not create a live server row.
@@ -221,7 +221,7 @@ class PluginSkillContributionDeviceTest {
             assertEquals(null, state.setupReason)
             val mcp =
                 requireNotNull(state.readiness).components.single {
-                    it.kind == com.helix.extensions.plugin.PluginComponentKind.MCP
+                    it.kind == com.hilex.extensions.plugin.PluginComponentKind.MCP
                 }
             assertTrue(mcp.saved)
             assertFalse(mcp.loaded)

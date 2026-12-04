@@ -1,13 +1,13 @@
 package com.hilex.app.search
 
 import android.content.Context
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.tools.android.WebSearchConfiguration
-import com.helix.tools.android.WebSearchCredential
-import com.helix.tools.android.WebSearchProvider
 import com.hilex.app.internal.LineStore
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.tools.android.WebSearchConfiguration
+import com.hilex.tools.android.WebSearchCredential
+import com.hilex.tools.android.WebSearchProvider
 
 /** Only provider selection and opt-in are plaintext. No key is returned to UI state or model context. */
 class WebSearchSettings(

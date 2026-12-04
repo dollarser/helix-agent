@@ -1,9 +1,9 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.Sha256
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.framework.ToolDispatchRequest
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
 

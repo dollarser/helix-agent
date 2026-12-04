@@ -1,11 +1,11 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.feature.conversation.application.ForkPrefixException
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.infrastructure.conversation.RoomConversationWorkspace
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.feature.conversation.application.ForkPrefixException
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -95,7 +95,7 @@ internal class SessionFork(
         )
     }
 
-    private fun inertHistory(row: com.helix.core.storage.entity.MessageEntity) =
+    private fun inertHistory(row: com.hilex.core.storage.entity.MessageEntity) =
         row.copy(
             kind = UserQuestionService.forkKind(row.kind),
             contentRef =
@@ -135,7 +135,7 @@ internal class SessionFork(
         storage.connectors.clearSession(newSessionId)
         storage.connectors.selected(sourceSessionId).forEach { connectorId ->
             storage.connectors.select(
-                com.helix.core.storage.entity
+                com.hilex.core.storage.entity
                     .SessionConnectorEntity(newSessionId, connectorId),
             )
         }

@@ -13,7 +13,7 @@ class SemanticIndexTest {
 
     @Test fun scanPageDelimitersAreNotMistakenForReadableMaterial() {
         val source =
-            com.helix.core.storage.knowledge.CollectedSource(
+            com.hilex.core.storage.knowledge.CollectedSource(
                 "scan",
                 "Synthetic scan",
                 1,

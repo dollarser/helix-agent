@@ -9,9 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.root.HelixRootService
 import com.hilex.app.R
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.root.HelixRootService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -32,9 +32,9 @@ internal fun RootAuthorization(context: Context) {
         while (true) {
             presentation =
                 withContext(Dispatchers.IO) { rootGrantPresentation(access.status(), access.cachedAppGrant) }
-            if (connectRequested && access.status().grant != com.helix.tools.root.RootGrantState.REQUESTING) {
+            if (connectRequested && access.status().grant != com.hilex.tools.root.RootGrantState.REQUESTING) {
                 connectRequested = false
-                if (access.status().grant == com.helix.tools.root.RootGrantState.GRANTED) {
+                if (access.status().grant == com.hilex.tools.root.RootGrantState.GRANTED) {
                     try {
                         DeviceAccess.connectEnabledRootConsumers()
                     } catch (_: IllegalStateException) {

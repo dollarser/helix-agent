@@ -1,6 +1,6 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderConfig
 
 /** Display names and picker preferences are not a different connection or a new capability assertion. */
 internal fun providerConnectionChanged(
@@ -11,12 +11,12 @@ internal fun providerConnectionChanged(
     existing.protocol != draft.protocol || existing.endpoint != draft.endpoint ||
         existing.model != draft.model ||
         existing.headers !=
-        com.helix.core.model.ProviderHeaders
+        com.hilex.core.model.ProviderHeaders
             .parse(draft.headersJson) ||
         !newKey.isNullOrBlank()
 
 /** Pure storage decoding shared with the service; it does not admit execution. */
-internal fun configFrom(e: com.helix.core.storage.entity.ProviderConfigEntity): ProviderConfig =
+internal fun configFrom(e: com.hilex.core.storage.entity.ProviderConfigEntity): ProviderConfig =
     ProviderConfig.fromStorage(
         e.id,
         e.displayName,

@@ -3,27 +3,6 @@ package com.hilex.app.infrastructure.agent
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.agent.turn.ReviewResolutionCommand
-import com.helix.core.agent.turn.ToolReviewSubmission
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.agent.turn.TurnReviewResolutionResult
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalState
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolEffectReviewDecision
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.TurnReviewResolution
@@ -32,6 +11,27 @@ import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.bindFixtureLifecycle
 import com.hilex.app.test.fixtureAdmissionCommand
 import com.hilex.app.test.parkFixtureForReview
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.turn.ReviewResolutionCommand
+import com.hilex.core.agent.turn.ToolReviewSubmission
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnReviewResolutionResult
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalState
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolEffectReviewDecision
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -207,7 +207,7 @@ class TurnReviewResolutionDeviceTest {
                         providerId = PROVIDER,
                         modelId = MODEL,
                         goal =
-                            com.helix.core.agent.turn.TurnGoalIntent
+                            com.hilex.core.agent.turn.TurnGoalIntent
                                 .Explicit(goalId),
                     ),
                 ).bindFixtureLifecycle(engine) as TurnAdmissionResult.Started

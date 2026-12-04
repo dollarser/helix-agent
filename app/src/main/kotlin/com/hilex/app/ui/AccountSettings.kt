@@ -68,7 +68,7 @@ internal fun AccountAccessEntry(
     }
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Int?>(null) }
-    var failureDetails by remember { mutableStateOf<com.helix.provider.api.wire.HttpFailureDetails?>(null) }
+    var failureDetails by remember { mutableStateOf<com.hilex.provider.api.wire.HttpFailureDetails?>(null) }
     var loginRequest by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var recovering by remember { mutableStateOf(false) }
     var passwordSignInRequired by remember { mutableStateOf(false) }
@@ -275,7 +275,7 @@ private fun AccountNoticeHost(
 @Suppress("FunctionName")
 private fun AccountOperationFeedback(
     failure: Int?,
-    details: com.helix.provider.api.wire.HttpFailureDetails?,
+    details: com.hilex.provider.api.wire.HttpFailureDetails?,
 ) {
     failure?.let { AccountFailureNotice(it, details) }
 }

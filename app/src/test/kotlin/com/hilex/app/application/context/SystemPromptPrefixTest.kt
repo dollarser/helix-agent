@@ -1,18 +1,18 @@
 package com.hilex.app.application.context
 
-import com.helix.core.agent.TrustLevel
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.workspace.FileScopePath
-import com.helix.extensions.plugin.NativePluginState
-import com.helix.extensions.plugin.PluginContentContribution
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillSource
-import com.helix.provider.openai.responses.ResponsesRequestEncoder
 import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
 import com.hilex.app.plugin.PluginReadinessContext
+import com.hilex.core.agent.TrustLevel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.plugin.NativePluginState
+import com.hilex.extensions.plugin.PluginContentContribution
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
+import com.hilex.provider.openai.responses.ResponsesRequestEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -101,7 +101,7 @@ class SystemPromptPrefixTest {
         }
     }
 
-    private fun snapshot(step: Int): com.helix.core.agent.PromptSnapshot {
+    private fun snapshot(step: Int): com.hilex.core.agent.PromptSnapshot {
         val current = request.copy(directory = FileScopePath("workspace", "step-$step"))
         val contributions =
             listOf(

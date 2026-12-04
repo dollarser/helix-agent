@@ -1,6 +1,6 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.CollectedSource
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

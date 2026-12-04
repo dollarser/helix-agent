@@ -1,16 +1,16 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolOperationClass
-import com.helix.feature.conversation.presentation.ApprovalCardState
-import com.helix.feature.conversation.presentation.ApprovalCardUi
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ChatToolPresentation
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.feature.conversation.presentation.ApprovalCardState
+import com.hilex.feature.conversation.presentation.ApprovalCardUi
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ChatToolPresentation
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
 import com.hilex.app.R
 import com.hilex.app.application.tools.ToolCallFact
 import com.hilex.app.application.tools.ToolPresentationFact
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ChatToolPresentationTest {
     private val call = ToolCallFact("session", "turn", "call", "bash", "{}", "Inspect synthetic fixture")

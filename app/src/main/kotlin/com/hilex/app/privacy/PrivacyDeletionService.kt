@@ -1,19 +1,19 @@
 package com.hilex.app.privacy
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.StorageGarbageCollector
-import com.helix.core.storage.content.StorageGcResult
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.conversation.application.ChatService
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.a2a.A2aAppService
 import com.hilex.app.goal.GoalDeletionCoordinator
 import com.hilex.app.mcp.McpAppService
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.root.RootModule
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.StorageGarbageCollector
+import com.hilex.core.storage.content.StorageGcResult
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.conversation.application.ChatService
 
 data class DeletionResult(
     val subject: String,
@@ -49,10 +49,10 @@ class PrivacyDeletionService(
         // Only app-owned import snapshots are recoverably retired. Projects/external files stay in place.
         manifest.unreferencedWorkspacePaths.forEach { reference ->
             val path =
-                com.helix.core.workspace.FileScopePath
+                com.hilex.core.workspace.FileScopePath
                     .fromModelReference(reference)
             storage.withTransaction {
-                if (com.helix.core.workspace.AttachmentSnapshotPath
+                if (com.hilex.core.workspace.AttachmentSnapshotPath
                         .contains(path) &&
                     storage.artifacts.referenceCount(reference) == 0 && workspace.stat(path).exists
                 ) {

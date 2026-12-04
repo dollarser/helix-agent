@@ -1,13 +1,13 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.Hex
-import com.helix.core.model.JsonInputLimits
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.Sha256
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.framework.CanonicalArgs
-import com.helix.tools.framework.ToolJsonBudget
+import com.hilex.core.model.Hex
+import com.hilex.core.model.JsonInputLimits
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.Sha256
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.CanonicalArgs
+import com.hilex.tools.framework.ToolJsonBudget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

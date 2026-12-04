@@ -1,7 +1,7 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.storage.input.ComposerInputCache
-import com.helix.feature.conversation.input.ChatSubmission
+import com.hilex.core.storage.input.ComposerInputCache
+import com.hilex.feature.conversation.input.ChatSubmission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

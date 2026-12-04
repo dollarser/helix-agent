@@ -1,8 +1,8 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.HelixApplication
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

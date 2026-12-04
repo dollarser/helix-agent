@@ -2,13 +2,13 @@ package com.hilex.app.proot
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.core.JobManifest
-import com.helix.runtime.proot.core.JobManifestCodec
-import com.helix.runtime.proot.core.JobZipWriter
-import com.helix.runtime.proot.ipc.DetachedJobBinding
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.runtime.proot.ipc.ProotJobSpec
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.core.JobManifest
+import com.hilex.runtime.proot.core.JobManifestCodec
+import com.hilex.runtime.proot.core.JobZipWriter
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.runtime.proot.ipc.ProotJobSpec
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -46,7 +46,7 @@ internal class DetachedJobFixture(
             1_048_576,
             hash,
             workspacePath = workspace?.path,
-            workspaceWitness = workspace?.let(com.helix.runtime.proot.core.LiveJobWorkspace::witness),
+            workspaceWitness = workspace?.let(com.hilex.runtime.proot.core.LiveJobWorkspace::witness),
             artifactPaths = artifacts,
             scriptDirectory = scriptDirectory?.absolutePath,
             scriptSnapshotHash = scriptDirectory?.let { "a".repeat(64) },

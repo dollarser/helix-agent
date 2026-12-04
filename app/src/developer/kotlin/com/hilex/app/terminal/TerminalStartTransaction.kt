@@ -1,6 +1,6 @@
 package com.hilex.app.terminal
 
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ExecutionOwnership
 
 /** Pre-submit failures can release their own reservation; a started or uncertain IPC cannot. */
 internal class TerminalStartTransaction(

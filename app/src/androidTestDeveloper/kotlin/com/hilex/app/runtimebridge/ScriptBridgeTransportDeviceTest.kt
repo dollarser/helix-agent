@@ -3,10 +3,10 @@ package com.hilex.app.runtimebridge
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.os.Process
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

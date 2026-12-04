@@ -9,12 +9,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.goal.GoalDeletionCoordinator
 import com.hilex.app.goal.GoalReminderPayload
@@ -24,6 +18,12 @@ import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.ForegroundDeviceTestHost
 import com.hilex.app.test.settleFixtureTerminal
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -123,7 +123,7 @@ class GoalDeletionDeviceTest : ForegroundDeviceTestHost() {
             storage.goals.updateGoal(before)
             kotlinx.coroutines.runBlocking { started.coordinator.beginModelStream() }
             started.coordinator.settleFixtureTerminal(
-                ModelStreamTerminal(com.helix.core.model.TurnState.COMPLETED, null),
+                ModelStreamTerminal(com.hilex.core.model.TurnState.COMPLETED, null),
             )
             deletion.delete(id)
             assertNull(storage.goals.find(id))

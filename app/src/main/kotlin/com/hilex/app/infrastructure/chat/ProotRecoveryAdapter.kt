@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.recovery.ProotRecoveryPort
-import com.helix.feature.conversation.presentation.ProotRecoveredOutput
-import com.helix.feature.conversation.presentation.ProotRecoveryReport
 import com.hilex.app.proot.ProotToolModule
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.recovery.ProotRecoveryPort
+import com.hilex.feature.conversation.presentation.ProotRecoveredOutput
+import com.hilex.feature.conversation.presentation.ProotRecoveryReport
 
 /** Variant-specific original executor access. Existing binding and authorization checks remain authoritative. */
 internal class ProotRecoveryAdapter(

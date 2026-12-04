@@ -1,14 +1,14 @@
 package com.hilex.app.session
 
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.ModelDelegationOrigin
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionHistoryCaller
-import com.helix.core.storage.repository.SessionInputAcceptResult
-import com.helix.core.storage.repository.SessionInputRecord
-import com.helix.core.storage.repository.SessionInputRepository
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.ModelDelegationOrigin
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.repository.SessionInputAcceptResult
+import com.hilex.core.storage.repository.SessionInputRecord
+import com.hilex.core.storage.repository.SessionInputRepository
 import java.util.UUID
 
 /** Original session input rows own both delivery and its receipt; this service never runs a Turn. */

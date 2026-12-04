@@ -1,6 +1,6 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.VisionLimits
+import com.hilex.core.model.VisionLimits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -1,15 +1,15 @@
 package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.MAX_MODEL_TEXT_CHARS
-import com.helix.feature.conversation.R
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
+import com.hilex.core.agent.MAX_MODEL_TEXT_CHARS
+import com.hilex.feature.conversation.R
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 
 internal fun accountCoreEnabled(): Boolean =
     InstrumentationRegistry.getArguments().getString("helix.liveAgentCore") == "true"

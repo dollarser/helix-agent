@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.feature.conversation.presentation.ProviderBindingIssue
 import com.hilex.app.R
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.feature.conversation.presentation.ProviderBindingIssue
 
 internal fun providerBindingIssue(
     exists: Boolean,

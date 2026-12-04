@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.model.AgentMode
-import com.helix.core.storage.repository.ExpertProfile
 import com.hilex.app.infrastructure.agent.ExpertProfileSnapshotCodec
+import com.hilex.core.model.AgentMode
+import com.hilex.core.storage.repository.ExpertProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test

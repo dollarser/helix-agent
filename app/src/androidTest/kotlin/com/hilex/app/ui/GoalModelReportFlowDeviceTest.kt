@@ -2,13 +2,13 @@ package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,20 +93,20 @@ private suspend fun runGoalReportFlow(
                 GoalBudgets(maxGoalRounds = 256),
             )
         container.agentRuntime.submit(
-            com.helix.core.agent.SubmitTurnCommand(
+            com.hilex.core.agent.SubmitTurnCommand(
                 session =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .SessionId(session),
                 providerId =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ProviderId(provider),
-                mode = com.helix.core.model.AgentMode.GOAL,
+                mode = com.hilex.core.model.AgentMode.GOAL,
                 text = "Answer 2 + 2. Report your Goal status using goal_report, then answer briefly.",
                 budgets =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .TurnBudgets(maxOutputTokens = 4096),
                 goalId =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .GoalId(goal),
                 clientRequestId =
                     java.util.UUID

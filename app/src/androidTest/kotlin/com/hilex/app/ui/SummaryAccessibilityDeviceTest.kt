@@ -28,7 +28,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.ui.shared.ExpandableSummary
+import com.hilex.ui.shared.ExpandableSummary
 import com.hilex.app.R
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
@@ -36,7 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 class SummaryAccessibilityDeviceTest {
     @get:Rule val compose = createComposeRule()

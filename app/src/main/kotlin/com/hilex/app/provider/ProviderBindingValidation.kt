@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.feature.conversation.presentation.ProviderBindingIssue
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.feature.conversation.presentation.ProviderBindingIssue
 
 /** Source existence is durable; observed rows only supply display/model evidence. */
 internal class ProviderBindingValidation(
@@ -106,6 +106,6 @@ internal class ProviderBindingValidation(
                     rows().find { it.id == id }?.purposesFor(model).orEmpty()
                 }
             }
-        return purposes.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in purposes
+        return purposes.isNotEmpty() && com.hilex.provider.api.ModelPurpose.CHAT !in purposes
     }
 }

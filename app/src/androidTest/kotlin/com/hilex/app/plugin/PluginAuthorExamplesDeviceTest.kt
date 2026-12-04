@@ -1,16 +1,16 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.plugin.PluginComponentKind
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillSource
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.InAppMcpServer
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.plugin.PluginComponentKind
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -120,7 +120,7 @@ class PluginAuthorExamplesDeviceTest {
 
                 val origin = "http://127.0.0.1:${server.port}"
                 try {
-                    check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     c.lanScopeStore.add(origin)
                     assertEquals(preview.componentDiagnostics, record.componentDiagnostics)
                     repeat(3) { c.pluginService.requestReadiness(session, turn) }
@@ -135,7 +135,7 @@ class PluginAuthorExamplesDeviceTest {
                     assertTrue(fact.loaded)
                     val descriptor =
                         c.toolPipeline.registry.all().single {
-                            val origin = it.origin as? com.helix.tools.framework.ToolOrigin.McpOrigin
+                            val origin = it.origin as? com.hilex.tools.framework.ToolOrigin.McpOrigin
                             origin?.serverId == endpoint.id && it.name.value.endsWith("fixture_read")
                         }
                     val call = UUID.randomUUID().toString()

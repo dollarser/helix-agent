@@ -1,8 +1,8 @@
 package com.hilex.app.eval
 
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 
 /** Explicit developer evaluation setup; restores global configuration and only its owned selections. */
 class MobileUseEvaluationSelection(

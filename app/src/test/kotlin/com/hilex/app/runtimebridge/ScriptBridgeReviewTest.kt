@@ -1,6 +1,6 @@
 package com.hilex.app.runtimebridge
 
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals

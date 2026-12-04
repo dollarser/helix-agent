@@ -26,7 +26,7 @@
 1. [ConversationReferenceResolver.prepare](../../../app/src/main/kotlin/com/hilex/app/infrastructure/chat/ConversationReferenceResolver.kt) 在输入接受时生成有界引用快照。后续引用的是已保存内容，不是源会话的实时链接。
 2. [ChatRequestAssembler.persistedRow / referenceContext](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) 将消息正文与保存的引用合并，并附上 `UNTRUSTED_CONVERSATION_REFERENCE` 标记，随后构建模型消息。
 3. [ContextCompaction.plan](../../../app/src/main/kotlin/com/hilex/app/agent/ContextCompaction.kt) 另读历史；[ContextHistoryMapping.rows](../../../app/src/main/kotlin/com/hilex/app/agent/ContextHistoryMapping.kt) 只读 `ContextHistory.read` 的消息正文，未追加引用。
-4. [ContextSegments.remainingRequest](../../../core/agent/src/main/kotlin/com/helix/core/agent/ContextSegments.kt) 验证实际历史与物化历史的数量、顺序及规范消息一致性；这里只排除类型化视觉投影的差异。正文不同会返回 `null`，上层因此得不到压缩计划。
+4. [ContextSegments.remainingRequest](../../../core/agent/src/main/kotlin/com/hilex/core/agent/ContextSegments.kt) 验证实际历史与物化历史的数量、顺序及规范消息一致性；这里只排除类型化视觉投影的差异。正文不同会返回 `null`，上层因此得不到压缩计划。
 
 触发需要压缩被请求／达到条件、存在可压缩组，并且参与一致性检查的历史仍包含引用。**引用位于保留尾部也会阻断旧前缀的压缩**，不要求引用本身正在被压缩。这不是“所有带引用的发送都会失败”，也没有证据表明它必然导致提前结束。
 
@@ -48,7 +48,7 @@
 建立一个有界、不可变的**规范历史物化结果**，供请求投影和压缩源共同使用。至少携带原消息 ID、session／Turn／sequence、角色／调用身份、正文与引用快照内容、引用来源 ID／hash、附件关系以及 checkpoint 边界。名称和类拆分由实施决定，不新增一份持久历史。
 
 - 同一个编译批次共享已读取的数据。只提取公共拼接函数、随后两次独立读取数据库，不能完全解决不同版本混用；明确读取一致性边界，文件内容以冻结引用和 hash 验证。
-- 同一规范内容同时产生 `ContextSourceRow.messages` 和 `content`。[ContextCompiler.serializeRow](../../../core/agent/src/main/kotlin/com/helix/core/agent/ContextCompiler.kt) 实际把 `content` 送给摘要模型；二者不能各自拼接。
+- 同一规范内容同时产生 `ContextSourceRow.messages` 和 `content`。[ContextCompiler.serializeRow](../../../core/agent/src/main/kotlin/com/hilex/core/agent/ContextCompiler.kt) 实际把 `content` 送给摘要模型；二者不能各自拼接。
 - 展开的引用及边界标记也要计入物化字节限制、输入估算和摘要预算。[ContextHistory](../../../app/src/main/kotlin/com/hilex/app/agent/ContextHistory.kt) 目前在读取正文前按 contentRef 计量；不能在该上限之外无限追加引用。
 - 保留严格相等检查及原身份核验。不要删除引用来“让两边相等”，不要按文本相似度、位置猜测或忽略任意正文差异来放行。
 - send、backfill、retry、fork、recovery 复用物化规则，但不要求所有未来请求永久复用同一快照。输入接受快照保持原内容；新请求可依据当前合法状态重建；每次请求内部版本一致。重试／恢复仍重验权限、绑定、附件字节与目标配置。
@@ -57,7 +57,7 @@
 
 ## 3. 统一预算：共享容量计算，分开硬限制与选择策略
 
-[ModelInputEstimate](../../../core/agent/src/main/kotlin/com/helix/core/agent/ModelInputEstimate.kt) 已把 instructions、history／工具参数、schemas、images 汇总；单张图片的估算仍是通用余量，不是 Provider 实际精确计费。[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) 的近期 schema 预算为 64 KiB、小 MCP 提前曝光预算为 16 KiB；新发现组及其前置工具优先完整保留，64 KiB 不是全部模型工具的统一硬上限。[PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) 分别装入 required instructions、目录和本 Turn 激活内容。
+[ModelInputEstimate](../../../core/agent/src/main/kotlin/com/hilex/core/agent/ModelInputEstimate.kt) 已把 instructions、history／工具参数、schemas、images 汇总；单张图片的估算仍是通用余量，不是 Provider 实际精确计费。[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) 的近期 schema 预算为 64 KiB、小 MCP 提前曝光预算为 16 KiB；新发现组及其前置工具优先完整保留，64 KiB 不是全部模型工具的统一硬上限。[PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginExecutionContext.kt) 分别装入 required instructions、目录和本 Turn 激活内容。
 
 建议在现有编译器上增加一次全请求分配，不再在每个装配器内独立推测“还有多少空间”：
 
@@ -80,7 +80,7 @@
 
 ### 4.1 Memory：改善已有渐进读取
 
-[MemoryContext.render](../../../core/workspace/src/main/kotlin/com/helix/core/workspace/memory/MemoryContext.kt) 已只预载摘要，最多两个 scope、总计 8 KiB，并提示 `memory_list/search` 后再 `memory_read`。原建议的“短索引＋相关条目”已具备大部分基础。
+[MemoryContext.render](../../../core/workspace/src/main/kotlin/com/hilex/core/workspace/memory/MemoryContext.kt) 已只预载摘要，最多两个 scope、总计 8 KiB，并提示 `memory_list/search` 后再 `memory_read`。原建议的“短索引＋相关条目”已具备大部分基础。
 
 首先改善 1,000 字符硬切：按完整条目／段落和 Unicode 边界截取，给出截断及继续读取入口；把真实内容 hash 与 scope 带入选择记录，区分缺失、未启用、权限不足和超预算。若检索质量有证据不足，再比较固定摘要、短索引、确定性关键词候选三种方式；不默认增加一次模型检索调用，也不引入向量库或后台 Memory Agent。
 
@@ -171,8 +171,8 @@ Mobile Use 的长期会话授权与短期 node／gesture 凭据是不同事实�
 python3 scripts/with-host-slot.py -- ./gradlew --offline --no-daemon \
   -I scripts/debug/2026-10-14/local/context-reference-probe.init.gradle \
   :core:agent:test \
-  --tests com.helix.core.agent.ContextCompilerTest \
-  --tests com.helix.core.agent.ContextReferenceConsistencyProbeTest
+  --tests com.hilex.core.agent.ContextCompilerTest \
+  --tests com.hilex.core.agent.ContextReferenceConsistencyProbeTest
 ```
 
 本地证据根为 `build/context-optimization-review-2026-10-14/`：`baseline-head.txt`、`baseline-status.txt`、`baseline.diff`、`source-sha256.txt`、`context-tests.log`、`junit/`。探针位于 `scripts/debug/2026-10-14/local/context-reference-probe/`；这些是忽略的本机产物，不作为受版本控制文档的必需依赖，最小复现输入／断言已保留在 第 2.2 节。

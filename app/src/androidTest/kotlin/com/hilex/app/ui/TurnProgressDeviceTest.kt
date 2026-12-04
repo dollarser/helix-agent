@@ -10,12 +10,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.TurnProgressLabel
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.TurnProgressLabel
 import com.hilex.app.R
 import org.junit.Rule
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class TurnProgressDeviceTest {
     private val state = mutableStateOf(TurnState.WAITING_MODEL)

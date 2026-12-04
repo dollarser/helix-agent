@@ -5,11 +5,11 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.backend.PrivilegedUiTransactions
-import com.helix.extensions.mobileuse.automation.backend.ShizukuUiSelector
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.root.HelixRootService
 import com.hilex.app.HelixApplication
+import com.hilex.extensions.mobileuse.automation.backend.PrivilegedUiTransactions
+import com.hilex.extensions.mobileuse.automation.backend.ShizukuUiSelector
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.root.HelixRootService
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -68,7 +68,7 @@ class RootMobileUseProbeDeviceTest {
 
     private fun verifyFixture(
         app: HelixApplication,
-        access: com.helix.tools.root.LibsuRootAccess,
+        access: com.hilex.tools.root.LibsuRootAccess,
         binder: android.os.IBinder,
         expectedStatus: String,
     ) {

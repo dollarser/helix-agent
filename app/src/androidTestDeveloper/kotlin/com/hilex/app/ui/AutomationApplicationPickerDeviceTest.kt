@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import com.helix.extensions.mobileuse.automation.AutomationApplication
 import com.hilex.app.automation.AutomationApplicationPicker
+import com.hilex.extensions.mobileuse.automation.AutomationApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

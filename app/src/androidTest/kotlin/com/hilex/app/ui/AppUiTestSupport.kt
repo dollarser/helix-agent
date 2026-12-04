@@ -13,12 +13,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.SafetyProfile
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.runBlocking
 
 /* Shared instrumented UI helpers: reset only fixture navigation and first-launch state.

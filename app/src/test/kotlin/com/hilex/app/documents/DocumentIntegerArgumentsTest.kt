@@ -1,6 +1,6 @@
 package com.hilex.app.documents
 
-import com.helix.extensions.documents.DocumentException
+import com.hilex.extensions.documents.DocumentException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject

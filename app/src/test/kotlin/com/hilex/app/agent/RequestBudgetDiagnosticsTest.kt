@@ -1,16 +1,16 @@
 package com.hilex.app.agent
 
-import com.helix.core.agent.ModelCallUsage
-import com.helix.core.agent.ModelInputEstimate
-import com.helix.core.agent.ModelStreamState
-import com.helix.core.agent.RequestBudgetDiagnostics
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.agent.TurnBudgetTracker
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnBudgets
+import com.hilex.core.agent.ModelCallUsage
+import com.hilex.core.agent.ModelInputEstimate
+import com.hilex.core.agent.ModelStreamState
+import com.hilex.core.agent.RequestBudgetDiagnostics
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.agent.TurnBudgetTracker
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnBudgets
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -25,8 +25,8 @@ class RequestBudgetDiagnosticsTest {
     @Test fun finalToolCostsAreBoundedAndReferToManifestOrderWithoutContent() {
         val tools =
             (0 until 100).map { index ->
-                com.helix.core.model.ModelToolSchema(
-                    com.helix.core.model
+                com.hilex.core.model.ModelToolSchema(
+                    com.hilex.core.model
                         .ToolName("private_tool_$index"),
                     "private description",
                     "{\"description\":\"${"x".repeat(index * 10)}\"}",
@@ -99,7 +99,7 @@ class RequestBudgetDiagnosticsTest {
             val stream =
                 ModelStreamState().also {
                     it.apply(
-                        com.helix.core.model.ModelEvent
+                        com.hilex.core.model.ModelEvent
                             .Usage(usage.first, usage.second),
                     )
                 }

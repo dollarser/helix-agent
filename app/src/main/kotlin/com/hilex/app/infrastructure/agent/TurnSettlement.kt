@@ -1,22 +1,22 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.AgentTurnStore
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.StoredTurnCommitState
-import com.helix.core.agent.TerminalCommitCommand
-import com.helix.core.agent.TerminalCommitResult
-import com.helix.core.agent.TurnCommitDecision
-import com.helix.core.agent.TurnCommitExpectation
-import com.helix.core.agent.TurnCommitPolicy
-import com.helix.core.agent.TurnTerminalCheckpoint
-import com.helix.core.agent.requireOutcome
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.MessageEntity
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.GoalRunSettlement
+import com.hilex.core.agent.AgentTurnStore
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.StoredTurnCommitState
+import com.hilex.core.agent.TerminalCommitCommand
+import com.hilex.core.agent.TerminalCommitResult
+import com.hilex.core.agent.TurnCommitDecision
+import com.hilex.core.agent.TurnCommitExpectation
+import com.hilex.core.agent.TurnCommitPolicy
+import com.hilex.core.agent.TurnTerminalCheckpoint
+import com.hilex.core.agent.requireOutcome
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
 
 /** Engine-owned Room adapter. Core sees one command and no database/entity/transaction callbacks. */
 internal class TurnSettlement(
@@ -88,7 +88,7 @@ internal class TurnSettlement(
 
     private fun persist(
         command: TerminalCommitCommand,
-        durable: com.helix.core.storage.entity.TurnEntity,
+        durable: com.hilex.core.storage.entity.TurnEntity,
     ): ModelStreamTerminal {
         val checkpoint = command.checkpoint
         if (!checkpoint.modelCallClosed && !checkpoint.summaryStream && checkpoint.assistantText.isNotBlank()) {

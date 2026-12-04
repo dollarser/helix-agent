@@ -4,17 +4,17 @@ import android.app.UiAutomation
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationActionStatus
-import com.helix.extensions.mobileuse.automation.AutomationNodeAction
-import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.extensions.mobileuse.automation.AutomationSessionStartStatus
-import com.helix.extensions.mobileuse.automation.AutomationSnapshotStatus
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.tools.deviceaccess.DeviceAccess
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
+import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.extensions.mobileuse.automation.AutomationSessionStartStatus
+import com.hilex.extensions.mobileuse.automation.AutomationSnapshotStatus
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.tools.deviceaccess.DeviceAccess
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,7 +31,7 @@ class AccessibilityLifecycleDeviceTest {
     private val component =
         android.content.ComponentName(
             app.packageName,
-            "com.helix.extensions.mobileuse.automation.HelixAccessibilityService",
+            "com.hilex.extensions.mobileuse.automation.HelixAccessibilityService",
         )
 
     @Test fun normalDisableAndReenableRetiresRuntimeWithoutChangingConfiguration(): Unit =
@@ -173,7 +173,7 @@ class AccessibilityLifecycleDeviceTest {
     // TOKEN_UNKNOWN/STALE_TOKEN assertions still distinguish that regression from valid invalidation.
 
     private data class Configuration(
-        val global: com.helix.extensions.mobileuse.config.MobileUseGrant?,
+        val global: com.hilex.extensions.mobileuse.config.MobileUseGrant?,
         val lines: List<String>,
     )
 

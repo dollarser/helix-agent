@@ -1,10 +1,5 @@
 package com.hilex.app.infrastructure.prompt
 
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.core.workspace.FileScopePath
 import com.hilex.app.application.context.ExpertPromptFacts
 import com.hilex.app.application.context.GoalPromptFacts
 import com.hilex.app.application.context.ProjectPromptFacts
@@ -12,6 +7,11 @@ import com.hilex.app.application.context.SystemPromptFacts
 import com.hilex.app.application.context.SystemPromptRequest
 import com.hilex.app.infrastructure.agent.TurnRuntimeRecordCodec
 import com.hilex.app.memory.MemoryService
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.core.workspace.FileScopePath
 
 /** Reads authorized facts once per model request, outside the pure prompt registry mapping. */
 internal class StoredSystemPromptFactsProvider(

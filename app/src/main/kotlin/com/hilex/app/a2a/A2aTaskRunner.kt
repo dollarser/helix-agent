@@ -1,23 +1,23 @@
 package com.hilex.app.a2a
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.storage.entity.A2aTaskEntity
-import com.helix.core.storage.repository.A2aPersistedTaskState
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.a2a.A2aBinding
-import com.helix.extensions.a2a.A2aEnabledSkill
-import com.helix.extensions.a2a.A2aInterfaceSnapshot
-import com.helix.extensions.a2a.A2aNeedsReviewException
-import com.helix.extensions.a2a.A2aOutboundArtifact
-import com.helix.extensions.a2a.A2aRemoteTaskState
-import com.helix.extensions.a2a.A2aTaskClient
-import com.helix.extensions.a2a.A2aTaskStreamListener
-import com.helix.extensions.a2a.A2aTaskSubmission
-import com.helix.extensions.a2a.A2aTaskUpdate
-import com.helix.extensions.a2a.A2aTransportFailure
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.A2aTaskEntity
+import com.hilex.core.storage.repository.A2aPersistedTaskState
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.a2a.A2aBinding
+import com.hilex.extensions.a2a.A2aEnabledSkill
+import com.hilex.extensions.a2a.A2aInterfaceSnapshot
+import com.hilex.extensions.a2a.A2aNeedsReviewException
+import com.hilex.extensions.a2a.A2aOutboundArtifact
+import com.hilex.extensions.a2a.A2aRemoteTaskState
+import com.hilex.extensions.a2a.A2aTaskClient
+import com.hilex.extensions.a2a.A2aTaskStreamListener
+import com.hilex.extensions.a2a.A2aTaskSubmission
+import com.hilex.extensions.a2a.A2aTaskUpdate
+import com.hilex.extensions.a2a.A2aTransportFailure
+import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -376,7 +376,7 @@ class A2aTaskRunner(
     private fun bearer(agentId: String): String? {
         val alias = storage.a2aAgents.resolve(agentId).authAlias ?: return null
         return storage.secrets.get(
-            com.helix.core.model
+            com.hilex.core.model
                 .SecretAlias(alias),
         )
     }
@@ -384,7 +384,7 @@ class A2aTaskRunner(
     private fun A2aTaskEntity.interfaceSnapshot(): A2aInterfaceSnapshot =
         A2aInterfaceSnapshot(
             endpoint =
-                com.helix.core.model.NormalizedEndpoint
+                com.hilex.core.model.NormalizedEndpoint
                     .parse(interfaceUrl),
             binding = A2aBinding.entries.single { it.wireName == binding },
             protocolVersion = protocolVersion,

@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class SkillSessionPanelDeviceTest {
     @get:Rule val compose = createComposeRule()
@@ -26,18 +26,18 @@ class SkillSessionPanelDeviceTest {
             java.nio.file.Files
                 .createTempDirectory(context.cacheDir.toPath(), "skill-invoke-ui")
         val document =
-            com.helix.extensions.skills.SkillLoader().loadBuiltIn(
+            com.hilex.extensions.skills.SkillLoader().loadBuiltIn(
                 "---\nname: workflow\ndescription: Workflow\ndisable-model-invocation: true\n---\nGuide",
                 "workflow",
             )
         val repository =
-            com.helix.extensions.skills.SkillRepository(
+            com.hilex.extensions.skills.SkillRepository(
                 root.resolve("s"),
                 root.resolve("state"),
                 root.resolve("trash"),
                 listOf(document),
             )
-        var invoked: com.helix.extensions.skills.UserSkillActivation? = null
+        var invoked: com.hilex.extensions.skills.UserSkillActivation? = null
         compose.setContent {
             MaterialTheme {
                 SkillSessionPanel(repository, "ui-session", {}, {}, onInvoke = {

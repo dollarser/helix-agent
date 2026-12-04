@@ -1,7 +1,7 @@
 package com.hilex.app.review
 
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolEffectReviewDecision
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolEffectReviewDecision
 
 /**
  * UI representation of an uncertain tool call requiring human effect review (ADR-AGENT-001).

@@ -1,10 +1,10 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.CapabilityProbe
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderCapabilities.Companion.toJsonString
 import com.hilex.app.internal.LineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.CapabilityProbe
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderCapabilities.Companion.toJsonString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

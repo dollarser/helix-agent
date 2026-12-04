@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

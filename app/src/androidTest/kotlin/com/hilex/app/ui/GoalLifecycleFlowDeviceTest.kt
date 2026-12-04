@@ -1,18 +1,18 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.foreground.DataSyncForegroundService
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
 import com.hilex.app.test.registeredFixtureToolName
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -111,13 +111,13 @@ class GoalLifecycleFlowDeviceTest {
                 // This lifecycle fixture owns its model/tool budget; earlier UI tests
                 // may intentionally persist a tiny token limit.
                 chat.setTurnBudgets(
-                    com.helix.core.model
+                    com.hilex.core.model
                         .TurnBudgets(maxOutputTokens = 4096),
                 )
                 await {
                     container.storage.sessionRunControls.forSession(session)?.let {
                         it.mode == mode && it.budgets ==
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .TurnBudgets(maxOutputTokens = 4096)
                     } == true
                 }
@@ -143,7 +143,7 @@ class GoalLifecycleFlowDeviceTest {
                                 .randomUUID()
                                 .toString(),
                             "Please keep the existing goal and answer now.",
-                            delivery = com.helix.core.model.input.SessionInputDelivery.STEER,
+                            delivery = com.hilex.core.model.input.SessionInputDelivery.STEER,
                             expectedTurnId = turn.id,
                         )
                     assertTrue(

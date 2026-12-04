@@ -13,11 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.extensions.skills.SkillFileKind
-import com.helix.extensions.skills.SkillKey
 import com.hilex.app.R
 import com.hilex.app.skills.SkillSupportService
 import com.hilex.app.skills.SkillSupportSnapshot
+import com.hilex.extensions.skills.SkillFileKind
+import com.hilex.extensions.skills.SkillKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

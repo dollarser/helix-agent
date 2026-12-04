@@ -1,7 +1,7 @@
 package com.hilex.app.localmodel
 
-import com.helix.provider.api.local.ModelAssetRef
-import com.helix.provider.api.local.ModelAssetStore
+import com.hilex.provider.api.local.ModelAssetRef
+import com.hilex.provider.api.local.ModelAssetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex

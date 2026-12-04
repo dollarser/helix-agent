@@ -1,6 +1,6 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderConfig
 
 /** Form-scoped identity and optimistic baseline. Contains aliases only, never credential material. */
 class ProviderDraftSaveSession internal constructor(

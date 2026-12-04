@@ -124,27 +124,27 @@ tasks.register<JavaExec>("detekt") {
 
 val androidLibraries =
     mapOf(
-        ":infrastructure:storage" to "com.helix.core.storage",
-        ":feature:browser" to "com.helix.feature.browser",
-        ":feature:conversation" to "com.helix.feature.conversation",
-        ":ui:shared" to "com.helix.ui.shared",
-        ":feature:files" to "com.helix.feature.files",
-        ":runtime:quickjs" to "com.helix.runtime.quickjs",
-        ":runtime:proot-ipc" to "com.helix.runtime.proot.ipc",
-        ":runtime:proot-client" to "com.helix.runtime.proot.client",
-        ":runtime:cli-client" to "com.helix.runtime.cli.client",
-        ":extensions:a2a" to "com.helix.extensions.a2a",
-        ":extensions:mobile-use" to "com.helix.extensions.mobileuse",
-        ":extensions:chat-reply" to "com.helix.extensions.chatreply",
-        ":extensions:browser" to "com.helix.extensions.browser",
-        ":extensions:documents" to "com.helix.extensions.documents",
-        ":spikes:a2a-sdk" to "com.helix.spikes.a2a.sdk",
-        ":spikes:a2a-minimal" to "com.helix.spikes.a2a.minimal",
-        ":spikes:bounded-orchestration" to "com.helix.spikes.orchestration",
-        ":tools:android" to "com.helix.tools.android",
-        ":tools:device-access" to "com.helix.tools.deviceaccess",
-        ":tools:browser" to "com.helix.tools.browser",
-        ":tools:root" to "com.helix.tools.root",
+        ":infrastructure:storage" to "com.hilex.core.storage",
+        ":feature:browser" to "com.hilex.feature.browser",
+        ":feature:conversation" to "com.hilex.feature.conversation",
+        ":ui:shared" to "com.hilex.ui.shared",
+        ":feature:files" to "com.hilex.feature.files",
+        ":runtime:quickjs" to "com.hilex.runtime.quickjs",
+        ":runtime:proot-ipc" to "com.hilex.runtime.proot.ipc",
+        ":runtime:proot-client" to "com.hilex.runtime.proot.client",
+        ":runtime:cli-client" to "com.hilex.runtime.cli.client",
+        ":extensions:a2a" to "com.hilex.extensions.a2a",
+        ":extensions:mobile-use" to "com.hilex.extensions.mobileuse",
+        ":extensions:chat-reply" to "com.hilex.extensions.chatreply",
+        ":extensions:browser" to "com.hilex.extensions.browser",
+        ":extensions:documents" to "com.hilex.extensions.documents",
+        ":spikes:a2a-sdk" to "com.hilex.spikes.a2a.sdk",
+        ":spikes:a2a-minimal" to "com.hilex.spikes.a2a.minimal",
+        ":spikes:bounded-orchestration" to "com.hilex.spikes.orchestration",
+        ":tools:android" to "com.hilex.tools.android",
+        ":tools:device-access" to "com.hilex.tools.deviceaccess",
+        ":tools:browser" to "com.hilex.tools.browser",
+        ":tools:root" to "com.hilex.tools.root",
     )
 
 val jvmTestDependency = libs.junit4
@@ -295,7 +295,7 @@ subprojects {
     plugins.withId("com.android.library") {
         extensions.configure<LibraryExtension> { lint { ignoreTestSources = true } }
     }
-    group = "com.helix"
+    group = "com.hilex"
     version = "1"
 
     dependencyLocking {
@@ -307,16 +307,16 @@ subprojects {
             pluginManager.apply("com.android.library")
 
             // HXA-062: :tools:browser and :feature:browser both default to the coordinate
-            // com.helix:browser:1 (project name "browser", default group
-            // "com.helix"). :app depends on both, so Gradle would conflict-resolve them to a
+            // com.hilex:browser:1 (project name "browser", default group
+            // "com.hilex"). :app depends on both, so Gradle would conflict-resolve them to a
             // single artifact and silently drop the tool classes — the same collision
             // :tools:files resolved (HXA-042). A distinct group disambiguates the two without
             // touching the artifact name or any external lockfile (project deps are not locked).
             if (path == ":tools:browser") {
-                group = "com.helix.tools"
+                group = "com.hilex.tools"
             }
             if (path in setOf(":extensions:browser", ":extensions:documents")) {
-                group = "com.helix.extensions"
+                group = "com.hilex.extensions"
             }
 
             // Uniform test baseline for every android library: a module adding its first
@@ -606,13 +606,13 @@ subprojects {
             }
 
             // HXA-042: the JVM `:tools:files` module and the Android `:feature:files` module both
-            // default to the coordinate `com.helix:files:1`. `:app` depends on BOTH
+            // default to the coordinate `com.hilex:files:1`. `:app` depends on BOTH
             // (`:feature:files` from before; `:tools:files` joins now), so Gradle conflict-resolves
             // the two SNAPSHOT versions to a single artifact and silently drops the file TOOL
             // classes from the classpath. A distinct group disambiguates the two WITHOUT touching
             // the API, the artifact name, or any external lockfile (project deps are not locked).
             if (path == ":tools:files") {
-                group = "com.helix.tools"
+                group = "com.hilex.tools"
             }
 
             extensions.configure<KotlinJvmProjectExtension> {
@@ -712,7 +712,7 @@ subprojects {
                 tasks.register<JavaExec>("assetGate") {
                     group = "verification"
                     description = "Build-time PRoot runtime asset gate: ELF LOAD alignment, ABI and SHA-256."
-                    mainClass.set("com.helix.runtime.proot.core.tools.AssetGateMainKt")
+                    mainClass.set("com.hilex.runtime.proot.core.tools.AssetGateMainKt")
                     classpath = files(tasks.named("jar"), configurations.named("runtimeClasspath"))
                     val gateArgs = project.findProperty("assetGateArgs")
                     if (gateArgs != null) args(gateArgs.toString().split(" "))

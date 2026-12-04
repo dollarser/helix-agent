@@ -1,17 +1,17 @@
 package com.hilex.app.a2a
 
-import com.helix.core.policy.DataSensitivity
-import com.helix.extensions.a2a.A2aAgentCardSnapshot
-import com.helix.extensions.a2a.A2aAgentConfig
-import com.helix.extensions.a2a.A2aClients
-import com.helix.extensions.a2a.A2aDiscoveryService
-import com.helix.extensions.a2a.A2aDynamicToolBridge
-import com.helix.extensions.a2a.A2aSessionCheckpointTracker
-import com.helix.extensions.a2a.A2aToolCaller
-import com.helix.extensions.a2a.A2aToolDispatchFacts
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.policy.DataSensitivity
+import com.hilex.extensions.a2a.A2aAgentCardSnapshot
+import com.hilex.extensions.a2a.A2aAgentConfig
+import com.hilex.extensions.a2a.A2aClients
+import com.hilex.extensions.a2a.A2aDiscoveryService
+import com.hilex.extensions.a2a.A2aDynamicToolBridge
+import com.hilex.extensions.a2a.A2aSessionCheckpointTracker
+import com.hilex.extensions.a2a.A2aToolCaller
+import com.hilex.extensions.a2a.A2aToolDispatchFacts
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonObject
 
 class A2aAppService(
@@ -59,7 +59,7 @@ class A2aAppService(
         require(skillIds.isNotEmpty()) { "at least one A2A Skill must be selected" }
         val skills =
             snapshot.skills.filter { it.id in skillIds }.map { skill ->
-                com.helix.extensions.a2a.A2aEnabledSkill(
+                com.hilex.extensions.a2a.A2aEnabledSkill(
                     snapshot.agentId,
                     skill.id,
                     snapshot.selectedInterface,

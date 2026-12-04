@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic
-import com.helix.core.model.ModelFailureDiagnostic.ServerError
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
+import com.hilex.core.model.ModelFailureDiagnostic.ServerError
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

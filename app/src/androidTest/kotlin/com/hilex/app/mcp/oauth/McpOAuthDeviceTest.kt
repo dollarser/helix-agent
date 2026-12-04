@@ -5,10 +5,10 @@ import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.storage.AndroidKeystoreSecretStore
-import com.helix.extensions.mcp.McpEndpointGate
-import com.helix.extensions.mcp.oauth.McpOAuthClient
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
+import com.hilex.core.storage.AndroidKeystoreSecretStore
+import com.hilex.extensions.mcp.McpEndpointGate
+import com.hilex.extensions.mcp.oauth.McpOAuthClient
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

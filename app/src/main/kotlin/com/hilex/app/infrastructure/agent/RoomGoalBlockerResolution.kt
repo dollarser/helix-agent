@@ -1,16 +1,16 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
-import com.helix.core.model.GoalState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.goal.toRuntimeGoal
 import com.hilex.app.goal.toStoredGoal
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.agent.GoalReducer
+import com.hilex.core.model.GoalState
+import com.hilex.core.storage.HelixStorage
 
 /** Explicit repair action. No run, model call, budget reset or evidence completion is created. */
 internal class RoomGoalBlockerResolution(
     private val storage: HelixStorage,
-    private val clock: com.helix.core.model.Clock,
+    private val clock: com.hilex.core.model.Clock,
     private val idGenerator: () -> String,
 ) {
     fun resolve(

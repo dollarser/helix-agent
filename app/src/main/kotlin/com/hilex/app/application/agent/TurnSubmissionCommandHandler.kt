@@ -1,38 +1,38 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.AgentLoop
-import com.helix.core.agent.ConversationReferenceIntent
-import com.helix.core.agent.RecoveryInspectionIdentity
-import com.helix.core.agent.RecoveryInspectionSnapshot
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.SessionInputConfiguration
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.agent.TurnSubmissionBlock
-import com.helix.core.agent.TurnSubmissionCommands
-import com.helix.core.agent.TurnSubmissionResult
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.agent.runtime.TurnExecutionHooks
-import com.helix.core.agent.runtime.TurnExecutionRequest
-import com.helix.core.agent.runtime.TurnLoopRunner
-import com.helix.core.agent.turn.QueuedAdmissionExpectation
-import com.helix.core.agent.turn.TurnAdmissionCommand
-import com.helix.core.agent.turn.TurnAdmissionIdentity
-import com.helix.core.agent.turn.TurnAdmissionInput
-import com.helix.core.agent.turn.TurnGoalIntent
-import com.helix.core.agent.turn.TurnHistoryMutation
-import com.helix.core.agent.turn.TurnInputAttachment
-import com.helix.core.agent.turn.TurnModelBinding
-import com.helix.core.agent.turn.TurnRecoveryAdmission
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.agent.turn.TurnSteeringConfiguration
-import com.helix.core.model.AgentMode
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.Clock
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.feature.conversation.application.ConversationTurnCommands
 import com.hilex.app.application.context.PromptTemplateSource
 import com.hilex.app.runcontrol.SessionRunControlStore
+import com.hilex.core.agent.AgentLoop
+import com.hilex.core.agent.ConversationReferenceIntent
+import com.hilex.core.agent.RecoveryInspectionIdentity
+import com.hilex.core.agent.RecoveryInspectionSnapshot
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.SessionInputConfiguration
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.agent.TurnSubmissionBlock
+import com.hilex.core.agent.TurnSubmissionCommands
+import com.hilex.core.agent.TurnSubmissionResult
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.agent.runtime.TurnExecutionHooks
+import com.hilex.core.agent.runtime.TurnExecutionRequest
+import com.hilex.core.agent.runtime.TurnLoopRunner
+import com.hilex.core.agent.turn.QueuedAdmissionExpectation
+import com.hilex.core.agent.turn.TurnAdmissionCommand
+import com.hilex.core.agent.turn.TurnAdmissionIdentity
+import com.hilex.core.agent.turn.TurnAdmissionInput
+import com.hilex.core.agent.turn.TurnGoalIntent
+import com.hilex.core.agent.turn.TurnHistoryMutation
+import com.hilex.core.agent.turn.TurnInputAttachment
+import com.hilex.core.agent.turn.TurnModelBinding
+import com.hilex.core.agent.turn.TurnRecoveryAdmission
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.agent.turn.TurnSteeringConfiguration
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.Clock
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.feature.conversation.application.ConversationTurnCommands
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 
@@ -194,7 +194,7 @@ internal class TurnSubmissionCommandHandler(
         controlOverride: RunControlConfig? = null,
         clientRequestId: String,
         continuousGoal: Boolean = false,
-        continuation: com.helix.core.agent.GoalContinuationRequest? = null,
+        continuation: com.hilex.core.agent.GoalContinuationRequest? = null,
         directUserRequest: Boolean = false,
         revisedMessageId: String? = null,
         queuedInput: PendingSubmissionInput? = null,
@@ -219,7 +219,7 @@ internal class TurnSubmissionCommandHandler(
         val control = controlOverride ?: selectedControl
         val sourceText = text ?: retryTurnId?.let { admissionFacts.retryText(sessionId, it) }
         val manualCompaction =
-            !delegated && com.helix.core.agent.ContextCommands
+            !delegated && com.hilex.core.agent.ContextCommands
                 .parseCompact(sourceText) != null
         // The Room read runs OUTSIDE the gate: a suspend point must never be reached while holding the monitor.
         val providerConfig =
@@ -278,15 +278,15 @@ internal class TurnSubmissionCommandHandler(
             // Persistent submit-dedup (research doc section 34): a re-drive with the same session +
             // input returns the started turn; a diverged session or input is a conflict (refused).
             when (val receipt = turnEngine.submissionReceipt(clientRequestId, sessionId, inputFingerprint)) {
-                is com.helix.core.agent.turn.SubmitReceiptDecision.Deduplicated -> {
+                is com.hilex.core.agent.turn.SubmitReceiptDecision.Deduplicated -> {
                     return TurnSubmissionResult.Started(receipt.turnId, deduplicated = true)
                 }
 
-                com.helix.core.agent.turn.SubmitReceiptDecision.Conflict -> {
+                com.hilex.core.agent.turn.SubmitReceiptDecision.Conflict -> {
                     return blocked(TurnSubmissionBlock.RECEIPT_CONFLICT)
                 }
 
-                com.helix.core.agent.turn.SubmitReceiptDecision.Fresh -> {
+                com.hilex.core.agent.turn.SubmitReceiptDecision.Fresh -> {
                     Unit
                 }
             }
@@ -360,9 +360,9 @@ internal class TurnSubmissionCommandHandler(
                         },
                     wakeReason =
                         if (continuation == null) {
-                            com.helix.core.agent.GoalWakeReason.USER_OPEN
+                            com.hilex.core.agent.GoalWakeReason.USER_OPEN
                         } else {
-                            com.helix.core.agent.GoalWakeReason.FOREGROUND_CONTINUATION
+                            com.hilex.core.agent.GoalWakeReason.FOREGROUND_CONTINUATION
                         },
                     expectedSessionModelId = session.modelId,
                     userConversationStart = directUserRequest || (queuedInput != null && !delegated),
@@ -414,27 +414,27 @@ internal class TurnSubmissionCommandHandler(
             val admission = turnEngine.admit(admissionCommand)
             val started =
                 when (admission) {
-                    is com.helix.core.agent.turn.TurnAdmissionResult.Started -> {
+                    is com.hilex.core.agent.turn.TurnAdmissionResult.Started -> {
                         admission.turn
                     }
 
-                    is com.helix.core.agent.turn.TurnAdmissionResult.Deduplicated -> {
+                    is com.hilex.core.agent.turn.TurnAdmissionResult.Deduplicated -> {
                         return TurnSubmissionResult.Started(admission.turnId, deduplicated = true)
                     }
 
-                    is com.helix.core.agent.turn.TurnAdmissionResult.Blocked -> {
+                    is com.hilex.core.agent.turn.TurnAdmissionResult.Blocked -> {
                         return blocked(TurnSubmissionBlock.SESSION_BUSY)
                     }
 
-                    com.helix.core.agent.turn.TurnAdmissionResult.Conflict -> {
+                    com.hilex.core.agent.turn.TurnAdmissionResult.Conflict -> {
                         return blocked(TurnSubmissionBlock.RECEIPT_CONFLICT)
                     }
 
-                    com.helix.core.agent.turn.TurnAdmissionResult.FreshRejected -> {
+                    com.hilex.core.agent.turn.TurnAdmissionResult.FreshRejected -> {
                         return blocked(TurnSubmissionBlock.FRESH_GUARD_REJECTED)
                     }
 
-                    com.helix.core.agent.turn.TurnAdmissionResult.GoalRefused -> {
+                    com.hilex.core.agent.turn.TurnAdmissionResult.GoalRefused -> {
                         return blocked(TurnSubmissionBlock.GOAL_REFUSED)
                     }
                 }

@@ -2,29 +2,29 @@ package com.hilex.app.infrastructure.agent
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TerminalCommitCommand
-import com.helix.core.agent.turn.QueuedAdmissionExpectation
-import com.helix.core.agent.turn.TurnAdmissionCommand
-import com.helix.core.agent.turn.TurnAdmissionIdentity
-import com.helix.core.agent.turn.TurnAdmissionInput
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.agent.turn.TurnGoalDeliveryInvalidation
-import com.helix.core.agent.turn.TurnModelBinding
-import com.helix.core.agent.turn.TurnSteeringConfiguration
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.InputConfiguration
-import com.helix.core.model.input.SessionInputDelivery
-import com.helix.core.model.input.SessionInputSpec
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionInputState
 import com.hilex.app.projects.createProjectFixture
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TerminalCommitCommand
+import com.hilex.core.agent.turn.QueuedAdmissionExpectation
+import com.hilex.core.agent.turn.TurnAdmissionCommand
+import com.hilex.core.agent.turn.TurnAdmissionIdentity
+import com.hilex.core.agent.turn.TurnAdmissionInput
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnGoalDeliveryInvalidation
+import com.hilex.core.agent.turn.TurnModelBinding
+import com.hilex.core.agent.turn.TurnSteeringConfiguration
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.SessionInputDelivery
+import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionInputState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -274,13 +274,13 @@ class RoomTurnLifecycleStoreDeviceTest {
             val notices =
                 storage.messages.listBySession("session").filter {
                     it.kind ==
-                        com.helix.core.agent.TurnInterruptionNotice.KIND
+                        com.hilex.core.agent.TurnInterruptionNotice.KIND
                 }
             assertEquals(1, notices.size)
             com.hilex.app.infrastructure.agent
                 .AutomaticRecoverySettlement(
                     storage,
-                    object : com.helix.core.model.Clock {
+                    object : com.hilex.core.model.Clock {
                         override fun now() = java.time.Instant.ofEpochMilli(2000)
                     },
                 ).finish("inspection", "RECOVERY_INSPECTION_FINISHED", true)
@@ -288,7 +288,7 @@ class RoomTurnLifecycleStoreDeviceTest {
                 1,
                 storage.messages.listBySession("session").count {
                     it.kind ==
-                        com.helix.core.agent.TurnInterruptionNotice.KIND
+                        com.hilex.core.agent.TurnInterruptionNotice.KIND
                 },
             )
             assertEquals("parent", notices.single().turnId)

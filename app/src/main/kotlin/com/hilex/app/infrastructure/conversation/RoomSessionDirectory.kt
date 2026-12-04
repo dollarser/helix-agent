@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.SessionSearchMatchKind
-import com.helix.feature.conversation.application.SessionDirectoryService
-import com.helix.feature.conversation.presentation.SessionRowUi
-import com.helix.feature.conversation.presentation.SessionSearchHitUi
-import com.helix.feature.conversation.presentation.SessionSearchUiState
 import com.hilex.app.provider.ProviderService
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.SessionSearchMatchKind
+import com.hilex.feature.conversation.application.SessionDirectoryService
+import com.hilex.feature.conversation.presentation.SessionRowUi
+import com.hilex.feature.conversation.presentation.SessionSearchHitUi
+import com.hilex.feature.conversation.presentation.SessionSearchUiState
 import kotlinx.coroutines.CoroutineScope
 
 /** Maps the persisted directory and bounded text index into conversation display facts. */

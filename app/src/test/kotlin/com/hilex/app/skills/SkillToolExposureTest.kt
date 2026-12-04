@@ -1,14 +1,14 @@
 package com.hilex.app.skills
 
-import com.helix.extensions.plugin.PluginContentContribution
-import com.helix.extensions.plugin.presentationContributions
-import com.helix.extensions.skills.NativeSkillPresentation
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillInvocationPolicy
-import com.helix.extensions.skills.SkillLoader
-import com.helix.extensions.skills.SkillRepository
-import com.helix.extensions.skills.SkillTools
-import com.helix.extensions.skills.UserSkillActivation
+import com.hilex.extensions.plugin.PluginContentContribution
+import com.hilex.extensions.plugin.presentationContributions
+import com.hilex.extensions.skills.NativeSkillPresentation
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillInvocationPolicy
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillTools
+import com.hilex.extensions.skills.UserSkillActivation
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files

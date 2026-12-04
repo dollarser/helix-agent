@@ -1,22 +1,22 @@
 package com.hilex.app.scheduled
 
-import com.helix.core.agent.AgentRuntime
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.SessionId
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAttempt
-import com.helix.core.storage.scheduled.ScheduledRuleSnapshot
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTurnSnapshot
 import com.hilex.app.provider.analysisHash
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.AgentRuntime
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAttempt
+import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +35,7 @@ class RuntimeScheduledAgentExecution(
     private val stopTurn: suspend (String, String, String) -> Unit,
     private val engine: TurnEngine,
     private val tools: ToolPipeline,
-    private val ledger: com.helix.core.storage.scheduled.ScheduledAgentStore,
+    private val ledger: com.hilex.core.storage.scheduled.ScheduledAgentStore,
 ) : ScheduledAgentExecution {
     init {
         modelGuard.install(::verifyModelRequest)
@@ -137,8 +137,8 @@ class RuntimeScheduledAgentExecution(
     internal suspend fun verifyModelRequest(
         turnId: String,
         callId: String,
-        provider: com.helix.provider.api.ProviderDescriptor,
-        request: com.helix.core.model.ModelRequest,
+        provider: com.hilex.provider.api.ProviderDescriptor,
+        request: com.hilex.core.model.ModelRequest,
     ) = withContext(Dispatchers.IO) {
         val turn = storage.turns.resolve(turnId)
         val client = turn.clientRequestId ?: return@withContext
@@ -261,7 +261,7 @@ class RuntimeScheduledAgentExecution(
         const val OUTPUT_TOKENS = 2048L
         const val STOP_WAIT_MILLIS = 30_000L
 
-        internal fun bindingIdentity(ref: com.helix.core.model.ToolBindingRef): String =
+        internal fun bindingIdentity(ref: com.hilex.core.model.ToolBindingRef): String =
             JSONArray(
                 listOf(ref.name.value, ref.version.value, ref.owner, ref.contractHash, ref.implementationRevision),
             ).toString()

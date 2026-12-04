@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.storage.HelixStorage
 
 /**
  * One row of the cross-session plan review queue (research doc section 4.2, P0-B Tasks
- * dashboard, doc section 12/13). [state] is the persisted [com.helix.core.storage.repository.PlanLifecycleState]
+ * dashboard, doc section 12/13). [state] is the persisted [com.hilex.core.storage.repository.PlanLifecycleState]
  * name; only READY rows surface in the dashboard's "needs you" bucket.
  */
 internal data class PlanRowUi(

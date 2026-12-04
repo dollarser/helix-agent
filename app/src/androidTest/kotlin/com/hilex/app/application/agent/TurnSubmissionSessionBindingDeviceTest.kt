@@ -2,19 +2,19 @@ package com.hilex.app.application.agent
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
 import com.hilex.app.test.fixtureAdmissionCommand
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -97,7 +97,7 @@ class TurnSubmissionSessionBindingDeviceTest {
             modelId = "model",
             expectedSessionModelId = modelId,
             goal =
-                com.helix.core.agent.turn.TurnGoalIntent
+                com.hilex.core.agent.turn.TurnGoalIntent
                     .Explicit("must-not-be-resolved"),
         )
 

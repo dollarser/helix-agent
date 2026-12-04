@@ -33,14 +33,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeNote
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeNote
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")
@@ -353,7 +353,7 @@ internal fun KnowledgeNoteManagement(
 internal fun KnowledgeReferenceManagement(
     note: KnowledgeNote,
     service: KnowledgeNoteService,
-    sources: List<com.helix.core.storage.knowledge.KnowledgeNoteSource>,
+    sources: List<com.hilex.core.storage.knowledge.KnowledgeNoteSource>,
     dirty: Boolean,
 ) {
     val changes by service.management.sourceChanges.collectAsStateWithLifecycle(emptyList())

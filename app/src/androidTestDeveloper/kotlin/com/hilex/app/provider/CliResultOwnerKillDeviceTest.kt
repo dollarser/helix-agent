@@ -13,15 +13,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.provider.api.SubscriptionRecoveryStatus
-import com.helix.runtime.cli.client.CliModelJobClient
-import com.helix.runtime.cli.client.CliModelProvider
-import com.helix.runtime.cli.client.CliRuntimeConnection
-import com.helix.runtime.cli.client.CliRuntimeSupervisor
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.provider.api.SubscriptionRecoveryStatus
+import com.hilex.runtime.cli.client.CliModelJobClient
+import com.hilex.runtime.cli.client.CliModelProvider
+import com.hilex.runtime.cli.client.CliRuntimeConnection
+import com.hilex.runtime.cli.client.CliRuntimeSupervisor
 import com.hilex.app.HelixApplication
 import com.hilex.app.ui.AppConversationRoute
 import org.junit.Assert.assertEquals
@@ -33,7 +33,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Properties
 import java.util.UUID
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Host SIGKILL at fetch/persist/ack boundaries; real Runtime, synthetic request, no model replay. */
 class CliResultOwnerKillDeviceTest {
@@ -194,7 +194,7 @@ class CliResultOwnerKillDeviceTest {
     }
 
     private fun awaitAutomaticAcknowledgement(
-        chat: com.helix.feature.conversation.application.ChatService,
+        chat: com.hilex.feature.conversation.application.ChatService,
         id: String,
     ) = compose.waitUntil(15_000) {
         val row =
@@ -204,7 +204,7 @@ class CliResultOwnerKillDeviceTest {
     }
 
     private fun queryOriginalRecovery(
-        chat: com.helix.feature.conversation.application.ChatService,
+        chat: com.hilex.feature.conversation.application.ChatService,
         id: String,
     ) {
         compose.onNodeWithTag("chat-timeline").performScrollToNode(hasTestTag("subscription-query-$id"))

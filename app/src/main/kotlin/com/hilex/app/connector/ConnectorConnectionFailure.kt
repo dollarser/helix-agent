@@ -1,9 +1,9 @@
 package com.hilex.app.connector
 
-import com.helix.extensions.mcp.McpCredentialFormatException
-import com.helix.extensions.mcp.McpMetadataLimitException
 import com.hilex.app.R
 import com.hilex.app.mcp.McpSchemaCompatibilityException
+import com.hilex.extensions.mcp.McpCredentialFormatException
+import com.hilex.extensions.mcp.McpMetadataLimitException
 
 /** Present local failure categories without exposing exception messages or credentials. */
 internal fun connectorConnectionFailureMessage(

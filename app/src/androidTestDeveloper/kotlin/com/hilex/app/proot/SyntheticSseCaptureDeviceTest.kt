@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireBody
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

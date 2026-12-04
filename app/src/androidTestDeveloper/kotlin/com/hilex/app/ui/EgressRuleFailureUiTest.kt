@@ -13,9 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
-import com.helix.core.storage.repository.StoredEgressRule
 import com.hilex.app.egress.EgressRuleService
 import com.hilex.app.permissions.ui.EgressRuleSection
+import com.hilex.core.storage.repository.StoredEgressRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

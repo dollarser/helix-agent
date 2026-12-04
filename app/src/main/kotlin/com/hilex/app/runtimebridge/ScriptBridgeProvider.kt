@@ -1,14 +1,14 @@
 package com.hilex.app.runtimebridge
 
 import android.content.Context
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.HostToolBridge
-import com.helix.tools.framework.HostToolBridgeProvider
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.HostToolBridge
+import com.hilex.tools.framework.HostToolBridgeProvider
 import kotlinx.serialization.json.JsonObject
 
 /** The host owns identity and revocation; no session, mode, scope or backend comes from RPC data. */

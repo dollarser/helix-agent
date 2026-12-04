@@ -1,8 +1,8 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.GoalControlEntity
-import com.helix.core.storage.mapping.StoredGoal
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.GoalControlEntity
+import com.hilex.core.storage.mapping.StoredGoal
 
 /** Room-owned session/Goal identity queries shared by tool edits and atomic admission. */
 internal class RoomGoalOwnership(

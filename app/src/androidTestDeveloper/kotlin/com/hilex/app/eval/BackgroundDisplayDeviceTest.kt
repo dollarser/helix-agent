@@ -4,21 +4,21 @@ import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.TurnState
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.tools.deviceaccess.DeviceAccess
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.tools.deviceaccess.DeviceAccess
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -137,7 +137,7 @@ class BackgroundDisplayDeviceTest {
         report("BACKGROUND_VERTICAL_SCROLL=$before->$after")
     }
 
-    private fun verifyHighResolutionPreview(value: com.helix.feature.conversation.presentation.DisplayExecutionUi) {
+    private fun verifyHighResolutionPreview(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi) {
         val frame = awaitPreview(value, 720)
         assertEquals(720, frame.width)
         assertEquals(1280, frame.height)
@@ -145,7 +145,7 @@ class BackgroundDisplayDeviceTest {
     }
 
     private fun awaitPreview(
-        value: com.helix.feature.conversation.presentation.DisplayExecutionUi,
+        value: com.hilex.feature.conversation.presentation.DisplayExecutionUi,
         width: Int,
     ): android.graphics.Bitmap {
         var frame =
@@ -161,7 +161,7 @@ class BackgroundDisplayDeviceTest {
         return requireNotNull(frame)
     }
 
-    private fun verifyPreviewPageChanges(value: com.helix.feature.conversation.presentation.DisplayExecutionUi) {
+    private fun verifyPreviewPageChanges(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi) {
         repeat(3) { cycle ->
             awaitStablePreviewWindow()
             output(
@@ -247,7 +247,7 @@ class BackgroundDisplayDeviceTest {
         container.storage.turns.start(turn, session, now)
         var displayId: Int? = null
         try {
-            check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             container.pluginService.setEnabled(plugin.id, true)
             awaitOwnerGrantedRootBackend()
             store.configureGlobal(setOf(fixturePackage), false)
@@ -288,10 +288,10 @@ class BackgroundDisplayDeviceTest {
                         it.turnId == turn
                 }
             assertEquals(
-                com.helix.feature.conversation.presentation.DisplayExecutionState.ACTIVE,
+                com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE,
                 activePresentation.state,
             )
-            assertEquals("com.hilex.agent.advanced.test", activePresentation.lastObservedPackage)
+            assertEquals("com.hilex.agent.pro.test", activePresentation.lastObservedPackage)
             val preview = awaitPreview(activePresentation, 240)
             assertEquals(240, preview.width)
             assertEquals(426, preview.height)
@@ -370,8 +370,8 @@ class BackgroundDisplayDeviceTest {
             val presentationDeadline = SystemClock.elapsedRealtime() + 5000
             while (hostPresentation()?.state !in
                 setOf(
-                    com.helix.feature.conversation.presentation.DisplayExecutionState.RELEASED,
-                    com.helix.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST,
+                    com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED,
+                    com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST,
                 ) &&
                 SystemClock.elapsedRealtime() < presentationDeadline
             ) {
@@ -385,9 +385,9 @@ class BackgroundDisplayDeviceTest {
                     )
             val expected =
                 if (disconnected) {
-                    com.helix.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
+                    com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
                 } else {
-                    com.helix.feature.conversation.presentation.DisplayExecutionState.RELEASED
+                    com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED
                 }
             assertEquals(expected, requireNotNull(hostPresentation()).state)
             report("BACKGROUND_RELEASED=$displayId;dispatches=$sequence;HOST_PRESENTATION=$expected")
@@ -455,7 +455,7 @@ class BackgroundDisplayDeviceTest {
                 .flatMap {
                     container.storage.toolCalls.listByTurn(it.id)
                 }.all {
-                    com.helix.core.model.ToolCallState
+                    com.hilex.core.model.ToolCallState
                         .valueOf(it.state)
                         .isTerminal
                 }
@@ -502,7 +502,7 @@ class BackgroundDisplayDeviceTest {
 
     private fun verifyCrossTurnRetention(
         displayId: Int,
-        activePresentation: com.helix.feature.conversation.presentation.DisplayExecutionUi,
+        activePresentation: com.hilex.feature.conversation.presentation.DisplayExecutionUi,
         fixturePackage: String,
     ) {
         if (InstrumentationRegistry.getArguments().getString("helixDisconnect") == "true") return
@@ -831,7 +831,7 @@ class BackgroundDisplayDeviceTest {
         } else {
             com.hilex.app.automation.AutomationModule.computerAdbBackend
                 ?.state() ==
-                com.helix.extensions.mobileuse.automation.AutomationBackendState.READY
+                com.hilex.extensions.mobileuse.automation.AutomationBackendState.READY
         }
 
     private fun reconnectRequestedHelper() {
@@ -878,7 +878,7 @@ class BackgroundDisplayDeviceTest {
                 .getDeclaredField("runtime")
                 .apply { isAccessible = true }
                 .get(module)
-                as com.helix.extensions.mobileuse.MobileUsePlugin
+                as com.hilex.extensions.mobileuse.MobileUsePlugin
         val center = runtime.permissionCenter
         val leases =
             center.javaClass
@@ -925,7 +925,7 @@ class BackgroundDisplayDeviceTest {
         fun disconnected() =
             container.chatService.displayExecutions.value.any {
                 it.sessionId == session && it.turnId == turn &&
-                    it.state == com.helix.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
+                    it.state == com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
             }
         while (!disconnected() &&
             SystemClock.elapsedRealtime() < deadline

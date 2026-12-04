@@ -1,13 +1,13 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.goal.GoalLifecycleTools
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -72,22 +72,22 @@ class ModelToolExposureOrderTest {
         val preferred = setOf("ui_snapshot", "mcp_fixture_z")
         val encoders =
             listOf(
-                com.helix.provider.openai.responses
+                com.hilex.provider.openai.responses
                     .ResponsesRequestEncoder { error("no images") },
-                com.helix.provider.openai.chat
+                com.hilex.provider.openai.chat
                     .ChatCompletionsRequestEncoder { error("no images") },
-                com.helix.provider.anthropic
+                com.hilex.provider.anthropic
                     .AnthropicRequestEncoder { error("no images") },
             )
         for (encoder in encoders) {
             fun wire(input: List<ToolDescriptor>): String =
                 encoder.encode(
-                    com.helix.core.model.ModelRequest(
+                    com.hilex.core.model.ModelRequest(
                         model = "fixture",
                         messages =
                             listOf(
-                                com.helix.core.model
-                                    .ModelMessage(com.helix.core.model.ModelRole.USER, "Read"),
+                                com.hilex.core.model
+                                    .ModelMessage(com.hilex.core.model.ModelRole.USER, "Read"),
                             ),
                         tools =
                             ModelToolExposureOrder

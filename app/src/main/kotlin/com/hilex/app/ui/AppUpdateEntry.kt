@@ -30,7 +30,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.R
 import com.hilex.app.update.AppRelease
 import com.hilex.app.update.AppUpdateService
@@ -38,6 +37,7 @@ import com.hilex.app.update.DailyUpdateCheck
 import com.hilex.app.update.UpdateCheck
 import com.hilex.app.update.UpdateCheckException
 import com.hilex.app.update.UpdateFailure
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

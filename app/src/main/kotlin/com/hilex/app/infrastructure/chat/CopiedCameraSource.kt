@@ -2,7 +2,7 @@ package com.hilex.app.infrastructure.chat
 
 import android.content.Context
 import androidx.core.net.toUri
-import com.helix.core.workspace.AtomicFileWriter
+import com.hilex.core.workspace.AtomicFileWriter
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files

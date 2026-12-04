@@ -1,9 +1,9 @@
 package com.hilex.app.skills
 
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
 import java.nio.file.Path
 
 /** Commits only the freshly captured content matching the user's reviewed hash. */

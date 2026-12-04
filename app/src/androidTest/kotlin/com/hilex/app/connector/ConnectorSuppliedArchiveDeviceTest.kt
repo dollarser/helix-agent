@@ -77,7 +77,7 @@ class ConnectorSuppliedArchiveDeviceTest {
 
     private fun assertPluginOwned(
         service: com.hilex.app.plugin.PluginService,
-        key: com.helix.extensions.skills.SkillKey,
+        key: com.hilex.extensions.skills.SkillKey,
     ) {
         val error = assertThrows(IllegalArgumentException::class.java) { service.setSkillEnabled(key, true) }
         assertEquals("PLUGIN_OWNED_SKILL", error.message)
@@ -85,8 +85,8 @@ class ConnectorSuppliedArchiveDeviceTest {
 
     private fun assertOriginalPreserved(
         app: HelixApplication,
-        bundle: com.helix.extensions.plugin.PluginPackage,
-        key: com.helix.extensions.skills.SkillKey,
+        bundle: com.hilex.extensions.plugin.PluginPackage,
+        key: com.hilex.extensions.skills.SkillKey,
     ) {
         if (key.name.startsWith("dingtalk-")) {
             val original =

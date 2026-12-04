@@ -21,8 +21,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.projects.ProjectCreationResult
@@ -34,7 +34,7 @@ import com.hilex.app.projects.projectFolderName
 import com.hilex.app.ui.ScopedPathText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "LongParameterList", "CyclomaticComplexMethod", "CognitiveComplexMethod")

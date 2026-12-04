@@ -1,18 +1,18 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.feature.files.ImportRefusal
-import com.helix.feature.files.ImportStatus
-import com.helix.feature.files.SafCancelToken
-import com.helix.feature.files.SafImportExportAccess
-import com.helix.feature.files.SafImportOutcome
-import com.helix.feature.files.SafNameSanitizer
-import com.helix.feature.files.SafSourceMetadata
-import com.helix.feature.files.SafTreeImportEntry
-import com.helix.feature.files.SafTreeImportPlanner
 import com.hilex.app.R
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.feature.files.ImportRefusal
+import com.hilex.feature.files.ImportStatus
+import com.hilex.feature.files.SafCancelToken
+import com.hilex.feature.files.SafImportExportAccess
+import com.hilex.feature.files.SafImportOutcome
+import com.hilex.feature.files.SafNameSanitizer
+import com.hilex.feature.files.SafSourceMetadata
+import com.hilex.feature.files.SafTreeImportEntry
+import com.hilex.feature.files.SafTreeImportPlanner
 import java.io.FileNotFoundException
 
 /** User-picked document/tree imports; owns workspace conflict handling. */

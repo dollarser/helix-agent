@@ -4,8 +4,8 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.provider.MediaStore
-import com.helix.core.storage.content.DocumentStorage
-import com.helix.core.workspace.AtomicFileWriter
+import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.workspace.AtomicFileWriter
 import java.util.Properties
 
 private val fixtureUuid = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
@@ -17,7 +17,7 @@ internal fun requireKnowledgeFixture(
     check(
         context.packageName.endsWith(".asrvalidation") ||
             (
-                context.packageName == "com.hilex.agent.advanced" &&
+                context.packageName == "com.hilex.agent.pro" &&
                     (
                         name.startsWith("knowledge-picker-") ||
                             Regex("knowledge-test-$fixtureUuid\\.db").matches(name) ||

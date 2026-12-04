@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.core.storage.repository.ProviderConfigRepository
-import com.helix.core.storage.repository.ProviderConfigSpec
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.core.storage.repository.ProviderConfigRepository
+import com.hilex.core.storage.repository.ProviderConfigSpec
 
 /** Called under the service mutation gate; writes and compensations do not suspend. */
 internal class ProviderDraftPersistence(

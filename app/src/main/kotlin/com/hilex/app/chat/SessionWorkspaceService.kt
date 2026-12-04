@@ -1,12 +1,12 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.entity.WorkspaceEntity
-import com.helix.core.storage.repository.WorkspaceRepository
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.resolveFileScopePath
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.storage.entity.WorkspaceEntity
+import com.hilex.core.storage.repository.WorkspaceRepository
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.resolveFileScopePath
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path

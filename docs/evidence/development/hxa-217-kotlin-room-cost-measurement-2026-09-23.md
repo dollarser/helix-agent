@@ -10,7 +10,7 @@
 
 ### 测量参数
 - **模拟引擎参数**：脚本显式设置（`page_size = 4096`，`journal_mode = WAL`，`synchronous = NORMAL`，`foreign_keys = ON`）。
-- **编码参照**：生产 Kotlin 类型为 [`CompactManifestCodec`](../../../core/model/src/main/kotlin/com/helix/core/model/RequestContextManifest.kt)；测量脚本独立实现 Python 紧凑元组与截断逻辑，不能用其输出证明 Kotlin 守卫或性能。
+- **编码参照**：生产 Kotlin 类型为 [`CompactManifestCodec`](../../../core/model/src/main/kotlin/com/hilex/core/model/RequestContextManifest.kt)；测量脚本独立实现 Python 紧凑元组与截断逻辑，不能用其输出证明 Kotlin 守卫或性能。
 - **长任务模拟**：单会话内连续执行 **100 次模型调用**（每次调用保存当前完整请求来源上下文，包含随轮次累积的历史消息引用与 input IDs）。
 - **执行脚本与测试**：
   - 当时的测试套件：[`RequestContextManifestBenchmarkTest.kt`](https://github.com/dollarser/helix-agent/blob/832020703108d6fad79fc1ccf55fc24bb1d554db/core/model/src/test/kotlin/com/helix/core/model/RequestContextManifestBenchmarkTest.kt)；重复基准在后续 CI 精简中移除，当前边界回归为 `RequestContextManifestTest`。

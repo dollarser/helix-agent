@@ -2,25 +2,25 @@ package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
 import com.hilex.app.profile.ChannelCapabilities
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -41,7 +41,7 @@ import kotlin.time.Duration.Companion.seconds
  * one [com.hilex.app.tool.SessionToolEffectClassifier] classifies the developer-only
  * `bash` shell (COMMAND_EXECUTION is a determined effect; the six file/remote/device
  * effects are undetermined — a command runs with the app's full reach), and the ONE
- * [com.helix.core.policy.SessionPermissionResolver] refuses a shell write BEFORE the real backend
+ * [com.hilex.core.policy.SessionPermissionResolver] refuses a shell write BEFORE the real backend
  * runs when the session config DENYs the effect. The boundary is PER-EFFECT, not a blanket
  * refusal: a determined READ_ONLY tool (empty footprint) still proceeds under the SAME config.
  *
@@ -134,7 +134,7 @@ class ExecutionEffectBoundaryDeviceTest {
         }
         // DEVELOPER: the real shell lane is present. ADVANCED lets the profile gate pass so the ONE
         // resolver is what decides; a COMMAND_EXECUTION DENY refuses the write before the backend.
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val rules =
             SessionPermissionConfig.copyPreset(SessionPermissionMode.FULL_ACCESS).toMutableMap().apply {
                 put(OperationEffect.COMMAND_EXECUTION, OperationRule.DENY)

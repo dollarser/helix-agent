@@ -1,13 +1,13 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.ModelToolSchema
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.tools.files.ReadTool
-import com.helix.tools.framework.ToolOrigin
-import com.helix.tools.framework.ToolSchemaValidation
-import com.helix.tools.framework.ToolSchemaValidator
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.tools.files.ReadTool
+import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject

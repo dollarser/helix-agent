@@ -1,6 +1,6 @@
 package com.hilex.app.runtimebridge
 
-import com.helix.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolDispatchOutcome
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -57,7 +57,7 @@ internal fun bridgeResult(
     }
 }
 
-private fun kotlinx.serialization.json.JsonObjectBuilder.putOutput(output: com.helix.core.model.BoundToolResult) {
+private fun kotlinx.serialization.json.JsonObjectBuilder.putOutput(output: com.hilex.core.model.BoundToolResult) {
     put("outputHash", output.outputHash.hex)
     put("truncated", output.truncated)
     put("output", if (output.truncated) JsonPrimitive(output.payload) else Json.parseToJsonElement(output.payload))

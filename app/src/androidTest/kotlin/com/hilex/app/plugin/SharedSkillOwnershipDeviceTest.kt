@@ -1,11 +1,11 @@
 package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillKey
 import com.hilex.app.HelixApplication
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

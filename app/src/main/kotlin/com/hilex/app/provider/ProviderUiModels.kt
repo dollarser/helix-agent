@@ -1,17 +1,17 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderAuth
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderResidence
-import com.helix.core.model.ProviderTransport
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.core.storage.repository.ProviderConfigRepository
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
 import com.hilex.app.R
+import com.hilex.core.model.ProviderAuth
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.repository.ProviderConfigRepository
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
 
 /**
  * The provider row as the UI sees it (HXA-028): everything is derived from
@@ -69,15 +69,15 @@ data class ProviderRowUi(
                 }
             ).filter(::conversationEligible)
 
-    fun purposesFor(modelId: String): Set<com.helix.provider.api.ModelPurpose> =
+    fun purposesFor(modelId: String): Set<com.hilex.provider.api.ModelPurpose> =
         if (bundled) builtInCatalog?.purposes?.get(modelId).orEmpty() else modelMetadata[modelId]?.purposes.orEmpty()
 
     fun conversationProhibited(modelId: String): Boolean =
-        purposesFor(modelId).let { it.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in it }
+        purposesFor(modelId).let { it.isNotEmpty() && com.hilex.provider.api.ModelPurpose.CHAT !in it }
 
     fun conversationEligible(modelId: String): Boolean {
         val purposes = purposesFor(modelId)
-        if (purposes.isNotEmpty()) return com.helix.provider.api.ModelPurpose.CHAT in purposes
+        if (purposes.isNotEmpty()) return com.hilex.provider.api.ModelPurpose.CHAT in purposes
         return (!bundled && modelId in modelSelection.models) ||
             (provisioning == ProviderProvisioningKind.ON_DEVICE_ASSET && modelId == model)
     }

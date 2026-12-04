@@ -3,19 +3,19 @@ package com.hilex.app.ui
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ToolCallState
-import com.helix.feature.conversation.presentation.ChatImageRef
-import com.helix.feature.conversation.presentation.ChatImageUi
-import com.helix.feature.conversation.presentation.ChatScreen
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ConversationIntents
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.ToolTimelineRow
-import com.helix.feature.conversation.presentation.TurnUi
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ToolCallState
+import com.hilex.feature.conversation.presentation.ChatImageRef
+import com.hilex.feature.conversation.presentation.ChatImageUi
+import com.hilex.feature.conversation.presentation.ChatScreen
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ConversationIntents
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.feature.conversation.presentation.TurnUi
 import java.io.ByteArrayOutputStream
 
 /** Fixed synthetic metadata; file availability/preview is validated separately by the R8 fixture. */
@@ -72,7 +72,7 @@ internal class ConversationVolumeData {
             activeTurn =
                 TurnUi(
                     "t-199",
-                    com.helix.core.model.TurnState.COMPLETED,
+                    com.hilex.core.model.TurnState.COMPLETED,
                     null,
                     null,
                     false,

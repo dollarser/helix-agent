@@ -1,10 +1,10 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.SecretStore
-import com.helix.extensions.mcp.oauth.McpOAuthClientIdentity
-import com.helix.extensions.mcp.oauth.McpOAuthClientRegistration
-import com.helix.extensions.mcp.oauth.McpOAuthServerMetadata
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.SecretStore
+import com.hilex.extensions.mcp.oauth.McpOAuthClientIdentity
+import com.hilex.extensions.mcp.oauth.McpOAuthClientRegistration
+import com.hilex.extensions.mcp.oauth.McpOAuthServerMetadata
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json

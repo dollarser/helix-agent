@@ -1,15 +1,15 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.tools.android.AndroidShareTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDiscoveryHints
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.tools.android.AndroidShareTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -195,7 +195,7 @@ internal object KnowledgeReadTools {
 
             else -> {
                 ToolExecutorResult.Failed(
-                    (failure as? com.helix.extensions.documents.DocumentException)?.code
+                    (failure as? com.hilex.extensions.documents.DocumentException)?.code
                         ?: "KNOWLEDGE_UNAVAILABLE: source text could not be read.",
                     sideEffectFree = true,
                 )

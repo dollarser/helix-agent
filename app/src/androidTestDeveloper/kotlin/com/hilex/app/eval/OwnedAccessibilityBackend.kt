@@ -4,9 +4,9 @@ import android.app.UiAutomation
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.app.HelixApplication
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.coroutines.delay
 
 /** Owned emulator fixture only. Rebinds crashed AX and restores the original settings after execution exits. */
@@ -32,7 +32,7 @@ class OwnedAccessibilityBackend(
             previousEnabled = Settings.Secure.getInt(app.contentResolver, "accessibility_enabled", 0)
             backendChanged = true
         }
-        val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
         if (component in previousServices.orEmpty().split(':') &&
             AutomationPermissionCenter(app).serviceState() != AutomationServiceState.CONNECTED
         ) {

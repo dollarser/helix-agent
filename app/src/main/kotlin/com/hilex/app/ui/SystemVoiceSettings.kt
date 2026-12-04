@@ -13,11 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.helix.ui.shared.SharedSheet
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.voice.SystemVoiceSupport
 import com.hilex.app.voice.VoiceInputMapper
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")

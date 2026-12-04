@@ -5,23 +5,23 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application>
-        <service android:name="com.helix.runtime.proot.app.ProotRuntimeService"
+        <service android:name="com.hilex.runtime.proot.app.ProotRuntimeService"
             android:process=":proot" android:exported="false" />
-        <service android:name="com.helix.runtime.proot.app.ProotDetachedJobService"
+        <service android:name="com.hilex.runtime.proot.app.ProotDetachedJobService"
             android:process=":proot" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-authorized developer command with visible stop action and a non-renewable execution lease" />
         </service>
-        <service android:name="com.helix.runtime.proot.app.ProotTerminalService"
+        <service android:name="com.hilex.runtime.proot.app.ProotTerminalService"
             android:process=":proot" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-started interactive terminal with visible stop action and bounded lifetime" />
         </service>
-        <receiver android:name="com.helix.runtime.proot.app.ProotJobStopReceiver"
+        <receiver android:name="com.hilex.runtime.proot.app.ProotJobStopReceiver"
             android:process=":proot" android:exported="false" />
-        <activity android:name="com.helix.runtime.proot.app.ProotRepairActivity"
+        <activity android:name="com.hilex.runtime.proot.app.ProotRepairActivity"
             android:process=":proot" android:exported="false" android:excludeFromRecents="true" />
-        <activity android:name="com.helix.runtime.proot.app.ProotLegalActivity"
+        <activity android:name="com.hilex.runtime.proot.app.ProotLegalActivity"
             android:process=":proot" android:exported="false" android:excludeFromRecents="true" />
     </application>
 </manifest>

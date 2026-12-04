@@ -4,22 +4,22 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillKey
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.proot.ensureInstalledRuntime
 import com.hilex.app.runtimebridge.HostToolBridgeSettings
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -86,7 +86,7 @@ class ClosedLoopRealModelDeviceTest {
                     )
                     visualWire = OwnedVisualRequestProbe(c, session, nonce)
                 }
-                check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -392,7 +392,7 @@ class ClosedLoopRealModelDeviceTest {
     }
 
     private fun verifyNodes(
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
         root: File,
         nonce: String,
     ): Boolean {
@@ -414,7 +414,7 @@ class ClosedLoopRealModelDeviceTest {
     }
 
     private fun verifyVisual(
-        calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
         root: File,
         nonce: String,
     ): Boolean {

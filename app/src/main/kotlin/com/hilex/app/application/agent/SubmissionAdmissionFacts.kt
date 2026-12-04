@@ -1,8 +1,8 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.model.input.InputConfiguration
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.model.input.InputConfiguration
 
 /** Facts needed to prepare admission, never an alternative admission writer or execution owner. */
 internal interface SubmissionAdmissionFacts {
@@ -66,5 +66,5 @@ internal data class PendingSubmissionInput(
     val revision: Long,
     val configuration: InputConfiguration,
     val reference: ConversationReferenceSnapshotInput?,
-    val delegation: com.helix.core.model.input.ModelDelegationOrigin? = null,
+    val delegation: com.hilex.core.model.input.ModelDelegationOrigin? = null,
 )

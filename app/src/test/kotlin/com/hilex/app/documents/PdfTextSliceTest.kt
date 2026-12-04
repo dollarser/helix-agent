@@ -27,7 +27,7 @@ class PdfTextSliceTest {
         assertEquals(
             "RANGE_OUT_OF_BOUNDS",
             assertThrows(
-                com.helix.extensions.documents.DocumentException::class.java,
+                com.hilex.extensions.documents.DocumentException::class.java,
             ) { pdfTextSlice(sequenceOf("a"), 3, 10) }.code,
         )
         assertThrows(IllegalArgumentException::class.java) { pdfTextSlice(sequenceOf("a"), 0, 0) }

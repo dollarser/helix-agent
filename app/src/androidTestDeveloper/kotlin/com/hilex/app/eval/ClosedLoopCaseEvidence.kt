@@ -70,7 +70,7 @@ internal fun saveClosedLoopEvidence(
 
 private fun evidenceCalls(
     c: com.hilex.app.AppContainer,
-    calls: List<com.helix.core.storage.entity.ToolCallEntity>,
+    calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
 ): JsonArray =
     JsonArray(
         calls.map { call ->

@@ -14,8 +14,8 @@ class I18nResourceTest(unittest.TestCase):
             script.parent.mkdir()
             shutil.copyfile(Path(__file__).resolve().parents[1] / "check-i18n.sh", script)
             for display in (
-                "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
-                "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
+                "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolPresentation.kt",
+                "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolTimeline.kt",
                 "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
             ):
                 path = root / display
@@ -58,8 +58,8 @@ class I18nResourceTest(unittest.TestCase):
 
     def test_raw_diagnostic_is_rejected_at_each_current_display_owner(self):
         for owner in (
-            "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
-            "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
+            "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolPresentation.kt",
+            "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolTimeline.kt",
             "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
         ):
             for sink in ("setCardStateForCall", "publishToolRow"):

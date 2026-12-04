@@ -4,20 +4,20 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.TurnState
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -52,7 +52,7 @@ class BackgroundAppLaunchDeviceTest {
         val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
         val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
         try {
-            check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             store.configureGlobal(setOf("com.coolapk.market"), false)
             store.configureExecution(background = true, allowMoveFromMain = true)
             c.pluginService.setEnabled(plugin.id, true)
@@ -123,7 +123,7 @@ class BackgroundAppLaunchDeviceTest {
                     val deadline = SystemClock.elapsedRealtime() + 5_000
                     while (c.chatService.displayExecutions.value.any {
                             it.turnId == turn &&
-                                it.state == com.helix.feature.conversation.presentation.DisplayExecutionState.ACTIVE
+                                it.state == com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE
                         } &&
                         SystemClock.elapsedRealtime() < deadline
                     ) {
@@ -135,7 +135,7 @@ class BackgroundAppLaunchDeviceTest {
                     assertFalse(
                         c.chatService.displayExecutions.value.any {
                             it.turnId == turn &&
-                                it.state == com.helix.feature.conversation.presentation.DisplayExecutionState.ACTIVE
+                                it.state == com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE
                         },
                     )
                     c.pluginService.catalog.select(session, plugin.id, false)

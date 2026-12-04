@@ -13,12 +13,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillLoader
-import com.helix.extensions.skills.SkillRepository
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginService
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

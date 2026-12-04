@@ -12,9 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Persistent explanatory text is available on demand; live errors remain on the terminal page. */
 @Composable

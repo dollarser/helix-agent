@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.TurnState
-import com.helix.runtime.cli.client.CliModelProvider
 import com.hilex.app.HelixApplication
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
+import com.hilex.runtime.cli.client.CliModelProvider
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID

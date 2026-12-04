@@ -10,12 +10,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.HttpFailureDetails
 import com.hilex.app.R
 import com.hilex.app.account.AccountCaptchaAction
 import com.hilex.app.account.AccountCaptchaProof
 import com.hilex.app.account.AccountDataFailure
 import com.hilex.app.account.AccountRequestFailure
+import com.hilex.provider.api.wire.HttpFailureDetails
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule

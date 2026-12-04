@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 
 /** No tested capability is claimed by a new or invalidated source; status remains independently untested. */
 internal val UNTESTED_PROVIDER_SNAPSHOT: String =

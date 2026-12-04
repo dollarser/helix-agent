@@ -1,14 +1,14 @@
 package com.hilex.app.scheduled
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.chat.MessageRunMetricsReader
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.analysisHash
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -24,7 +24,7 @@ class ScheduledAgentLiveModelDeviceTest {
             org.junit.Assume.assumeTrue("Explicit scheduled live-model opt-in absent", optIn != null)
             require(optIn == "true")
             val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            require(app.packageName == "com.hilex.agent.advanced")
+            require(app.packageName == "com.hilex.agent.pro")
             val wire = liveWire(app)
             ScheduledRuntimeFixture(
                 wire,

@@ -2,16 +2,16 @@ package com.hilex.app.localmodel
 
 import android.content.Context
 import android.os.storage.StorageManager
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.local.LocalModelLoadRequest
-import com.helix.provider.api.local.LocalModelProvider
-import com.helix.provider.api.local.ModelAssetRef
-import com.helix.provider.api.local.ModelAssetStore
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.local.LocalModelLoadRequest
+import com.hilex.provider.api.local.LocalModelProvider
+import com.hilex.provider.api.local.ModelAssetRef
+import com.hilex.provider.api.local.ModelAssetStore
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -59,8 +59,8 @@ class LocalModelService(
         if (config.provisioning != ProviderProvisioningKind.ON_DEVICE_ASSET) return null
         val asset =
             store.find(config.model)
-                ?: throw com.helix.provider.api.local.LocalRuntimeException(
-                    com.helix.core.model.ModelErrorCode.MODEL_ASSET_INVALID,
+                ?: throw com.hilex.provider.api.local.LocalRuntimeException(
+                    com.hilex.core.model.ModelErrorCode.MODEL_ASSET_INVALID,
                 )
         return LocalModelProvider(config, asset, runtime, LocalModelLoadRequest(asset, contextTokensFor(config), 2))
     }
@@ -144,7 +144,7 @@ class LocalModelService(
         val status = runtime.runtimeStatus()
         val loaded = status.loaded?.takeIf { it.request.asset.id == model } ?: return
         check(status.activeGenerationId == null) { "Model is in use" }
-        check(runtime.unload(loaded.handle) == com.helix.provider.api.local.LocalUnloadResult.UNLOADED)
+        check(runtime.unload(loaded.handle) == com.hilex.provider.api.local.LocalUnloadResult.UNLOADED)
     }
 
     suspend fun delete(model: String) {

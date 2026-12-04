@@ -1,11 +1,11 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.AssistantToolCall
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ToolCallId
-import com.helix.core.model.ToolName
 import com.hilex.app.agent.ContextCompaction
+import com.hilex.core.model.AssistantToolCall
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -41,7 +41,7 @@ import kotlinx.serialization.json.JsonPrimitive
  *   silently presenting a truncated model context.
  * - the result keeps persisted order; the CALLER controls the final message
  *   (USER for a fresh send, TOOL for a back-fill request — both satisfy the
- *   [com.helix.core.model.ModelRequest] final-message invariant).
+ *   [com.hilex.core.model.ModelRequest] final-message invariant).
  */
 object ChatHistoryBuilder {
     /** Plain text message (user or assistant). */

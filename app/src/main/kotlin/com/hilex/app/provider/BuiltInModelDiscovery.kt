@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelErrorCode
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelProvider
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -68,7 +68,7 @@ internal class BuiltInModelDiscovery(
             }
         }
 
-    private suspend fun fetch(): Pair<com.helix.provider.api.ModelCatalogResult.Listed?, ModelErrorCode?> =
+    private suspend fun fetch(): Pair<com.hilex.provider.api.ModelCatalogResult.Listed?, ModelErrorCode?> =
         try {
             withTimeout(CATALOG_TIMEOUT) {
                 when (val catalog = provider().listModels()) {
@@ -105,7 +105,7 @@ internal class BuiltInModelDiscovery(
         }
 
     private fun publish(
-        catalog: com.helix.provider.api.ModelCatalogResult.Listed?,
+        catalog: com.hilex.provider.api.ModelCatalogResult.Listed?,
         failure: ModelErrorCode?,
         expectedRevision: Long,
         expectedAccount: List<String>,

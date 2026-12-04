@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic.ServerError
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic.ServerError
 
 /** Refresh discovery evidence only; an inference error never selects a replacement or replays a turn. */
 internal fun modelDirectoryRejected(error: ModelEvent.Error): Boolean =

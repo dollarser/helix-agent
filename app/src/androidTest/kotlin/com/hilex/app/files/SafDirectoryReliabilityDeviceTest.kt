@@ -2,13 +2,13 @@ package com.hilex.app.files
 
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeGrantCheck
-import com.helix.feature.files.SafTreeGrantFacts
-import com.helix.feature.files.SafTreeScopeService
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeGrantCheck
+import com.hilex.feature.files.SafTreeGrantFacts
+import com.hilex.feature.files.SafTreeScopeService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -264,7 +264,7 @@ class SafDirectoryReliabilityDeviceTest {
         private val instrumentation = InstrumentationRegistry.getInstrumentation()
         private val context =
             instrumentation.targetContext.also {
-                check(it.packageName == "com.hilex.agent.advanced.asrvalidation")
+                check(it.packageName == "com.hilex.agent.pro.asrvalidation")
                 check(it.applicationContext.javaClass == android.app.Application::class.java)
             }
         private val authority = "${instrumentation.context.packageName}.manualfiles"

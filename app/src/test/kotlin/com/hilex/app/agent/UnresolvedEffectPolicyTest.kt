@@ -1,6 +1,6 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.ToolOperationClass
+import com.hilex.core.model.ToolOperationClass
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

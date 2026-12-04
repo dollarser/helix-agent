@@ -1,27 +1,27 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelFailureDiagnostic
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.SecretAlias
-import com.helix.core.model.SystemClock
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.ProviderConfigEntity
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.core.storage.repository.ProviderConfigSpec
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.provider.api.CapabilityProbe
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ModelProvider
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderCapabilities
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.ProviderContextSettings
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.SystemClock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProviderConfigEntity
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.provider.api.CapabilityProbe
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ModelProvider
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,7 +74,7 @@ class ProviderService(
     private val _contextRevision = MutableStateFlow(0L)
     private val accountObservation =
         ManagedAccountObservation(storage, testStatus.accounts, managed, ::recordAccount, ::refreshNow)
-    val sourceGroups: List<com.helix.core.model.ProviderProvisioningKind>
+    val sourceGroups: List<com.hilex.core.model.ProviderProvisioningKind>
         get() = ProviderChannelPolicy.groups(managedAccountsEnabled)
 
     suspend fun refreshManagedAccounts() {
@@ -123,14 +123,14 @@ class ProviderService(
         draft: ProviderDraft,
         apiKey: String?,
         existingId: String?,
-    ): com.helix.provider.api.ModelCatalogResult =
+    ): com.hilex.provider.api.ModelCatalogResult =
         withContext(Dispatchers.IO) {
             val existing = existingId?.let { storedConfig(it) }
             val key =
                 apiKey?.takeIf { it.isNotBlank() } ?: existing
                     ?.takeIf { it.endpoint == draft.endpoint }
                     ?.auth
-                    ?.let { it as? com.helix.core.model.ProviderAuth.Secret }
+                    ?.let { it as? com.hilex.core.model.ProviderAuth.Secret }
                     ?.let { storage.secrets.get(it.alias) }
             discoverDraftModels(factory, draft, key)
         }
@@ -169,7 +169,7 @@ class ProviderService(
     suspend fun refreshModelCatalog(
         id: String,
         expectedConfig: ProviderConfig? = null,
-    ): com.helix.provider.api.ModelCatalogResult =
+    ): com.hilex.provider.api.ModelCatalogResult =
         withContext(workScope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
             modelCatalog.refresh(id, expectedConfig)
         }
@@ -522,7 +522,7 @@ class ProviderService(
             }
             configFrom(entity).also {
                 if (BuiltInModel.owns(providerId) || it.connection.provisioning ==
-                    com.helix.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
+                    com.hilex.core.model.ProviderProvisioningKind.BUNDLED_SERVICE
                 ) {
                     BuiltInModel.validate(it)
                 }
@@ -562,7 +562,7 @@ class ProviderService(
                 storedConfig(providerId)
             } catch (error: IllegalArgumentException) {
                 if (providerSnapshot != null) {
-                    throw com.helix.core.agent
+                    throw com.hilex.core.agent
                         .ProviderBindingChangedException()
                 }
                 throw error
@@ -624,7 +624,7 @@ class ProviderService(
             )
         }
         val failedCheck = statusFor(providerId) as? ConnectionTestStatus.Failed
-        val denied = !BuiltInModel.owns(providerId) && failedCheck?.code == com.helix.core.model.ModelErrorCode.AUTH
+        val denied = !BuiltInModel.owns(providerId) && failedCheck?.code == com.hilex.core.model.ModelErrorCode.AUTH
         val catalog = testStatus.builtInCatalog
         val bundledCurrent =
             !BuiltInModel.owns(providerId) || (catalog.accountAvailable() && catalog.identity() == catalogIdentity)
@@ -646,7 +646,7 @@ class ProviderService(
                     ?.purposes
                     .orEmpty()
             }
-        return purposes.isNotEmpty() && com.helix.provider.api.ModelPurpose.CHAT !in purposes
+        return purposes.isNotEmpty() && com.hilex.provider.api.ModelPurpose.CHAT !in purposes
     }
 
     /** The test status of one provider (UI rows are rebuilt from this). */

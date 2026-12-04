@@ -6,9 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.helix.core.model.SessionPermissionMode
-import com.helix.extensions.skills.SkillRepository
 import com.hilex.app.approval.SessionPermissionEditService
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.extensions.skills.SkillRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

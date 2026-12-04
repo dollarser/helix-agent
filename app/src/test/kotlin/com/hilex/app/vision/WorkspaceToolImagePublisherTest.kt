@@ -1,14 +1,14 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.VisualArtifact
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolVisualPreparation
-import com.helix.tools.framework.VisualPreparationException
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.VisualArtifact
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolVisualPreparation
+import com.hilex.tools.framework.VisualPreparationException
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -80,7 +80,7 @@ class WorkspaceToolImagePublisherTest {
     @Test fun aUserFileAtTheOutputDirectoryIsNeverReplaced() {
         val existing = temporary.newFile("output").apply { writeText("keep") }
         val publisher = publisher { _, _, _ -> error("Must not prepare") }
-        assertThrows(com.helix.core.workspace.SymlinkEscapesRoot::class.java) { publisher.publish(call, input, null) }
+        assertThrows(com.hilex.core.workspace.SymlinkEscapesRoot::class.java) { publisher.publish(call, input, null) }
         assertEquals("keep", existing.readText())
         assertTrue(records.isEmpty())
     }

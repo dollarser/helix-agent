@@ -1,13 +1,13 @@
 package com.hilex.app.egress
 
-import com.helix.core.model.McpServerId
-import com.helix.core.model.ProviderId
-import com.helix.core.policy.EgressTarget
-import com.helix.core.policy.HighSensitivityRule
-import com.helix.core.policy.RuleDuration
-import com.helix.core.policy.WorkspaceScope
-import com.helix.core.storage.repository.StoredEgressRule
 import com.hilex.app.APP_SCOPE_ID
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.ProviderId
+import com.hilex.core.policy.EgressTarget
+import com.hilex.core.policy.HighSensitivityRule
+import com.hilex.core.policy.RuleDuration
+import com.hilex.core.policy.WorkspaceScope
+import com.hilex.core.storage.repository.StoredEgressRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

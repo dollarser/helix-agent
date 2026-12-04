@@ -6,27 +6,27 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.ApprovalWaitCancelledException
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolCallState
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolOperationClass
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.ToolTimelineRow
-import com.helix.provider.api.ProbeOutcome
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.Idempotency
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.ApprovalWaitCancelledException
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
@@ -51,12 +51,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /**
  * HXA-036 device acceptance (verification-matrix row `:app:connectedConsumerDebugAndroidTest`):
  * the production pipeline (real Room + the storage-backed broker + the real dispatcher,
- * driven through the chat service's per-call entry [com.helix.feature.conversation.application.ChatService.dispatchToolCall]
+ * driven through the chat service's per-call entry [com.hilex.feature.conversation.application.ChatService.dispatchToolCall]
  * — persist the tool_call row with canonical args, dispatch, settle) enforces the mandated
  * invariants end to end, and the audit page's storage carries only redacted rows:
  *
@@ -108,7 +108,7 @@ class ApprovalFlowDeviceTest {
                 ToolDescriptor(
                     name = toolName,
                     version =
-                        com.helix.core.model
+                        com.hilex.core.model
                             .ToolVersion(1),
                     description = "device flow test tool",
                     inputSchema =
@@ -364,7 +364,7 @@ class ApprovalFlowDeviceTest {
                 implementationRevision = "device-replacement",
             )
 
-        fun publish(binding: com.helix.tools.framework.ToolBinding) {
+        fun publish(binding: com.hilex.tools.framework.ToolBinding) {
             registry.replaceOwner(
                 original.ref.owner,
                 registry
@@ -582,7 +582,7 @@ class ApprovalFlowDeviceTest {
             ToolDescriptor(
                 name = ToolName("echo"),
                 version =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolVersion(nextVersion),
                 description = "Stop fixture",
                 inputSchema = JsonObject(emptyMap()),

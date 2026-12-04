@@ -1,10 +1,10 @@
 package com.hilex.app.audit
 
-import com.helix.core.storage.repository.AuditEventCursor
-import com.helix.core.storage.repository.AuditEventPage
 import com.hilex.app.approval.AuditLogFilter
 import com.hilex.app.approval.DispatchAuditRecord
 import com.hilex.app.approval.StorageAuditSink
+import com.hilex.core.storage.repository.AuditEventCursor
+import com.hilex.core.storage.repository.AuditEventPage
 import java.time.ZoneId
 
 data class AuditHistoryPage(

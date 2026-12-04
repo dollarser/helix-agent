@@ -1,10 +1,10 @@
 package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.ToolDispatchOutcome
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.ToolDispatchOutcome
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

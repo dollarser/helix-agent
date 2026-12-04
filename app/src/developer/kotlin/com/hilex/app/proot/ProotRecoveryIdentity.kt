@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.ipc.ProotJobRecord
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.ipc.ProotJobRecord
 
 /** Re-query and stop receipts must identify the exact original execution, not just any valid record. */
 internal fun verifiedProotRecoveryRecord(

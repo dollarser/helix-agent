@@ -18,11 +18,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserEngineState
-import com.helix.feature.browser.BrowserViewOwner
-import com.helix.feature.browser.storage.BrowserSessionStore
-import com.helix.feature.browser.ui.BrowserScreen
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserEngineState
+import com.hilex.feature.browser.BrowserViewOwner
+import com.hilex.feature.browser.storage.BrowserSessionStore
+import com.hilex.feature.browser.ui.BrowserScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

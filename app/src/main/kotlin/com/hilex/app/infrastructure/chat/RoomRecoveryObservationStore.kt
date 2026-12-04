@@ -1,9 +1,9 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.recovery.OriginalRecoveryTargets
-import com.helix.feature.conversation.application.recovery.RecoveryObservationStore
-import com.helix.feature.conversation.application.recovery.SubscriptionRecoveryFact
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.recovery.OriginalRecoveryTargets
+import com.hilex.feature.conversation.application.recovery.RecoveryObservationStore
+import com.hilex.feature.conversation.application.recovery.SubscriptionRecoveryFact
 
 /** Maps a coherent Room read into identities; runtime IO never occurs inside this transaction. */
 internal class RoomRecoveryObservationStore(

@@ -1,12 +1,12 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ConversationSubmissionHistory
-import com.helix.feature.conversation.application.attachment.AttachmentContext
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.app.application.agent.TurnInputFingerprint
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ConversationSubmissionHistory
+import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 
 internal class RoomConversationSubmissionHistory(
     private val storage: HelixStorage,
@@ -34,7 +34,7 @@ internal class RoomConversationSubmissionHistory(
 
     private fun completedDirectSubmission(
         request: ChatSubmission,
-        turn: com.helix.core.storage.entity.TurnEntity,
+        turn: com.hilex.core.storage.entity.TurnEntity,
     ): ChatSubmissionOutcome {
         val matches = matchesPersistedSubmission(request, turn)
         return if (matches) {
@@ -48,7 +48,7 @@ internal class RoomConversationSubmissionHistory(
     @Suppress("ReturnCount") // Each mismatch refuses reuse of an accepted request identity.
     private fun matchesPersistedSubmission(
         request: ChatSubmission,
-        turn: com.helix.core.storage.entity.TurnEntity,
+        turn: com.hilex.core.storage.entity.TurnEntity,
     ): Boolean {
         if (turn.sessionId != request.sessionId) return false
         val message =
@@ -69,7 +69,7 @@ internal class RoomConversationSubmissionHistory(
             TurnInputFingerprint.of(
                 body,
                 bindings.map {
-                    com.helix.core.agent.turn.TurnInputAttachment(
+                    com.hilex.core.agent.turn.TurnInputAttachment(
                         it.artifactId,
                         it.purpose,
                         it.boundSha256,

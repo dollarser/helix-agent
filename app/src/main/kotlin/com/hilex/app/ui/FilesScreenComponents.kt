@@ -34,7 +34,7 @@ import com.hilex.app.files.TransferResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** The destination + policy for a batch copy/move (a single file is a one-item batch). */
 internal data class CopyMoveTarget(

@@ -3,10 +3,10 @@ package com.hilex.app.voice
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.provider.api.wire.SocketHandshakeFailure
 import com.hilex.app.R
 import com.hilex.app.ui.speechFailureText
 import com.hilex.app.ui.voiceStatusText
+import com.hilex.provider.api.wire.SocketHandshakeFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

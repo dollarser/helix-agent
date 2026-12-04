@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.feature.conversation.presentation.ProotRecoveredFile
-import com.helix.feature.conversation.presentation.ProotRecoveredOutput
+import com.hilex.feature.conversation.presentation.ProotRecoveredFile
+import com.hilex.feature.conversation.presentation.ProotRecoveredOutput
 
 // The command details page (HXA-194) reads ONLY persisted facts: the tool call, its settled
 // result row, the prepared-job binding audit row and the locally persisted, integrity-checked

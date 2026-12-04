@@ -19,7 +19,7 @@ class SubscriptionPresentationDeviceTest {
         check(context.packageName.endsWith(".asrvalidation"))
         context.startActivity(
             Intent()
-                .setClassName(context.packageName, "com.helix.runtime.cli.app.CliRuntimeHomeActivity")
+                .setClassName(context.packageName, "com.hilex.runtime.cli.app.CliRuntimeHomeActivity")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         try {

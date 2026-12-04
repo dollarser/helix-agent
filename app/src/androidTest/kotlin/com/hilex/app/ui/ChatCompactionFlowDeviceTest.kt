@@ -4,19 +4,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.provider.api.ProbeOutcome
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
@@ -28,6 +15,19 @@ import com.hilex.app.sendTestMessage
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -213,7 +213,7 @@ class ChatCompactionFlowDeviceTest {
                         chat.createGoal(
                             "Keep constraints and verify",
                             listOf("Verified result"),
-                            com.helix.core.model
+                            com.hilex.core.model
                                 .GoalBudgets(maxGoalRounds = 256),
                         )
                     } else {

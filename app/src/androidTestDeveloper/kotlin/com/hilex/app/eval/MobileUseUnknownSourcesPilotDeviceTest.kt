@@ -5,21 +5,21 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -65,7 +65,7 @@ class MobileUseUnknownSourcesPilotDeviceTest {
 
             try {
                 ensureAccessibility(previousServices)
-                check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 shell("appops set $CHROME_PACKAGE REQUEST_INSTALL_PACKAGES deny")
                 shell("input keyevent KEYCODE_HOME")
 
@@ -82,7 +82,7 @@ class MobileUseUnknownSourcesPilotDeviceTest {
                         ),
                         null,
                     )
-                check(container.providerService.runConnectionTest(provider) is com.helix.provider.api.ProbeOutcome.Ok)
+                check(container.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
 
                 session = container.chatService.createSession("Unknown source recovery pilot", provider, MODEL)
                 container.sessionPermissionEdit.saveSessionConfig(
@@ -192,7 +192,7 @@ class MobileUseUnknownSourcesPilotDeviceTest {
         }
 
     private fun ensureAccessibility(previousServices: String?) {
-        val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
         val previous = previousServices.orEmpty().split(':').filter(String::isNotBlank)
         val withoutHelix = previous.filterNot { it == component }
         if (withoutHelix.isEmpty()) {

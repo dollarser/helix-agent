@@ -2,10 +2,10 @@ package com.hilex.app.proot
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.model.ToolAvailabilityState
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.ToolAvailabilityRepository
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.ToolAvailabilityRepository
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject

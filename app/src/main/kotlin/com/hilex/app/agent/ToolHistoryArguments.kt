@@ -18,7 +18,7 @@ internal object ToolHistoryArguments {
         val normalized = raw.ifBlank { "{}" }
         builder.put("arguments", normalized)
         try {
-            com.helix.core.model.AssistantToolCall
+            com.hilex.core.model.AssistantToolCall
                 .requireReplayableArguments(normalized)
         } catch (_: IllegalArgumentException) {
             val shape = ToolArgumentPreparation.parseObject(raw)

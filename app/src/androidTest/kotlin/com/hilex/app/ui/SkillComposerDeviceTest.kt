@@ -20,11 +20,11 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.input.InputSkillActivation
-import com.helix.feature.conversation.presentation.ComposerActions
-import com.helix.feature.conversation.presentation.ConversationComposer
-import com.helix.feature.conversation.presentation.composer.ComposerSuggestionItem
-import com.helix.feature.conversation.presentation.composer.ComposerSuggestionType
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.feature.conversation.presentation.ComposerActions
+import com.hilex.feature.conversation.presentation.ConversationComposer
+import com.hilex.feature.conversation.presentation.composer.ComposerSuggestionItem
+import com.hilex.feature.conversation.presentation.composer.ComposerSuggestionType
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -321,7 +321,7 @@ class SkillComposerDeviceTest {
         val suggestions = (0 until 12).map { option.copy(id = "skill:$it", label = "/skill-$it") }
         compose.setContent {
             MaterialTheme {
-                com.helix.feature.conversation.presentation.composer.ComposerAutocompletePopup(
+                com.hilex.feature.conversation.presentation.composer.ComposerAutocompletePopup(
                     suggestions,
                     {},
                     highlightedIndex = highlighted.value,

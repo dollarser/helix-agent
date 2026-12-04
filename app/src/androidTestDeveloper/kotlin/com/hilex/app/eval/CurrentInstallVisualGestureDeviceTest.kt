@@ -6,20 +6,20 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnState
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -67,7 +67,7 @@ class CurrentInstallVisualGestureDeviceTest {
             var session: String? = null
             try {
                 ensureAccessibility(previousServices)
-                check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 provider =
                     container.providerService.create(
                         ProviderDraft(
@@ -205,7 +205,7 @@ class CurrentInstallVisualGestureDeviceTest {
     }
 
     private fun ensureAccessibility(previousServices: String?) {
-        val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
         val previous = previousServices.orEmpty().split(':').filter(String::isNotBlank)
         val all = (previous.filterNot { it == component } + component).distinct()
         shell("settings put secure enabled_accessibility_services ${all.joinToString(":")}")

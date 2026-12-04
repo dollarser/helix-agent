@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ModelRequest
-import com.helix.provider.openai.chat.ChatCompletionsRequestEncoder
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
+import com.hilex.core.model.ModelRequest
+import com.hilex.provider.openai.chat.ChatCompletionsRequestEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -26,17 +26,17 @@ class UserQuestionContractTest {
     @Test fun packagedQuestionToolPassesProductionRegistrationValidation() {
         val descriptor = UserQuestionTool.descriptor()
         val registry =
-            com.helix.tools.framework
+            com.hilex.tools.framework
                 .ToolRegistry()
         registry.register(
             descriptor,
-            object : com.helix.tools.framework.ToolExecutor {
-                override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
-                    com.helix.tools.framework.ToolExecutorResult.Cancelled
+            object : com.hilex.tools.framework.ToolExecutor {
+                override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
+                    com.hilex.tools.framework.ToolExecutorResult.Cancelled
             },
         )
         assertEquals("ask_user", descriptor.name.value)
-        assertEquals(com.helix.core.model.ToolOperationClass.METADATA, descriptor.operationClass)
+        assertEquals(com.hilex.core.model.ToolOperationClass.METADATA, descriptor.operationClass)
     }
 
     @Test fun supportsChoicesAndCustomOnlyQuestions() {

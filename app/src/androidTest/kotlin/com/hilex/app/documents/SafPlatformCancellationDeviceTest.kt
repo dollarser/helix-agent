@@ -78,7 +78,7 @@ class SafPlatformCancellationDeviceTest {
     ) : AutoCloseable {
         private val context =
             ApplicationProvider.getApplicationContext<Context>().also {
-                check(it.packageName == "com.hilex.agent.advanced.asrvalidation")
+                check(it.packageName == "com.hilex.agent.pro.asrvalidation")
                 check(it.applicationContext.javaClass == android.app.Application::class.java)
             }
         private val file = File(context.cacheDir, "saf-cancel-${UUID.randomUUID()}").apply { writeText("fixture") }

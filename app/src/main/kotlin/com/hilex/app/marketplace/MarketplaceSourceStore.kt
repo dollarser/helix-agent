@@ -1,8 +1,8 @@
 package com.hilex.app.marketplace
 
-import com.helix.extensions.plugin.PluginMarketplace
-import com.helix.extensions.plugin.PluginMarketplaceReader
-import com.helix.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.plugin.PluginMarketplace
+import com.hilex.extensions.plugin.PluginMarketplaceReader
+import com.hilex.extensions.plugin.PluginPackageReader
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption

@@ -1,6 +1,6 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginDiagnostics
+import com.hilex.extensions.plugin.PluginDiagnostics
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Test

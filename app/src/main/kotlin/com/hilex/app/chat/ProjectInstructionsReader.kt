@@ -1,8 +1,8 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ProjectInstructions
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ReadWindow
+import com.hilex.core.agent.ProjectInstructions
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ReadWindow
 
 /** Bounded request-bound instructions through the same Path/document backend as file tools. */
 internal fun readProjectInstructionsText(

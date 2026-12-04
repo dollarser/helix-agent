@@ -3,16 +3,6 @@ package com.hilex.app.marketplace
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnId
-import com.helix.core.model.TurnState
-import com.helix.core.storage.entity.ToolCallEntity
-import com.helix.core.storage.repository.MessageRepository
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
@@ -22,6 +12,16 @@ import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.provider.InAppMcpServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnId
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.repository.MessageRepository
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -106,7 +106,7 @@ class MarketplaceReuseModelDeviceTest {
                     val item = market.items().single { it.imported?.entry?.name == name }
                     val installed = market.imports.installCandidate(item, market.imports.previewItem(item), null)
                     installedId = installed.id
-                    check(c.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+                    check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     c.lanScopeStore.add(origin)
                     val endpoint = installed.endpoints.single()
                     c.pluginService.enable(endpoint, c.pluginService.test(endpoint, ""), setOf("fixture_read"))
@@ -132,7 +132,7 @@ class MarketplaceReuseModelDeviceTest {
                                 .listByTurn(turn.id)
                                 .filter {
                                     it.name ==
-                                        com.helix.tools.framework.RemoteToolNames
+                                        com.hilex.tools.framework.RemoteToolNames
                                             .mcp(
                                                 endpoint.id,
                                                 "fixture_read",
@@ -156,7 +156,7 @@ class MarketplaceReuseModelDeviceTest {
                     assertEquals(turn.errorCode, "COMPLETED", turn.state)
                     verifyCalls(
                         calls,
-                        com.helix.tools.framework.RemoteToolNames
+                        com.hilex.tools.framework.RemoteToolNames
                             .mcp(endpoint.id, "fixture_read")
                             .value,
                     )

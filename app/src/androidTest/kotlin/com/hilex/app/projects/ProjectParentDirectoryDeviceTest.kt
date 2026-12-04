@@ -8,13 +8,13 @@ import android.provider.DocumentsContract
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeNotAvailable
-import com.helix.core.workspace.ScopeRootResolver
 import com.hilex.app.HelixApplication
 import com.hilex.app.chat.SessionWorkspaceService
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.ui.WorkspaceTreePicker
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

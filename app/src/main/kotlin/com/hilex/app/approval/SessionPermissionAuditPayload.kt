@@ -1,7 +1,7 @@
 package com.hilex.app.approval
 
-import com.helix.core.model.SessionPermissionMode
-import com.helix.tools.framework.SessionPermissionDecisionAudit
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.tools.framework.SessionPermissionDecisionAudit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull

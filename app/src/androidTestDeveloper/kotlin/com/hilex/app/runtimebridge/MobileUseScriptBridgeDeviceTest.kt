@@ -1,14 +1,14 @@
 package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
 import com.hilex.app.HelixApplication
 import com.hilex.app.eval.WorkflowIsolationFixture
 import com.hilex.app.eval.deselectMobileUseForTest
 import com.hilex.app.eval.selectMobileUseForTest
 import com.hilex.app.proot.ensureInstalledRuntime
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

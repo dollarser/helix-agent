@@ -24,7 +24,7 @@ import com.hilex.app.connector.MobileUseSessionState
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.PluginSetupReason
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongParameterList", "LongMethod")

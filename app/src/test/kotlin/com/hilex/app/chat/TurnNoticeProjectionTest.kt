@@ -1,11 +1,11 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.TurnInterruptionNotice
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.MessageUi
-import com.helix.feature.conversation.presentation.attachTurnNotices
-import com.helix.feature.conversation.presentation.conversationEntries
+import com.hilex.core.agent.TurnInterruptionNotice
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.feature.conversation.presentation.attachTurnNotices
+import com.hilex.feature.conversation.presentation.conversationEntries
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

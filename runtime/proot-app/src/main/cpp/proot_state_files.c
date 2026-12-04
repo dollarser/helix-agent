@@ -101,7 +101,7 @@ static int remove_relative(const char *root, const char *relative, const char *i
     free(copy); close(parent); return result;
 }
 
-JNIEXPORT jint JNICALL Java_com_helix_runtime_proot_core_PtyStateNative_removeNative(
+JNIEXPORT jint JNICALL Java_com_hilex_runtime_proot_core_PtyStateNative_removeNative(
     JNIEnv *env, jobject self, jstring root, jstring relative, jbyteArray expected, jstring isolated) {
     (void)self;
     const char *r = (*env)->GetStringUTFChars(env, root, NULL);

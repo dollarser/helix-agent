@@ -1,12 +1,12 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.provider.api.RequestEncoder
-import com.helix.provider.api.historicalToolPreview
-import com.helix.provider.api.omitToolPixelsForSize
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireRequestRejectedException
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.provider.api.RequestEncoder
+import com.hilex.provider.api.historicalToolPreview
+import com.hilex.provider.api.omitToolPixelsForSize
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireRequestRejectedException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

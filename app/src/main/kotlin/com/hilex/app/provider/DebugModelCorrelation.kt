@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
-import com.helix.core.agent.LocalModelCallContext
-import com.helix.core.model.ProviderHeaders
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderTransport
-import com.helix.provider.api.ProviderConfig
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
+import com.hilex.core.agent.LocalModelCallContext
+import com.hilex.core.model.ProviderHeaders
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderTransport
+import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.currentCoroutineContext
 
 /** Explicit Debug form eligibility, not endpoint-based vendor guessing. */

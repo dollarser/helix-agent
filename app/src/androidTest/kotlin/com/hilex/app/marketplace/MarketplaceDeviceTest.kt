@@ -53,7 +53,7 @@ class MarketplaceDeviceTest {
         val item = service.items().first { it.id == "code-review" }.copy(id = "market-scope-$token")
         val name = "market-scope-$token"
         val bundle =
-            com.helix.extensions.plugin.PluginPackageReader().parse(
+            com.hilex.extensions.plugin.PluginPackageReader().parse(
                 mapOf(
                     ".codex-plugin/plugin.json" to """{"name":"$name"}""".toByteArray(),
                     "skills/$name/SKILL.md" to "---\nname: $name\ndescription: Fixture\n---\nGuide".toByteArray(),

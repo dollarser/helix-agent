@@ -1,7 +1,7 @@
 package com.hilex.app.agent
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.transportIdentity
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.transportIdentity
 
 /** Last real input is a conservative floor when local estimates miss provider/image overhead. */
 internal object ContextPressure {
@@ -29,7 +29,7 @@ internal object ContextPressure {
     }
 
     internal fun lastMeasuredInput(
-        calls: List<com.helix.core.storage.entity.ModelCallEntity>,
+        calls: List<com.hilex.core.storage.entity.ModelCallEntity>,
         endpoint: String,
         model: String,
         summary: (String) -> Boolean,

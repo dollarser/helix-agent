@@ -24,16 +24,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.model.AgentMode
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.ModeControlSection
-import com.helix.feature.conversation.presentation.modeLabel
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.model.AgentMode
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.ModeControlSection
+import com.hilex.feature.conversation.presentation.modeLabel
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Uses the same bound, awaited session transition as composer commands. */
 @Composable

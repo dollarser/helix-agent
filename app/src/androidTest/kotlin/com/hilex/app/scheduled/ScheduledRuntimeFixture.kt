@@ -2,23 +2,6 @@ package com.hilex.app.scheduled
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.runtime.TurnEngine
-import com.helix.core.model.SystemClock
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.scheduled.ScheduledAgentRule
-import com.helix.core.storage.scheduled.ScheduledAgentStore
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.files.AttachmentImporter
-import com.helix.feature.files.SafImportPipeline
-import com.helix.feature.files.SafSourceOpener
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.tools.framework.TimeNowTool
-import com.helix.tools.framework.ToolDispatcher
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.framework.ToolScheduler
 import com.hilex.app.HelixApplication
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.approval.StorageApprovalBroker
@@ -35,6 +18,23 @@ import com.hilex.app.provider.ProviderFactory
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTestStatusStore
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.runtime.TurnEngine
+import com.hilex.core.model.SystemClock
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.scheduled.ScheduledAgentRule
+import com.hilex.core.storage.scheduled.ScheduledAgentStore
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.files.AttachmentImporter
+import com.hilex.feature.files.SafImportPipeline
+import com.hilex.feature.files.SafSourceOpener
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.tools.framework.TimeNowTool
+import com.hilex.tools.framework.ToolDispatcher
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.ToolScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +54,7 @@ internal class ScheduledRuntimeFixture(
     wire: WireClient? = null,
     accountIdentity: (() -> String)? = null,
     catalog: BuiltInModelCatalog? = null,
-    private val capabilityCenter: com.helix.core.policy.CapabilityCenter? = null,
+    private val capabilityCenter: com.hilex.core.policy.CapabilityCenter? = null,
     val databaseName: String = "scheduled-runtime-${UUID.randomUUID()}.db",
     private val retainStorage: Boolean = false,
 ) : AutoCloseable {
@@ -94,7 +94,7 @@ internal class ScheduledRuntimeFixture(
             catalog ?: BuiltInModelCatalog(
                 System.currentTimeMillis(),
                 listOf(BuiltInModel.MODEL_ID),
-                purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
             ),
         )
         if (wire != null) {
@@ -139,7 +139,7 @@ internal class ScheduledRuntimeFixture(
             ConversationComposition(
                 storage,
                 providers,
-                ChannelSafetyProfileStore(com.helix.core.model.SafetyProfile.STANDARD),
+                ChannelSafetyProfileStore(com.hilex.core.model.SafetyProfile.STANDARD),
                 toolPipeline = pipeline,
                 idGenerator = ::newId,
                 turnEngine = engine,
@@ -223,7 +223,7 @@ internal class ScheduledRuntimeFixture(
     suspend fun execute(
         prompt: String,
         maxRuntimeMillis: Long = ScheduledRuntimeBudget.DEFAULT_MILLIS,
-    ): com.helix.core.storage.scheduled.ScheduledAttempt {
+    ): com.hilex.core.storage.scheduled.ScheduledAttempt {
         ready()
         val due = LocalDateTime.now(ZoneOffset.UTC).plusNanos(250_000_000)
         val draft =
@@ -255,8 +255,8 @@ internal class ScheduledRuntimeFixture(
             ToolRegistry().apply {
                 register(
                     TimeNowTool.descriptor(),
-                    object : com.helix.tools.framework.ToolExecutor {
-                        override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
+                    object : com.hilex.tools.framework.ToolExecutor {
+                        override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
                             delegate.execute(call).also { afterTool() }
                     },
                 )
@@ -277,7 +277,7 @@ internal class ScheduledRuntimeFixture(
                 clock,
                 registry,
                 capabilityCenter ?: (context.applicationContext as HelixApplication).appContainer.capabilityCenter,
-                com.helix.core.policy
+                com.hilex.core.policy
                     .PolicyEngine(clock),
                 broker,
                 audit,
@@ -301,9 +301,9 @@ internal class ScheduledRuntimeFixture(
                         session,
                         null,
                     )
-                com.helix.core.policy
+                com.hilex.core.policy
                     .effectiveAvailability(states.global, states.workspace, states.session) !=
-                    com.helix.core.model.ToolAvailabilityState.DISABLED
+                    com.hilex.core.model.ToolAvailabilityState.DISABLED
             },
         )
     }

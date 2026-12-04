@@ -26,10 +26,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.connector.SessionCapabilityUiState
 import com.hilex.app.connector.SessionConnectorItemUi
+import com.hilex.ui.shared.IndicatedLazyColumn
 
 /**
  * HXA-129 Session capability panel (ADR-CONNECTORS-003 §2).

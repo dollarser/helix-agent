@@ -1,10 +1,10 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ToolCallState
-import com.helix.feature.conversation.presentation.StopActionFact
-import com.helix.feature.conversation.presentation.StopEffect
-import com.helix.feature.conversation.presentation.TurnStopFacts
-import com.helix.feature.conversation.presentation.stopEffect
+import com.hilex.core.model.ToolCallState
+import com.hilex.feature.conversation.presentation.StopActionFact
+import com.hilex.feature.conversation.presentation.StopEffect
+import com.hilex.feature.conversation.presentation.TurnStopFacts
+import com.hilex.feature.conversation.presentation.stopEffect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

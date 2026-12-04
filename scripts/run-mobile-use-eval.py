@@ -87,7 +87,7 @@ def evaluate(args):
             if original['accessibility_enabled'] not in ('0', 'null'):
                 raise ValueError('Disable Accessibility before this bounded run')
         else:
-            service = APP + '/com.helix.extensions.mobileuse.automation.HelixAccessibilityService'
+            service = APP + '/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService'
             services = [s for s in original['enabled_accessibility_services'].split(':') if s not in ('', 'null')]
             run('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', ':'.join(dict.fromkeys(services + [service])))
             run('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1')

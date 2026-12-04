@@ -1,8 +1,8 @@
 package com.hilex.app.chat
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.tools.framework.TimeNowTool
 import com.hilex.app.test.declaredFixtureToolName
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.tools.framework.TimeNowTool
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject

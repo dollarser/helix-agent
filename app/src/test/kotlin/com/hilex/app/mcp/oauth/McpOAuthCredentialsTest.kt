@@ -1,13 +1,13 @@
 package com.hilex.app.mcp.oauth
 
-import com.helix.core.model.McpServerId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.SecretAlias
-import com.helix.extensions.mcp.McpEndpointGate
-import com.helix.extensions.mcp.McpNetworkPermit
-import com.helix.extensions.mcp.McpServerConfig
-import com.helix.extensions.mcp.oauth.McpOAuthClient
-import com.helix.extensions.mcp.oauth.McpOAuthTokens
+import com.hilex.core.model.McpServerId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.SecretAlias
+import com.hilex.extensions.mcp.McpEndpointGate
+import com.hilex.extensions.mcp.McpNetworkPermit
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.oauth.McpOAuthClient
+import com.hilex.extensions.mcp.oauth.McpOAuthTokens
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

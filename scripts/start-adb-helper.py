@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-PACKAGE = "com.hilex.agent.advanced"
+PACKAGE = "com.hilex.agent.pro"
 MAIN = "com.hilex.app.automation.adb.AdbHelperMain"
 
 

@@ -1,9 +1,9 @@
 package com.hilex.app.skills
 
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

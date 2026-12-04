@@ -1,10 +1,10 @@
 package com.hilex.app.infrastructure.chat
 
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceManifest
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ConversationReferences
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceManifest
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ConversationReferences
 
 /** Captures metadata only; tools must revalidate the fixed source revision before reading. */
 internal class ConversationReferenceResolver(

@@ -1,9 +1,9 @@
 package com.hilex.app.vision
 
-import com.helix.core.model.AttachmentPurpose
-import com.helix.core.model.ImageReference
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ProviderConfig
+import com.hilex.core.model.AttachmentPurpose
+import com.hilex.core.model.ImageReference
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ProviderConfig
 
 /** Last byte-materialization check: exact message, session, hash and disclosed destination. */
 class BoundImageAccess(
@@ -26,7 +26,7 @@ class BoundImageAccess(
             require(row.role == "TOOL" && row.turnId == binding.turnId) { "Tool image provenance changed" }
             val turn = storage.turns.resolve(requireNotNull(binding.turnId))
             require(
-                !com.helix.core.model.TurnState
+                !com.hilex.core.model.TurnState
                     .valueOf(turn.state)
                     .isTerminal && turn.state != "CANCELLING",
             ) {
@@ -75,7 +75,7 @@ class BoundImageAccess(
             ) { "Tool image destination changed" }
         } else {
             val needsDisclosure =
-                config.transport != com.helix.core.model.ProviderTransport.OnDeviceLocal ||
+                config.transport != com.hilex.core.model.ProviderTransport.OnDeviceLocal ||
                     binding.consentId?.startsWith(MobileUseScreenConsent.PREFIX) == true ||
                     consent.mobileScreens.isScreenImage(image)
             if (needsDisclosure) {

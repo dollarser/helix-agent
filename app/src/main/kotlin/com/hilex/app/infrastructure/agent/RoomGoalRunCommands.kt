@@ -1,23 +1,23 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.Criterion
-import com.helix.core.agent.Goal
-import com.helix.core.agent.GoalEffect
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.CorrelationId
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalId
-import com.helix.core.model.PlanId
-import com.helix.core.model.Sha256
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.goal.toRuntimeGoal
 import com.hilex.app.goal.toStoredGoal
+import com.hilex.core.agent.Criterion
+import com.hilex.core.agent.Goal
+import com.hilex.core.agent.GoalEffect
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.agent.GoalReducer
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.CorrelationId
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalId
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.Sha256
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
 
 internal data class GoalTurnStart(
     val goalId: String,
@@ -96,11 +96,11 @@ internal class RoomGoalRunCommands(
             }
             if (RoomGoalRoundAllowance(storage).blockIfExhausted(request.goalId)) return@withTransaction
             val previous = storage.goals.resolve(request.goalId).toRuntimeGoal()
-            if (com.helix.core.agent.GoalDriver.admit(
+            if (com.hilex.core.agent.GoalDriver.admit(
                     previous,
                     request.wakeReason,
-                    com.helix.core.agent.GoalWakePolicy.FOREGROUND,
-                ) !is com.helix.core.agent.GoalRunAdmission.Admitted
+                    com.hilex.core.agent.GoalWakePolicy.FOREGROUND,
+                ) !is com.hilex.core.agent.GoalRunAdmission.Admitted
             ) {
                 return@withTransaction
             }
@@ -157,7 +157,7 @@ internal class RoomGoalRunCommands(
 
     fun setCheckpoint(
         goalId: String,
-        checkpoint: com.helix.core.agent.Checkpoint?,
+        checkpoint: com.hilex.core.agent.Checkpoint?,
     ): Boolean {
         var changed = false
         storage.withTransaction {

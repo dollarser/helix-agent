@@ -2,8 +2,8 @@ package com.hilex.app.ui
 
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.files.SafTreeScopeService
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafTreeScopeService
 import com.hilex.app.FeatureFiles
 import com.hilex.app.R
 import com.hilex.app.files.ConflictPolicy
@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 /** Event handlers share state, but do not own composition or ActivityResult launchers. */
 @Suppress("TooManyFunctions")
@@ -531,7 +531,7 @@ internal class FilesScreenActions(
         }
     }
 
-    fun revokeScope(source: com.helix.feature.files.SafTreeSource) {
+    fun revokeScope(source: com.hilex.feature.files.SafTreeSource) {
         with(state) {
             scope.launch {
                 try {

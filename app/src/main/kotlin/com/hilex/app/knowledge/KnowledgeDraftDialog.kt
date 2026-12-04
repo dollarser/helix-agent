@@ -19,12 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.storage.knowledge.KnowledgeNote
-import com.helix.ui.shared.SharedSheet
+import com.hilex.core.storage.knowledge.KnowledgeNote
+import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Local editable synthesis; opening, previewing or cancelling never creates a stored note. */
 @Composable
@@ -47,7 +47,7 @@ internal fun KnowledgeDraftDialog(
 internal fun KnowledgeSourceDraftDialog(
     ids: List<String>,
     hashes: List<String>,
-    sources: List<com.helix.core.storage.knowledge.CollectedSource>,
+    sources: List<com.hilex.core.storage.knowledge.CollectedSource>,
     service: KnowledgeNoteService,
     onDismiss: () -> Unit,
     onSaved: (String) -> Unit,

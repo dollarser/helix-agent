@@ -1,8 +1,8 @@
 package com.hilex.app.proot
 
-import com.helix.core.model.ModelEvent
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.provider.openai.chat.ChatCompletionsStreamDecoder
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.openai.chat.ChatCompletionsStreamDecoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

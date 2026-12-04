@@ -1,6 +1,6 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.core.JobManifestEntry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

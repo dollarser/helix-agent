@@ -1,11 +1,11 @@
 package com.hilex.app
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.extensions.skills.SkillEnablementScope
-import com.helix.extensions.skills.SkillSource
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.skills.SkillEnablementScope
+import com.hilex.extensions.skills.SkillSource
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

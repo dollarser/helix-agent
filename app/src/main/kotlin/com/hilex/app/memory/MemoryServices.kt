@@ -1,16 +1,16 @@
 package com.hilex.app.memory
 
 import android.content.Context
-import com.helix.core.policy.ForbiddenContentGuard
-import com.helix.core.workspace.memory.MarkdownMemoryStore
+import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
 import java.io.File
 
 // KTX edit returns Unit; report a failed durable settings commit instead of claiming success.
 @android.annotation.SuppressLint("UseKtx")
 internal fun createMemoryService(
     context: Context,
-    project: (String) -> com.helix.core.workspace.memory.ProjectMemoryScopeKey? = { null },
-    projectForTool: (String, String, String) -> com.helix.core.workspace.memory.ProjectMemoryScopeKey? =
+    project: (String) -> com.hilex.core.workspace.memory.ProjectMemoryScopeKey? = { null },
+    projectForTool: (String, String, String) -> com.hilex.core.workspace.memory.ProjectMemoryScopeKey? =
         { _, _, _ -> null },
 ): MemoryService {
     val preferences = context.getSharedPreferences("memory-settings", Context.MODE_PRIVATE)

@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
-import com.helix.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,7 +102,7 @@ internal class MobileUseSettingsState(
             loaded = true
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (failure: com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable) {
+        } catch (failure: com.hilex.extensions.mobileuse.config.MobileUseConfigurationUnreadable) {
             requiresReset = true
             recordFailure(failure, com.hilex.app.diagnostics.OperationFailureLog.Stage.MOBILE_SCOPE_LOAD)
         } catch (failure: RuntimeException) {
@@ -139,7 +139,7 @@ internal class MobileUseSettingsState(
             // A database write may have committed. Re-read its authoritative result on return.
             loaded = false
             throw cancel
-        } catch (failure: com.helix.extensions.mobileuse.config.MobileUseConfigurationUnreadable) {
+        } catch (failure: com.hilex.extensions.mobileuse.config.MobileUseConfigurationUnreadable) {
             requiresReset = true
             recordFailure(failure, com.hilex.app.diagnostics.OperationFailureLog.Stage.MOBILE_SCOPE_SAVE)
             false

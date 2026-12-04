@@ -1,16 +1,16 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.GoalEffect
-import com.helix.core.agent.GoalEvent
-import com.helix.core.agent.GoalReducer
-import com.helix.core.agent.GoalWakeReason
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.presentation.GoalStatusUi
-import com.helix.feature.conversation.presentation.GoalSummaryUi
-import com.helix.feature.conversation.presentation.GoalUsageUi
 import com.hilex.app.goal.goalModelReport
 import com.hilex.app.goal.toRuntimeGoal
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
+import com.hilex.core.agent.GoalEffect
+import com.hilex.core.agent.GoalEvent
+import com.hilex.core.agent.GoalReducer
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.presentation.GoalStatusUi
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
+import com.hilex.feature.conversation.presentation.GoalUsageUi
 
 /** Project persisted facts for the service; UI never reads storage or infers completion from model text. */
 internal class GoalSummaryQuery(
@@ -33,7 +33,7 @@ internal class GoalSummaryQuery(
         return snapshot
     }
 
-    private fun canEditObjective(goal: com.helix.core.storage.mapping.StoredGoal): Boolean =
+    private fun canEditObjective(goal: com.hilex.core.storage.mapping.StoredGoal): Boolean =
         goal.planId == null && goal.state in setOf("READY", "PAUSED", "INPUT_REQUIRED", "BLOCKED") &&
             storage.goalControls.find(goal.id)?.pendingTurnId == null
 

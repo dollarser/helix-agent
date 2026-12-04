@@ -3,10 +3,10 @@ package com.hilex.app.connector
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SecretAlias
-import com.helix.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.PluginService
+import com.hilex.core.model.SecretAlias
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -96,7 +96,7 @@ class ConnectorInstallRecoveryDeviceTest {
         marker.delete()
     }
 
-    private fun bundle(body: String): com.helix.extensions.plugin.PluginPackage {
+    private fun bundle(body: String): com.hilex.extensions.plugin.PluginPackage {
         val skill = "---\nname: recovery\ndescription: Recovery fixture\n---\n$body".toByteArray()
         val endpoint = """{"mcp_servers":{"docs":{"url":"https://example.com/mcp"}}}"""
         return PluginPackageReader().parse(

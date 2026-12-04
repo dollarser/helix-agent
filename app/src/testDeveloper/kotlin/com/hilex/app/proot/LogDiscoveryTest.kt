@@ -1,9 +1,9 @@
 package com.hilex.app.proot
 
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.mcp.McpToolDiscovery
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +14,7 @@ class LogDiscoveryTest {
     private val reader = ProotLogTool.descriptor()
     private val executor =
         object : ToolExecutor {
-            override fun execute(call: com.helix.tools.framework.ExecutableToolCall) =
+            override fun execute(call: com.hilex.tools.framework.ExecutableToolCall) =
                 ToolExecutorResult.Completed(buildJsonObject {})
         }
 
@@ -23,7 +23,7 @@ class LogDiscoveryTest {
         registry.register(
             reader.copy(
                 name =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName("bash"),
                 description = "Run commands",
             ),
@@ -32,7 +32,7 @@ class LogDiscoveryTest {
         registry.register(
             reader.copy(
                 name =
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName("root_logs"),
                 description = "Read system logs",
             ),
@@ -50,14 +50,14 @@ class LogDiscoveryTest {
     @Test fun catalogSourceIsDistinctFromExecutionLogSource() {
         val discovery = McpToolDiscovery(registry).also { it.register(registry) }
         assertEquals(
-            emptyList<com.helix.tools.framework.ToolDescriptor>(),
+            emptyList<com.hilex.tools.framework.ToolDescriptor>(),
             discovery.search("s", reader.name.value, 8, source = "saved"),
         )
         assertEquals(listOf(reader), discovery.search("s", reader.name.value, 8, source = "helix"))
         val contract =
             requireNotNull(
                 registry.resolveLatest(
-                    com.helix.core.model
+                    com.hilex.core.model
                         .ToolName("tools_search"),
                 ),
             )

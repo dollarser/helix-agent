@@ -274,7 +274,7 @@ internal class ManualTerminalViewModel(
                             mutable.value.copy(capacityRejected = true)
                         } else if (failure.message in
                             setOf("SHELL_START_FAILED", "SHELL_START_TIMEOUT") ||
-                            failure.message in com.helix.runtime.proot.ipc.PtySessionProtocol.START_REFUSALS
+                            failure.message in com.hilex.runtime.proot.ipc.PtySessionProtocol.START_REFUSALS
                         ) {
                             mutable.value.copy(errorMessage = failure.message)
                         } else {

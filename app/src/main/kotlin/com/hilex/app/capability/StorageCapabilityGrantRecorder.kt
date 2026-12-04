@@ -1,8 +1,8 @@
 package com.hilex.app.capability
 
-import com.helix.core.policy.CapabilityGrant
-import com.helix.core.policy.CapabilityGrantRecorder
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.policy.CapabilityGrant
+import com.hilex.core.policy.CapabilityGrantRecorder
+import com.hilex.core.storage.HelixStorage
 
 /**
  * The app's [CapabilityGrantRecorder] (HXA-032): writes each fresh check through to the

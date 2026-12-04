@@ -1,13 +1,13 @@
 package com.hilex.app.a2a
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.content.FileContentStore
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.WorkspaceArtifactStore
-import com.helix.core.workspace.WorkspaceLayout
-import com.helix.extensions.a2a.A2aRemoteArtifact
-import com.helix.extensions.a2a.A2aRemotePart
-import com.helix.extensions.a2a.A2aTaskUpdate
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.extensions.a2a.A2aRemoteArtifact
+import com.hilex.extensions.a2a.A2aRemotePart
+import com.hilex.extensions.a2a.A2aTaskUpdate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -101,7 +101,7 @@ internal class A2aTaskArtifacts(
                         existing.sha256 == expectedHash &&
                         file.isFile &&
                         file.length() == existing.size &&
-                        com.helix.core.workspace.AtomicFileWriter
+                        com.hilex.core.workspace.AtomicFileWriter
                             .sha256Hex(file.toPath()) == existing.sha256,
                 ) { "saved A2A Artifact no longer matches the remote Task snapshot" }
                 return@synchronized artifactReference(

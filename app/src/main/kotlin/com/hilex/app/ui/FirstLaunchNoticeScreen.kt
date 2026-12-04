@@ -18,9 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.startupPhase
+import com.hilex.ui.shared.indicatedVerticalScroll
 
 /** First-launch information. Acknowledgement is persisted without granting any capability. */
 @Composable
@@ -33,7 +33,7 @@ fun FirstLaunchNoticeScreen(onContinue: () -> Unit) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .wrapContentWidth()
-                .widthIn(max = com.helix.ui.shared.HelixUiDesign.formWidth)
+                .widthIn(max = com.hilex.ui.shared.HelixUiDesign.formWidth)
                 .indicatedVerticalScroll(rememberScrollState())
                 .padding(24.dp)
                 .testTag("first-launch-notice"),

@@ -1,14 +1,14 @@
 package com.hilex.app.voice
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.provider.api.wire.HttpFailureDetails
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
-import com.helix.provider.api.wire.httpFailureDetails
-import com.helix.provider.api.wire.readHttpFailure
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.provider.api.wire.HttpFailureDetails
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
+import com.hilex.provider.api.wire.httpFailureDetails
+import com.hilex.provider.api.wire.readHttpFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext

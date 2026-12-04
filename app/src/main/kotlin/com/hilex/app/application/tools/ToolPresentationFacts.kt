@@ -1,14 +1,14 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ApprovalDecision
-import com.helix.core.model.DispatchOutcomeCode
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolCallState
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.EgressRequest
-import com.helix.tools.framework.ApprovalRequest
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.ApprovalDecision
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.EgressRequest
+import com.hilex.tools.framework.ApprovalRequest
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonObject
 
 /** Immutable projection input; no card, localized label, UI state or permission grant. */

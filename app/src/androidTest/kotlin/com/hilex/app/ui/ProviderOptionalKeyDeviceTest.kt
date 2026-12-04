@@ -1,11 +1,11 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import com.helix.core.model.ProviderAuth
-import com.helix.provider.catalog.ProviderTemplateCatalog
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ComposeOutcome
 import com.hilex.app.provider.ProviderComposer
+import com.hilex.core.model.ProviderAuth
+import com.hilex.provider.catalog.ProviderTemplateCatalog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

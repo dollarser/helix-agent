@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ReasoningEffort
-import com.helix.provider.api.ModelCatalogResult
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.provider.api.ModelCatalogResult
 
 /** Explicit, identity-checked metadata discovery. Never generates a paid tools/vision fixture. */
 suspend fun ProviderService.discoverReasoningOptions(

@@ -1,10 +1,10 @@
 package com.hilex.app.application.tools
 
-import com.helix.core.model.ModelToolSchema
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillTools
-import com.helix.tools.framework.ToolDescriptor
-import com.helix.tools.framework.ToolOrigin
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillTools
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.helix.feature.files.SafTreeScopeService
+import com.hilex.feature.files.SafTreeScopeService
 import com.hilex.app.FeatureFiles
 import com.hilex.app.R
 import com.hilex.app.files.ExportTarget
@@ -26,7 +26,7 @@ import com.hilex.app.files.FileManagerService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 // Explicit route capabilities and picker lifecycles; selection never grants access.
 @Composable
@@ -36,10 +36,10 @@ fun FilesScreen(
     safTree: SafTreeScopeService,
     featureFiles: FeatureFiles,
     terminalAvailable: Boolean = false,
-    initialDirectory: com.helix.core.workspace.FileScopePath? = null,
+    initialDirectory: com.hilex.core.workspace.FileScopePath? = null,
     handoff: FileConversationHandoff? = null,
-    initialFile: com.helix.core.workspace.FileScopePath? = null,
-    onPickFile: ((com.helix.core.workspace.FileScopePath) -> Unit)? = null,
+    initialFile: com.hilex.core.workspace.FileScopePath? = null,
+    onPickFile: ((com.hilex.core.workspace.FileScopePath) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -133,8 +133,8 @@ private fun FilesRecoverableLayout(
 @Composable
 private fun rememberFilesScreenState(
     fileManager: FileManagerService,
-    initialDirectory: com.helix.core.workspace.FileScopePath?,
-    initialFile: com.helix.core.workspace.FileScopePath?,
+    initialDirectory: com.hilex.core.workspace.FileScopePath?,
+    initialFile: com.hilex.core.workspace.FileScopePath?,
 ): FilesScreenState {
     val state =
         androidx.compose.runtime.saveable.rememberSaveable(
@@ -162,7 +162,7 @@ private fun rememberFilesScreenState(
 private fun FilesSelectionEffects(
     state: FilesScreenState,
     actions: FilesScreenActions,
-    selected: (com.helix.core.workspace.FileScopePath) -> Unit,
+    selected: (com.hilex.core.workspace.FileScopePath) -> Unit,
 ) {
     FilesScopeEffects(state, actions)
     FilesDirectoryEffects(state, actions)

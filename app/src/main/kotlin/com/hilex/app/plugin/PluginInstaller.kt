@@ -1,10 +1,10 @@
 package com.hilex.app.plugin
 
-import com.helix.extensions.plugin.PluginPackage
-import com.helix.extensions.plugin.PluginPackageReader
-import com.helix.extensions.skills.SkillImportService
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
+import com.hilex.extensions.plugin.PluginPackage
+import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID

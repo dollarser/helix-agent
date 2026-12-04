@@ -90,12 +90,12 @@ flowchart TD
 
 | 组件 | 负责什么 |
 | --- | --- |
-| `AgentTurnHost`（历史路径，HXA-220 E1-B5 已删除）、[ChatService](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt) | 当时的 start/cancel/observe 接缝；当前 live execution/observation 已收敛到 TurnEngine，ChatService 保留应用投影 |
+| `AgentTurnHost`（历史路径，HXA-220 E1-B5 已删除）、[ChatService](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt) | 当时的 start/cancel/observe 接缝；当前 live execution/observation 已收敛到 TurnEngine，ChatService 保留应用投影 |
 | [AgentLoop](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoop.kt) | 模型请求—工具批—上下文回填循环，以及 Goal 时间约束 |
 | [TurnCoordinator](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/agent/TurnCoordinator.kt) | 当前 ModelCall/stream 身份、批次聚合 phase、持久事务和终局 |
 | [ModelLoopAdmission](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ModelLoopAdmission.kt)、[TurnBudgetTracker](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/TurnBudgetTracker.kt) | 每次请求的预算准入、输出上限与用量结算 |
 | [ContextCompactionRound](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ContextCompactionRound.kt) | 压缩规划、收益与失败判断、有限重试、checkpoint 发布 |
-| [SessionPermissionResolver](../../../core/policy/src/main/kotlin/com/helix/core/policy/SessionPermissionResolver.kt) | 汇总操作效果，得出免确认、精确审批或拒绝 |
+| [SessionPermissionResolver](../../../core/policy/src/main/kotlin/com/hilex/core/policy/SessionPermissionResolver.kt) | 汇总操作效果，得出免确认、精确审批或拒绝 |
 | [TurnRecovery（原 RecoveryCoordinatorApp）](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/engine/TurnRecovery.kt) | 启动时处理持久中断事实，停泊 Turn/Goal、结算模型调用 |
 | [DataSyncForegroundController](../../../app/src/main/kotlin/com/hilex/app/foreground/DataSyncForegroundController.kt) | 活动传输阶段的前台服务决策，等待用户或不再推进时停止 |
 
@@ -103,7 +103,7 @@ flowchart TD
 
 ### 3.2 Turn、批次与持久边界
 
-[持久 TurnState](../../../core/model/src/main/kotlin/com/helix/core/model/TurnState.kt)当前有 12 个枚举值：CREATED、BUILDING_CONTEXT、WAITING_MODEL、RECEIVING_MODEL、WAITING_APPROVAL、RUNNING_TOOL、RECORDING_TOOL_RESULT、CANCELLING、INTERRUPTED、COMPLETED、FAILED、CANCELLED。正常循环在模型与工具阶段往返；后五项不能当成同一种“停止”。
+[持久 TurnState](../../../core/model/src/main/kotlin/com/hilex/core/model/TurnState.kt)当前有 12 个枚举值：CREATED、BUILDING_CONTEXT、WAITING_MODEL、RECEIVING_MODEL、WAITING_APPROVAL、RUNNING_TOOL、RECORDING_TOOL_RESULT、CANCELLING、INTERRUPTED、COMPLETED、FAILED、CANCELLED。正常循环在模型与工具阶段往返；后五项不能当成同一种“停止”。
 
 关键边界包括：
 

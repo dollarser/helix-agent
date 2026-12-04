@@ -1,10 +1,10 @@
 package com.hilex.app.agent
 
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.transportIdentity
-import com.helix.feature.conversation.presentation.ChatContextUsage
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.agent.ContextCompaction
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.feature.conversation.presentation.ChatContextUsage
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -134,7 +134,7 @@ internal object ChatContextProjection {
                     require(row.mappingFailure == null)
                     row.messages
                 }
-            com.helix.core.agent.ModelInputEstimate
+            com.hilex.core.agent.ModelInputEstimate
                 .of(messages, emptyList())
                 .total
         }.getOrNull()

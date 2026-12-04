@@ -1,13 +1,13 @@
 package com.hilex.app.provider
 
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRequest
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ProviderTransport
-import com.helix.core.model.ReasoningEffort
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.ReasoningEffort
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,7 +32,7 @@ class PromptCacheSequenceDeviceTest {
             assumeTrue("Real model acceptance not enabled", args.getString("promptCacheAcceptance") == "true")
             val application =
                 InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-            check(application.packageName == "com.hilex.agent.advanced.asrvalidation")
+            check(application.packageName == "com.hilex.agent.pro.asrvalidation")
             val container = application.awaitAppContainer()
             check(application.account.signedIn.value)
             val provider = container.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID)

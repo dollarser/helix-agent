@@ -1,13 +1,13 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.TextAttachmentKind
-import com.helix.core.storage.knowledge.CollectedSource
-import com.helix.core.storage.knowledge.KnowledgeStore
-import com.helix.feature.files.DocumentTextExtractor
-import com.helix.feature.files.ExtractedText
-import com.helix.tools.android.HttpFetchBridge
-import com.helix.tools.android.HttpFetchRequest
-import com.helix.tools.android.HttpFetchStatus
+import com.hilex.core.model.TextAttachmentKind
+import com.hilex.core.storage.knowledge.CollectedSource
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.feature.files.DocumentTextExtractor
+import com.hilex.feature.files.ExtractedText
+import com.hilex.tools.android.HttpFetchBridge
+import com.hilex.tools.android.HttpFetchRequest
+import com.hilex.tools.android.HttpFetchStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -43,7 +43,7 @@ internal class KnowledgeExtractor(
             )
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (failure: com.helix.extensions.documents.DocumentException) {
+        } catch (failure: com.hilex.extensions.documents.DocumentException) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             store.save(working.copy(state = "FAILED", detail = "pdf-${failure.code}"))
         } catch (_: Exception) {

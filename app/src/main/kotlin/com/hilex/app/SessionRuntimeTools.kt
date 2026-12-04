@@ -1,17 +1,17 @@
 package com.hilex.app
 
-import com.helix.runtime.quickjs.JsCancellation
-import com.helix.runtime.quickjs.JsExecuteParams
-import com.helix.runtime.quickjs.JsExecutionClient
-import com.helix.runtime.quickjs.JsExecutionState
-import com.helix.runtime.quickjs.tool.CodeJavascriptRunTool
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ExecutionOwnership
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolRegistry
 import com.hilex.app.chat.NativeJavascriptOwnership
 import com.hilex.app.chat.UserQuestionService
 import com.hilex.app.chat.UserQuestionTool
+import com.hilex.runtime.quickjs.JsCancellation
+import com.hilex.runtime.quickjs.JsExecuteParams
+import com.hilex.runtime.quickjs.JsExecutionClient
+import com.hilex.runtime.quickjs.JsExecutionState
+import com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolRegistry
 
 // Live observation only. A missing mapping or Binder state says nothing about terminal effects.
 internal class SessionRuntimeTools(
@@ -28,7 +28,7 @@ internal class SessionRuntimeTools(
         call: ExecutableToolCall,
         params: JsExecuteParams,
         cancel: JsCancellation?,
-    ): com.helix.runtime.quickjs.JsExecutionResult {
+    ): com.hilex.runtime.quickjs.JsExecutionResult {
         val key = call.turnId to call.toolCallId
         active[key] = params.executionId
         return try {
@@ -44,7 +44,7 @@ internal fun registerSessionRuntimeTools(
     javascript: SessionRuntimeTools,
     questions: UserQuestionService,
     ownership: ExecutionOwnership,
-    bridgeProvider: com.helix.tools.framework.HostToolBridgeProvider,
+    bridgeProvider: com.hilex.tools.framework.HostToolBridgeProvider,
     afterNative: () -> Unit = {},
 ) {
     val nativeOwner = NativeJavascriptOwnership(ownership)

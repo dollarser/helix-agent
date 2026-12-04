@@ -1,6 +1,6 @@
 package com.hilex.app.chat
 
-import com.helix.feature.conversation.application.SessionActionQueue
+import com.hilex.feature.conversation.application.SessionActionQueue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

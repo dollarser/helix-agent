@@ -2,23 +2,6 @@ package com.hilex.app.eval
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.agent.turn.CancelTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Capability
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.SystemClock
-import com.helix.core.model.TurnBudgets
-import com.helix.core.model.TurnState
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.policy.CapabilityGrant
-import com.helix.core.policy.CapabilityResolver
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.recovery.AutomaticTurnRecovery
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.provider.api.wire.WireBody
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
 import com.hilex.app.infrastructure.agent.AutomaticRecoverySettlement
@@ -27,6 +10,23 @@ import com.hilex.app.infrastructure.agent.RoomTurnRecoveryStore
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.scheduled.ScheduledRuntimeFixture
+import com.hilex.core.agent.turn.CancelTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Capability
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.SystemClock
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.policy.CapabilityGrant
+import com.hilex.core.policy.CapabilityResolver
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.recovery.AutomaticTurnRecovery
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.io.File
@@ -272,28 +272,28 @@ class SkillTimeoutOfflineDeviceTest {
         val store = RoomTurnLifecycleStore(storage, SystemClock(), { UUID.randomUUID().toString() })
         val result =
             store.admit(
-                com.helix.core.agent.turn.TurnAdmissionCommand(
-                    com.helix.core.agent.turn.TurnAdmissionIdentity(
+                com.hilex.core.agent.turn.TurnAdmissionCommand(
+                    com.hilex.core.agent.turn.TurnAdmissionIdentity(
                         "bound",
                         next,
                         UUID.randomUUID().toString(),
                         "explicit-$next",
                         "synthetic-input",
                     ),
-                    com.helix.core.agent.turn.TurnModelBinding(
+                    com.hilex.core.agent.turn.TurnModelBinding(
                         BuiltInModel.PROVIDER_ID,
                         BuiltInModel.MODEL_ID,
                         "synthetic explicit request",
                     ),
-                    com.helix.core.agent.turn
+                    com.hilex.core.agent.turn
                         .TurnAdmissionInput("Owner explicitly starts a new synthetic task."),
-                    com.helix.core.agent
+                    com.hilex.core.agent
                         .RunControlConfig(AgentMode.PLAN, false, TurnBudgets(4096)),
-                    com.helix.core.agent.GoalWakeReason.USER_OPEN,
+                    com.hilex.core.agent.GoalWakeReason.USER_OPEN,
                     BuiltInModel.MODEL_ID,
                 ),
             )
-        check(result is com.helix.core.agent.turn.TurnAdmissionResult.Started)
+        check(result is com.hilex.core.agent.turn.TurnAdmissionResult.Started)
         // Admission only: there is no model driver in this held process. Preserve a stopped final fixture.
         check(storage.turns.requestPause(next, System.currentTimeMillis()))
         TurnRecovery(storage, SystemClock()).recover()

@@ -1,7 +1,7 @@
 package com.hilex.app.agent
 
-import com.helix.core.model.ToolOperationClass
-import com.helix.core.storage.HelixStorage
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.storage.HelixStorage
 
 /** Historical uncertainty remains inspectable, not a session-wide execution lock. */
 internal object UnresolvedEffectPolicy {

@@ -2,8 +2,8 @@ package com.hilex.app.proot
 
 import android.content.Context
 import android.provider.Settings
-import com.helix.core.storage.HelixStorage
-import com.helix.runtime.proot.ipc.DetachedJobBinding
+import com.hilex.core.storage.HelixStorage
+import com.hilex.runtime.proot.ipc.DetachedJobBinding
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull

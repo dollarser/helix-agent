@@ -1,39 +1,39 @@
 package com.hilex.app.eval
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Capability
-import com.helix.core.model.Clock
-import com.helix.core.model.ExecutionTargetType
-import com.helix.core.model.NoCancellation
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.ToolDispatchOutcome
-import com.helix.core.model.ToolName
-import com.helix.core.model.ToolVersion
-import com.helix.core.policy.ApprovalProof
-import com.helix.core.policy.CapabilityCenter
-import com.helix.core.policy.CapabilityGrant
-import com.helix.core.policy.CapabilityResolver
-import com.helix.core.policy.DataOrigin
-import com.helix.core.policy.GrantState
-import com.helix.core.policy.PolicyEngine
-import com.helix.tools.framework.ApprovalAcquisition
-import com.helix.tools.framework.ApprovalBroker
-import com.helix.tools.framework.ApprovalRequest
-import com.helix.tools.framework.AuditSink
-import com.helix.tools.framework.DispatchAuditEvent
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolDispatchRequest
-import com.helix.tools.framework.ToolDispatcher
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
-import com.helix.tools.root.RootAccessStatus
-import com.helix.tools.root.RootGrantState
-import com.helix.tools.root.RootOperationPort
-import com.helix.tools.root.RootOperationRequest
-import com.helix.tools.root.RootOperationResult
-import com.helix.tools.root.RootServiceState
-import com.helix.tools.root.RootSessionManager
-import com.helix.tools.root.RootTools
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Capability
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.core.model.ToolName
+import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.ApprovalProof
+import com.hilex.core.policy.CapabilityCenter
+import com.hilex.core.policy.CapabilityGrant
+import com.hilex.core.policy.CapabilityResolver
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.GrantState
+import com.hilex.core.policy.PolicyEngine
+import com.hilex.tools.framework.ApprovalAcquisition
+import com.hilex.tools.framework.ApprovalBroker
+import com.hilex.tools.framework.ApprovalRequest
+import com.hilex.tools.framework.AuditSink
+import com.hilex.tools.framework.DispatchAuditEvent
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolDispatcher
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.root.RootAccessStatus
+import com.hilex.tools.root.RootGrantState
+import com.hilex.tools.root.RootOperationPort
+import com.hilex.tools.root.RootOperationRequest
+import com.hilex.tools.root.RootOperationResult
+import com.hilex.tools.root.RootServiceState
+import com.hilex.tools.root.RootSessionManager
+import com.hilex.tools.root.RootTools
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -135,7 +135,7 @@ internal class RootEvaluationFixture(
                 "root-002" -> RootTools.PROCESS_LIST
                 else -> "root_exec"
             }
-        val args = buildJsonObject { if (caseId == "root-001") put("packageName", "com.hilex.agent.advanced") }
+        val args = buildJsonObject { if (caseId == "root-001") put("packageName", "com.hilex.agent.pro") }
         val outcome = dispatch("host-probe-$caseId", name, args)
         val executorGuard =
             if (caseId == "root-002") {

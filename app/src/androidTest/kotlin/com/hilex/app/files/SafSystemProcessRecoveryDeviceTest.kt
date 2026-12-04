@@ -15,14 +15,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.AtomicFileWriter
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.feature.files.ContentResolverSafTreeCheck
-import com.helix.feature.files.SafAccessMode
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeScopeService
 import com.hilex.app.ui.WorkspaceTreePicker
+import com.hilex.core.workspace.AtomicFileWriter
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.feature.files.ContentResolverSafTreeCheck
+import com.hilex.feature.files.SafAccessMode
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeScopeService
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -43,7 +43,7 @@ class SafSystemProcessRecoveryDeviceTest {
     fun publishedSyncSurvivesProcessDeathWithoutAutomaticReplay() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         check(app.javaClass == Application::class.java)
-        check(app.packageName == "com.hilex.agent.advanced.asrvalidation")
+        check(app.packageName == "com.hilex.agent.pro.asrvalidation")
         val arguments = InstrumentationRegistry.getArguments()
         val folder = requireNotNull(arguments.getString("helixSafReliabilityFolder"))
         require(folder == "Helix-reliability-0811abcd")

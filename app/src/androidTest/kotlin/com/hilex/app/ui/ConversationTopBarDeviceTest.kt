@@ -80,7 +80,7 @@ class ConversationTopBarDeviceTest {
             assertTrue(chat.saveDraftForGoal("Workspace menu fixture"))
             val reference = requireNotNull(chat.screen.value.directoryRef)
             val path =
-                com.helix.core.workspace.FileScopePath
+                com.hilex.core.workspace.FileScopePath
                     .fromModelReference(reference)
             val marker = "workspace-marker.txt"
             val created = container.fileManager.createFile(path.scopeId, path.relativePath, marker)

@@ -2,17 +2,17 @@ package com.hilex.app.infrastructure.prompt
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.mapping.StoredGoal
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.memory.MarkdownMemoryStore
 import com.hilex.app.application.context.SystemPromptRequest
 import com.hilex.app.memory.MemoryService
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.mapping.StoredGoal
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.memory.MarkdownMemoryStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

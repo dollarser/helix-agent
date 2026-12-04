@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,14 +14,14 @@ internal fun builtInInferenceHeaders(model: String): Map<String, String> =
 internal class BuiltInInferenceRouting(
     private val delegate: WireClient,
 ) : WireClient {
-    override suspend fun open(request: WireRequest): com.helix.provider.api.wire.WireResponse {
+    override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
         val normalized =
             try {
                 HilexLunaRequestContract.normalize(request)
-            } catch (error: com.helix.provider.api.wire.WireRequestRejectedException) {
+            } catch (error: com.hilex.provider.api.wire.WireRequestRejectedException) {
                 throw error
             } catch (_: IllegalArgumentException) {
-                throw com.helix.provider.api.wire
+                throw com.hilex.provider.api.wire
                     .WireRequestRejectedException()
             }
         return if (normalized.method == "POST" && normalized.url == BuiltInModel.GENERATION_URL) {

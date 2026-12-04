@@ -1,7 +1,7 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.core.workspace.WorkspaceFileInfo
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.core.workspace.WorkspaceFileInfo
 import java.io.FilterInputStream
 import java.io.InputStream
 

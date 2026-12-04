@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ProviderProtocol
-import com.helix.runtime.cli.client.CliModelProvider
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.runtime.cli.client.CliModelProvider
 
 /** Presentation order is explicit, independent of Room order, locale, and enum ordinal. */
 internal data class ManagedSubscriptionEntry(

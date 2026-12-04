@@ -1,9 +1,9 @@
 package com.hilex.app.audit
 
-import com.helix.core.policy.DiagnosticRedaction
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.proot.CommandDetailState
 import com.hilex.app.proot.CommandResultBrowser
+import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -41,7 +41,7 @@ internal object CommandOutputSearch {
             val result = storage.toolResults.byToolCall(row.callId)
             val size =
                 result?.contentRef?.let {
-                    com.helix.core.storage.content.ContentRef
+                    com.hilex.core.storage.content.ContentRef
                         .parse(it)
                         .size
                 } ?: 0L

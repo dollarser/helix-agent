@@ -16,10 +16,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.ui.shared.HelixTheme
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.runtime.ProotInstallationStatus
 import com.hilex.app.proot.ProotToolModule
+import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule

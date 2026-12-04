@@ -1,9 +1,9 @@
 package com.hilex.app
 
-import com.helix.extensions.mobileuse.automation.AutomationMarker
-import com.helix.runtime.cli.client.CliClientMarker
-import com.helix.runtime.proot.client.ProotClientMarker
-import com.helix.tools.root.RootMarker
+import com.hilex.extensions.mobileuse.automation.AutomationMarker
+import com.hilex.runtime.cli.client.CliClientMarker
+import com.hilex.runtime.proot.client.ProotClientMarker
+import com.hilex.tools.root.RootMarker
 
 internal object DistributionModuleRegistry {
     const val EDITION: String = "developer"

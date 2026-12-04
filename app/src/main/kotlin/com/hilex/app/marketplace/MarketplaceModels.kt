@@ -1,7 +1,7 @@
 package com.hilex.app.marketplace
 
 import androidx.annotation.StringRes
-import com.helix.extensions.plugin.MarketplacePluginEntry
+import com.hilex.extensions.plugin.MarketplacePluginEntry
 
 enum class MarketplaceItemType {
     CONNECTOR,

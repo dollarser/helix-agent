@@ -3,7 +3,7 @@ package com.hilex.app.account
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.AndroidKeystoreSecretStore
+import com.hilex.core.storage.AndroidKeystoreSecretStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

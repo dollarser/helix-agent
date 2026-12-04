@@ -14,13 +14,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderResidence
-import com.helix.feature.conversation.presentation.ComposerModelMenu
-import com.helix.feature.conversation.presentation.SessionModelSelectionResult
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.infrastructure.conversation.conversationModelSources
 import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ProviderModelSelection
@@ -29,6 +22,13 @@ import com.hilex.app.provider.ui.ProviderModelChoiceRow
 import com.hilex.app.provider.ui.ProviderRow
 import com.hilex.app.provider.ui.ProviderRowActions
 import com.hilex.app.provider.ui.ProviderSelectedModelList
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderResidence
+import com.hilex.feature.conversation.presentation.ComposerModelMenu
+import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -414,7 +414,7 @@ class ProviderModelPickerDeviceTest {
 
     @Test fun reasoningWaitsForSaveAndRejectedSaveKeepsTheDialog() {
         val current = androidx.compose.runtime.mutableStateOf("a")
-        val actualReasoning = androidx.compose.runtime.mutableStateOf(com.helix.core.model.ReasoningEffort.OFF)
+        val actualReasoning = androidx.compose.runtime.mutableStateOf(com.hilex.core.model.ReasoningEffort.OFF)
         var succeeds = false
         val row = reasoningFixtureRow()
         var requested: String? = null
@@ -451,7 +451,7 @@ class ProviderModelPickerDeviceTest {
         }
         compose.onNodeWithTag("chat-reasoning-menu").assertIsDisplayed().performClick()
         compose.onNodeWithTag("chat-reasoning-medium").performClick()
-        compose.runOnIdle { assertEquals(com.helix.core.model.ReasoningEffort.OFF, actualReasoning.value) }
+        compose.runOnIdle { assertEquals(com.hilex.core.model.ReasoningEffort.OFF, actualReasoning.value) }
         compose.onNodeWithTag("chat-model-picker-save").performClick()
         compose.onNodeWithTag("chat-model-save-error").assertExists()
         compose.runOnIdle {
@@ -462,7 +462,7 @@ class ProviderModelPickerDeviceTest {
         compose.onNodeWithTag("chat-model-search").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals("b", current.value)
-            assertEquals(com.helix.core.model.ReasoningEffort.MEDIUM, actualReasoning.value)
+            assertEquals(com.hilex.core.model.ReasoningEffort.MEDIUM, actualReasoning.value)
         }
     }
 
@@ -475,8 +475,8 @@ class ProviderModelPickerDeviceTest {
             modelMetadata =
                 mapOf(
                     "embedding" to
-                        com.helix.provider.api.ModelMetadata(
-                            purposes = setOf(com.helix.provider.api.ModelPurpose.EMBEDDING),
+                        com.hilex.provider.api.ModelMetadata(
+                            purposes = setOf(com.hilex.provider.api.ModelPurpose.EMBEDDING),
                         ),
                 ),
             accountState =
@@ -493,15 +493,15 @@ class ProviderModelPickerDeviceTest {
                 modelMetadata =
                     mapOf(
                         "a" to
-                            com.helix.provider.api.ModelMetadata(
+                            com.hilex.provider.api.ModelMetadata(
                                 reasoningEfforts =
-                                    com.helix.core.model.ReasoningEffort.FALLBACK
+                                    com.hilex.core.model.ReasoningEffort.FALLBACK
                                         .drop(1),
                             ),
                         "b" to
-                            com.helix.provider.api.ModelMetadata(
+                            com.hilex.provider.api.ModelMetadata(
                                 reasoningEfforts =
-                                    com.helix.core.model.ReasoningEffort.FALLBACK
+                                    com.hilex.core.model.ReasoningEffort.FALLBACK
                                         .drop(1),
                             ),
                     ),

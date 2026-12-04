@@ -6,15 +6,15 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.CancelSignal
-import com.helix.runtime.proot.client.ProotConnection
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.LiveJobWorkspace
-import com.helix.runtime.proot.ipc.ProotJobCommand
-import com.helix.runtime.proot.ipc.ProotJobState
-import com.helix.tools.framework.ExecutableToolCall
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.core.model.CancelSignal
+import com.hilex.runtime.proot.client.ProotConnection
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.LiveJobWorkspace
+import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.runtime.proot.ipc.ProotJobState
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -170,16 +170,16 @@ class ProotLifecycleE2eDeviceTest {
         check(ready.delete())
     }
 
-    private fun sleepSpec(secs: Long): Pair<com.helix.runtime.proot.ipc.ProotJobSpec, File> {
+    private fun sleepSpec(secs: Long): Pair<com.hilex.runtime.proot.ipc.ProotJobSpec, File> {
         val cacheDir = File(context.filesDir, "lc-spec-" + nextId()).apply { mkdirs() }
         scratch += cacheDir
         val manifest =
-            com.helix.runtime.proot.core.JobManifestCodec.encode(
-                com.helix.runtime.proot.core
+            com.hilex.runtime.proot.core.JobManifestCodec.encode(
+                com.hilex.runtime.proot.core
                     .JobManifest(emptyList()),
             )
         val archive = File(cacheDir, "input.zip")
-        com.helix.runtime.proot.core.JobZipWriter(archive.outputStream()).use { writer ->
+        com.hilex.runtime.proot.core.JobZipWriter(archive.outputStream()).use { writer ->
             writer.writeManifest(manifest)
         }
         // The wire field is the canonical MANIFEST-DOCUMENT hash (the
@@ -189,7 +189,7 @@ class ProotLifecycleE2eDeviceTest {
                 .getInstance("SHA-256")
                 .digest(manifest.encodeToByteArray())
                 .joinToString("") { b -> "%02x".format(b) }
-        return com.helix.runtime.proot.ipc.ProotJobSpec(
+        return com.hilex.runtime.proot.ipc.ProotJobSpec(
             executionId = "exec-lc-" + System.nanoTime().toUInt().toString(16),
             jobId =
                 "job_" +
@@ -200,7 +200,7 @@ class ProotLifecycleE2eDeviceTest {
                         .take(12)
                         .lowercase(),
             command =
-                com.helix.runtime.proot.ipc.ProotJobCommand
+                com.hilex.runtime.proot.ipc.ProotJobCommand
                     .Argv(listOf("/bin/sh", "-c", "sleep $secs")),
             relativeWorkingDirectory = "",
             environment = emptyMap(),
@@ -231,7 +231,7 @@ class ProotLifecycleE2eDeviceTest {
             toolName = LinuxRunTool.NAME,
             toolVersion = "1",
             args = args,
-            executionTarget = com.helix.core.model.ExecutionTargetType.LOCAL_PROOT,
+            executionTarget = com.hilex.core.model.ExecutionTargetType.LOCAL_PROOT,
             deadline = Instant.now().plusSeconds(170),
             cancel =
                 object : CancelSignal {

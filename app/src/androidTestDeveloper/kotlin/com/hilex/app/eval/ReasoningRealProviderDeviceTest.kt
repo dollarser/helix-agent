@@ -7,10 +7,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ReasoningEffort
-import com.helix.feature.conversation.presentation.ComposerReasoningMenu
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.discoverReasoningOptions
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.presentation.ComposerReasoningMenu
 import kotlinx.coroutines.flow.toList
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -84,11 +84,11 @@ class ReasoningRealProviderDeviceTest {
                     service
                         .modelProviderFor(id, model)
                         .stream(
-                            com.helix.core.model.ModelRequest(
+                            com.hilex.core.model.ModelRequest(
                                 model,
                                 listOf(
-                                    com.helix.core.model.ModelMessage(
-                                        com.helix.core.model.ModelRole.USER,
+                                    com.hilex.core.model.ModelMessage(
+                                        com.hilex.core.model.ModelRole.USER,
                                         "Compute 17 * 19. Reply only with the result.",
                                     ),
                                 ),
@@ -96,8 +96,8 @@ class ReasoningRealProviderDeviceTest {
                             ),
                         ).toList()
                 }
-            org.junit.Assert.assertTrue(events.none { it is com.helix.core.model.ModelEvent.Error })
-            val text = events.filterIsInstance<com.helix.core.model.ModelEvent.TextDelta>().joinToString("") { it.text }
+            org.junit.Assert.assertTrue(events.none { it is com.hilex.core.model.ModelEvent.Error })
+            val text = events.filterIsInstance<com.hilex.core.model.ModelEvent.TextDelta>().joinToString("") { it.text }
             assertEquals("323", text.trim())
             println("REASONING_HIGH_GENERATION_PASSED")
         }

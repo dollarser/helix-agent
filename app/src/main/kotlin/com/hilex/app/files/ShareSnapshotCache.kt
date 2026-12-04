@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.ContentProbe
+import com.hilex.core.workspace.ContentProbe
 import java.io.File
 import java.io.IOException
 import java.io.InputStream

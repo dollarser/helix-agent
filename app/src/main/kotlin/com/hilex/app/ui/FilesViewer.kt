@@ -42,17 +42,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.helix.core.workspace.FileScopePath
-import com.helix.ui.shared.BlockPreviewKind
-import com.helix.ui.shared.IndicatedLazyColumn
-import com.helix.ui.shared.InlineDiagramBlock
-import com.helix.ui.shared.indicatedVerticalScroll
-import com.helix.ui.shared.svgFilePreview
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.BlockPreviewKind
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.InlineDiagramBlock
+import com.hilex.ui.shared.indicatedVerticalScroll
+import com.hilex.ui.shared.svgFilePreview
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService.FileEntry
 import com.hilex.app.files.FileSourceKind
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /** A full-window viewer that keeps the underlying directory and its scroll state mounted. */
 @Composable

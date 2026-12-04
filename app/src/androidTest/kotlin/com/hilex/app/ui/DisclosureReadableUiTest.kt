@@ -6,11 +6,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderResidence
-import com.helix.feature.conversation.application.EgressDisclosure
-import com.helix.feature.conversation.presentation.DisclosureDialog
 import com.hilex.app.R
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderResidence
+import com.hilex.feature.conversation.application.EgressDisclosure
+import com.hilex.feature.conversation.presentation.DisclosureDialog
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

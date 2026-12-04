@@ -1,15 +1,15 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.GoalBudgetDefaults
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetBounds
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnBudgets
-import com.helix.core.storage.entity.TurnRuntimeRecordEntity
-import com.helix.core.storage.repository.ExpertProfile
-import com.helix.core.storage.repository.TurnRuntimeRecordRepository
+import com.hilex.core.agent.GoalBudgetDefaults
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.entity.TurnRuntimeRecordEntity
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.core.storage.repository.TurnRuntimeRecordRepository
 
 /** Typed, fail-closed codec between app execution policy and the durable TurnEngine runtime row. */
 internal object TurnRuntimeRecordCodec {

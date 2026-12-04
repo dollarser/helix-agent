@@ -1,13 +1,13 @@
 package com.hilex.app.projects
 
-import com.helix.core.storage.repository.WorkspaceRepository
-import com.helix.core.workspace.FileScopePath
-import com.helix.core.workspace.ScopeRootResolver
-import com.helix.core.workspace.resolveFileScopePath
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.chat.SessionWorkspaceService
 import com.hilex.app.files.SafManualFileBackend
 import com.hilex.app.files.SharedStorageAccess
+import com.hilex.core.storage.repository.WorkspaceRepository
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.resolveFileScopePath
 
 sealed interface ProjectDirectoryTarget {
     data class UnderParent(
@@ -26,7 +26,7 @@ sealed interface ProjectCreationResult {
     ) : ProjectCreationResult
 
     data class Matched(
-        val project: com.helix.core.storage.entity.ProjectEntity,
+        val project: com.hilex.core.storage.entity.ProjectEntity,
     ) : ProjectCreationResult
 
     data class NeedsConfirmation(

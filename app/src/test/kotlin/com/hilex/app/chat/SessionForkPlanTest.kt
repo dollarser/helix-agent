@@ -1,7 +1,7 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.entity.MessageEntity
-import com.helix.feature.conversation.application.ForkPrefixException
+import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.feature.conversation.application.ForkPrefixException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows

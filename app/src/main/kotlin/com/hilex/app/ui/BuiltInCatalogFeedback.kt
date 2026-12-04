@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 internal fun builtInCatalogMessage(row: ProviderRowUi?): Int? =
     when {

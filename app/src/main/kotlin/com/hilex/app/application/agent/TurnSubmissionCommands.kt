@@ -1,8 +1,8 @@
 package com.hilex.app.application.agent
 
-import com.helix.core.agent.GoalBudgetDefaults
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.SubmitTurnCommand
+import com.hilex.core.agent.GoalBudgetDefaults
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.SubmitTurnCommand
 
 internal fun SubmitTurnCommand.runControl(): RunControlConfig =
     RunControlConfig(

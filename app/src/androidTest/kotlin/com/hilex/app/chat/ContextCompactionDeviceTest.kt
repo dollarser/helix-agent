@@ -2,15 +2,6 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
-import com.helix.provider.api.ProviderContextSettings
 import com.hilex.app.agent.ChatContextProjection
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
@@ -18,6 +9,15 @@ import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.test.completeResponseOrContinueFixture
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.provider.api.ProviderContextSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -372,29 +372,29 @@ class ContextCompactionDeviceTest {
             stream.apply(ModelEvent.Completed("stop"))
             val accepted =
                 storage.sessionInputs.accept(
-                    com.helix.core.model.input.SessionInputSpec(
+                    com.hilex.core.model.input.SessionInputSpec(
                         "manual-steer",
                         "s",
-                        com.helix.core.model.input.SessionInputDelivery.STEER,
+                        com.hilex.core.model.input.SessionInputDelivery.STEER,
                         coordinator.id,
                         0,
                         "Use the compacted context",
                         emptyList(),
-                        com.helix.core.model.input
+                        com.hilex.core.model.input
                             .InputConfiguration("provider", "model", "ACT", "fingerprint"),
                         2_000,
                     ),
-                ) as com.helix.core.storage.repository.SessionInputAcceptResult.Accepted
+                ) as com.hilex.core.storage.repository.SessionInputAcceptResult.Accepted
             kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null, "Compacted") }
             assertEquals(
-                com.helix.core.agent.ResponseInputBoundary.RECHECK,
+                com.hilex.core.agent.ResponseInputBoundary.RECHECK,
                 coordinator.completeResponseOrContinueFixture(null, "after-manual"),
             )
             val draft =
                 com.hilex.app.agent
                     .TurnSteeringDraft(accepted.record, "Use the compacted context", emptyList())
             assertEquals(
-                com.helix.core.agent.ResponseInputBoundary.CONTINUED,
+                com.hilex.core.agent.ResponseInputBoundary.CONTINUED,
                 coordinator.completeResponseOrContinueFixture(draft, "after-manual"),
             )
             assertEquals(TurnState.WAITING_MODEL, coordinator.snapshot().phase)

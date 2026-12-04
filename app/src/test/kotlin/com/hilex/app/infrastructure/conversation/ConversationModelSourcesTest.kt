@@ -1,16 +1,16 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderResidence
-import com.helix.core.model.ReasoningEffort
-import com.helix.feature.conversation.presentation.ConversationModelCatalogState
-import com.helix.feature.conversation.presentation.ConversationModelSetupStep
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ModelPurpose
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderResidence
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.presentation.ConversationModelCatalogState
+import com.hilex.feature.conversation.presentation.ConversationModelSetupStep
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ModelPurpose
+import com.hilex.provider.api.ProviderCapabilities
 import com.hilex.app.R
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.BuiltInModelCatalog
@@ -24,7 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.helix.ui.shared.R as SharedR
+import com.hilex.ui.shared.R as SharedR
 
 class ConversationModelSourcesTest {
     @Test

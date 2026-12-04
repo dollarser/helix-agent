@@ -13,9 +13,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.feature.browser.BrowserController
-import com.helix.feature.browser.BrowserViewOwner
-import com.helix.feature.browser.ui.BrowserScreen
+import com.hilex.feature.browser.BrowserController
+import com.hilex.feature.browser.BrowserViewOwner
+import com.hilex.feature.browser.ui.BrowserScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

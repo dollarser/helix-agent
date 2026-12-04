@@ -1,18 +1,18 @@
 package com.hilex.app.chat
 
-import com.helix.core.storage.repository.ToolCallOrigin
-import com.helix.feature.conversation.application.ConversationHistoryRequest
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ConversationEntry
-import com.helix.feature.conversation.presentation.ToolTimelinePosition
-import com.helix.feature.conversation.presentation.conversationScreenProjection
+import com.hilex.core.storage.repository.ToolCallOrigin
+import com.hilex.feature.conversation.application.ConversationHistoryRequest
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ConversationEntry
+import com.hilex.feature.conversation.presentation.ToolTimelinePosition
+import com.hilex.feature.conversation.presentation.conversationScreenProjection
 import com.hilex.app.R
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader
 import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ChatTimelineOrderDeviceTest {
     @Test fun originalProtocolOrderSurvivesReverseToolRowInsertionAndProjectionReload() {
@@ -115,7 +115,7 @@ class ChatTimelineOrderDeviceTest {
         }
     }
 
-    private fun prepareHistory(storage: com.helix.core.storage.HelixStorage): Long {
+    private fun prepareHistory(storage: com.hilex.core.storage.HelixStorage): Long {
         storage.sessions.create("timeline", "Timeline", "p", "a", 1)
         storage.turns.start("turn", "timeline", 1)
 
@@ -147,7 +147,7 @@ class ChatTimelineOrderDeviceTest {
                 "[]",
             )
         storage.contentStore.delete(
-            com.helix.core.storage.content.ContentRef
+            com.hilex.core.storage.content.ContentRef
                 .parse(requireNotNull(missing.contentRef)),
         )
         storage.messages.append(

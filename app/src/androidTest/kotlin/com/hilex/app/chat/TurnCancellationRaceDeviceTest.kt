@@ -2,23 +2,23 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.agent.ContextCompactionPlan
-import com.helix.core.agent.ModelStreamTerminal
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.agent.TurnMessageDraft
-import com.helix.core.agent.turn.TurnRoundCoordinator
-import com.helix.core.model.Clock
-import com.helix.core.model.ModelEvent
-import com.helix.core.model.ModelMessage
-import com.helix.core.model.ModelRole
-import com.helix.core.model.ReasoningEffort
-import com.helix.core.model.TurnState
-import com.helix.core.storage.HelixStorage
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
+import com.hilex.core.agent.ContextCompactionPlan
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ReasoningEffort
+import com.hilex.core.model.TurnState
+import com.hilex.core.storage.HelixStorage
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,39 +45,39 @@ class TurnCancellationRaceDeviceTest {
                 java.util.concurrent.atomic
                     .AtomicInteger()
             val resource =
-                com.helix.extensions.plugin
+                com.hilex.extensions.plugin
                     .NativeResource(Any()) { cleaned.incrementAndGet() }
             val otherConsumer = requireNotNull(resource.borrow())
             val gate =
-                com.helix.tools.framework.ExecutionOwnership(
-                    object : com.helix.tools.framework.ExecutionOwnership.Store {
-                        override fun owners() = emptySet<com.helix.tools.framework.ExecutionOwnership.Owner>()
+                com.hilex.tools.framework.ExecutionOwnership(
+                    object : com.hilex.tools.framework.ExecutionOwnership.Store {
+                        override fun owners() = emptySet<com.hilex.tools.framework.ExecutionOwnership.Owner>()
 
                         override fun update(
-                            expected: Set<com.helix.tools.framework.ExecutionOwnership.Owner>,
-                            replacement: Set<com.helix.tools.framework.ExecutionOwnership.Owner>,
+                            expected: Set<com.hilex.tools.framework.ExecutionOwnership.Owner>,
+                            replacement: Set<com.hilex.tools.framework.ExecutionOwnership.Owner>,
                         ): Boolean = error("Ordinary execution must not create a detached runtime owner")
                     },
                 )
             val call =
-                com.helix.tools.framework.ExecutableToolCall(
+                com.hilex.tools.framework.ExecutableToolCall(
                     "original-resource-call",
                     "fixture.read",
                     "1",
                     kotlinx.serialization.json.JsonObject(emptyMap()),
-                    com.helix.core.model.ExecutionTargetType.LOCAL_ANDROID,
+                    com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
                     Instant.now().plusSeconds(30),
-                    object : com.helix.core.model.CancelSignal {
+                    object : com.hilex.core.model.CancelSignal {
                         override fun isCancelled() = cancelled.get()
                     },
                     "session",
                     "turn",
                 )
             val executor =
-                object : com.helix.tools.framework.ToolExecutor {
+                object : com.hilex.tools.framework.ToolExecutor {
                     override fun execute(
-                        call: com.helix.tools.framework.ExecutableToolCall,
-                    ): com.helix.tools.framework.ToolExecutorResult =
+                        call: com.hilex.tools.framework.ExecutableToolCall,
+                    ): com.hilex.tools.framework.ToolExecutorResult =
                         requireNotNull(resource.borrow()).use {
                             assertEquals("original-resource-call", call.toolCallId)
                             assertEquals("turn", call.turnId)
@@ -89,7 +89,7 @@ class TurnCancellationRaceDeviceTest {
                                     // Actual native IO has not exited.
                                 }
                             }
-                            com.helix.tools.framework.ToolExecutorResult.Completed(
+                            com.hilex.tools.framework.ToolExecutorResult.Completed(
                                 kotlinx.serialization.json.JsonObject(emptyMap()),
                             )
                         }
@@ -116,13 +116,13 @@ class TurnCancellationRaceDeviceTest {
                 assertTrue(future.isDone)
                 assertEquals(1L, exited.count)
                 assertThrows(IllegalStateException::class.java) { gate.acquire(call.toolCallId) }
-                assertEquals(com.helix.extensions.plugin.NativeResource.State.DRAINING, resource.state)
+                assertEquals(com.hilex.extensions.plugin.NativeResource.State.DRAINING, resource.state)
                 release.countDown()
                 assertTrue(exited.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 requireNotNull(gate.acquire(call.toolCallId)).close()
                 assertEquals(0, cleaned.get())
                 otherConsumer.close()
-                assertEquals(com.helix.extensions.plugin.NativeResource.State.CLOSED, resource.state)
+                assertEquals(com.hilex.extensions.plugin.NativeResource.State.CLOSED, resource.state)
                 assertEquals(1, cleaned.get())
             } finally {
                 release.countDown()

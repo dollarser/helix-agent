@@ -28,14 +28,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.ui.shared.UiLabels
-import com.helix.ui.shared.localizedString
 import com.hilex.app.R
 import com.hilex.app.provider.ConnectionTestMapping
 import com.hilex.app.provider.ConnectionTestStatus
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.ui.managedAccountLabel
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.ui.shared.UiLabels
+import com.hilex.ui.shared.localizedString
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod")
@@ -45,7 +45,7 @@ internal fun ProviderRow(
     actions: ProviderRowActions,
     accountUnavailable: Boolean,
     detectingCapabilities: Boolean = false,
-    connectionOutcome: com.helix.provider.api.ProbeOutcome? = null,
+    connectionOutcome: com.hilex.provider.api.ProbeOutcome? = null,
     modelOperationError: String? = null,
 ) {
     require(!row.bundled) { "Built-in models have no provider configuration surface" }
@@ -164,7 +164,7 @@ internal fun ProviderRow(
                     ProviderConnectionTestAction(row, testing, detectingCapabilities, actions.onTest)
                 }
             }
-            (connectionOutcome as? com.helix.provider.api.ProbeOutcome.Failed)?.let { failure ->
+            (connectionOutcome as? com.hilex.provider.api.ProbeOutcome.Failed)?.let { failure ->
                 if (failure.detail == com.hilex.app.provider.ProviderConnectionCheck.CATALOG_UNSUPPORTED) {
                     if ((row.status as? ConnectionTestStatus.Failed)?.catalogUnsupported != true) {
                         Text(
@@ -257,7 +257,7 @@ private fun StatusChip(
                         R.string.provider_directory_passed
                     } else if (apiDirectory) {
                         R.string.provider_model_connection_passed
-                    } else if (status.capabilities.source == com.helix.provider.api.CapabilitySource.CONNECTION_ONLY) {
+                    } else if (status.capabilities.source == com.hilex.provider.api.CapabilitySource.CONNECTION_ONLY) {
                         R.string.conn_connection_only
                     } else {
                         R.string.conn_passed
@@ -302,7 +302,7 @@ private fun statusDetail(row: ProviderRowUi): String? =
         }
 
         is ConnectionTestStatus.Passed -> {
-            if (row.provisioning == com.helix.core.model.ProviderProvisioningKind.USER_CONFIGURED ||
+            if (row.provisioning == com.hilex.core.model.ProviderProvisioningKind.USER_CONFIGURED ||
                 row.capabilityChips.isEmpty()
             ) {
                 null
@@ -328,7 +328,7 @@ private fun statusDetail(row: ProviderRowUi): String? =
                     R.string.provider_failed_detail,
                     stringResource(ConnectionTestMapping.phaseLabel(status.phase)),
                     stringResource(
-                        if (row.managedExternally && status.code == com.helix.core.model.ModelErrorCode.TRANSPORT) {
+                        if (row.managedExternally && status.code == com.hilex.core.model.ModelErrorCode.TRANSPORT) {
                             R.string.conn_subscription_transport
                         } else {
                             ConnectionTestMapping.codeLabel(status.code)

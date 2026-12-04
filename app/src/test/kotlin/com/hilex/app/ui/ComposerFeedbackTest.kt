@@ -1,13 +1,13 @@
 package com.hilex.app.ui
 
-import com.helix.feature.conversation.presentation.ComposerAvailability
+import com.hilex.feature.conversation.presentation.ComposerAvailability
 import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 class ComposerFeedbackTest {
     @Test fun blockedDeliveryExplainsTheActualReason() {

@@ -1,8 +1,8 @@
 package com.hilex.app.connector
 
-import com.helix.extensions.mcp.McpClients
-import com.helix.extensions.mcp.McpResultBlock
-import com.helix.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.mcp.McpClients
+import com.hilex.extensions.mcp.McpResultBlock
+import com.hilex.extensions.plugin.PluginPackageReader
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive

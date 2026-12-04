@@ -1,6 +1,6 @@
 package com.hilex.app.tool
 
-import com.helix.tools.framework.ApprovalRequest
+import com.hilex.tools.framework.ApprovalRequest
 
 /**
  * Breaks the construction cycle between the [com.hilex.app.approval.StorageApprovalBroker]

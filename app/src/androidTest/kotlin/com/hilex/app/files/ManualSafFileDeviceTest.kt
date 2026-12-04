@@ -2,11 +2,11 @@ package com.hilex.app.files
 
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.workspace.WorkspaceFileBackend
-import com.helix.feature.files.SafGrantStore
-import com.helix.feature.files.SafTreeGrantCheck
-import com.helix.feature.files.SafTreeGrantFacts
-import com.helix.feature.files.SafTreeScopeService
+import com.hilex.core.workspace.WorkspaceFileBackend
+import com.hilex.feature.files.SafGrantStore
+import com.hilex.feature.files.SafTreeGrantCheck
+import com.hilex.feature.files.SafTreeGrantFacts
+import com.hilex.feature.files.SafTreeScopeService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -60,7 +60,7 @@ class ManualSafFileDeviceTest {
         withBackend { backend, _, _ ->
             val path = "exclusive.txt"
             backend.createNewOutput(path).use { it.write("first".toByteArray()) }
-            assertThrows(com.helix.core.workspace.WriteDestinationExists::class.java) {
+            assertThrows(com.hilex.core.workspace.WriteDestinationExists::class.java) {
                 backend.createNewOutput(path).use { it.write("second".toByteArray()) }
             }
             assertEquals("first", backend.read(path).bufferedReader().use { it.readText() })
@@ -95,25 +95,25 @@ class ManualSafFileDeviceTest {
             val metadata = File(context.cacheDir, "workspace-trash-${UUID.randomUUID()}")
 
             fun store() =
-                com.helix.core.workspace.WorkspaceArtifactStore(
-                    com.helix.core.workspace
+                com.hilex.core.workspace.WorkspaceArtifactStore(
+                    com.hilex.core.workspace
                         .ScopeRootResolver { error("SAF cannot resolve a local cwd") },
                     documentBackend = { backend },
                     metadataRoot = { metadata.toPath() },
                 )
             try {
                 val path =
-                    com.helix.core.workspace
+                    com.hilex.core.workspace
                         .FileScopePath(id, "workspace.txt")
                 store().writeArtifact(
                     path,
                     "preserve".toByteArray(),
-                    com.helix.core.workspace.WorkspaceLayout.ROOT_FILES,
+                    com.hilex.core.workspace.WorkspaceLayout.ROOT_FILES,
                 )
                 val removed = store().moveToTrash(path)
                 assertEquals(null, backend.stat("workspace.txt"))
                 val ref =
-                    com.helix.core.workspace
+                    com.hilex.core.workspace
                         .FileScopePath(id, ".helix/trash/${removed.trashName}")
                 store().restoreFromTrash(ref)
                 assertEquals("preserve", backend.read("workspace.txt").bufferedReader().use { it.readText() })
@@ -140,7 +140,7 @@ class ManualSafFileDeviceTest {
                 val nio =
                     NioManualFileBackend(
                         "app",
-                        com.helix.core.workspace
+                        com.hilex.core.workspace
                             .ScopeRootResolver { root.toPath() },
                         false,
                     ) {}

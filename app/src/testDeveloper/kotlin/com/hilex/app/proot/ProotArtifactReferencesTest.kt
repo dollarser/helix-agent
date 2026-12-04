@@ -1,7 +1,7 @@
 package com.hilex.app.proot
 
-import com.helix.runtime.proot.core.JobManifestEntry
-import com.helix.runtime.proot.ipc.ProotIpcException
+import com.hilex.runtime.proot.core.JobManifestEntry
+import com.hilex.runtime.proot.ipc.ProotIpcException
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals

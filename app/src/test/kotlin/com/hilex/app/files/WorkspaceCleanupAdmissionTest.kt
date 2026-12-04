@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ExecutionOwnership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows

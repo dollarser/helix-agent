@@ -1,6 +1,6 @@
 package com.hilex.app.knowledge
 
-import com.helix.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -53,7 +53,7 @@ class SemanticScopeTest {
                 "knowledge_search",
                 f.scoped(f.args("""{"query":"different words"}""")),
                 cancel =
-                    object : com.helix.core.model.CancelSignal {
+                    object : com.hilex.core.model.CancelSignal {
                         override fun isCancelled() = cancelled.get()
                     },
             )

@@ -1,7 +1,7 @@
 package com.hilex.app.terminal
 
-import com.helix.runtime.proot.core.PtySessionRecord
-import com.helix.tools.framework.ExecutionOwnership
+import com.hilex.runtime.proot.core.PtySessionRecord
+import com.hilex.tools.framework.ExecutionOwnership
 
 /** ACK the original proven exit before releasing either durable host identity. */
 internal fun settleTerminalBinding(

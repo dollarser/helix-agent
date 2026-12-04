@@ -1,15 +1,15 @@
 package com.hilex.app.mcp
 
-import com.helix.core.model.SecretAlias
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.repository.McpCapabilityKind
-import com.helix.core.storage.repository.McpCapabilityRepository
-import com.helix.core.storage.repository.McpCapabilitySpec
-import com.helix.core.storage.repository.McpHttpServerSpec
-import com.helix.core.storage.repository.McpServerRepository
-import com.helix.extensions.mcp.McpCredentialLookup
-import com.helix.extensions.mcp.McpHandshakeSnapshot
-import com.helix.extensions.mcp.McpServerConfig
+import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.repository.McpCapabilityKind
+import com.hilex.core.storage.repository.McpCapabilityRepository
+import com.hilex.core.storage.repository.McpCapabilitySpec
+import com.hilex.core.storage.repository.McpHttpServerSpec
+import com.hilex.core.storage.repository.McpServerRepository
+import com.hilex.extensions.mcp.McpCredentialLookup
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.McpServerConfig
 import java.security.MessageDigest
 
 class McpStorageBridge(
@@ -44,10 +44,10 @@ class McpStorageBridge(
         val endpoint = requireNotNull(entity.endpointRef) { "MCP HTTP endpoint is missing" }
         return McpServerConfig(
             id =
-                com.helix.core.model
+                com.hilex.core.model
                     .McpServerId(entity.id),
             endpoint =
-                com.helix.core.model.NormalizedEndpoint
+                com.hilex.core.model.NormalizedEndpoint
                     .parse(endpoint),
             bearerSecretAlias = entity.authAlias?.let(::SecretAlias),
             enabled = entity.enabled,

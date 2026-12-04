@@ -1,7 +1,7 @@
 package com.hilex.app.storage
 
 import android.content.Context
-import com.helix.core.storage.HelixDatabase
+import com.hilex.core.storage.HelixDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

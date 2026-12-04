@@ -11,19 +11,19 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.SafetyProfile
-import com.helix.runtime.proot.app.ProotNative
-import com.helix.runtime.proot.app.ProotRuntimeInstaller
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.core.InstallOutcome
-import com.helix.runtime.proot.core.RootFsInstaller
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
 import com.hilex.app.ui.container
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.model.SafetyProfile
+import com.hilex.runtime.proot.app.ProotNative
+import com.hilex.runtime.proot.app.ProotRuntimeInstaller
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.core.InstallOutcome
+import com.hilex.runtime.proot.core.RootFsInstaller
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,7 +60,7 @@ class CapabilityReadinessRuntimeDeviceTest {
         try {
             manifest.writeText("damaged")
             compose.resetDeterministicUiState()
-            check(store.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+            check(store.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             compose.navigateTo("setup/readiness")
             compose.onNodeWithTag("capability-readiness-goal-linux").performClick()
             waitRuntimeItem()
@@ -82,7 +82,7 @@ class CapabilityReadinessRuntimeDeviceTest {
         val original = manifest.readText()
         compose.resetDeterministicUiState()
         val store = compose.container().profileStore
-        check(store.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(store.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         try {
             compose.navigateTo("setup/runtime")
             val ready = compose.activity.getString(R.string.settings_proot_verified)
@@ -105,7 +105,7 @@ class CapabilityReadinessRuntimeDeviceTest {
     private fun assertReadinessRuntimeReady() {
         val container = compose.container()
         compose.resetDeterministicUiState()
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         compose.navigateTo("setup/readiness")
         compose.onNodeWithTag("capability-readiness-goal-linux").performClick()
         waitRuntimeItem()

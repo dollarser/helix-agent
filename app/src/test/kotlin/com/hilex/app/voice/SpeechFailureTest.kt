@@ -1,8 +1,8 @@
 package com.hilex.app.voice
 
-import com.helix.provider.api.wire.SocketHandshakeFailure
 import com.hilex.app.account.AccountRequestFailure
 import com.hilex.app.ui.speechFailureText
+import com.hilex.provider.api.wire.SocketHandshakeFailure
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.IOException
@@ -57,7 +57,7 @@ class SpeechFailureTest {
 
     @Test fun permissionAndInvalidParametersHaveDistinctActionableUiAndPreserveDetails() {
         val detail =
-            com.helix.provider.api.wire
+            com.hilex.provider.api.wire
                 .HttpFailureDetails(422, "unsupported format", "fixture-request")
         val error = SpeechHttpFailure(422, detail)
         assertEquals(detail, speechFailureDetails(error))

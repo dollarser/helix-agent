@@ -1,23 +1,23 @@
 package com.hilex.app.proot
 
-import com.helix.core.agent.SubmitTurnCommand
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.GoalId
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderId
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.SessionId
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.TurnBudgets
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.provider.api.ProbeOutcome
-import com.helix.runtime.proot.client.DetachedJobClient
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.provider.ScriptedTaskModelServer
+import com.hilex.core.agent.SubmitTurnCommand
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.GoalId
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderId
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -44,7 +44,7 @@ internal class DetachedGoalFixture(
 
     suspend fun prepare() {
         ensureInstalledRuntime(app)
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         check(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
         val id =
             container.providerService.create(

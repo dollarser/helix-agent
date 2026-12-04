@@ -1,15 +1,15 @@
 package com.hilex.app.chat
 
-import com.helix.core.agent.ContextCompiler
-import com.helix.core.agent.JobContextCandidate
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnContextRequest
-import com.helix.core.model.SafetyProfile
-import com.helix.core.policy.DataOrigin
-import com.helix.core.storage.HelixStorage
-import com.helix.tools.framework.JobObservationEvidence
-import com.helix.tools.framework.ToolDispatchRequest
 import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.ContextCompiler
+import com.hilex.core.agent.JobContextCandidate
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnContextRequest
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.policy.DataOrigin
+import com.hilex.core.storage.HelixStorage
+import com.hilex.tools.framework.JobObservationEvidence
+import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -72,7 +72,7 @@ internal class JobObservationContext(
                 }
             }
         val remaining =
-            (com.helix.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND - request.inputTokens())
+            (com.hilex.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND - request.inputTokens())
                 .coerceAtLeast(
                     0,
                 )

@@ -1,9 +1,9 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.feature.conversation.presentation.ProviderBindingIssue
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ProviderCapabilities
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.feature.conversation.presentation.ProviderBindingIssue
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,13 +27,13 @@ class HistoricalProviderBindingDeviceTest {
                     BuiltInModelCatalog(
                         100,
                         listOf(BuiltInModel.MODEL_ID),
-                        purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.helix.provider.api.ModelPurpose.CHAT)),
+                        purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
                     )
                 status.builtInCatalog.save(catalog)
                 val bindings = ProviderBindingValidation(f.storage, status, { emptyList() }, { false })
                 assertEquals(ProviderBindingIssue.MODEL_UNAVAILABLE, bindings.validate(id, before.modelId))
                 status.builtInCatalog.save(
-                    catalog.copy(checkedAt = 400000, failure = com.helix.core.model.ModelErrorCode.TIMEOUT),
+                    catalog.copy(checkedAt = 400000, failure = com.hilex.core.model.ModelErrorCode.TIMEOUT),
                 )
                 assertEquals(ProviderBindingIssue.MODEL_UNAVAILABLE, bindings.validate(id, before.modelId))
                 assertEquals(before, f.storage.sessions.resolve("retired"))

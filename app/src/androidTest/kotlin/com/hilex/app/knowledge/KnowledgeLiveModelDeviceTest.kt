@@ -2,16 +2,16 @@ package com.hilex.app.knowledge
 
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.TurnState
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.OkHttpWireClient
-import com.helix.provider.api.wire.WireClient
-import com.helix.provider.api.wire.WireRequest
-import com.helix.provider.api.wire.WireResponse
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.OkHttpWireClient
+import com.hilex.provider.api.wire.WireClient
+import com.hilex.provider.api.wire.WireRequest
+import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -43,7 +43,7 @@ class KnowledgeLiveModelDeviceTest {
             val existingAccount = args.getString("helix.existingAccount") == "true"
             require(
                 app.packageName.endsWith(".asrvalidation") ||
-                    (existingAccount && app.packageName == "com.hilex.agent.advanced"),
+                    (existingAccount && app.packageName == "com.hilex.agent.pro"),
             )
             val providers = app.awaitAppContainer().providerService
             val factory =
@@ -125,7 +125,7 @@ class KnowledgeLiveModelDeviceTest {
                         },
                         referenceSourceSessionId = source.takeIf { index == 0 },
                         referenceKind =
-                            com.helix.core.model.input.ConversationReferenceKind.HISTORY
+                            com.hilex.core.model.input.ConversationReferenceKind.HISTORY
                                 .takeIf { index == 0 },
                     )
                 val outcome = chat.sendSubmission(request).await().outcome
@@ -347,7 +347,7 @@ class KnowledgeLiveModelDeviceTest {
             assertEquals(body, note.body)
             assertEquals(
                 references.map { it.resourceId },
-                com.helix.core.storage.repository.KnowledgeOrigins
+                com.hilex.core.storage.repository.KnowledgeOrigins
                     .decode(
                         note.originReferencesJson,
                     ).map { it.resourceId },

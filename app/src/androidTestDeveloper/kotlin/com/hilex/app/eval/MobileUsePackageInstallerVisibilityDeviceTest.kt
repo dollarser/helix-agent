@@ -6,12 +6,12 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.extensions.mobileuse.automation.AutomationActionStatus
-import com.helix.extensions.mobileuse.automation.AutomationNodeAction
-import com.helix.extensions.mobileuse.automation.AutomationNodeActionRequest
-import com.helix.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.helix.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.app.HelixApplication
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
+import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -112,7 +112,7 @@ class MobileUsePackageInstallerVisibilityDeviceTest {
     }
 
     private fun ensureAccessibility(previousServices: String?) {
-        val component = "${app.packageName}/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
         val previous = previousServices.orEmpty().split(':').filter(String::isNotBlank)
         val withoutHelix = previous.filterNot { it == component }
         if (withoutHelix.isEmpty()) {

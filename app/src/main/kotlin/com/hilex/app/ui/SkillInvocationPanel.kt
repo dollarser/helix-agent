@@ -22,17 +22,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.helix.extensions.skills.SkillKey
-import com.helix.extensions.skills.SkillRepository
-import com.helix.extensions.skills.SkillSource
-import com.helix.extensions.skills.UserSkillActivation
-import com.helix.ui.shared.indicatedVerticalScroll
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillRepository
+import com.hilex.extensions.skills.SkillSource
+import com.hilex.extensions.skills.UserSkillActivation
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 private val invocationSelectionSaver =
     listSaver<List<SkillKey>, String>(

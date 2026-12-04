@@ -1,22 +1,22 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.turn.AdmittedTurn
-import com.helix.core.agent.turn.SubmitReceiptDecision
-import com.helix.core.agent.turn.TurnAdmissionCommand
-import com.helix.core.agent.turn.TurnAdmissionResult
-import com.helix.core.agent.turn.TurnGoalIntent
-import com.helix.core.agent.turn.TurnHistoryMutation
-import com.helix.core.model.AgentMode
-import com.helix.core.model.Clock
-import com.helix.core.model.TurnState
-import com.helix.core.model.input.ConversationReferenceKind
-import com.helix.core.model.input.ConversationReferenceSnapshotInput
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.TurnEntity
-import com.helix.core.storage.repository.MessageAttachmentRepository
-import com.helix.core.storage.repository.SessionInputState
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.turn.AdmittedTurn
+import com.hilex.core.agent.turn.SubmitReceiptDecision
+import com.hilex.core.agent.turn.TurnAdmissionCommand
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnGoalIntent
+import com.hilex.core.agent.turn.TurnHistoryMutation
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Clock
+import com.hilex.core.model.TurnState
+import com.hilex.core.model.input.ConversationReferenceKind
+import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.core.storage.repository.MessageAttachmentRepository
+import com.hilex.core.storage.repository.SessionInputState
 
 /** Durable Turn-start boundary: receipt/session/history/Goal/Turn/runtime facts commit together. */
 @Suppress("TooManyFunctions") // Focused helpers share one atomic admission; none is an alternate writer.
@@ -130,7 +130,7 @@ internal class TurnAdmission(
 
     private fun persistRuntime(
         command: TurnAdmissionCommand,
-        control: com.helix.core.agent.RunControlConfig,
+        control: com.hilex.core.agent.RunControlConfig,
     ) {
         val runtimeRecord =
             TurnRuntimeRecordCodec.startRecord(
@@ -165,7 +165,7 @@ internal class TurnAdmission(
                 input.revision == queue.revision && queue.inputId == command.identity.clientRequestId
         val config = input.configuration
         val configuration =
-            com.helix.core.agent.turn.TurnSteeringConfiguration(
+            com.hilex.core.agent.turn.TurnSteeringConfiguration(
                 config.providerId,
                 config.modelId,
                 config.mode,

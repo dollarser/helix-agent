@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.helix.extensions.plugin.PluginMarketplace
-import com.helix.extensions.plugin.PluginPackage
 import com.hilex.app.R
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.plugin.PluginImportError
@@ -31,6 +29,8 @@ import com.hilex.app.plugin.PluginPackagePreview
 import com.hilex.app.plugin.PluginUpdateDiffEvaluator
 import com.hilex.app.plugin.PluginUpdateReport
 import com.hilex.app.ui.rememberImportActionState
+import com.hilex.extensions.plugin.PluginMarketplace
+import com.hilex.extensions.plugin.PluginPackage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

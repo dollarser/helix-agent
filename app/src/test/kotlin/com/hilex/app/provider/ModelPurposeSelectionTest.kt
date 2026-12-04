@@ -1,15 +1,15 @@
 package com.hilex.app.provider
 
-import com.helix.core.model.ModelErrorCode
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.ProviderProvisioningKind
-import com.helix.core.model.ProviderResidence
-import com.helix.provider.api.CapabilitySource
-import com.helix.provider.api.ModelCatalogResult
-import com.helix.provider.api.ModelMetadata
-import com.helix.provider.api.ModelPurpose
-import com.helix.provider.api.ProviderCapabilities
 import com.hilex.app.internal.InMemoryLineStore
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.core.model.ProviderResidence
+import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ModelMetadata
+import com.hilex.provider.api.ModelPurpose
+import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -152,9 +152,9 @@ class ModelPurposeSelectionTest {
                 )
             val store = BuiltInModelCatalogStore(InMemoryLineStore()) { identity }
             val provider =
-                object : com.helix.provider.api.ModelProvider {
+                object : com.hilex.provider.api.ModelProvider {
                     override val descriptor =
-                        com.helix.provider.api.ProviderDescriptor(
+                        com.hilex.provider.api.ProviderDescriptor(
                             BuiltInModel.PROVIDER_ID,
                             "Built-in",
                             BuiltInModel.connection,
@@ -166,15 +166,15 @@ class ModelPurposeSelectionTest {
                         return directory
                     }
 
-                    override suspend fun validateConfiguration(): com.helix.provider.api.ProviderCheckResult =
+                    override suspend fun validateConfiguration(): com.hilex.provider.api.ProviderCheckResult =
                         error("No health probe")
 
-                    override fun stream(request: com.helix.core.model.ModelRequest): Nothing = error("No generation")
+                    override fun stream(request: com.hilex.core.model.ModelRequest): Nothing = error("No generation")
                 }
             val discovery =
                 BuiltInModelDiscovery(
                     store,
-                    object : com.helix.core.model.Clock {
+                    object : com.hilex.core.model.Clock {
                         override fun now() = java.time.Instant.ofEpochMilli(now)
                     },
                     { provider },
@@ -209,7 +209,7 @@ class ModelPurposeSelectionTest {
     @Test fun builtInFeedbackDistinguishesUnclassifiedEmptyAndFailedDirectories() {
         val missing = row(true).copy(builtInCatalog = BuiltInModelCatalog(1, listOf("unclassified")))
         assertEquals(
-            com.helix.feature.conversation.R.string.builtin_model_tasks_missing,
+            com.hilex.feature.conversation.R.string.builtin_model_tasks_missing,
             com.hilex.app.ui
                 .builtInCatalogMessage(missing),
         )
@@ -226,7 +226,7 @@ class ModelPurposeSelectionTest {
         )
         val known = missing.copy(builtInCatalog = BuiltInModelCatalog(1, listOf(BuiltInModel.MODEL_ID)))
         assertEquals(
-            com.helix.feature.conversation.R.string.builtin_model_tasks_missing,
+            com.hilex.feature.conversation.R.string.builtin_model_tasks_missing,
             com.hilex.app.ui
                 .builtInCatalogMessage(known),
         )

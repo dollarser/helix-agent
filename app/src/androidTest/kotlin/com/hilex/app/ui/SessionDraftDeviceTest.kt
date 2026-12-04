@@ -5,13 +5,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,7 +65,7 @@ class SessionDraftDeviceTest {
                             1,
                         )
                     val ownedScope =
-                        com.helix.core.workspace.FileScopePath
+                        com.hilex.core.workspace.FileScopePath
                             .fromModelReference(owned)
                             .scopeId
                     java.nio.file.Files.createDirectories(
@@ -78,14 +78,14 @@ class SessionDraftDeviceTest {
                     }
                     val directory = requireNotNull(chat.screen.value.directoryRef)
                     val workspace =
-                        com.helix.core.workspace.FileScopePath
+                        com.hilex.core.workspace.FileScopePath
                             .fromModelReference(directory)
                             .scopeId
                     assertEquals(ownedScope, workspace)
                     assertEquals("scope:$ownedScope:work", directory)
                     val id = requireNotNull(chat.screen.value.openSessionId)
                     val submission =
-                        com.helix.feature.conversation.input.ChatSubmission(
+                        com.hilex.feature.conversation.input.ChatSubmission(
                             id,
                             0,
                             java.util.UUID

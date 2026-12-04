@@ -9,16 +9,16 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.GoalBudgets
-import com.helix.core.model.NormalizedEndpoint
-import com.helix.core.model.ProviderProtocol
-import com.helix.core.model.SafetyProfile
-import com.helix.core.model.TurnBudgets
-import com.helix.provider.api.ProbeOutcome
-import com.helix.runtime.proot.client.ProotJobClient
-import com.helix.runtime.proot.client.ProotRuntimeSupervisor
-import com.helix.runtime.proot.ipc.ProotRuntimeAvailability
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.GoalBudgets
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.TurnBudgets
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.runtime.proot.client.ProotJobClient
+import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
+import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.proot.ProotJobBindingStore
@@ -33,7 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.Properties
-import com.helix.feature.conversation.R as ConversationR
+import com.hilex.feature.conversation.R as ConversationR
 
 /** Dedicated host fixture owns the remote request while this process is killed. */
 class ProotGoalProcessKillDeviceTest {
@@ -64,13 +64,13 @@ class ProotGoalProcessKillDeviceTest {
                 "result-boundary" -> {
                     val facts = Properties().apply { marker.inputStream().use { load(it) } }
                     val storage =
-                        com.helix.core.storage.HelixStorage
+                        com.hilex.core.storage.HelixStorage
                             .create(app)
                     try {
                         com.hilex.app.infrastructure.agent
                             .TurnRecovery(
                                 storage,
-                                com.helix.core.model
+                                com.hilex.core.model
                                     .SystemClock(),
                             ).recover()
                         pauseProotResultRecovery(app, storage, facts)
@@ -170,7 +170,7 @@ class ProotGoalProcessKillDeviceTest {
     ) {
         com.hilex.app.proot
             .ensureInstalledRuntime(app)
-        check(container.profileStore.profile == com.helix.core.model.SafetyProfile.ADVANCED)
+        check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         assertTrue(ProotToolModule.verifyNow() is ProotRuntimeAvailability.Verified)
         val provider =
             container.providerService.create(
@@ -305,18 +305,18 @@ class ProotGoalProcessKillDeviceTest {
         exerciseRecoveryButtons(facts)
         val terminal = (client.awaitTerminal(id, 100, 10000) as ProotJobClient.AwaitOutcome.Terminal).record
         if (successful) {
-            assertEquals(com.helix.runtime.proot.ipc.ProotJobState.SUCCEEDED, terminal.state)
+            assertEquals(com.hilex.runtime.proot.ipc.ProotJobState.SUCCEEDED, terminal.state)
         } else {
             // Instrumentation teardown may kill the private Runtime along with the host.
             assertTrue(
                 terminal.state in
                     setOf(
-                        com.helix.runtime.proot.ipc.ProotJobState.CANCELLED,
-                        com.helix.runtime.proot.ipc.ProotJobState.ORPHANED,
+                        com.hilex.runtime.proot.ipc.ProotJobState.CANCELLED,
+                        com.hilex.runtime.proot.ipc.ProotJobState.ORPHANED,
                     ),
             )
             if (terminal.state ==
-                com.helix.runtime.proot.ipc.ProotJobState.ORPHANED
+                com.hilex.runtime.proot.ipc.ProotJobState.ORPHANED
             ) {
                 assertEquals(null, terminal.exitCode)
                 assertEquals(null, terminal.reconciledAtEpochMs)

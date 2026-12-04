@@ -15,7 +15,7 @@ class AccountHandoffLiveDeviceTest {
         runBlocking {
             assumeTrue(InstrumentationRegistry.getArguments().getString("accountHandoffAcceptance") == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.hilex.agent.advanced" && android.os.Build.HARDWARE == "ranchu")
+            check(context.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
             val account = (context.applicationContext as HelixApplication).account
             account.restore()
             check(account.signedIn.value) { "Existing signed-in account required" }

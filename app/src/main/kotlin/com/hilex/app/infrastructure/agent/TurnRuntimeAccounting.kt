@@ -1,22 +1,22 @@
 package com.hilex.app.infrastructure.agent
 
-import com.helix.core.agent.RunControlConfig
-import com.helix.core.agent.TurnBudgetTracker
-import com.helix.core.storage.HelixStorage
-import com.helix.core.storage.entity.TurnRuntimeRecordEntity
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TurnBudgetTracker
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.TurnRuntimeRecordEntity
 
 /** Durable monotonic accounting/checkpoint bridge used by the live and rehydrated AgentLoop. */
 internal class TurnRuntimeAccounting(
     private val storage: HelixStorage,
-) : com.helix.core.agent.AgentLoopAccounting {
+) : com.hilex.core.agent.AgentLoopAccounting {
     override suspend fun restore(
         turnId: String,
         providerId: String,
         control: RunControlConfig,
-    ): com.helix.core.agent.LoopUsageSnapshot? {
+    ): com.hilex.core.agent.LoopUsageSnapshot? {
         val record = storage.turnRuntimeRecords.find(turnId) ?: return null
         validate(record, providerId, control)
-        return com.helix.core.agent.LoopUsageSnapshot(
+        return com.hilex.core.agent.LoopUsageSnapshot(
             record.modelId,
             record.consumedModelCalls,
             record.consumedTokens,

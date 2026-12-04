@@ -27,16 +27,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.helix.core.model.OperationEffect
-import com.helix.core.model.OperationRule
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.model.ToolAvailabilityScope
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.storage.repository.SessionPermissionDraft
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
-import com.helix.feature.conversation.presentation.labelRes
-import com.helix.tools.framework.ToolDescriptor
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.ToolAvailabilityScope
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.repository.SessionPermissionDraft
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
+import com.hilex.feature.conversation.presentation.labelRes
+import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.app.R
 import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.chat.TaskDashboardProjection
@@ -50,8 +50,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.helix.feature.conversation.R as ConversationR
-import com.helix.ui.shared.R as SharedR
+import com.hilex.feature.conversation.R as ConversationR
+import com.hilex.ui.shared.R as SharedR
 
 /**
  * The HXA-209 session-authorization settings section (ADR-PERMISSIONS-001). The UI's ONLY path

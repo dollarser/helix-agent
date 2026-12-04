@@ -2,11 +2,11 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.MessageEditResult
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.infrastructure.conversation.UserMessageEditor
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.MessageEditResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

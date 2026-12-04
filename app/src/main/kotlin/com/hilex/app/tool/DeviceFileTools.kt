@@ -1,12 +1,12 @@
 package com.hilex.app.tool
 
-import com.helix.core.model.CancelSignal
-import com.helix.core.model.ToolName
-import com.helix.core.workspace.FileScopePath
-import com.helix.tools.android.AndroidShareTool
-import com.helix.tools.framework.ToolExecutor
-import com.helix.tools.framework.ToolExecutorResult
-import com.helix.tools.framework.ToolRegistry
+import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.ToolName
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.android.AndroidShareTool
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,7 +64,7 @@ internal object DeviceFileTools {
         open: Boolean,
         handoff: Handoff,
     ) = object : ToolExecutor {
-        override fun execute(call: com.helix.tools.framework.ExecutableToolCall): ToolExecutorResult =
+        override fun execute(call: com.hilex.tools.framework.ExecutableToolCall): ToolExecutorResult =
             if (call.cancel.isCancelled()) {
                 ToolExecutorResult.Cancelled
             } else {

@@ -3,19 +3,19 @@ package com.hilex.app.eval
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.helix.core.model.AgentMode
-import com.helix.core.model.SessionPermissionMode
-import com.helix.core.policy.SessionPermissionConfig
-import com.helix.core.workspace.FileScopePath
-import com.helix.feature.conversation.input.ChatSubmission
-import com.helix.feature.conversation.input.ChatSubmissionOutcome
-import com.helix.provider.api.wire.WireClient
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.proot.LogComparisonWire
 import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,7 +42,7 @@ class FileLocationModelDeviceTest {
             assumeTrue(args.getString(acceptance.argument) == "true")
             val layout = FileLocationLayout.valueOf(args.getString("fileLocationLayout") ?: "BASELINE")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            check(app.packageName in setOf("com.hilex.agent.advanced", "com.hilex.agent.advanced.asrvalidation"))
+            check(app.packageName in setOf("com.hilex.agent.pro", "com.hilex.agent.pro.asrvalidation"))
             val c = app.awaitAppContainer()
             app.account.restore()
             check(app.account.signedIn.value) { "Model account unavailable: ${app.account.status.value}" }
@@ -51,7 +51,7 @@ class FileLocationModelDeviceTest {
                     .listActive()
                     .isEmpty(),
             )
-            check(c.memory?.list(com.helix.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
+            check(c.memory?.list(com.hilex.core.workspace.memory.MemoryScope.Global).isNullOrEmpty())
             val suffix = UUID.randomUUID().toString().take(8)
             val directory = File(app.cacheDir, "file-location-model/$suffix").apply { check(mkdirs()) }
             val session =

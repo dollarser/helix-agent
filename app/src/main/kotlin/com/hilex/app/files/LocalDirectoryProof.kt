@@ -1,6 +1,6 @@
 package com.hilex.app.files
 
-import com.helix.core.workspace.FileScopePath
+import com.hilex.core.workspace.FileScopePath
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path

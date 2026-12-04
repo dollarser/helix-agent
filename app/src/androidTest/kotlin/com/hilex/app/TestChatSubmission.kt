@@ -1,9 +1,9 @@
 package com.hilex.app
 
-import com.helix.core.model.AgentMode
-import com.helix.core.model.TurnBudgets
-import com.helix.feature.conversation.application.ChatService
-import com.helix.feature.conversation.input.ChatSubmission
+import com.hilex.core.model.AgentMode
+import com.hilex.core.model.TurnBudgets
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.input.ChatSubmission
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout

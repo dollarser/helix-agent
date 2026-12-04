@@ -1,9 +1,9 @@
 package com.hilex.app.infrastructure.conversation
 
-import com.helix.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmission
 
 internal fun ChatSubmission.toInputSnapshot() =
-    com.helix.core.storage.input.ComposerInputSnapshot(
+    com.hilex.core.storage.input.ComposerInputSnapshot(
         sessionId,
         revision,
         clientRequestId,
@@ -16,13 +16,13 @@ internal fun ChatSubmission.toInputSnapshot() =
         expectedTurnId,
         referenceSourceSessionId,
         referenceKind?.name,
-        com.helix.core.model.input.InputSkillActivations
+        com.hilex.core.model.input.InputSkillActivations
             .encode(skillActivations),
-        com.helix.core.model.input.KnowledgeReferenceCodec
+        com.hilex.core.model.input.KnowledgeReferenceCodec
             .encode(knowledgeReferences),
     )
 
-internal fun com.helix.core.storage.input.ComposerInputSnapshot.toSubmission(): ChatSubmission {
+internal fun com.hilex.core.storage.input.ComposerInputSnapshot.toSubmission(): ChatSubmission {
     val ids =
         kotlinx.serialization.json.Json.parseToJsonElement(
             attachmentIdsJson,
@@ -36,14 +36,14 @@ internal fun com.helix.core.storage.input.ComposerInputSnapshot.toSubmission(): 
             (it as kotlinx.serialization.json.JsonPrimitive).content
         },
         revisedMessageId,
-        com.helix.core.model.input.SessionInputDelivery
+        com.hilex.core.model.input.SessionInputDelivery
             .valueOf(delivery),
         expectedTurnId,
         referenceSourceSessionId,
-        referenceKind?.let(com.helix.core.model.input.ConversationReferenceKind::valueOf),
-        com.helix.core.model.input.InputSkillActivations
+        referenceKind?.let(com.hilex.core.model.input.ConversationReferenceKind::valueOf),
+        com.hilex.core.model.input.InputSkillActivations
             .decode(skillActivationsJson),
-        com.helix.core.model.input.KnowledgeReferenceCodec
+        com.hilex.core.model.input.KnowledgeReferenceCodec
             .decode(knowledgeReferencesJson),
     )
 }

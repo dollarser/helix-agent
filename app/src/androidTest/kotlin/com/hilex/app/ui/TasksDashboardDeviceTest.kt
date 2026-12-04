@@ -6,10 +6,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import com.helix.core.model.PlanArtifact
-import com.helix.core.model.PlanId
-import com.helix.core.model.PlanStep
 import com.hilex.app.MainActivity
+import com.hilex.core.model.PlanArtifact
+import com.hilex.core.model.PlanId
+import com.hilex.core.model.PlanStep
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test

@@ -1,15 +1,15 @@
 package com.hilex.app.knowledge
 
-import com.helix.core.model.input.KnowledgeReference
-import com.helix.core.model.input.KnowledgeReferences
-import com.helix.core.storage.repository.SessionHistoryCaller
-import com.helix.core.storage.repository.SessionInputState
-import com.helix.tools.framework.ExecutableToolCall
+import com.hilex.core.model.input.KnowledgeReference
+import com.hilex.core.model.input.KnowledgeReferences
+import com.hilex.core.storage.repository.SessionHistoryCaller
+import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.tools.framework.ExecutableToolCall
 
 /** Durable target-conversation grant; model-supplied IDs never create authority. */
 internal class KnowledgeToolBackend(
-    private val history: com.helix.core.storage.repository.SessionHistoryRepository,
-    private val input: (String) -> com.helix.core.storage.repository.SessionInputRecord?,
+    private val history: com.hilex.core.storage.repository.SessionHistoryRepository,
+    private val input: (String) -> com.hilex.core.storage.repository.SessionInputRecord?,
     private val global: KnowledgeReadTools.Library,
 ) : KnowledgeReadTools.Backend {
     private fun caller(call: ExecutableToolCall) =

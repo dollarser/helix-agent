@@ -1,16 +1,16 @@
 package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
-import com.helix.core.model.ModelRole
-import com.helix.core.storage.HelixStorage
-import com.helix.feature.conversation.application.ConversationHistoryRequest
-import com.helix.feature.conversation.presentation.ChatScreenState
-import com.helix.feature.conversation.presentation.ToolTimelineRow
-import com.helix.feature.conversation.presentation.conversationScreenProjection
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader
+import com.hilex.core.model.ModelRole
+import com.hilex.core.storage.HelixStorage
+import com.hilex.feature.conversation.application.ConversationHistoryRequest
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.feature.conversation.presentation.ToolTimelineRow
+import com.hilex.feature.conversation.presentation.conversationScreenProjection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,7 +33,7 @@ class ChatScreenProjectionDeviceTest {
                     storage.toolResults.append("r$i", "local$i", "COMPLETED", "result $i", null)
                     storage.turns.updateState(
                         storage.turns.resolve("t$i"),
-                        com.helix.core.model.TurnState.INTERRUPTED,
+                        com.hilex.core.model.TurnState.INTERRUPTED,
                         0,
                         i.toLong() + 1,
                         null,
