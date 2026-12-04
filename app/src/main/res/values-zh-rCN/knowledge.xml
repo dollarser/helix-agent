@@ -21,7 +21,7 @@
     <string name="knowledge_retry">重试本机提取 / 公开链接</string>
     <string name="knowledge_reference">将选中资料引用加入聊天草稿</string>
     <string name="knowledge_no_viewer">没有可打开此原件的应用。</string>
-    <string name="knowledge_share_target">收集到 Helix</string>
+    <string name="knowledge_share_target">收集到 Hilex</string>
     <string name="knowledge_visual_reading_hint">在会话中添加图片，或用文档工具查看扫描 PDF，即可让视觉模型识别。核对后再保存为知识。</string>
     <string name="knowledge_pending_title">未完成的保存</string>
     <string name="knowledge_pending_missing">未找到保存记录 %1$s 的文档。可以移除此提醒。</string>

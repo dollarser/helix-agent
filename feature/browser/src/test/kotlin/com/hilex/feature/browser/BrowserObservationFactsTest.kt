@@ -108,6 +108,9 @@ class BrowserObservationFactsTest {
                     true,
                 ).truncated,
         )
+        val uncaptured = BrowserObservationFacts.find(snapshot.copy(truncated = true), "missing", false)
+        assertEquals(0, uncaptured.matchCount)
+        assertTrue(uncaptured.truncated)
         assertTrue(BrowserObservationFacts.find(snapshot, "missing", true).observationExpired)
     }
 }

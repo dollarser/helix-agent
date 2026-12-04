@@ -16,6 +16,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 - 私有进程共享应用 UID、文件系统权限和网络能力。PRoot 是可信开发者执行环境，不是恶意代码沙箱，不保证离线、只读工作区或订阅凭据隔离。QuickJS 使用 isolated UID；生成代码不在主进程执行。
 - 凭据由订阅模块管理，正常 API 不返回 token；同 UID 代码仍可能访问应用数据。可用模式不能虚构运行时隔离，限制写/网络须有真实机制或拒绝无法约束的调用。
 - 冷绑定只由用户验证、修复、登录或获准执行发起，启动应用、切换 Profile、被动 Registry 不启动执行。Runtime 进程不执行主应用 AppContainer/Room 的启动恢复。
+- 两个客户端以 `context.packageName` 和服务类构造显式组件。PRoot 与订阅服务在 Binder 事务内核对调用 UID、该 UID 唯一所属的宿主包和当前签名证书；身份不符即拒绝。协议版本均为 1。
 - 私有 Binder/PFD 传输有界、校验完整性并绑定 Job ID、generation、目标与 owner。主应用拥有任务和授权，Runtime 拥有执行及退出事实，UI 仅发出用户意图与观察。
 - 同步 Job 在 owner 丢失后遵守取消与结算；明确获准的 detached Job 由有期限 Runtime owner 管理，不把所有命令默认为持久后台任务。仅在 Android 实际允许的运行窗口启动/保活，系统拒绝、超时、停止后如实释放。
 - Binder 断开、超时和进程死亡查询原 Job；未知副作用进入待核查，不盲目重放。终态、取消、失败、EOF 和未知结果都持久化，导回输出经身份、哈希、scope 与冲突检查。

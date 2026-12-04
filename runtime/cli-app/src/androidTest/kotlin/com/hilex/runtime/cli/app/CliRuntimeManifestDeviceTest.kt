@@ -29,6 +29,11 @@ import java.util.concurrent.TimeUnit
 class CliRuntimeManifestDeviceTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
+    @Test fun callerVerifierRequiresTheHostUid() {
+        assertTrue(CliCallerVerifier.verify(context, android.os.Process.myUid()))
+        assertFalse(CliCallerVerifier.verify(context, android.os.Process.SYSTEM_UID))
+    }
+
     @Test fun codexTokenEndpointIsReachableWithoutCredentials() {
         requirePublicEndpointOptIn()
         val request =

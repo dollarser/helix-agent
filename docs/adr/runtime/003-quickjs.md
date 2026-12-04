@@ -122,3 +122,15 @@ Codex app-server 分开处理新建 Turn 与针对已有 Turn 的中断。Helix 
 设备控制测试与 `js-004` 在观察到同一执行的 `EVALUATING` 后发出停止，以覆盖脚本已经进入求值的竞态窗口。工具记录进入 `RUNNING` 只能证明调度已开始。停止是否生效仍按执行结果与持久化审计判定，`FINISHED` 本身不说明脚本如何结束。
 
 聊天层的 Stop 沿用 [Codex App Server](https://developers.openai.com/codex/app-server/) 显式请求 `turn/interrupt`、另行接收 `turn/completed`，以及 [Claude Code 交互模式](https://code.claude.com/docs/en/interactive-mode#keyboard-shortcuts) 用 Esc 中断当前操作的先例。`CODE_STATE` 是 Helix 在 Android 上辨认执行阶段的内部证据，不是模型参数，也不要求其他产品提供相同的运行时查询。
+
+## Decision history — 2026-12-04 原生 API 与委托工具的说明
+
+`code_javascript_run` 的工具说明分别示范两种调用。在已启用原生访问时，脚本可用 `native.java.staticField` 读取静态字段，用 `native.java.call` 调用不透明 Java 句柄的方法。需要另一个 Helix 工具时，用 `helix.call` 或 `helix.callAsync` 委托宿主调度，并检查返回状态。文件读取示例保留分页与结果检查。这样模型可以按所需操作选择调用方式；只有委托工具才会产生子工具回执。[工具说明](../../../runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/tool/CodeJavascriptRunTool.kt) · [Anthropic 程序化工具调用](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
+
+Developer Debug 在 API 36 的设备回归直接读取示例以外的 `Build.HARDWARE`，返回值与同设备 Android API 一致。完整 Debug 门禁和 Developer AndroidTest 构建通过。[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/chat/NativeJavascriptDeviceTest.kt)
+
+同一候选在日常 API 36 上另开两个完全访问会话，发送前及入库后逐字核对英文问题。询问手机型号和 Android 版本时模型搜索三次，询问硬件平台时搜索四次，两轮均回答无法读取。七份搜索结果和两轮逐次模型请求的工具清单均未出现 `code_javascript_run`。这两个问题均停在工具发现阶段，无法据此判断新示例对模型编写脚本的效果。原始回执与答复在 `build/native-guidance-live-0.json` 和 `build/native-guidance-live-1.json`。
+
+## Decision history — 2026-12-04 脚本权限的设置入口
+
+“脚本调用工具”和“JavaScript 原生访问”统一位于设置 → 权限与安全，而非通用偏好或终端。前者控制脚本能否委托当前会话的工具，不替代逐次授权；后者允许在应用权限内访问原生 API、文件和网络，且影响省略 `access` 时的执行方式。两者独立保存，均保留原有默认值、显式关闭、撤销和原生开启确认。此分类沿用[执行与审批分层的先例](../../evidence/research-history/execution-engine-comparison.md)及[设置导航评审](../../../reviews/2026-09-24/helix-ui-navigation-settings-review-2026-09-24.md)，不新增执行能力。旧页没有纯偏好项；Linux 维护只归 Pro 终端。

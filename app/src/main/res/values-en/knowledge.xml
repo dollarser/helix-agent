@@ -21,7 +21,7 @@
     <string name="knowledge_retry">Retry local extraction / public link</string>
     <string name="knowledge_reference">Add selected reference to chat draft</string>
     <string name="knowledge_no_viewer">No application can open this original file.</string>
-    <string name="knowledge_share_target">Collect in Helix</string>
+    <string name="knowledge_share_target">Collect in Hilex</string>
     <string name="knowledge_visual_reading_hint">Attach an image in chat, or view scanned PDF pages with document tools, to use the vision model. Review the result before saving it as knowledge.</string>
     <string name="knowledge_pending_title">Unfinished saves</string>
     <string name="knowledge_pending_missing">The document for save %1$s is missing. You can dismiss this notice.</string>

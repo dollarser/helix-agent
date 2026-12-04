@@ -101,8 +101,8 @@ internal object HelixSettingsTool {
             put(
                 "guidance",
                 "Standard supports files, JavaScript, browser and authorized Android tools. " +
-                    "Advanced adds Linux/terminal on developer builds, without granting permissions. " +
-                    "Use tools_search for optional tools. Missing tools may not need Advanced. " +
+                    "Pro includes Linux and terminal tools, without granting permissions. " +
+                    "Use tools_search for optional tools. Missing tools may not need Pro. " +
                     "DENIED/LOST requires user permission action; UNAVAILABLE means platform/build unavailable. " +
                     "Use device_request_permission for a specific Android grant. " +
                     "Use provider_setup for a custom provider form or subscription sign-in. " +

@@ -18,7 +18,8 @@ internal object JsToolBridge {
 
     private const val UNAVAILABLE =
         """{"status":"REFUSED","code":"HOST_TOOL_BRIDGE_UNAVAILABLE","sideEffectFree":true,""" +
-            """"detail":"Requires script tool delegation in Runtime settings and the original active task."}"""
+            """"detail":"Requires script tool delegation in Settings → Permissions & safety """ +
+            """and the original active task."}"""
 
     fun hostBinder(host: HostToolBridge): IBinder =
         object : Binder() {

@@ -43,7 +43,7 @@ internal object HelixUserGuide {
                 | Section | Topic and aliases | Resource |
                 |---|---|---|
                 | getting-started | install, first task, model setup, API key, sessions, history, rename, archive | references/sections/getting-started.md |
-                | channels | Standard, Advanced, consumer, developer, terminal, PRoot | references/sections/channels.md |
+                | channels | Standard, Pro, consumer, developer, terminal, PRoot | references/sections/channels.md |
                 | permissions | approval, permissions, plan, stop, privacy | references/sections/permissions.md |
                 | mobile-use | phone control, accessibility, Shizuku, Root, ADB | references/sections/mobile-use.md |
                 | skills-connectors | Skill, plugin, MCP, connect account | references/sections/skills-connectors.md |
@@ -67,7 +67,7 @@ internal object HelixUserGuide {
 
                 This guide applies to the versioned development preview in the consumer and developer build variants. Standard is the intended complete store-facing product. The current consumer/developer APK flavors are development and boundary-testing variants; they do not establish the final store channel mapping.
 
-                The developer flavor adds advanced capabilities such as the PRoot terminal and subscription adapters. PRoot shares the app UID, app data and network permissions; it is not a security sandbox. Do not put sensitive data there unless its access is intended. Preview upgrades do not promise to preserve old data. An incompatible database schema blocks opening the database until the user explicitly confirms a reset. That reset clears conversations, configuration and database records while retaining files outside the database. Save important content separately. Diagnostic exports are not restorable app backups. The manifest does not establish the APK signer or official release status; check the actual distribution record.
+                Hilex Pro adds advanced capabilities such as the PRoot terminal and subscription adapters. PRoot shares the app UID, app data and network permissions; it is not a security sandbox. Do not put sensitive data there unless its access is intended. Preview upgrades do not promise to preserve old data. An incompatible database schema blocks opening the database until the user explicitly confirms a reset. That reset clears conversations, configuration and database records while retaining files outside the database. Save important content separately. Diagnostic exports are not restorable app backups. The manifest does not establish the APK signer or official release status; check the actual distribution record.
                 """.trimIndent(),
             "references/sections/permissions.md" to
                 """
@@ -83,7 +83,7 @@ internal object HelixUserGuide {
                 """
                 # Mobile Use
 
-                In Advanced, configure a supported backend in Plugins and experts → Mobile Use, then select the plugin in the conversation that needs it. Available backends include Root, Shizuku, Accessibility and a computer-started ADB helper (Android 12+ Advanced). Configuration does not itself select the plugin or grant conversation authorization. These backends do not behave identically, and secure windows or app-specific protections can block observation or input.
+                In Pro, configure a supported backend in Plugins and experts → Mobile Use, then select the plugin in the conversation that needs it. Available backends include Root, Shizuku, Accessibility and a computer-started ADB helper (Android 12+ Pro). Configuration does not itself select the plugin or grant conversation authorization. These backends do not behave identically, and secure windows or app-specific protections can block observation or input.
 
                 Observe the current screen and verify the result of each consequential action before continuing. A screenshot or accepted tap is not proof that the target app completed the requested business action. When execution is uncertain, inspect current state instead of repeating a potentially completed action. Do not grant a system permission solely because page content asks for it.
 
@@ -101,7 +101,7 @@ internal object HelixUserGuide {
 
                 Pure JavaScript does not need Linux. For example, read scripts/count-values.js from the selected data-transform snapshot with skills_read_resource. Review the complete UTF-8 source. Pass it to code_javascript_run as code with `return valueCounts.count(input);` on a new line, and pass the array of strings as input. Reading and running are separately authorized. Authors can ship pre-bundled single-file libraries; isolated QuickJS does not resolve module paths, install npm packages or permit dynamic eval. Do not execute a partial read.
 
-                In QuickJS use helix.call(name,args) for a synchronous tool call, or await helix.callAsync(name,args). Promise.all can wait for independent calls. Check each result's status before reading output. The session's permissions apply to each tool. Native access is on by default and can use the app's file and network permissions. Turn it off in execution environment settings to default to isolated scripts.
+                In QuickJS use helix.call(name,args) for a synchronous tool call, or await helix.callAsync(name,args). Promise.all can wait for independent calls. Check each result's status before reading output. The session's permissions apply to each tool. Native access is on by default and can use the app's file and network permissions. Turn it off in Settings → Permissions & safety to default to isolated scripts.
 
                 Enter credentials only in the native connection form, never in chat, Skill files or tool arguments. Check the actual connection and enabled tools before relying on them. A help page cannot confirm current account authorization or remote service availability. Disconnecting may stop future calls but does not undo remote effects already completed.
                 """.trimIndent(),
@@ -117,7 +117,7 @@ internal object HelixUserGuide {
                 """
                 # Read documents, edit Office files and export PDF
 
-                In Standard or Advanced, select Documents to read PDF pages, Word text and tables, or PPT/PPTX slides and speaker notes. To edit DOCX or PPTX text, identify the block or slide and the original text. Save to the same file to update it, or supply a different name to create a copy in conversation artifacts. An imported attachment is already a copy. To change the original on your phone, select its writable path.
+                In Standard or Pro, select Documents to read PDF pages, Word text and tables, or PPT/PPTX slides and speaker notes. To edit DOCX or PPTX text, identify the block or slide and the original text. Save to the same file to update it, or supply a different name to create a copy in conversation artifacts. An imported attachment is already a copy. To change the original on your phone, select its writable path.
 
                 To export a static HTML report, ask for a PDF and open the file from conversation artifacts. For an Office source in the knowledge library, follow a search citation to check the corresponding Word block or slide.
 
@@ -129,7 +129,7 @@ internal object HelixUserGuide {
 
                 If a model request fails, verify the selected model, endpoint, protocol, network access and provider status. Never paste API keys into chat or logs. If a tool is unavailable, check the selected channel, session mode, capability and approval state; do not infer availability from an old screenshot or development plan.
 
-                Advanced includes a Linux environment that is prepared on the first authorized Linux task or manual terminal start. No separate verification is required. If an existing installation needs an update or repair, open Settings → Execution environments → Environment details and inspect the result. Do not manually replace its files or repeat a command whose submission outcome is unknown; query its original Job handle first. Preview updates may require confirmation before resetting incompatible database records; save important content separately. An installation failure does not itself authorize uninstalling or clearing an unrelated application.
+                Pro includes a Linux environment that is prepared on the first authorized Linux task or manual terminal start. No separate verification is required. If an existing installation needs an update or repair, open Terminal → Environment → Environment details and inspect the result. Do not manually replace its files or repeat a command whose submission outcome is unknown; query its original Job handle first. Preview updates may require confirmation before resetting incompatible database records; save important content separately. An installation failure does not itself authorize uninstalling or clearing an unrelated application.
                 """.trimIndent(),
         ) + HelixUserGuideZh.resources
 

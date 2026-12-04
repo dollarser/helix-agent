@@ -206,7 +206,7 @@ private fun UpdateCheckDialog(
                 TextButton(onClick = { openUrl(release.apkUrl) }, modifier = Modifier.testTag("update-download")) {
                     Text(stringResource(R.string.update_download))
                 }
-            } else if (state.failure != null) {
+            } else if (state.failure != null && state.failure != UpdateFailure.NOT_PUBLISHED) {
                 TextButton(onClick = retry, modifier = Modifier.testTag("update-retry")) {
                     Text(stringResource(R.string.update_retry))
                 }
@@ -226,12 +226,8 @@ private fun statusMessage(state: UpdateDialogState): Int =
             updateFailureMessage(state.failure)
         }
 
-        state.result == UpdateCheck.Current -> {
-            R.string.update_current
-        }
-
-        state.result == UpdateCheck.NoCompatibleRelease -> {
-            R.string.update_no_compatible
+        state.result == UpdateCheck.Current || state.result == UpdateCheck.NoCompatibleRelease -> {
+            R.string.update_none
         }
 
         else -> {
@@ -242,7 +238,7 @@ private fun statusMessage(state: UpdateDialogState): Int =
 internal fun updateFailureMessage(failure: UpdateFailure): Int =
     when (failure) {
         UpdateFailure.NETWORK -> R.string.update_network_failed
-        UpdateFailure.NOT_PUBLISHED -> R.string.update_not_published
+        UpdateFailure.NOT_PUBLISHED -> R.string.update_none
         UpdateFailure.INVALID_MANIFEST -> R.string.update_invalid_manifest
         UpdateFailure.UNSUPPORTED_VERSION -> R.string.update_unsupported_version
     }

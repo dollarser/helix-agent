@@ -37,6 +37,7 @@ import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.proot.ProotToolModule
+import com.hilex.app.terminal.ManualTerminalModule
 import com.hilex.core.model.Capability
 import com.hilex.core.policy.CapabilityCenter
 import com.hilex.core.policy.GrantState
@@ -61,7 +62,6 @@ internal fun CapabilitiesScreenDestination(
     container: AppContainer,
     onOpenSystemPermissions: () -> Unit,
     onOpenSafety: () -> Unit,
-    onOpenRuntime: () -> Unit,
     onOpenExtensions: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -71,7 +71,7 @@ internal fun CapabilitiesScreenDestination(
 
     LaunchedEffect(revision) {
         // buildCapabilityRows hits the live resolver (and the audit recorder → Room), so it
-        // runs off the main thread, matching how ProotRuntimeSection refreshes.
+        // runs off the main thread.
         rows =
             withContext(Dispatchers.IO) {
                 buildCapabilityRows(container.capabilityCenter, container.pluginService)
@@ -83,7 +83,7 @@ internal fun CapabilitiesScreenDestination(
             onTestNotification = { postTestNotification(context) },
             onOpenSystemPermissions = onOpenSystemPermissions,
             onOpenSafety = onOpenSafety,
-            onOpenRuntime = onOpenRuntime,
+            onOpenRuntime = { ManualTerminalModule.open(context, ".", openLinuxEnvironment = true) },
             onOpenExtensions = onOpenExtensions,
         )
 

@@ -6,17 +6,16 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_variant">%1$s · %2$s · %3$s</string>
     <string name="update_version_code_warning">The Android version code has not increased. Android may refuse an in-place update. Do not uninstall or clear app data to work around this.</string>
-    <string name="update_browser_handoff">The browser will download the APK. Installation requires your separate confirmation. Android checks the package and signature; Helix has not verified the downloaded file.</string>
+    <string name="update_browser_handoff">The browser will download the APK. Installation requires your separate confirmation. Android checks the package and signature; Hilex has not verified the downloaded file.</string>
     <string name="update_open_failed">Could not open the browser.</string>
     <string name="update_details">View update details</string>
     <string name="update_download">Open download</string>
     <string name="update_retry">Retry</string>
     <string name="update_close">Close</string>
     <string name="update_network_failed">Could not load the release list. Check your connection and try again.</string>
-    <string name="update_not_published">The release list has not been published yet.</string>
     <string name="update_invalid_manifest">Could not verify the release list. Try again later.</string>
     <string name="update_unsupported_version">Could not compare the installed version.</string>
-    <string name="update_current">You have the latest version for this channel and device.</string>
+    <string name="update_none">No updates available.</string>
     <string name="update_no_compatible">No download is available for this channel and device.</string>
     <string name="update_checking">Checking…</string>
 </resources>

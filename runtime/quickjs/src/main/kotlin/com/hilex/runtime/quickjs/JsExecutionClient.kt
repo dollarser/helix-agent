@@ -108,7 +108,7 @@ class JsExecutionClient(
             return JsExecutionResult.clientFailure(
                 params.executionId,
                 JsExecutionStatus.REQUEST_REJECTED,
-                "QUICKJS_NATIVE_ACCESS_DISABLED: native access is disabled in Runtime settings. " +
+                "QUICKJS_NATIVE_ACCESS_DISABLED: native access is disabled in Settings → Permissions & safety. " +
                     "Not executed. Use read/write/files_mkdir for workspace files, " +
                     "or access=isolated for offline computation; " +
                     "isolated code cannot access files. Do not retry native access without a user settings change.",

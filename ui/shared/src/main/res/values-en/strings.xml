@@ -44,7 +44,7 @@
     <string name="nav_expanded">Expanded</string>
     <string name="nav_collapsed">Collapsed</string>
     <string name="chat_details_close">Close</string>
-    <string name="builtin_model_title">Helix built-in model</string>
+    <string name="builtin_model_title">Hilex built-in model</string>
     <string name="local_model_title">On-device</string>
     <string name="provider_group_api">API</string>
     <string name="provider_group_account">Subscriptions</string>

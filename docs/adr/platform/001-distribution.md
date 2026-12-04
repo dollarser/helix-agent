@@ -17,7 +17,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 Standard 是完整产品体验，不是只读或聊天试用版。consumer/developer 是构建能力集合，不能与审批模式混为一谈；会话授权预设两变体均可提供，实际能力仍以制品和系统授权为准。
 
-能力只由构建渠道决定，不再提供应用内 Standard/Advanced 运行档位或“权限模式”选择。Developer 固定为 Advanced，包含该渠道的全部能力；Consumer 固定为 Standard，保留渠道允许的完整产品能力。渠道身份不从偏好、备份、模型或扩展元数据读取，不存在切换确认、退出 Advanced 或先切换再使用的前置步骤。
+能力只由构建渠道决定，不再提供应用内 Standard/Pro 运行档位或“权限模式”选择。Developer 固定为 Pro，包含该渠道的全部能力；Consumer 固定为 Standard，保留渠道允许的完整产品能力。渠道身份不从偏好、备份、模型或扩展元数据读取，不存在切换确认、退出 Pro 或先切换再使用的前置步骤。
 
 “全部能力”指可用的能力集合，不是授权全放行：会话审批预设、目录/文件范围、LAN origin、Android 权限、Root/Shizuku 授权、执行域准备及物理容量仍分别检查；不自动创建授权、安装运行环境、连接服务或消费账号。运行环境继续按已接受的首次使用准备流程执行。
 
@@ -35,19 +35,19 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 开发预览版不承诺保留旧数据，不以旧会话/配置迁移或无损覆盖升级作为发布前置。不兼容数据库继续按现行开发 baseline 重建，数据库外文件按现有范围保留；发布说明和随包帮助必须明确这一限制。此决定不授权删除任意日常安装、用户文件或其他应用数据，也不等于正式发行身份和长期升级契约已经确定。
 
-首次正式发行使用独立 Android 安装身份。Standard 为 `com.hilex.agent`，Advanced 为 `com.hilex.agent.advanced`。用户可保留已安装的 `0.0.15` 预览版并独立安装正式版，正式版从自己的应用私有数据目录开始使用。长期签名及正式版之间的升级承诺由 [HXA-122](../../development/tasks/HXA-122.md) 维护。
+首次正式发行使用独立 Android 安装身份。Standard 为 `com.hilex.agent`，Hilex Pro 为 `com.hilex.agent.pro`。用户可保留已安装的 `0.0.15` 预览版并独立安装正式版，正式版从自己的应用私有数据目录开始使用。长期签名及正式版之间的升级承诺由 [HXA-122](../../development/tasks/HXA-122.md) 维护。
 
 ### ModelScope 更新发现
 
 两渠道在手机本地自然日首次进入前台主界面时异步读取 ModelScope 公开更新清单。检查不阻塞启动，只有发现匹配本包名和 ABI 的更高版本才显示提示。自动检查失败时当天仍可在「设置 → 关于 Helix」手动重试；应用关闭时不定时唤醒。关于页「下载」直接打开清单中匹配当前包名和设备 ABI 的最新 APK，即使当前已安装同一版本也可下载。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
 
-固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/releases/update-manifest.json`。`0.0.15` 固定读取根 `resolve/master/update-manifest.json`：迁移时该清单只列真实旧包名的 `0.0.16` APK。`0.0.16` 读取正式清单，以预览包名选择同渠道正式包（`com.helix.agent` → `com.hilex.agent`；`com.helix.agent.developer` → `com.hilex.agent.advanced`）。正式包是独立安装，不是覆盖升级。`0.1.0` 及以后仅按自身正式包名选择，不回退到根入口。入口与实际发布可用性须在每次发布时独立验证；404 显示「尚未发布」，不能当作已是最新。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，网络失败、格式不合法、未发布和没有匹配制品均给出明确结果与重试/手动下载入口。
+固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/releases/update-manifest.json`。`0.0.15` 固定读取根 `resolve/master/update-manifest.json`：迁移时该清单只列真实旧包名的 `0.0.16` APK。最初发布的 `0.0.16` 读取正式清单，以预览包名选择同渠道正式包（`com.helix.agent` → `com.hilex.agent`；`com.helix.agent.developer` → `com.hilex.agent.advanced`）。正式包是独立安装，不是覆盖升级。`0.1.0` 及以后仅按自身正式包名选择，不回退到根入口。入口与实际发布可用性须在每次发布时独立验证；404 记录清单未发布的诊断日志。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，每次阻塞连接/读取最长 10 秒（取消后最多等待当前阻塞操作结束）；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，清单未发布、没有匹配制品及当前无需更新均显示「暂无可用更新」。网络或清单格式错误保留失败提示和重试入口。
 
 清单格式固定 `schemaVersion: 1`，`releases` 为 1–32 项数组。每项包含：
 
 - `versionName`：语义版本（主/次/补丁与可选预发布、构建标签）；检测按其优先级比较，忽略构建标签，不以字符串字典序或固定的 Android versionCode 代替。
 - `versionCode`：APK 的真实正整数版本号，当前仍为 1；清单和实现不得擅自递增。新版本名而 versionCode 不大于当前安装时，提示系统可能拒绝覆盖，不引导卸载/清除数据。
-- `packageName`：当前支持的 `com.hilex.agent`（Standard）或 `com.hilex.agent.advanced`（Advanced），只匹配本机安装身份。正式清单出现预览或未知包名时整份无效。
+- `packageName`：当前支持的 `com.hilex.agent`（Standard）或 `com.hilex.agent.pro`（Pro），只匹配本机安装身份。正式清单出现预览或未知包名时整份无效。
 - `abis`：非空且不重复的 `arm64-v8a` / `x86_64` 列表，按本机支持的 ABI 选择。包名、版本名和 ABI 不允许重复歧义制品；优先最高版本，再按设备 ABI 优先级选择。
 - `apkUrl`：固定仓库 `resolve/master/releases/v<versionName>/<filename>.apk` 的 HTTPS 直链；禁止其他仓库、查询/片段、用户信息、编码路径、路径穿越或非 APK 目标。发布使用 `releases/v<versionName>/` 下不可覆盖的制品路径，清单只在 APK 上传并核验后最后发布。入口不锁定某个版本，不把 README 等非 APK 文件的上传时间作为更新依据。
 - `sha256` / `sizeBytes`：从实际最终 APK 计算的 64 位小写十六进制摘要和字节大小，用于发布校验及显示；清单本身不是 APK 签名证明，当前浏览器下载方案不冒充应用内哈希/签名验证。
@@ -84,6 +84,8 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 ## Decision history
 
+- 2026-12-04：手动检查将清单 HTTP 404、无兼容安装包及版本无需更新统一显示为「暂无可用更新」。HTTP 404 的具体原因进入日志，自动检查继续安静结束。
+
 - 2026-12-03：Owner 将正式入口定为 `releases/update-manifest.json`。根清单从冻结 `0.0.15` 改为仅提供同旧包名的 `0.0.16` 过渡包；跨包名的渠道映射只在过渡客户端完成，不在任一清单冒用包名。
 
 - 2026-12-03：正式版的前台检查、手动检查与关于页下载共用独立清单，按正式包名和 ABI 选择制品并显示对应渠道名。预览清单入口及其最后发布内容保持冻结。
@@ -106,3 +108,7 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - 2026-11-22：Owner 取消 Developer 的逐目录二次勾选。目录表定义可识别的 scope，系统 grant 决定其当前可用性；移除持久开关，保留会话工具授权和路径包含性检查。
 
 - 2026-11-27：Owner 将系统共享卷和对应 Agent 能力统一到两渠道，取代固定公共目录表。商店声明与审核仍按实际分发目标办理。[Android 所有文件访问](https://developer.android.com/training/data-storage/manage-all-files)
+
+- 2026-12-04：正式版 developer 渠道的应用名为 Hilex Pro，渠道简称 Pro；consumer 渠道的应用名为 Hilex，渠道简称 Standard。应用界面、更新选择和现行发版说明使用对应展示名。Android 安装身份、更新清单匹配、制品 URL 和已发布预览版记录沿用原值。
+
+- 2026-12-04：正式 Pro 安装身份定为 `com.hilex.agent.pro`，Standard 不变。最初发布的 0.0.16 逐条校验正式包名，遇到 `.pro` 两个渠道都会拒绝整份清单；已安装者需手动安装修订过渡包或直接安装正式应用。修订过渡包保持原预览安装身份与签名。Owner 仅对此次 0.0.16 明确授权：在双渠道新 APK 验签、覆盖安装与更新选择通过后，以新源码和附件替换原标签和发行制品，并同步公开清单的大小及摘要。

@@ -10,7 +10,7 @@ internal object DistributionModuleRegistry {
 
     /**
      * Developer-only module markers compiled into this flavor. The hard references keep the
-     * marker classes — and their `HELIX_DEVELOPER_ONLY_*` probe constants — in the APK's dex
+     * marker classes — and their `HILEX_DEVELOPER_ONLY_*` probe constants — in the APK's dex
      * even if a future release build strips unreferenced classes; the probe is exactly what
      * `verify-variant-boundaries.sh` greps for.
      */

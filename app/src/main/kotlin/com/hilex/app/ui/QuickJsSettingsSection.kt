@@ -26,7 +26,7 @@ import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")
-internal fun QuickJsSettingsSection() {
+internal fun ScriptAccessSettingsSection() {
     ScriptToolDelegationSettings()
     val context = LocalContext.current
     val settings = remember(context) { QuickJsAccessService(context) }

@@ -1,13 +1,9 @@
 package com.hilex.runtime.cli.client
 
-/** Shared, versioned cross-APK contract bundled by the developer app and subscription Runtime. */
+/** Binder contract between the host and its non-exported :subscriptions service. */
 object CliRuntimeProtocol {
     const val VERSION = 1
     const val DESCRIPTOR = "com.hilex.runtime.cli.ICliRuntimeService/1"
-    const val PERMISSION = "com.hilex.permission.BIND_CLI_RUNTIME"
-
-    // Historical companion identity only. Production binds context.packageName (ADR-0049).
-    const val RUNTIME_PACKAGE = "com.hilex.runtime.cli"
     const val SERVICE_CLASS = "com.hilex.runtime.cli.app.CliRuntimeService"
     const val CODEX_LOGIN_ACTIVITY = "com.hilex.runtime.cli.app.CodexLoginActivity"
     const val TRANSACTION_STATUS = 1
@@ -36,5 +32,4 @@ object CliRuntimeProtocol {
     const val MAX_STATUS_BYTES = 16 * 1024
     const val BIND_DEADLINE_MS = 20_000L
     const val FIXED_CODEX_SMOKE_SHA256 = "85b37fcc8eca5da536023a7628056aa43469a6ee71b29920ee20ec38d8a80d02"
-    val MAIN_APP_PACKAGES = setOf("com.hilex.agent", "com.hilex.agent.developer")
 }

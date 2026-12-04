@@ -177,7 +177,7 @@ object PluginDiagnostics {
             }
 
             PluginComponentKind.NATIVE -> {
-                "extensions/com.hilex.agent/runtime"
+                "extensions/${PluginManifest.HELIX_EXTENSION_NAMESPACE}/runtime"
             }
 
             PluginComponentKind.DEPENDENCY -> {
@@ -252,7 +252,7 @@ object PluginDiagnostics {
                     PluginDiagnostic(
                         "APK_NATIVE",
                         PluginComponentKind.NATIVE,
-                        "extensions/com.hilex.agent/runtime",
+                        "extensions/${PluginManifest.HELIX_EXTENSION_NAMESPACE}/runtime",
                         PluginComponentState.AVAILABLE,
                         PluginRepairAction.NONE,
                         false,

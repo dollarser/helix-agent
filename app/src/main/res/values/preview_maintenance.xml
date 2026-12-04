@@ -7,13 +7,13 @@
     <string name="terminal_environment_repair">The Linux environment needs repair. Open Environment to repair it.</string>
     <string name="terminal_environment_prepare_failed">Could not prepare Linux. Open Environment to retry.</string>
     <string name="files_choose_import">Choose a file</string>
-    <string name="files_import_builtin">Browse Helix files</string>
+    <string name="files_import_builtin">Browse Hilex files</string>
     <string name="files_import_system">System file picker</string>
     <string name="files_import_unavailable">This file is unavailable. Choose another file.</string>
     <string name="terminal_environment_busy">运行环境正在维护，请稍后重试。</string>
-    <string name="startup_clear_data">清除 Helix 全部应用数据</string>
-    <string name="startup_clear_title">永久清除 Helix 应用数据？</string>
-    <string name="startup_clear_scope">Android 将清除本机当前 Helix 应用的数据库、会话、设置、登录凭据，以及内部及外部应用专属存储中的文件、模型和 Linux 环境。通知及运行时权限、文件访问授权也会清除。此操作无法撤销。应用专属目录之外的共享文档和其他应用的数据不会被清除；再次访问共享文档可能需要重新授权。Helix 将关闭；请手动重新打开。</string>
-    <string name="startup_clear_requested">已向 Android 请求清除。Helix 关闭后，请手动重新打开。</string>
-    <string name="startup_clear_refused">Android 未接受清除请求。你可以重试，或进入系统设置清除 Helix 的存储空间。</string>
+    <string name="startup_clear_data">清除 Hilex 全部应用数据</string>
+    <string name="startup_clear_title">永久清除 Hilex 应用数据？</string>
+    <string name="startup_clear_scope">Android 将清除本机当前 Hilex 应用的数据库、会话、设置、登录凭据，以及内部及外部应用专属存储中的文件、模型和 Linux 环境。通知及运行时权限、文件访问授权也会清除。此操作无法撤销。应用专属目录之外的共享文档和其他应用的数据不会被清除；再次访问共享文档可能需要重新授权。Hilex 将关闭；请手动重新打开。</string>
+    <string name="startup_clear_requested">已向 Android 请求清除。Hilex 关闭后，请手动重新打开。</string>
+    <string name="startup_clear_refused">Android 未接受清除请求。你可以重试，或进入系统设置清除 Hilex 的存储空间。</string>
 </resources>

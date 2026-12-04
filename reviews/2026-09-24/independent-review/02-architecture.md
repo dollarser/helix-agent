@@ -204,7 +204,7 @@ flowchart LR
 | consumer 排除的传递闭包 | `app/build.gradle.kts:76、129–141` 仅 developer 引入 renderer、PRoot core/ipc/client/app、CLI client/app、root、automation；共享依赖没有回流上述 runtime。`app/src/consumer/kotlin/com/helix/app/proot/ProotToolModule.kt:23、60–69` false/no-op，`app/src/consumer/kotlin/com/helix/app/root/RootModule.kt:14–33` 无 libsu。 | 未发现 consumer 将 PRoot/CLI 执行模块打入的静态路径；共享 proot 包是数据投影/接口，不等于运行时执行代码。 |
 | 3 工具统一管线 | `ChatToolCalls.kt:245–262` → scheduler；`ToolDispatcher.kt:332–348` 校验/政策/执行；`:733–787` 限额/结果；`:1019` 审计结束。`DefaultAppContainer.kt:501–550` 统一装配。 | 抽查内建、MCP/A2A 注册链未见第二生产 dispatcher；手动文件 UI 不属于模型 ToolCall，不能据此报绕行。 |
 | 4 用户授权，模型不授予 | `DefaultAppContainer.kt:479–528` 同一 SessionPermissionService 同时供给权限配置和工具可用性；`ToolDispatcher.kt:803–825` 执行前重读并消费 proof。 | 已见正确接线；没有把模型/扩展注解视为授权。不是全路径安全认证。 |
-| 6 冷绑定 | `app/src/developer/kotlin/com/helix/app/proot/ProotToolModule.kt:68–89` 仅构造 supervisor/client；`runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/ProotRuntimeSupervisor.kt:71–118` openConnection 才 bind；`ProotJobClient.kt:125–156` 提交时调用；显式 verify 位于 module `:345`。 | 抽查未见注册/切 profile 自动绑定；仍需设备生命周期验证。 |
+| 6 冷绑定 | `app/src/developer/kotlin/com/helix/app/proot/ProotToolModule.kt:68–89` 仅构造 supervisor/client；`runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotRuntimeSupervisor.kt:71–118` openConnection 才 bind；`ProotJobClient.kt:125–156` 提交时调用；显式 verify 位于 module `:345`。 | 抽查未见注册/切 profile 自动绑定；仍需设备生命周期验证。 |
 | 7 A2A 客户端 | `app/src/main/kotlin/com/helix/app/a2a/A2aAppService.kt:72–98` 注销、reconcile/cancel、工具调用事实；项目边仅 extensions:a2a→model/policy/framework。 | 没有发现 Server/递归子 Agent 接入；外部 Task 对账不是本地 child agent。 |
 | 8 手工 DI / 9 渠道 | `DefaultAppContainer.kt:90–96`、`app/build.gradle.kts:23–31、118`；consumer 保留 QuickJS。 | 无 Hilt；STANDARD 不能按模块名称误判为减配。Root Agent 与手动文件后端仍应分别论证渠道差异。 |
 
@@ -500,7 +500,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 **A01 — 并发执行与启动恢复仍使用不同基数契约。**
 
 - 问题/机制：生产 BatchTurnRuntime 支持多 call，同一批可并发；恢复 DTO 仍 require RUNNING≤1，scan 在恢复事务前构造 DTO，失败后下次启动仍读取同一数据。
-- 文件:行号：`core/agent/src/main/kotlin/com/helix/core/agent/RecoveryCoordinator.kt:34`；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:91–97`；`tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt:52–63`；`app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75、135–147`；`app/src/main/kotlin/com/helix/app/HelixApplication.kt:80–81`。
+- 文件:行号：`core/agent/src/main/kotlin/com/hilex/core/agent/RecoveryCoordinator.kt:34`；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:91–97`；`tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt:52–63`；`app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75、135–147`；`app/src/main/kotlin/com/helix/app/HelixApplication.kt:80–81`。
 - 影响范围：两个 RUNNING 工具的非终态 Turn 在进程死亡后会阻断该轮启动的整个恢复计划，Goal/输入停车及后置 UI 通知也不会执行；属于静态可达机制，未声称本轮设备复现。
 - 严重度及理由：**P0**，不是纯审美债；新增并发能力已与恢复契约冲突，存在当前功能/架构阻断。
 - 建议：`PersistedBatchTurn` + `uncertainToolCallIds: Set`，RecoveryPlan 逐 call 表达；映射生产批次与参考串行测试，再增加 2+ RUNNING、混合 pending/approval、重复恢复和终态父场景，不删除旧测试。
@@ -534,7 +534,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 **A05 — egress UI 直接操作具体持久仓储。**
 
 - 问题/机制：Compose 自建规则、时间与 IO 调度，直接 save/revoke/all，没有应用用例边界。
-- 文件:行号：`app/src/main/kotlin/com/helix/app/egress/EgressRuleSection.kt:59、72、97–107、124`；`app/src/main/kotlin/com/helix/app/MainActivity.kt:407`；`core/storage/src/main/kotlin/com/helix/core/storage/repository/EgressRuleRepositories.kt:37–57`。
+- 文件:行号：`app/src/main/kotlin/com/helix/app/egress/EgressRuleSection.kt:59、72、97–107、124`；`app/src/main/kotlin/com/helix/app/MainActivity.kt:407`；`core/storage/src/main/kotlin/com/hilex/core/storage/repository/EgressRuleRepositories.kt:37–57`。
 - 影响范围：Advanced 出网规则设置、用户操作审计/时钟测试和配置 UI；不是已证明权限绕过，领域构造仍校验规则。
 - 严重度及理由：**P1**，明确违背“UI 经应用服务间接访问”的边界，业务时序难以无 UI 验证。
 - 建议：`EgressRuleService` 100–160 行，注入 Clock/Repository，提供 list/create/revoke typed outcome；UI 仅编辑 draft 与展示结果，不新增无授权的审批要求。

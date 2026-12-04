@@ -16,6 +16,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.hilex.app.MainActivity
 import com.hilex.app.R
+import com.hilex.core.agent.turn.TurnStopSource
 
 /**
  * The `dataSync` foreground service for user-initiated Provider/MCP transport or local file
@@ -79,7 +80,7 @@ class DataSyncForegroundService : Service() {
         if (!startAsForeground()) return START_NOT_STICKY
         if (intent?.action == ACTION_STOP) {
             transportRequested.set(false)
-            stopTasks()
+            stopTasks(source = TurnStopSource.NOTIFICATION_STOP)
             stopDataSync()
         } else if (!transportRequested.get()) {
             requestTransportStop()
@@ -105,13 +106,16 @@ class DataSyncForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun stopTasks(systemReason: String? = null) {
+    private fun stopTasks(
+        systemReason: String? = null,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
+    ) {
         val app = application as com.hilex.app.HelixApplication
         val container = app.readyAppContainerOrNull() ?: return
         val chat = container.chatService
-        chat.stopContinuousGoals(systemReason)
+        chat.stopContinuousGoals(systemReason, source)
         container.taskDashboard.tasks.value.filter { it.running && it.goalId == null }.forEach { task ->
-            chat.stopTask(task.id, systemReason = systemReason)
+            chat.stopTask(task.id, systemReason = systemReason, source = source)
         }
     }
 

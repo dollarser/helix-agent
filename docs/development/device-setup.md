@@ -109,7 +109,7 @@ adb shell pidof com.hilex.agent.pro
 adb shell am force-stop com.hilex.agent.pro
 adb shell monkey -p com.hilex.agent.pro -c android.intent.category.LAUNCHER 1
 adb logcat -d -v threadtime | rg -i \
-  'FATAL EXCEPTION|ANR in com\.hilex\.agent\.advanced'
+  'FATAL EXCEPTION|ANR in com\.hilex\.agent\.pro'
 ```
 
 首次启动告知、通知权限、Accessibility、All files access 和 Root 等都必须由测试人员在 App/系统 UI 中做真实选择。只读查验通知状态的示例：

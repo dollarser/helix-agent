@@ -31,8 +31,9 @@ object BrowserSnapshotTool {
                     "Use view=text for reading with compact links; default full includes all observed nodes. " +
                     "Both views refresh the same observation. Links retain original short-lived tokens: " +
                     "use browser_click for navigation, especially redirects. Href is bounded display data only; " +
-                    "never infer destinations from labels or breadcrumbs. If linksTruncated, use browser_find " +
-                    "to locate omitted links and click their tokens, or full view to inspect nodes. " +
+                    "never infer destinations from labels or breadcrumbs. If linksTruncated, browser_find can locate " +
+                    "captured links omitted from the compact list. If truncated=true, uncaptured nodes are " +
+                    "outside the search; an empty find cannot establish absence. " +
                     "browser_click / browser_type consume node tokens. If an action schema is absent, " +
                     "first call tools_search with its exact name and use the next request's schema. " +
                     "A snapshot does not load action tools or authorize them.",

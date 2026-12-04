@@ -23,7 +23,6 @@ import com.hilex.app.egress.EgressRuleService
 import com.hilex.app.permissions.ui.EgressRuleSection
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.profile.SafetyProfileStore
-import com.hilex.app.proot.ProotToolModule
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ui.ProviderManager
 import com.hilex.app.runcontrol.RunControlStore
@@ -142,6 +141,8 @@ internal fun PermissionsSafetyScreen(
             SessionPermissionSection(sessionPermissionEdit, toolPipeline)
         }
 
+        SettingsGroup { ScriptAccessSettingsSection() }
+
         if (ChannelCapabilities.ADVANCED_AVAILABLE && profile == SafetyProfile.ADVANCED) {
             lanScopeStore?.let {
                 SettingsDisclosure(
@@ -155,34 +156,6 @@ internal fun PermissionsSafetyScreen(
                 "settings-egress-options",
                 stringResource(R.string.settings_egress_summary),
             ) { EgressRuleSection(egressRules) }
-        }
-    }
-}
-
-/** Execution environment status and maintenance have a dedicated Settings entry. */
-@Composable
-@Suppress("FunctionName")
-internal fun RuntimeSetupScreen(profileStore: SafetyProfileStore) {
-    val profile by profileStore.flow.collectAsStateWithLifecycle()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .indicatedVerticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .testTag("screen-setup-runtime"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        SettingsGroup { QuickJsSettingsSection() }
-        if (profile == SafetyProfile.ADVANCED && ProotToolModule.AVAILABLE) {
-            SettingsGroup { ProotRuntimeSection() }
-        } else {
-            SettingsGroup {
-                Text(stringResource(R.string.settings_proot_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.runtime_developer_required),
-                    Modifier.testTag("runtime-availability-notice"),
-                )
-            }
         }
     }
 }

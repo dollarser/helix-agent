@@ -358,7 +358,7 @@ MainActivity (HelixTheme, ModalNavigationDrawer)
 
 **P1-6 斜杠命令 /plan、/act 失效(历史 UI-1,未修)**
 - 问题:`/plan`、`/act` 选中后都执行 `onMode(AgentMode.CHAT); onInput("")`——Plan/Act 从斜杠入口不可达(模式菜单可选,但 `/` 补全的承诺行为错误)。
-- 证据:`app/src/main/kotlin/com/helix/app/ui/ConversationComposer.kt:83-91`;模式存在性:`core/model/src/main/kotlin/com/helix/core/model/AgentMode.kt:15-20`;PLAN 有实际语义(prompt 注入 plan 上下文:`chat/PromptEnvironmentSections.kt:68`)
+- 证据:`app/src/main/kotlin/com/helix/app/ui/ConversationComposer.kt:83-91`;模式存在性:`core/model/src/main/kotlin/com/hilex/core/model/AgentMode.kt:15-20`;PLAN 有实际语义(prompt 注入 plan 上下文:`chat/PromptEnvironmentSections.kt:68`)
 - 影响:100% 会话的斜杠命令用户;Plan 模式可达性受损。
 - 严重度+理由:P1(核心模式入口断链;修复=两行)。
 - 建议:改为 `AgentMode.PLAN` / `AgentMode.ACT`。

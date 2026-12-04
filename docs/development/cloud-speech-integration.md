@@ -166,7 +166,7 @@ python3 scripts/run-owned-emulator.py \
   --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk \
   --test-apk app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk \
   --classes com.helix.app.voice.CloudSpeechDeviceTest,com.helix.app.voice.VoiceCaptureDeviceTest,com.helix.app.ui.ReadAloudUiDeviceTest,com.helix.app.ui.OfflineVoiceDialogDeviceTest \
-  --runner com.hilex.agent.test/com.hilex.app.HelixAndroidJUnitRunner \
+  --runner com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner \
   --output build/speech-emulator-consumer-20261021-hermetic \
   --raw-results --gpu swiftshader --timeout 600
 ```

@@ -27,12 +27,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hilex.feature.conversation.application.ChatService
-import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.chat.TaskDashboardProjection
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.hilex.core.agent.turn.TurnStopSource
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.feature.conversation.R as ConversationR
 
 /**
@@ -409,7 +410,7 @@ private fun TurnRowActions(
     ) { Text(stringResource(R.string.background_task_open)) }
     if (row.task.running) {
         TextButton(
-            { service.stopTask(row.task.id) },
+            { service.stopTask(row.task.id, source = TurnStopSource.TASKS_STOP) },
             Modifier.testTag("tasks-turn-cancel-${row.task.id}"),
         ) { Text(stringResource(R.string.background_task_cancel)) }
         TextButton(

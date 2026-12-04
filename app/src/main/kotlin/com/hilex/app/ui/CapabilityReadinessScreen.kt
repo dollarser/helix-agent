@@ -39,6 +39,7 @@ import com.hilex.app.readiness.ReadinessItemKind
 import com.hilex.app.readiness.ReadinessProjection
 import com.hilex.app.readiness.ReadinessState
 import com.hilex.app.readiness.RuntimeReadiness
+import com.hilex.app.terminal.ManualTerminalModule
 import com.hilex.core.model.Capability
 import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.Dispatchers
@@ -65,8 +66,8 @@ import kotlinx.coroutines.withContext
 internal fun CapabilityReadinessScreen(
     container: AppContainer,
     onOpenModels: () -> Unit,
-    onOpenRuntime: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val profile by container.profileStore.flow.collectAsState()
     val linuxGoalEnabled = ProotToolModule.AVAILABLE && profile == SafetyProfile.ADVANCED
     val allGoals: List<ReadinessGoal> = ReadinessGoal.entries.toList()
@@ -187,7 +188,7 @@ internal fun CapabilityReadinessScreen(
                                     ReadinessActionKind.ADD_MODEL -> onOpenModels()
 
                                     ReadinessActionKind.MANAGE_RUNTIME,
-                                    -> onOpenRuntime()
+                                    -> ManualTerminalModule.open(context, ".", openLinuxEnvironment = true)
                                 }
                             },
                             modifier = Modifier.testTag("capability-readiness-action-${action.route()}"),

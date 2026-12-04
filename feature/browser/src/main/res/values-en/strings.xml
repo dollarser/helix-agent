@@ -26,7 +26,7 @@
     <string name="browser_denial_type">File type is not allowed</string>
     <string name="browser_denial_size">Exceeds the 100 MiB limit</string>
     <string name="browser_denial_name">Invalid file name</string>
-    <string name="browser_error_policy_blocked">This address is not supported by the Helix browser (%1$s)</string>
+    <string name="browser_error_policy_blocked">This address is not supported by the Hilex browser (%1$s)</string>
     <string name="browser_error_host_lookup">The server cannot be found</string>
     <string name="browser_error_connection">Cannot connect to the server</string>
     <string name="browser_error_timeout">The connection timed out</string>
@@ -116,8 +116,8 @@
     <string name="browser_downloads_empty">No downloads</string>
     <string name="browser_clear_address">Clear address</string>
     <string name="browser_reload">Reload</string>
-    <string name="browser_clear_cookies_effect">Remove cookies for all sites in the Helix browser. This may sign you out of websites.</string>
-    <string name="browser_clear_cache_effect">Remove the web resource cache shared within Helix. Cookies, site storage, and saved files stay intact; pages may download resources again.</string>
+    <string name="browser_clear_cookies_effect">Remove cookies for all sites in the Hilex browser. This may sign you out of websites.</string>
+    <string name="browser_clear_cache_effect">Remove the web resource cache shared within Hilex. Cookies, site storage, and saved files stay intact; pages may download resources again.</string>
     <string name="browser_clear_history_effect">Remove browsing history and close all browser tabs. Unsubmitted page input will be lost; bookmarks and saved files stay intact.</string>
     <string name="browser_task_page">Task page</string>
     <string name="browser_return_session">Return to conversation</string>

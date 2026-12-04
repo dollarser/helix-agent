@@ -726,6 +726,19 @@ class PluginRegistryTest {
     }
 
     @Test
+    fun oldNamespaceCannotRegisterNativeRuntime() {
+        val tools = ToolRegistry()
+        val catalog = MemoryNativePluginCatalog()
+        val registry = PluginRegistry(tools, catalog)
+        val contribution = plugin("mobile-use", namespace = "com.helix.agent")
+
+        assertEquals(null, contribution.manifest.helixRuntimeId)
+        assertThrows(IllegalArgumentException::class.java) { registry.register(contribution) }
+        assertEquals(null, catalog.find("mobile-use"))
+        assertTrue(tools.snapshot().isEmpty())
+    }
+
+    @Test
     fun registersExactPluginProvenanceIntoExistingToolRegistries() {
         val tools = ToolRegistry()
 
@@ -849,6 +862,7 @@ class PluginRegistryTest {
     private fun plugin(
         id: String,
         descriptorOrigin: ToolOrigin = ToolOrigin.PluginOrigin(id, "0.1.0", id),
+        namespace: String = "com.hilex.agent",
     ): HelixPlugin {
         val manifest =
             PluginManifestReader.parse(
@@ -858,7 +872,7 @@ class PluginRegistryTest {
                   "name":"$id",
                   "version":"0.1.0",
                   "description":"fixture",
-                  "extensions":{"com.helix.agent":{"runtime":"$id"}}
+                  "extensions":{"$namespace":{"runtime":"$id"}}
                 }
                 """.trimIndent().toByteArray(),
             )

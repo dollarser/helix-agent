@@ -3,8 +3,8 @@
     <string name="standalone_skill_builtin">Built-in skill</string>
     <string name="standalone_skills_installed">Installed skill</string>
     <string name="standalone_skill_identifier">Identifier: %1$s</string>
-    <string name="skill_catalog_helix_docs">Helix help</string>
-    <string name="skill_catalog_helix_docs_summary">Find help with Helix features, setup and troubleshooting.</string>
+    <string name="skill_catalog_helix_docs">Hilex help</string>
+    <string name="skill_catalog_helix_docs_summary">Find help with Hilex features, setup and troubleshooting.</string>
     <string name="skill_catalog_mcp_installer">MCP installer</string>
     <string name="skill_catalog_mcp_installer_summary">Import an MCP service and guide connection setup.</string>
     <string name="skill_catalog_skill_installer">Skill installer</string>

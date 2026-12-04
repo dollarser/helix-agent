@@ -87,23 +87,22 @@ object CodeJavascriptRunTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Fresh QuickJS function body; await or return a Promise. " +
-                    "Access defaults to settings. With script tools: " +
+                "Fresh QuickJS function body; await or return promises. Access defaults to settings. " +
+                    "With native enabled (app permissions), call APIs directly: " +
+                    "return native.java.staticField('android.os.Build','MODEL'); " +
+                    "For opaque handles use native.java.call(native.android.context,'getPackageName'). " +
+                    "native.java: create(type,types=[],args=[]), call, " +
+                    "staticCall(type,method,types=[],args=[]), field, staticField. " +
+                    "Use exact Java types (java.lang.String, int). native.files: " +
+                    "readText/writeText/list/mkdirs/delete; " +
+                    "native.net.request(url,method='GET',body=null,headers={}). " +
+                    "Delegate other Helix tools with helix.call or await helix.callAsync: " +
                     "const r=helix.call('read',{path,offset,maxBytes:131072}); " +
                     "if(r.status!=='SUCCEEDED') throw Error(JSON.stringify(r)); const page=r.output; " +
-                    "Use page.text, page.nextOffset, page.eof. For escape-heavy text reduce maxBytes; " +
-                    "256 KiB per JSON request/reply. " +
-                    "await helix.callAsync(tool,args) has the same shape. Return counts. " +
-                    "Create: write; append: write(append=true); replace: edit. " +
-                    "Compare readback in one window if small. " +
-                    "Native requires access enabled; runs privately with app permissions. " +
-                    "native.files.readText/writeText/list/mkdirs/delete(path,...); " +
-                    "native.net.request(url,method='GET',body=null,headers={}); " +
-                    "native.android.context; native.java.create(type,types=[],args=[]), " +
-                    "call(target,method,types=[],args=[]), " +
-                    "staticCall(type,method,types=[],args=[]), field(target,name), staticField(type,name). " +
-                    "Use exact Java types (java.lang.String, int); objects are opaque handles. " +
-                    "10 s execution, 256 KiB output, 64 MiB JS heap.",
+                    "use page.text, page.nextOffset, page.eof. Reduce maxBytes for escape-heavy text. " +
+                    "write creates, write(append=true) appends, edit replaces. Compare small " +
+                    "readbacks in one window. " +
+                    "10 s, 256 KiB JSON request/reply and output, 64 MiB JS heap.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.CODE_EXECUTION,

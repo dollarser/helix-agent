@@ -3,6 +3,6 @@
     <string name="provider_directory_passed">Model directory retrieved</string>
     <string name="provider_model_connection_passed">Model request verified</string>
     <string name="provider_directory_unsupported_short">Directory check unsupported</string>
-    <string name="provider_directory_unsupported">Helix cannot list models for this source. Enter a model ID to test it.</string>
+    <string name="provider_directory_unsupported">Hilex cannot list models for this source. Enter a model ID to test it.</string>
     <string name="provider_model_check_failed">%1$s: the test did not complete or pass. Review this model’s verification result.</string>
 </resources>

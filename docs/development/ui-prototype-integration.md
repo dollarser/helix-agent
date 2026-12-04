@@ -50,9 +50,9 @@
 | `skill` 技能编辑 | [SkillSessionPanel.kt](../../app/src/main/kotlin/com/hilex/app/ui/SkillSessionPanel.kt)；SkillSessionPanel / Skill service | 内容、来源、保存、会话选择。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `settings` 通用设置 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；SettingsScreen / preference services | 账号、语言、语音、网络、关于。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 入口改为图标行/统一分组；四配置巡检通过 |
 | `defaults` Agent 默认行为 | [RunControlSettingsSection.kt](../../app/src/main/kotlin/com/hilex/app/ui/RunControlSettingsSection.kt)；RunControlStore | 后续 Turn、输出、Goal 自动轮数。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用现有参数/保存契约；统一分组；四配置巡检通过 |
-| `permissions` 权限与安全 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；SafetyProfileStore / SessionPermissionEditService / EgressRuleService | 会话预设、profile、LAN、出站规则。保留既有权限权威，不能从原型开关授予权限。 | 复用既有安全语义；统一分组；四配置巡检通过；未扩大权限 |
+| `permissions` 权限与安全 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；SafetyProfileStore / SessionPermissionEditService / EgressRuleService | 会话预设、脚本调用工具、JavaScript 原生访问、LAN、出站规则。保留既有权限权威，不能从原型开关授予权限。 | 复用既有安全语义；统一分组；四配置巡检通过；未扩大权限 |
 | `system` 系统权限 | [SystemPermissionsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SystemPermissionsScreen.kt)；SystemPermissionsScreen / system launchers | 麦克风、通知、文件授权、拒绝。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用系统 launcher；四配置巡检通过；未授予新权限 |
-| `runtime` 运行环境 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；ProotToolModule / RuntimeSetupScreen | QuickJS、PRoot、订阅运行时。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实运行时状态与入口；四配置巡检通过；未重建环境 |
+| `runtime` 终端 → 运行环境 | [SettingsScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt)；ProotToolModule / LinuxEnvironmentScreen | Pro 终端专属 Linux 状态与维护；准备度、能力中心直达同一页。订阅运行时仍有独立入口。 | 复用真实运行时状态与入口；原四配置巡检不覆盖这次迁移 |
 | `proot` PRoot 环境 | [ProotEnvScreen.kt](../../runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotEnvScreen.kt)；ProotEnvScreen / Runtime client | 安装、进度、取消、状态。Developer 条件能力；重建/清理不在视觉验收中实际执行。 | 复用既有真实界面；共享主题影响；本轮未单独设备验 |
 | `storage` 存储管理 | [StorageUsageSection.kt](../../app/src/main/kotlin/com/hilex/app/ui/StorageUsageSection.kt)；StorageUsageService / StorageUsageSection | 分类、缓存、模型、清理确认。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用存储管理；统一分组；四配置巡检通过；未实际清理 |
 | `audit` 诊断与审计 | [AuditScreen.kt](../../app/src/main/kotlin/com/hilex/app/ui/AuditScreen.kt)；AuditLogService | 记录、筛选、报告、能力链接。直接复用现有领域服务；仅调整呈现、导航和操作可发现性。 | 复用真实筛选/脱敏投影；纯列表提取；四配置巡检通过 |
@@ -174,7 +174,7 @@ UI/state：主题、导航布局、共享卡片/入口、composer、原处语音
 
 ### 实际安装入口复核与内部路径隐藏（2026-11-18）
 
-复现时前台实际为旧验证包 `com.helix.validation.closeoutnovb.developer`（11-17 安装），其长标题仍挤压时间；日常 `com.helix.agent.developer` 安装哈希与上一轮验收候选一致，真实历史列表已正确限制标题并保持时间单行。两包并存，不能仅凭应用名称、版本名或组件测试截图认定前台就是已更新候选。原布局夹具未填写 directoryRef，也未经过主应用导航，这是此前截图缺工作目录、现场身份检查不足的具体原因。
+复现时前台实际为旧验证包 `com.hilex.validation.closeoutnovb.developer`（11-17 安装），其长标题仍挤压时间；日常 `com.helix.agent.developer` 安装哈希与上一轮验收候选一致，真实历史列表已正确限制标题并保持时间单行。两包并存，不能仅凭应用名称、版本名或组件测试截图认定前台就是已更新候选。原布局夹具未填写 directoryRef，也未经过主应用导航，这是此前截图缺工作目录、现场身份检查不足的具体原因。
 
 按所有者补充要求，列表不再显示内部工作目录引用；只删除表现层 Text，持久目录绑定不变。组件测试带真实形状的目录字段并断言不显示；新增 `SessionHistoryLayoutDeviceTest` 经主应用导航、Room 投影、真实主题进入活动/归档列表，验证长中英文标题、单行时间、路径隐藏、点击打开及原目录绑定保持。列表没有独立状态图标，状态覆盖指 Provider/模型信息、归档标识与操作按钮，不冒称测试了不存在的图标。
 

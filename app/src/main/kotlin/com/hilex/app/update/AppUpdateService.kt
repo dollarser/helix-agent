@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import java.util.logging.Logger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -160,6 +161,7 @@ internal class AppUpdateService(
             }
 
             404 -> {
+                Logger.getLogger("HelixUpdate").info("Update manifest not published (HTTP 404)")
                 throw UpdateCheckException(UpdateFailure.NOT_PUBLISHED)
             }
 

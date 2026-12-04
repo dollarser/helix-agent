@@ -19,6 +19,6 @@
         <activity android:name="com.hilex.app.terminal.ManualTerminalActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <service android:name="com.hilex.app.eval.VisualInstallEvalService" android:exported="true" android:permission="android.permission.DUMP" />
         <meta-data android:name="com.hilex.agent.DEVELOPER_VARIANT"
-            android:value="HELIX_DEVELOPER_ONLY_APP" />
+            android:value="HILEX_DEVELOPER_ONLY_APP" />
     </application>
 </manifest>

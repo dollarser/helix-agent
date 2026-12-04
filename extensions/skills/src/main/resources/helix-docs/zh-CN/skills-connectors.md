@@ -10,6 +10,6 @@ Skill 提供任务指导和按需资源；读取或选中 Skill 不授予工具�
 
 `skills_scripts` 可列举启用快照中的脚本，`skills_read_resource` 可先读取 `scripts/` 内容。Developer 的 `skills_run` 按固定快照和参数数组使用现有 Linux 运行器；脚本资源暂存到 `/tmp/skill`，`HELIX_SKILL_ROOT` 指向该位置，工作目录仍是所选真实工作区，源快照没有写回。运行前探测清单声明的实际依赖；缺失会说明并失败，不自动安装。Standard 没有 Linux 运行器时不能执行该入口。
 
-JavaScript 原生访问默认开启，原生脚本可使用应用的文件与网络权限。要默认使用隔离执行，可在设置 → 运行环境关闭原生访问。
+JavaScript 原生访问默认开启，原生脚本可使用应用的文件与网络权限。要默认使用隔离执行，可在设置 → 权限与安全关闭原生访问。
 
 同一页面的“脚本调用工具”默认开启。开启时，脚本可在原任务中请求调用已注册工具。Python 使用 `import helix; helix.call(name,args)`，Node 从 `/tmp/helix.mjs` 导入 `call` 并 `await call(name,args)`；QuickJS 用 `helix.call(name,args)` 同步取结果，或用 `await helix.callAsync(name,args)` 等待异步调用。多个独立请求可用 `Promise.all` 等待。先检查每项结果的 `status`，成功后从 `output` 取值。每次调用都按原会话权限检查，按需审批并记录审计；隔离 JS 不会因此获得原生访问。关闭开关或停止原任务会撤销桥，已发出的动作不能当作回滚；结果未知时先核查，不重放。

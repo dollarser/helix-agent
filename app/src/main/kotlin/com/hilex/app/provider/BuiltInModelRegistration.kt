@@ -20,7 +20,7 @@ internal object BuiltInModelRegistration {
         storage.providerConfigs.overwrite(
             ProviderConfigSpec(
                 id = BuiltInModel.PROVIDER_ID,
-                displayName = "Helix",
+                displayName = "Hilex",
                 protocol =
                     BuiltInModel.connection.let {
                         (it.transport as com.hilex.core.model.ProviderTransport.Network)

@@ -81,7 +81,6 @@ import com.hilex.app.ui.GroupedNavigation
 import com.hilex.app.ui.ModelsConnectionsScreen
 import com.hilex.app.ui.PROJECT_MANAGEMENT_ROUTE
 import com.hilex.app.ui.PermissionsSafetyScreen
-import com.hilex.app.ui.RuntimeSetupScreen
 import com.hilex.app.ui.SETTINGS_AUDIT_ROUTE
 import com.hilex.app.ui.SETTINGS_DEFAULTS_ROUTE
 import com.hilex.app.ui.SETTINGS_PERMISSIONS_ROUTE
@@ -89,7 +88,6 @@ import com.hilex.app.ui.SETTINGS_STORAGE_ROUTE
 import com.hilex.app.ui.SETTINGS_SYSTEM_PERMISSIONS_ROUTE
 import com.hilex.app.ui.SETUP_CAPABILITIES_ROUTE
 import com.hilex.app.ui.SETUP_READINESS_ROUTE
-import com.hilex.app.ui.SETUP_RUNTIME_ROUTE
 import com.hilex.app.ui.SessionSettingsScreen
 import com.hilex.app.ui.SettingsScreen
 import com.hilex.app.ui.StorageUsageScreen
@@ -699,7 +697,6 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                             CapabilityReadinessScreen(
                                 container,
                                 onOpenModels = { navController.navigateFrom(entry, ShellDestination.Models.route) },
-                                onOpenRuntime = { navController.navigateFrom(entry, SETUP_RUNTIME_ROUTE) },
                             )
                         }
                         composable(SETUP_CAPABILITIES_ROUTE) { entry ->
@@ -712,7 +709,6 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     )
                                 },
                                 onOpenSafety = { navController.navigateFrom(entry, SETTINGS_PERMISSIONS_ROUTE) },
-                                onOpenRuntime = { navController.navigateFrom(entry, SETUP_RUNTIME_ROUTE) },
                                 onOpenExtensions = {
                                     navController.navigateFrom(
                                         entry,
@@ -720,9 +716,6 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     )
                                 },
                             )
-                        }
-                        composable(SETUP_RUNTIME_ROUTE) {
-                            RuntimeSetupScreen(container.profileStore)
                         }
                         composable(SETTINGS_DEFAULTS_ROUTE) {
                             AppAgentDefaultsScreen(container.runControlStore, container.chatService)
@@ -810,6 +803,11 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                             )
                         }
                     }
+                }
+                ActiveConversationHost(floating) {
+                    val displays by container.chatService.displayExecutions.collectAsStateWithLifecycle()
+                    com.hilex.app.ui
+                        .SessionDisplayPreview(drawerScreen.first, displays)
                 }
             }
         }
@@ -1082,7 +1080,6 @@ private fun DestinationScreen(
             CapabilityReadinessScreen(
                 container,
                 onOpenModels = { navController.navigateFrom(sourceEntry, ShellDestination.Models.route) },
-                onOpenRuntime = { navController.navigateFrom(sourceEntry, SETUP_RUNTIME_ROUTE) },
             )
         }
 

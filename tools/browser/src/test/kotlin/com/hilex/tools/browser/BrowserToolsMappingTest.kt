@@ -148,6 +148,16 @@ class BrowserToolsMappingTest {
         assertTrue(text.toString().length < full.toString().length / 2)
         assertEquals(original, bridge.snapshotResult)
         assertEquals(3, bridge.snapshotCalls)
+
+        bridge.snapshotResult = original.copy(truncated = false)
+        val compact = snapshot("text")
+        assertEquals(JsonPrimitive(false), compact["truncated"])
+        assertEquals(JsonPrimitive(true), compact["linksTruncated"])
+        bridge.snapshotResult = original.copy(nodes = nodes.take(1), nodeCount = 1)
+        val limitedTree = snapshot("text")
+        assertEquals(JsonPrimitive(true), limitedTree["truncated"])
+        assertEquals(JsonPrimitive(true), limitedTree["linksTruncated"])
+        assertTrue(descriptor.description.contains("uncaptured nodes are outside the search"))
     }
 
     @Test

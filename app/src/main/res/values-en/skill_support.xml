@@ -17,7 +17,7 @@
     <string name="skill_support_no_user">This skill does not allow manual invocation.</string>
     <string name="skill_support_once_hint">Add it to this message; execution starts after you send.</string>
     <string name="skill_support_loading">Checking skill…</string>
-    <string name="skill_support_parameters_literal">Other-client placeholders or command syntax were detected; Helix does not substitute or execute them automatically.</string>
+    <string name="skill_support_parameters_literal">Other-client placeholders or command syntax were detected; Hilex does not substitute or execute them automatically.</string>
     <string name="skill_support_apply_failed">Could not complete the action. Check the current skill state before retrying.</string>
     <string name="skill_support_script_runner">A skill-script runner is provided (Python / JavaScript / Shell).</string>
     <string name="skill_support_script_no_runner">No dedicated skill-script runner is currently provided.</string>

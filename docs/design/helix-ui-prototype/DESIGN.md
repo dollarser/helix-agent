@@ -87,7 +87,7 @@
 | 7 | knowledge / reminder / scheduled | KnowledgeScreen/QuestionScreen、ReminderScreen/InterpretScreen、ScheduledAgentScreen | 来源选择、冻结引用、时间预览、只读规则与明确范围 |
 | 8 | files / browser / terminal / git | FilesScreen、WorkspaceTreePicker、BrowserScreen、ManualTerminalScreen、GitStatusScreen | 路径映射、冲突、选择与恢复、网页边界、渠道可用性 |
 | 9 | plugin / connector / skill | ExtensionsScreen、StandaloneSkillsSection、SkillSessionPanel | 安装来源/前置、连接、内容查看与会话使用 |
-| 10 | settings 全分类 | SettingsScreen、SessionSettingsScreen、RuntimeSetupScreen、StorageUsageSection、AuditScreen | 共用行与表单、系统权限导航、精确状态；不把诊断当控制面 |
+| 10 | settings 全分类 | SettingsScreen、SessionSettingsScreen、LinuxEnvironmentScreen（终端内）、StorageUsageSection、AuditScreen | 共用行与表单、系统权限导航、精确状态；不把诊断当控制面 |
 
 本任务没有修改 Kotlin 或提出框架迁移，也没有更改任何 ADR。实施时对同一组手机/宽屏、浅/暗、正常/空/错误/拒绝状态做 Compose 对照，再按当轮明确授权安排设备验证。
 

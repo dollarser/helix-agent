@@ -281,7 +281,8 @@ internal class ConversationComposition(
         )
     val agentRuntime: AgentRuntime = AppAgentRuntime(submissionCommands, stopCommands, turnEngine.runtimeView)
     private val workspaceRecovery = RoomConversationWorkspace(storage, bindSessionDirectory)
-    private val recoveryObservationStore = RoomRecoveryObservationStore(storage)
+    private val recoveryObservationStore =
+        RoomRecoveryObservationStore(storage, toolPipeline, workspaceRecovery::sharedDirectory)
     private val historyReader =
         RoomConversationHistoryReader(
             storage,
