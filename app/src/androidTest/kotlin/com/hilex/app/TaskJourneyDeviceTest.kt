@@ -18,6 +18,7 @@ import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.chat.ArtifactQuery
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
@@ -232,6 +233,8 @@ class TaskJourneyDeviceTest {
             runBlocking {
                 val sessionE = chat.createSession("HXA202 stop journey E", provider, MODEL)
                 val sessionF = chat.createSession("HXA202 stop journey F", provider, MODEL)
+                storage.requireSessionApproval(sessionE)
+                storage.requireSessionApproval(sessionF)
                 val previous = chat.runControl.value
                 try {
                     val settledE = stopLiveJourney(storage, chat, container.taskDashboard, sessionE, "Echo probe E.")

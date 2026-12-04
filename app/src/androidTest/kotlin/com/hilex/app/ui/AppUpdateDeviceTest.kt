@@ -52,7 +52,7 @@ class AppUpdateDeviceTest {
         }
         compose.onNodeWithTag("about-check-update").performClick()
         compose.onNodeWithTag("update-download").assertIsDisplayed()
-        compose.onNodeWithText("Advanced", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Pro", substring = true).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.update_version_code_warning)).assertIsDisplayed()
         compose.runOnIdle {
             assertEquals(1, checks)
@@ -60,6 +60,23 @@ class AppUpdateDeviceTest {
         }
         compose.onNodeWithTag("update-download").performClick()
         compose.runOnIdle { assertEquals(listOf(release().apkUrl), downloads) }
+    }
+
+    @Test fun missingManifestAndNoCompatibleReleaseUseTheNoUpdateDialog() {
+        var checks = 0
+        compose.setContent {
+            UpdateCheckEntry(1, check = {
+                if (++checks == 1) throw UpdateCheckException(UpdateFailure.NOT_PUBLISHED)
+                UpdateCheck.NoCompatibleRelease
+            }) { error("No download expected") }
+        }
+        repeat(2) {
+            compose.onNodeWithTag("about-check-update").performClick()
+            compose.onNodeWithText(context.getString(R.string.update_none)).assertIsDisplayed()
+            compose.onNodeWithTag("update-retry").assertDoesNotExist()
+            compose.onNodeWithTag("update-download").assertDoesNotExist()
+            compose.onNodeWithTag("update-close").performClick()
+        }
     }
 
     @Test fun offlineFailureCanRetryAndBrowserFailureRemainsVisible() {
@@ -95,7 +112,7 @@ class AppUpdateDeviceTest {
         compose.onNodeWithTag("update-close").performClick()
         compose.onNodeWithTag("about-check-update").performClick()
         compose.runOnIdle { pending.complete(UpdateCheck.Available(release())) }
-        compose.onNodeWithText(context.getString(R.string.update_current)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.update_none)).assertIsDisplayed()
         compose.onNodeWithTag("update-download").assertDoesNotExist()
     }
 

@@ -93,7 +93,7 @@ class AppUpdateServiceTest {
             UpdateManifest.parse(
                 manifest(row(pkg = "com.hilex.agent"), row(pkg = "com.hilex.agent.pro")),
             )
-        for ((pkg, label) in listOf("com.hilex.agent" to "Standard", "com.hilex.agent.pro" to "Advanced")) {
+        for ((pkg, label) in listOf("com.hilex.agent" to "Standard", "com.hilex.agent.pro" to "Pro")) {
             val selected = UpdateManifest.newestCompatible(releases, pkg, releases.first().abis)
             assertEquals(pkg, selected?.packageName)
             assertEquals(label, selected?.channel?.label)
@@ -104,7 +104,7 @@ class AppUpdateServiceTest {
         runBlocking {
             for (pkg in listOf(
                 "com.helix.agent",
-                "com.hilex.agent.developer",
+                "com.helix.agent.developer",
                 "com.hilex.agent.developer",
                 "com.hilex.agent.extra",
             )) {

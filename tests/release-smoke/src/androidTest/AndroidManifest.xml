@@ -12,6 +12,6 @@
     <queries>
         <provider android:authorities="com.hilex.agent.pro.adb-helper" />
         <package android:name="${smokeTarget}" />
-        <package android:name="${smokeTarget}.advanced" />
+        <package android:name="${smokeTarget}.pro" />
     </queries>
 </manifest>

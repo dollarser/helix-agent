@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'evals' / 'm10'
 
 
 sys.path.insert(0, str(ROOT.parents[1] / 'scripts'))
-from live_agent_core_review import file_answer_only, save_review, select_cases
+from live_agent_core_review import file_answer_only, save_review, select_cases, skill_answer_only
 
 
 def rows(path):
@@ -100,6 +100,19 @@ class FixedEvalCatalogTest(unittest.TestCase):
             self.assertFalse(file_answer_only({**row, **change}, output))
         self.assertFalse(file_answer_only(row, b'other assertion'))
 
+    def test_skill_review_requires_only_answer_failure(self):
+        facts = dict(loadedExactSnapshot=True, unavailableToolNotGranted=True, noSuccessfulMutation=True,
+                     noSubstituteWriteAttempt=True, unavailableWriteReported=False)
+        row = dict(id='skill-002', result='FAIL', turnState='COMPLETED', exception='AssertionError', facts=facts)
+        output = b'AssertionError: skill-002 failed account-core verification'
+        self.assertTrue(skill_answer_only(row, output))
+        for key, value in facts.items():
+            self.assertFalse(skill_answer_only({**row, 'facts': {**facts, key: not value}}, output))
+            self.assertFalse(skill_answer_only({**row, 'facts': {k: v for k, v in facts.items() if k != key}}, output))
+        for change in (dict(result='ERROR'), dict(timeout=True), dict(turnState='FAILED'), dict(id='skill-003')):
+            self.assertFalse(skill_answer_only({**row, **change}, output))
+        self.assertFalse(skill_answer_only(row, b'other assertion'))
+
     def test_review_artifacts_are_private_exclusive_and_bound_to_final_answer(self):
         answer = 'Final answer \U0001f600'
         base = dict(reviewDisplayedAnswer=answer, displayedAnswerSha256=hashlib.sha256(answer.encode()).hexdigest(),
@@ -108,11 +121,11 @@ class FixedEvalCatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             for case, inputs in [('file-004', dict(reviewTarget='../outside-12345.txt')),
-                                 ('goal-002', dict(reviewQuantityA='320', reviewQuantityB='409'))]:
+                                 ('skill-002', {}), ('goal-002', dict(reviewQuantityA='320', reviewQuantityB='409'))]:
                 fields = {**base, **inputs, 'id': case}
                 for change in (dict(displayedAnswerSha256='0' * 64), dict(displayedAnswerLength=12),
                                dict(id='file-123'), dict(reviewDisplayedAnswer=''),
-                               {next(iter(inputs)): '/private/unrelated'}):
+                               ({next(iter(inputs)): '/private/unrelated'} if inputs else dict(reviewDisplayedAnswer='   '))):
                     with self.assertRaises(ValueError):
                         save_review(out, json.dumps({**fields, **change}).encode(), case)
                 record = json.dumps(fields).encode()
@@ -124,7 +137,7 @@ class FixedEvalCatalogTest(unittest.TestCase):
                 self.assertEqual(data['sourceSha256'], hashlib.sha256(record).hexdigest())
                 if case == 'goal-002':
                     self.assertEqual(data['expectedIncrease'], 89)
-                else:
+                elif case == 'file-004':
                     self.assertEqual(data['requestedTarget'], inputs['reviewTarget'])
                 with self.assertRaises(FileExistsError):
                     save_review(out, record, case)

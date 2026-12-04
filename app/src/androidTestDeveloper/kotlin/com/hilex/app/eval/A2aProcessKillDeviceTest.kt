@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -78,6 +79,7 @@ class A2aProcessKillDeviceTest {
         configure(port, facts)
         val chat = container.chatService
         val session = chat.createSession("A2A kill fixture", facts.getProperty("provider"), "fixture-model-a")
+        container.storage.requireSessionApproval(session)
         facts.setProperty("session", session)
         val goal =
             chat.createGoal(

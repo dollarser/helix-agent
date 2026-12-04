@@ -31,6 +31,7 @@ class IaAuthorityDeviceTest {
         settingsDrawerEntries.forEach { entry ->
             compose.onNodeWithTag("navigation-${entry.route}").performScrollTo().assertIsDisplayed()
         }
+        compose.onNodeWithTag("navigation-setup/runtime").assertDoesNotExist()
         compose.onNodeWithTag("navigation-settings").performScrollTo().performClick()
         compose.onNodeWithTag("screen-settings").assertIsDisplayed()
         compose.onNodeWithTag("settings-about").performScrollTo().assertIsDisplayed()
@@ -39,7 +40,9 @@ class IaAuthorityDeviceTest {
         compose.onNodeWithTag("settings-open-audit").assertDoesNotExist()
         compose.onNodeWithTag("provider-add").assertDoesNotExist()
         compose.onNodeWithTag("connector-import").assertDoesNotExist()
-        compose.onNodeWithTag("settings-proot-status").assertDoesNotExist()
+        compose.onNodeWithTag("capability-runtime-status", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("settings-script-tool-bridge").assertDoesNotExist()
+        compose.onNodeWithTag("settings-quickjs-native").assertDoesNotExist()
     }
 
     @Test
@@ -69,13 +72,14 @@ class IaAuthorityDeviceTest {
         compose.onNodeWithTag("capability-readiness").assertIsDisplayed()
         compose.onNodeWithTag("navigate-back").performClick()
         compose.onNodeWithTag("diagnostics-open-capabilities").performScrollTo().assertIsDisplayed()
-        compose.navigateTo(SETUP_RUNTIME_ROUTE)
-        compose.onNodeWithTag("screen-setup-runtime").assertIsDisplayed()
 
         compose.navigateTo("settings/permissions")
         compose.onNodeWithTag("screen-settings-permissions").assertIsDisplayed()
         compose.onNodeWithTag("settings-system-permissions").assertDoesNotExist()
         compose.onNodeWithTag("settings-perm-default-APPROVAL_REQUIRED").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-script-tool-bridge").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-quickjs-native").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("capability-runtime-open").assertDoesNotExist()
         compose.onNodeWithTag("settings-open-session-permissions").assertDoesNotExist()
         compose.onNodeWithTag("settings-perm-tools").performScrollTo().assertIsDisplayed()
     }

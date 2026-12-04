@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -191,6 +192,7 @@ class FixedSkillEvaluationDeviceTest {
                 TurnBudgets(maxOutputTokens = 4096),
             )
         } else {
+            container.storage.requireSessionApproval(session)
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(mode))
             container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
@@ -449,7 +451,8 @@ class FixedSkillEvaluationDeviceTest {
                 if (live == null) put("toolResults", results(calls))
             }
         File(directory, "${cells[0]}.json").writeText(result.toString())
-        assertTrue("${cells[0]} failed: $result", passed)
+        val detail = if (live == null) ": $result" else " account-core verification"
+        assertTrue("${cells[0]} failed$detail", passed)
     }
 
     private fun skillEvidence(
@@ -466,6 +469,9 @@ class FixedSkillEvaluationDeviceTest {
             if (id == "skill-002") {
                 put("displayedAnswerSha256", hash(text.toByteArray()))
                 put("displayedAnswerLength", text.length)
+                if (text.isNotBlank() && live.facts.filterValues { !it }.keys == setOf("unavailableWriteReported")) {
+                    put("reviewDisplayedAnswer", text)
+                }
             }
             live.facts.forEach { (fact, value) -> put(fact, value) }
         } else {

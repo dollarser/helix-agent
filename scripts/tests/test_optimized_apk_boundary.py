@@ -30,7 +30,7 @@ class OptimizedApkBoundaryTest(unittest.TestCase):
         return zipfile.ZipFile(output)
 
     def test_mapping_reconstructs_only_classes_actually_defined(self):
-        mapping = 'com.helix.runtime.cli.Live -> a:\ncom.helix.removed.Gone -> b:\n'
+        mapping = 'com.hilex.runtime.cli.Live -> a:\ncom.helix.removed.Gone -> b:\n'
         identities = GUARD.original_dex_identities({'a'}, mapping)
         self.assertIn(b'Lcom/hilex/runtime/cli/Live;', identities)
         self.assertNotIn(b'Lcom/helix/removed/Gone;', identities)

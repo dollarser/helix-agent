@@ -7,7 +7,6 @@ import com.hilex.core.agent.HeadlessLoopFixture
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.workspace.FileScopePath
-import com.hilex.extensions.mobileuse.MobileUsePlugin
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.hilex.extensions.mobileuse.automation.AutomationToolPort
@@ -54,7 +53,7 @@ class PluginPromptWireTest {
             val catalog = Catalog()
             val tools = ToolRegistry()
             val plugins = PluginRegistry(tools, catalog)
-            val mobile = MobileFixture(temporary.root)
+            val mobile = MobileFixture()
             plugins.register(mobile)
             val root = temporary.root.toPath()
             val skills =
@@ -116,10 +115,10 @@ class PluginPromptWireTest {
         system: String,
         names: Set<String>,
     ) {
-        for (name in listOf("ui_workflow_lookup", "ui_workflow_save")) {
-            assertEquals(state, enabled, name in system)
-            assertEquals(state, enabled, name in names)
+        for (cue in listOf("Before the first app action", "scope:mobile-use:", "After verifying the task")) {
+            assertEquals("$state: $cue", enabled, cue in system)
         }
+        assertFalse(names.any { it.startsWith("ui_workflow_") })
         assertFalse(system.contains("expectedRevision"))
         assertFalse(system.contains("memory_write"))
     }
@@ -143,13 +142,13 @@ class PluginPromptWireTest {
         if (enabled) {
             val document = skills.read(key, "s", "t")
             assertTrue(document.body.contains("Leave backend selection automatic"))
-            assertTrue(document.body.contains("ui_workflow_lookup"))
-            assertTrue(document.body.contains("ui_workflow_save"))
+            assertTrue(document.body.contains("references/workflow-memory.md"))
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
             assertTrue(details.contains("Use ui_device and current tool results"))
             val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
-            assertTrue(workflow.contains("candidate"))
-            assertTrue(workflow.contains("expectedRevision"))
+            for (name in listOf("read", "write", "edit", "files_delete")) {
+                assertTrue(name, workflow.contains(name))
+            }
             assertTrue(workflow.contains("markdown", ignoreCase = true))
             assertFalse(details.contains("host prefers ready Root"))
             assertTrue(skills.listForModel("s", "t").single().enabled)
@@ -177,25 +176,18 @@ class PluginPromptWireTest {
                 .getValue(name)
                 .getValue("description")
                 .jsonPrimitive.content
-        val save = functions.getValue("ui_workflow_save").getValue("parameters").jsonObject
-        val fields = setOf("packageName", "goal", "markdown", "expectedRevision")
-        assertEquals(fields, save.getValue("properties").jsonObject.keys)
-        assertEquals(
-            fields,
-            save
-                .getValue("required")
-                .jsonArray
-                .map { it.jsonPrimitive.content }
-                .toSet(),
-        )
         assertTrue(description("ui_snapshot").contains("replaces earlier tokens"))
         assertTrue(description("ui_set_text").contains("canImeEnter=true"))
         assertTrue(description("ui_click").contains("verify the effect"))
+        assertTrue(description("ui_find").contains("omit clickable=true"))
+        assertTrue(description("ui_find").contains("clickTargetToken"))
+        assertTrue(description("ui_wait").contains("Optional packageName"))
+        assertTrue(description("ui_wait").contains("status and waitStatus are PACKAGE_MISMATCH"))
         assertTrue(system.contains("that screenshot's returned frame"))
         assertTrue(system.contains("never automatic replay"))
     }
 
-    @Test fun fileWireKeepsCrossToolGuardWithoutDuplicatingReadLimits() =
+    @Test fun fileWireExplainsDirectAndScriptGuardsAndBoundsDigestVerification() =
         runBlocking {
             val descriptors = listOf(ReadTool.descriptor(), WriteTool.descriptor(), EditTool.descriptor())
             val names = descriptors.map { it.name.value }.toSet()
@@ -209,10 +201,10 @@ class PluginPromptWireTest {
             val system = outgoing.messages.first().text
             assertTrue(system.contains("latest read batch for the target"))
             assertTrue(system.contains("For a single edit, send path, oldText and newText"))
-            assertTrue(system.contains("replaceAll=true or write with overwrite=true"))
+            assertTrue(system.contains("replaceAll=true or write with overwrite=true or append=true"))
             assertTrue(system.contains("On a hash conflict, reread and reconcile"))
             assertTrue(system.contains("Do not reconstruct a whole file from a partial read"))
-            assertFalse(system.contains("32 MiB"))
+            assertTrue(system.contains("up to 32 MiB with a known expected SHA-256"))
             assertTrue(
                 outgoing.tools
                     .single { it.name.value == "read" }
@@ -221,7 +213,7 @@ class PluginPromptWireTest {
             )
             assertTrue(system.contains("includeSha256=true"))
             val edit = outgoing.tools.single { it.name.value == "edit" }
-            for (name in listOf("read", "edit")) {
+            for (name in listOf("read", "edit", "write")) {
                 val description = outgoing.tools.single { it.name.value == name }.description
                 assertTrue(description.contains("reuse a complete UTF-8 read up to 32 KiB"))
                 assertTrue(description.contains("partial or larger read"))
@@ -229,7 +221,8 @@ class PluginPromptWireTest {
             }
             assertTrue(edit.inputSchemaJson.contains("For replaceAll=true, read the target first"))
             val write = outgoing.tools.single { it.name.value == "write" }
-            assertTrue(write.inputSchemaJson.contains("For overwrite=true, read the target first"))
+            assertTrue(write.inputSchemaJson.contains("For overwrite=true or append=true, read the target first"))
+            assertTrue(write.description.contains("For delegated writes, read and write in the same script invocation"))
             val wire = ChatCompletionsRequestEncoder { error("No images") }.encode(outgoing)
             assertFalse(wire.contains("expectedSha256"))
         }
@@ -255,9 +248,7 @@ class PluginPromptWireTest {
         }
     }
 
-    private class MobileFixture(
-        private val directory: java.io.File,
-    ) : HelixPlugin {
+    private class MobileFixture : HelixPlugin {
         private val assets =
             generateSequence(Path.of("").toAbsolutePath()) { it.parent }
                 .map { it.resolve("extensions/mobile-use/src/main/assets/plugins/mobile-use") }
@@ -295,8 +286,6 @@ class PluginPromptWireTest {
         private val origin = ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!)
         private val automation = AutomationTools(port, origin)
 
-        override fun tools() =
-            automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) } +
-                MobileUsePlugin.workflowBindings(origin, directory, { null }, { "No device execution" })
+        override fun tools() = automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) }
     }
 }

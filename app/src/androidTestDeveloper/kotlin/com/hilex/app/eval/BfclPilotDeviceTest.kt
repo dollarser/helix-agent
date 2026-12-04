@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
@@ -177,6 +178,7 @@ class BfclPilotDeviceTest {
             val probe = c.providerService.runConnectionTest(requireNotNull(provider))
             check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
             session = c.chatService.createSession("BFCL-$caseId-$attempt", requireNotNull(provider), model)
+            c.storage.requireSessionApproval(requireNotNull(session))
             originalTools.forEach { tool ->
                 c.storage.toolAvailability.set(
                     tool.origin.canonicalOf(),
@@ -402,7 +404,7 @@ class BfclPilotDeviceTest {
                         if (syntheticApprovals) {
                             "Normal per-call approval only for unchanged owned no-effect first-response bindings"
                         } else {
-                            "Unchanged default policy; no automatic approval"
+                            "APPROVAL_REQUIRED without automatic approval"
                         },
                     )
                     putApprovalEvidence()

@@ -211,7 +211,7 @@ class BackupReinstallDeviceTest {
     }
 
     companion object {
-        const val PACKAGE = "com.hilex.validation.backup.advanced.asrvalidation"
+        const val PACKAGE = "com.hilex.validation.backup.pro.asrvalidation"
         private const val ARCHIVE = "synthetic-reinstall.zip"
         private const val PASSWORD = "SyntheticReinstallPass42"
         private const val FAKE_KEY = "FAKE_REINSTALL_KEY_NOT_A_REAL_CREDENTIAL"

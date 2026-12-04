@@ -37,7 +37,7 @@ class ModelOcrDeviceTest {
             assumeTrue(flag != null)
             require(flag == "true")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            require(app.packageName.endsWith(".advanced.asrvalidation"))
+            require(app.packageName.endsWith(".pro.asrvalidation"))
             val c = app.awaitAppContainer()
             check(app.account.signedIn.value)
             val session = c.chatService.createSession("Synthetic OCR", BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)

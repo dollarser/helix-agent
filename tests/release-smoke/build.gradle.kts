@@ -3,7 +3,7 @@ plugins {
 }
 
 val smokeTarget = providers.gradleProperty("helix.smokeApplicationId").getOrElse("com.hilex.validation.hostcheck")
-require(smokeTarget.matches(Regex("com\\.helix\\.validation\\.[a-z][a-z0-9]*")))
+require(smokeTarget.matches(Regex("com\\.hilex\\.validation\\.[a-z][a-z0-9]*")))
 
 android {
     namespace = "com.hilex.validation.releasechecks"

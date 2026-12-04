@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.InstalledPlugin
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NoCancellation
 import com.hilex.core.model.ToolCallState
@@ -158,6 +159,7 @@ class ConnectorExternalDeviceTest {
         val call = "external-call-$id"
         val now = System.currentTimeMillis()
         container.storage.sessions.create(session, "Public docs acceptance", null, null, now)
+        container.storage.requireSessionApproval(session)
         container.storage.turns.start(turn, session, now)
         container.chatService.openSession(session)
         val task =

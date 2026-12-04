@@ -52,9 +52,10 @@ class OwnedVisualRequestProbeDeviceTest {
 
     @Test fun lookupRequiresCompleteUniqueBoundPayload() {
         val workflow =
-            Json.parseToJsonElement("""{"packageName":"com.example","goal":"打开列表","markdown":"# 步骤\na/b"}""").jsonObject
-        val reordered = """{"markdown":"# 步骤\na\/b","goal":"打开列表","packageName":"com.example"}"""
-        val payload = """{"status":"found","revision":"r","workflow":$reordered}"""
+            Json.parseToJsonElement("""{"path":"scope:mobile-use:com.example/打开列表.md","text":"# 步骤\na/b"}""").jsonObject
+        val payload =
+            """{"type":"file","text":"# 步骤\na\/b", """ +
+                """"path":"scope:mobile-use:com.example/打开列表.md","eof":true,"offset":0}"""
         val trailer = """{"callRef":"turn/local","executorPayloadTruncated":false}"""
 
         fun delivered(
@@ -65,7 +66,7 @@ class OwnedVisualRequestProbeDeviceTest {
         ): Boolean {
             val assistant =
                 Json.parseToJsonElement(
-                    """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"ui_workflow_lookup"}}]}""",
+                    """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"read"}}]}""",
                 )
             val result =
                 buildJsonObject {
@@ -75,13 +76,16 @@ class OwnedVisualRequestProbeDeviceTest {
                 }
             val messages = listOf(assistant, result) + listOfNotNull(result.takeIf { duplicate })
             val request = buildJsonObject { put("messages", JsonArray(messages)) }
-            return lookupWireFacts(request, "wire", "turn/local", "r", workflow).getBoolean("completeBoundResult")
+            return lookupWireFacts(request, "wire", "turn/local", workflow).getBoolean("completeBoundResult")
         }
         assertTrue(delivered())
         assertFalse(delivered(payload.replace("# 步骤", "步骤")))
-        assertFalse(delivered(payload.replace("\"r\"", "\"other\"")))
-        assertFalse(delivered(payload.replace("\"revision\":\"r\",", "")))
-        assertFalse(delivered(payload.replace("found", "missing")))
+        assertFalse(delivered(payload.replace("打开列表", "其他页面")))
+        assertFalse(delivered(payload.replace("com.example", "com.other")))
+        assertFalse(delivered(payload.replace("\"offset\":0", "\"offset\":1")))
+        assertFalse(delivered(payload.replace("\"eof\":true", "\"eof\":false")))
+        assertFalse(delivered(payload.replace("file", "deleted")))
+        assertFalse(delivered(payload.replace("file", "missing")))
         assertFalse(delivered("{}", trailer.dropLast(1) + ",\"copy\":$payload}"))
         assertFalse(delivered(id = "other"))
         assertFalse(delivered(duplicate = true))

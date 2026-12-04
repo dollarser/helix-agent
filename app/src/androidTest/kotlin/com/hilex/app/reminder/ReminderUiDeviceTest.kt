@@ -89,9 +89,13 @@ class ReminderUiDeviceTest {
             assertEquals("Asia/Shanghai", row.zone)
             assertEquals("MONTHLY", row.repeat)
             compose.onNodeWithTag("reminder-${row.id}").performClick()
+            runBlocking { service.save(row.copy(body = "Edited elsewhere")) }
             scroll("reminder-cancel")
             compose.onNodeWithTag("reminder-cancel").performClick()
             compose.waitUntil(5000) { runBlocking { service.get(row.id)?.state == "CANCELLED" } }
+            val cancelled = runBlocking { requireNotNull(service.get(row.id)) }
+            assertEquals("Edited elsewhere", cancelled.body)
+            assertEquals(row.revision + 2, cancelled.revision)
         }
 
     private fun scroll(tag: String) {

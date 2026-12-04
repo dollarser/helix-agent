@@ -78,7 +78,7 @@ def verify_document_reader(app, package):
 def verify_mobile_app_visibility(manifest, developer):
     permissions = {item.get(A + "name") for item in manifest.findall("uses-permission")}
     if ("android.permission.QUERY_ALL_PACKAGES" in permissions) != developer:
-        raise RuntimeError("App-picker package visibility must be present only in Advanced APK")
+        raise RuntimeError("App-picker package visibility must be present only in the Hilex Pro APK")
 
 
 def verify_shizuku(app, developer):
@@ -100,14 +100,23 @@ def verify_shizuku(app, developer):
 def verify_mobile_use(app, developer, config=None, resource_table=""):
     """HXA-243: inspect actual service metadata, not just a dependency or UI flag."""
     name = "com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
-    services = [item for item in app.findall("service") if item.get(A + "name") == name]
+    action = "android.accessibilityservice.AccessibilityService"
+    services = [item for item in app.findall("service") if item.get(A + "name") == name or
+                any(entry.get(A + "name") == action for entry in item.findall("intent-filter/action"))]
+    receiver_name = name.rsplit(".", 1)[0] + ".AutomationStopReceiver"
+    receivers = [item for item in app.findall("receiver") if item.get(A + "name") == receiver_name]
     if not developer:
-        if services or config is not None:
+        if services or receivers or config is not None:
             raise RuntimeError("Standard APK leaked Mobile Use service/capabilities")
         return
     if len(services) != 1 or config is None or config.tag != "accessibility-service":
         raise RuntimeError("Missing Mobile Use service/capabilities")
     service = services[0]
+    if service.get(A + "name") != name or not any(
+            entry.get(A + "name") == action for entry in service.findall("intent-filter/action")):
+        raise RuntimeError("Mobile Use accessibility component is not registered for system discovery")
+    if len(receivers) != 1 or receivers[0].get(A + "exported") != "false":
+        raise RuntimeError("Missing or exposed Mobile Use stop receiver")
     if service.get(A + "permission") != "android.permission.BIND_ACCESSIBILITY_SERVICE":
         raise RuntimeError("Accessibility service is not system-permission protected")
     if service.get(A + "exported") != "true":
@@ -150,7 +159,7 @@ def verify_media_payload(archive, developer, abis=None):
     assets = {name for name in names if name.startswith('assets/runtime/media/')}
     if not developer:
         if present or assets:
-            raise RuntimeError('Standard APK contains Advanced FFmpeg payload')
+            raise RuntimeError('Standard APK contains the Hilex Pro FFmpeg payload')
         return
     includes_arm64 = abis is None or 'arm64-v8a' in abis
     expected_native = {'lib/arm64-v8a/' + name for name in native_names} if includes_arm64 else set()

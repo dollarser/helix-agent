@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -141,6 +142,7 @@ class FixedAccessibilityEvaluationDeviceTest {
     ) {
         check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         prepareFixture(cells[0], session)
         val context =
             when (cells[0]) {

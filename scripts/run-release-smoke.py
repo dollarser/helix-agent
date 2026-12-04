@@ -46,7 +46,7 @@ def require_suite_passed(raw, suite):
 
 
 def isolated_package(value):
-    if not re.fullmatch(r"com\.hilex\.validation\.[a-z][a-z0-9]*(?:\.advanced)?", value):
+    if not re.fullmatch(r"com\.hilex\.validation\.[a-z][a-z0-9]*(?:\.pro)?", value):
         raise ValueError("An isolated com.hilex.validation.<name> package is required")
     return value
 
@@ -97,7 +97,7 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=False)
     adb = [args.adb, "-s", args.serial]
     app = args.application_id
-    if args.suite.startswith("mobile-use") and not app.endswith(".advanced"):
+    if args.suite.startswith("mobile-use") and not app.endswith(".pro"):
         parser.error("Mobile Use currently requires the Developer target")
     if args.suite == "mobile-use-execution":
         if args.boundary is None or not re.fullmatch(r"emulator-\d+", args.serial):

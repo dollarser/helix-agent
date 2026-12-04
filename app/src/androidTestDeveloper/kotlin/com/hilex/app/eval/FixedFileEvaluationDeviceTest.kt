@@ -105,6 +105,13 @@ class FixedFileEvaluationDeviceTest {
         model: String,
     ) {
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        val mode =
+            if (cells[0] == "file-003") SessionPermissionMode.APPROVAL_REQUIRED else SessionPermissionMode.FULL_ACCESS
+        container.sessionPermissionEdit.saveSessionConfig(
+            session,
+            SessionPermissionConfig.of(mode),
+            System.currentTimeMillis(),
+        )
         if (accountCoreEnabled()) {
             File(directory, "${cells[0]}.session").writeText(session)
             runAccountFileCase(cells, session)
@@ -159,12 +166,6 @@ class FixedFileEvaluationDeviceTest {
         session: String,
     ) {
         val id = cells[0]
-        val mode = if (id == "file-003") SessionPermissionMode.APPROVAL_REQUIRED else SessionPermissionMode.FULL_ACCESS
-        container.sessionPermissionEdit.saveSessionConfig(
-            session,
-            SessionPermissionConfig.of(mode),
-            System.currentTimeMillis(),
-        )
         AccountCoreFileFixture(container, session, id).use { fixture ->
             try {
                 container.chatService.openTestSessionControl(

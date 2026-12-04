@@ -14,6 +14,7 @@ import com.hilex.app.AppContainer
 import com.hilex.app.MainActivity
 import com.hilex.app.proot.ProotToolModule
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.PrivateRepairWindow
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
@@ -138,17 +139,12 @@ class CapabilityReadinessDeviceTest {
         compose.navigateTo("setup/readiness")
         compose.onNodeWithTag("capability-readiness-goal-linux").performClick()
         waitItems("capability-readiness-item-runtime")
-        if (compose
-                .onAllNodesWithTag("capability-readiness-action-manage-runtime")
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        ) {
-            compose.onNodeWithTag("capability-readiness-action-manage-runtime").performClick()
-            compose.onNodeWithTag("screen-setup-runtime").assertIsDisplayed()
-            compose.onNodeWithTag("settings-proot-manage").assertIsDisplayed()
-            compose.onNodeWithTag("navigate-back").performClick()
-            compose.waitForIdle()
-        }
+        assumeTrue(
+            "Prepared installations do not offer repair",
+            compose.onAllNodesWithTag("capability-readiness-action-manage-runtime").fetchSemanticsNodes().isNotEmpty(),
+        )
+        compose.onNodeWithTag("capability-readiness-action-manage-runtime").performClick()
+        PrivateRepairWindow.backToCaller(compose.activityRule.scenario)
         waitItems("capability-readiness-item-runtime")
         compose.onNodeWithTag("capability-readiness-item-runtime").assertIsDisplayed()
     }

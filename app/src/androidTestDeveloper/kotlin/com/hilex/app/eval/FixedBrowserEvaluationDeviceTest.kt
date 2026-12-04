@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -108,6 +109,7 @@ class FixedBrowserEvaluationDeviceTest {
             loadPage("<title>New document</title><h1>New page</h1><a href='#new'>New link</a>")
         }
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         val context =
             "The selected Helix browser tab ID is $tabId. " +
                 when (cells[0]) {

@@ -50,7 +50,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
         for serial, boundary in (("physical-fixture", "cancel"), ("emulator-5554", None)):
             with self.subTest(serial=serial), tempfile.TemporaryDirectory() as directory:
                 arguments = ["run-release-smoke.py", "--serial", serial, "--application-id",
-                             "com.helix.validation.smoke.advanced", "--suite", "mobile-use-execution",
+                             "com.hilex.validation.smoke.pro", "--suite", "mobile-use-execution",
                              "--apk", "unused.apk", "--test-apk", "unused-test.apk",
                              "--out-dir", str(Path(directory) / "out"),
                              "--adb", "fixture-adb", "--apkanalyzer", "fixture-analyzer"]
@@ -79,7 +79,7 @@ class ReleaseSmokeBoundaryTest(unittest.TestCase):
                 runner.isolated_package(value)
 
     def test_both_isolated_flavors_are_accepted(self):
-        for value in ("com.helix.validation.smoke", "com.helix.validation.smoke.advanced"):
+        for value in ("com.hilex.validation.smoke", "com.hilex.validation.smoke.pro"):
             self.assertEqual(value, runner.isolated_package(value))
 
     def test_accessibility_cleanup_preserves_other_services_and_removes_only_owned_service(self):

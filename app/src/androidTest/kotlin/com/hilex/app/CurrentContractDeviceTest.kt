@@ -62,7 +62,7 @@ class CurrentDiscoveryDeviceTest {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val c = app.appContainer
         val all = c.toolPipeline.registry.all()
-        val developer = app.packageName.endsWith(".advanced")
+        val developer = app.packageName.endsWith(".pro")
         assertEquals(developer, all.any { it.name.value == "bash" })
         if (!developer) {
             assertFalse(all.any { it.name.value.startsWith("ui_") || it.name.value.startsWith("code_linux_") })

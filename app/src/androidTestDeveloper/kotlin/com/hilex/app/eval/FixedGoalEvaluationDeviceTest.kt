@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -108,6 +109,7 @@ class FixedGoalEvaluationDeviceTest {
         model: String,
     ): Boolean {
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        if (cells[0] == "goal-003") container.storage.requireSessionApproval(session)
         val binding = requireNotNull(container.storage.workspaces.binding(session))
         val targetRelative = workspaceRelative(binding.relativePath, "eval-goal/approval-required.txt")
         val targetRef = FileScopePath(binding.workspaceId, targetRelative).toModelReference()

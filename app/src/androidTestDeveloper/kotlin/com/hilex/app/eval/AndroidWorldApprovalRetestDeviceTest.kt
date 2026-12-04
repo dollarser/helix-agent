@@ -11,6 +11,7 @@ import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -254,6 +255,7 @@ class AndroidWorldApprovalRetestDeviceTest {
             session = container.chatService.createSession("AndroidWorld-$caseId-$attempt", provider, model)
             val session = requireNotNull(session)
             originalSessionPermission = container.storage.sessionPermissionConfigs.forSession(session)
+            if (!fullAccess) container.storage.requireSessionApproval(session)
             stage = "plugin_selection"
             pluginId =
                 container.pluginService
@@ -346,7 +348,9 @@ class AndroidWorldApprovalRetestDeviceTest {
                     .forSession(session)
                     ?.mode
                     ?.name
-            check(!fullAccess || effectivePermissionMode == SessionPermissionMode.FULL_ACCESS.name)
+            val expectedMode =
+                if (fullAccess) SessionPermissionMode.FULL_ACCESS else SessionPermissionMode.APPROVAL_REQUIRED
+            check(effectivePermissionMode == expectedMode.name)
             stage = "session_projection_and_configuration"
             container.chatService.openTestSessionControl(
                 session,
@@ -456,11 +460,11 @@ class AndroidWorldApprovalRetestDeviceTest {
         }
 
         private suspend fun restoreSessionResources(owned: String) {
-            if (fullAccess) {
+            originalSessionPermission?.let { original ->
                 cleanup("restore owned session permission mode") {
                     container.sessionPermissionEdit.saveSessionConfig(
                         owned,
-                        requireNotNull(originalSessionPermission),
+                        original,
                         System.currentTimeMillis(),
                     )
                 }

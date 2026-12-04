@@ -31,11 +31,15 @@ class ShizukuSettingsDeviceTest {
     @Test fun authorizationStatusAndActionChangeTogether() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val state = androidx.compose.runtime.mutableStateOf(ShizukuGrantState.CHECKING)
-        compose.setContent { MaterialTheme { ShizukuPermissionCard(app, state.value) } }
+        lateinit var resources: android.content.res.Resources
+        compose.setContent {
+            resources = androidx.compose.ui.platform.LocalResources.current
+            MaterialTheme { ShizukuPermissionCard(app, state.value) }
+        }
         val action = compose.onNodeWithTag("permission-shizuku-manage")
         val status = compose.onNodeWithTag("permission-shizuku-manage-status")
         action.assertIsNotEnabled()
-        status.assertTextEquals(app.getString(R.string.device_access_status_checking))
+        status.assertTextEquals(resources.getString(R.string.device_access_status_checking))
 
         fun verify(
             grant: ShizukuGrantState,
@@ -43,15 +47,15 @@ class ShizukuSettingsDeviceTest {
             button: Int,
         ) {
             compose.runOnIdle { state.value = grant }
-            status.assertTextEquals(app.getString(label))
-            action.assertIsEnabled().assertTextEquals(app.getString(button))
+            status.assertTextEquals(resources.getString(label))
+            action.assertIsEnabled().assertTextEquals(resources.getString(button))
         }
         verify(
             ShizukuGrantState.UNAVAILABLE,
             R.string.device_access_shizuku_unavailable,
             R.string.device_access_shizuku_open,
         )
-        compose.onNodeWithText(app.getString(R.string.shizuku_check_manager)).assertExists()
+        compose.onNodeWithText(resources.getString(R.string.shizuku_check_manager)).assertExists()
         verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)
         verify(ShizukuGrantState.GRANTED, R.string.device_access_authorized, R.string.shizuku_manage_permission)
         verify(ShizukuGrantState.REQUIRED, R.string.shizuku_not_granted, R.string.permissions_request)

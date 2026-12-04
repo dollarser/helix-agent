@@ -5,16 +5,20 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.approval.StorageAuditSink
+import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,11 +54,18 @@ class MobileWaitScopeDeviceTest {
                 }
             assertTrue(targets.all { it.isNotBlank() })
             assertEquals(2, targets.distinct().size)
-            val output =
+
+            fun waitForPackage(packageName: String) =
                 session.output(
                     "ui_wait",
-                    fixture.json("""{"text":"Wait duplicate target","maxResults":1,"timeoutMillis":2000}"""),
+                    fixture.json("""{"text":"Wait duplicate target","maxResults":1,"packageName":"$packageName"}"""),
                 )
+            val mismatch = waitForPackage("com.other.app")
+            assertEquals("PACKAGE_MISMATCH", mismatch.getValue("waitStatus").jsonPrimitive.content)
+            assertTrue(mismatch.getValue("nodes").jsonArray.isEmpty())
+            assertFalse(mismatch.containsKey("targetPackage"))
+            assertWaitSchema(mismatch)
+            val output = waitForPackage(target)
             evidence.put("wait", JSONObject(output.toString()))
             assertEquals("FOUND", output.getValue("waitStatus").jsonPrimitive.content)
             assertEquals(2, output.getValue("matchCount").jsonPrimitive.int)
@@ -70,6 +81,54 @@ class MobileWaitScopeDeviceTest {
             // Each native click listener changes its label, so both unchanged labels also witness no click.
             assertEquals(2, after.getValue("matchCount").jsonPrimitive.int)
             assertEquals(2, after.getValue("nodes").jsonArray.size)
+        }
+
+    @Test fun clickMatchMissesCorrelateWithPersistedPollEvidenceWithoutClicking() =
+        exercise("click-match-misses") { session, evidence ->
+            val labels = fixture.json("""{"text":"Wait duplicate target"}""")
+
+            fun unchangedLabels() =
+                session
+                    .output("ui_find", labels)
+                    .getValue("matchCount")
+                    .jsonPrimitive.int
+            assertEquals(2, unchangedLabels())
+            val callIds = mutableSetOf<String>()
+            for (wait in listOf(false, true)) {
+                val args =
+                    buildJsonObject {
+                        put("text", "Wait duplicate target")
+                        put("contentDescription", "absent")
+                        if (wait) {
+                            put("timeoutMillis", 1500)
+                            put("pollMillis", 100)
+                        }
+                    }
+                val outcome = session.dispatch("ui_click_match", args)
+                assertTrue("$outcome", outcome is ToolDispatchOutcome.ExecutionFailed)
+                val failure = outcome as ToolDispatchOutcome.ExecutionFailed
+                val reason = if (wait) "BOUNDED_WAIT_EXPIRED" else "IMMEDIATE_ZERO_MATCHES"
+                val id = session.lastCallId
+                assertTrue(callIds.add(id))
+                assertTrue(failure.detail, failure.sideEffectFree && reason in failure.detail)
+                val audit =
+                    app.appContainer.storage.auditEvents
+                        .listByCorrelation(id)
+                        .single { it.type == StorageAuditSink.TYPE }
+                assertEquals(id, audit.correlationId)
+                val payload = fixture.json(audit.redactedPayload)
+                assertEquals("ui_click_match", payload.getValue("toolName").jsonPrimitive.content)
+                val detail = payload.getValue("executionDetail").jsonObject
+                assertEquals(setOf("clickMatchReason", "pollCount", "finalCaptureTruncated"), detail.keys)
+                assertEquals(reason, detail.getValue("clickMatchReason").jsonPrimitive.content)
+                assertFalse(detail.getValue("finalCaptureTruncated").jsonPrimitive.boolean)
+                val polls = detail.getValue("pollCount").jsonPrimitive.int
+                if (wait) assertTrue("polls=$polls", polls > 1) else assertEquals(1, polls)
+                assertTrue(failure.detail, "pollCount=$polls." in failure.detail)
+                assertTrue(failure.detail, "finalCaptureTruncated=false" in failure.detail)
+                assertEquals(2, unchangedLabels())
+                evidence.put(id, JSONObject(detail.toString()))
+            }
         }
 
     @Test fun defaultLimitReportsCompleteCaptureAndLimitedQuery() =

@@ -17,6 +17,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
@@ -83,6 +84,7 @@ class AuditScreenTest {
         ) {
             container.storage.sessions.create("audit-session", "audit session", null, null, now)
         }
+        container.storage.requireSessionApproval("audit-session")
         container.chatService.openSession("audit-session")
         // Register the audit-page test tool (L2) exactly once per process.
         val name = ToolName(AUDIT_TOOL_NAME)

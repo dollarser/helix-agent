@@ -17,7 +17,7 @@ internal class ReleaseUiTestSupport {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target =
         requireNotNull(InstrumentationRegistry.getArguments().getString("targetPackage"))
-            .also { require(it.matches(Regex("com\\.helix\\.validation\\.[a-z][a-z0-9]*(\\.advanced)?"))) }
+            .also { require(it.matches(Regex("com\\.hilex\\.validation\\.[a-z][a-z0-9]*(\\.pro)?"))) }
     val context = instrumentation.context.createPackageContext(target, 0)
     private val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
 

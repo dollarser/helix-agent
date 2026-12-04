@@ -228,7 +228,7 @@ class AgentEvalTest(unittest.TestCase):
         for module, names in groups.items():
             for name in names:
                 self.assertTrue((root / module / 'src/test/kotlin' / (name.replace('.', '/') + '.kt')).is_file(), name)
-        for unknown in ('com.helix.infrastructure.storage.MissingTest', 'com.helix.other.MissingTest'):
+        for unknown in ('com.hilex.infrastructure.storage.MissingTest', 'com.helix.other.MissingTest'):
             with self.assertRaisesRegex(ValueError, 'exactly one module'):
                 runner.host_test_groups([storage, unknown])
 

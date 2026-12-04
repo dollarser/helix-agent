@@ -25,6 +25,11 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     execution_requests = 0
     lock = threading.Lock()
 
+    def end_headers(self):
+        # This HTTP/1.0 fixture closes each response; one-shot clients must open a new socket.
+        self.send_header("Connection", "close")
+        super().end_headers()
+
     def log_message(self, *_args):
         pass
 
@@ -58,10 +63,17 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         with self.lock:
             type(self).model_requests += 1
         match = re.search(r'JS_KILL_TOOL=([^\s"\\]+)', json.dumps(request))
-        tool = match.group(1) if match else 'echo'
-        args = json.dumps({'code': 'while (true) {}'}) if match else '{"text":"probe"}'
+        tool = 'echo'
+        args = '{"text":"probe"}'
         has_tools = bool(request.get('tools'))
         if match and not self.recovering:
+            declarations = [entry['function'] for entry in request.get('tools', [])]
+            names = [fn['name'] for fn in declarations if fn['description'].startswith('Fresh QuickJS function body;')]
+            if len(names) != 1:
+                self.send_error(422, 'The fixture requires one declared QuickJS tool')
+                return
+            tool = names[0]
+            args = json.dumps({'access': 'isolated', 'code': 'while (true) {}'})
             type(self).execution_requests += 1
         if self.recovering:
             has_tools = False
@@ -182,12 +194,8 @@ def main():
         recovery_phases = ['recover', 'resolve-denial', 'verify-denial'] if args.after_recovery == 'deny' else ['recover', 'recover-final']
         for name in recovery_phases:
             records.append(phase(base, server.server_port, name, args.output))
-            if Fixture.boundary == 'approval':
-                assert Fixture.execution_requests == 1, 'Original script was requested again'
-                assert 0 <= Fixture.model_requests - before <= 1, 'Recovery inspection was duplicated'
-            else:
-                assert Fixture.execution_requests == 1, 'Original script was requested more than once'
-                assert Fixture.model_requests - before <= 1, 'Recovery inspection was duplicated'
+            assert Fixture.execution_requests == 1, 'Original script was requested again'
+            assert Fixture.model_requests == before, 'Host-only recovery sent a model request'
             assert not workers(base), 'Startup recreated an isolated worker'
         result = dict(serial=args.serial, boundary=args.boundary, afterRecovery=args.after_recovery, records=records, installedApks=hashes,
                       modelRequests=Fixture.model_requests, recoveryModelRequests=Fixture.model_requests-before,

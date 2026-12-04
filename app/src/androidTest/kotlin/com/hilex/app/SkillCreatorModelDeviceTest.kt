@@ -5,6 +5,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.eval.finishOwnedSkillModelRun
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -60,6 +61,7 @@ class SkillCreatorModelDeviceTest {
                     ) is com.hilex.provider.api.ProbeOutcome.Ok,
                 )
                 val ownedSession = chat.createSession("Skill Creator evaluation", ownedProvider, model)
+                container.storage.requireSessionApproval(ownedSession)
                 session = ownedSession
                 val budgets = TurnBudgets(maxOutputTokens = 32768)
                 chat.openTestSessionControl(ownedSession, AgentMode.ACT, budgets)

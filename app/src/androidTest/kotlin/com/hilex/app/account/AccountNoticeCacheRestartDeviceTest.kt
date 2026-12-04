@@ -24,7 +24,7 @@ class AccountNoticeCacheRestartDeviceTest {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val phase = InstrumentationRegistry.getArguments().getString("noticeCachePhase")
             assumeTrue(phase in setOf("write", "read"))
-            check(instrumentation.targetContext.packageName == "com.hilex.validation.settingsfinal.advanced")
+            check(instrumentation.targetContext.packageName == "com.hilex.validation.settingsfinal.pro")
             val root = File(instrumentation.targetContext.noBackupFilesDir, "notice-restart-fixture")
             val pages = File(root, "pages")
             val pid = File(root, "writer-pid.txt")

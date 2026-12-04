@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -108,6 +109,7 @@ class FixedJavascriptEvaluationDeviceTest {
         model: String,
     ) {
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         if (accountCoreEnabled()) File(directory, "${cells[0]}.session").writeText(session)
         val context =
             "This is an isolated JavaScript evaluation. Call code_javascript_run exactly once " +

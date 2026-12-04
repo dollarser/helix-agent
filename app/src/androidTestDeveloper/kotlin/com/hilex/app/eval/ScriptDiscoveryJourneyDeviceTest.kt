@@ -69,11 +69,12 @@ class ScriptDiscoveryJourneyDeviceTest {
             val input = File(root, "samples.txt")
             val backend = OwnedAccessibilityBackend(app)
             val phrase = "Amber meadow ${UUID.randomUUID().toString().take(8)}"
+            val goal = "Open the practice card ${UUID.randomUUID()}"
             val recipe =
                 WorkflowIsolationFixture(
                     app,
                     fixture,
-                    "Open the practice card",
+                    goal,
                     "Open Practice and select the card. Exact success phrase: $phrase",
                 )
             try {
@@ -121,7 +122,7 @@ class ScriptDiscoveryJourneyDeviceTest {
                     check(parts.joinToString("") { it.readText() } == input.readText().replace("RAW|", ""))
                 } else if (case == "workflow") {
                     check(output.readText().contains(phrase))
-                    verifyScriptWorkflowLookup(app, session)
+                    verifyScriptWorkflowLookup(app, session, "scope:mobile-use:$fixture/$goal.md")
                 } else {
                     check(output.readText() == input.readText().replace("RAW|", "")) { "Full byte comparison failed" }
                 }
@@ -143,12 +144,17 @@ class ScriptDiscoveryJourneyDeviceTest {
     private fun verifyScriptWorkflowLookup(
         app: HelixApplication,
         session: String,
+        path: String,
     ) {
         val storage = app.appContainer.storage
         val turn = storage.turns.listBySession(session).last()
         val calls = storage.toolCalls.listByTurn(turn.id)
         val scriptIds = calls.filter { it.name == "code_javascript_run" }.map { it.callId }.toSet()
-        val lookups = calls.filter { it.name == "ui_workflow_lookup" && it.state == "COMPLETED" }
+        val lookups =
+            calls.filter {
+                it.name == "read" && it.state == "COMPLETED" &&
+                    org.json.JSONObject(it.argsJson).optString("path") == path
+            }
         check(
             lookups.any { child ->
                 storage.auditEvents.listByCorrelation(child.callId).any { event ->

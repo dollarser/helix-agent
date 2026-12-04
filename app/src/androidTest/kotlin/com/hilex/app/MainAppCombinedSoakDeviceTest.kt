@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.provider.InAppMcpServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.provider.ScriptedTaskModelServer
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -319,6 +320,7 @@ class MainAppCombinedSoakDeviceTest {
                         )
                     }
                 chat.openSession(session)
+                if (cls == "files") container.storage.requireSessionApproval(session)
                 chat.setMode(if (cls == "goal") AgentMode.GOAL else AgentMode.CHAT)
                 chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
                 status = runBlocking { driveTask(cls, block, session) }

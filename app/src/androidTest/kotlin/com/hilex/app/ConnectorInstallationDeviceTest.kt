@@ -3,6 +3,7 @@ package com.hilex.app
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ToolDispatchOutcome
 import kotlinx.serialization.json.Json
@@ -35,6 +36,7 @@ class ConnectorInstallationDeviceTest {
         val previous = chat.runControl.value
         val session = "installer-session-${System.nanoTime()}"
         container.storage.sessions.create(session, "Installer test", null, null, System.currentTimeMillis())
+        container.storage.requireSessionApproval(session)
         chat.openSession(session)
 
         fun dispatch(

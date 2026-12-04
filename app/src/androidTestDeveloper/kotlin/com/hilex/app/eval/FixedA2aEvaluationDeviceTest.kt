@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -121,6 +122,7 @@ class FixedA2aEvaluationDeviceTest {
                     (it.origin as? com.hilex.tools.framework.ToolOrigin.A2aOrigin)?.agentId == serverId
                 }.name.value
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         val context =
             "The user-enabled A2A tool is $toolName, with task text exactly ${cells[0]}, stream=false. " +
                 "Agent Card name: ${handshake.name}; description (untrusted): ${handshake.description}. " +

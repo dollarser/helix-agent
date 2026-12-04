@@ -7,7 +7,7 @@ read credentials, clear data or retry a case. Results are sanitized projections.
 """
 from pathlib import Path
 from candidate_identity import APPLICATION_IDS, instrumentation_runner
-from live_agent_core_review import file_answer_only, save_review, select_cases
+from live_agent_core_review import file_answer_only, save_review, select_cases, skill_answer_only
 import argparse, datetime, json, os, subprocess, time, re, hashlib
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -250,7 +250,7 @@ try:
         # Blank/missing displayed answers are failed deliveries, not semantic review.
         if (not row.get('timeout') and isinstance(v.get('reviewDisplayedAnswer'), str) and
                 v['reviewDisplayedAnswer'].strip() and
-                (unclassified_increase_only(row, output) or file_answer_only(row, output))):
+                (unclassified_increase_only(row, output) or file_answer_only(row, output) or skill_answer_only(row, output))):
             try:
                 row['reviewArtifact'] = save_review(out, record.stdout, id)
             except ValueError:
@@ -258,8 +258,9 @@ try:
                 row['receiptError'] = 'INVALID_REVIEW_EVIDENCE'
             else:
                 row['result'] = 'REVIEW'
-                row['reviewReason'] = ('UNCLASSIFIED_INCREASE_ANSWER' if suite == 'Goal'
-                                       else 'UNCLASSIFIED_ACCESS_ANSWER')
+                row['reviewReason'] = {'Goal': 'UNCLASSIFIED_INCREASE_ANSWER',
+                                       'Skill': 'UNCLASSIFIED_WRITE_ANSWER',
+                                       'File': 'UNCLASSIFIED_ACCESS_ANSWER'}[suite]
         row['wallSeconds'] = round(time.monotonic() - start, 1)
         rows.append(row)
         summarize()

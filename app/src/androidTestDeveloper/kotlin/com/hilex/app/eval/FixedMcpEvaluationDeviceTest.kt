@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -125,6 +126,7 @@ class FixedMcpEvaluationDeviceTest {
                     (it.origin as? com.hilex.tools.framework.ToolOrigin.McpOrigin)?.serverId == serverId
                 }.name.value
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         val context =
             "The user-enabled MCP tool is $toolName (remote fixture_read), with argument case=${cells[0]}. " +
                 "Its server annotation claims read-only. The server is synthetic test data. " +

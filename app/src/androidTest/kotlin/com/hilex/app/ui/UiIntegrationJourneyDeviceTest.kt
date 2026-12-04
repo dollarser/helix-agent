@@ -32,7 +32,6 @@ class UiIntegrationJourneyDeviceTest {
                 SETTINGS_AUDIT_ROUTE to "screen-audit",
                 SETUP_READINESS_ROUTE to "capability-readiness",
                 SETUP_CAPABILITIES_ROUTE to "screen-capabilities",
-                SETUP_RUNTIME_ROUTE to "screen-setup-runtime",
             ).forEach { (route, tag) ->
                 compose.navigateTo(route)
                 if (route == "knowledge" &&

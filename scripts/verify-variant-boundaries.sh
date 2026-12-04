@@ -33,7 +33,7 @@ for channel in ("consumer", "developer"):
     assert app is not None and app.get(android + "debuggable", "false") == "false"
     entries = [p for p in app.findall("provider") if p.get(android + "name") == provider]
     if channel == "consumer":
-        assert not entries, "Standard must not expose an unavailable Advanced backend"
+        assert not entries, "Standard must not expose an unavailable Pro backend"
     else:
         assert len(entries) == 1
         entry = entries[0]
@@ -42,7 +42,7 @@ for channel in ("consumer", "developer"):
         assert entry.get(android + "permission") == "android.permission.INTERACT_ACROSS_USERS_FULL"
         subprocess.run([analyzer, "dex", "code", "--class", main, "--method", "main([Ljava/lang/String;)V", str(apk)],
                        check=True, stdout=subprocess.DEVNULL)
-print("Advanced non-debuggable helper entry and protected Provider verified; Standard excluded.")
+print("Hilex Pro non-debuggable helper entry and protected Provider verified; Standard excluded.")
 PYTHON
     exit 0
 fi
@@ -73,11 +73,11 @@ PYTHON
 python3 "$project_root/scripts/prepare-asr-download-assets.py" --apk "$consumer_apk" --apk "$developer_apk"
 
 readonly developer_markers=(
-    HELIX_DEVELOPER_ONLY_APP
-    HELIX_DEVELOPER_ONLY_AUTOMATION
-    HELIX_DEVELOPER_ONLY_ROOT
-    HELIX_DEVELOPER_ONLY_PROOT_CLIENT
-    HELIX_DEVELOPER_ONLY_CLI_CLIENT
+    HILEX_DEVELOPER_ONLY_APP
+    HILEX_DEVELOPER_ONLY_AUTOMATION
+    HILEX_DEVELOPER_ONLY_ROOT
+    HILEX_DEVELOPER_ONLY_PROOT_CLIENT
+    HILEX_DEVELOPER_ONLY_CLI_CLIENT
 )
 
 consumer_strings="$(
@@ -98,7 +98,7 @@ developer_strings="$(
 )"
 
 if grep -Fq "$helper_provider" <<<"$consumer_strings" || ! grep -Fq "$helper_provider" <<<"$developer_strings"; then
-    printf 'Computer helper provider must exist only in Advanced.\n' >&2
+    printf 'Computer helper provider must exist only in Hilex Pro.\n' >&2
     exit 1
 fi
 

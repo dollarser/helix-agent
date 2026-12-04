@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.ToolDispatchOutcome
@@ -95,6 +96,7 @@ class CodeJavascriptRunDeviceTest {
         ) {
             container.storage.sessions.create(sessionId, "js session", null, null, now)
         }
+        container.storage.requireSessionApproval(sessionId)
         container.chatService.openSession(sessionId)
     }
 

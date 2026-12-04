@@ -3,6 +3,10 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.HelixApplication
+import com.hilex.app.R
+import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -10,9 +14,6 @@ import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.TurnBudgets
 import com.hilex.provider.api.ProbeOutcome
-import com.hilex.app.HelixApplication
-import com.hilex.app.R
-import com.hilex.app.provider.ProviderDraft
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,6 +74,7 @@ class JavascriptProcessKillDeviceTest {
         configure(port, facts)
         val chat = container.chatService
         val session = chat.createSession("JavaScript kill fixture", facts.getProperty("provider"), "fixture-model-a")
+        container.storage.requireSessionApproval(session)
         facts.setProperty("session", session)
         val goal =
             chat.createGoal(
@@ -86,6 +88,8 @@ class JavascriptProcessKillDeviceTest {
         await { chat.screen.value.openSessionId == session }
         chat.setMode(AgentMode.GOAL)
         chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
+        com.hilex.app.test
+            .discoverFixtureTool(container.toolPipeline, session, facts.getProperty("tool"))
         chat.continueGoal(goal, "JS_KILL_TOOL=${facts.getProperty("tool")} Run the exact synthetic loop once.")
         awaitRunning(facts)
         val run =
@@ -209,8 +213,7 @@ class JavascriptProcessKillDeviceTest {
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
         Thread.sleep(2000)
         assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
-        com.hilex.app.test
-            .assertReadOnlyRecoverySuccessors(storage, turn)
+        assertEquals(listOf(turn.id), storage.turns.listBySession(turn.sessionId).map { it.id })
         assertEquals(call, storage.toolCalls.listByTurn(turn.id).single())
     }
 
@@ -231,15 +234,11 @@ class JavascriptProcessKillDeviceTest {
         assertEquals(facts.getProperty("call"), call.callId)
         assertTrue(call.state in setOf("INTERRUPTED", "NEEDS_REVIEW"))
         val turns = storage.turns.listBySession(session)
-        val inspection = turns.single { it.recoveryFromTurnId == parent.id }
-        assertEquals("auto-recovery:${parent.id}", inspection.clientRequestId)
-        assertEquals("COMPLETED", inspection.state)
-        assertTrue(storage.toolCalls.listByTurn(inspection.id).isEmpty())
-        assertEquals(2, turns.size)
+        assertEquals(listOf(parent.id), turns.map { it.id })
         val approval = requireNotNull(storage.approvals.byToolCall(call.callId))
         assertEquals("APPROVED", approval.decision)
         assertTrue(approval.consumedAt != null)
-        assertEquals(2, storage.goals.resolve(goalId).modelCalls)
+        assertEquals(1, storage.goals.resolve(goalId).modelCalls)
         val audit = storage.auditEvents.listByCorrelation(session)
         assertTrue(audit.any { it.type == "recovery.turn_interrupted" && it.redactedPayload.contains(call.callId) })
         assertEquals(1, audit.count { it.id == "recovery-ended:${parent.id}" })

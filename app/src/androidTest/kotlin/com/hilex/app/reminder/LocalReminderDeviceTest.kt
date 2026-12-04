@@ -126,10 +126,10 @@ class LocalReminderDeviceTest {
             assertEquals("MEMO", saved().scheduling)
             service.save(saved().copy(body = "Edited synthetic memo"))
             assertEquals(2L, saved().revision)
-            service.finish(id, false, requireNotNull(service.get(id)).revision)
+            service.complete(id, requireNotNull(service.get(id)).revision)
             assertEquals("COMPLETED", saved().state)
             service.save(saved()) // Explicitly reopen before cancelling the active entry.
-            service.finish(id, true, requireNotNull(service.get(id)).revision)
+            assertTrue(service.cancelById(id))
             assertEquals("CANCELLED", saved().state)
         }
 
@@ -152,7 +152,7 @@ class LocalReminderDeviceTest {
         fixture {
             service.save(draft())
             val old = saved()
-            service.finish(old.id, true, requireNotNull(service.get(old.id)).revision)
+            assertTrue(service.cancelById(old.id))
             now += 60_000
             service.fire(old.id, old.revision, requireNotNull(old.nextAt))
             assertEquals(0, delivery.posts)

@@ -19,9 +19,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import com.hilex.app.R
-import com.hilex.app.ui.QuickJsSettingsSection
+import com.hilex.app.ui.ScriptAccessSettingsSection
+import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -94,7 +94,7 @@ class HostToolBridgeSettingsDeviceTest {
         withSettings { context ->
             compose.setContent {
                 CompositionLocalProvider(LocalContext provides context) {
-                    MaterialTheme { Column { QuickJsSettingsSection() } }
+                    MaterialTheme { Column { ScriptAccessSettingsSection() } }
                 }
             }
             compose.waitUntil(10_000) {
@@ -132,7 +132,7 @@ class HostToolBridgeSettingsDeviceTest {
             val revision = settings.revision
             compose.setContent {
                 CompositionLocalProvider(LocalContext provides context) {
-                    MaterialTheme { Column { QuickJsSettingsSection() } }
+                    MaterialTheme { Column { ScriptAccessSettingsSection() } }
                 }
             }
             compose.waitUntil(10_000) {
@@ -162,7 +162,7 @@ class HostToolBridgeSettingsDeviceTest {
             )
             compose.setContent {
                 CompositionLocalProvider(LocalContext provides context) {
-                    MaterialTheme { Column { QuickJsSettingsSection() } }
+                    MaterialTheme { Column { ScriptAccessSettingsSection() } }
                 }
             }
             compose.waitUntil(10_000) {

@@ -8,6 +8,8 @@ import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
 import com.hilex.app.knowledge.KnowledgeService
+import com.hilex.app.language.AppLanguage
+import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.scheduled.ScheduledAgentScope
 import com.hilex.app.search.WebSearchSettings
 import com.hilex.core.model.ProviderProtocol
@@ -116,6 +118,7 @@ class AppBackupRestoreDeviceTest {
                 val oldConsumerFlag = ProfileReplacement.consumersStarted
                 val oldAttemptFlag = ProfileReplacement.restoreAttempted
                 try {
+                    AppLanguageStore.persistChoiceOnly(sourceContext, AppLanguage.ZH_CN)
                     source.providerConfigs.save(
                         ProviderConfigSpec(
                             "provider",
@@ -252,6 +255,7 @@ class AppBackupRestoreDeviceTest {
                             }
                             ProfileReplacement.consumersStarted = false
                             coordinator.recoverBeforeConsumers()
+                            assertEquals(AppLanguage.ZH_CN, AppLanguageStore.stored(targetContext))
                             val actual = HelixStorage.create(targetContext)
                             try {
                                 assertEquals("Synthetic chat", actual.sessions.resolve("session").title)
@@ -871,12 +875,12 @@ private class RecoveryFixture(
     init {
         context
             .getSharedPreferences(
-                "com.hilex.app.language",
+                "app_language",
                 Context.MODE_PRIVATE,
             ).edit()
-            .putString("choice", "en")
+            .putString("choice", "EN")
             .commit()
-        val local = context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE)
+        val local = context.getSharedPreferences("app_language", Context.MODE_PRIVATE)
         check(
             local
                 .edit()
@@ -900,7 +904,7 @@ private class RecoveryFixture(
         File(stage, "restore-state.json").writeText(
             """
             {"files":[],"searchNamespace":"${UUID.randomUUID()}","libraryIncluded":false,"preferences":{
-              "com.hilex.app.language":{"choice":{"type":"string","value":"zh-CN"}}}}
+              "app_language":{"choice":{"type":"string","value":"ZH_CN"}}}}
             """.trimIndent(),
         )
         File(stage, "archive-index.json").writeText("{}")
@@ -921,7 +925,7 @@ private class RecoveryFixture(
         )
 
     fun assertOriginalRestored() {
-        val local = context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE)
+        val local = context.getSharedPreferences("app_language", Context.MODE_PRIVATE)
         assertEquals(42, local.getInt("local", -1))
         assertEquals(1.5f, local.getFloat("scale", 0f), 0f)
         assertEquals(setOf("a", "b"), local.getStringSet("tags", null))
@@ -933,8 +937,8 @@ private class RecoveryFixture(
         assertFalse(stage.exists())
         assertFalse(File(stage.parentFile, "cleanup-${stage.name}").exists())
         assertEquals(
-            "en",
-            context.getSharedPreferences("com.hilex.app.language", Context.MODE_PRIVATE).getString("choice", null),
+            "EN",
+            context.getSharedPreferences("app_language", Context.MODE_PRIVATE).getString("choice", null),
         )
     }
 }

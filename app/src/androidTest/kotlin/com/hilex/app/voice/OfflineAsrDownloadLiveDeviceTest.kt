@@ -26,7 +26,7 @@ class OfflineAsrDownloadLiveDeviceTest {
             assumeTrue(acceptance != null)
             require(acceptance == "true") { "asrDownloadAcceptance must be true when supplied" }
             val context = ApplicationProvider.getApplicationContext<Context>()
-            check(context.packageName.endsWith(".advanced.asrvalidation"))
+            check(context.packageName.endsWith(".pro.asrvalidation"))
             val model = LocalSpeechModel.asr(context)
             check(model.ready() == null) { "Acceptance requires a fresh owned test package" }
             try {

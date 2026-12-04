@@ -6,6 +6,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
@@ -110,6 +111,7 @@ class FixedPlanEvaluationDeviceTest {
             )
         }
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.storage.requireSessionApproval(session)
         val context = planFixtureContext(cells[0])
         container.storage.messages.append("$session-context", session, null, "USER", "TEXT", context)
         container.storage.messages.append(
