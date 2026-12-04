@@ -20,13 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.hilex.feature.conversation.presentation.ChatScreenState
-import com.hilex.ui.shared.IndicatedLazyColumn
-import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.hilex.feature.conversation.presentation.ChatScreenState
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.SharedSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.hilex.ui.shared.R as SharedR

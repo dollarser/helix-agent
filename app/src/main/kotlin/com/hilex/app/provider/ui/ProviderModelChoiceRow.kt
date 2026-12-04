@@ -24,11 +24,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.hilex.provider.api.CapabilitySource
 import com.hilex.app.R
 import com.hilex.app.provider.ConnectionTestMapping
 import com.hilex.app.provider.ProviderModelSelection
 import com.hilex.app.provider.ProviderRowUi
+import com.hilex.provider.api.CapabilitySource
 import com.hilex.feature.conversation.R as ConversationR
 
 @Composable

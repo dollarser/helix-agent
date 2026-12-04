@@ -1,5 +1,7 @@
 package com.hilex.app.provider
 
+import com.hilex.app.account.BuiltInAccountWire
+import com.hilex.app.account.testAccount
 import com.hilex.core.agent.ModelStreamState
 import com.hilex.core.model.ArtifactRef
 import com.hilex.core.model.AssistantToolCall
@@ -29,8 +31,6 @@ import com.hilex.provider.api.wire.OkHttpWireClient
 import com.hilex.provider.api.wire.WireClient
 import com.hilex.provider.api.wire.WireRequest
 import com.hilex.provider.api.wire.WireResponse
-import com.hilex.app.account.BuiltInAccountWire
-import com.hilex.app.account.testAccount
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred

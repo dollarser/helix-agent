@@ -21,12 +21,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.hilex.provider.api.ProviderContextSettings
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.ui.SettingsCheckbox
+import com.hilex.provider.api.ProviderContextSettings
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.launch
 import com.hilex.feature.conversation.R as ConversationR
 import com.hilex.ui.shared.R as SharedR

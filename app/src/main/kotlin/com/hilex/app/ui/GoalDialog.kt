@@ -24,12 +24,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
 import com.hilex.core.model.GoalBudgets
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.ui.shared.ExpandableSummary
 import com.hilex.ui.shared.indicatedVerticalScroll
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.hilex.feature.conversation.R as ConversationR

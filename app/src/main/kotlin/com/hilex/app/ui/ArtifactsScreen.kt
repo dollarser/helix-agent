@@ -36,11 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hilex.core.model.TurnState
-import com.hilex.feature.conversation.presentation.MessageUi
-import com.hilex.ui.shared.IndicatedLazyColumn
-import com.hilex.ui.shared.MarkdownText
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.AppContainer
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
@@ -48,6 +43,11 @@ import com.hilex.app.chat.BackgroundTaskUi
 import com.hilex.app.chat.TaskDashboardProjection
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.MessageUi
+import com.hilex.ui.shared.IndicatedLazyColumn
+import com.hilex.ui.shared.MarkdownText
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.hilex.ui.shared.R as SharedR

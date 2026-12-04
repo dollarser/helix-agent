@@ -23,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hilex.core.policy.RuleDuration
 import com.hilex.app.R
 import com.hilex.app.egress.EgressRuleDraft
 import com.hilex.app.egress.EgressRuleRow
 import com.hilex.app.egress.EgressRuleService
+import com.hilex.core.policy.RuleDuration
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId

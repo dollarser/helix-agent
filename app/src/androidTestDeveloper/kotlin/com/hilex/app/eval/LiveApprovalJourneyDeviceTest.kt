@@ -8,6 +8,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inspector.WindowInspector
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.HelixApplication
+import com.hilex.app.internal.PrefsLineStore
+import com.hilex.app.openTestSessionControl
+import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.provider.InAppMcpServer
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
@@ -19,11 +24,6 @@ import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.app.HelixApplication
-import com.hilex.app.internal.PrefsLineStore
-import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.provider.InAppMcpServer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

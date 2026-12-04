@@ -11,9 +11,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.FileProvider
 import androidx.test.espresso.Espresso
-import com.hilex.core.workspace.FileScopePath
 import com.hilex.app.MainActivity
 import com.hilex.app.projects.createProjectFixture
+import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

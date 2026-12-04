@@ -14,9 +14,9 @@ import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import com.hilex.extensions.plugin.PluginPackageReader
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.InstalledPlugin
+import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -27,9 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.hilex.extensions.mcp.McpHandshakeSnapshot
-import com.hilex.extensions.mcp.oauth.McpOAuthVendor
-import com.hilex.extensions.mcp.oauth.mcpOAuthVendor
 import com.hilex.app.R
 import com.hilex.app.mcp.oauth.McpOAuthResult
 import com.hilex.app.plugin.InstalledEndpoint
@@ -43,6 +40,9 @@ import com.hilex.app.plugin.PluginPackagePreview
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.pluginName
 import com.hilex.app.ui.rememberImportActionState
+import com.hilex.extensions.mcp.McpHandshakeSnapshot
+import com.hilex.extensions.mcp.oauth.McpOAuthVendor
+import com.hilex.extensions.mcp.oauth.mcpOAuthVendor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

@@ -1,5 +1,6 @@
 package com.hilex.app.infrastructure.chat
 
+import com.hilex.app.R
 import com.hilex.core.model.ImageReference
 import com.hilex.core.model.attachment.AttachmentSendDecision
 import com.hilex.core.model.attachment.SnapshotKind
@@ -18,7 +19,6 @@ import com.hilex.feature.files.ImportStatus
 import com.hilex.feature.files.SafCancelToken
 import com.hilex.feature.files.SafSourceMetadata
 import com.hilex.feature.files.StagedAttachment
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

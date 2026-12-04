@@ -22,11 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
+import com.hilex.app.memory.MemoryService
 import com.hilex.core.workspace.memory.MemoryEntry
 import com.hilex.core.workspace.memory.MemoryScope
 import com.hilex.ui.shared.indicatedVerticalScroll
-import com.hilex.app.R
-import com.hilex.app.memory.MemoryService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

@@ -10,11 +10,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hilex.core.model.ModelErrorCode
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.ui.dismissFirstLaunchIfNeeded
 import com.hilex.app.ui.navigateTo
+import com.hilex.core.model.ModelErrorCode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

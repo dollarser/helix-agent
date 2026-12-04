@@ -32,9 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
 import com.hilex.core.policy.network.NativeNetwork
 import com.hilex.ui.shared.HelixTheme
-import com.hilex.app.R
 import java.io.IOException
 import com.hilex.ui.shared.R as SharedR
 

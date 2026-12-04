@@ -1,13 +1,13 @@
 package com.hilex.app.ui
 
+import com.hilex.app.R
+import com.hilex.app.chat.BackgroundTaskUi
+import com.hilex.app.chat.PlanRowUi
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.presentation.GoalStatusUi
 import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.feature.conversation.presentation.GoalUsageUi
-import com.hilex.app.R
-import com.hilex.app.chat.BackgroundTaskUi
-import com.hilex.app.chat.PlanRowUi
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import com.hilex.feature.conversation.R as ConversationR

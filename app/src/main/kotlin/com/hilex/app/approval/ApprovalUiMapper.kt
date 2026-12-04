@@ -1,5 +1,8 @@
 package com.hilex.app.approval
 
+import com.hilex.app.R
+import com.hilex.app.application.tools.ToolPresentationMetadata
+import com.hilex.app.tool.SessionToolEffectClassifier
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -21,9 +24,6 @@ import com.hilex.tools.framework.DecisionSource
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.app.R
-import com.hilex.app.application.tools.ToolPresentationMetadata
-import com.hilex.app.tool.SessionToolEffectClassifier
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.charset.StandardCharsets

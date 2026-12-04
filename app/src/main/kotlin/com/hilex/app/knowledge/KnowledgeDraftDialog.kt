@@ -19,9 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
 import com.hilex.core.storage.knowledge.KnowledgeNote
 import com.hilex.ui.shared.SharedSheet
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.hilex.feature.conversation.R as ConversationR

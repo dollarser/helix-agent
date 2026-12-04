@@ -1,15 +1,15 @@
 package com.hilex.app.chat
 
+import com.hilex.app.R
+import com.hilex.app.agent.ChatHistoryBuilder
+import com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader
+import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
 import com.hilex.core.storage.repository.ToolCallOrigin
 import com.hilex.feature.conversation.application.ConversationHistoryRequest
 import com.hilex.feature.conversation.presentation.ChatScreenState
 import com.hilex.feature.conversation.presentation.ConversationEntry
 import com.hilex.feature.conversation.presentation.ToolTimelinePosition
 import com.hilex.feature.conversation.presentation.conversationScreenProjection
-import com.hilex.app.R
-import com.hilex.app.agent.ChatHistoryBuilder
-import com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader
-import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import com.hilex.feature.conversation.R as ConversationR

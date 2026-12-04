@@ -29,10 +29,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
 import com.hilex.core.storage.scheduled.ScheduledAgentRule
 import com.hilex.core.storage.scheduled.ScheduledOccurrence
 import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

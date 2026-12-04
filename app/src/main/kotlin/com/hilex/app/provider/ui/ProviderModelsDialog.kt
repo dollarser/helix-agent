@@ -17,14 +17,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hilex.core.model.ProviderProvisioningKind
-import com.hilex.provider.api.ModelCatalogResult
-import com.hilex.provider.api.ProbeOutcome
-import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.sameProviderEditableConfig
+import com.hilex.core.model.ProviderProvisioningKind
+import com.hilex.provider.api.ModelCatalogResult
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.hilex.ui.shared.R as SharedR

@@ -12,9 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.hilex.app.R
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.GoalSummaryUi
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.hilex.feature.conversation.R as ConversationR

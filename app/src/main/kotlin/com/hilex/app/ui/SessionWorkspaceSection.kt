@@ -21,12 +21,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.hilex.core.workspace.FileScopePath
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.WorkspaceAccessReport
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

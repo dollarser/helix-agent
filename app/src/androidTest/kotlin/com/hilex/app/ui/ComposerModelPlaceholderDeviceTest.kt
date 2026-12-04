@@ -19,10 +19,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.R
 import com.hilex.feature.conversation.presentation.ComposerActions
 import com.hilex.feature.conversation.presentation.ComposerAvailability
 import com.hilex.feature.conversation.presentation.ConversationComposer
-import com.hilex.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

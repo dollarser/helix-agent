@@ -19,10 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hilex.ui.shared.launchExternalUi
 import com.hilex.app.R
 import com.hilex.app.chat.ArtifactRowUi
 import com.hilex.app.files.FileManagerService
+import com.hilex.ui.shared.launchExternalUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

@@ -42,15 +42,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.hilex.app.R
+import com.hilex.app.files.FileManagerService.FileEntry
+import com.hilex.app.files.FileSourceKind
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.ui.shared.BlockPreviewKind
 import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.ui.shared.InlineDiagramBlock
 import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.ui.shared.svgFilePreview
-import com.hilex.app.R
-import com.hilex.app.files.FileManagerService.FileEntry
-import com.hilex.app.files.FileSourceKind
 import com.hilex.feature.conversation.R as ConversationR
 import com.hilex.ui.shared.R as SharedR
 

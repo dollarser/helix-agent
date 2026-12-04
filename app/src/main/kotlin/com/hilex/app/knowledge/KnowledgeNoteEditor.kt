@@ -29,9 +29,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
 import com.hilex.core.storage.knowledge.KnowledgeNote
 import com.hilex.core.storage.knowledge.KnowledgeNoteSource
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.hilex.ui.shared.R as SharedR

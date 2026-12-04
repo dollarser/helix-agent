@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hilex.provider.api.ProbeOutcome
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.localmodel.LocalModelCatalog
 import com.hilex.app.localmodel.LocalModelCatalogEvidence
@@ -31,6 +29,8 @@ import com.hilex.app.localmodel.LocalModelInstallResult
 import com.hilex.app.localmodel.LocalModelTransferPhase
 import com.hilex.app.localmodel.LocalModelTransferProgress
 import com.hilex.app.provider.ProviderService
+import com.hilex.provider.api.ProbeOutcome
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

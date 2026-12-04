@@ -1,5 +1,6 @@
 package com.hilex.app.files
 
+import com.hilex.app.R
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.ScopeNotAvailable
 import com.hilex.core.workspace.ScopeRootResolver
@@ -11,7 +12,6 @@ import com.hilex.feature.files.SafCancelToken
 import com.hilex.feature.files.SafGrantStore
 import com.hilex.feature.files.SafImportExportAccess
 import com.hilex.feature.files.SafTreeScopeAccess
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileNotFoundException

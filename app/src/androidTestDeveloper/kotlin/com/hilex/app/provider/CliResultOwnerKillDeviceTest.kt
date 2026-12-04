@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.HelixApplication
+import com.hilex.app.ui.AppConversationRoute
 import com.hilex.core.agent.LocalModelCallContext
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
@@ -22,8 +24,6 @@ import com.hilex.runtime.cli.client.CliModelJobClient
 import com.hilex.runtime.cli.client.CliModelProvider
 import com.hilex.runtime.cli.client.CliRuntimeConnection
 import com.hilex.runtime.cli.client.CliRuntimeSupervisor
-import com.hilex.app.HelixApplication
-import com.hilex.app.ui.AppConversationRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue

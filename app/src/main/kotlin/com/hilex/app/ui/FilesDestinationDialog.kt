@@ -22,13 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.files.ConflictPolicy
 import com.hilex.app.files.FileManagerService.FileEntry
 import com.hilex.app.files.FileManagerService.FileOpResult
 import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
+import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

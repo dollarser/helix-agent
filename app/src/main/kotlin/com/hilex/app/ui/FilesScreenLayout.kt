@@ -23,9 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
 import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.ui.shared.indicatedHorizontalScroll
-import com.hilex.app.R
 import com.hilex.feature.conversation.R as ConversationR
 import com.hilex.ui.shared.R as SharedR
 

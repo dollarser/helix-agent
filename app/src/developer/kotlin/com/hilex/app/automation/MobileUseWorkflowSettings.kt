@@ -23,10 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.hilex.app.R
 import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
 import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
 import com.hilex.ui.shared.indicatedVerticalScroll
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

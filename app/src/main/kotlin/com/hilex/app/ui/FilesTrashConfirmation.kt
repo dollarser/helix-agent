@@ -16,8 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.ui.shared.R as SharedR
 
 @Composable

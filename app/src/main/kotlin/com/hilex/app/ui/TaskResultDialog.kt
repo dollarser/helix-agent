@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
 import com.hilex.feature.conversation.presentation.InterruptionNoticeLine
 import com.hilex.feature.conversation.presentation.MessageUi
 import com.hilex.ui.shared.MarkdownText
 import com.hilex.ui.shared.indicatedVerticalScroll
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import com.hilex.ui.shared.R as SharedR
 

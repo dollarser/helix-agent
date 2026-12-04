@@ -18,10 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.hilex.core.storage.repository.ExpertDefinition
-import com.hilex.core.storage.repository.ExpertProfile
-import com.hilex.feature.conversation.presentation.ConversationMenuRow
-import com.hilex.ui.shared.SharedSheet
 import com.hilex.app.R
 import com.hilex.app.infrastructure.conversation.ConversationExperts
 import com.hilex.app.plugin.ExpertAbilityChoice
@@ -29,6 +25,10 @@ import com.hilex.app.plugin.PluginService
 import com.hilex.app.plugin.expertAbilityLabel
 import com.hilex.app.plugin.expertPluginChoices
 import com.hilex.app.plugin.expertSkillChoices
+import com.hilex.core.storage.repository.ExpertDefinition
+import com.hilex.core.storage.repository.ExpertProfile
+import com.hilex.feature.conversation.presentation.ConversationMenuRow
+import com.hilex.ui.shared.SharedSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

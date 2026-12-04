@@ -18,6 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
+import com.hilex.app.approval.SessionPermissionEditService
+import com.hilex.app.chat.TaskDashboardProjection
+import com.hilex.app.infrastructure.conversation.conversationModelSources
+import com.hilex.app.provider.ProviderService
+import com.hilex.app.provider.discoverReasoningOptions
 import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.ComposerModelMenu
@@ -25,12 +31,6 @@ import com.hilex.feature.conversation.presentation.labelRes
 import com.hilex.feature.conversation.presentation.modeLabel
 import com.hilex.ui.shared.SharedSheet
 import com.hilex.ui.shared.indicatedVerticalScroll
-import com.hilex.app.R
-import com.hilex.app.approval.SessionPermissionEditService
-import com.hilex.app.chat.TaskDashboardProjection
-import com.hilex.app.infrastructure.conversation.conversationModelSources
-import com.hilex.app.provider.ProviderService
-import com.hilex.app.provider.discoverReasoningOptions
 import kotlinx.coroutines.launch
 import com.hilex.feature.conversation.R as ConversationR
 import com.hilex.ui.shared.R as SharedR

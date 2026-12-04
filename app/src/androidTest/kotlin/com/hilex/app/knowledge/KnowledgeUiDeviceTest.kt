@@ -29,10 +29,10 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hilex.core.storage.knowledge.KnowledgeStore
-import com.hilex.ui.shared.HelixUiDesign
 import com.hilex.app.R
 import com.hilex.app.ui.stableChatLayoutScreenshot
+import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.ui.shared.HelixUiDesign
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

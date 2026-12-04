@@ -8,9 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.plugin.PluginSetupReason
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.ui.shared.R as SharedR
 
 internal fun pluginSetupExplanation(error: PluginSetupReason): Int =

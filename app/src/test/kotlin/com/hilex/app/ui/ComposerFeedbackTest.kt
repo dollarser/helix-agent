@@ -1,7 +1,7 @@
 package com.hilex.app.ui
 
-import com.hilex.feature.conversation.presentation.ComposerAvailability
 import com.hilex.app.R
+import com.hilex.feature.conversation.presentation.ComposerAvailability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

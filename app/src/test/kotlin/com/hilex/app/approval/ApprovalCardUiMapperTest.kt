@@ -1,5 +1,6 @@
 package com.hilex.app.approval
 
+import com.hilex.app.R
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NormalizedEndpoint
@@ -25,7 +26,6 @@ import com.hilex.tools.framework.DecisionSource
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.app.R
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject

@@ -1,5 +1,6 @@
 package com.hilex.app.infrastructure.agent
 
+import com.hilex.app.recovery.GoalUsageReservations
 import com.hilex.core.agent.GoalRecovery
 import com.hilex.core.agent.PersistedGoal
 import com.hilex.core.agent.PersistedToolCall
@@ -16,7 +17,6 @@ import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.mapping.enumByName
-import com.hilex.app.recovery.GoalUsageReservations
 import java.util.UUID
 import com.hilex.core.agent.TurnRecovery as CoreTurnRecovery
 

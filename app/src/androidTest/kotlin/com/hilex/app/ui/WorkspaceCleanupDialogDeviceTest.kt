@@ -15,8 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hilex.core.workspace.ScopeRootResolver
-import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.files.FileManagerService
@@ -24,6 +22,8 @@ import com.hilex.app.files.FileSource
 import com.hilex.app.files.FileSourceKind
 import com.hilex.app.language.AppLanguage
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

@@ -17,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.ConversationMenuRow
 import com.hilex.feature.conversation.presentation.SessionRowUi
 import com.hilex.ui.shared.SharedSheet
-import com.hilex.app.R
 import kotlinx.coroutines.CancellationException
 import com.hilex.ui.shared.R as SharedR
 

@@ -40,6 +40,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.hilex.app.R
+import com.hilex.app.provider.ComposeOutcome
+import com.hilex.app.provider.ProviderComposer
+import com.hilex.app.provider.ProviderRowUi
+import com.hilex.app.provider.ProviderService
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.provider.api.CleartextWarning
 import com.hilex.provider.api.ProviderConfig
@@ -48,11 +53,6 @@ import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.ui.shared.UiLabels
 import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.ui.shared.localizedString
-import com.hilex.app.R
-import com.hilex.app.provider.ComposeOutcome
-import com.hilex.app.provider.ProviderComposer
-import com.hilex.app.provider.ProviderRowUi
-import com.hilex.app.provider.ProviderService
 import com.hilex.ui.shared.R as SharedR
 
 /** The un-persisted provider form (create when [providerId] is null). */

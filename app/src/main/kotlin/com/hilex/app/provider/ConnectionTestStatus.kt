@@ -1,8 +1,8 @@
 package com.hilex.app.provider
 
+import com.hilex.app.R
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.provider.api.ProviderCapabilities
-import com.hilex.app.R
 import com.hilex.feature.conversation.R as ConversationR
 
 /**

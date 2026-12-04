@@ -30,13 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hilex.core.model.ToolOperationClass
-import com.hilex.feature.conversation.presentation.SessionRowUi
-import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.app.R
 import com.hilex.app.approval.ApprovalUiMapper
 import com.hilex.app.approval.AuditLogFilter
 import com.hilex.app.audit.AuditLogService
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.feature.conversation.presentation.SessionRowUi
+import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.feature.conversation.R as ConversationR
 
 /**

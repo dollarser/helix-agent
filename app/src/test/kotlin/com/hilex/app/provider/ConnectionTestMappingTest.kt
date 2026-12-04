@@ -1,7 +1,7 @@
 package com.hilex.app.provider
 
-import com.hilex.core.model.ModelErrorCode
 import com.hilex.app.R
+import com.hilex.core.model.ModelErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

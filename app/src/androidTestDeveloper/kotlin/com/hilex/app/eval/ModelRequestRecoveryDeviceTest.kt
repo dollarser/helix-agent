@@ -8,6 +8,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
+import com.hilex.app.HelixApplication
+import com.hilex.app.MainActivity
+import com.hilex.app.chat.sseResponse
+import com.hilex.app.chat.textAnswerStream
+import com.hilex.app.chat.toolCallStream
+import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.ui.container
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -27,13 +34,6 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.bindingOwner
-import com.hilex.app.HelixApplication
-import com.hilex.app.MainActivity
-import com.hilex.app.chat.sseResponse
-import com.hilex.app.chat.textAnswerStream
-import com.hilex.app.chat.toolCallStream
-import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.ui.container
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

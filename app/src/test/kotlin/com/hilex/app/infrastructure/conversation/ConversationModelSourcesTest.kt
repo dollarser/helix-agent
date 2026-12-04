@@ -1,5 +1,13 @@
 package com.hilex.app.infrastructure.conversation
 
+import com.hilex.app.R
+import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.provider.BuiltInModelCatalog
+import com.hilex.app.provider.ConnectionTestStatus
+import com.hilex.app.provider.ManagedAccountSnapshot
+import com.hilex.app.provider.ProviderModelSelection
+import com.hilex.app.provider.ProviderModelVerification
+import com.hilex.app.provider.ProviderRowUi
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ProviderProvisioningKind
@@ -11,14 +19,6 @@ import com.hilex.provider.api.CapabilitySource
 import com.hilex.provider.api.ModelMetadata
 import com.hilex.provider.api.ModelPurpose
 import com.hilex.provider.api.ProviderCapabilities
-import com.hilex.app.R
-import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.provider.BuiltInModelCatalog
-import com.hilex.app.provider.ConnectionTestStatus
-import com.hilex.app.provider.ManagedAccountSnapshot
-import com.hilex.app.provider.ProviderModelSelection
-import com.hilex.app.provider.ProviderModelVerification
-import com.hilex.app.provider.ProviderRowUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -2,8 +2,6 @@ package com.hilex.app.ui
 
 import android.content.Intent
 import androidx.core.content.FileProvider
-import com.hilex.core.workspace.FileScopePath
-import com.hilex.feature.files.SafTreeScopeService
 import com.hilex.app.FeatureFiles
 import com.hilex.app.R
 import com.hilex.app.files.ConflictPolicy
@@ -15,6 +13,8 @@ import com.hilex.app.files.FileManagerService.FileEntry
 import com.hilex.app.files.FileManagerService.FileOpResult
 import com.hilex.app.files.FileManagerService.TrashEntryView
 import com.hilex.app.files.TransferExpectation
+import com.hilex.core.workspace.FileScopePath
+import com.hilex.feature.files.SafTreeScopeService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch

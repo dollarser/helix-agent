@@ -1,11 +1,11 @@
 package com.hilex.app.ui
 
 import androidx.annotation.StringRes
-import com.hilex.core.model.TurnState
-import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.app.R
 import com.hilex.app.chat.BackgroundTaskUi
 import com.hilex.app.chat.PlanRowUi
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.presentation.GoalSummaryUi
 import com.hilex.feature.conversation.R as ConversationR
 
 /**
