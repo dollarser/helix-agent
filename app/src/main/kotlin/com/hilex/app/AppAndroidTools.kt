@@ -61,10 +61,7 @@ internal object AppAndroidTools {
                 override suspend fun save(reminder: com.hilex.core.storage.reminder.LocalReminder) =
                     requireNotNull(reminders.get(reminders.save(reminder)))
 
-                override suspend fun cancel(
-                    id: String,
-                    revision: Long,
-                ) = reminders.cancelRevision(id, revision)
+                override suspend fun cancel(id: String) = reminders.cancelById(id)
             },
         )
         // HXA-066: the http_fetch tool — a bounded GET/HEAD over the raw-socket transport

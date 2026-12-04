@@ -73,7 +73,6 @@ object PlanTools {
                         "properties",
                         buildJsonObject {
                             put("planId", Schema.string(64))
-                            put("version", Schema.integer())
                             put("hash", Schema.string(64))
                             put("state", Schema.string(32))
                         },
@@ -83,7 +82,6 @@ object PlanTools {
                         JsonArray(
                             listOf(
                                 JsonPrimitive("planId"),
-                                JsonPrimitive("version"),
                                 JsonPrimitive("hash"),
                                 JsonPrimitive("state"),
                             ),
@@ -137,7 +135,6 @@ object PlanTools {
             ToolExecutorResult.Completed(
                 buildJsonObject {
                     put("planId", JsonPrimitive(artifact.id.value))
-                    put("version", JsonPrimitive(artifact.version.toLong()))
                     put("hash", JsonPrimitive(artifact.sha256().hex))
                     put("state", JsonPrimitive(PlanLifecycleState.READY.name))
                 },
@@ -291,11 +288,6 @@ object PlanTools {
                 put("minItems", JsonPrimitive(minItems))
                 put("maxItems", JsonPrimitive(maxItems))
                 put("items", string(1024, minLength = 1))
-            }
-
-        fun integer(): JsonObject =
-            buildJsonObject {
-                put("type", JsonPrimitive(ToolSchema.TYPE_INTEGER))
             }
     }
 }

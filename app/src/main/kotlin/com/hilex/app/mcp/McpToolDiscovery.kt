@@ -389,7 +389,6 @@ internal class McpToolDiscovery(
                                             buildJsonObject {
                                                 put("name", JsonPrimitive(tool.name.value))
                                                 put("description", JsonPrimitive(tool.description.take(240)))
-                                                put("version", JsonPrimitive(tool.version.value))
                                                 val metadata = ToolDiscoveryMetadata.of(tool)
                                                 put("source", JsonPrimitive(metadata.source))
                                                 put("category", JsonPrimitive(metadata.category))
@@ -414,7 +413,7 @@ internal class McpToolDiscovery(
         private const val INPUT = """{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":16},"source":{"type":"string","minLength":1,"maxLength":200,"description":"Exact catalog owner filter (e.g. mcp:<id>). Omit unless known. For saved/live log storage use read_log."},"category":{"type":"string","minLength":1,"maxLength":200,"description":"Exact category copied from the tool catalog. Omit to search all categories."}},"required":["query"],"additionalProperties":false}"""
 
         @Suppress("ktlint:standard:max-line-length", "MaxLineLength")
-        private const val OUTPUT = """{"type":"object","properties":{"schemaAvailability":{"type":"string","enum":["next_request"]},"status":{"type":"string","enum":["matched","no_matches"]},"retryHint":{"type":"string","maxLength":512},"tools":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"version":{"type":"integer"},"source":{"type":"string"},"category":{"type":"string"}},"required":["name","description","version","source","category"],"additionalProperties":false}}},"required":["schemaAvailability","status","tools"],"additionalProperties":false}"""
+        private const val OUTPUT = """{"type":"object","properties":{"schemaAvailability":{"type":"string","enum":["next_request"]},"status":{"type":"string","enum":["matched","no_matches"]},"retryHint":{"type":"string","maxLength":512},"tools":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"source":{"type":"string"},"category":{"type":"string"}},"required":["name","description","source","category"],"additionalProperties":false}}},"required":["schemaAvailability","status","tools"],"additionalProperties":false}"""
     }
 }
 

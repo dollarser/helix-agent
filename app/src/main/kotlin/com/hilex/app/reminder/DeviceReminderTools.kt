@@ -7,7 +7,6 @@ import com.hilex.tools.android.AndroidShareTool
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
-import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -50,14 +49,14 @@ internal object DeviceReminderTools {
 
                     LIST -> {
                         "List up to 50 active Helix notification reminders. " +
-                            "Returns exact id, revision, time and label. " +
+                            "Returns exact id, time and label. " +
                             "Call before device_cancel_reminder; never guess IDs from time or label. " +
                             "Does not list alarms managed by other Clock apps."
                     }
 
                     else -> {
                         "Cancel a Helix reminder returned by device_list_reminders in this session. " +
-                            "Pass its exact [id] and [revision]. Changed or inactive reminders " +
+                            "Pass its exact [id]. Inactive reminders " +
                             "are refused; list again. Cancels the whole reminder. " +
                             "Cannot cancel another Clock app's alarm."
                     }
@@ -91,14 +90,9 @@ internal object DeviceReminderTools {
               "id": {
                 "type": "string",
                 "maxLength": 64
-              },
-              "revision": {
-                "type": "integer",
-                "minimum": ${Long.MIN_VALUE},
-                "maximum": ${Long.MAX_VALUE}
               }
             """,
-                            "\"id\",\"revision\"",
+                            "\"id\"",
                         )
                     }
                 },
@@ -119,9 +113,6 @@ internal object DeviceReminderTools {
                       "type": "string",
                       "maxLength": 64
                     },
-                    "revision": {
-                      "type": "integer"
-                    },
                     "time": {
                       "type": "string",
                       "maxLength": 80
@@ -137,7 +128,6 @@ internal object DeviceReminderTools {
                   },
                   "required": [
                     "id",
-                    "revision",
                     "time",
                     "label",
                     "scheduling"
@@ -174,17 +164,14 @@ internal object DeviceReminderTools {
 
         suspend fun save(reminder: LocalReminder): LocalReminder
 
-        suspend fun cancel(
-            id: String,
-            revision: Long,
-        ): Boolean
+        suspend fun cancel(id: String): Boolean
     }
 
     class Access(
         private val backend: Backend,
     ) {
-        // Freshness admission only. Durable revision is checked again under the service mutation lock.
-        private val listed = java.util.concurrent.ConcurrentHashMap<String, Map<String, Long>>()
+        // Only IDs returned by the current session’s list are eligible.
+        private val listed = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
         @Suppress("ReturnCount", "TooGenericExceptionCaught") // Never turn exceptions into success.
         fun execute(
@@ -217,7 +204,7 @@ internal object DeviceReminderTools {
                     .sortedBy { it.nextAt ?: Long.MAX_VALUE }
             val rows = all.take(MAX_LIST)
             if (listed.size >= 128) listed.clear()
-            listed[session] = rows.associate { it.id to it.revision }
+            listed[session] = rows.mapTo(mutableSetOf()) { it.id }
             return result("listed", rows, all.size > MAX_LIST)
         }
 
@@ -251,12 +238,11 @@ internal object DeviceReminderTools {
         @Suppress("ReturnCount") // Revalidate exact list identity and cancellation before mutation.
         private suspend fun cancel(session: String, call: ExecutableToolCall): ToolExecutorResult {
             val id = string(call, "id")
-            val revision = ToolJsonNumbers.longOrNull(call.args["revision"])
-            if (id == null || revision == null || listed[session]?.get(id) != revision) {
-                return ToolExecutorResult.Failed("List reminders first and use the exact id/revision")
+            if (id == null || listed[session]?.contains(id) != true) {
+                return ToolExecutorResult.Failed("List reminders first and use the exact id")
             }
             if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-            if (!backend.cancel(id, revision)) return ToolExecutorResult.Failed("Reminder changed; list again")
+            if (!backend.cancel(id)) return ToolExecutorResult.Failed("Reminder is no longer active; list again")
             listed.remove(session)
             return result("cancelled", emptyList(), false)
         }
@@ -281,7 +267,6 @@ internal object DeviceReminderTools {
                     items.map { item ->
                         buildJsonObject {
                             put("id", JsonPrimitive(item.id))
-                            put("revision", JsonPrimitive(item.revision))
                             put("time", JsonPrimitive("${item.localTime}[${item.zone}]"))
                             put("label", JsonPrimitive(item.title))
                             put("scheduling", JsonPrimitive(item.scheduling))

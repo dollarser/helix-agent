@@ -444,7 +444,11 @@ internal fun ReminderEditor(
                                 busy = true
                                 scope.launch {
                                     try {
-                                        service.finish(activeOriginal.id, cancel, expectedRevision, editorReceipt)
+                                        if (cancel) {
+                                            check(service.cancelById(activeOriginal.id, editorReceipt))
+                                        } else {
+                                            service.complete(activeOriginal.id, expectedRevision, editorReceipt)
+                                        }
                                         onBack()
                                     } catch (_: ReminderService.ProjectionFailure) {
                                         committedProjectionFailure = true

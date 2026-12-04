@@ -172,3 +172,7 @@ API 36 Advanced Debug 上使用同一测试 APK、`gpt-6-luna` 和原业务判�
 ## Decision history — 2026-12-02：当前内部格式边界
 
 单个 Goal 的提醒发布与撤销共用 goalId 标签和整数通知 ID。撤销仅作用于这对标识，同整数 ID 的无标签通知或其他 Goal 的提醒保留。
+
+## Decision history — 2026-12-03：复核 Goal 更新的修订参数
+
+工具参数精简时重新核对了 [DeepSeek Harness 的 `update_goal`](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L267) 和 [Codex 的目标更新输入](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs#L62-L90)。Codex 此入口只修改目标状态，Helix 还允许修改目标文字与轮数。沿用 DSH 的精确读取引用：即使目标 ID 相同，编辑后旧轮次也不能把新目标标为完成。冲突返回后重新读取当前目标。

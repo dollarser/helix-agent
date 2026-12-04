@@ -97,15 +97,15 @@ class ReminderService internal constructor(
 
     suspend fun list() = withContext(Dispatchers.IO) { dao.all() }
 
-    suspend fun cancelRevision(
+    suspend fun cancelById(
         id: String,
-        revision: Long,
+        receipt: CommitReceipt? = null,
     ): Boolean =
         withContext(Dispatchers.IO) {
             mutation.withLock {
                 val item = dao.get(id)
-                if (item == null || item.state != "ACTIVE" || item.revision != revision) return@withLock false
-                finishLocked(item, cancelled = true)
+                if (item == null || item.state != "ACTIVE") return@withLock false
+                finishLocked(item, cancelled = true, receipt = receipt)
                 true
             }
         }
@@ -160,16 +160,15 @@ class ReminderService internal constructor(
         previous?.state == "ACTIVE" && previous.localTime == draft.localTime &&
             previous.zone == draft.zone && previous.repeat == draft.repeat
 
-    suspend fun finish(
+    suspend fun complete(
         id: String,
-        cancelled: Boolean,
         expectedRevision: Long,
         receipt: CommitReceipt? = null,
     ) = withContext(Dispatchers.IO) {
         mutation.withLock {
             val item = requireNotNull(dao.get(id))
             check(item.state == "ACTIVE" && item.revision == expectedRevision) { "Reminder changed; reopen it" }
-            finishLocked(item, cancelled, receipt)
+            finishLocked(item, cancelled = false, receipt = receipt)
         }
     }
 
@@ -177,7 +176,7 @@ class ReminderService internal constructor(
     private suspend fun finishLocked(
         item: LocalReminder,
         cancelled: Boolean,
-        receipt: CommitReceipt? = null,
+        receipt: CommitReceipt?,
     ) {
         val committed =
             item.copy(

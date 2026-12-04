@@ -62,19 +62,26 @@ class ReminderServiceTest {
             }
         }
 
-    @Test fun staleFinishAndCancelDoNotTouchProjections() =
+    @Test fun staleEditorCannotSaveOrCompleteButCanCancelLatestActiveReminderById() =
         runBlocking {
             fixture { service, dao, delivery ->
                 service.save(draft())
                 val original = dao.row!!
                 service.save(original.copy(body = "Newer"))
-                val newer = dao.row
+                val newer = dao.row!!
+                val receipt = ReminderService.CommitReceipt()
                 val calls = delivery.calls
-                rejected { service.finish(original.id, false, original.revision) }
-                rejected { service.finish(original.id, true, original.revision) }
-                assertFalse(service.cancelRevision(original.id, original.revision))
+                assertFalse(service.cancelById("missing", receipt))
+                rejected { service.complete(original.id, original.revision, receipt) }
+                rejected { service.save(original, receipt) }
+                assertNull(receipt.committed.value)
                 assertEquals(newer, dao.row)
                 assertEquals(calls, delivery.calls)
+                assertEquals(true, service.cancelById(original.id, receipt))
+                assertEquals(newer.revision + 1, dao.row!!.revision)
+                assertEquals(dao.row, receipt.committed.value)
+                assertEquals("CANCELLED", dao.row!!.state)
+                assertEquals("Newer", dao.row!!.body)
             }
         }
 
@@ -85,16 +92,18 @@ class ReminderServiceTest {
                     service.save(draft())
                     val original = dao.row!!
                     delivery.fail = "cancel"
+                    val receipt = ReminderService.CommitReceipt()
                     val committed =
                         projectionFailure {
-                            service.finish(original.id, cancelled, original.revision)
+                            finishFromEditor(service, original, cancelled, receipt)
                         }.committed
                     assertEquals(if (cancelled) "CANCELLED" else "COMPLETED", committed.state)
                     assertEquals(dao.row, committed)
+                    assertEquals(committed, receipt.committed.value)
                     assertNull(committed.nextAt)
                     delivery.fail = ""
-                    rejected { service.finish(original.id, cancelled, original.revision) }
-                    assertFalse(service.cancelRevision(original.id, committed.revision))
+                    rejected { finishFromEditor(service, original, cancelled, receipt) }
+                    assertFalse(service.cancelById(original.id))
                     service.reconcile()
                     assertEquals(committed, dao.row)
                 }
@@ -200,7 +209,7 @@ class ReminderServiceTest {
                         val calls = delivery.calls
                         val operation =
                             launch {
-                                service.finish(original.id, cancelled, original.revision, page.receipt)
+                                finishFromEditor(service, original, cancelled, page.receipt)
                                 error("Cancelled caller must not receive success")
                             }
                         try {
@@ -216,7 +225,7 @@ class ReminderServiceTest {
                         assertEquals(dao.row, restored)
                         assertEquals(calls, delivery.calls)
                         dao.afterSave = {}
-                        rejected { service.finish(original.id, cancelled, original.revision, page.receipt) }
+                        rejected { finishFromEditor(service, original, cancelled, page.receipt) }
                         service.reconcile()
                         assertEquals(restored, dao.row)
                     }
@@ -323,6 +332,19 @@ class ReminderServiceTest {
             return failure
         }
         error("Expected committed projection failure")
+    }
+
+    private suspend fun finishFromEditor(
+        service: ReminderService,
+        original: LocalReminder,
+        cancelled: Boolean,
+        receipt: ReminderService.CommitReceipt,
+    ) {
+        if (cancelled) {
+            check(service.cancelById(original.id, receipt))
+        } else {
+            service.complete(original.id, original.revision, receipt)
+        }
     }
 
     private suspend fun rejected(block: suspend () -> Unit) {

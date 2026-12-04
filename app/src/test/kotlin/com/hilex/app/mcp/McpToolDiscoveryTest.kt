@@ -734,6 +734,12 @@ class McpToolDiscoveryTest {
             kotlinx.serialization.json.JsonPrimitive("next_request"),
             result.output.jsonObject["schemaAvailability"],
         )
+        val matches =
+            result.output.jsonObject
+                .getValue("tools")
+                .jsonArray
+        assertTrue(matches.isNotEmpty())
+        matches.forEach { assertEquals(setOf("name", "description", "source", "category"), it.jsonObject.keys) }
         assertFalse(currentRequest.contains(remote(499)))
         assertTrue(discovery.visible("session", registry.all()).contains(remote(499)))
         assertEquals(

@@ -43,15 +43,21 @@ class DeviceReminderToolsTest {
     )
 
     @Test fun cancelRequiresList() {
-        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one","revision":1}""") is ToolExecutorResult.Failed)
+        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one"}""") is ToolExecutorResult.Failed)
         assertEquals(0, backend.cancellations)
     }
 
-    @Test fun listedRevisionCanBeCancelled() {
+    @Test fun cancelRequiresOnlyId() {
+        val input = DeviceReminderTools.descriptor(DeviceReminderTools.CANCEL).inputSchema
+        assertEquals(setOf("id"), input.getValue("properties").jsonObject.keys)
+        assertEquals(Json.parseToJsonElement("""["id"]"""), input.getValue("required"))
+    }
+
+    @Test fun listedIdCanBeCancelled() {
         call(DeviceReminderTools.LIST)
-        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one","revision":1}""") is ToolExecutorResult.Completed)
+        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one"}""") is ToolExecutorResult.Completed)
         assertEquals(1, backend.cancellations)
-        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one","revision":1}""") is ToolExecutorResult.Failed)
+        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one"}""") is ToolExecutorResult.Failed)
     }
 
     @Test fun listCannotAuthorizeOtherSession() {
@@ -59,17 +65,18 @@ class DeviceReminderToolsTest {
         assertTrue(
             call(
                 DeviceReminderTools.CANCEL,
-                """{"id":"one","revision":1}""",
+                """{"id":"one"}""",
                 session = "b",
             ) is ToolExecutorResult.Failed,
         )
         assertEquals(0, backend.cancellations)
     }
 
-    @Test fun changedRevisionRefusedByDurableBackend() {
+    @Test fun editedReminderCanBeCancelledByListedId() {
         call(DeviceReminderTools.LIST)
         backend.item = backend.item.copy(revision = 2)
-        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one","revision":1}""") is ToolExecutorResult.Failed)
+        assertTrue(call(DeviceReminderTools.CANCEL, """{"id":"one"}""") is ToolExecutorResult.Completed)
+        assertEquals(1, backend.cancellations)
     }
 
     @Test fun cancelledCreateDoesNotSave() {
@@ -154,11 +161,8 @@ class DeviceReminderToolsTest {
             return item
         }
 
-        override suspend fun cancel(
-            id: String,
-            revision: Long,
-        ): Boolean {
-            if (item.id != id || item.revision != revision || item.state != "ACTIVE") return false
+        override suspend fun cancel(id: String): Boolean {
+            if (item.id != id || item.state != "ACTIVE") return false
             cancellations++
             item = item.copy(state = "CANCELLED")
             return true

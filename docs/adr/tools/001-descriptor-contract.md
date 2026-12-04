@@ -283,3 +283,9 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 默认文件候选为 `read`、`write`、`edit`、`glob`、`grep`、`files_mkdir`、`view_image`。`files_stat`、复制、移动、删除、打包和解包保留原生能力，按需发现；默认候选不是实际曝光、批准或执行证明。[逐项竞品证据与缺口](../../research/topics/tool-and-plugin-competitive-review-2026-10-15.md#文件工具逐项复核2026-11-27)区分了代理调用、可选 MCP 服务和命令行能力，不以桌面工具推导 Android 存储授权。
 
 本次 API 36 Debug 专项中，Standard 和 Developer 均从聊天入口连续读取 `.` 的两页，并在后续模型请求中收到目录结果。两个渠道均通过系统 DocumentsUI 选目录、分页读取、读取子文件和撤权后的失败检查。Developer 的一次完全访问真实聊天通过文件检索、附件复制、原位脚本执行和回执展示；该轮使用了 `glob`，未观察到模型通过 `read(.)` 从绑定根列出目标。
+
+### Decision history — 2026-12-04：读取本机基本信息
+
+Standard 和 Advanced 均按需发现 `device_info`。输入为 `{}`，工具在普通应用权限下读取 Android `Build` 的厂商、型号、版本、API 级别和硬件名称，分别返回 `manufacturer`、`model`、`androidVersion`、`apiLevel` 和 `hardware`。`hardware` 采用系统报告的 `Build.HARDWARE`；此字段不代表零售芯片型号。该工具不接受设备选择器或属性名。Mobile MCP 以工具提供已连接设备的基本信息，其 Android 实现查询型号与系统版本。Helix 运行在用户当前手机上，可直接调用公开 API，省去脚本生成及原生脚本开关。[Mobile MCP 工具入口](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L392) · [Android 实现](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/android.ts#L546) · [Android Build](https://developer.android.com/reference/android/os/Build)
+
+双渠道完整 Debug 门禁通过。日常 API 36 Advanced Debug 覆盖安装并核对 APK 摘要后，两个全新真实会话分别询问型号及系统版本、硬件平台。两轮均只搜索一次、调用一次 `device_info({})`，五个字段与同设备 `getprop` 对照一致，最终回答分别为 Google `sdk_gphone64_arm64` / Android 16 和 `ranchu`。请求工具表、回执与答复在 `build/device-info-live-0.json` 和 `build/device-info-live-1.json`。

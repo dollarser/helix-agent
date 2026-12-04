@@ -124,7 +124,21 @@ class PlanToolsTest {
 
         val output = completed.output as JsonObject
         assertEquals(saved.id, (output["planId"] as JsonPrimitive).content)
-        assertEquals(1L, (output["version"] as JsonPrimitive).content.toLong())
+        val receiptKeys = setOf("planId", "hash", "state")
+        assertEquals(receiptKeys, output.keys)
+        val schema = PlanTools.descriptor().outputSchema
+        assertEquals(receiptKeys, (schema.getValue("properties") as JsonObject).keys)
+        assertEquals(receiptKeys.map(::JsonPrimitive).toSet(), (schema.getValue("required") as JsonArray).toSet())
+        assertEquals(JsonPrimitive(false), schema.getValue("additionalProperties"))
+        assertEquals(1, saved.version)
+        assertEquals(
+            buildJsonObject {
+                put("planId", JsonPrimitive(saved.id))
+                put("version", JsonPrimitive(saved.version))
+                put("hash", JsonPrimitive(saved.hash))
+            },
+            completed.auditDetail,
+        )
         assertEquals(saved.hash, (output["hash"] as JsonPrimitive).content)
         assertEquals("READY", (output["state"] as JsonPrimitive).content)
     }

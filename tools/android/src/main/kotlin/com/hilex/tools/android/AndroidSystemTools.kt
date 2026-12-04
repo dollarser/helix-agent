@@ -124,6 +124,7 @@ object AndroidSystemTools {
         registry: ToolRegistry,
         bridge: AndroidSystemBridge,
     ) {
+        registry.register(DeviceInfoTool.descriptor(), DeviceInfoTool)
         AndroidOpenUriTool.register(registry, bridge)
         AndroidOpenSettingsTool.register(registry, bridge)
         ClipboardReadTool.register(registry, bridge)

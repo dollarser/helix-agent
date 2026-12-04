@@ -66,6 +66,13 @@ class McpToolDiscoveryDeviceTest {
                     mode = AgentMode.ACT,
                 )
             assertTrue(result.toString(), result is ToolDispatchOutcome.Succeeded)
+            val payload = (result as ToolDispatchOutcome.Succeeded).result.payload
+            val match =
+                org.json
+                    .JSONObject(payload)
+                    .getJSONArray("tools")
+                    .getJSONObject(0)
+            assertEquals(setOf("name", "description", "source", "category"), match.keys().asSequence().toSet())
             val visible =
                 pipeline.mcpDiscovery
                     .visible(session, pipeline.registry.all())
