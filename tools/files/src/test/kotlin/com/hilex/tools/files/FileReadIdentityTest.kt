@@ -209,10 +209,18 @@ class FileReadIdentityTest {
             assertTrue(read(store(backend), true, maxBytes = 2) is ToolExecutorResult.Failed)
         }
         val backend = Documents("target").also { it.declaredSize = ReadWindow.MAX_HASH_BYTES + 1 }
-        assertTrue(read(store(backend), true) is ToolExecutorResult.Failed)
+        assertTrue(read(store(backend), true, maxBytes = 1) is ToolExecutorResult.Failed)
         assertEquals(0, backend.bytesRead)
         assertTrue(read(store(backend), false, maxBytes = 2) is ToolExecutorResult.Completed)
         assertEquals(2, backend.bytesRead)
+    }
+
+    @Test fun oneByteWindowCanVerifyTheWholeFileAtTheDigestLimit() {
+        val backend = Documents("").also { it.bytes = ByteArray(ReadWindow.MAX_HASH_BYTES.toInt()) }
+        val result = read(store(backend), true, maxBytes = 1) as ToolExecutorResult.Completed
+        val output = result.output.jsonObject
+        assertEquals(hash(backend.bytes), output.getValue("sha256").jsonPrimitive.content)
+        assertEquals(backend.bytes.size, backend.bytesRead)
     }
 
     @Test fun emptyFileAndPastEofHashStillDescribeTheWholeStream() {

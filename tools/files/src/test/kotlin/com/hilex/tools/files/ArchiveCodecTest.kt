@@ -1,4 +1,4 @@
-package com.helix.tools.files
+package com.hilex.tools.files
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -214,6 +214,6 @@ class ArchiveCodecTest {
         assertEquals("BAD_NAME_DOT", throwOn("a/../b"))
         assertEquals("BAD_NAME_DOT", throwOn("a/./b"))
         assertEquals("BAD_NAME_BACKSLASH", throwOn("a\\b"))
-        assertEquals("BAD_NAME_CONTROL", throwOn("a b"))
+        assertEquals("BAD_NAME_CONTROL", throwOn("a\u0000b"))
     }
 }

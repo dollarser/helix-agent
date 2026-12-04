@@ -12,13 +12,35 @@ import kotlinx.serialization.json.buildJsonObject
 internal fun AutomationActionResult.toToolOutcome(coordinateAction: Boolean = false): ToolExecutorResult =
     if (status == AutomationActionStatus.SUCCEEDED) {
         ToolExecutorResult.Completed(dispatchedActionPayload())
-    } else if (status in imeDispatchFailures) {
-        imeFailureOutcome()
     } else {
-        otherFailureOutcome(coordinateAction)
+        val failure = if (status in imeDispatchFailures) imeFailureOutcome() else otherFailureOutcome(coordinateAction)
+        failure.copy(auditDetail = if (coordinateAction) gestureAuditDetail else clickAuditDetail)
     }
 
-private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult {
+internal val AutomationActionResult.clickAuditDetail: JsonObject?
+    get() = privilegedClickReason?.let { buildJsonObject { put("privilegedClickReason", JsonPrimitive(it.value)) } }
+
+private val AutomationActionResult.gestureAuditDetail: JsonObject?
+    get() =
+        privilegedGestureReason?.let { reason ->
+            // A refused later DOWN belongs to an already attempted gesture, even between taps.
+            val phase =
+                when (status) {
+                    AutomationActionStatus.TARGET_CHANGED,
+                    AutomationActionStatus.GESTURE_OCCLUDED,
+                    -> "BEFORE_FIRST_DOWN"
+
+                    AutomationActionStatus.ACTION_OUTCOME_UNKNOWN -> "DURING_INPUT"
+
+                    else -> return@let null
+                }
+            buildJsonObject {
+                put("privilegedGestureReason", JsonPrimitive(reason.name))
+                put("privilegedGesturePhase", JsonPrimitive(phase))
+            }
+        }
+
+private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult.Failed {
     val facts =
         when (status) {
             AutomationActionStatus.TEXT_SET_IME_REJECTED -> {
@@ -41,7 +63,7 @@ private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult {
     )
 }
 
-private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean): ToolExecutorResult {
+private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean): ToolExecutorResult.Failed {
     val uncertain =
         status in
             setOf(

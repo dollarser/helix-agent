@@ -8,7 +8,6 @@ import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -43,6 +42,8 @@ class MobileUseToolContractsTest {
         assertTrue(entry.contains("Observe the authorized target"))
         assertTrue(entry.contains("Launch only if it is not already open"))
         assertTrue(entry.contains("references/android-ui-reference.md"))
+        assertTrue(entry.contains("by text without clickable=true"))
+        assertTrue(entry.contains("nonempty clickTargetToken as ui_click's token"))
         val text = entry + root.resolve("references/android-ui-reference.md").readText()
         assertTrue(text.contains("name: android-ui-task"))
         assertTrue(text.contains("ui_wait"))
@@ -85,10 +86,13 @@ class MobileUseToolContractsTest {
     @Test fun shippedSaveExampleIsAcceptedByTheCurrentWorkflowFormat() {
         val root = java.io.File("src/main/assets/plugins/mobile-use/skills/android-ui-task/references")
         val reference = root.resolve("workflow-memory.md").readText()
-        val example = reference.substringAfter("```json\n").substringBefore("\n```")
-        val args = Json.parseToJsonElement(example).jsonObject
-        assertTrue(args.getValue("expectedRevision").jsonPrimitive.content == "new")
-        MobileWorkflowFormat.validate(JsonObject(args - "expectedRevision"))
+        val example =
+            Regex("`(\\{[^`]*\\})`")
+                .findAll(reference)
+                .map { Json.parseToJsonElement(it.groupValues[1]).jsonObject }
+                .first { "content" in it }
+        assertTrue(example["path"]?.jsonPrimitive?.content?.startsWith(MobileWorkflowPaths.PREFIX) == true)
+        assertTrue(MobileWorkflowFormat.validBody(example.getValue("content").jsonPrimitive.content))
     }
 
     @Test fun displayReleaseGuidanceDoesNotPromiseActivityDestructionOrConfirmedRetention() {
@@ -110,12 +114,11 @@ class MobileUseToolContractsTest {
         val reference = root.resolve("skills/android-ui-task/references/android-ui-reference.md").readText()
         assertTrue(required.toByteArray().size < 2048)
         listOf(
-            "Read android-ui-task",
-            "skill selector from the current request",
-            "ui_workflow_lookup",
-            "candidates",
-            "ui_workflow_save",
-            "Check save status separately",
+            "android-ui-task",
+            "current request",
+            "scope:mobile-use:",
+            "first app action",
+            "unchanged",
             "ACTION_OUTCOME_UNKNOWN",
             "actual attached pixels",
             "both main and background displays",

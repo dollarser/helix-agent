@@ -223,6 +223,8 @@ val projectDependencies =
         ":extensions:plugin" to listOf(":core:model", ":core:policy", ":tools:framework", ":extensions:skills"),
         ":extensions:mobile-use" to
             listOf(
+                ":core:workspace",
+                ":tools:files",
                 ":core:model",
                 ":core:policy",
                 ":extensions:plugin",

@@ -27,6 +27,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationWaitResult
 import com.hilex.extensions.mobileuse.automation.AutomationWaitStatus
 import com.hilex.extensions.mobileuse.automation.AutomationWaiter
 import com.hilex.extensions.mobileuse.automation.SnapshotTruncationReasons
+import com.hilex.extensions.mobileuse.observedWaitSource
 import com.hilex.extensions.mobileuse.tools.AutomationToolSchemas.array
 import com.hilex.extensions.mobileuse.tools.AutomationToolSchemas.bool
 import com.hilex.extensions.mobileuse.tools.AutomationToolSchemas.integer
@@ -195,15 +196,10 @@ class AutomationTools(
                     else -> boundPort.shizukuClick(selector)
                 }
             val outcome =
-                if (result.status in
-                    setOf(
-                        AutomationActionStatus.TARGET_NOT_FOUND,
-                        AutomationActionStatus.TARGET_AMBIGUOUS,
-                    )
-                ) {
-                    clickMatchRefusal(result.status.name)
-                } else {
-                    action(result)
+                when (result.status) {
+                    AutomationActionStatus.TARGET_NOT_FOUND -> clickMatchMiss()
+                    AutomationActionStatus.TARGET_AMBIGUOUS -> clickMatchRefusal(result.status.name)
+                    else -> action(result)
                 }
             return withClickBackend(outcome, backend)
         }
@@ -233,12 +229,12 @@ class AutomationTools(
     private fun wait(call: ExecutableToolCall, boundPort: AutomationToolPort): ToolExecutorResult {
         val requested = java.time.Duration.ofMillis(optionalInt(call.args, "timeoutMillis", 2_000).toLong())
         val available = java.time.Duration.between(Instant.now(), call.deadline)
-        if (available.isNegative || available.isZero) return AutomationTermination.observationTimedOut
+        if (available.isNegative || available.isZero) return AutomationTermination.expiredWait()
         val condition =
             AutomationWaitCondition.valueOf(
                 (call.args["condition"]?.jsonPrimitive?.contentOrNull ?: "present").uppercase(java.util.Locale.ROOT),
             )
-        val query = query(call.args)
+        val query = query(call.args).copy(packageName = call.args["packageName"]?.jsonPrimitive?.contentOrNull)
         val result =
             AutomationWaiter().waitFor(
                 query,
@@ -246,10 +242,10 @@ class AutomationTools(
                 java.time.Duration.ofMillis(optionalInt(call.args, "pollMillis", 100).toLong()),
                 condition,
                 java.time.Duration.ofMillis(optionalInt(call.args, "stableMillis", 500).toLong()),
-                cancelled = { call.cancel.isCancelled() },
+                cancellationSource = call.cancel::observedWaitSource,
                 snapshotProvider = boundPort::snapshot,
             )
-        if (result.status == AutomationWaitStatus.CANCELLED) return AutomationTermination.observationCancelled
+        if (result.status == AutomationWaitStatus.CANCELLED) return AutomationTermination.cancelledWait(result)
         return ToolExecutorResult.Completed(
             buildJsonObject {
                 val observation = result.observation
@@ -282,10 +278,23 @@ class AutomationTools(
                         ),
                     )
                 }
-                observation?.let { recoveryJson(it).forEach { (key, value) -> put(key, value) } }
+                observation?.let { recoveryJson(it, query.packageName).forEach { (key, value) -> put(key, value) } }
                 waitScopeJson(result, query, nodeIndex).forEach { (key, value) -> put(key, value) }
             },
+            auditDetail = waitTimeoutAudit(result, available <= requested),
         )
+    }
+
+    private fun waitTimeoutAudit(
+        result: AutomationWaitResult,
+        deadlineLimited: Boolean,
+    ) = if (result.status == AutomationWaitStatus.TIMED_OUT) {
+        AutomationTermination.waitAudit(
+            if (deadlineLimited) "CALL_DEADLINE_BUDGET" else "WAIT_TIMEOUT",
+            result.pollCount,
+        )
+    } else {
+        null
     }
 
     private fun waitScopeJson(
@@ -643,7 +652,6 @@ class AutomationTools(
                 "match" to AutomationToolSchemas.textMatch,
                 "checkable" to bool(),
                 "checked" to bool(),
-                "maxResults" to integer(1, 50),
                 "timeoutMillis" to integer(0, 60_000),
                 "pollMillis" to pollIntervalSchema(),
             )
@@ -673,6 +681,7 @@ class AutomationTools(
             )
         fields["scrollable"] = bool()
         fields["editable"] = bool()
+        fields["packageName"] = str(255)
         if (includeWait) {
             fields["timeoutMillis"] = integer(1, 60_000)
             fields["stableMillis"] = integer(50, 60_000)
@@ -682,8 +691,6 @@ class AutomationTools(
                     put("enum", JsonArray(listOf("present", "absent", "changed", "stable").map(::JsonPrimitive)))
                 }
             fields["pollMillis"] = pollIntervalSchema()
-        } else {
-            fields["packageName"] = str(255)
         }
         return obj(fields, emptyList())
     }

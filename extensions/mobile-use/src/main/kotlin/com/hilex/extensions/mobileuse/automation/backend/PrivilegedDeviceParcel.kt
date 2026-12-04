@@ -4,9 +4,11 @@ import android.os.Parcel
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
+import com.hilex.extensions.mobileuse.automation.privilegedClickFieldNames
 
 /** Closed, size-bounded IPC fields. Image bytes travel only through read-only shared memory. */
 internal object PrivilegedDeviceParcel {
@@ -97,6 +99,16 @@ internal object PrivilegedDeviceParcel {
             it.progress?.let(parcel::writeDouble)
             parcel.writeInt(if (it.submit) 1 else 0)
         }
+        if (request.operation == AutomationDeviceOperation.NODE_ACTION &&
+            request.nodeAction?.action == AutomationNodeAction.CLICK
+        ) {
+            val fields = request.clickFieldDigests
+            require(fields.isEmpty() || fields.size == privilegedClickFieldNames.size)
+            parcel.writeInt(fields.size)
+            fields.forEach(parcel::writeLong)
+        } else {
+            require(request.clickFieldDigests.isEmpty())
+        }
     }
 
     private fun readNodeAction(parcel: Parcel): com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest? =
@@ -177,6 +189,15 @@ internal object PrivilegedDeviceParcel {
             launchPackage,
             globalAction,
             background,
+            if (action?.action == AutomationNodeAction.CLICK) readClickFieldDigests(parcel) else emptyList(),
         )
+    }
+
+    private fun readClickFieldDigests(parcel: Parcel): List<Long> {
+        require(parcel.dataAvail() >= Int.SIZE_BYTES)
+        val count = parcel.readInt()
+        require(count == 0 || count == privilegedClickFieldNames.size)
+        require(parcel.dataAvail() >= count * Long.SIZE_BYTES)
+        return List(count) { parcel.readLong() }
     }
 }

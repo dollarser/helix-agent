@@ -6,8 +6,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationCapability
 object AutomationEnablement {
     fun capabilityFor(tool: String?): AutomationCapability =
         when (tool) {
-            AutomationDeviceTools.APPS, MobileUseWorkflowTools.LOOKUP, MobileUseWorkflowTools.SAVE,
-            -> AutomationCapability.APPS
+            AutomationDeviceTools.APPS -> AutomationCapability.APPS
 
             AutomationDeviceTools.LAUNCH -> AutomationCapability.LAUNCH
 

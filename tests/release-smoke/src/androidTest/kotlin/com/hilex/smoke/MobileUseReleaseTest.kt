@@ -15,7 +15,7 @@ class MobileUseReleaseTest {
     private val ui = ReleaseUiTestSupport()
 
     @Test fun configuredScopeAndConversationChoiceSurviveRestartUntilUserRevokes() {
-        check(ui.context.packageName.endsWith(".advanced"))
+        check(ui.context.packageName.endsWith(".pro"))
         assertEquals(0, ui.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)
         ui.ready()
         openMobileUse()

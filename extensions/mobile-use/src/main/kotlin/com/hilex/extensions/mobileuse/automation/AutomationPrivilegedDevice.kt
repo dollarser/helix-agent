@@ -1,5 +1,8 @@
 package com.hilex.extensions.mobileuse.automation
 
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
 /** Closed platform operations; never accepts shell commands or caller-supplied image paths. */
 enum class AutomationDeviceOperation { OBSERVE, SCREENSHOT, GESTURE, SNAPSHOT, NODE_ACTION, LAUNCH, GLOBAL_ACTION }
 
@@ -13,6 +16,7 @@ data class AutomationDeviceRequest(
     val launchPackage: String? = null,
     val globalAction: AutomationGlobalAction? = null,
     val background: AutomationBackgroundRoute? = null,
+    val clickFieldDigests: List<Long> = emptyList(),
 )
 
 data class AutomationDeviceReply(
@@ -56,32 +60,55 @@ fun privilegedGesturePermitted(
     }
 }
 
-/** Node actions bind their own semantics and geometry, not unrelated animated page content. */
-fun AutomationSnapshotNode.privilegedFingerprint(): String =
-    nodeFingerprint(
-        listOf(
-            depth.toString(),
-            className,
-            text,
-            hintText,
-            isShowingHintText?.toString(),
-            contentDescription,
-            viewId,
-            bounds.toString(),
-            clickable.toString(),
-            longClickable.toString(),
-            editable.toString(),
-            scrollable.toString(),
-            enabled.toString(),
-            range.toString(),
-            canSetProgress.toString(),
-            redacted.toString(),
-            canImeEnter.toString(),
-            checkable.toString(),
-            checked.toString(),
-            scrollDirections.sortedBy { it.ordinal }.toString(),
-        ),
+// This order and these canonical values define the existing aggregate fingerprint.
+private val privilegedFields =
+    listOf<Pair<String, AutomationSnapshotNode.() -> String?>>(
+        "depth" to { depth.toString() },
+        "className" to { className },
+        "text" to { text },
+        "hintText" to { hintText },
+        "isShowingHintText" to { isShowingHintText?.toString() },
+        "contentDescription" to { contentDescription },
+        "viewId" to { viewId },
+        "bounds" to { bounds.toString() },
+        "clickable" to { clickable.toString() },
+        "longClickable" to { longClickable.toString() },
+        "editable" to { editable.toString() },
+        "scrollable" to { scrollable.toString() },
+        "enabled" to { enabled.toString() },
+        "range" to { range.toString() },
+        "canSetProgress" to { canSetProgress.toString() },
+        "redacted" to { redacted.toString() },
+        "canImeEnter" to { canImeEnter.toString() },
+        "checkable" to { checkable.toString() },
+        "checked" to { checked.toString() },
+        "scrollDirections" to { scrollDirections.sortedBy { it.ordinal }.toString() },
     )
+
+internal val privilegedClickFieldNames = privilegedFields.map { it.first }
+
+/** Node actions bind their own semantics and geometry, not unrelated animated page content. */
+fun AutomationSnapshotNode.privilegedFingerprint(): String = nodeFingerprint(privilegedFields.map { it.second(this) })
+
+// Diagnostic only: one fixed-width digest per canonical value, never used for admission.
+internal fun AutomationSnapshotNode.privilegedClickFieldDigests(): List<Long> {
+    val digest = MessageDigest.getInstance("SHA-256")
+    return privilegedFields.map { (_, value) -> ByteBuffer.wrap(digest.digest(value().orEmpty().toByteArray())).long }
+}
+
+internal fun changedPrivilegedClickFields(
+    request: AutomationDeviceRequest,
+    node: AutomationSnapshotNode,
+): List<String> {
+    if (request.operation != AutomationDeviceOperation.NODE_ACTION ||
+        request.nodeAction?.action != AutomationNodeAction.CLICK ||
+        request.clickFieldDigests.size != privilegedFields.size
+    ) {
+        return emptyList()
+    }
+    val current = node.privilegedClickFieldDigests()
+    return privilegedClickFieldNames.filterIndexed { index, _ -> current[index] != request.clickFieldDigests[index] }
+}
 
 fun AutomationDisplayTarget.sameWindow(other: AutomationDisplayTarget?): Boolean = other != null && this == other
 

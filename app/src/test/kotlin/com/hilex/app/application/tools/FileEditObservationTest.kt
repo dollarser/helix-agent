@@ -41,6 +41,7 @@ class FileEditObservationTest {
     private val edit = """{"path":"$target","oldText":"target","newText":"changed"}"""
     private val replaceAll = edit.dropLast(1) + ",\"replaceAll\":true}"
     private val overwrite = """{"path":"$target","content":"replacement","overwrite":true}"""
+    private val append = """{"path":"$target","content":" appended","append":true}"""
     private val verified = mutableMapOf<Pair<String, String>, String>()
 
     private fun sha(text: String) = Hex.encode(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
@@ -185,12 +186,19 @@ class FileEditObservationTest {
         val retried = WriteTool.executor(store).execute(write.copy(observedFileVersion = rebound))
         assertTrue(retried is ToolExecutorResult.Completed)
         assertEquals("replacement", file.readText())
+        val appended =
+            write.copy(
+                args = Json.parseToJsonElement(append).jsonObject,
+                observedFileVersion = bind(observation("replaced", file.readText()), append, "write"),
+            )
+        assertTrue(WriteTool.executor(store).execute(appended) is ToolExecutorResult.Completed)
+        assertEquals("replacement appended", file.readText())
     }
 
     @Test fun missingVersionBlocksBulkChangesAndCreateOnlyWriteDoesNotBind() {
         val file = temp.newFolder("folder").resolve("a.txt").apply { writeText("target target") }
         val store = WorkspaceArtifactStore(ScopeRootResolver { temp.root.toPath() })
-        for ((name, args) in listOf("edit" to replaceAll, "write" to overwrite)) {
+        for ((name, args) in listOf("edit" to replaceAll, "write" to overwrite, "write" to append)) {
             val bound = bind(emptyList(), args, name)
             assertEquals(null, bound)
             val call =

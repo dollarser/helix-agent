@@ -133,6 +133,14 @@ fun interface ScopeRootResolver {
     fun resolveRoot(scopeId: String): Path
 }
 
+/** A restricted filesystem root may reject the final bytes before the atomic publication. */
+interface PublicationCheckedRoot : ScopeRootResolver {
+    fun validatePublication(
+        path: FileScopePath,
+        bytes: ByteArray,
+    )
+}
+
 private fun requireValidScopeId(scopeId: String): String {
     require(scopeId.length in 1..FileScopePath.MAX_SCOPE_ID_LENGTH) {
         "scopeId must be 1..${FileScopePath.MAX_SCOPE_ID_LENGTH} characters (got ${scopeId.length})"

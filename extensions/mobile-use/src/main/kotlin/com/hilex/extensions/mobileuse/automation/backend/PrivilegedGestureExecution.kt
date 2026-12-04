@@ -1,16 +1,46 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
+import android.os.Parcel
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
+import com.hilex.extensions.mobileuse.automation.PrivilegedGestureReason
+
+internal data class PrivilegedGestureReply(
+    val status: String,
+    val reason: PrivilegedGestureReason?,
+) {
+    fun writeReason(reply: Parcel) = reply.writeString(reason?.name)
+
+    companion object {
+        fun readAction(
+            reply: Parcel,
+            status: String,
+        ): AutomationActionResult {
+            val raw = reply.readString()
+            val reason =
+                PrivilegedGestureReason.entries.firstOrNull {
+                    it.name == raw &&
+                        when (status) {
+                            "TARGET_CHANGED" -> it != PrivilegedGestureReason.GESTURE_OCCLUDED
+                            "GESTURE_OCCLUDED" -> it == PrivilegedGestureReason.GESTURE_OCCLUDED
+                            "OUTCOME_UNKNOWN" -> true
+                            else -> false
+                        }
+                }
+            return AutomationActionResult(shizukuActionStatus(status), privilegedGestureReason = reason)
+        }
+    }
+}
 
 /** Keep physical ownership through cleanup; cancellation never releases a still-held touch. */
 internal class PrivilegedGestureExecution(
     private val screen: ShizukuHierarchy,
     private val allowed: () -> Boolean,
 ) {
-    fun execute(request: AutomationDeviceRequest): String {
+    fun execute(request: AutomationDeviceRequest): PrivilegedGestureReply {
         val guard =
             PrivilegedGestureGuard(
                 request,
@@ -18,14 +48,16 @@ internal class PrivilegedGestureExecution(
                 screen::gestureDisplay,
                 screen::windows,
             )
-        return PrivilegedGestureRunner(
-            now = SystemClock::uptimeMillis,
-            sleep = SystemClock::sleep,
-            allowed = allowed,
-            ready = guard::ready,
-            inject = { step, downTime -> inject(step.action, step.touches, downTime) },
-            refusal = { guard.refusal },
-        ).execute(privilegedGesturePlan(request.strokes))
+        val status =
+            PrivilegedGestureRunner(
+                now = SystemClock::uptimeMillis,
+                sleep = SystemClock::sleep,
+                allowed = allowed,
+                ready = guard::ready,
+                inject = { step, downTime -> inject(step.action, step.touches, downTime) },
+                refusal = { guard.refusal },
+            ).execute(privilegedGesturePlan(request.strokes))
+        return PrivilegedGestureReply(status, guard.reason)
     }
 
     private fun inject(

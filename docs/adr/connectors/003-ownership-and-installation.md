@@ -111,6 +111,8 @@ UI、模型目录和诊断使用同一只读投影，表达准确来源及原因
 
 插件是交付及能力贡献单元，传输按真实执行边界选择；原生、进程/IPC 适配和 MCP 均进入同一工具治理链。Mobile Use 保持 native，不为对齐参考产品增加 MCP 回环。宿主保有系统授权、连接服务与 Agent 执行所有权；插件不拥有第二个 ModelClient/AgentLoop。
 
+内置插件在 `plugin.json` 的 `extensions` 对象中使用 `com.hilex.agent` 键声明 `runtime`。宿主只从这个键读取原生绑定；外部导入包里的声明仅生成组件诊断。
+
 Browser 由 APK 已知的 `:extensions:browser` 贡献 manifest、当前已注册的浏览器工具及网页任务 Skill（最初 HXA-276 为 12 项，后续增量见浏览器 ADR），App 注入已有 bridge/视觉服务。工具仅以该插件的 PluginOrigin 原子发布，直接删除旧 built-in 注册，不做来源或批准转换。Browser 在两个渠道的产品新会话默认集合中提供，用户选择仍按 第 2 节 独立保存；会话选择不拉起 WebView 或批准网站访问。Activity/WebView 与手动浏览的具体边界见 [ADR-PLATFORM-002](../platform/002-browser-lifecycle.md)。
 
 ### 11. 原生实例、共享资源与释放（HXA-277）
@@ -360,7 +362,7 @@ Owner 再次明确不兼容旧内部版本。移除旧带版本来源键的启�
 
 ## Decision history — 2026-11-23 Mobile Use 跨项目操作经验
 
-由可信原生插件绑定提供 `ui_workflow_lookup` 和 `ui_workflow_save`，在同设备的授权会话间按应用包和语义目标共享。未选择插件的会话不投影经验工具、目录、路线或必读指导。精确目标未命中或省略目标时，查询返回授权包内的候选名；每包最多 32 条。模型须读取选定路线并结合当前页面核实。保存结构化步骤和成功判据时使用当前 revision 防止并发覆盖，创建使用 `new`。用户可在插件设置中查看经验并按所查看的 revision 删除。学习路线只提供参考，每个动作继续接受当前工具策略和授权检查。
+由可信原生插件绑定提供 `ui_workflow_lookup` 和 `ui_workflow_save`，在同设备的授权会话间按应用包和语义目标共享。未选择插件的会话不投影经验工具、目录、路线或必读指导。精确目标未命中或省略目标时，查询返回授权包内的候选名；每包最多 32 条。模型须读取选定路线并结合当前页面核实。保存结构化步骤和成功判据时使用当前 revision 防止并发覆盖，创建时省略 `expectedRevision`。用户可在插件设置中查看经验并按所查看的 revision 删除。学习路线只提供参考，每个动作继续接受当前工具策略和授权检查。
 
 ## Decision history — 2026-11-23 Mobile Use 经验目标输入
 
@@ -370,7 +372,7 @@ Owner 再次明确不兼容旧内部版本。移除旧带版本来源键的启�
 
 正常工具循环收到最终文本时，已选用且就绪的原生插件可根据本 Turn 的持久化工具结果提出一次收尾。Mobile Use 仅在当前有效授权包内查询未命中、有成功的应用操作、尚未尝试保存，且本次请求已暴露其保存工具时提出。已查到路线的更新沿用普通循环与其 revision。宿主原子保留原答复和系统提示，打开新的模型调用；待处理的用户输入优先。模型依据本轮观测决定保存或说明没有可复用路线。收尾首次只暴露原范围内的保存调用；下述可修正输入拒绝允许一次更正。保存结束后最多一次无工具回执解读；保存仍经 Dispatcher、Policy 和原存储校验。保存是否成功取决于工具回执。收尾文字独立记录，用户原答复仍为本次任务的最终 TEXT。
 
-收尾仅接受可归属于未命中包的已执行操作。宿主把包名、仅创建（`expectedRevision=new`）以及可确定的规范 goal 固定在本轮持久化收尾范围；模型必须逐项匹配才可进入正常派发，执行时重验授权。收尾前的普通更新不受此限制。可选模型失败或派发前拒绝独立记录，不将已保留的原答改为失败，不消除取消、未知效果或待复核状态。只有可投递的 PENDING 输入优先；需用户处理的输入保留，不吞掉收尾。
+收尾仅接受可归属于未命中包的已执行操作。宿主把包名、仅创建（必须省略 `expectedRevision`）以及可确定的规范 goal 固定在本轮持久化收尾范围；模型必须逐项匹配才可进入正常派发，执行时重验授权。收尾前的普通更新不受此限制。可选模型失败或派发前拒绝独立记录，不将已保留的原答改为失败，不消除取消、未知效果或待复核状态。只有可投递的 PENDING 输入优先；需用户处理的输入保留，不吞掉收尾。
 
 学习判断和保存回执解读保留原 ASSISTANT 答复及紧随其后的 SYSTEM 收尾指令。原答仅为已交付的历史证据，不是新指令、成功证明或新的用户可见答复；是否学习仍依据实际工具结果、来源和动作验证，不重新发送历史工具截图。对有工具图片绑定的结果明确标记本次收尾未发送像素；这不是预算拒绝，也不表示先前已送达像素。用户提供的图片、普通聊天投影及持久化历史不变。
 
@@ -403,3 +405,27 @@ YouTube 实际会话首次保存因缺少 `versionCode` 被拒，补 `unknown` �
 Claude Code 用按需读取的 Markdown 笔记积累经验，Codex 与 Agent Skills 将通用技能和按需参考分开。AppAgent 在手机探索后复用对控件的观察。Helix 把通用操作指导保留在 `android-ui-task`，由插件私有目录保存各应用的路线，以便在不同项目中按当前会话对该包的授权读取。正文作为不可信参考，每一步仍要在当前界面核验。跳过敏感路线，避免写入真实输入、账户信息、令牌和授权选择。[Claude Code memory](https://code.claude.com/docs/en/memory) · [Codex skills](https://learn.chatgpt.com/docs/build-skills) · [Agent Skills 规范](https://agentskills.io/specification) · [AppAgent](https://github.com/mnotgod96/AppAgent)
 
 验收：完整 Debug 门禁通过。Developer Debug 在 API 36 模拟器实跑 7 项，全部通过、无跳过：覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。日用模拟器覆盖安装了与验收包 SHA-256 相同的 APK，主页面启动成功；已有 YouTube 三步搜索路线经一次性外部转换并读回核对，旧快照保留。此次验证的是经验保存和复用，不是实时 YouTube 搜索或热度排序。证据：`build/youtube-markdown/debug-gate-3.log`、`build/youtube-markdown/device-accepted/`、`build/youtube-markdown/daily.json`。
+
+## Decision history — 2026-12-03：创建操作经验时省略修订
+
+GitHub 官方 MCP 工具 `create_or_update_file` 将 `sha` 设为可选参数。目标已存在而未传 SHA 时，工具要求读取文件；提供过期 SHA 时，工具返回冲突并要求重新读取。GitHub Contents API 也要求替换已有文件时提供原 blob SHA。[GitHub MCP 实现](https://github.com/github/github-mcp-server/blob/ded51aa89719d1b33ff6055516adc8d4ae5ab910/pkg/github/repositories.go#L447-L650) · [GitHub Contents API](https://docs.github.com/en/rest/repos/contents#create-or-update-file-contents)
+
+Helix 创建路线时只需包名、标题和 Markdown。存储层在同一把锁内核对包名与规范标题对应的当前修订并发布：省略 `expectedRevision` 仅允许创建，显式修订仅允许更新仍匹配的记录。目标消失、同名路线已由他人创建或修订过期时返回冲突。收尾范围在 Room 中固定包名、可确定的标题及修订参数必须缺席的约束；首次调用和输入更正均在派发前匹配，执行仍重验当前授权。
+
+## Decision history — 2026-12-04：用普通文件工具维护 Mobile Use 经验
+
+同设备的授权会话按 Android 包共享纯 Markdown 文档。包目录为 `scope:mobile-use:<packageName>`，文档为 `scope:mobile-use:<packageName>/<title>.md`。首次执行应用动作前，用 `read` 或 `glob` 检查对应包的目录，读取候选路线并在当前界面核验。`write` 创建文档；完整替换沿用普通文件工具的读取证据与 `overwrite=true`，局部修改用 `edit`，可恢复删除用 `files_delete`。设置页按包和标题读取或删除同一份文档。此决定取代此前专用查询、保存和模型可见修订参数的约定。Claude Code 的自动记忆同样以标准文件工具按需读取，用户可以编辑和删除 Markdown 文件。[Claude Code memory](https://code.claude.com/docs/en/memory.md)
+
+Helix 的文件执行器按原会话授权包划定可访问范围。派发及文件访问均要求插件就绪、会话仍选择插件且授权有效，执行时还核对原授权身份。脚本发起的子调用同样重新派发。收尾只使用本轮已暴露的内置文件工具，并要求本轮在同一授权包内成功执行过应用操作。完整读取某份文档后，`edit` 或 `files_delete` 只可作用于该文档。按精确文件名完整查找未命中时，`write` 只可新建该路径。
+
+## Decision history — 2026-12-04：空包目录触发一次经验新建
+
+两轮真实模型操作都先用 `read` 取得完整空目录，再执行应用任务。此时已有新建首份经验所需的目录证据，无需再猜测文件名做一次 `glob`。宿主接受两种同包回执：目录 `read` 从偏移 0 开始，`entries` 为空、`eof=true`、`nextOffset=0`；或 `glob` 以 `*.md` 从偏移 0 搜索，未排除任何路径，`matches` 为空、`complete=true`、`truncated=false`。两者均核对结果路径，允许显式传入常规分页默认值。
+
+宿主在 Room 固定包目录及唯一工具 `write`。模型可为一个直接 `.md` 子文档命名，`overwrite` 和 `append` 必须省略或为 `false`。首次调用后，只有原调用的框架审计证明执行前因 `INVALID_ARGUMENTS` 拒绝时，才可更正一次，且仅限原调用选定的文件和工具。效果未知时沿原调用身份只读复核具体文件，不自动重放。
+
+API 36 Developer Debug 诊断候选的内置模型实测通过：首轮操作后用 `write` 新建经验，第二轮在新会话中用 `read` 读取；首次应用操作对应的模型请求包含原读取调用、文档路径及完整正文。两轮页面结果均与当轮输入一致。未选插件的对照请求未携带经验正文。逐轮证据见 `build/workflow-learning-G471jZ/evidence.json`。
+
+## Decision history — 2026-12-04：插件私有命名空间更名
+
+随内置插件及其消费者统一使用 `com.hilex.agent`。旧键 `com.helix.agent` 按未知扩展处理；仅声明旧键的清单无法注册原生 runtime。

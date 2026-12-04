@@ -2,6 +2,8 @@ package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotNode
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 private const val MAX_HINT_IDS = 3
 private val resourceId = Regex("[A-Za-z0-9_.:/]{1,96}")
@@ -35,16 +37,38 @@ internal fun observedClickRefusal(
     return ToolExecutorResult.Failed(detail, sideEffectFree = true)
 }
 
+/** Only observations available at this layer; privileged exact lookup does not expose capture statistics. */
+internal fun clickMatchMiss(
+    waitExpired: Boolean = false,
+    pollCount: Int? = null,
+    finalCaptureTruncated: Boolean? = null,
+): ToolExecutorResult.Failed {
+    val reason = if (waitExpired) "BOUNDED_WAIT_EXPIRED" else "IMMEDIATE_ZERO_MATCHES"
+    val detail =
+        buildString {
+            append("TARGET_NOT_FOUND: $reason. No click dispatched. ")
+            pollCount?.let { append("pollCount=$it. ") }
+            finalCaptureTruncated?.let { append("finalCaptureTruncated=$it. ") }
+            append("Inspect ui_snapshot for the current page and selector. ")
+            if (waitExpired) {
+                append("Expiry does not prove an earlier action failed; do not repeat the unchanged wait.")
+            } else {
+                append("If the control is still loading, use a bounded timeoutMillis on ui_click_match.")
+            }
+        }
+    val evidence =
+        buildJsonObject {
+            put("clickMatchReason", reason)
+            pollCount?.let { put("pollCount", it) }
+            finalCaptureTruncated?.let { put("finalCaptureTruncated", it) }
+        }
+    return ToolExecutorResult.Failed(detail, sideEffectFree = true, auditDetail = evidence)
+}
+
 /** Pre-dispatch selector refusals only. Never use this helper for an uncertain input outcome. */
 internal fun clickMatchRefusal(status: String): ToolExecutorResult.Failed {
     val hint =
         when (status) {
-            "TARGET_NOT_FOUND" -> {
-                "No click dispatched. Inspect ui_snapshot for the current page and selector. " +
-                    "If the control is still loading, use a bounded timeoutMillis on ui_click_match. " +
-                    "A timeout does not prove an earlier action failed; do not repeat unchanged waits."
-            }
-
             "TARGET_AMBIGUOUS" -> {
                 "No click dispatched. Inspect ui_find/ui_snapshot and narrow the selector " +
                     "with an observed viewId, exact text or other attributes; packageName pins the app. " +

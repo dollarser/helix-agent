@@ -21,7 +21,8 @@ class MobileUseScriptBridgeDeviceTest {
     private val id = UUID.randomUUID().toString()
     private val target = "${app.packageName}.test"
     private val goal = "查找 $id"
-    private val tool = "ui_workflow_lookup"
+    private val tool = "read"
+    private val path = "scope:mobile-use:$target/$goal.md"
 
     @Test fun lookupThroughEveryRuntimeHonorsPluginSelection() {
         ensureInstalledRuntime(app)
@@ -50,9 +51,8 @@ class MobileUseScriptBridgeDeviceTest {
                     val reply = call(runtime)
                     assertEquals(reply.toString(), "SUCCEEDED", reply.getString("status"))
                     val output = reply.getJSONObject("output")
-                    assertEquals("found", output.getString("status"))
-                    assertEquals(entry.revision, output.getString("revision"))
-                    assertEquals(entry.markdown, output.getJSONObject("workflow").getString("markdown"))
+                    assertEquals(path, output.getString("path"))
+                    assertEquals(entry.markdown, output.getString("text"))
                 }
                 deselectMobileUseForTest(id)
                 runtimes.forEach { runtime ->
@@ -71,7 +71,7 @@ class MobileUseScriptBridgeDeviceTest {
 
     private fun call(runtime: String): JSONObject {
         val parentId = UUID.randomUUID().toString()
-        val input = JSONObject().put("packageName", target).put("goal", goal)
+        val input = JSONObject().put("path", path)
         val args = JSONObject()
         val parent =
             if (runtime == "QuickJS") {
@@ -80,7 +80,8 @@ class MobileUseScriptBridgeDeviceTest {
             } else {
                 val script =
                     if (runtime == "Python") {
-                        "python3 - <<'PY'\nimport helix,json\nprint(json.dumps(helix.call('$tool',$input)))\nPY"
+                        "python3 -c 'import helix,json,sys\n" +
+                            "print(json.dumps(helix.call(\"$tool\", json.load(sys.stdin))))' <<'JSON'\n$input\nJSON"
                     } else {
                         "node --input-type=module - <<'JS'\nimport {call} from '/tmp/helix.mjs';\n" +
                             "console.log(JSON.stringify(await call('$tool',$input)));\nJS"
@@ -93,13 +94,12 @@ class MobileUseScriptBridgeDeviceTest {
         val output = JSONObject(result.result.payload)
         val reply = JSONObject(output.getString(if (runtime == "QuickJS") "result" else "stdout"))
         val childId = reply.getString("callId")
-        assertEquals(
-            tool,
+        val child =
             c.storage.toolCalls
                 .listByTurn(id)
                 .single { it.callId == childId }
-                .name,
-        )
+        assertEquals(runtime, tool, child.name)
+        assertEquals(runtime, path, JSONObject(child.argsJson).getString("path"))
         val audit =
             c.storage.auditEvents
                 .listByCorrelation(childId)

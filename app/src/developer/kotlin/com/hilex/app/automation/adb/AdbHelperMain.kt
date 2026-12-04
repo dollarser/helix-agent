@@ -29,7 +29,7 @@ object AdbHelperMain {
         } catch (failure: Exception) {
             var detail: Throwable = failure
             while (detail is java.lang.reflect.InvocationTargetException) detail = detail.targetException
-            System.err.println("HELIX_ADB_FAILED ${detail.javaClass.simpleName}: ${detail.message}")
+            System.err.println("HILEX_ADB_FAILED ${detail.javaClass.simpleName}: ${detail.message}")
             kotlin.system.exitProcess(1)
         }
     }
@@ -54,7 +54,7 @@ object AdbHelperMain {
             }
         val ownerUid = ownerInfo.uid
         println(
-            "HELIX_ADB_READY " +
+            "HILEX_ADB_READY " +
                 JSONObject()
                     .put("pid", Process.myPid())
                     .put("uid", Process.myUid())
@@ -89,7 +89,7 @@ object AdbHelperMain {
             val reply = handoff.call("attach", service, nonce)
             check(reply.getBinder("owner") == owner) { "ADB_HOST_PROCESS_CHANGED" }
             check(reply.getString("state") == "connected") { "ADB_HANDOFF_INCOMPLETE" }
-            println("HELIX_ADB_CONNECTED pid=${Process.myPid()}")
+            println("HILEX_ADB_CONNECTED pid=${Process.myPid()}")
             Looper.loop()
             stop()
         } finally {

@@ -50,7 +50,7 @@ object ReadTool {
                     "Read a known file path directly. For unknown paths, use glob (names) or grep (contents) " +
                     "to narrow candidates before reading many files. " +
                     "A single edit can match unique text in the current file. For " +
-                    "replaceAll or whole-file overwrite, reuse a complete UTF-8 read up to 32 KiB. " +
+                    "replaceAll, append or overwrite, reuse a complete UTF-8 read up to 32 KiB. " +
                     "For a partial or larger read, set includeSha256=true to hash the full file (up to 32 MiB).",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),

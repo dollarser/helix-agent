@@ -83,7 +83,7 @@ class AutomationPostActionObservationTest {
             )
         val output = completed(optedIn)
         val hint = output.getValue("actionHint").jsonPrimitive.content
-        assertTrue(hint.contains("ui_workflow_save"))
+        assertTrue(hint.contains("file tools"))
         assertFalse(hint.contains("memory_write"))
         assertSame(optedIn, port.originalCall)
         assertEquals(3, port.actions)

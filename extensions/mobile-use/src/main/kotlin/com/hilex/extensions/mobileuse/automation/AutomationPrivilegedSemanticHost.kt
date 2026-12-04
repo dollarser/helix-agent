@@ -16,7 +16,7 @@ internal class AutomationPrivilegedSemanticHost(
         val grant: MobileUseGrant,
         val backend: AutomationPrivilegedBackend,
         val target: AutomationDisplayTarget,
-        val tokens: Map<String, Pair<String, String>>,
+        val tokens: Map<String, AutomationSnapshotNode>,
     )
 
     private var observation: Observation? = null
@@ -91,7 +91,7 @@ internal class AutomationPrivilegedSemanticHost(
                 backend,
                 target,
                 snapshot.nodes.filter { it.token.isNotEmpty() }.associate {
-                    requireNotNull(issued[it.token]) to (it.token to it.privilegedFingerprint())
+                    requireNotNull(issued[it.token]) to it.copy(scrollDirections = it.scrollDirections.toSet())
                 },
             )
         return result.copy(
@@ -116,7 +116,7 @@ internal class AutomationPrivilegedSemanticHost(
         if (AutomationDeviceOperation.NODE_ACTION !in observed.backend.deviceOperations) {
             return actionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
         }
-        val token =
+        val node =
             observed.tokens[request.token] ?: return actionResult(
                 if (request.token in retired) {
                     AutomationActionStatus.STALE_TOKEN
@@ -139,8 +139,16 @@ internal class AutomationPrivilegedSemanticHost(
                         observed.grant.scope.allApplications &&
                             observed.grant.scope.deniedPackages
                                 .isEmpty(),
-                    nodeAction = request.copy(token = token.first),
-                    nodeFingerprint = token.second,
+                    nodeAction = request.copy(token = node.token),
+                    nodeFingerprint = node.privilegedFingerprint(),
+                    clickFieldDigests =
+                        if (request.action ==
+                            AutomationNodeAction.CLICK
+                        ) {
+                            node.privilegedClickFieldDigests()
+                        } else {
+                            emptyList()
+                        },
                 ),
                 allowed,
             )

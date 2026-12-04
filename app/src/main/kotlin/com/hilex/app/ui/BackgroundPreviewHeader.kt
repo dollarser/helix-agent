@@ -1,5 +1,6 @@
 package com.hilex.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,6 +29,7 @@ import com.hilex.ui.shared.R as SharedR
 internal fun BackgroundPreviewHeader(
     title: String,
     modifier: Modifier,
+    onFloat: (() -> Unit)?,
     onHide: () -> Unit,
 ) {
     Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)) {
@@ -35,16 +37,36 @@ internal fun BackgroundPreviewHeader(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("background-preview-controls"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                title,
-                Modifier.weight(1f).padding(start = 8.dp).testTag("background-preview-title"),
-                style =
-                    MaterialTheme.typography.labelSmall.copy(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val action =
+                if (onFloat != null) {
+                    Modifier
+                        .clickable(onClick = onFloat, onClickLabel = stringResource(R.string.background_preview_float))
+                        .testTag("background-preview-float")
+                } else {
+                    Modifier
+                }
+            Row(
+                Modifier.weight(1f).then(action).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onFloat != null) {
+                    Icon(
+                        painterResource(R.drawable.ic_preview_float),
+                        stringResource(R.string.background_preview_float),
+                        Modifier.padding(start = 4.dp).size(18.dp),
+                    )
+                }
+                Text(
+                    title,
+                    Modifier.weight(1f).padding(start = 8.dp).testTag("background-preview-title"),
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             IconButton(onHide, Modifier.size(48.dp).testTag("background-preview-hide")) {
                 Icon(
                     painterResource(SharedR.drawable.ic_close),

@@ -5,9 +5,14 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.SharedMemory
 import com.hilex.core.model.VisionLimits
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
+import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
+import com.hilex.extensions.mobileuse.automation.PrivilegedClickStage
+import com.hilex.extensions.mobileuse.automation.changedPrivilegedClickFields
 import com.hilex.extensions.mobileuse.automation.hasEffect
 import com.hilex.extensions.mobileuse.automation.privilegedSemanticNodeMatches
 import com.hilex.extensions.mobileuse.automation.sameWindow
@@ -30,7 +35,8 @@ internal class PrivilegedDeviceService(
         val target = mobileUseStageTiming("target_${request.operation.name.lowercase()}") { targetFor(request) }
         var responseTarget = target
         var image: SharedMemory? = null
-        var snapshot: com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult? = null
+        var gestureReply: PrivilegedGestureReply? = null
+        var semanticReply: SemanticReply? = null
         val status =
             when (request.operation) {
                 AutomationDeviceOperation.LAUNCH -> {
@@ -38,18 +44,7 @@ internal class PrivilegedDeviceService(
                 }
 
                 AutomationDeviceOperation.GLOBAL_ACTION -> {
-                    if (request.background != null && request.globalAction !=
-                        com.hilex.extensions.mobileuse.automation.AutomationGlobalAction.BACK
-                    ) {
-                        "ACTION_NOT_SUPPORTED"
-                    } else if (target == null || request.target?.sameWindow(target) != true) {
-                        "TARGET_CHANGED"
-                    } else {
-                        com.hilex.extensions.mobileuse.automation
-                            .performPlatformAutomationAction {
-                                if (!allowed()) false else screen.globalAction(requireNotNull(request.globalAction))
-                            }.status.name
-                    }
+                    globalAction(request, target)
                 }
 
                 AutomationDeviceOperation.OBSERVE -> {
@@ -64,15 +59,16 @@ internal class PrivilegedDeviceService(
                 }
 
                 AutomationDeviceOperation.GESTURE -> {
-                    mobileUseStageTiming(
-                        "gesture_dispatch",
-                    ) { PrivilegedGestureExecution(screen, ::allowed).execute(request) }
+                    gestureReply =
+                        mobileUseStageTiming("gesture_dispatch") {
+                            PrivilegedGestureExecution(screen, ::allowed).execute(request)
+                        }
+                    gestureReply.status
                 }
 
                 AutomationDeviceOperation.SNAPSHOT, AutomationDeviceOperation.NODE_ACTION -> {
-                    val observed = semantic(screen, request, target)
-                    snapshot = observed.second
-                    observed.first
+                    semanticReply = semantic(screen, request, target)
+                    semanticReply.status
                 }
             }
         image.use {
@@ -87,9 +83,28 @@ internal class PrivilegedDeviceService(
             reply.writeString(published)
             PrivilegedDeviceParcel.writeTarget(reply, if (published == status) responseTarget else null)
             reply.writeParcelable(if (published == "SAVED") it else null, 0)
-            PrivilegedSemanticParcel.write(reply, if (published == status) snapshot else null)
+            PrivilegedSemanticParcel.write(reply, if (published == status) semanticReply?.snapshot else null)
+            gestureReply?.writeReason(reply)
+            if (request.nodeAction?.action == AutomationNodeAction.CLICK) reply.writeString(semanticReply?.diagnostic)
         }
     }
+
+    private fun globalAction(
+        request: AutomationDeviceRequest,
+        target: AutomationDisplayTarget?,
+    ): String =
+        if (request.background != null && request.globalAction !=
+            com.hilex.extensions.mobileuse.automation.AutomationGlobalAction.BACK
+        ) {
+            "ACTION_NOT_SUPPORTED"
+        } else if (target == null || request.target?.sameWindow(target) != true) {
+            "TARGET_CHANGED"
+        } else {
+            com.hilex.extensions.mobileuse.automation
+                .performPlatformAutomationAction {
+                    if (!allowed()) false else screen.globalAction(requireNotNull(request.globalAction))
+                }.status.name
+        }
 
     private fun screenshot(
         request: AutomationDeviceRequest,
@@ -121,15 +136,24 @@ internal class PrivilegedDeviceService(
             }
     }
 
-    @Suppress("ReturnCount") // Fresh reads bind the window; node effects additionally bind the observed fingerprint.
+    private data class SemanticReply(
+        val status: String,
+        val snapshot: AutomationSnapshotResult? = null,
+        val diagnostic: String? = null,
+    )
+
+    private fun changed(stage: PrivilegedClickStage): SemanticReply =
+        SemanticReply(AutomationActionStatus.TARGET_CHANGED.name, diagnostic = stage.name)
+
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // Each refusal records the check that actually failed.
     private fun semantic(
         screen: ShizukuHierarchy,
         request: AutomationDeviceRequest,
         target: AutomationDisplayTarget?,
-    ): Pair<String, com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult?> {
-        if (target == null || !allowed() || request.target?.sameWindow(target) != true) {
-            return "TARGET_CHANGED" to null
-        }
+    ): SemanticReply {
+        if (target == null) return changed(PrivilegedClickStage.TARGET_UNAVAILABLE)
+        if (!allowed()) return changed(PrivilegedClickStage.GUARD_BEFORE_CAPTURE)
+        if (request.target?.sameWindow(target) != true) return changed(PrivilegedClickStage.WINDOW_BEFORE_CAPTURE)
         val engine =
             com.hilex.extensions.mobileuse.automation
                 .PrivilegedSemanticEngine(
@@ -140,17 +164,24 @@ internal class PrivilegedDeviceService(
                 )
         val snapshot = engine.capture(screen.freshRoot())
         val after = screen.deviceTarget(allowVisualFallback = request.wholeDisplay)
-        if (!allowed() || !target.sameWindow(after)) {
-            return "TARGET_CHANGED" to null
+        if (!allowed()) return changed(PrivilegedClickStage.GUARD_AFTER_CAPTURE)
+        if (!target.sameWindow(after)) return changed(PrivilegedClickStage.WINDOW_AFTER_CAPTURE)
+        if (request.operation == AutomationDeviceOperation.SNAPSHOT) {
+            return SemanticReply(snapshot.status.name, snapshot)
         }
-        if (request.operation == AutomationDeviceOperation.SNAPSHOT) return snapshot.status.name to snapshot
         val action = requireNotNull(request.nodeAction)
+        val nodes =
+            snapshot.snapshot?.nodes
+                ?: return SemanticReply("STALE_TOKEN", diagnostic = PrivilegedClickStage.SNAPSHOT_REFUSED.name)
         val node =
-            snapshot.snapshot
-                ?.nodes
-                ?.singleOrNull { it.token == action.token }
-                ?: return "STALE_TOKEN" to null
-        if (!privilegedSemanticNodeMatches(request, after, node)) return "TARGET_CHANGED" to null
+            nodes.singleOrNull { it.token == action.token }
+                ?: return SemanticReply("STALE_TOKEN", diagnostic = PrivilegedClickStage.SNAPSHOT_TOKEN_MISSING.name)
+        if (!privilegedSemanticNodeMatches(request, after, node)) {
+            val fields = changedPrivilegedClickFields(request, node)
+            val stage = PrivilegedClickStage.NODE_FINGERPRINT.name
+            val reason = if (fields.isEmpty()) stage else "$stage:${fields.joinToString(",")}"
+            return SemanticReply("TARGET_CHANGED", diagnostic = reason)
+        }
         val permitted =
             com.hilex.extensions.mobileuse.automation.privilegedSemanticAnchorPermitted(
                 action.action,
@@ -164,8 +195,15 @@ internal class PrivilegedDeviceService(
                     target.rotation,
                 )
             }
-        if (!permitted) return "TARGET_CHANGED" to null
-        return engine.action(screen.freshRoot(), action, ::allowed).status.name to null
+        if (!permitted) return changed(PrivilegedClickStage.CLICK_ANCHOR)
+        val status = engine.action(screen.freshRoot(), action, ::allowed).status
+        val reason =
+            when (status) {
+                AutomationActionStatus.TARGET_CHANGED -> PrivilegedClickStage.DISPATCH_WINDOW
+                AutomationActionStatus.STALE_TOKEN -> PrivilegedClickStage.DISPATCH_STALE_TOKEN
+                else -> null
+            }
+        return SemanticReply(status.name, diagnostic = reason?.name)
     }
 
     private fun allowed(): Boolean = ShizukuExecutionGuard.check(guard)

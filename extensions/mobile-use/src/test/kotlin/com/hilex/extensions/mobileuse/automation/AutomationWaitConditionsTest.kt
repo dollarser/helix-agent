@@ -51,6 +51,26 @@ class AutomationWaitConditionsTest {
         )
     }
 
+    @Test fun scopedWaitRejectsAnotherPackageOnAnyPoll() {
+        for (condition in AutomationWaitCondition.entries) {
+            var reads = 0
+            val result =
+                waiter.waitFor(
+                    AutomationFindQuery(text = "Ready", packageName = "com.example.app"),
+                    Duration.ofSeconds(1),
+                    condition = condition,
+                ) {
+                    reads++
+                    val label = if (condition == AutomationWaitCondition.ABSENT) "Ready" else "Loading"
+                    if (reads == 1) snapshot(label) else snapshot("Ready", packageName = "com.other.app")
+                }
+            assertEquals(2, reads)
+            assertEquals(AutomationWaitStatus.PACKAGE_MISMATCH, result.status)
+            assertTrue(result.matches.isEmpty())
+            assertEquals(null, result.observation)
+        }
+    }
+
     @Test fun changingContentDoesNotDependOnRegeneratedNodeTokens() {
         var count = 0
         val result =
@@ -90,7 +110,7 @@ class AutomationWaitConditionsTest {
             waiter.waitFor(
                 AutomationFindQuery(text = "Other"),
                 Duration.ofSeconds(2),
-                cancelled = { count == 2 },
+                cancellationSource = { WaitCancelSource.CANCEL_SIGNAL.takeIf { count == 2 } },
             ) {
                 count++
                 snapshot("Ready")
@@ -170,10 +190,11 @@ class AutomationWaitConditionsTest {
         token: String = "token",
         truncated: Boolean = false,
         window: Int = 1,
+        packageName: String = "com.example.app",
     ) = AutomationSnapshotResult(
         AutomationSnapshotStatus.SUCCESS,
         AutomationSnapshot(
-            "com.example.app",
+            packageName,
             window,
             1,
             now,

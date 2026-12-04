@@ -63,9 +63,9 @@ object WriteTool {
             version = ToolVersion(VERSION),
             description =
                 "Create a new UTF-8 file directly with write(path,content); creation refuses an existing target. " +
-                    "To append verbatim at EOF or replace an existing file, first read that target with " +
-                    "maxBytes=1, includeSha256=true (in the same script call), " +
-                    "then set append=true or overwrite=true. " +
+                    "For append=true or overwrite=true, reuse a complete UTF-8 read up to 32 KiB of the target. " +
+                    "For a partial or larger read, use includeSha256=true up to 32 MiB (maxBytes=1 suffices). " +
+                    "For delegated writes, read and write in the same script invocation. " +
                     "The parent directory must already exist: " +
                     "use files_mkdir first when creating a new output directory " +
                     "(discover it with tools_search if needed). Writes persist after task failure/cancellation; " +

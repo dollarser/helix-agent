@@ -9,8 +9,10 @@ import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceReply
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
+import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationScreenshot
+import com.hilex.extensions.mobileuse.automation.PrivilegedClickReason
 import com.hilex.extensions.mobileuse.automation.hasEffect
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,17 +48,7 @@ internal object PrivilegedDeviceTransactions {
                 status,
                 target,
                 screenshot,
-                if (request.operation.hasEffect()) {
-                    AutomationActionResult(
-                        if (request.operation != AutomationDeviceOperation.GESTURE) {
-                            AutomationActionStatus.valueOf(status)
-                        } else {
-                            shizukuActionStatus(status)
-                        },
-                    )
-                } else {
-                    null
-                },
+                readAction(reply, request, status),
                 snapshot,
             )
         } catch (error: Exception) {
@@ -76,6 +68,27 @@ internal object PrivilegedDeviceTransactions {
             reply.recycle()
         }
     }
+
+    private fun readAction(
+        reply: Parcel,
+        request: AutomationDeviceRequest,
+        status: String,
+    ): AutomationActionResult? =
+        when {
+            !request.operation.hasEffect() -> {
+                null
+            }
+
+            request.operation == AutomationDeviceOperation.GESTURE -> {
+                PrivilegedGestureReply.readAction(reply, status)
+            }
+
+            else -> {
+                val click = request.nodeAction?.action == AutomationNodeAction.CLICK
+                val reason = if (click) PrivilegedClickReason.parse(reply.readString()) else null
+                AutomationActionResult(AutomationActionStatus.valueOf(status), reason)
+            }
+        }
 
     private fun readCapture(
         memory: SharedMemory,

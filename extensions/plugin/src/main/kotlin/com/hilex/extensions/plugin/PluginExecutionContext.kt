@@ -118,8 +118,6 @@ fun PluginRegistry.imageScopes(sessionId: String): List<UserScope> =
 
 /** Native contribution evaluated only at a normal final answer with its exact exposed binding. */
 interface PluginResponseReview {
-    val reviewTool: String
-
     fun reviewInstructions(
         sessionId: String,
         calls: List<PluginReviewCall>,
@@ -128,7 +126,8 @@ interface PluginResponseReview {
 
 data class PluginReviewOffer(
     val instructions: String,
-    val requiredArguments: kotlinx.serialization.json.JsonObject,
+    val documentPath: String,
+    val tools: Set<String>,
 )
 
 data class PluginReviewCall(

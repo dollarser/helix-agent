@@ -1,20 +1,13 @@
 package com.hilex.app.eval
 
 import com.hilex.app.HelixApplication
+import com.hilex.app.runtimebridge.advanceBridgeTestTurn
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.ExecutionTargetType
-import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolDispatchOutcome
-import com.hilex.core.model.ToolName
-import com.hilex.core.policy.DataOrigin
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
 import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
-import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.tools.framework.ToolDispatchRequest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
 import java.util.UUID
 
@@ -30,25 +23,47 @@ internal class WorkflowIsolationFixture(
 
     fun prepare(row: JSONObject): MobileUseWorkflowEntry {
         val entry =
-            inAuthorizedSession { session, turn ->
-                val args =
-                    JSONObject()
-                        .put("packageName", pkg)
-                        .put("goal", goal)
-                        .put("markdown", markdown)
-                        .put("expectedRevision", "new")
-                val result = dispatch(session, turn, "ui_workflow_save", args) as ToolDispatchOutcome.Succeeded
-                val payload = JSONObject(result.result.payload)
-                check(payload.getString("status") == "saved")
+            inAuthorizedSession { _, turn ->
+                val path = "scope:mobile-use:$pkg/$goal.md"
+                val args = JSONObject().put("path", path).put("content", markdown)
+                val result = dispatch(turn, "write", args) as ToolDispatchOutcome.Succeeded
+                val receipt = JSONObject(result.result.payload)
+                check(receipt.getString("path") == path && !receipt.getBoolean("overwritten"))
                 store
                     .list()
                     .single {
-                        it.packageName == pkg && it.goal == goal && it.revision == payload.getString("revision")
+                        it.packageName == pkg && it.goal == goal && it.markdown == markdown
                     }.also { saved = it }
             }
         check(entry.markdown == markdown)
         inAuthorizedSession { session, turn -> verifyPackages(session, turn, entry, row) }
+        verifyDocumentChanges(row)
         return entry
+    }
+
+    private fun verifyDocumentChanges(row: JSONObject) {
+        val title = "Fixture ${UUID.randomUUID()}"
+        val path = "scope:mobile-use:$pkg/$title.md"
+        val target = JSONObject().put("path", path)
+        inAuthorizedSession { _, turn ->
+            val create = JSONObject().put("path", path).put("content", "Open the list.")
+            check(dispatch(turn, "write", create) is ToolDispatchOutcome.Succeeded)
+            check(dispatch(turn, "read", target) is ToolDispatchOutcome.Succeeded)
+            val change = JSONObject().put("path", path).put("oldText", "the list").put("newText", "Settings")
+            check(dispatch(turn, "edit", change) is ToolDispatchOutcome.Succeeded)
+        }
+        inAuthorizedSession { _, turn ->
+            val result = dispatch(turn, "read", target) as ToolDispatchOutcome.Succeeded
+            check(JSONObject(result.result.payload).getString("text") == "Open Settings.")
+            check(dispatch(turn, "files_delete", target) is ToolDispatchOutcome.Succeeded)
+        }
+        inAuthorizedSession { _, turn ->
+            check(dispatch(turn, "read", target) is ToolDispatchOutcome.ExecutionFailed)
+            val directory = JSONObject().put("path", "scope:mobile-use:$pkg")
+            val listing = dispatch(turn, "read", directory) as ToolDispatchOutcome.Succeeded
+            check(title !in JSONObject(listing.result.payload).getJSONArray("entries").toString())
+        }
+        row.put("editedDocumentReadInNewSession", true).put("deletedDocumentAbsentInNewSession", true)
     }
 
     private fun <T> inAuthorizedSession(block: (String, String) -> T): T {
@@ -58,6 +73,7 @@ internal class WorkflowIsolationFixture(
         c.storage.sessions.create(session, "Workflow fixture", null, null, now)
         try {
             c.storage.turns.start(turn, session, now)
+            advanceBridgeTestTurn(app, turn)
             c.sessionPermissionEdit.saveSessionConfig(
                 session,
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -77,52 +93,31 @@ internal class WorkflowIsolationFixture(
         entry: MobileUseWorkflowEntry,
         row: JSONObject,
     ) {
-        fun lookup(target: String) =
-            dispatch(session, turn, "ui_workflow_lookup", JSONObject().put("packageName", target).put("goal", goal))
-        val found = JSONObject((lookup(pkg) as ToolDispatchOutcome.Succeeded).result.payload)
-        check(found.getString("status") == "found" && found.getString("revision") == entry.revision)
-        val workflow = found.getJSONObject("workflow")
-        check(workflow.keys().asSequence().toSet() == setOf("packageName", "goal", "markdown"))
-        check(workflow.getString("packageName") == pkg && workflow.getString("goal") == goal)
-        check(workflow.getString("markdown") == markdown)
+        fun read(path: String) = dispatch(turn, "read", JSONObject().put("path", path))
+        val path = "scope:mobile-use:$pkg/$goal.md"
+        val found = JSONObject((read(path) as ToolDispatchOutcome.Succeeded).result.payload)
+        check(found.getString("path") == path && found.getString("text") == entry.markdown && found.getBoolean("eof"))
         val otherPackage = "com.hilex.feature.files.test"
         check(selectMobileUseForTest(session, setOf(otherPackage), false))
-        val missing = JSONObject((lookup(otherPackage) as ToolDispatchOutcome.Succeeded).result.payload)
-        check(
-            missing.getString("status") == "missing" && goal !in missing.toString() &&
-                entry.revision !in missing.toString() && !missing.has("workflow"),
-        )
-        val denied = lookup(pkg)
-        check(
-            denied is ToolDispatchOutcome.ExecutionFailed && denied.detail == "WORKFLOW_TARGET_NOT_AUTHORIZED",
-        ) { "Unexpected package denial: $denied" }
+        val other = read("scope:mobile-use:$otherPackage") as ToolDispatchOutcome.Succeeded
+        val listing = JSONObject(other.result.payload)
+        val names = listing.getJSONArray("entries")
+        check((0 until names.length()).none { names.getString(it).substringAfterLast('/') == "$goal.md" })
+        val denied = read(path)
+        check(denied is ToolDispatchOutcome.Denied || denied is ToolDispatchOutcome.ExecutionFailed) {
+            "Unexpected package access: $denied"
+        }
         row.put("ownPackageFound", true).put("otherPackageMissing", true).put("outsideGrantDenied", true)
     }
 
     private fun dispatch(
-        session: String,
         turn: String,
         name: String,
         args: JSONObject,
     ): ToolDispatchOutcome =
-        c.toolPipeline.dispatcher.dispatch(
-            ToolDispatchRequest(
-                toolCallId = UUID.randomUUID().toString(),
-                turnId = turn,
-                sessionId = session,
-                toolName = ToolName(name),
-                toolVersion = requireNotNull(c.toolPipeline.resolveLatest(name)).version,
-                args = Json.parseToJsonElement(args.toString()).jsonObject,
-                mode = AgentMode.ACT,
-                profile = SafetyProfile.ADVANCED,
-                executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-                dataOrigin = DataOrigin.WORKSPACE,
-                scope = requireNotNull(AutomationPermissionCenter(app).conversationGrant(session)).scope,
-                uiToken = "chat:$turn",
-            ),
-        )
+        c.toolExecution.dispatchToolCall(UUID.randomUUID().toString(), turn, name, args.toString(), AgentMode.ACT)
 
     override fun close() {
-        saved?.let { check(store.delete(it)) { "Fixture revision changed before cleanup" } }
+        saved?.let { check(store.delete(it)) { "Fixture missing at cleanup" } }
     }
 }

@@ -145,7 +145,7 @@ internal object FileToolArguments {
         val versionHelp =
             when (descriptor.name.value) {
                 "edit" -> "For replaceAll=true, read the target first. Helix checks the observed version."
-                "write" -> "For overwrite=true, read the target first. Helix checks the observed version."
+                "write" -> "For overwrite=true or append=true, read the target first. Helix checks its version."
                 else -> null
             }
         val description =

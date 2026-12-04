@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.agent.WorkflowReviewTarget
 import com.hilex.app.application.tools.PreDispatchDenialCommand
 import com.hilex.app.application.tools.PreDispatchDenialKind
 import com.hilex.app.application.tools.PrepareToolCall
@@ -31,7 +32,6 @@ import com.hilex.core.model.SystemClock
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
-import com.hilex.tools.framework.bindingOwner
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,6 +100,7 @@ class MobileUseLearningRecoveryDeviceTest {
                     }
                     f.reopen()
                     assertEquals(attempts == 1, f.saveAvailable())
+                    if (attempts == 1) f.assertCorrectionBoundToOriginalDocument()
                     val before = f.storage.toolCalls.listByTurn(TURN)
                     f.lifecycle().recoverOnStartup()
                     assertFalse(f.saveAvailable())
@@ -135,10 +136,8 @@ class MobileUseLearningRecoveryDeviceTest {
                     )
                     val summary = RecoverySummaryBuilder.build(f.storage, TURN)
                     assertTrue(summary.contains("call=$CALL $SAVE [INTERRUPTED]"))
-                    assertTrue(summary.contains("\"packageName\":\"com.example.fixture\""))
-                    assertTrue(summary.contains("\"goal\":\"打开列表\""))
-                    assertFalse(summary.contains("expectedRevision"))
-                    assertFalse(summary.contains("\"markdown\""))
+                    assertTrue(summary.contains(PATH))
+                    assertFalse(summary.contains("\"content\""))
                     assertFalse(summary.contains("打开目标列表并确认标题"))
                     assertEquals(listOf(CALL), f.storage.toolCallReviews.unresolvedToolCallIds(TURN))
                     assertNull(f.storage.toolResults.byToolCall(CALL))
@@ -151,7 +150,7 @@ class MobileUseLearningRecoveryDeviceTest {
             Fixture().use { f ->
                 f.dispatchSave(f.openLearning())
                 // Synthetic executor output, written through the actual settlement transaction. Stop before backfill.
-                val body = """{"status":"saved","revision":"${UUID.randomUUID()}"}"""
+                val body = """{"path":"$PATH","overwritten":false,"sizeBytes":42}"""
                 RoomToolSettlementStore(
                     f.storage,
                     StorageAuditSink(f.storage.auditEvents, ::id),
@@ -219,7 +218,14 @@ class MobileUseLearningRecoveryDeviceTest {
 
         fun saveAvailable(): Boolean {
             val rows = storage.messages.byTurn(TURN)
-            return reviewSaveAvailable(storage, rows.single { it.kind == reviewKind }, rows)
+            return availableReviewTarget(storage, rows.single { it.kind == reviewKind }, rows) != null
+        }
+
+        fun assertCorrectionBoundToOriginalDocument() {
+            val rows = storage.messages.byTurn(TURN)
+            val target = requireNotNull(availableReviewTarget(storage, rows.single { it.kind == reviewKind }, rows))
+            assertEquals(PATH, target.path)
+            assertFalse(target.matches(SAVE, """{"path":"${PATH.substringBeforeLast('/')}/Other.md"}"""))
         }
 
         suspend fun rejectInput(
@@ -228,7 +234,7 @@ class MobileUseLearningRecoveryDeviceTest {
         ) {
             val call = "rejected-$index"
             val model = round.snapshot().modelCallId
-            val args = """{"packageName":"com.example.fixture","goal":"打开列表","expectedRevision":"new"}"""
+            val args = """{"path":"$PATH","content":false}"""
             beginSave(round, call, args)
             RoomToolSettlementStore(storage, StorageAuditSink(storage.auditEvents, ::id), clock, ::id).persistDenied(
                 PreDispatchDenialCommand(
@@ -238,7 +244,7 @@ class MobileUseLearningRecoveryDeviceTest {
                     args,
                     "1",
                     DispatchOutcomeCode.INVALID_ARGUMENTS,
-                    "Missing markdown",
+                    "Invalid content",
                     PreDispatchDenialKind.FRAMEWORK_REJECTED,
                     null,
                     ToolSettlementOrigin(model, 0),
@@ -251,7 +257,7 @@ class MobileUseLearningRecoveryDeviceTest {
                         ModelRole.TOOL,
                         ChatHistoryBuilder.KIND_TOOL_RESULT,
                         """{"id":"provider-$call","tool":"$SAVE","status":"INVALID_ARGUMENTS",""" +
-                            """"summary":"Missing markdown"}""",
+                            """"summary":"Invalid content"}""",
                     ),
                 ),
                 "next-$index",
@@ -271,8 +277,8 @@ class MobileUseLearningRecoveryDeviceTest {
         }
 
         suspend fun dispatchSave(round: TurnRoundCoordinator) {
-            val args = """{"packageName":"com.example.fixture","goal":"打开列表",
-                "markdown":"# 步骤\n\n打开目标列表并确认标题。","expectedRevision":"new"}"""
+            val args = """{"path":"$PATH",
+                "content":"# 步骤\n\n打开目标列表并确认标题。"}"""
             beginSave(round, CALL, args)
             val gateway = RoomToolGatewayStore(storage, clock, ::id)
             val row =
@@ -335,12 +341,11 @@ class MobileUseLearningRecoveryDeviceTest {
         const val TURN = "turn"
         const val FIRST = "answer-model"
         const val REVIEW = "learning-model"
-        const val SAVE = "ui_workflow_save"
+        const val SAVE = "write"
         const val CALL = "local-save"
         const val ANSWER = "The requested list is open."
-        val reviewKind =
-            ChatHistoryBuilder.REVIEW_PREFIX + bindingOwner("plugin", "mobile-use") + "." + SAVE +
-                """|{"packageName":"com.example.fixture","expectedRevision":"new","goal":"打开列表"}"""
+        const val PATH = "scope:mobile-use:com.example.fixture/打开列表.md"
+        val reviewKind = requireNotNull(WorkflowReviewTarget.create(PATH.substringBeforeLast('/'), setOf(SAVE))).kind()
 
         fun id() = UUID.randomUUID().toString()
     }

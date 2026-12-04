@@ -32,8 +32,6 @@ class MobileUsePlugin(
 ) : HelixPlugin,
     com.hilex.extensions.plugin.PluginApprovalPresentation,
     com.hilex.extensions.plugin.PluginResponseReview {
-    override val reviewTool = com.hilex.extensions.mobileuse.tools.MobileUseWorkflowTools.SAVE
-
     override fun reviewInstructions(
         sessionId: String,
         calls: List<com.hilex.extensions.plugin.PluginReviewCall>,
@@ -78,13 +76,6 @@ class MobileUsePlugin(
             runtimeId = requireNotNull(manifest.helixRuntimeId) { "Mobile Use manifest has no Helix runtime binding" },
         )
     private val automation = AutomationTools(PermissionCenterAutomationToolPort(permissionCenter), origin)
-    private val workflowTools =
-        workflowBindings(
-            origin,
-            context.applicationContext.noBackupFilesDir,
-            { session -> permissionCenter.conversationGrant(session)?.scope },
-            { call -> if (enabled()) permissionCenter.admissionError(call) else "MOBILE_USE_DISABLED" },
-        )
     private val device =
         com.hilex.extensions.mobileuse.tools.AutomationDeviceTools(
             com.hilex.extensions.mobileuse.automation
@@ -154,8 +145,6 @@ class MobileUsePlugin(
     override val dataOrigin = com.hilex.core.policy.DataOrigin.ACCESSIBILITY
     override val preferredTools =
         setOf(
-            "ui_workflow_lookup",
-            "ui_workflow_save",
             "ui_apps",
             "ui_launch",
             "ui_snapshot",
@@ -205,7 +194,7 @@ class MobileUsePlugin(
         } +
             device.descriptors().map { descriptor ->
                 ToolBinding(descriptor, present(descriptor.name.value, device.executor(descriptor.name.value)))
-            } + workflowTools
+            }
 
     private fun present(
         toolName: String,
@@ -257,20 +246,6 @@ class MobileUsePlugin(
         }
 
     companion object {
-        fun workflowBindings(
-            origin: ToolOrigin.PluginOrigin,
-            noBackupDirectory: java.io.File,
-            scope: (String) -> AutomationSessionScope?,
-            admissionError: (ExecutableToolCall) -> String?,
-        ): List<ToolBinding> =
-            com.hilex.extensions.mobileuse.tools
-                .MobileUseWorkflowTools(
-                    origin,
-                    MobileUseWorkflowStore.open(noBackupDirectory),
-                    scope,
-                    admissionError,
-                ).bindings()
-
         const val PLUGIN_ID = "mobile-use"
         const val RUNTIME_ID = "mobile-use"
         const val MANIFEST_ASSET = "plugins/mobile-use/plugin.json"

@@ -19,12 +19,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hilex.feature.conversation.application.ChatService
-import com.hilex.feature.conversation.presentation.TaskLedgerCard
-import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.app.R
 import com.hilex.app.chat.TaskDashboardProjection
 import com.hilex.app.infrastructure.conversation.ConversationWorkspaceDetails
+import com.hilex.core.agent.turn.TurnStopSource
+import com.hilex.feature.conversation.application.ChatService
+import com.hilex.feature.conversation.presentation.TaskLedgerCard
+import com.hilex.ui.shared.IndicatedLazyColumn
 import com.hilex.feature.conversation.R as ConversationR
 
 /** Viewing and collecting are explicit UI actions, never model input or a replay. */
@@ -110,13 +111,19 @@ internal fun BackgroundTaskDialog(
                                 Row {
                                     if (task.goalId != null) {
                                         TextButton(
-                                            { service.stopTask(task.id, pause = true) },
+                                            {
+                                                service.stopTask(
+                                                    task.id,
+                                                    pause = true,
+                                                    source = TurnStopSource.BACKGROUND_TASK_PAUSE,
+                                                )
+                                            },
                                             enabled = !task.pauseRequested,
                                             modifier = Modifier.testTag("task-pause-${task.id}"),
                                         ) { Text(stringResource(R.string.background_task_pause)) }
                                     }
                                     TextButton(
-                                        { service.stopTask(task.id) },
+                                        { service.stopTask(task.id, source = TurnStopSource.BACKGROUND_TASK_STOP) },
                                         Modifier.testTag("task-cancel-${task.id}"),
                                     ) {
                                         Text(stringResource(R.string.background_task_cancel))

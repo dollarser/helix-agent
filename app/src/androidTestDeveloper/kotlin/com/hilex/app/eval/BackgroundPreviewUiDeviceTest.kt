@@ -153,15 +153,29 @@ class BackgroundPreviewUiDeviceTest {
         repeat(3) {
             viewport().performTouchInput { doubleClick() }
             compose.mainClock.advanceTimeBy(400)
+            val medium = viewport().fetchSemanticsNode().boundsInRoot.width
+            viewport().performTouchInput { doubleClick() }
+            compose.mainClock.advanceTimeBy(400)
             val expanded = viewport().fetchSemanticsNode()
-            assertTrue(expanded.boundsInRoot.width > small.width)
+            assertTrue(medium > small.width && expanded.boundsInRoot.width > medium)
+            assertEquals((small.width + expanded.boundsInRoot.width) / 2f, medium, 1f)
             val maximumDp = expanded.config[SemanticsProperties.ProgressBarRangeInfo].range.endInclusive
-            assertEquals(maximumDp * compose.activity.resources.displayMetrics.density, expanded.boundsInRoot.width, 1f)
-            // Double-tap must reach the same full available range as continuous resizing.
-            viewport().performSemanticsAction(SemanticsActions.SetProgress) { it(10000f) }
-            assertEquals(expanded.boundsInRoot, viewport().fetchSemanticsNode().boundsInRoot)
+            val maximumPx = maximumDp * compose.activity.resources.displayMetrics.density
+            assertEquals(maximumPx * 0.8f, expanded.boundsInRoot.width, 1f)
+            if (it == 0) {
+                save("double-tap-expanded")
+                viewport().performTouchInput {
+                    pinch(
+                        center - Offset(12f, 24f),
+                        center + Offset(12f, 24f),
+                        center - Offset(36f, 72f),
+                        center + Offset(36f, 72f),
+                        durationMillis = 400,
+                    )
+                }
+                assertEquals(maximumPx, viewport().fetchSemanticsNode().boundsInRoot.width, 1f)
+            }
             compose.onNodeWithTag("background-preview-controls", useUnmergedTree = true).assertDoesNotExist()
-            if (it == 0) save("double-tap-expanded")
             viewport().performTouchInput { doubleClick() }
             compose.mainClock.advanceTimeBy(400)
             assertEquals(small.width, viewport().fetchSemanticsNode().boundsInRoot.width, 1f)
@@ -176,7 +190,12 @@ class BackgroundPreviewUiDeviceTest {
         val compact = viewport().fetchSemanticsNode().boundsInRoot.width
         viewport().performTouchInput { doubleClick() }
         compose.mainClock.advanceTimeBy(400)
-        assertTrue(viewport().fetchSemanticsNode().boundsInRoot.width > compact)
+        val medium = viewport().fetchSemanticsNode().boundsInRoot.width
+        assertTrue(medium > compact)
+        compose.onNodeWithTag("background-preview-hide").assertIsDisplayed()
+        viewport().performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(400)
+        assertTrue(viewport().fetchSemanticsNode().boundsInRoot.width > medium)
         compose.onNodeWithTag("background-preview-hide").assertIsDisplayed()
         viewport().performTouchInput { doubleClick() }
         compose.mainClock.advanceTimeBy(400)
@@ -457,7 +476,11 @@ class BackgroundPreviewUiDeviceTest {
         image().assertDoesNotExist()
         viewport().performTouchInput { doubleClick() }
         compose.mainClock.advanceTimeBy(400)
-        assertTrue(viewport().fetchSemanticsNode().boundsInRoot.width > original.width)
+        val medium = viewport().fetchSemanticsNode().boundsInRoot.width
+        assertTrue(medium > original.width)
+        viewport().performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(400)
+        assertTrue(viewport().fetchSemanticsNode().boundsInRoot.width > medium)
         viewport().performTouchInput { doubleClick() }
         compose.mainClock.advanceTimeBy(400)
         assertEquals(original.width, viewport().fetchSemanticsNode().boundsInRoot.width, 1f)

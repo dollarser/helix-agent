@@ -1,7 +1,6 @@
 package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.AutomationTermination
-import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationFindQuery
 import com.hilex.extensions.mobileuse.automation.AutomationFinder
@@ -14,6 +13,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationWaitCondition
 import com.hilex.extensions.mobileuse.automation.AutomationWaitResult
 import com.hilex.extensions.mobileuse.automation.AutomationWaitStatus
 import com.hilex.extensions.mobileuse.automation.AutomationWaiter
+import com.hilex.extensions.mobileuse.observedWaitSource
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import java.time.Duration
@@ -48,11 +48,15 @@ internal class AutomationClickMatchExecutor(
             }
 
             packageName != null && snapshot.packageName != packageName -> {
-                AutomationActionResult(AutomationActionStatus.TARGET_CHANGED).toToolOutcome()
+                ToolExecutorResult.Failed(
+                    "TARGET_CHANGED: The observed package differs from the requested packageName. " +
+                        "No click dispatched. Inspect the current display before choosing another action.",
+                    sideEffectFree = true,
+                )
             }
 
             else -> {
-                val result = clickUnique(snapshot, query)
+                val result = clickUnique(snapshot, query, preparation.pollCount)
                 if (result is ToolExecutorResult.Completed) {
                     val output = result.output as kotlinx.serialization.json.JsonObject
                     val pkg = kotlinx.serialization.json.JsonPrimitive(snapshot.packageName)
@@ -78,7 +82,7 @@ internal class AutomationClickMatchExecutor(
         pollMillis: Int,
     ): Preparation =
         if (timeoutMillis <= 0) {
-            Preparation(observation = port.snapshot())
+            Preparation(observation = port.snapshot(), pollCount = 1)
         } else {
             waitForObservation(call, query, timeoutMillis, pollMillis)
         }
@@ -99,12 +103,13 @@ internal class AutomationClickMatchExecutor(
                 timeout = minOf(Duration.ofMillis(timeoutMillis.toLong()), available),
                 pollInterval = Duration.ofMillis(pollMillis.toLong()),
                 condition = AutomationWaitCondition.PRESENT,
-                cancelled = { call.cancel.isCancelled() },
+                cancellationSource = call.cancel::observedWaitSource,
                 snapshotProvider = port::snapshot,
             )
         return Preparation(
             observation = waited.observation,
             terminal = waitFailure(waited),
+            pollCount = waited.pollCount,
         )
     }
 
@@ -123,7 +128,11 @@ internal class AutomationClickMatchExecutor(
             }
 
             AutomationWaitStatus.TIMED_OUT -> {
-                clickMatchRefusal("TARGET_NOT_FOUND")
+                clickMatchMiss(
+                    waitExpired = true,
+                    pollCount = waited.pollCount,
+                    finalCaptureTruncated = waited.observation?.snapshot?.truncated,
+                )
             }
 
             else -> {
@@ -134,28 +143,31 @@ internal class AutomationClickMatchExecutor(
     private fun clickUnique(
         snapshot: AutomationSnapshot,
         query: AutomationFindQuery,
+        pollCount: Int,
     ): ToolExecutorResult {
         val matches = AutomationFinder.findAll(snapshot, query)
         val failure =
             when {
                 matches == null -> {
-                    "INVALID_QUERY"
+                    clickMatchRefusal("INVALID_QUERY")
                 }
 
                 matches.isEmpty() -> {
-                    "TARGET_NOT_FOUND"
+                    clickMatchMiss(pollCount = pollCount, finalCaptureTruncated = snapshot.truncated)
                 }
 
                 matches.all(::automationNodeOffscreen) -> {
-                    "TARGET_OFFSCREEN: scroll a fresh scrollable container with ui_scroll, " +
-                        "then observe again before clicking; do not guess coordinates."
+                    clickMatchRefusal(
+                        "TARGET_OFFSCREEN: scroll a fresh scrollable container with ui_scroll, " +
+                            "then observe again before clicking; do not guess coordinates.",
+                    )
                 }
 
                 else -> {
                     null
                 }
             }
-        if (failure != null) return clickMatchRefusal(failure)
+        if (failure != null) return failure
 
         val nodeIndex = snapshot.nodes.associateBy { it.token }
         val targets =
@@ -180,7 +192,7 @@ internal class AutomationClickMatchExecutor(
         val tokenRefused =
             result.status == AutomationActionStatus.STALE_TOKEN || result.status == AutomationActionStatus.TOKEN_UNKNOWN
         return if (background && tokenRefused) {
-            clickMatchRefusal(result.status.name)
+            clickMatchRefusal(result.status.name).copy(auditDetail = result.clickAuditDetail)
         } else {
             result.toToolOutcome()
         }
@@ -189,5 +201,6 @@ internal class AutomationClickMatchExecutor(
     private data class Preparation(
         val observation: AutomationSnapshotResult? = null,
         val terminal: ToolExecutorResult? = null,
+        val pollCount: Int = 0,
     )
 }

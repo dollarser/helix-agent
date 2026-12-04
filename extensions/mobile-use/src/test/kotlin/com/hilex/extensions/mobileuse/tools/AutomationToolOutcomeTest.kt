@@ -2,6 +2,9 @@ package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.PrivilegedClickReason
+import com.hilex.extensions.mobileuse.automation.PrivilegedClickStage
+import com.hilex.extensions.mobileuse.automation.PrivilegedGestureReason
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
@@ -15,6 +18,69 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutomationToolOutcomeTest {
+    @Test fun gestureWindowEvidenceOnlyChangesFailureAuditAndPreservesPartialEffects() {
+        for ((status, phase) in listOf(
+            AutomationActionStatus.TARGET_CHANGED to "BEFORE_FIRST_DOWN",
+            AutomationActionStatus.GESTURE_OCCLUDED to "BEFORE_FIRST_DOWN",
+            AutomationActionStatus.ACTION_OUTCOME_UNKNOWN to "DURING_INPUT",
+        )) {
+            val baseline =
+                AutomationActionResult(
+                    status,
+                ).toToolOutcome(coordinateAction = true) as ToolExecutorResult.Failed
+            for (reason in PrivilegedGestureReason.entries) {
+                val action = AutomationActionResult(status, privilegedGestureReason = reason)
+                val result = action.toToolOutcome(coordinateAction = true) as ToolExecutorResult.Failed
+                assertEquals(baseline, result.copy(auditDetail = null))
+                assertEquals(phase == "BEFORE_FIRST_DOWN", result.sideEffectFree)
+                assertEquals(phase == "DURING_INPUT", result.requiresReview)
+                assertEquals(
+                    JsonObject(
+                        mapOf(
+                            "privilegedGestureReason" to JsonPrimitive(reason.name),
+                            "privilegedGesturePhase" to JsonPrimitive(phase),
+                        ),
+                    ),
+                    result.auditDetail,
+                )
+            }
+        }
+    }
+
+    @Test fun privilegedClickDiagnosticsOnlyChangeFailureAuditMetadata() {
+        val fingerprint = "NODE_FINGERPRINT:bounds,contentDescription"
+        val status = AutomationActionStatus.STALE_TOKEN
+        val baseline = AutomationActionResult(status).toToolOutcome() as ToolExecutorResult.Failed
+        for (raw in PrivilegedClickStage.entries.map { it.name } + fingerprint) {
+            val reason = requireNotNull(PrivilegedClickReason.parse(raw))
+            val result = AutomationActionResult(status, reason).toToolOutcome() as ToolExecutorResult.Failed
+            assertEquals(baseline, result.copy(auditDetail = null))
+            assertEquals(JsonObject(mapOf("privilegedClickReason" to JsonPrimitive(raw))), result.auditDetail)
+            assertEquals(
+                AutomationActionResult(AutomationActionStatus.SUCCEEDED).toToolOutcome(),
+                AutomationActionResult(AutomationActionStatus.SUCCEEDED, reason).toToolOutcome(),
+            )
+        }
+    }
+
+    @Test fun malformedOrUnrecognizedClickDiagnosticsAreDroppedInFull() {
+        val invalid =
+            listOf(
+                null,
+                "",
+                "OTHER",
+                "NODE_FINGERPRINT:",
+                "NODE_FINGERPRINT:text,",
+                "NODE_FINGERPRINT:text,text",
+                "NODE_FINGERPRINT:bounds,contentDescription=secret",
+                "NODE_FINGERPRINT:unknownField",
+                "NODE_FINGERPRINT:text\n",
+                "DISPATCH_WINDOW:bounds",
+                "SNAPSHOT_REFUSED".repeat(100),
+            )
+        for (raw in invalid) assertEquals(null, PrivilegedClickReason.parse(raw))
+    }
+
     @Test fun disconnectedServiceExplainsUserControlledRecoveryWithoutReplay() {
         val result =
             AutomationActionResult(AutomationActionStatus.SERVICE_NOT_CONNECTED).toToolOutcome()

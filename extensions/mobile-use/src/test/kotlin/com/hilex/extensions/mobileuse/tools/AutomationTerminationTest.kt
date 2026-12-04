@@ -12,6 +12,8 @@ import com.hilex.extensions.mobileuse.automation.AutomationToolPort
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +46,35 @@ class AutomationTerminationTest {
         }
         assertEquals(0, port.bindings)
         assertEquals(0, port.snapshots)
+    }
+
+    @Test fun waitRecordsObservedSignalWithoutSelectorOrInferredOrigin() {
+        val result =
+            execute(AutomationTools.WAIT, cancelled = { port.snapshots > 0 }) as
+                ToolExecutorResult.CancelledWithEffectTruth
+        assertWaitFact(result, "CANCEL_SIGNAL")
+    }
+
+    @Test fun interruptedWaitIsNotASignalOrUserStop() {
+        Thread.currentThread().interrupt()
+        try {
+            val result = execute(AutomationTools.WAIT) as ToolExecutorResult.CancelledWithEffectTruth
+            assertTrue(Thread.currentThread().isInterrupted)
+            assertWaitFact(result, "THREAD_INTERRUPTED")
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    private fun assertWaitFact(
+        result: ToolExecutorResult.CancelledWithEffectTruth,
+        source: String,
+    ) {
+        val detail = requireNotNull(result.auditDetail)
+        assertEquals(setOf("cancelSource", "observedAtEpochMillis", "pollCount"), detail.keys)
+        assertEquals(source, detail.getValue("cancelSource").jsonPrimitive.content)
+        assertEquals(1L, detail.getValue("pollCount").jsonPrimitive.long)
+        assertTrue(detail.getValue("observedAtEpochMillis").jsonPrimitive.long > 0L)
     }
 
     @Test fun cancellationDuringClickMatchObservationDoesNotClaimAnUnknownClick() {

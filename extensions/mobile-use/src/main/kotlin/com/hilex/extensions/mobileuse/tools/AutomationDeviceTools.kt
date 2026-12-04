@@ -133,7 +133,7 @@ class AutomationDeviceTools(
                 "Copy the exact frame from ui_device (discover it if needed). " +
                     "Capture PNG through shared vision; pixels need a vision model and existing disclosure. " +
                     "count=1 by default; count=2..4 samples on-device without model round trips, " +
-                    "waiting intervalMillis (500..3000, default 1000) after each capture, within 15s. " +
+                    "waiting intervalMillis (500..3000, default 1000) between captures, within 15s. " +
                     "Multiple frames form an indexed observation-only sheet, with no gesture frame/mapping. " +
                     "Sampling starts now; it cannot recover earlier video or audio. Times bracket capture requests. " +
                     "Root/ADB/Shizuku main capture needs whole-phone scope; scoped Accessibility needs API34+. " +

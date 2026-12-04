@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import com.hilex.core.policy.UserScope
 import com.hilex.extensions.mobileuse.MobileUsePlugin
+import com.hilex.extensions.mobileuse.MobileWorkflowAccess
+import com.hilex.extensions.mobileuse.MobileWorkflowFiles
 import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedBackend
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.extensions.plugin.PluginRegistry
+import com.hilex.tools.framework.ToolExecutorResult
 
 /** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
 @Suppress("TooManyFunctions") // One flavor-local Mobile Use composition/configuration adapter.
@@ -19,6 +22,8 @@ internal object AutomationModule {
 
     private var appContext: Context? = null
     private var runtime: MobileUsePlugin? = null
+
+    @Volatile private var workflowAccess: MobileWorkflowAccess? = null
     private var settingsStore: MobileUseGrantStore? = null
 
     private fun permissionCenter(context: Context) =
@@ -55,6 +60,13 @@ internal object AutomationModule {
         width: Int,
     ): android.graphics.Bitmap? =
         runtime?.permissionCenter?.backgroundPreview(value.sessionId, value.turnId, value.generation, width)
+
+    fun overlayWindowOwner(context: Context): Context? =
+        if (android.provider.Settings.canDrawOverlays(context)) {
+            context.applicationContext
+        } else {
+            runtime?.permissionCenter?.accessibilityOverlayContext()
+        }
 
     fun backgroundUnavailableReason(): Int? =
         when {
@@ -110,13 +122,7 @@ internal object AutomationModule {
                         val store = com.hilex.app.language.AppLanguageStore
                         store.localeListFor(store.stored(context)).unwrap() as android.os.LocaleList
                     },
-                    overlayContext = {
-                        if (android.provider.Settings.canDrawOverlays(context)) {
-                            context.applicationContext
-                        } else {
-                            runtime?.permissionCenter?.accessibilityOverlayContext()
-                        }
-                    },
+                    overlayContext = { overlayWindowOwner(context) },
                 ) {
                     plugins.hasPublishedTools(MobileUsePlugin.PLUGIN_ID)
                 }.also { runtime = it }
@@ -134,6 +140,10 @@ internal object AutomationModule {
             )
         }
         plugin.permissionCenter.configureConversations(grants, conversationExists, plugin::isAvailable)
+        workflowAccess =
+            MobileWorkflowAccess({ plugins.ready(MobileUsePlugin.PLUGIN_ID) }) { session ->
+                plugin.permissionCenter.conversationGrant(session)?.scope
+            }
         if (plugins.find(com.hilex.extensions.chatreply.ChatReplyPlugin.PLUGIN_ID) == null) {
             plugins.register(
                 com.hilex.extensions.chatreply
@@ -150,6 +160,12 @@ internal object AutomationModule {
         } else {
             com.hilex.core.policy.GrantState.UNAVAILABLE
         }
+
+    fun workflowScope(session: String) = workflowAccess?.scope(session)
+
+    fun workflowFile(call: com.hilex.tools.framework.ExecutableToolCall): com.hilex.tools.framework.ToolExecutorResult =
+        appContext?.let { MobileWorkflowFiles(it.noBackupFilesDir, ::workflowScope).execute(call) }
+            ?: ToolExecutorResult.Failed("WORKFLOW_TARGET_NOT_AUTHORIZED", sideEffectFree = true)
 
     fun scopeFor(
         toolName: String?,

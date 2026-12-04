@@ -49,7 +49,7 @@ class ComputerHelperProcessTest(unittest.TestCase):
         result = subprocess.CompletedProcess([], 0, "RuntimeException: cannot connect\n", "")
         with patch.object(helper.subprocess, "run", return_value=result):
             with self.assertRaisesRegex(RuntimeError, "cannot connect"):
-                helper.wait_log(["adb"], "/owned/startup.log", "HELIX_ADB_CONNECTED ", 1)
+                helper.wait_log(["adb"], "/owned/startup.log", "HILEX_ADB_CONNECTED ", 1)
 
     def test_unsupported_android_never_spawns_or_writes_startup_files(self):
         with patch.object(helper, "shell", return_value="30\n") as shell, \
@@ -63,7 +63,7 @@ class ComputerHelperProcessTest(unittest.TestCase):
         for result in ("", "package:/first.apk\npackage:/split.apk\n"):
             with patch.object(helper, "shell", side_effect=["36\n", result]) as shell, \
                     patch.object(helper.subprocess, "run") as run:
-                with self.assertRaisesRegex(RuntimeError, "monolithic Advanced"):
+                with self.assertRaisesRegex(RuntimeError, "monolithic Hilex Pro"):
                     helper.start_helper(["adb"], "emulator-5554", Path("unused.json"))
                 shell.assert_called_with(["adb"], "pm", "path", "com.hilex.agent.pro", text=True)
                 run.assert_not_called()

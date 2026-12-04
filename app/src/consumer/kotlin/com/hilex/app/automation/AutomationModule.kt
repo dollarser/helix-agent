@@ -33,6 +33,12 @@ internal object AutomationModule {
 
     fun capabilityState() = com.hilex.core.policy.GrantState.UNAVAILABLE
 
+    fun workflowScope(session: String): UserScope? = null
+
+    fun workflowFile(call: com.hilex.tools.framework.ExecutableToolCall): com.hilex.tools.framework.ToolExecutorResult =
+        com.hilex.tools.framework.ToolExecutorResult
+            .Failed("WORKFLOW_TARGET_NOT_AUTHORIZED", sideEffectFree = true)
+
     fun scopeFor(
         toolName: String?,
         conversationId: String?,

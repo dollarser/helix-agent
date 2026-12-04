@@ -59,6 +59,7 @@ import kotlin.math.roundToInt
 @Suppress("FunctionName", "LongMethod")
 internal fun BackgroundDisplayPreview(
     display: DisplayExecutionUi?,
+    onFloat: (() -> Unit)? = null,
     readName: suspend (DisplayExecutionUi) -> String? = {
         withContext(Dispatchers.IO) { AutomationModule.backgroundApplicationName(it) }
     },
@@ -206,7 +207,7 @@ internal fun BackgroundDisplayPreview(
                         )
                     }
                     if (controlsVisible) {
-                        BackgroundPreviewHeader(title, Modifier.align(Alignment.TopCenter), hide)
+                        BackgroundPreviewHeader(title, Modifier.align(Alignment.TopCenter), onFloat, hide)
                         PreviewResizeControl(
                             width.value,
                             maximumWidth,

@@ -7,6 +7,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationSnapshotStatus
 import com.hilex.extensions.mobileuse.automation.AutomationWaitCondition
 import com.hilex.extensions.mobileuse.automation.AutomationWaitStatus
 import com.hilex.extensions.mobileuse.automation.AutomationWaiter
+import com.hilex.extensions.mobileuse.automation.WaitCancelSource
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonArray
@@ -68,7 +69,7 @@ internal class AutomationPostActionObservation(
                     "Input dispatched; effect UNVERIFIED. Read the attached observation and use fresh tokens. " +
                         "Loading may continue. Check completeness before absence/count claims. Never blindly replay. " +
                         "If the requested outcome is verified and the reusable route is new or changed, " +
-                        "use ui_workflow_save when permitted. Do not save private values.",
+                        "maintain the Markdown route using the file tools when permitted. Do not save private values.",
                 )
         }
         return result.copy(output = JsonObject(fields))
@@ -111,7 +112,9 @@ internal class AutomationPostActionObservation(
                     pollInterval = Duration.ofMillis(50),
                     condition = AutomationWaitCondition.STABLE,
                     stableFor = Duration.ofMillis(200),
-                    cancelled = { admission(call) != null },
+                    cancellationSource = {
+                        WaitCancelSource.OBSERVATION_ADMISSION_STOPPED.takeIf { admission(call) != null }
+                    },
                     snapshotProvider = capture,
                 )
             val fresh = wait.observation

@@ -6,4 +6,7 @@
     <string name="background_preview_waiting">Waiting for frame</string>
     <string name="background_preview_expand">Expand background display</string>
     <string name="background_preview_collapse">Collapse background display</string>
+    <string name="background_preview_float">Float over other apps</string>
+    <string name="background_preview_float_permission">Allow Hilex to display over other apps to keep watching this preview when you leave Hilex.</string>
+    <string name="background_preview_float_failed">Couldn’t open the floating preview</string>
 </resources>

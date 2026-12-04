@@ -102,6 +102,13 @@ class AutomationBackendSelectionTest {
                     }
                 val failed = execute(port) as ToolExecutorResult.Failed
                 assertTrue(failed.detail.startsWith(refusal.name + ":"))
+                if (refusal == AutomationActionStatus.TARGET_NOT_FOUND) {
+                    assertTrue(failed.detail.contains("IMMEDIATE_ZERO_MATCHES"))
+                    val expected = mapOf("clickMatchReason" to JsonPrimitive("IMMEDIATE_ZERO_MATCHES"))
+                    assertEquals(expected, failed.auditDetail)
+                    assertFalse(failed.detail.contains("pollCount"))
+                    assertFalse(failed.detail.contains("finalCaptureTruncated"))
+                }
                 assertTrue(failed.detail.contains("ui_snapshot") || failed.detail.contains("ui_find"))
                 assertTrue(failed.sideEffectFree)
                 assertFalse(failed.requiresReview)

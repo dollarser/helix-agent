@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start/stop the installed Helix Advanced helper (Android 12+) over computer ADB. No wireless pairing."""
+"""Start/stop the installed Hilex Pro helper (Android 12+) over computer ADB. No wireless pairing."""
 import argparse
 import json
 from pathlib import Path
@@ -65,7 +65,7 @@ def wait_log(adb, remote, prefix, timeout):
         for line in text.splitlines():
             if line.startswith(prefix):
                 return line.removeprefix(prefix)
-        if "HELIX_ADB_FAILED" in text or "Exception" in text or "Error:" in text:
+        if "HILEX_ADB_FAILED" in text or "Exception" in text or "Error:" in text:
             raise RuntimeError("Helper startup failed:\n" + text[-8000:])
         time.sleep(0.1)
     raise TimeoutError("Helper connection timed out:\n" + text[-8000:])
@@ -91,7 +91,7 @@ def start_helper(adb, serial, receipt_file):
         raise RuntimeError("Computer helper requires Android 12 / API 31 or newer")
     paths = shell(adb, "pm", "path", PACKAGE, text=True).splitlines()
     if len(paths) != 1 or not paths[0].startswith("package:"):
-        raise RuntimeError("Prototype requires the installed monolithic Advanced APK")
+        raise RuntimeError("Prototype requires the installed monolithic Hilex Pro APK")
     apk = paths[0].removeprefix("package:")
     launch = secrets.token_hex(16)
     directory = "/data/local/tmp/helix-adb-" + launch
@@ -108,7 +108,7 @@ def start_helper(adb, serial, receipt_file):
             " /system/bin/nohup app_process /system/bin --nice-name=helix_adb_helper " + MAIN + " " + PACKAGE + \
             " " + shlex.quote(startup) + " </dev/null >" + shlex.quote(log) + " 2>&1 &)"
         subprocess.run(adb + ["shell", command], check=True)
-        ready = json.loads(wait_log(adb, log, "HELIX_ADB_READY ", 30))
+        ready = json.loads(wait_log(adb, log, "HILEX_ADB_READY ", 30))
         ready["bootId"] = boot
         if ready.get("uid") != 2000 or ready.get("apk") != apk:
             raise RuntimeError("Helper does not match the installed APK/shell identity")
@@ -118,14 +118,14 @@ def start_helper(adb, serial, receipt_file):
         payload = json.dumps({"launch": launch}) + "\n"
         write = "umask 077; cat > " + shlex.quote(startup + ".tmp") + "; mv " + shlex.quote(startup + ".tmp") + " " + shlex.quote(startup)
         subprocess.run(adb + ["shell", write], input=payload, text=True, check=True, timeout=10)
-        wait_log(adb, log, "HELIX_ADB_CONNECTED ", 30)
+        wait_log(adb, log, "HILEX_ADB_CONNECTED ", 30)
         if boot_identity(adb) != boot:
             raise RuntimeError("Device rebooted during helper startup; connection was not retained")
         ready.update(serial=serial, state="connected")
         receipt_file.parent.mkdir(parents=True, exist_ok=True)
         receipt_file.write_text(json.dumps(ready, indent=2))
         connected = True
-        print("HELIX_ADB_CONNECTED pid=" + str(ready["pid"]) + "; receipt=" + str(receipt_file), flush=True)
+        print("HILEX_ADB_CONNECTED pid=" + str(ready["pid"]) + "; receipt=" + str(receipt_file), flush=True)
     finally:
         primary = sys.exc_info()[1]
         actions = []
@@ -157,7 +157,7 @@ def main():
         stop_helper(adb, receipt)
         receipt["state"] = "stopped"
         receipt_file.write_text(json.dumps(receipt, indent=2))
-        print("HELIX_ADB_STOPPED pid=" + str(receipt["pid"]), flush=True)
+        print("HILEX_ADB_STOPPED pid=" + str(receipt["pid"]), flush=True)
     else:
         start_helper(adb, args.serial, receipt_file)
     return 0

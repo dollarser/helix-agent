@@ -46,6 +46,7 @@ internal class MobileInteractionSession(
     private var sequence = 0
     private val diagnostics = Executors.newSingleThreadScheduledExecutor()
     val timings = JSONArray()
+    val lastCallId: String get() = "$session-$sequence"
 
     init {
         check(

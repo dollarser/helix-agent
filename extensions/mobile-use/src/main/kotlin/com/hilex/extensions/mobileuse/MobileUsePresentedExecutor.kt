@@ -4,6 +4,7 @@ import com.hilex.core.model.CancelSignal
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentationFactory
 import com.hilex.extensions.mobileuse.automation.AutomationServiceController
+import com.hilex.extensions.mobileuse.automation.WaitCancelSource
 import com.hilex.extensions.plugin.NativeResource
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
@@ -38,9 +39,13 @@ internal class MobileUsePresentedExecutor(
         val guarded =
             call.copy(
                 cancel =
-                    object : CancelSignal {
-                        override fun isCancelled() =
-                            call.cancel.isCancelled() || !reference.accepting || !presentation.executionAllowed()
+                    PresentationCancelSignal {
+                        when {
+                            call.cancel.isCancelled() -> WaitCancelSource.CANCEL_SIGNAL
+                            !reference.accepting -> WaitCancelSource.PRESENTATION_LEASE_RETIRED
+                            !presentation.executionAllowed() -> WaitCancelSource.PRESENTATION_EXECUTION_NOT_ALLOWED
+                            else -> null
+                        }
                     },
             )
         if (backgroundDisplay()) return executeBound(guarded, reference)
@@ -73,3 +78,12 @@ internal class MobileUsePresentedExecutor(
 /** Classification comes from the trusted registered descriptor, never tool arguments or model metadata. */
 internal fun retainsMobileUseOverlay(toolName: String): Boolean =
     toolName in setOf("ui_snapshot", "ui_find", "ui_wait", "ui_device", "ui_apps")
+
+private fun interface PresentationCancelSignal : CancelSignal {
+    fun observedSource(): WaitCancelSource?
+
+    override fun isCancelled() = observedSource() != null
+}
+
+internal fun CancelSignal.observedWaitSource(): WaitCancelSource? =
+    if (this is PresentationCancelSignal) observedSource() else WaitCancelSource.CANCEL_SIGNAL.takeIf { isCancelled() }

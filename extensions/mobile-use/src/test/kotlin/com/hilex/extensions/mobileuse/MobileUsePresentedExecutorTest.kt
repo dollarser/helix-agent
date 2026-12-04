@@ -7,6 +7,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -72,6 +73,22 @@ class MobileUsePresentedExecutorTest {
         surface.afterHide = { surface.allowed = false }
         assertCleanCancellation(executor.execute(call))
         assertFalse(surface.hidden)
+        assertEquals(0, calls)
+    }
+
+    @Test fun waitDoesNotAttributeADisallowedPresentationToAUserStop() {
+        surface.afterHide = { surface.allowed = false }
+        assertWaitSource("PRESENTATION_EXECUTION_NOT_ALLOWED")
+    }
+
+    @Test fun waitIdentifiesRetiredLeaseWithoutGuessingWhyItClosed() {
+        surface.afterHide = { resource.close() }
+        assertWaitSource("PRESENTATION_LEASE_RETIRED")
+    }
+
+    private fun assertWaitSource(source: String) {
+        val result = executor.execute(call.copy(toolName = "ui_wait")) as ToolExecutorResult.CancelledWithEffectTruth
+        assertEquals(source, requireNotNull(result.auditDetail).getValue("cancelSource").jsonPrimitive.content)
         assertEquals(0, calls)
     }
 

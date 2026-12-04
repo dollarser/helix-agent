@@ -18,30 +18,32 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class MobileUseWorkflowSettingsStateTest {
-    private fun entry(revision: String) = MobileUseWorkflowEntry("org.example", "创建笔记", revision, "# 步骤\n\n1. 打开笔记列表。")
+    private fun entry(body: String) = MobileUseWorkflowEntry("org.example", "创建笔记", body)
 
-    @Test fun staleDeleteRefreshesWithoutDeletingReplacement() =
+    @Test fun deletingReviewedTitleRemovesItsCurrentContent() =
         runBlocking {
             val original = entry("first")
             val replacement = entry("second")
-            var saved = original
+            var saved: MobileUseWorkflowEntry? = original
             val caller = Thread.currentThread()
             val state =
                 MobileUseWorkflowSettingsState({
                     assertNotEquals(caller, Thread.currentThread())
-                    listOf(saved)
+                    listOfNotNull(saved)
                 }, {
                     assertNotEquals(caller, Thread.currentThread())
                     assertSame(original, it)
-                    it.revision == saved.revision
+                    assertEquals(it.goal, saved?.goal)
+                    saved = null
+                    true
                 })
             state.reload()
             state.selected = state.entries!!.single()
             saved = replacement
             state.remove(original)
             assertNull(state.selected)
-            assertEquals(listOf(replacement), state.entries)
-            assertEquals(R.string.mobile_use_workflow_changed, state.error)
+            assertEquals(emptyList<MobileUseWorkflowEntry>(), state.entries)
+            assertNull(state.error)
         }
 
     @Test fun inFlightDeleteCannotRunTwice() =

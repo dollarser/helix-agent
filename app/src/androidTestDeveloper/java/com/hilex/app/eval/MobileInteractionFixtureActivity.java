@@ -177,7 +177,7 @@ public final class MobileInteractionFixtureActivity extends Activity {
             data.addRow(new Object[]{scale,angle,threeDy,taps,maxPointers,semanticClicks,ticks,launchId,cx,cy,bx,by,wx,wy,webY,ime,result,minSpan,getContext().getResources().getConfiguration().orientation,longPresses,touches}); return data;
         }
         @Override public Bundle call(String method, String arg, Bundle extras) {
-            if (!java.util.Arrays.asList("keyboard","rotate","dialog","label","cover","reset-touch","image-target").contains(method)) throw new IllegalArgumentException();
+            if (!java.util.Arrays.asList("keyboard","rotate","dialog","label","shift-button","cover","reset-touch","image-target").contains(method)) throw new IllegalArgumentException();
             new Handler(Looper.getMainLooper()).post(() -> {
                 MobileInteractionFixtureActivity a = active; if (a == null) throw new IllegalStateException("No fixture");
                 switch (method) {
@@ -187,6 +187,7 @@ public final class MobileInteractionFixtureActivity extends Activity {
                     case "rotate": a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); break;
                     case "dialog": new AlertDialog.Builder(a).setMessage("Synthetic modal").setPositiveButton("Close", (d,w) -> d.dismiss()).show(); break;
                     case "label": a.button.setText("Different action"); break;
+                    case "shift-button": a.button.setTranslationY(24f); break;
                     case "cover":
                         Button cover = new Button(a); cover.setAllCaps(false); cover.setText("Cover action");
                         int[] xy = new int[2]; a.button.getLocationInWindow(xy);

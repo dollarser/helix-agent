@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.approval.StorageAuditSink
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
@@ -49,6 +50,43 @@ class MobileInteractionDeviceTest {
                         session.timings,
                     ).put("windows", "keyboard,WebView,notification,dialog,rotation passed"),
             )
+        }
+    }
+
+    @Test fun privilegedClickAuditsChangedBounds() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("helixAdbHelper") == "true")
+        awaitComputerAdbHelper()
+        fixture.launch()
+        MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+            assertEquals(
+                "adb",
+                session
+                    .output("ui_device")
+                    .getValue("clickMatchBackend")
+                    .jsonPrimitive.content,
+            )
+            val token = semanticToken(session)
+            val initialY = fixture.number("by")
+            fixture.change("shift-button")
+            fixture.await("button moved 24 pixels") { fixture.number("by") == initialY + 24 }
+
+            val outcome = session.dispatch("ui_click", fixture.json("""{"token":"$token"}"""))
+            assertTrue("$outcome", outcome is ToolDispatchOutcome.ExecutionFailed)
+            val failure = outcome as ToolDispatchOutcome.ExecutionFailed
+            assertTrue(failure.detail, failure.sideEffectFree && failure.detail.startsWith("TARGET_CHANGED"))
+            assertTrue(failure.detail, "NODE_FINGERPRINT" !in failure.detail)
+            assertEquals(0.0, fixture.number("semanticClicks"), 0.0)
+
+            val callId = session.lastCallId
+            fixture.await("persisted click audit for $callId") {
+                val row =
+                    app.appContainer.storage.auditEvents
+                        .listByCorrelation(callId)
+                        .singleOrNull { it.type == StorageAuditSink.TYPE } ?: return@await false
+                val detail = fixture.json(row.redactedPayload).getValue("executionDetail").jsonObject
+                assertEquals("NODE_FINGERPRINT:bounds", detail["privilegedClickReason"]?.jsonPrimitive?.content)
+                true
+            }
         }
     }
 

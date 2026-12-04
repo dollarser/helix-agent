@@ -182,6 +182,19 @@ class AutomationToolsTest {
         }
     }
 
+    @Test fun resultLimitAppliesOnlyToToolsReturningMatches() {
+        val limited =
+            buildJsonObject {
+                put("text", JsonPrimitive("Save"))
+                put("maxResults", JsonPrimitive(1))
+            }
+        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT, AutomationTools.CLICK_MATCH)) {
+            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+            val valid = ToolSchemaValidator.validate(schema, limited) == ToolSchemaValidation.Valid
+            assertEquals(name, name != AutomationTools.CLICK_MATCH, valid)
+        }
+    }
+
     @Test fun pollingIsOptionalDocumentedAndStrictlyBounded() {
         for (name in listOf(AutomationTools.WAIT, AutomationTools.CLICK_MATCH)) {
             val descriptor = tools.descriptors().single { it.name.value == name }
@@ -678,7 +691,10 @@ class AutomationToolsTest {
         val findSchema = descriptors.getValue(AutomationTools.FIND).inputSchema
         val waitSchema = descriptors.getValue(AutomationTools.WAIT).inputSchema
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(findSchema, guard))
-        assertTrue(ToolSchemaValidator.validate(waitSchema, guard) is ToolSchemaValidation.Invalid)
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(waitSchema, guard))
+        val waited = completed(execute(AutomationTools.WAIT, guard))
+        assertEquals("FOUND", waited.getValue("waitStatus").jsonPrimitive.content)
+        assertEquals(TOKEN, waited.getValue("suggestedClickToken").jsonPrimitive.content)
         val unguarded = completed(execute(AutomationTools.FIND, args("text" to "Continue")))
         assertEquals(TOKEN, unguarded.getValue("suggestedClickToken").jsonPrimitive.content)
         assertEquals(unguarded, completed(execute(AutomationTools.FIND, guard)))
@@ -698,11 +714,13 @@ class AutomationToolsTest {
                 AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED,
                 targetPackage = "com.example.other",
             )
-        val denied = completed(execute(AutomationTools.FIND, args("packageName" to "com.example.fixture")))
-        assertEquals("TARGET_NOT_ALLOWLISTED", denied.getValue("status").jsonPrimitive.content)
-        assertEquals("true", denied.getValue("requiresAuthorization").jsonPrimitive.content)
-        assertTrue(denied.getValue("nodes").jsonArray.isEmpty())
-        assertFalse(denied.toString().contains("com.example.other"))
+        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
+            val denied = completed(execute(name, args("packageName" to "com.example.fixture", "text" to "Continue")))
+            assertEquals("TARGET_NOT_ALLOWLISTED", denied.getValue("status").jsonPrimitive.content)
+            assertEquals("true", denied.getValue("requiresAuthorization").jsonPrimitive.content)
+            assertTrue(denied.getValue("nodes").jsonArray.isEmpty())
+            assertFalse(denied.toString().contains("com.example.other"))
+        }
     }
 
     @Test
@@ -901,6 +919,19 @@ class AutomationToolsTest {
         assertTrue(port.nodeRequests.isEmpty())
     }
 
+    @Test fun clickMatchReportsPackageGuardRefusalBeforeResolvingTheNode() {
+        port.snapshotResult = successfulSnapshot()
+        val result =
+            execute(
+                AutomationTools.CLICK_MATCH,
+                args("text" to "Continue", "packageName" to "com.example.other"),
+            ) as ToolExecutorResult.Failed
+        assertTrue(result.detail.startsWith("TARGET_CHANGED:"))
+        assertTrue(result.detail.contains("observed package"))
+        assertTrue(result.sideEffectFree)
+        assertTrue(port.nodeRequests.isEmpty())
+    }
+
     @Test fun changingTargetIsNotAutomaticallyClickedAgain() {
         port.snapshotResult = successfulSnapshot()
         port.actionResult = AutomationActionResult(AutomationActionStatus.TARGET_CHANGED)
@@ -949,7 +980,19 @@ class AutomationToolsTest {
         port.snapshotResult = successfulSnapshot()
         val missing = execute(AutomationTools.CLICK_MATCH, args("text" to "Missing")) as ToolExecutorResult.Failed
         assertTrue(missing.detail.startsWith("TARGET_NOT_FOUND:"))
+        assertTrue(missing.detail.contains("IMMEDIATE_ZERO_MATCHES"))
+        assertTrue(missing.detail.contains("pollCount=1"))
+        assertTrue(missing.detail.contains("finalCaptureTruncated=false"))
         assertTrue(missing.detail.contains("timeoutMillis"))
+        assertEquals(1, port.snapshots)
+        assertEquals(
+            buildJsonObject {
+                put("clickMatchReason", JsonPrimitive("IMMEDIATE_ZERO_MATCHES"))
+                put("pollCount", JsonPrimitive(1))
+                put("finalCaptureTruncated", JsonPrimitive(false))
+            },
+            missing.auditDetail,
+        )
         assertTrue(missing.sideEffectFree)
 
         port.snapshotResult = nonClickableSnapshot()
@@ -958,6 +1001,38 @@ class AutomationToolsTest {
         assertTrue(inert.detail.contains("clickTargetToken"))
         assertTrue(inert.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test
+    fun expiredClickMatchReportsOnlyObservedPollsAndFinalCaptureFacts() {
+        val captured = notFoundSnapshot()
+        val partial = captured.copy(snapshot = requireNotNull(captured.snapshot).copy(truncated = true))
+        val unsupported = AutomationSnapshotResult(AutomationSnapshotStatus.UNSUPPORTED_UI)
+        for (final in listOf(partial, unsupported)) {
+            val start = port.snapshots
+            port.snapshotResult = final
+            val failure =
+                execute(
+                    AutomationTools.CLICK_MATCH,
+                    buildJsonObject {
+                        put("text", JsonPrimitive("Missing"))
+                        put("timeoutMillis", JsonPrimitive(160))
+                        put("pollMillis", JsonPrimitive(50))
+                    },
+                ) as ToolExecutorResult.Failed
+            val polls = port.snapshots - start
+            val audit = requireNotNull(failure.auditDetail)
+            assertTrue(polls > 0)
+            assertEquals(JsonPrimitive(polls), audit["pollCount"])
+            assertEquals(JsonPrimitive("BOUNDED_WAIT_EXPIRED"), audit["clickMatchReason"])
+            assertTrue(failure.detail.contains("BOUNDED_WAIT_EXPIRED"))
+            assertTrue(failure.detail.contains("pollCount=$polls."))
+            assertEquals(final.snapshot?.truncated?.let(::JsonPrimitive), audit["finalCaptureTruncated"])
+            assertEquals(final.snapshot != null, failure.detail.contains("finalCaptureTruncated=true"))
+            assertFalse(failure.detail.contains("use a bounded timeoutMillis"))
+            assertTrue(failure.sideEffectFree)
+            assertTrue(port.nodeRequests.isEmpty())
+        }
     }
 
     @Test

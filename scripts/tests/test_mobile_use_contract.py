@@ -26,14 +26,10 @@ class MobileUseContractTest(unittest.TestCase):
         self.assertFalse((ROOT / 'app/src/developer/kotlin/com/hilex/app/automation/ShizukuSettings.kt').exists())
 
     def setUp(self):
-        self.app = ET.Element('application')
-        self.service = ET.SubElement(self.app, 'service', {
-            A + 'name': 'com.hilex.extensions.mobileuse.automation.HelixAccessibilityService',
-            A + 'exported': 'true', A + 'permission': 'android.permission.BIND_ACCESSIBILITY_SERVICE',
-        })
-        self.metadata = ET.SubElement(self.service, 'meta-data', {
-            A + 'name': 'android.accessibilityservice', A + 'resource': '@xml/helix_accessibility_service',
-        })
+        manifest = ET.parse(ROOT / 'extensions/mobile-use/src/main/AndroidManifest.xml')
+        self.app = manifest.find('application')
+        self.service = self.app.find('service')
+        self.metadata = self.service.find('meta-data')
         self.config = ET.parse(ROOT / 'extensions/mobile-use/src/main/res/xml/helix_accessibility_service.xml').getroot()
 
     def test_app_catalog_visibility_is_advanced_only(self):
@@ -69,6 +65,29 @@ class MobileUseContractTest(unittest.TestCase):
         GUARD.verify_mobile_use(ET.Element('application'), False)
         with self.assertRaises(RuntimeError):
             GUARD.verify_mobile_use(self.app, False, self.config)
+
+    def test_stale_accessibility_class_is_rejected_in_both_channels(self):
+        self.service.set(A + 'name', 'example.obsolete.AccessibilityService')
+        self.app.remove(self.app.find('receiver'))
+        with self.assertRaises(RuntimeError):
+            GUARD.verify_mobile_use(self.app, False)
+        with self.assertRaisesRegex(RuntimeError, 'system discovery'):
+            GUARD.verify_mobile_use(self.app, True, self.config)
+
+    def test_system_discovery_requires_the_service_action(self):
+        self.service.remove(self.service.find('intent-filter'))
+        with self.assertRaisesRegex(RuntimeError, 'system discovery'):
+            GUARD.verify_mobile_use(self.app, True, self.config)
+
+    def test_stop_receiver_requires_the_current_private_component(self):
+        receiver = self.app.find('receiver')
+        receiver.set(A + 'exported', 'true')
+        with self.assertRaisesRegex(RuntimeError, 'stop receiver'):
+            GUARD.verify_mobile_use(self.app, True, self.config)
+        receiver.set(A + 'exported', 'false')
+        receiver.set(A + 'name', 'example.obsolete.StopReceiver')
+        with self.assertRaisesRegex(RuntimeError, 'stop receiver'):
+            GUARD.verify_mobile_use(self.app, True, self.config)
 
     def test_each_missing_capability_is_rejected(self):
         for name in ('canRetrieveWindowContent', 'canPerformGestures', 'canTakeScreenshot'):

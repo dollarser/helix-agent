@@ -7,6 +7,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
 import com.hilex.extensions.mobileuse.automation.AutomationWindowRegion
+import com.hilex.extensions.mobileuse.automation.PrivilegedGestureReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,6 +84,45 @@ class PrivilegedGestureGuardTest {
                 "TARGET_CHANGED",
                 runner.execute(privilegedGesturePlan(request.strokes)),
             )
+            assertEquals(
+                if (current?.rotation ==
+                    1
+                ) {
+                    PrivilegedGestureReason.DISPLAY_MAPPING_CHANGED
+                } else {
+                    PrivilegedGestureReason.WINDOW_MISMATCH
+                },
+                guard.reason,
+            )
+        }
+    }
+
+    @Test fun missingOriginalWindowIsDistinctBeforeDownAndAfterInput() {
+        for (afterDown in listOf(false, true)) {
+            var time = 0L
+            val events = mutableListOf<Int>()
+            val guard =
+                PrivilegedGestureGuard(
+                    request.copy(wholeDisplay = false),
+                    { target },
+                    { target.gestureDisplay() },
+                    { if (afterDown && events.isEmpty()) listOf(own) else emptyList() },
+                )
+            val runner =
+                PrivilegedGestureRunner(
+                    { time },
+                    { time += it },
+                    { true },
+                    guard::ready,
+                    { event, _ -> events.add(event.action) },
+                    { guard.refusal },
+                )
+            assertEquals(
+                if (afterDown) "OUTCOME_UNKNOWN" else "TARGET_CHANGED",
+                runner.execute(privilegedGesturePlan(request.strokes)),
+            )
+            assertEquals(if (afterDown) listOf(0, 3) else emptyList<Int>(), events)
+            assertEquals(PrivilegedGestureReason.ORIGINAL_WINDOW_MISSING, guard.reason)
         }
     }
 
@@ -125,6 +165,7 @@ class PrivilegedGestureGuardTest {
                 runner.execute(privilegedGesturePlan(taps)),
             )
             assertEquals(if (switchWindow) listOf(0, 1) else listOf(0, 1, 0, 1), events.filter { it != 2 })
+            assertEquals(if (switchWindow) PrivilegedGestureReason.WINDOW_MISMATCH else null, guard.reason)
             assertEquals(2, reads)
         }
     }
@@ -149,7 +190,40 @@ class PrivilegedGestureGuardTest {
                 })
             assertEquals("OUTCOME_UNKNOWN", runner.execute(privilegedGesturePlan(request.strokes)))
             assertEquals(listOf(0, 3), events)
+            assertEquals(PrivilegedGestureReason.DISPLAY_MAPPING_CHANGED, guard.reason)
         }
+    }
+
+    @Test fun provenOcclusionBeforeFirstDownOrWhileHeldNeverReplaysInput() {
+        for (afterDown in listOf(false, true)) {
+            var time = 0L
+            val events = mutableListOf<Int>()
+            val panel = AutomationWindowRegion(8, 2, "system", shade.bounds)
+            val guard =
+                PrivilegedGestureGuard(request.copy(wholeDisplay = false), { target }, { target.gestureDisplay() }, {
+                    if (afterDown && events.isEmpty()) listOf(own) else listOf(own, panel)
+                })
+            val runner =
+                PrivilegedGestureRunner({
+                    time
+                }, { time += it }, { true }, guard::ready, { step, _ -> events.add(step.action) }, { guard.refusal })
+            assertEquals(
+                if (afterDown) "OUTCOME_UNKNOWN" else "GESTURE_OCCLUDED",
+                runner.execute(privilegedGesturePlan(request.strokes)),
+            )
+            assertEquals(if (afterDown) listOf(0, 3) else emptyList<Int>(), events)
+            assertEquals(PrivilegedGestureReason.GESTURE_OCCLUDED, guard.reason)
+        }
+    }
+
+    @Test fun ambiguousWindowListDoesNotEstablishOcclusion() {
+        val guard =
+            PrivilegedGestureGuard(request.copy(wholeDisplay = false), {
+                target
+            }, { target.gestureDisplay() }, { listOf(own, own) })
+        assertFalse(guard.ready(false))
+        assertEquals("GESTURE_OCCLUDED", guard.refusal)
+        assertEquals(null, guard.reason)
     }
 
     @Test fun restrictedGesturesStillBindAppAndRejectCoveringPanels() {

@@ -17,6 +17,7 @@ data class AutomationFindQuery(
     val maxResults: Int = 20,
     val scrollable: Boolean? = null,
     val editable: Boolean? = null,
+    val packageName: String? = null,
 )
 
 enum class AutomationFindStatus {
@@ -133,8 +134,62 @@ enum class AutomationActionStatus {
     MAIN_DISPLAY_IN_USE,
 }
 
+internal enum class PrivilegedClickStage {
+    WINDOW_BEFORE_CAPTURE,
+    GUARD_BEFORE_CAPTURE,
+    TARGET_UNAVAILABLE,
+    WINDOW_AFTER_CAPTURE,
+    GUARD_AFTER_CAPTURE,
+    NODE_FINGERPRINT,
+    CLICK_ANCHOR,
+    DISPATCH_WINDOW,
+    DISPATCH_STALE_TOKEN,
+    SNAPSHOT_TOKEN_MISSING,
+    SNAPSHOT_REFUSED,
+}
+
+/** Only closed stage and field names from the service reply may reach the durable audit. */
+class PrivilegedClickReason private constructor(
+    val value: String,
+) {
+    internal companion object {
+        private const val MAX_REASON_LENGTH = 512
+
+        fun parse(raw: String?): PrivilegedClickReason? {
+            if (raw == null || raw.length !in 1..MAX_REASON_LENGTH) return null
+            val stageName = raw.substringBefore(':')
+            val valid =
+                when {
+                    raw == stageName -> {
+                        PrivilegedClickStage.entries.any { it.name == stageName }
+                    }
+
+                    stageName == PrivilegedClickStage.NODE_FINGERPRINT.name -> {
+                        val fields = raw.substringAfter(':').split(',')
+                        fields.all { it in privilegedClickFieldNames } && fields.distinct().size == fields.size
+                    }
+
+                    else -> {
+                        false
+                    }
+                }
+            return if (valid) PrivilegedClickReason(raw) else null
+        }
+    }
+}
+
+/** The failed check, not window content, crosses the privileged process boundary. */
+enum class PrivilegedGestureReason {
+    WINDOW_MISMATCH,
+    ORIGINAL_WINDOW_MISSING,
+    DISPLAY_MAPPING_CHANGED,
+    GESTURE_OCCLUDED,
+}
+
 data class AutomationActionResult(
     val status: AutomationActionStatus,
+    val privilegedClickReason: PrivilegedClickReason? = null,
+    val privilegedGestureReason: PrivilegedGestureReason? = null,
 )
 
 enum class AutomationResumeStatus {
@@ -174,6 +229,7 @@ enum class AutomationWaitStatus {
     TIMED_OUT,
     INVALID_ARGUMENT,
     SNAPSHOT_REFUSED,
+    PACKAGE_MISMATCH,
 }
 
 data class AutomationWaitResult(
@@ -182,7 +238,22 @@ data class AutomationWaitResult(
     val observation: AutomationSnapshotResult? = null,
     /** Full evaluated candidate count; absent when no terminal condition was evaluated. */
     val matchCount: Int? = null,
+    val pollCount: Int = 0,
+    val cancellation: WaitCancellation? = null,
 )
+
+data class WaitCancellation(
+    val source: WaitCancelSource,
+    val observedAt: java.time.Instant,
+)
+
+enum class WaitCancelSource {
+    CANCEL_SIGNAL,
+    PRESENTATION_LEASE_RETIRED,
+    PRESENTATION_EXECUTION_NOT_ALLOWED,
+    OBSERVATION_ADMISSION_STOPPED,
+    THREAD_INTERRUPTED,
+}
 
 /** UTF-16 text plus Bundle overhead must fit the shared Binder budget. */
 const val AUTOMATION_MAX_SET_TEXT = 65_536

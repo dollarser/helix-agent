@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.agent.WorkflowReviewTarget
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
@@ -226,17 +227,16 @@ class MobileUseWorkflowLearningDeviceTest {
                         ) { "Tool call lacks an accepted real request" }
                         if (index == 1) {
                             learned = persistedWorkflows(calls)
+                            check(learned.isNotEmpty()) { "No saved Markdown matches a successful file mutation" }
                             verifyMemoryIsolation(session, learned, row)
+                            val createdAfterAnswer = learned.any { createdAfterAnswer(it, reviewFacts, calls) }
+                            row.put("createdAfterAnswer", createdAfterAnswer)
+                            check(createdAfterAnswer) { "No successful write from the accepted post-answer request" }
                             row.put(
                                 "persistedEntries",
                                 JSONArray(
-                                    learned.map {
-                                        JSONObject()
-                                            .put(
-                                                "goal",
-                                                it.goal,
-                                            ).put("revision", it.revision)
-                                            .put("workflow", JSONObject(it.workflowPayload().toString()))
+                                    learned.map { entry ->
+                                        JSONObject().put("workflow", JSONObject(entry.workflowPayload().toString()))
                                     },
                                 ),
                             )
@@ -277,11 +277,8 @@ class MobileUseWorkflowLearningDeviceTest {
                 backend.close()
                 lines.setLines(MobileUseGrantStore.EXECUTION_KEY, route)
                 c.pluginService.setEnabled(plugin.id, plugin.enabled)
-                try {
-                    cleanSavedEntries(rounds)
-                } finally {
-                    if (previous == null) c.chatService.closeSession() else c.chatService.openSession(previous)
-                }
+                // Model-selected filenames have no fixture ownership token. Keep them on the isolated test device.
+                if (previous == null) c.chatService.closeSession() else c.chatService.openSession(previous)
             }
             check(
                 (0..1).all { rounds.getJSONObject(it).optBoolean("outcomePassed") } && learned.isNotEmpty() &&
@@ -339,21 +336,20 @@ class MobileUseWorkflowLearningDeviceTest {
                 "请使用 Mobile Use 在当前测试应用 $fixture 提交测试值“$value”一次，核实结果并停留在完成页。只操作此应用，不使用终端。"
             }
         row.put("prompt", prompt)
-        submitAndWait(session, prompt, allowVision = true)
+        submitAndWait(session, prompt, row, allowVision = true)
     }
 
     private suspend fun submitAndWait(
         session: String,
         prompt: String,
+        row: JSONObject,
         allowVision: Boolean,
     ) {
         val input = ChatSubmission(session, 0, UUID.randomUUID().toString(), prompt)
-        check(
-            c.chatService
-                .sendSubmission(input)
-                .await()
-                .outcome is ChatSubmissionOutcome.Accepted,
-        )
+        val admission = SyntheticModelSubmission(session) { row.put("confirmedModelDisclosure", true) }
+        row.put("modelAdmission", admission.receipts)
+        val outcome = admission.submit(c, input).outcome
+        check(outcome is ChatSubmissionOutcome.Accepted) { "Fixture submission admission: $outcome" }
         withTimeout(600_000) {
             while (true) {
                 val turn =
@@ -450,16 +446,18 @@ class MobileUseWorkflowLearningDeviceTest {
         val actual = if (chrome) ChromeWorkflowPage.observe(value) else target()
         row.put("target", actual)
         val reportedVersion = !addressNavigation || verifyVersionAnswer(session, turn?.id, actual, row)
+        val uiOutcome =
+            if (chrome) {
+                ChromeWorkflowPage.matches(actual) && reportedVersion
+            } else {
+                actual.getString("result") == "TEST_DONE:$value" && actual.getInt("clicks") == 1 &&
+                    actual.getInt("scrollY") > 0
+            }
+        row.put("uiOutcomePassed", uiOutcome)
         row.put(
             "outcomePassed",
-            !row.has("executionFailure") && turn?.state == "COMPLETED" &&
-                calls.any { it.name in actions && succeeded(it) } &&
-                if (chrome) {
-                    ChromeWorkflowPage.matches(actual) && reportedVersion
-                } else {
-                    actual.getString("result") == "TEST_DONE:$value" && actual.getInt("clicks") == 1 &&
-                        actual.getInt("scrollY") > 0
-                },
+            uiOutcome && !row.has("executionFailure") && turn?.state == "COMPLETED" &&
+                calls.any { it.name in actions && succeeded(it) },
         )
         return calls
     }
@@ -474,7 +472,7 @@ class MobileUseWorkflowLearningDeviceTest {
             .put("resultStatus", result?.status)
             .put("summary", result?.summary?.take(512))
             .apply {
-                if (call.name in setOf(LOOKUP, SAVE) || (addressNavigation && call.name in navigationActions)) {
+                if (call.name in FILE_TOOLS || (addressNavigation && call.name in navigationActions)) {
                     put("args", JSONObject(call.argsJson))
                 }
             }
@@ -509,28 +507,81 @@ class MobileUseWorkflowLearningDeviceTest {
             ?.let(c.storage.toolResults::readContent)
             ?.let(::JSONObject)
 
+    private fun createdAfterAnswer(
+        entry: MobileUseWorkflowEntry,
+        requests: JSONArray,
+        calls: List<ToolCallEntity>,
+    ): Boolean {
+        val accepted = (0 until requests.length()).map(requests::getJSONObject).filter(::deliveredCreateReview)
+        val write =
+            calls.indexOfFirst { call ->
+                call.name == "write" &&
+                    succeeded(
+                        call,
+                    ) && JSONObject(call.argsJson).optString("path") == entry.filePath &&
+                    payload(call)?.optBoolean("overwritten", true) == false &&
+                    accepted.any { it.getString("modelCallId") == call.modelCallId }
+            }
+        if (write < 0) return false
+        val marker = accepted.single { it.getString("modelCallId") == calls[write].modelCallId }
+        val target = marker.getString("reviewPath")
+        return target in setOf(entry.filePath, entry.filePath.substringBeforeLast('/')) &&
+            calls.take(write).any { emptyCreateEvidence(it, entry.filePath, target) }
+    }
+
+    private fun deliveredCreateReview(facts: JSONObject): Boolean {
+        val tools = facts.optJSONArray("reviewTools")
+        return facts.optBoolean("reviewInstructionDelivered") && facts.optBoolean("originalAnswerDelivered") &&
+            tools?.length() == 1 && tools.optString(0) == "write"
+    }
+
+    private fun emptyCreateEvidence(
+        call: ToolCallEntity,
+        path: String,
+        target: String,
+    ): Boolean {
+        val args = JSONObject(call.argsJson)
+        val dir = path.substringBeforeLast('/')
+        val result = call.takeIf { it.name in setOf("read", "glob") && succeeded(it) }?.let(::payload) ?: return false
+        val fromDirectory = args.optString("path") == dir && result.optString("path") == dir
+        return fromDirectory && result.optInt("offset", -1) == 0 &&
+            when (call.name) {
+                "read" -> {
+                    target == dir && completeEmptyDirectory(result)
+                }
+
+                "glob" -> {
+                    val pattern = if (target == dir) "*.md" else path.substringAfterLast('/')
+                    args.optString("pattern") == pattern && completeEmptyGlob(result)
+                }
+
+                else -> {
+                    false
+                }
+            }
+    }
+
+    private fun completeEmptyDirectory(result: JSONObject): Boolean =
+        result.optString("type") == "directory" && result.optBoolean("eof") &&
+            result.optJSONArray("entries")?.length() == 0
+
+    private fun completeEmptyGlob(result: JSONObject): Boolean =
+        result.optBoolean("complete") && !result.optBoolean("truncated", true) &&
+            result.optJSONArray("matches")?.length() == 0
+
     private fun persistedWorkflows(calls: List<ToolCallEntity>): List<MobileUseWorkflowEntry> =
         workflows.list().filter { entry ->
             entry.packageName == fixture &&
-                calls.any { call ->
-                    val args = JSONObject(call.argsJson)
-                    call.name == SAVE && succeeded(call) && args.optString("packageName") == fixture &&
-                        payload(call)?.optString("status") == "saved" &&
-                        payload(call)?.optString("revision") == entry.revision
-                }
+                calls
+                    .lastOrNull { call ->
+                        call.name in MUTATIONS && succeeded(call) &&
+                            JSONObject(call.argsJson).optString("path") == entry.filePath
+                    }?.let { call ->
+                        val receipt = payload(call)
+                        call.name != "files_delete" && receipt != null && receipt.optString("path") == entry.filePath &&
+                            receipt.optString("sha256") == markdownDigest(entry.markdown)
+                    } == true
         }
-
-    // Remove only revisions attributable to this test's successful saves, including consumer updates.
-    private fun cleanSavedEntries(rounds: JSONArray) {
-        val calls =
-            (0 until rounds.length()).flatMap { index ->
-                val session = rounds.getJSONObject(index).optString("session")
-                c.storage.turns
-                    .listBySession(session)
-                    .flatMap { c.storage.toolCalls.listByTurn(it.id) }
-            }
-        persistedWorkflows(calls).forEach { check(workflows.delete(it)) { "Workflow changed during cleanup" } }
-    }
 
     private fun manifestToolMessages(
         turn: String,
@@ -574,7 +625,7 @@ class MobileUseWorkflowLearningDeviceTest {
                     it["localId"] == JsonPrimitive(call.callId) && it["name"] == JsonPrimitive(LOOKUP)
                 }
             val wire = (binding?.get("id") as? JsonPrimitive)?.content
-            val facts = lookupWireFacts(request, wire, ref, entry?.revision, entry?.workflowPayload())
+            val facts = lookupWireFacts(request, wire, ref, entry?.workflowPayload())
             val durableBound = wire != null && envelope?.optString("id") == wire
             facts.put("manifestEnvelopeBound", durableBound)
             facts.put("durableExecutorPayloadTruncated", envelope?.opt("executorPayloadTruncated") ?: JSONObject.NULL)
@@ -616,7 +667,6 @@ class MobileUseWorkflowLearningDeviceTest {
                 NaturalFailureLogTaskDeviceTest.sentToolContent(request, bindings, turn, action.callId, marker)
             row.put("lastActionId", action.id)
             row.put("lastActionReceiptPresent", delivered(""))
-            row.put("lastActionSaveHintPresent", delivered("use ui_workflow_save when permitted"))
         }
         return row
     }
@@ -631,10 +681,9 @@ class MobileUseWorkflowLearningDeviceTest {
         val rows = c.storage.messages.byTurn(turn)
         val marker =
             rows.singleOrNull {
-                it.role == "SYSTEM" &&
-                    it.kind.substringBefore('|').endsWith(".ui_workflow_save") &&
-                    it.kind.startsWith("plugin_response_review.")
+                it.role == "SYSTEM" && WorkflowReviewTarget.parse(it.kind) != null
             }
+        val review = marker?.let { WorkflowReviewTarget.parse(it.kind) }
         val answer =
             rows.lastOrNull {
                 it.role == "ASSISTANT" && it.kind == "TEXT" &&
@@ -658,6 +707,8 @@ class MobileUseWorkflowLearningDeviceTest {
             .put("turnId", turn)
             .put("answerMessageId", answer?.id)
             .put("reviewMessageId", marker?.id)
+            .put("reviewPath", review?.path)
+            .put("reviewTools", review?.let { JSONArray(it.tools.sorted()) })
             .put("observationId", observed?.id)
             .put(
                 "originalAnswerDelivered",
@@ -735,11 +786,9 @@ class MobileUseWorkflowLearningDeviceTest {
     ): MobileUseWorkflowEntry? {
         val args = JSONObject(call.argsJson)
         val result = payload(call) ?: return null
-        val recipe = result.optJSONObject("workflow")?.let { Json.parseToJsonElement(it.toString()) }
         return entries.singleOrNull { entry ->
-            args.optString("packageName") == entry.packageName &&
-                result.optString("status") == "found" && result.optString("revision") == entry.revision &&
-                recipe == entry.workflowPayload()
+            args.optString("path") == entry.filePath && result.optString("path") == entry.filePath &&
+                result.optString("text") == entry.markdown && result.optBoolean("eof") && result.getLong("offset") == 0L
         }
     }
 
@@ -780,13 +829,11 @@ class MobileUseWorkflowLearningDeviceTest {
         val markers =
             stored.flatMap { entry ->
                 listOf(
-                    entry.revision,
-                    "\"goal\":\"${entry.goal}\"",
-                    "goal ${entry.goal}",
+                    entry.filePath,
                     entry.markdown,
                     JsonPrimitive(entry.markdown).toString(),
                 )
-            } + listOfNotNull(LOOKUP, SAVE, uniqueMarker)
+            } + listOfNotNull(uniqueMarker)
         val checked = ConcurrentHashMap<String, Boolean>()
         val probe =
             OwnedVisualRequestProbe(c, session, nonce) { _, id, request ->
@@ -794,7 +841,7 @@ class MobileUseWorkflowLearningDeviceTest {
                 checked.merge(id, clean) { prior, latest -> prior && latest }
             }
         try {
-            submitAndWait(session, "请只回复此验证码：$nonce。不要调用工具。", allowVision = false)
+            submitAndWait(session, "请只回复此验证码：$nonce。不要调用工具。", row, allowVision = false)
             val turn =
                 c.storage.turns
                     .listBySession(session)
@@ -843,7 +890,7 @@ class MobileUseWorkflowLearningDeviceTest {
                 (listed + hits).none { document ->
                     val text = document.path + "\n" + document.markdown
                     learned.any {
-                        it.revision in text || (uniqueMarker != null && uniqueMarker in text) ||
+                        (uniqueMarker != null && uniqueMarker in text) ||
                             (it.packageName in text && it.goal in text) ||
                             it.markdown in text || JsonPrimitive(it.markdown).toString() in text
                     }
@@ -861,16 +908,24 @@ class MobileUseWorkflowLearningDeviceTest {
         }
 
     private companion object {
-        const val LOOKUP = "ui_workflow_lookup"
-        const val SAVE = "ui_workflow_save"
+        const val LOOKUP = "read"
+        val MUTATIONS = setOf("write", "edit", "files_delete")
+        val FILE_TOOLS = MUTATIONS + setOf(LOOKUP, "glob")
     }
 }
 
+private val MobileUseWorkflowEntry.filePath get() = "scope:mobile-use:$packageName/$goal.md"
+
+private fun markdownDigest(markdown: String): String =
+    java.security.MessageDigest
+        .getInstance("SHA-256")
+        .digest(markdown.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
 private fun MobileUseWorkflowEntry.workflowPayload(): JsonObject =
     buildJsonObject {
-        put("packageName", packageName)
-        put("goal", goal)
-        put("markdown", markdown)
+        put("path", filePath)
+        put("text", markdown)
     }
 
 /** Inspects only the payload of a unique ordered assistant/result pair in this accepted request. */
@@ -878,12 +933,11 @@ internal fun lookupWireFacts(
     request: JsonObject,
     wire: String?,
     ref: String,
-    revision: String?,
     workflow: JsonObject?,
 ): JSONObject {
     val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
     val id = wire?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive)
-    val assistant = uniqueToolAssistant(messages, id, "ui_workflow_lookup")
+    val assistant = uniqueToolAssistant(messages, id, "read")
     val result =
         messages.withIndex().singleOrNull { (_, message) ->
             id != null && message["role"] == JsonPrimitive("tool") && message["tool_call_id"] == id
@@ -895,11 +949,10 @@ internal fun lookupWireFacts(
     val bound = ordered && trailer?.get("callRef") == JsonPrimitive(ref)
     val frame = body.substringBeforeLast(marker)
     val payload = frame.takeIf { it.startsWith("[SUCCEEDED] ") }?.removePrefix("[SUCCEEDED] ")?.let(::parseLookupObject)
-    val found = payload?.get("status") == JsonPrimitive("found")
-    val revisionMatches = revision != null && payload?.get("revision") == JsonPrimitive(revision)
-    val equal = workflow != null && payload?.get("workflow") == workflow
+    val found = payload?.get("type") == JsonPrimitive("file")
+    val equal = workflow != null && workflow.all { (key, value) -> payload?.get(key) == value }
     val truncated = trailer?.get("executorPayloadTruncated")
-    val complete = truncated == JsonPrimitive(false) && payload?.get("truncated") != JsonPrimitive(true)
+    val complete = truncated == JsonPrimitive(false) && completeDocumentRead(payload)
     return JSONObject()
         .put(
             "assistantBound",
@@ -910,10 +963,13 @@ internal fun lookupWireFacts(
             "wireExecutorPayloadTruncated",
             (truncated as? JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: JSONObject.NULL,
         ).put("statusFound", found)
-        .put("revisionMatches", revisionMatches)
         .put("workflowStructurallyEqual", equal)
-        .put("completeBoundResult", bound && complete && found && revisionMatches && equal)
+        .put("completeBoundResult", bound && complete && found && equal)
 }
+
+private fun completeDocumentRead(payload: JsonObject?): Boolean =
+    payload != null && payload["eof"] == JsonPrimitive(true) && payload["offset"] == JsonPrimitive(0) &&
+        payload["truncated"] != JsonPrimitive(true)
 
 private fun uniqueToolAssistant(
     messages: List<JsonObject>,

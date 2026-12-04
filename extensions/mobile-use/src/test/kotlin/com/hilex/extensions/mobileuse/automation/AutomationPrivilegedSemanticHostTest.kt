@@ -154,6 +154,39 @@ class AutomationPrivilegedSemanticHostTest {
         assertFalse(privilegedSemanticNodeMatches(request.copy(nodeFingerprint = null), target, node))
     }
 
+    @Test fun clickDiagnosticsCompareCanonicalFieldsWithoutChangingAdmission() {
+        val node = requireNotNull(host.snapshot(call, backend).snapshot).nodes.single()
+        host.action(call, AutomationNodeActionRequest(AutomationNodeAction.CLICK, node.token))
+        val request = requireNotNull(backend.lastRequest)
+        val original = node.copy(token = requireNotNull(request.nodeAction).token)
+        assertEquals("a2a7b92ce947f5988dfded79cd0072cd", request.nodeFingerprint)
+        assertEquals(emptyList<String>(), changedPrivilegedClickFields(request, original.copy(hintText = "")))
+        val changed = original.copy(text = "private text", hintText = "private hint", checked = true)
+        assertEquals(listOf("text", "hintText", "checked"), changedPrivilegedClickFields(request, changed))
+        assertFalse(
+            privilegedSemanticNodeMatches(
+                request.copy(clickFieldDigests = changed.privilegedClickFieldDigests()),
+                target,
+                changed,
+            ),
+        )
+        assertTrue(privilegedSemanticNodeMatches(request.copy(clickFieldDigests = emptyList()), target, original))
+        assertEquals(
+            emptyList<String>(),
+            changedPrivilegedClickFields(request.copy(clickFieldDigests = listOf(1L)), changed),
+        )
+    }
+
+    @Test fun otherActionsKeepTheAggregateWithoutClickDiagnostics() {
+        val node = requireNotNull(host.snapshot(call, backend).snapshot).nodes.single()
+        host.action(call, AutomationNodeActionRequest(AutomationNodeAction.LONG_CLICK, node.token))
+        val request = requireNotNull(backend.lastRequest)
+        assertEquals(node.privilegedFingerprint(), request.nodeFingerprint)
+        assertTrue(request.clickFieldDigests.isEmpty())
+        val forged = request.copy(clickFieldDigests = node.privilegedClickFieldDigests())
+        assertTrue(changedPrivilegedClickFields(forged, node.copy(text = "changed")).isEmpty())
+    }
+
     @Test fun freshTokensBindBackendAndAreConsumedEvenForUnknownEffects() {
         val result = host.snapshot(call, backend)
         assertEquals("shizuku", result.backend)
@@ -166,7 +199,7 @@ class AutomationPrivilegedSemanticHostTest {
         assertNotEquals("remote", token)
         val action = AutomationNodeActionRequest(AutomationNodeAction.CLICK, token)
         assertEquals(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN, host.action(call, action).status)
-        assertEquals("remote", backend.lastAction?.token)
+        assertEquals("remote", backend.lastRequest?.nodeAction?.token)
         assertEquals(AutomationActionStatus.STALE_TOKEN, host.action(call, action).status)
         assertEquals(1, backend.actions)
     }
@@ -241,7 +274,7 @@ class AutomationPrivilegedSemanticHostTest {
         var publishedTarget = target
         var ready = true
         var actions = 0
-        var lastAction: AutomationNodeActionRequest? = null
+        var lastRequest: AutomationDeviceRequest? = null
         var afterSnapshot: () -> Unit = {}
 
         override fun state() = if (ready) AutomationBackendState.READY else AutomationBackendState.LOST
@@ -302,7 +335,7 @@ class AutomationPrivilegedSemanticHostTest {
                 AutomationDeviceOperation.NODE_ACTION -> {
                     assertEquals(32, request.nodeFingerprint?.length)
                     actions++
-                    lastAction = request.nodeAction
+                    lastRequest = request
                     AutomationDeviceReply(
                         "ACTION_OUTCOME_UNKNOWN",
                         action =

@@ -18,16 +18,22 @@ class PreviewWindowGeometryTest {
         assertEquals(70f, previewMaximumWidth(344f, 140f, 0.5f), 0.001f)
     }
 
-    @Test fun doubleTapRepeatedlyTogglesCompactAndTheCurrentMaximum() {
+    @Test fun doubleTapCyclesThroughCompactMediumAndLargeBelowThePinchLimit() {
         for (maximum in listOf(175f, 344f, 700f)) {
+            val large = maximum * 0.8f
+            val medium = (112f + large) / 2f
             var width = 112f
             repeat(4) {
                 width = previewToggleWidth(width, maximum)
-                assertEquals(maximum, width, 0.001f)
+                assertEquals(medium, width, 0.001f)
+                width = previewToggleWidth(width, maximum)
+                assertEquals(large, width, 0.001f)
                 width = previewToggleWidth(width, maximum)
                 assertEquals(112f, width, 0.001f)
             }
-            assertEquals(112f, previewToggleWidth(150f, maximum), 0.001f)
+            assertEquals(medium, previewToggleWidth(medium - 1f, maximum), 0.001f)
+            assertEquals(112f, previewToggleWidth(maximum, maximum), 0.001f)
+            assertEquals(large, previewToggleWidth(medium + 1f, maximum), 0.001f)
         }
     }
 

@@ -16,7 +16,7 @@ class AutomationWaiter(
         pollInterval: Duration = Duration.ofMillis(200),
         condition: AutomationWaitCondition = AutomationWaitCondition.PRESENT,
         stableFor: Duration = Duration.ofMillis(500),
-        cancelled: () -> Boolean = { false },
+        cancellationSource: () -> WaitCancelSource? = { null },
         snapshotProvider: () -> AutomationSnapshotResult,
     ): AutomationWaitResult {
         val validTimeout = !timeout.isNegative && !timeout.isZero && timeout <= MAX_TIMEOUT
@@ -31,21 +31,38 @@ class AutomationWaiter(
         var previous: String? = null
         var stableSince = clock.now()
         var latest: AutomationSnapshotResult? = null
+        var polls = 0
+
+        fun cancelledResult(source: WaitCancelSource) =
+            AutomationWaitResult(
+                AutomationWaitStatus.CANCELLED,
+                observation = latest,
+                pollCount = polls,
+                cancellation = WaitCancellation(source, clock.now()),
+            )
         while (clock.now().isBefore(deadline)) {
-            if (cancelled()) return AutomationWaitResult(AutomationWaitStatus.CANCELLED, observation = latest)
+            cancellationSource()?.let { return cancelledResult(it) }
             latest = snapshotProvider()
-            if (cancelled()) return AutomationWaitResult(AutomationWaitStatus.CANCELLED, observation = latest)
-            if (!clock.now().isBefore(deadline)) {
-                return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest)
-            }
+            polls++
+            cancellationSource()?.let { return cancelledResult(it) }
             val snapshot = latest.snapshot
+            if (query.packageName != null && snapshot != null && snapshot.packageName != query.packageName) {
+                return AutomationWaitResult(AutomationWaitStatus.PACKAGE_MISMATCH, pollCount = polls)
+            }
+            if (!clock.now().isBefore(deadline)) {
+                return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest, pollCount = polls)
+            }
             if (latest.status == AutomationSnapshotStatus.UNSUPPORTED_UI) {
                 previous = null
                 stableSince = clock.now()
             } else if (latest.status != AutomationSnapshotStatus.SUCCESS || snapshot == null ||
                 latest.pauseReason != null
             ) {
-                return AutomationWaitResult(AutomationWaitStatus.SNAPSHOT_REFUSED, observation = latest)
+                return AutomationWaitResult(
+                    AutomationWaitStatus.SNAPSHOT_REFUSED,
+                    observation = latest,
+                    pollCount = polls,
+                )
             } else {
                 val found = AutomationFinder.findAll(snapshot, query)
                 val needsQuery = condition in setOf(AutomationWaitCondition.PRESENT, AutomationWaitCondition.ABSENT)
@@ -55,7 +72,11 @@ class AutomationWaiter(
                         query.checkable == null &&
                         query.checked == null && query.scrollable == null && query.editable == null
                 if (found == null && (needsQuery || !emptyQuery)) {
-                    return AutomationWaitResult(AutomationWaitStatus.INVALID_ARGUMENT, observation = latest)
+                    return AutomationWaitResult(
+                        AutomationWaitStatus.INVALID_ARGUMENT,
+                        observation = latest,
+                        pollCount = polls,
+                    )
                 }
                 val nodes = found ?: snapshot.nodes
                 val fingerprint =
@@ -77,7 +98,7 @@ class AutomationWaiter(
                         Duration.between(stableSince, clock.now()) >= stableFor,
                     )
                 if (terminal != null) {
-                    return AutomationWaitResult(terminal, nodes.take(query.maxResults), latest, nodes.size)
+                    return AutomationWaitResult(terminal, nodes.take(query.maxResults), latest, nodes.size, polls)
                 }
             }
             val remaining = Duration.between(clock.now(), deadline)
@@ -86,10 +107,10 @@ class AutomationWaiter(
                 sleeper(minOf(pollInterval, remaining))
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
-                return AutomationWaitResult(AutomationWaitStatus.CANCELLED, observation = latest)
+                return cancelledResult(WaitCancelSource.THREAD_INTERRUPTED)
             }
         }
-        return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest)
+        return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest, pollCount = polls)
     }
 
     private fun conditionResult(

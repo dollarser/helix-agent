@@ -16,12 +16,19 @@ internal fun previewShowsResizeHandle(
     ratio: Float,
 ): Boolean = width / ratio >= 72f
 
-/** Double-tap toggles the actual bounded size, never an unreachable fixed expanded width. */
+/** Advance from the current width to the next preset in the available space. */
 internal fun previewToggleWidth(
     width: Float,
     maximum: Float,
     minimum: Float = 96f,
 ): Float {
     val compact = boundedPreviewWidth(112f, maximum, minimum)
-    return if (width > compact + 1f) compact else maximum
+    val large = maxOf(compact, maximum * 0.8f)
+    val medium = (compact + large) / 2f
+    return when {
+        width < compact -> compact
+        width < medium -> medium
+        width < large -> large
+        else -> compact
+    }
 }

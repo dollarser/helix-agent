@@ -4,7 +4,7 @@ On both main and background displays, leave the current screen in place after ve
 
 After a dispatched launch, the first observation may still show the previous app. Use a fresh ui_device observation for the target package or a bounded ui_wait for an expected control. If the transition remains unconfirmed, report the observation without repeating the launch.
 
-Finish any applicable ui_workflow_save for the verified route. Report the task result and, if a save was attempted, its receipt or blocker. Leave a pending manual step visible and await the user. Stop on takeover or cancellation.
+Report the verified task result. When maintaining a route, follow references/workflow-memory.md and distinguish the file operation’s outcome from the phone task. Leave a pending manual step visible and await the user. Stop on takeover or cancellation.
 
 ## User-selected execution display
 

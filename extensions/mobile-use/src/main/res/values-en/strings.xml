@@ -9,10 +9,10 @@
     <string name="mobile_overlay_thinking">Waiting for model</string>
     <string name="mobile_overlay_working">Working</string>
 
-    <string name="automation_service_label">Helix UI automation</string>
+    <string name="automation_service_label">Hilex UI automation</string>
     <string name="automation_service_description">Reads, captures and acts within the apps authorized for a user-started session. The notification stops it immediately.</string>
     <string name="automation_notification_channel">UI automation session</string>
-    <string name="automation_notification_title">Helix UI automation is running</string>
+    <string name="automation_notification_title">Hilex UI automation is running</string>
     <string name="automation_notification_text">Target apps: %1$s</string>
     <string name="automation_notification_stop">Stop now</string>
     <string name="automation_all_applications">Whole phone (user authorized)</string>

@@ -167,7 +167,11 @@ class WorkspaceArtifactStore(
             WorkspaceQuota.ensureRoom(root, bytes.size.toLong(), quotaPolicy.maxWorkspaceBytes)
         }
 
-        val writtenHash = AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly, beforeReplace)
+        val writtenHash =
+            AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly) {
+                (rootResolver as? PublicationCheckedRoot)?.validatePublication(path, bytes)
+                beforeReplace?.invoke()
+            }
 
         // Guarded replacement callers require a readback receipt, as on the document backend.
         if (beforeReplace !=

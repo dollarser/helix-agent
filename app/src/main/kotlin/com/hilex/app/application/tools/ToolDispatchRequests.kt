@@ -1,5 +1,7 @@
 package com.hilex.app.application.tools
 
+import com.hilex.app.AppWorkspaceTools
+import com.hilex.app.automation.AutomationModule
 import com.hilex.app.root.RootModule
 import com.hilex.app.tool.ToolPipeline
 import com.hilex.core.agent.runtime.TurnCancelSignal
@@ -14,6 +16,7 @@ import com.hilex.extensions.plugin.executionContext
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Builds a trusted request from live facts; cancellation and dispatch state stay with their owners. */
 internal class ToolDispatchRequests(
@@ -72,8 +75,11 @@ internal class ToolDispatchRequests(
                     )
                 }
         val pluginContext = toolPipeline.plugins?.executionContext(descriptor, turn.sessionId)
+        val workflowDocument =
+            descriptor?.origin == com.hilex.tools.framework.ToolOrigin.BuiltInOrigin &&
+                AppWorkspaceTools.isDocument(toolName.value, (args["path"] as? JsonPrimitive)?.content)
         val accessibilityOrigin =
-            pluginContext?.dataOrigin == DataOrigin.ACCESSIBILITY ||
+            workflowDocument || pluginContext?.dataOrigin == DataOrigin.ACCESSIBILITY ||
                 (
                     pluginContext == null &&
                         com.hilex.core.model.Capability.MOBILE_USE in descriptor?.requiredCapabilities.orEmpty()
@@ -98,7 +104,8 @@ internal class ToolDispatchRequests(
                 },
             scope =
                 RootModule.scopeFor(descriptor?.name?.value)
-                    ?: pluginContext?.scope,
+                    ?: pluginContext?.scope
+                    ?: if (workflowDocument) AutomationModule.workflowScope(turn.sessionId) else null,
             uiToken = "chat:${turn.id}",
             egress = egressFacts?.first,
             originSeenInSession = egressFacts?.second ?: true,

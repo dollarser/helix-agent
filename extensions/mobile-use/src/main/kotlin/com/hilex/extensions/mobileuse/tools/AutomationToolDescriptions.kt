@@ -86,10 +86,11 @@ private const val SNAPSHOT_DESCRIPTION =
 private const val FIND_DESCRIPTION =
     "Find controls in a fresh authorized screen observation. Optional packageName must match the observed package " +
         "exactly or the result is PACKAGE_MISMATCH with no nodes. " +
-        "Default text matching is exact; use match=contains for a substring. " +
+        "Text is exact by default; use match=contains for a substring. For labels omit clickable=true: " +
+        "a non-clickable label may return a clickTargetToken for a clickable ancestor. " +
         "Compare ancestorContexts for same-label overlapping controls; never pick the first arbitrarily. " +
         "A node's longClick gives the tool and token for selection/context actions. " +
-        "For simply clicking a known label/viewId, prefer ui_click_match instead of find then click. " +
+        "For a known label/viewId without a current click target, use ui_click_match. " +
         "An actionable unique match supplies suggestedClickToken: if intended, call ui_click immediately. " +
         "This observation replaces all earlier node tokens. Offscreen matches are not clickable: " +
         "find a fresh container with scrollable=true, scroll its token and read the returned observation. " +
@@ -108,27 +109,26 @@ private const val SCROLL_DESCRIPTION =
         "For coordinate/canvas gestures use ui_device, ui_screenshot and ui_gesture instead."
 
 private const val WAIT_DESCRIPTION =
-    "Wait read-only for a screen condition: present/absent require a selector; changed/stable " +
-        "may observe the whole screen. After an action, prefer present with the expected label/state or " +
-        "absent with the dismissed target. Use a selector for stable on dynamic pages; " +
-        "changed compares against this wait call's first read, not the pre-action screen. " +
-        "Set timeoutMillis (maximum 60000); normally omit " +
-        "pollMillis (default 100, range 50..1000). Inspect waitStatus. Stability does not prove success. " +
-        "Nodes default to maxResults=20 (maximum 50); conditions use all matching captured nodes. " +
-        "matchCount counts captured matches; captureTruncated and queryTruncated distinguish incomplete " +
-        "capture from limited returned nodes, and truncated covers either. Narrow with ui_find or inspect " +
-        "ui_snapshot when queryTruncated. TIMED_OUT does not prove the previous action failed. " +
-        "A unique intended match in a complete result provides " +
-        "suggestedClickToken for ui_click. Never repeat unchanged waits indefinitely."
+    "Read-only wait. Optional packageName must exactly match every successful observation or stop immediately: " +
+        "status and waitStatus are PACKAGE_MISMATCH; no screen content or actions. " +
+        "Backend and configuration stay unchanged. " +
+        "Use present/absent with an expected selector. changed/stable may use the whole screen; on dynamic pages " +
+        "scope stable to a selector. changed compares to this wait's first read, not the pre-action screen. " +
+        "Set timeoutMillis (max 60000); normally omit pollMillis (default 100, range 50..1000). " +
+        "Stability does not prove success; TIMED_OUT does not prove failure. Do not repeat unchanged waits. " +
+        "matchCount counts all captured matches before maxResults (default 20, max 50). captureTruncated means " +
+        "incomplete capture; queryTruncated means limited returned nodes. " +
+        "Narrow with ui_find or inspect ui_snapshot. " +
+        "For a unique intended match in a complete result, pass suggestedClickToken to ui_click."
 
 private const val CLICK_MATCH_DESCRIPTION =
-    "Prefer this tool for finding and clicking a known label or viewId in one call; " +
-        "no intermediate token is needed. " +
+    "Use this tool for a known label or viewId when you have no current click target. " +
         "Scope to the observed packageName; use viewId for a resource ID, text for visible text, " +
         "or contentDescription for an icon label. Do not put a description in text. " +
-        "If the latest observation already has suggestedClickToken, ui_click avoids another read. " +
-        "Optional timeoutMillis waits up to 60000; normally omit pollMillis (default " +
-        "100, range 50..1000). " +
+        "If you already have its fresh clickTargetToken or suggestedClickToken, use ui_click. " +
+        "All supplied filters must match the same node. For labels, omit clickable=true. " +
+        "Checks immediately by default. timeoutMillis (max 60000) waits for presence only; " +
+        "ambiguity stops the click. Normally omit pollMillis (default 100, range 50..1000). " +
         "An authorized system Install button is within task scope; " +
         "Android may still require manual confirmation. " +
         "Set observeAfter=true when the next step needs fresh semantic state; read its bounded observation " +
@@ -138,7 +138,7 @@ private const val CLICK_MATCH_DESCRIPTION =
 private const val CLICK_DESCRIPTION =
     "Click the exact token from the latest ui_snapshot/find/wait or returned post-action observation. " +
         "Do not insert another observation between finding and clicking: it replaces old tokens. " +
-        "Use clickTargetToken for a non-clickable child. For a known selector prefer ui_click_match. " +
+        "Use clickTargetToken for a non-clickable child. Without a current token, use ui_click_match. " +
         "Set observeAfter=true when the next step needs screen state; read the returned bounded observation " +
         "and fresh tokens instead of a redundant snapshot. Omit for vision or no semantic read. " +
         "UNSETTLED may still be changing. DISPATCHED does not verify touch acceptance; verify the effect."

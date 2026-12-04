@@ -47,10 +47,10 @@ object AtomicFileWriter {
         bytes: ByteArray,
         expectedPreviousSha256: String? = null,
         createOnly: Boolean = false,
-        beforeReplace: (() -> Unit)? = null,
+        beforePublish: (() -> Unit)? = null,
     ): String {
         val hash = sha256HexOf(bytes)
-        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforeReplace = beforeReplace) { it.write(bytes) }
+        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforePublish = beforePublish) { it.write(bytes) }
         return hash
     }
 
@@ -76,7 +76,7 @@ object AtomicFileWriter {
         createOnly: Boolean = false,
         beforeAtomicCreate: (() -> Unit)? = null,
         atomicCreate: (Path, Path) -> Unit = ::linkNew,
-        beforeReplace: (() -> Unit)? = null,
+        beforePublish: (() -> Unit)? = null,
         sourceInto: (OutputStream) -> Unit,
     ) {
         require(beforeAtomicCreate == null || createOnly)
@@ -98,6 +98,8 @@ object AtomicFileWriter {
                     channel.force(true)
                 }
             val dirToSync = temp.toRealPath().parent ?: directory
+            if (expectedPreviousSha256 != null) verifyPreviousHash(target, expectedPreviousSha256)
+            beforePublish?.invoke()
             if (createOnly) {
                 if (beforeAtomicCreate != null) {
                     beforeAtomicCreate()
@@ -106,8 +108,6 @@ object AtomicFileWriter {
                     publishNew(temp, target)
                 }
             } else {
-                if (expectedPreviousSha256 != null) verifyPreviousHash(target, expectedPreviousSha256)
-                beforeReplace?.invoke()
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             }
             bestEffortDirectoryFsync(dirToSync)

@@ -215,27 +215,24 @@ class AutomationSettingsAuthorizationDeviceTest {
         }
     }
 
-    @Test fun workflowDetailsDeleteOnlyTheReviewedRevision() {
+    @Test fun workflowDetailsDeleteTheSelectedTitle() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val first = MobileUseWorkflowEntry("org.example", "打开列表", "first", "1. 打开列表。")
-        val second = first.copy(revision = "second", markdown = "1. 打开列表。\n2. 确认列表项可见。")
+        val first = MobileUseWorkflowEntry("org.example", "打开列表", "1. 打开列表。")
+        val second = first.copy(markdown = "1. 打开列表。\n2. 确认列表项可见。")
         val current =
             java.util.concurrent.atomic
                 .AtomicReference<MobileUseWorkflowEntry?>(first)
         val state =
-            MobileUseWorkflowSettingsState({ listOfNotNull(current.get()) }, { current.compareAndSet(it, null) })
+            MobileUseWorkflowSettingsState(
+                { listOfNotNull(current.get()) },
+                { current.getAndSet(null)?.goal == it.goal },
+            )
         kotlinx.coroutines.runBlocking { state.reload() }
         compose.setContent { MaterialTheme { MobileUseWorkflowDialog(state) {} } }
         compose.onNodeWithText(first.goal).performClick()
         compose.onNodeWithText(first.markdown).assertIsDisplayed()
         val delete = context.getString(R.string.files_delete)
         current.set(second)
-        compose.onNodeWithText(delete).performClick()
-        val changed = context.getString(R.string.mobile_use_workflow_changed)
-        compose.waitUntil(5_000) { compose.onAllNodesWithText(changed).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(current.get() === second)
-        compose.onNodeWithText(second.goal).performClick()
-        compose.onNodeWithText(second.markdown).assertIsDisplayed()
         compose.onNodeWithText(delete).performClick()
         val empty = context.getString(R.string.mobile_use_workflows_empty)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(empty).fetchSemanticsNodes().isNotEmpty() }
