@@ -13,9 +13,8 @@ import com.hilex.core.storage.repository.ToolAvailabilityRepository
  * section 2 step 4): ONE adapter over the B2 storage repositories, wired into the dispatcher
  * and the exposure surfaces so they all read the SAME live state.
  *
- * [SessionPermissionSource.configFor] is the effective-config read: a stored per-session row
- * wins, a missing row falls back to the app default (a fresh install compiles to READ_ONLY —
- * the lazy default, never a silent widen). [ToolAvailabilitySource.statesFor] returns the raw
+ * [SessionPermissionSource.configFor] returns the stored session configuration when present
+ * and otherwise uses the current app default. [ToolAvailabilitySource.statesFor] returns the raw
  * stored availability triple; the dispatcher and the exposure predicate fold it with the single
  * `effectiveAvailability` (outer disable always wins) so they cannot disagree.
  *

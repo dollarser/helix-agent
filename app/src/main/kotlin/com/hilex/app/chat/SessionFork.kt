@@ -1,7 +1,9 @@
 package com.hilex.app.chat
 
 import com.hilex.app.agent.ContextCompaction
+import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.app.infrastructure.conversation.RoomConversationWorkspace
+import com.hilex.core.agent.RecoveryInspectionIdentity
 import com.hilex.core.model.AttachmentPurpose
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.repository.MessageAttachmentRepository
@@ -32,6 +34,7 @@ internal class SessionFork(
             val identities = plan.rows.associate { it.id to UUID.randomUUID().toString() }
             val sequences = mutableMapOf<Long, Long>()
             val artifacts = mutableMapOf<String, String>()
+            val recoveryPrompts = storage.recoveryInspectionPromptIds(plan.rows)
             for (row in plan.rows) {
                 checkActive()
                 if (row.kind == ContextCompaction.KIND) {
@@ -39,7 +42,12 @@ internal class SessionFork(
                     continue
                 }
                 // Copy questions as inert history, never as new answer requests in the branch.
-                val history = inertHistory(row)
+                val history =
+                    if (row.id in recoveryPrompts) {
+                        row.copy(kind = RecoveryInspectionIdentity.PROMPT_KIND)
+                    } else {
+                        inertHistory(row)
+                    }
                 val copied = storage.messages.copyHistory(history, identities.getValue(row.id), newSessionId)
                 sequences[row.sequence] = copied.sequence
                 copyAttachments(row.id, copied.id, newSessionId, artifacts)

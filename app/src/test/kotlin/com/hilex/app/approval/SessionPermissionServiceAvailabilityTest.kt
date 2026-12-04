@@ -133,12 +133,11 @@ class SessionPermissionServiceAvailabilityTest {
     }
 
     @Test
-    fun configForFallsBackToTheReadonlyAppDefault() {
+    fun configForUsesTheAppDefaultUntilTheSessionHasItsOwnConfig() {
         val fx = Fixture()
-        // no defaults row, no session row: the compiled READ_ONLY default (never a widen)
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, fx.service.configFor("s1").mode)
-        fx.configs.setForSession("s1", SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS), 1000L)
         assertEquals(SessionPermissionMode.FULL_ACCESS, fx.service.configFor("s1").mode)
+        fx.configs.setForSession("s1", SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED), 1000L)
+        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, fx.service.configFor("s1").mode)
     }
 
     /** The real B2 repositories over in-memory DAO fakes, plus the session-workspace seam. */

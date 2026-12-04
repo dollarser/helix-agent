@@ -7,7 +7,7 @@ package com.hilex.core.model
  * modify it. Every preset compiles into ONE [com.hilex.core.policy.SessionPermissionConfig]
  * consumed by the same resolver; [CUSTOM] is the user's explicit ALLOW/ASK/DENY snapshot.
  *
- * - [APPROVAL_REQUIRED]: the default. Workspace reads proceed; external reads and every mutation,
+ * - [APPROVAL_REQUIRED]: workspace reads proceed; external reads and every mutation,
  *   command, remote business write or device/system mutation ask.
  * - [WORKSPACE_TRUSTED]: workspace reads and mutations proceed; external file effects, commands,
  *   remote business writes and device/system mutations ask.

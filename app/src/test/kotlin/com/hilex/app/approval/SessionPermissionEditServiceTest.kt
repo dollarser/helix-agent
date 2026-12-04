@@ -96,13 +96,12 @@ class SessionPermissionEditServiceTest {
     @Test
     fun resetToDefaultStoresSnapshotAndAuditsTheResultingDefaultMode() {
         val fx = Fixture()
-        fx.service.saveSessionConfig("s1", SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS), 1000L)
+        fx.service.saveSessionConfig("s1", SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED), 1000L)
         fx.service.resetSessionToDefault("s1", 2000L)
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, fx.configs.forSession("s1")?.mode)
-        // the session now resolves to the (unset) app default: APPROVAL_REQUIRED
+        assertEquals(SessionPermissionMode.FULL_ACCESS, fx.configs.forSession("s1")?.mode)
         val audit = fx.audit[1]
         assertEquals("reset_to_default", audit.action())
-        assertEquals("APPROVAL_REQUIRED", audit.str("mode"))
+        assertEquals("FULL_ACCESS", audit.str("mode"))
         assertEquals("s1", audit.correlationId)
     }
 
@@ -127,8 +126,7 @@ class SessionPermissionEditServiceTest {
         } catch (expected: IllegalArgumentException) {
             // CUSTOM needs an explicit per-session snapshot
         }
-        // a fresh install's default is still APPROVAL_REQUIRED
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, fx.configs.appDefault().mode)
+        assertEquals(SessionPermissionMode.FULL_ACCESS, fx.configs.appDefault().mode)
         assertTrue(fx.audit.isEmpty())
     }
 

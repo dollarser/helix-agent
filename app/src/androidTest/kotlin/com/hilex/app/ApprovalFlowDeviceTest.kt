@@ -6,6 +6,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.profile.ChannelCapabilities
+import com.hilex.app.provider.LoopbackModelServer
+import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.approvalIdOf
+import com.hilex.app.test.pendingApprovalIdsOn
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ApprovalDecision
 import com.hilex.core.model.ApprovalWaitCancelledException
@@ -27,11 +33,6 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.app.profile.ChannelCapabilities
-import com.hilex.app.provider.LoopbackModelServer
-import com.hilex.app.provider.ProviderDraft
-import com.hilex.app.test.approvalIdOf
-import com.hilex.app.test.pendingApprovalIdsOn
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -102,6 +103,7 @@ class ApprovalFlowDeviceTest {
         ) {
             container.storage.sessions.create(sessionId, "flow session", null, null, now)
         }
+        container.storage.requireSessionApproval(sessionId)
         container.chatService.openSession(sessionId)
         if (container.toolPipeline.registry.resolveLatest(toolName) == null) {
             descriptor =
@@ -459,8 +461,8 @@ class ApprovalFlowDeviceTest {
         // and late-card rejection.
         // HXA-209 B4: the HXA-200 three-state preference that forced the card is gone —
         // the `echo` tool the fixture model calls is LOCAL_MUTATION, so the platform
-        // classifies it as an UNDETERMINED device mutation and the seeded READ_ONLY
-        // session default resolves it to ASK through the ONE resolver (the same card
+        // classifies it as an UNDETERMINED device mutation and the fixture's APPROVAL_REQUIRED
+        // session mode resolves it to ASK through the ONE resolver (the same card
         // mechanism as every other approval). The two-phase restart/recovery protocol
         // (shared-preferences marker) is re-covered by the session-config recovery
         // tests; its marker's only consumer was removed with it.
@@ -474,6 +476,7 @@ class ApprovalFlowDeviceTest {
                 server.start()
                 val provider = createStopFixtureProvider(container, server.port)
                 val session = chat.createSession("HXA209 stop fixture", provider, "fixture-model-a")
+                container.storage.requireSessionApproval(session)
                 val previous = chat.runControl.value
                 try {
                     chat.openSession(session)
@@ -564,8 +567,8 @@ class ApprovalFlowDeviceTest {
     /**
      * Registers a fresh version of the `echo` tool the OPENAI_LISTED fixture model always
      * calls. LOCAL_MUTATION (not READ_ONLY) on purpose: the session-permission stage
-     * classifies it as an UNDETERMINED device mutation, which the seeded READ_ONLY
-     * default resolves to ASK — a card, with no preference to set (HXA-209 B4).
+     * classifies it as an UNDETERMINED device mutation, which the fixture's APPROVAL_REQUIRED
+     * preset resolves to ASK — a card, with no preference to set (HXA-209 B4).
      */
     private fun registerStopFixtureEcho(
         container: AppContainer,

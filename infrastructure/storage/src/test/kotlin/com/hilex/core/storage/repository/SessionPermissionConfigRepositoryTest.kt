@@ -91,19 +91,19 @@ class SessionPermissionConfigRepositoryTest {
     fun resetToDefaultStoresAnIndependentSnapshot() {
         repository.setForSession("session-1", SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED), 100L)
         repository.resetToDefault("session-1")
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, repository.forSession("session-1")?.mode)
-        repository.setAppDefault(SessionPermissionMode.FULL_ACCESS, 200L)
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, repository.forSession("session-1")?.mode)
-        repository.resetToDefault("session-1", 300L)
         assertEquals(SessionPermissionMode.FULL_ACCESS, repository.forSession("session-1")?.mode)
+        repository.setAppDefault(SessionPermissionMode.APPROVAL_REQUIRED, 200L)
+        assertEquals(SessionPermissionMode.FULL_ACCESS, repository.forSession("session-1")?.mode)
+        repository.resetToDefault("session-1", 300L)
+        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, repository.forSession("session-1")?.mode)
     }
 
     @Test
-    fun appDefaultWithoutARowIsTheCompiledApprovalRequiredDefault() {
+    fun appDefaultWithoutARowIsTheCompiledFullAccessDefault() {
         val appDefault = repository.appDefault()
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, appDefault.mode)
+        assertEquals(SessionPermissionMode.FULL_ACCESS, appDefault.mode)
         assertEquals(
-            SessionPermissionConfig.presetRules(SessionPermissionMode.APPROVAL_REQUIRED),
+            SessionPermissionConfig.presetRules(SessionPermissionMode.FULL_ACCESS),
             appDefault.rules,
         )
     }
@@ -143,9 +143,9 @@ class SessionPermissionConfigRepositoryTest {
 
     @Test
     fun readingTheNewSessionDefaultDoesNotMaterializeAnySession() {
-        // fresh install: no default row, no session row -> compiled APPROVAL_REQUIRED
+        // fresh install: no default row, no session row -> compiled FULL_ACCESS
         assertNull(repository.forSession("session-new"))
-        assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, repository.appDefault().mode)
+        assertEquals(SessionPermissionMode.FULL_ACCESS, repository.appDefault().mode)
         // the new-session default is changed to WORKSPACE_TRUSTED
         repository.setAppDefault(SessionPermissionMode.WORKSPACE_TRUSTED, 20L)
         // This repository read alone creates no session. SessionRepository snapshots on creation.

@@ -73,14 +73,11 @@ class SessionPermissionConfigRepository(
         setForSession(sessionId, appDefault(), nowEpochMillis)
     }
 
-    /**
-     * The app default config: the stored defaults row (preset mode only), or the compiled
-     * APPROVAL_REQUIRED default when the row is missing (fresh install).
-     */
+    /** Uses the saved preset when present and full access until the user chooses a default. */
     fun appDefault(): SessionPermissionConfig {
         val entity =
             defaults.byId(SessionPermissionDefaultsEntity.DEFAULTS_ROW_ID)
-                ?: return SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED)
+                ?: return SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)
         val mode = SessionPermissionMode.valueOf(entity.mode)
         require(mode != SessionPermissionMode.CUSTOM) { "the app default must not be CUSTOM" }
         return SessionPermissionConfig(

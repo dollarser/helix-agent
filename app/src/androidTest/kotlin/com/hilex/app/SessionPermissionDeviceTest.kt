@@ -446,6 +446,6 @@ class SessionPermissionDeviceTest {
     }
 
     companion object {
-        const val SP_TOOL_NAME = "hxadev.sessionperm"
+        const val SP_TOOL_NAME = "hxadev_sessionperm"
     }
 }

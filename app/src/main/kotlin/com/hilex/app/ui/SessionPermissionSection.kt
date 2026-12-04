@@ -27,6 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
+import com.hilex.app.approval.SessionPermissionEditService
+import com.hilex.app.chat.TaskDashboardProjection
+import com.hilex.app.tool.ToolPipeline
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.model.OperationEffect
 import com.hilex.core.model.OperationRule
 import com.hilex.core.model.SessionPermissionMode
@@ -37,10 +42,6 @@ import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
 import com.hilex.feature.conversation.presentation.labelRes
 import com.hilex.tools.framework.ToolDescriptor
-import com.hilex.app.R
-import com.hilex.app.approval.SessionPermissionEditService
-import com.hilex.app.chat.TaskDashboardProjection
-import com.hilex.app.tool.ToolPipeline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -490,7 +491,9 @@ private fun PermissionTighteningNotice(
                         onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    dashboard.runningTurnIdsForSession(sessionId).forEach { service.stopTask(it) }
+                                    dashboard.runningTurnIdsForSession(sessionId).forEach {
+                                        service.stopTask(it, source = TurnStopSource.PERMISSION_CHANGE_STOP)
+                                    }
                                 }
                                 controller.clearTightened()
                             }

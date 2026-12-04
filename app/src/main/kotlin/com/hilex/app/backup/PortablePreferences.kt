@@ -2,6 +2,7 @@ package com.hilex.app.backup
 
 import android.content.Context
 import android.util.Xml
+import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.search.WebSearchSettings
 import com.hilex.tools.android.WebSearchProvider
 import kotlinx.serialization.json.JsonElement
@@ -25,7 +26,7 @@ internal object PortablePreferences {
         mapOf(
             "web-search" to setOf("configuration"),
             "memory-settings" to setOf("enabled", "auto-global", "auto-project"),
-            "com.hilex.app.language" to setOf("choice"),
+            AppLanguageStore.PREFS_NAME to setOf(AppLanguageStore.KEY_CHOICE),
             "speech-services" to setOf("settings"),
             "file-library" to setOf("v1"),
             "knowledge-semantic" to setOf("model", "query-prefix", "document-prefix", "model-revision"),

@@ -25,6 +25,7 @@ import java.util.UUID
 class SessionForkDeviceTest {
     @Test fun prefixIsIndependentAndUsesNewSessionDefaultsWithoutExecutionRows() =
         withStorage { storage, _ ->
+            storage.sessionPermissionConfigs.setAppDefault(SessionPermissionMode.APPROVAL_REQUIRED, 1)
             val permissions = SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)
             storage.sessionPermissionConfigs.setForSession("s", permissions, 1)
             val sourceDirectory = requireNotNull(storage.sessions.resolve("s").directoryRef)
@@ -113,7 +114,7 @@ class SessionForkDeviceTest {
             )
             assertEquals(workspace, storage.workspaces.binding("s")?.workspaceId)
             assertEquals(
-                SessionPermissionMode.APPROVAL_REQUIRED,
+                SessionPermissionMode.FULL_ACCESS,
                 storage.sessionPermissionConfigs.forSession("fork")?.mode,
             )
             assertTrue(RoomConversationWorkspace(storage) { it }.hasNotice("fork"))

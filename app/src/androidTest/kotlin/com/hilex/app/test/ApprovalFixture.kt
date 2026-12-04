@@ -1,7 +1,17 @@
 package com.hilex.app.test
 
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolCallState
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
+
+internal fun HelixStorage.requireSessionApproval(sessionId: String) {
+    sessionPermissionConfigs.setForSession(
+        sessionId,
+        SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+        System.currentTimeMillis(),
+    )
+}
 
 internal fun HelixStorage.pendingApprovalIdsOn(sessionId: String): List<String> =
     turns.listBySession(sessionId).flatMap { turn ->

@@ -52,13 +52,13 @@ class PermissionAtomicityDeviceTest {
         withStorage { storage ->
             val edit = service(storage)
             storage.sessions.create("old", "old", null, null, 1L)
-            edit.setNewSessionDefault(SessionPermissionMode.FULL_ACCESS, 2L)
+            edit.setNewSessionDefault(SessionPermissionMode.APPROVAL_REQUIRED, 2L)
             storage.sessions.create("new", "new", null, null, 3L)
-            assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, edit.activeConfigFor("old")?.mode)
-            assertEquals(SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor("new")?.mode)
+            assertEquals(SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor("old")?.mode)
+            assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, edit.activeConfigFor("new")?.mode)
             edit.resetSessionToDefault("old", 4L)
             edit.setNewSessionDefault(SessionPermissionMode.WORKSPACE_TRUSTED, 5L)
-            assertEquals(SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor("old")?.mode)
+            assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, edit.activeConfigFor("old")?.mode)
         }
 
     @Test
@@ -68,12 +68,12 @@ class PermissionAtomicityDeviceTest {
             val edit = service(storage, failAudit = true)
             assertTrue(
                 runCatching {
-                    edit.saveSessionConfig("s", SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS), 2L)
+                    edit.saveSessionConfig("s", SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED), 2L)
                 }.isFailure,
             )
-            assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, edit.activeConfigFor("s")?.mode)
-            assertTrue(runCatching { edit.setNewSessionDefault(SessionPermissionMode.FULL_ACCESS, 3L) }.isFailure)
-            assertEquals(SessionPermissionMode.APPROVAL_REQUIRED, edit.appDefault().mode)
+            assertEquals(SessionPermissionMode.FULL_ACCESS, edit.activeConfigFor("s")?.mode)
+            assertTrue(runCatching { edit.setNewSessionDefault(SessionPermissionMode.APPROVAL_REQUIRED, 3L) }.isFailure)
+            assertEquals(SessionPermissionMode.FULL_ACCESS, edit.appDefault().mode)
             assertTrue(
                 runCatching {
                     edit.saveCustomDraft(
