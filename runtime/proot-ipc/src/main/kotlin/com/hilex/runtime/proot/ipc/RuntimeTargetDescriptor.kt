@@ -14,7 +14,7 @@ import java.security.MessageDigest
 
 /**
  * The bounded execution-target descriptor the companion reports at handshake
- * (ADR-0007 decision 2). It is the ONLY cross-APK claim about what the Runtime is;
+ * (ADR-0007 decision 2). It is the ONLY cross-process claim about what the Runtime is;
  * process liveness is never part of it, and the main app persists the first
  * verified copy as the anchor for later re-handshakes.
  *

@@ -1,7 +1,6 @@
 package com.hilex.runtime.proot.app
 
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
@@ -26,7 +25,7 @@ object ProotCallerVerifier {
     fun verify(
         context: Context,
         callingUid: Int,
-        allowedPackages: Set<String> = setOf(context.packageName),
+        expectedPackage: String = context.packageName,
         expectedCertSha256s: List<String> = selfCertSha256s(context),
     ): Boolean {
         if (callingUid != Process.myUid()) return false
@@ -34,20 +33,17 @@ object ProotCallerVerifier {
         val packages = pm.getPackagesForUid(callingUid)
         if (packages == null || packages.size != 1) return false
         val pkg = packages[0]
-        if (pkg !in allowedPackages) return false
+        if (pkg != expectedPackage) return false
         val certs = signingCertificates(pm, pkg) ?: return false
         if (certs.isEmpty() || expectedCertSha256s.isEmpty()) return false
         return certs.any { cert -> sha256Hex(cert.toByteArray()) in expectedCertSha256s }
     }
 
-    /** The signing-certificate digests of this own APK (the set's key). */
+    /** The signing-certificate digests of this own APK. */
     fun selfCertSha256s(context: Context): List<String> {
         val certs = signingCertificates(context.packageManager, context.packageName) ?: return emptyList()
         return certs.map { sha256Hex(it.toByteArray()) }
     }
-
-    /** The UID this process runs as (the companion's own UID in production). */
-    fun ownUid(): Int = Process.myUid()
 
     // @Suppress("SwallowedException") — a NameNotFound during the caller check is
     // "no certificate", which the caller treats as REFUSE (fail-closed).

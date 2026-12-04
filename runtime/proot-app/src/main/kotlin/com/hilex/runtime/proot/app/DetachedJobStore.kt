@@ -132,6 +132,9 @@ internal class DetachedJobStore(
                 }
             }
             field("environment")
+            field(spec.bindSharedVolumes.toString())
+            field(spec.workspacePath.orEmpty())
+            field(spec.workspaceWitness.orEmpty())
             field((spec.toolBridge != null).toString())
             field(spec.scriptDirectory.orEmpty())
             field(spec.scriptSnapshotHash.orEmpty())

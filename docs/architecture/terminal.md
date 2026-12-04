@@ -106,7 +106,17 @@ developer 的侧栏提供独立终端入口，无需创建或选择聊天；默�
 
 HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收起键盘”扩大阅读区域；滚动/选字不请求键盘，只读连接不可输入。静态环境/共享 UID/租期说明与许可证在“帮助”中，错误与执行状态不隐藏。底部默认提供 Esc/Tab/Ctrl-C/Ctrl-D 和方向键，“更多键”展开 Home/End/PgUp/PgDn/Del、常用 Ctrl 编辑组合和 shell 符号；方向键经原模拟器处理应用光标模式，输入仍受原有队列和归属限制。字体为 Inconsolata Regular（初始 13sp，可双指缩放），CJK 缺字使用系统回退，不改终端网格语义；设备效果按本任务实际验收单列。
 
-普通 Linux shell 的 `>` 前显示当前目录，随 `cd` 更新。根目录显示为 `/> `，不超过三级时显示完整路径；四级及以上保留最后三级，例如 `/workspace/src/app/main` 显示为 `.../src/app/main> `。单个目录名完整显示。按层级保留末尾目录的做法与 [Bash 的 PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM) 一致。API 36 的 Advanced Debug 已在真实 PRoot 会话中验证启动目录、`cd` 到三级与四级目录、保留含空格的长目录名和返回根目录。
+「终端 → ⋮ → 运行环境」直接打开私有运行时的维护页。健康时显示安装状态，可从更多菜单检查环境或移除环境以释放空间。缺少环境、需要更新、安装损坏时，各自显示对应操作。安装记录丢失或损坏时，先核验可恢复的安装；用户选择恢复后再次检查身份。无法安全恢复时才提供删除并重新准备，确认时说明将删除环境内的软件、文件和未收取的作业结果，并立即用内置资源安装。移除环境会停在未安装状态。两种操作均保留工作区文件。新终端会话的创建独立于旧会话的恢复。
+
+手动终端提示符随 `cd` 更新，目录后显示一个空格、字面 `$` 和输入空格。根目录显示 `/ $ `，当前 shell 的家目录显示 `~ $ `；根目录同时是家目录时仍显示 `/ $ `。一、两层目录保留完整路径，三级及以上保留最后两层，例如 `/workspace/项目/src` 显示 `…/项目/src $ `。中文、空格和长目录名均保留。进入 `su` 或 `rish` 后，Android 提示符在目录前显示 `host:`，例如 `host:/ $ `。退出后恢复原 Alpine 目录提示符。可在子 shell 中用 `id -u` 核对身份。按目录层数缩短路径的先例见 [Bash 的 PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)。
+
+安装后第一次使用 Linux 环境时，Runtime 解压内置 RootFS、核对完整 tar 的 SHA-256 并完成安装检查，随后启动交互 shell。重启应用会复用已经准备好的环境。XZ 使用 CRC32，tar 读取器在所有成员间复用同一块 64 KiB 缓冲区。
+
+有 Android 共享存储访问权时，输入 `/sdcard` 或粘贴主卷实际路径，访问的是同一份手机文件。例如，从主卷 `Documents/项目` 打开的新终端中，`/workspace/笔记.txt` 与 `/sdcard/Documents/项目/笔记.txt` 是同一原件。聊天 Bash 和后台 Job 使用同样的路径命名，但仍按原工具授权执行。切换目录不会触发额外的 Hilex 文件审批，也不会给 Agent 增加权限。只有文档 URI 的位置不能作为 Linux 目录挂载。
+
+普通终端的 `df -h` 按这一 PTY 的 RootFS、工作区和绑定目录列出文件系统。`df -lh` 以易读单位列出本地文件系统。Android 独有且未映射的挂载点不出现在 guest 挂载表；显式查询不存在的路径仍输出错误并返回非零退出码。
+
+普通 Alpine 终端、聊天 `bash` 和后台 Linux Job 使用 PRoot 模拟 root，以兼容发行包安装脚本。guest 内 `id -u` 显示 0；Android 内核仍使用应用 UID。查看或授权真实 Android root 和 Shizuku shell 应使用手动终端中对应的入口。
 
 从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
 

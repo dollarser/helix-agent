@@ -51,6 +51,8 @@ data class ProotJobSpec(
     val toolBridge: ProotToolBridgeEndpoint? = null,
     val scriptDirectory: String? = null,
     val scriptSnapshotHash: String? = null,
+    /** Only host-dispatched bash and Job starts opt in; private/snapshot consumers never inherit it. */
+    val bindSharedVolumes: Boolean = false,
 ) {
     companion object {
         const val MAX_OUTPUT_BYTES = 64L * 1024L * 1024L
@@ -60,6 +62,7 @@ data class ProotJobSpec(
         ProotJobRecordCodec.checkExecutionId(executionId)
         ProotJobRecordCodec.checkJobId(jobId)
         require((workspacePath == null) == (workspaceWitness == null)) { "workspace identity incomplete" }
+        require(!bindSharedVolumes || (workspacePath != null && scriptDirectory == null))
         require((scriptDirectory == null) == (scriptSnapshotHash == null))
         scriptDirectory?.let { require(it.startsWith('/') && it.length <= 4096 && it.none(Char::isISOControl)) }
         scriptSnapshotHash?.let { require(it.matches(Regex("[a-f0-9]{64}"))) }
@@ -173,6 +176,7 @@ object ProotJobWire {
         parcel.writeString(spec.toolBridge?.proof)
         parcel.writeString(spec.scriptDirectory)
         parcel.writeString(spec.scriptSnapshotHash)
+        parcel.writeInt(if (spec.bindSharedVolumes) 1 else 0)
         parcel.writeInt(spec.environment.size)
         spec.environment.toSortedMap().forEach { (name, value) ->
             parcel.writeString(name)
@@ -222,6 +226,7 @@ object ProotJobWire {
         val artifactPaths = parcel.createStringArrayList() ?: throw ProotIpcException("artifact paths missing")
         val toolBridge = readToolBridge(parcel)
         val (scriptDirectory, scriptSnapshotHash) = parcel.readString() to parcel.readString()
+        val bindSharedVolumes = parcel.readInt().also { require(it in 0..1) } == 1
         val environment = readEnvironment(parcel)
         val command =
             when (val mode = parcel.readInt()) {
@@ -259,6 +264,7 @@ object ProotJobWire {
                 toolBridge,
                 scriptDirectory,
                 scriptSnapshotHash,
+                bindSharedVolumes,
             )
         // The constructor re-validates every bound; a violation is INVALID_SPEC.
         return spec

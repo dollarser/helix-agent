@@ -34,7 +34,10 @@ class ProotMediaTerminalDeviceTest {
                     val connection = terminal.attach(session)
                     try {
                         val command =
-                            "ffmpeg -version > ffmpeg.txt 2> ffmpeg.err; echo \$? > ffmpeg.exit; " +
+                            ANDROID_SHELL_IDENTITY_CHECK +
+                                " > shell.txt; " +
+                                "echo \$? > shell.exit; " +
+                                "ffmpeg -version > ffmpeg.txt 2> ffmpeg.err; echo \$? > ffmpeg.exit; " +
                                 "ffprobe -version > ffprobe.txt 2> ffprobe.err; echo \$? > ffprobe.exit; " +
                                 "python3 -c \"import wave; w=wave.open('输入.wav','wb'); " +
                                 "w.setparams((1,2,16000,16000,'NONE','none')); " +
@@ -46,14 +49,8 @@ class ProotMediaTerminalDeviceTest {
                                 "printf done > complete\n"
                         assertEquals("ACCEPTED", connection.write(command.toByteArray(Charsets.UTF_8)))
                         withTimeout(45_000) { while (!File(workspace, "complete").exists()) delay(50) }
-                        for (name in listOf("ffmpeg", "ffprobe", "convert", "probe")) {
-                            assertEquals(
-                                File(workspace, "$name.err").readText(),
-                                "0",
-                                File(workspace, "$name.exit").readText().trim(),
-                            )
-                            assertEquals("$name stderr", "", File(workspace, "$name.err").readText())
-                        }
+                        verifyAndroidShell(workspace)
+                        verifyMediaExitCodes(workspace)
                         assertTrue(File(workspace, "ffmpeg.txt").readText().contains("ffmpeg version"))
                         assertTrue(File(workspace, "ffprobe.txt").readText().contains("ffprobe version"))
                         val probe = File(workspace, "probe.json").readText()
@@ -74,5 +71,19 @@ class ProotMediaTerminalDeviceTest {
                 }
             }
         }
+    }
+
+    private fun verifyMediaExitCodes(workspace: File) {
+        for (name in listOf("ffmpeg", "ffprobe", "convert", "probe")) {
+            val stderr = File(workspace, "$name.err").readText()
+            assertEquals(stderr, "0", File(workspace, "$name.exit").readText().trim())
+            assertEquals("$name stderr", "", stderr)
+        }
+    }
+
+    private fun verifyAndroidShell(workspace: File) {
+        assertEquals("0", File(workspace, "shell.exit").readText().trim())
+        val expectedShell = expectedAndroidShellIdentity()
+        assertEquals(expectedShell, File(workspace, "shell.txt").readLines())
     }
 }

@@ -2,49 +2,23 @@ package com.hilex.runtime.proot.ipc
 
 import android.os.IBinder
 
-/**
- * Wire constants of the cross-APK PRoot Runtime protocol (HXA-083; architecture doc
- * local-code-execution section 6.6, ADR-0007).
- *
- * Both APKs of the signed set (main app `com.hilex.agent[.developer]` and companion
- * `com.hilex.runtime.proot`) bundle this module; the hand-rolled [IBinder] protocol
- * below deliberately mirrors the `:runtime:quickjs` onTransact style (no AIDL, no
- * generated stubs): the client writes a strict request parcel, the server validates
- * the interface token and protocol version, and the reply carries a bounded
- * manifest over a pipe [android.os.ParcelFileDescriptor].
- */
+/** Binder contract between the host and its non-exported :proot service. */
 object ProotRuntimeProtocol {
-    /**
-     * Current protocol revision; the client rejects anything it cannot consume.
-     * v3 (HXA-073) adds bounded stdin-file redirection and a separate stderr cap;
-     * v2 added job transactions and v1 was handshake-only. Both APKs of the signed set ship the same revision, and a
-     * mismatch is a stable PROTOCOL_MISMATCH, never a partial job.
-     */
+    /** The handshake rejects an unsupported revision before exposing the runtime descriptor. */
     const val PROTOCOL_VERSION = 1
 
     /** Interface token written by the client and enforced by the server. */
     const val INTERFACE_DESCRIPTOR = "com.hilex.runtime.proot.IRuntimeService/1"
 
-    /**
-     * Signature-level permission guarding the exported companion service (section
-     * 6.6): only an APK signed with the set's key can even attempt a bind.
-     */
-    const val PERMISSION_BIND = "com.hilex.permission.BIND_PROOT_RUNTIME"
-
-    /** Historical companion identity. Production binds context.packageName under ADR-0049. */
-    const val RUNTIME_PACKAGE = "com.hilex.runtime.proot"
-
     /** Bound-only service; cold-started by an explicit [android.content.ComponentName] bind. */
     const val SERVICE_CLASS = "com.hilex.runtime.proot.app.ProotRuntimeService"
 
     /** Minimal user-gated settings/repair entry (ADR-0007 decision 1). */
+    const val EXTRA_UI_LANGUAGE_TAGS = "uiLanguageTags"
     const val REPAIR_ACTIVITY_CLASS = "com.hilex.runtime.proot.app.ProotRepairActivity"
 
     /** Offline legal/build-manifest page (HXA-087 法律页; user-click only). */
     const val LEGAL_ACTIVITY_CLASS = "com.hilex.runtime.proot.app.ProotLegalActivity"
-
-    /** Main-app packages of the signed set that may bind (consumer + developer flavors). */
-    val MAIN_APP_PACKAGES: Set<String> = setOf("com.hilex.agent", "com.hilex.agent.developer")
 
     /**
      * Hard cap for ANY manifest crossing the wire (handshake descriptor today; job
@@ -72,7 +46,7 @@ object ProotRuntimeProtocol {
     /**
      * The transaction's calling identity failed the server's caller re-verification
      * (section 6.6). The client maps this to SIGNATURE_MISMATCH. Every transaction
-     * is verified — this is the ONLY place the live cross-APK caller identity exists
+     * is verified — this is the ONLY place the live Binder caller identity exists
      * (see ProotRuntimeServiceBinder).
      */
     const val REPLY_CALLER_MISMATCH: Byte = 3
@@ -81,7 +55,7 @@ object ProotRuntimeProtocol {
 
     /**
      * DEBUG-BUILD-ONLY crash-injection seam (same house pattern as
-     * `:runtime:quickjs`): the debug companion serves this transaction to kill its
+     * `:runtime:quickjs`): the debug service serves this transaction to kill its
      * own process mid-binding so the device test can prove the binder-death path
      * (DeadObjectException -> DEAD_OBJECT -> cold rebind) on a real device.
      * Release builds never serve it.
@@ -89,8 +63,8 @@ object ProotRuntimeProtocol {
     const val TX_DEBUG_SELF_KILL = IBinder.FIRST_CALL_TRANSACTION + 1
 
     // ------------------------------------------------------------------
-    // Job transactions (HXA-084, protocol v2). Every one of them carries the
-    // live cross-APK caller identity and is verified per-transaction by the
+    // Job transactions (HXA-084). Every one of them carries the
+    // live Binder caller identity and is verified per-transaction by the
     // service binder, exactly like the handshake.
     // ------------------------------------------------------------------
 
@@ -134,8 +108,8 @@ object ProotRuntimeProtocol {
     const val REPLY_JOB_UNAVAILABLE: Byte = 9
 
     /**
-     * DEBUG-BUILD-ONLY intent extra (companion service): when set, the debug
-     * companion's onBind returns a NULL binder so the device test can drive the
+     * DEBUG-BUILD-ONLY intent extra (runtime service): when set, the debug
+     * service's onBind returns a NULL binder so the device test can drive the
      * client's onNullBinding path (an immediate BIND_REFUSED, never a timeout).
      * Release builds ignore it.
      */

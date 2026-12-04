@@ -1,6 +1,5 @@
 package com.hilex.app
 
-import android.app.Application
 import android.content.Context
 import android.os.Process
 import android.util.Log
@@ -12,7 +11,7 @@ import com.hilex.core.model.SystemClock
 import kotlinx.coroutines.flow.asStateFlow
 
 @Suppress("TooManyFunctions") // Application lifecycle and lazy service ownership stay in one boundary.
-class HelixApplication : Application() {
+class HelixApplication : RuntimeStorageApplication() {
     @Volatile private var startupNoticeStore: FirstLaunchStore? = null
     private val mutableOnboarding = kotlinx.coroutines.flow.MutableStateFlow<StartupOnboarding?>(null)
     internal val startupOnboarding = mutableOnboarding.asStateFlow()

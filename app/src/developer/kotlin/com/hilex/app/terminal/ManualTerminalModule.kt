@@ -5,14 +5,18 @@ import com.hilex.app.profile.SafetyProfileStore
 import com.hilex.tools.framework.ExecutionOwnership
 
 internal object ManualTerminalModule {
+    const val OPEN_LINUX_ENVIRONMENT = "openLinuxEnvironment"
+
     fun open(
         context: Context,
         directory: String,
+        openLinuxEnvironment: Boolean = false,
     ) {
         context.startActivity(
             android.content
                 .Intent(context, ManualTerminalActivity::class.java)
-                .putExtra(ManualTerminalActivity.DIRECTORY, directory),
+                .putExtra(ManualTerminalActivity.DIRECTORY, directory)
+                .putExtra(OPEN_LINUX_ENVIRONMENT, openLinuxEnvironment),
         )
     }
 

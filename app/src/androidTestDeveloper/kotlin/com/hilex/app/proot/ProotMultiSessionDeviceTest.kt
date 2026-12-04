@@ -48,7 +48,7 @@ class ProotMultiSessionDeviceTest {
                     val session = terminal.start("scope:$id:", 30_000)
                     val connection = terminal.attach(session.sessionId)
                     try {
-                        awaitText(connection, "/workspace> ")
+                        awaitText(connection, "/workspace $ ")
                         storage.sessions.updateDetails(owner.id, owner.title, next.directoryRef)
                         assertEquals("ACCEPTED", connection.write("printf original > retained.txt\n".toByteArray()))
                         awaitFileContent(root.resolve("retained.txt").toFile(), "original")
@@ -102,8 +102,8 @@ class ProotMultiSessionDeviceTest {
                     val conn1 = terminal.attach(s1.sessionId)
                     val conn2 = terminal.attach(s2.sessionId)
                     try {
-                        awaitText(conn1, "/workspace> ")
-                        awaitText(conn2, "/workspace> ")
+                        awaitText(conn1, "/workspace $ ")
+                        awaitText(conn2, "/workspace $ ")
 
                         assertEquals("ACCEPTED", conn1.write("printf s1_content > out1.txt\n".toByteArray()))
                         assertEquals("ACCEPTED", conn2.write("printf s2_content > out2.txt\n".toByteArray()))

@@ -73,7 +73,7 @@ class ProotJobNotificationDeviceTest {
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         org.junit.Assume.assumeTrue(
             "POST_NOTIFICATIONS not granted — run `adb shell pm grant " +
-                "com.hilex.runtime.proot android.permission.POST_NOTIFICATIONS`",
+                "${context.packageName} android.permission.POST_NOTIFICATIONS`",
             granted,
         )
     }
@@ -173,8 +173,7 @@ class ProotJobNotificationDeviceTest {
             //    the receiver share the companion's process in production; the
             //    instrumented test process hosts the runner, so a real
             //    sendBroadcast would start the app process (a different runner
-            //    singleton) — framework delivery of a signature-permission
-            //    export is a platform guarantee, not our code. The manifest
+            //    singleton). The private receiver's manifest
             //    registration is asserted structurally (test 3 of this class).
             ProotJobStopReceiver().onReceive(context, ProotJobNotification.stopBroadcastIntent(context, jobId))
             // 3) The job settles CANCELLED (process group killed) ...

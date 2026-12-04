@@ -7,22 +7,8 @@ import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
 import com.hilex.runtime.proot.ipc.ProotRuntimeServiceBinder
 
 /**
- * The companion's bound-only runtime service (HXA-083; ADR-0007).
- *
- * Lifecycle contract:
- * - Cold-started by the main app's explicit `ComponentName` + `BIND_AUTO_CREATE`
- *   bind; never self-started, never kept resident, no foreground service, no
- *   wake lock (083 scope; jobs are HXA-084).
- * - [onBind] returns the binder UNCONDITIONALLY. The platform's signature-level
- *   bind permission already ran before the service was delivered, and the caller
- *   re-verification (section 6.6) lives in the binder's onTransact — the ONLY
- *   place that carries the live cross-APK caller identity (onBind is a
- *   main-thread lifecycle callback; `Binder.getCallingUid()` there returns this
- *   process's own uid, so it cannot verify the client there). A rejecting
- *   verifier answers REPLY_CALLER_MISMATCH on the transaction; the client maps
- *   it to a stable unavailable state and there is no fallback executor.
- * - [onUnbind] returns false: no rebinding. Once the last client unbinds, the
- *   process is reclaimable by the system; the next use cold-starts again.
+ * The host binds its non-exported :proot service by explicit component. Each transaction
+ * verifies its live caller in [ProotRuntimeServiceBinder]. The last unbind releases the binding.
  */
 class ProotRuntimeService : Service() {
     override fun onBind(intent: Intent): IBinder? {

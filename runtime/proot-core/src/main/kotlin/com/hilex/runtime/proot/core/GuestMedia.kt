@@ -4,7 +4,6 @@ package com.hilex.runtime.proot.core
 object GuestMedia {
     const val GUEST_ROOT = "/data/helix-media"
     const val DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-    const val LINKER_CONFIG = "/linkerconfig/ld.config.txt"
 
     // Android assigns its system linker namespaces by executable path. Keep the guest payload
     // under /data so platform MediaCodec can resolve sphal/gralloc; this binds only our APK
@@ -14,8 +13,6 @@ object GuestMedia {
     val programs: Set<String> = setOf("ffmpeg", "ffprobe")
     val libraries: Set<String> =
         setOf("libavcodec.so", "libavformat.so", "libavfilter.so", "libavutil.so", "libswscale.so", "libswresample.so")
-    val systemPaths: Set<String> =
-        setOf("/system", "/apex", "/vendor", "/product", "/system_ext", "/odm", LINKER_CONFIG)
 
     /** Quoted argv is forwarded byte-for-byte by the shell; no eval or reconstructed command line. */
     fun script(program: String): String {
@@ -29,15 +26,11 @@ object GuestMedia {
     fun bindings(
         nativeDirectory: String,
         commandDirectory: String,
-        availableSystemPaths: Set<String>,
     ): List<String> {
-        require(availableSystemPaths.all { it in systemPaths })
-        require("/system" in availableSystemPaths && "/apex" in availableSystemPaths)
         listOf(nativeDirectory, commandDirectory).forEach { path ->
             require(path.startsWith('/') && ':' !in path && path.none(Char::isISOControl))
         }
-        return availableSystemPaths.sorted().flatMap { listOf("-b", it) } +
-            listOf("-b", "$nativeDirectory:$GUEST_ROOT/lib", "-b", "$commandDirectory:$GUEST_ROOT/bin")
+        return listOf("-b", "$nativeDirectory:$GUEST_ROOT/lib", "-b", "$commandDirectory:$GUEST_ROOT/bin")
     }
 
     fun path(existing: String?): String = "$GUEST_ROOT/bin:${existing ?: DEFAULT_PATH}"

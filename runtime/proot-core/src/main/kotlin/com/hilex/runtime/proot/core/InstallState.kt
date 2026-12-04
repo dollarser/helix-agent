@@ -6,6 +6,9 @@ import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
 
@@ -27,9 +30,18 @@ internal object InstallState {
     @Suppress("SwallowedException")
     fun acquireStateLock(root: File): FileChannel? {
         val state = File(root, "state")
-        if (!state.mkdirs() && !state.isDirectory) throw IOException("cannot create state directory")
+        if (!state.mkdirs() &&
+            !Files.isDirectory(state.toPath(), NOFOLLOW_LINKS)
+        ) {
+            throw IOException("cannot create state directory")
+        }
         val channel =
-            FileChannel.open(File(state, "install.lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+            FileChannel.open(
+                File(state, "install.lock").toPath(),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+                NOFOLLOW_LINKS,
+            )
         return try {
             if (channel.tryLock() == null) {
                 channel.close()
@@ -49,9 +61,26 @@ internal object InstallState {
         name: String,
     ): RuntimeActivation? {
         val file = File(File(root, "state"), name)
-        if (!file.exists()) return null
-        return RuntimeManifestCodec.parseActivation(file.readText())
+        if (Files.notExists(file.toPath(), NOFOLLOW_LINKS)) return null
+        require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) { "Invalid activation record" }
+        return RuntimeManifestCodec.parseActivation(readRecord(file, 8192))
     }
+
+    fun readRecord(
+        file: File,
+        limit: Int,
+    ): String =
+        file.reader().use { reader ->
+            val buffer = CharArray(8192)
+            val text = StringBuilder()
+            while (true) {
+                val read = reader.read(buffer)
+                if (read < 0) break
+                require(text.length + read <= limit) { "Installation record is too large" }
+                text.append(buffer, 0, read)
+            }
+            text.toString()
+        }
 
     /** Atomically writes one activation pointer (tmp + fsync + rename + dir fsync). */
     fun writeActivation(
@@ -60,6 +89,31 @@ internal object InstallState {
         activation: RuntimeActivation,
     ) {
         atomicWrite(File(File(root, "state"), name), RuntimeManifestCodec.encodeActivation(activation))
+    }
+
+    /** Protect every displaced version before the single rename consumes the rollback pointer. */
+    fun restoreRecordedRollback(
+        root: File,
+        activation: RuntimeActivation,
+    ) {
+        val state = File(root, "state")
+        val retained = File(state, "retained")
+        if (!retained.mkdir() && !Files.isDirectory(retained.toPath(), NOFOLLOW_LINKS)) {
+            throw IOException("Cannot preserve displaced installation identities")
+        }
+        for (child in checkNotNull(root.listFiles())) {
+            if (child.name.startsWith("inst_") && child.name != activation.installId) {
+                atomicWrite(File(retained, child.name), "")
+            }
+        }
+        writeActivation(root, "rollback.json", activation)
+        Files.move(
+            File(state, "rollback.json").toPath(),
+            File(state, "active.json").toPath(),
+            ATOMIC_MOVE,
+            REPLACE_EXISTING,
+        )
+        syncDirectory(state)
     }
 
     /**
@@ -77,25 +131,13 @@ internal object InstallState {
             if (!child.isDirectory && !Files.isSymbolicLink(child.toPath())) continue
             val stalePartial = child.name.startsWith(PARTIAL_PREFIX)
             val orphanVersion =
-                child.name.startsWith("inst_") && child.name != activeId && child.name != rollbackId
+                child.name.startsWith("inst_") && child.name != activeId && child.name != rollbackId &&
+                    Files.notExists(File(root, "state/retained/${child.name}").toPath(), NOFOLLOW_LINKS)
             if ((stalePartial || orphanVersion) && RuntimeTreeDeletion.remove(child)) {
                 deleted += child.name
             }
         }
         return deleted
-    }
-
-    /**
-     * Deletes the previous rollback's directory (now unreferenced) — called only
-     * after BOTH activation files have been rewritten.
-     */
-    fun deleteOldRollback(
-        root: File,
-        previousRollback: RuntimeActivation?,
-    ) {
-        if (previousRollback == null) return
-        val dir = File(root, previousRollback.installId)
-        RuntimeTreeDeletion.remove(dir)
     }
 
     /** Atomic text write: same-directory tmp, fsync, rename, directory fsync. */
@@ -116,9 +158,7 @@ internal object InstallState {
         }
         // Best-effort directory fsync so the rename itself is durable.
         val parent = target.parentFile
-        if (parent != null) {
-            runCatching { FileChannel.open(parent.toPath(), StandardOpenOption.READ).use { it.force(false) } }
-        }
+        if (parent != null) syncDirectory(parent)
     }
 
     fun randomHex(nBytes: Int): String {
@@ -186,4 +226,8 @@ internal object InstallState {
             }
         }
     }
+}
+
+private fun syncDirectory(directory: File) {
+    runCatching { FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(false) } }
 }

@@ -26,7 +26,7 @@ Owner 随后追加独立 ARM64 模拟器、真实 Qwen、最终 R8 和本地候�
 
 | 职责 | 文件 |
 | --- | --- |
-| 设置概览和维护交互 | [ProotRuntimeSection](../../../app/src/main/kotlin/com/hilex/app/ui/ProotRuntimeSection.kt)、[ProotRepairActivity](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotRepairActivity.kt)及对应三套语言资源 |
+| 设置概览和维护交互 | 当时的 `ProotRuntimeSection`（见 `e35e75c45:app/src/main/kotlin/com/hilex/app/ui/ProotRuntimeSection.kt`）、[ProotRepairActivity](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotRepairActivity.kt)及对应三套语言资源 |
 | 安装事实与首次准备 | [RuntimeInstallation](../../../runtime/proot-core/src/main/kotlin/com/hilex/runtime/proot/core/RuntimeInstallation.kt)、[RuntimePreparation](../../../runtime/proot-core/src/main/kotlin/com/hilex/runtime/proot/core/RuntimePreparation.kt) |
 | 生产执行接入 | [ProotJobRunner](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt)、[ProotTerminalHost](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotTerminalHost.kt)、[ProotToolModule](../../../app/src/developer/kotlin/com/hilex/app/proot/ProotToolModule.kt) |
 | 安装状态与连接诊断 | [ProotRuntimeSupervisor](../../../runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotRuntimeSupervisor.kt)、共享就绪投影及两渠道接缝 |

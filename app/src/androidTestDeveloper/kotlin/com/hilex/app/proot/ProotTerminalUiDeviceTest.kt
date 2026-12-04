@@ -232,7 +232,17 @@ class ProotTerminalUiDeviceTest {
         val intent =
             Intent(context, ManualTerminalActivity::class.java)
                 .putExtra(ManualTerminalActivity.DIRECTORY, relative)
-        try {
+        AutoCloseable {
+            runBlocking {
+                if (terminal.hasSession()) {
+                    terminal.stop()
+                    withTimeout(15_000) { while (!terminal.query().canSettle) delay(50) }
+                    terminal.settle()
+                }
+            }
+            workspace.deleteRecursively()
+            Unit
+        }.use {
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { scenario ->
                 awaitNode("terminal-viewport")
                 awaitPhase("RUNNING")
@@ -252,15 +262,6 @@ class ProotTerminalUiDeviceTest {
                     connection.detach()
                 }
             }
-        } finally {
-            runBlocking {
-                if (terminal.hasSession()) {
-                    terminal.stop()
-                    withTimeout(15_000) { while (!terminal.query().canSettle) delay(50) }
-                    terminal.settle()
-                }
-            }
-            workspace.deleteRecursively()
         }
     }
 
@@ -283,17 +284,27 @@ class ProotTerminalUiDeviceTest {
                     }
                     true
                 }
-            assertTrue("Expected $pattern; terminal output:\n$transcript", matched == true)
+            if (matched != true) {
+                // Leave the nested shell before fixture teardown so its diagnostic survives cleanup.
+                connection.write("exit\n".toByteArray())
+                throw AssertionError("Expected $pattern; terminal output:\n$transcript")
+            }
         }
         if (mode == "su-root" || mode == "rish-shell") {
-            awaitOutput(Regex("[:/][^\\r\\n]{0,40}[#$] ?(?:\\u001b\\[[0-9;]*m)*$"))
+            // mksh may redraw the prompt with a carriage return or pad and backspace to its cursor.
+            fun prompt(text: String) = Regex("(?:^|[\\r\\n])" + Regex.escape(text) + "(?=\\r| *\\x08+|$)")
+            awaitOutput(prompt("host:/ $ "))
             val uid = if (mode == "su-root") "0" else "2000"
             val inspect =
                 "printf 'HOST_%s:%s:%s\\n' \"$(/system/bin/id -u)\" \"$(/system/bin/tty)\" " +
                     "\"$(/system/bin/getprop ro.build.version.sdk)\"\n"
             assertEquals("ACCEPTED", connection.write(inspect.toByteArray()))
             awaitOutput(Regex("HOST_$uid:/dev/[^\\s:]+:[0-9]+"))
+            assertEquals("ACCEPTED", connection.write("cd /system/etc/security\n".toByteArray()))
+            awaitOutput(prompt("host:…/etc/security $ "))
             assertEquals("ACCEPTED", connection.write("exit 0\n".toByteArray()))
+            // Alpine ash queries the cursor position immediately after writing PS1.
+            awaitOutput(Regex("(?:^|[\\r\\n])" + Regex.escape("/workspace/nested $ ") + "(?=\\x1b|$)"))
         } else {
             val error =
                 when (mode) {

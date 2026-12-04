@@ -1,0 +1,24 @@
+#!/bin/sh
+# Alpine BusyBox has -h and -t, but not -l. Leave its other invocations unchanged.
+case "$1" in
+    -lh|-hl) shift; set -- -h "$@" ;;
+    -l|--local) shift ;;
+    -h) case "$2" in -l|--local) shift 2; set -- -h "$@" ;; *) exec /bin/busybox df "$@" ;; esac ;;
+    *) exec /bin/busybox df "$@" ;;
+esac
+# Android's emulated storage (fuse) is local. Exclude network filesystem types,
+# not Android's local /dev/fuse or ordinary local bind mounts.
+types=$(/bin/busybox awk '
+    $3 ~ /^(nfs[0-9]*|smb[0-9]*|smbfs|cifs|ceph|afs|coda|ncpfs|fuse\.(sshfs|rclone|s3fs|davfs))$/ { remote=1; next }
+    !seen[$3]++ { local[++n]=$3 }
+    END { if (remote) for (i=1;i<=n;i++) print local[i] }
+' /proc/mounts) || exit $?
+[ -n "$types" ] || exec /bin/busybox df "$@"
+set -o pipefail
+rc=0
+header=1
+for type in $types; do
+    /bin/busybox df -t "$type" "$@" | /bin/busybox awk -v header="$header" 'NR != 1 || header' || rc=1
+    header=0
+done
+exit "$rc"

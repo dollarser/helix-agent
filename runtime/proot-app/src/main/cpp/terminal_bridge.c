@@ -22,8 +22,9 @@ static void stop(int sig) { (void)sig; closing = 1; }
 /* Two abstract sockets, no shared FIFO or capability files. A name locates, never authorizes. */
 static int endpoint(const char *name, int serve) {
     struct sockaddr_un addr = {.sun_family = AF_UNIX};
-    int n = snprintf(addr.sun_path + 1, sizeof(addr.sun_path) - 1, "helix.pty.%ld.%s.%s",
-                     (long)getuid(), getenv("HELIX_TERMINAL_ID"), name);
+    /* Use the terminal identity shared by supervisor and guest. PRoot virtualizes getuid(). */
+    int n = snprintf(addr.sun_path + 1, sizeof(addr.sun_path) - 1, "helix.pty.%s.%s",
+                     getenv("HELIX_TERMINAL_ID"), name);
     if (n <= 0 || (size_t)n >= sizeof(addr.sun_path) - 1) return -1;
     socklen_t len = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + n);
     int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | (serve ? SOCK_NONBLOCK : 0), 0);

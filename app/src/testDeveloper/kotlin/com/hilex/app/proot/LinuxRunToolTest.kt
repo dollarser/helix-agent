@@ -15,6 +15,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -33,6 +34,43 @@ import org.junit.Test
  * device-verified (E2E) because it crosses the APK boundary.
  */
 class LinuxRunToolTest {
+    @Test fun synchronousAndDetachedEnvironmentsValidateEachEntryBeforeSubmission() {
+        val valid =
+            buildJsonObject {
+                put("LANG", "C.UTF-8")
+                put("TERM", 2)
+                put("USER", true)
+            }
+        val expected = mapOf("LANG" to "C.UTF-8", "TERM" to "2", "USER" to "true")
+        val invalidValues = listOf(emptyArgs(), jsonArrayOf("C"), JsonNull)
+        for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
+            fun parse(arguments: JsonObject): LinuxRunTool.ParsedResult {
+                val input = call(arguments).copy(toolName = descriptor.name.value)
+                return if (input.toolName == DetachedJobTools.START) {
+                    DetachedJobTools.parsed(input)
+                } else {
+                    LinuxRunTool.parsed(input)
+                }
+            }
+
+            fun command(environment: JsonObject) =
+                args {
+                    put("script", "pwd")
+                    put("environment", environment)
+                }
+
+            val arguments = command(valid)
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, arguments))
+            assertEquals(expected, (parse(arguments) as LinuxRunTool.ParsedResult.Ok).call.environment)
+            for (value in invalidValues) {
+                val invalid = command(buildJsonObject { put("LANG", value) })
+                val validation = ToolSchemaValidator.validate(descriptor.inputSchema, invalid)
+                assertTrue(validation is ToolSchemaValidation.Invalid)
+                assertTrue(parse(invalid) is LinuxRunTool.ParsedResult.ParseFailure)
+            }
+        }
+    }
+
     @Test fun productionLogTruncationFlagIsAcceptedButNotCoerced() {
         val output =
             buildJsonObject {
@@ -90,6 +128,8 @@ class LinuxRunToolTest {
                 kotlinx.serialization.json.Json
                     .parseToJsonElement(projected.inputSchemaJson) as JsonObject
             assertEquals(tool.description, projected.description)
+            assertTrue(projected.description.contains("/workspace"))
+            assertTrue(projected.description.contains("/sdcard"))
             assertEquals(tool.inputSchema["required"], model["required"])
             val business = tool.inputSchema["properties"] as JsonObject
             assertEquals(jsonArrayOf("script"), model["required"])
@@ -111,8 +151,7 @@ class LinuxRunToolTest {
         assertEquals(Idempotency.NON_IDEMPOTENT, d.idempotency)
         // The model cannot raise the fixed deadline.
         assertTrue(d.timeout.inWholeMilliseconds >= LinuxRunTool.DEFAULT_DEADLINE_SECONDS * 1000)
-        // No network switch in the schema (the Runtime has no INTERNET permission;
-        // neither Advanced nor a LAN scope can add it).
+        // PRoot shares the app UID; command arguments cannot grant or restrict network access.
         val props = d.inputSchema["properties"] as JsonObject
         assertFalse(props.containsKey("network"))
         assertFalse(props.containsKey("internet"))

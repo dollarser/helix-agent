@@ -18,17 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * HXA-083 device acceptance, companion side: the manifest contracts of the signed
- * set (signature permission, exported service/activity, NO launcher), the caller
- * verifier's accept/reject semantics against the REAL PackageManager, and the
- * hand-rolled handshake protocol exercised IN-PROCESS (local binder, no bind) so
- * the wire shape is proven on the Android runtime without a second APK.
- *
- * The cross-APK cold-bind E2E (real bind from com.hilex.agent, process death,
- * force-stop recovery, startup-never-binds) lives in the :app developer flavor's
- * ProotRuntimeBindingE2eDeviceTest — it requires BOTH APKs of the signed set.
- */
+/** Exercises the library host manifest, real PackageManager identity, and Binder wire replies. */
 @RunWith(AndroidJUnit4::class)
 class ProotRuntimeBindingDeviceTest {
     private val targetContext get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -64,36 +54,21 @@ class ProotRuntimeBindingDeviceTest {
                     .setPackage(targetContext.packageName),
                 0,
             )
-        assertTrue("the companion has NO launcher activity (ADR-0007)", launchers.isEmpty())
+        assertTrue("the library host has no launcher activity", launchers.isEmpty())
     }
 
     @Test
-    fun theCallerVerifierAcceptsOnlyTheSignedMainAppSet() {
+    fun theCallerVerifierRequiresHostUidPackageAndCertificate() {
         val ownUid = Process.myUid()
         val ownPackage = targetContext.packageName
         val ownDigests = ProotCallerVerifier.selfCertSha256s(targetContext)
         assertTrue("own certificate digest must be readable", ownDigests.isNotEmpty())
 
-        // Positive: a uid that maps to exactly one allowed package whose certificate
-        // matches the set's key. The companion's own uid+package stands in for the
-        // main app (same uid semantics, same signing key).
-        assertTrue(ProotCallerVerifier.verify(targetContext, ownUid, setOf(ownPackage), ownDigests))
-
-        // Negative: the uid maps to a package outside the allowed set.
-        assertFalse(
-            ProotCallerVerifier.verify(
-                targetContext,
-                ownUid,
-                setOf("com.hilex.agent"),
-                ownDigests,
-            ),
-        )
-
-        // Negative: package allowed, but the certificate is not the set's key.
-        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, setOf(ownPackage), listOf("0".repeat(64))))
-
-        // Negative: a uid that maps to a package the verifier cannot resolve.
-        assertFalse(ProotCallerVerifier.verify(targetContext, -1, setOf("com.hilex.agent"), ownDigests))
+        assertTrue(ProotCallerVerifier.verify(targetContext, ownUid))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, "$ownPackage.other", ownDigests))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, ownPackage, listOf("0".repeat(64))))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, ownPackage, emptyList()))
+        assertFalse(ProotCallerVerifier.verify(targetContext, Process.SYSTEM_UID, ownPackage, ownDigests))
     }
 
     @Test
@@ -155,7 +130,7 @@ class ProotRuntimeBindingDeviceTest {
             data.writeInt(99)
             val handled = binder.transact(ProotRuntimeProtocol.TX_HANDSHAKE, data, reply, 0)
             assertTrue(handled)
-            // The protocol carries no cross-APK exceptions: consume the status word,
+            // The protocol carries no cross-process exceptions: consume the status word,
             // then the server's unsupported-protocol status byte (which the client
             // maps to PROTOCOL_MISMATCH).
             reply.readException()
@@ -183,7 +158,7 @@ class ProotRuntimeBindingDeviceTest {
             data.writeInt(ProotRuntimeProtocol.PROTOCOL_VERSION)
             val handled = binder.transact(ProotRuntimeProtocol.TX_HANDSHAKE, data, reply, 0)
             assertTrue(handled)
-            // The protocol carries no cross-APK exceptions: the rejection is a
+            // The protocol carries no cross-process exceptions: the rejection is a
             // stable status byte (which the client maps to SIGNATURE_MISMATCH).
             reply.readException()
             assertEquals(

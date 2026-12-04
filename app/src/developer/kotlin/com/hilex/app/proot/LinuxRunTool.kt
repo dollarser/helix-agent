@@ -16,6 +16,7 @@ import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -68,6 +69,9 @@ object LinuxRunTool {
 
     private const val MAX_FILES_PER_JOB: Int = 64
 
+    internal const val LINUX_PATH_HELP =
+        "Alpine: /workspace is the approved directory; /sdcard aliases the primary shared volume when authorized. "
+
     internal const val SCRIPT_TOOL_HELP =
         "With user-enabled delegation: Python `import helix; helix.call(name, args)`; " +
             "Node `import {call} from '/tmp/helix.mjs'; await call(name, args)`. Normal tool authorization applies."
@@ -90,9 +94,10 @@ object LinuxRunTool {
             description =
                 "Run one trusted Linux command in a private developer process sharing Helix UID and network. " +
                     "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
-                    "Commands run in the approved real workspace; cancellation does not undo writes. " +
+                    LINUX_PATH_HELP + "Cancellation does not undo writes. " +
                     "Listing files does not limit OS access. " +
                     "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
+                    "Android shell (app UID): PATH=/system/bin /system/bin/sh -c 'getprop ro.product.model'. " +
                     "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
                     "Requires ADVANCED and current session authorization. " +
@@ -170,10 +175,18 @@ object LinuxRunTool {
                         "environment",
                         buildJsonObject {
                             put("type", JsonPrimitive("object"))
+                            put("maxProperties", ENV_MAX_ENTRIES)
+                            put(
+                                "additionalProperties",
+                                buildJsonObject {
+                                    put("type", JsonArray(listOf("string", "number", "boolean").map(::JsonPrimitive)))
+                                },
+                            )
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional environment variables. Only the allowlist " +
+                                    "Environment values are strings; numbers and booleans convert to text. " +
+                                        "Only the allowlist " +
                                         "(HOME, PATH, LANG, LC_ALL, TMPDIR, TERM, USER, " +
                                         "SHELL) plus explicitly allowed task variables " +
                                         "pass; secret-named, secret-valued or " +
@@ -404,11 +417,21 @@ object LinuxRunTool {
                 return ParsedResult.ParseFailure("invalid `cwd`: a strict workspace-relative directory is required")
             }
         }
-        val environment =
-            (args["environment"] as? JsonObject)?.mapValues { (_, v) -> (v as JsonPrimitive).content } ?: emptyMap()
-        if (environment.size > ENV_MAX_ENTRIES) {
+        val variables = args["environment"]
+        if (variables != null && variables !is JsonObject) {
+            return ParsedResult.ParseFailure("invalid `environment`: expected an object")
+        }
+        val entries = (variables as? JsonObject).orEmpty()
+        if (entries.size > ENV_MAX_ENTRIES) {
             return ParsedResult.ParseFailure("invalid `environment`: at most $ENV_MAX_ENTRIES entries are allowed")
         }
+        val environment =
+            entries.mapValues { (_, value) ->
+                if (value !is JsonPrimitive || value is JsonNull) {
+                    return ParsedResult.ParseFailure("invalid `environment`: expected string, number or boolean")
+                }
+                value.content
+            }
         val inputReferences = (args["files"] as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
         if (inputReferences.size > MAX_FILES_PER_JOB) {
             return ParsedResult.ParseFailure("invalid `files`: at most $MAX_FILES_PER_JOB files are allowed")

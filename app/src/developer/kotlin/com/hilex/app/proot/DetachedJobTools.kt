@@ -26,6 +26,13 @@ internal object DetachedJobTools {
     private const val COLLECTION_OUTPUT_BYTES = 512L * 1024L
     private val resultSchema = buildJsonObject { put("type", "object") }
 
+    private const val START_HELP =
+        "Start a trusted Linux Job in the developer runtime, sharing Helix UID and network access. " +
+            "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
+            "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
+            "otherwise its same handle. Query/cancel by originalCallId or use jobs_await; " +
+            "never replay an uncertain submission. " + LinuxRunTool.LINUX_PATH_HELP + LinuxRunTool.SCRIPT_TOOL_HELP
+
     fun start(): ToolDescriptor {
         val base = LinuxRunTool.descriptor()
         val properties =
@@ -73,12 +80,7 @@ internal object DetachedJobTools {
         return base.copy(
             name = ToolName(START),
             version = ToolVersion(1),
-            description =
-                "Start a trusted Linux Job in the developer runtime, sharing Helix UID and network access. " +
-                    "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
-                    "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
-                    "otherwise its same handle. Query/cancel by originalCallId or use jobs_await; " +
-                    "never replay an uncertain submission. " + LinuxRunTool.SCRIPT_TOOL_HELP,
+            description = START_HELP,
             inputSchema = JsonObject(base.inputSchema + ("properties" to JsonObject(properties))),
             outputSchema = resultSchema,
             maxOutputBytes = COLLECTION_OUTPUT_BYTES + 256L,

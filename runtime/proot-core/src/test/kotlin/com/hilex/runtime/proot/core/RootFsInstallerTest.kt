@@ -90,11 +90,157 @@ class RootFsInstallerTest {
         assertEquals(RuntimeInstallationState.PREPARED, RuntimeInstallation.inspect(root, req.lock).state)
     }
 
-    @Test fun missingActivationOfAnExistingEnvironmentRequiresExplicitRepair() {
-        val root = tmp.newFolder("runtime")
+    @Test fun missingOrCorruptActivationCanBeRecoveredWithoutReplacingTheEnvironment() {
+        for (missing in listOf(true, false)) {
+            val root = tmp.newFolder()
+            val req = request(root)
+            val installed = RootFsInstaller.install(req) as InstallOutcome.Success
+            val saved = File(root, "${installed.installId}/home/saved").apply { writeText("keep") }
+            val pointer = File(root, "state/active.json")
+            if (missing) assertTrue(pointer.delete()) else pointer.writeText("broken")
+            val changed = req.lock.copy(components = req.lock.components.map { it.copy(version = it.version + "-new") })
+            val currentLock = if (missing) req.lock else changed
+            val candidate = RuntimeInstallation.inspect(root, currentLock)
+            assertEquals(RuntimeInstallationState.RECOVERY_AVAILABLE, candidate.state)
+            assertEquals(installed.installId, candidate.manifest?.installId)
+            assertTrue(RootFsInstaller.install(request(root)) is InstallOutcome.Failure)
+            assertEquals(if (missing) null else "broken", pointer.takeIf { it.exists() }?.readText())
+            val result =
+                RuntimeInstallation.recoverActivation(
+                    root,
+                    currentLock,
+                    req.facts,
+                    installed.installId,
+                    RuntimeRecoverySource.SOLE_INSTALLATION,
+                )
+            assertEquals(
+                if (missing) RuntimeInstallationState.PREPARED else RuntimeInstallationState.UPDATE_REQUIRED,
+                result.state,
+            )
+            assertEquals(installed.installId, RootFsInstaller.currentActive(root)?.installId)
+            assertEquals("keep", saved.readText())
+        }
+    }
+
+    @Test fun ambiguousOrUnverifiedIdentityNeverWritesActivationOrSweepsVersions() {
+        val root = tmp.newFolder()
         val req = request(root)
-        RootFsInstaller.install(req)
-        File(root, "state/active.json").delete()
+        val installed = RootFsInstaller.install(req) as InstallOutcome.Success
+        val pointer = File(root, "state/active.json").apply { writeText("broken") }
+        val other = File(root, "inst_000000000000").apply { mkdir() }
+
+        fun assertRefused() {
+            assertEquals(RuntimeInstallationState.RESET_REQUIRED, RuntimeInstallation.inspect(root, req.lock).state)
+            assertTrue(
+                runCatching {
+                    RuntimeInstallation.recoverActivation(
+                        root,
+                        req.lock,
+                        req.facts,
+                        installed.installId,
+                        RuntimeRecoverySource.SOLE_INSTALLATION,
+                    )
+                }.isFailure,
+            )
+            assertTrue(RootFsInstaller.install(request(root)) is InstallOutcome.Failure)
+            assertEquals("broken", pointer.readText())
+        }
+        assertRefused()
+        assertTrue(other.delete())
+        val rollback = File(root, "state/rollback.json").apply { writeText("broken") }
+        assertRefused()
+        assertTrue(rollback.delete())
+        assertTrue(File(root, "${installed.installId}/bin/loader").delete())
+        assertRefused()
+    }
+
+    @Test fun recordedRollbackRestoresOnlyTheConfirmedCopyAndRetainsDisplacedDataAcrossInstalls() {
+        val root = tmp.newFolder()
+        val req = request(root)
+        val backup = (RootFsInstaller.install(req) as InstallOutcome.Success).installId
+        val oldActive = (RootFsInstaller.install(request(root)) as InstallOutcome.Success).installId
+        val backupHome = File(root, "$backup/home/saved").apply { writeText("backup") }
+        val displaced = File(root, "$oldActive/home/saved").apply { writeText("displaced") }
+        val pointer = File(root, "state/active.json")
+        assertTrue(pointer.delete())
+        val candidate = RuntimeInstallation.inspect(root, req.lock)
+        assertEquals(RuntimeInstallationState.RECOVERY_AVAILABLE, candidate.state)
+        assertEquals(RuntimeRecoverySource.RECORDED_ROLLBACK, candidate.recoverySource)
+        assertEquals(backup, candidate.manifest?.installId)
+        assertTrue(RootFsInstaller.install(request(root)) is InstallOutcome.Failure)
+
+        fun recover(source: RuntimeRecoverySource) =
+            RuntimeInstallation.recoverActivation(root, req.lock, req.facts, backup, source)
+        assertTrue(runCatching { recover(RuntimeRecoverySource.SOLE_INSTALLATION) }.isFailure)
+        assertFalse(pointer.exists())
+        val blockedRetention = File(root, "state/retained").apply { writeText("not a directory") }
+        assertTrue(runCatching { recover(RuntimeRecoverySource.RECORDED_ROLLBACK) }.isFailure)
+        assertFalse(pointer.exists())
+        assertEquals(backup, RootFsInstaller.currentRollback(root)?.installId)
+        assertTrue(blockedRetention.delete())
+        val result = recover(RuntimeRecoverySource.RECORDED_ROLLBACK)
+        assertEquals(RuntimeInstallationState.PREPARED, result.state)
+        assertEquals(backup, RootFsInstaller.currentActive(root)?.installId)
+        assertEquals(null, RootFsInstaller.currentRollback(root))
+        assertEquals("backup", backupHome.readText())
+        val next = RootFsInstaller.install(request(root)) as InstallOutcome.Success
+        assertEquals(backup, next.rollbackId)
+        assertEquals("backup", backupHome.readText())
+        val latest = RootFsInstaller.install(request(root)) as InstallOutcome.Success
+        assertEquals(next.installId, latest.rollbackId)
+        assertEquals(latest.installId, RootFsInstaller.currentActive(root)?.installId)
+        assertEquals("displaced", displaced.readText())
+    }
+
+    @Test fun reinstallAfterAnInterruptedSwapNeverDeletesItsOwnRollback() {
+        val root = tmp.newFolder()
+        val req = request(root)
+        val old = (RootFsInstaller.install(req) as InstallOutcome.Success).installId
+        File(root, "state/active.json").copyTo(File(root, "state/rollback.json"))
+        val saved = File(root, "$old/home/saved").apply { writeText("keep") }
+        val next = RootFsInstaller.install(request(root)) as InstallOutcome.Success
+        assertEquals(old, next.rollbackId)
+        assertEquals(next.installId, RootFsInstaller.currentActive(root)?.installId)
+        assertEquals(old, RootFsInstaller.currentRollback(root)?.installId)
+        assertEquals("keep", saved.readText())
+    }
+
+    @Test fun invalidRecordedRollbackDoesNotFallBackToAnotherValidVersion() {
+        val root = tmp.newFolder()
+        val req = request(root)
+        val backup = (RootFsInstaller.install(req) as InstallOutcome.Success).installId
+        val oldActive = (RootFsInstaller.install(request(root)) as InstallOutcome.Success).installId
+        File(root, "state/active.json").writeText("broken")
+        File(root, "$backup/manifest.json").writeText("broken")
+        assertEquals(RuntimeInstallationState.RESET_REQUIRED, RuntimeInstallation.inspect(root, req.lock).state)
+        assertEquals(backup, RootFsInstaller.currentRollback(root)?.installId)
+        assertTrue(File(root, "$oldActive/home").isDirectory)
+    }
+
+    @Test fun recoveryRechecksLockExpectedIdentityAndStructuralSmokeBeforeWriting() {
+        val root = tmp.newFolder()
+        val req = request(root)
+        val installed = RootFsInstaller.install(req) as InstallOutcome.Success
+        val pointer = File(root, "state/active.json")
+        assertTrue(pointer.delete())
+
+        fun refused(id: String) =
+            runCatching {
+                RuntimeInstallation.recoverActivation(
+                    root,
+                    req.lock,
+                    req.facts,
+                    id,
+                    RuntimeRecoverySource.SOLE_INSTALLATION,
+                )
+            }.isFailure
+        checkNotNull(InstallState.acquireStateLock(root)).use { assertTrue(refused(installed.installId)) }
+        assertTrue(refused("different"))
+        assertFalse(pointer.exists())
+        val node = File(root, "${installed.installId}/rootfs/usr/bin/node")
+        node.writeBytes(node.readBytes().apply { this[18] = 0 })
+        assertTrue(refused(installed.installId))
+        assertFalse(pointer.exists())
         assertEquals(RuntimeInstallationState.RESET_REQUIRED, RuntimeInstallation.inspect(root, req.lock).state)
     }
 
@@ -629,7 +775,8 @@ class RootFsInstallerTest {
     @Test
     fun stalePartialsAndOrphansAreSwept() {
         val root = tmp.newFolder("runtime")
-        File(root, "inst_" + "dd".repeat(6)).mkdirs() // orphan version
+        val active = (RootFsInstaller.install(request(root)) as InstallOutcome.Success).installId
+        File(root, "inst_" + "dd".repeat(6)).mkdirs() // orphan alongside an authoritative active version
         File(root, ".partial-junk").mkdirs() // crashed install remnant
         val workspace = tmp.newFolder("workspace")
         val saved = File(workspace, "saved.txt").apply { writeText("keep") }
@@ -640,7 +787,7 @@ class RootFsInstallerTest {
         assertTrue(outcome is InstallOutcome.Success)
         val swept = (outcome as InstallOutcome.Success).swept.sorted()
         assertEquals(listOf(".partial-junk", ".partial-link", "inst_" + "dd".repeat(6)), swept)
-        assertEquals(listOf(id, "state"), rootChildren(root))
+        assertEquals(listOf(active, id, "state").sorted(), rootChildren(root))
         assertEquals("keep", saved.readText())
     }
 

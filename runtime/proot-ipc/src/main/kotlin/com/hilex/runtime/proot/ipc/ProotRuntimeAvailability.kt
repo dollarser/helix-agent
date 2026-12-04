@@ -1,7 +1,7 @@
 package com.hilex.runtime.proot.ipc
 
 /**
- * Stable availability of the PRoot companion (ADR-0007 decisions 3/6, section 6.7).
+ * Stable availability of the integrated PRoot runtime (ADR-0007 decisions 3/6, section 6.7).
  *
  * Every failure path funnels into [Unavailable] with a closed [UnavailableCause] —
  * there is NO fallback to the main-app shell, QuickJS or any other executor, and no
@@ -31,7 +31,7 @@ sealed interface ProotRuntimeAvailability {
 enum class UnavailableCause(
     val label: String,
 ) {
-    /** Companion package not present on the device. */
+    /** Host runtime component is missing. */
     NOT_INSTALLED("runtime_not_installed"),
 
     /** Bundled resources exist, but the active Linux installation is missing or damaged. */
@@ -43,7 +43,7 @@ enum class UnavailableCause(
     /** Package in the force-stopped state; only the user-gated repair entry recovers it. */
     PACKAGE_FORCED_STOPPED("runtime_forced_stopped"),
 
-    /** Companion is signed with a different key than the main app's signed set. */
+    /** The runtime identity or signing certificate check failed. */
     SIGNATURE_MISMATCH("runtime_signature_mismatch"),
 
     /** The service refused the bind (caller check failed) or the bind never completed. */

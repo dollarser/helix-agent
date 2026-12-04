@@ -2,15 +2,15 @@ package com.hilex.app.terminal
 
 import android.content.Context
 import android.provider.Settings
+import com.hilex.app.internal.PrefsLineStore
+import com.hilex.app.profile.SafetyProfileStore
+import com.hilex.app.proot.ExecutionOwnershipStore
 import com.hilex.core.model.SafetyProfile
 import com.hilex.runtime.proot.client.PtySessionClient
 import com.hilex.runtime.proot.core.RuntimeExecutionCapacity
 import com.hilex.runtime.proot.ipc.PtySessionKey
 import com.hilex.runtime.proot.ipc.PtySessionReply
 import com.hilex.tools.framework.ExecutionOwnership
-import com.hilex.app.internal.PrefsLineStore
-import com.hilex.app.profile.SafetyProfileStore
-import com.hilex.app.proot.ExecutionOwnershipStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -84,7 +84,7 @@ internal class DeveloperManualTerminal(
     ): ManualTerminal.State =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                check(profile.profile == SafetyProfile.ADVANCED) { "Manual terminal requires Advanced" }
+                check(profile.profile == SafetyProfile.ADVANCED) { "Manual terminal requires Pro" }
                 require(leaseMs in 1000..Wire.MAX_LEASE_MS)
                 val targetBinding = bindings.fresh()
                 val workspace = directoryResolver(relativeDirectory)

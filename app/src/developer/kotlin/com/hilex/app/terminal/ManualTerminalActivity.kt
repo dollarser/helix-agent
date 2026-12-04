@@ -3,9 +3,10 @@ package com.hilex.app.terminal
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -13,13 +14,17 @@ import androidx.lifecycle.lifecycleScope
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.R
 import com.hilex.app.language.AppLanguageStore
+import com.hilex.app.proot.ProotToolModule
+import com.hilex.core.model.SafetyProfile
 import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** User-operated terminal; neither exported nor registered as an Agent tool. */
 class ManualTerminalActivity : ComponentActivity() {
+    private val environmentEntry get() = intent.getBooleanExtra(ManualTerminalModule.OPEN_LINUX_ENVIRONMENT, false)
     private lateinit var model: ManualTerminalViewModel
 
     override fun attachBaseContext(base: Context) {
@@ -44,7 +49,12 @@ class ManualTerminalActivity : ComponentActivity() {
                 finish()
                 return
             }
-        showTerminal(container)
+        if (environmentEntry) {
+            openEnvironment(container)
+            finish()
+        } else {
+            showTerminal(container)
+        }
     }
 
     private fun showTerminal(container: AppContainer) {
@@ -53,36 +63,24 @@ class ManualTerminalActivity : ComponentActivity() {
         val directory = intent.getStringExtra(DIRECTORY).orEmpty().ifBlank { "." }
         setContent {
             HelixTheme {
-                androidx.compose.runtime.LaunchedEffect(directory) {
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) model.enter(directory)
-                }
-                val settings =
-                    androidx.compose.runtime.saveable.rememberSaveable {
-                        androidx.compose.runtime
-                            .mutableStateOf(
-                                false,
-                            )
+                LaunchedEffect(directory) {
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        model.enter(directory)
                     }
-                androidx.activity.compose.BackHandler(settings.value) { settings.value = false }
-                if (settings.value) {
-                    androidx.compose.foundation.layout.Column(
-                        androidx.compose.ui.Modifier
-                            .systemBarsPadding(),
-                    ) {
-                        androidx.compose.material3.TextButton(onClick = { settings.value = false }) {
-                            androidx.compose.material3.Text(getString(com.hilex.app.R.string.files_back))
-                        }
-                        com.hilex.app.ui.RuntimeSetupScreen(
-                            container.profileStore,
-                        )
-                    }
-                } else {
-                    ManualTerminalScreen(model, directory, onBack = { finish() }, onRuntimeSettings = {
-                        settings.value =
-                            true
-                    })
                 }
+                ManualTerminalScreen(
+                    model,
+                    directory,
+                    onBack = { finish() },
+                    onRuntimeSettings = { openEnvironment(container) },
+                )
             }
+        }
+    }
+
+    private fun openEnvironment(container: AppContainer) {
+        if (container.profileStore.profile != SafetyProfile.ADVANCED || !ProotToolModule.openEnvironment(this)) {
+            Toast.makeText(this, R.string.runtime_entry_failed, Toast.LENGTH_LONG).show()
         }
     }
 

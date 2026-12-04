@@ -213,7 +213,8 @@ class ProotRuntimeSupervisor(
     }
 
     /** Open maintenance without mutating installation or readiness. */
-    fun openRepairActivity(): RepairEntryResult = openCompanionActivity(ProotRuntimeProtocol.REPAIR_ACTIVITY_CLASS)
+    fun openRepairActivity(caller: Context = context): RepairEntryResult =
+        openCompanionActivity(ProotRuntimeProtocol.REPAIR_ACTIVITY_CLASS, caller)
 
     fun openLegalActivity(): RepairEntryResult = openCompanionActivity(ProotRuntimeProtocol.LEGAL_ACTIVITY_CLASS)
 
@@ -221,7 +222,10 @@ class ProotRuntimeSupervisor(
     // refusal results (the HXA-083 contract: a user click must never crash); the
     // exception itself carries no user-safe detail.
     @Suppress("SwallowedException")
-    private fun openCompanionActivity(activityClass: String): RepairEntryResult {
+    private fun openCompanionActivity(
+        activityClass: String,
+        caller: Context = context,
+    ): RepairEntryResult {
         if (!probe.isInstalled()) {
             return RepairEntryResult.Unavailable(UnavailableCause.NOT_INSTALLED)
         }
@@ -229,9 +233,14 @@ class ProotRuntimeSupervisor(
             Intent()
                 .setComponent(
                     ComponentName(context.packageName, activityClass),
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ).putExtra(
+                    ProotRuntimeProtocol.EXTRA_UI_LANGUAGE_TAGS,
+                    caller.resources.configuration.locales
+                        .toLanguageTags(),
+                )
+        if (caller !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
-            context.startActivity(intent)
+            caller.startActivity(intent)
             RepairEntryResult.Opened
         } catch (e: ActivityNotFoundException) {
             RepairEntryResult.Unavailable(UnavailableCause.NOT_INSTALLED)

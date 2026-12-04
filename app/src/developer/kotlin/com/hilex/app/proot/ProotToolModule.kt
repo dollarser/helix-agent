@@ -468,7 +468,8 @@ internal object ProotToolModule {
         supervisor.verify(nowEpochMs)
 
     /** Opens the explicit maintenance surface; UI owns the localized failure message. */
-    fun openEnvironment(): Boolean = supervisor.openRepairActivity() == RepairEntryResult.Opened
+    fun openEnvironment(caller: Context = appContext): Boolean =
+        supervisor.openRepairActivity(caller) == RepairEntryResult.Opened
 
     fun openLegalPage(): RepairEntryResult = supervisor.openLegalActivity()
 
@@ -484,6 +485,7 @@ internal object ProotToolModule {
             RuntimeInstallationState.NOT_PREPARED -> ProotInstallationStatus.NOT_PREPARED
             RuntimeInstallationState.UPDATE_REQUIRED -> ProotInstallationStatus.UPDATE_REQUIRED
             RuntimeInstallationState.DAMAGED -> ProotInstallationStatus.DAMAGED
+            RuntimeInstallationState.RECOVERY_AVAILABLE -> ProotInstallationStatus.RECOVERY_AVAILABLE
             RuntimeInstallationState.RESET_REQUIRED -> ProotInstallationStatus.RESET_REQUIRED
             RuntimeInstallationState.PREPARED -> ProotInstallationStatus.PREPARED
         }

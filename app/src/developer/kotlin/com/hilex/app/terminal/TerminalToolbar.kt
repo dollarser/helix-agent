@@ -99,7 +99,7 @@ private fun TerminalOptions(
                         menu = false
                         action()
                     },
-                    enabled = !busy || tag == "terminal-info" || tag == "terminal-help",
+                    enabled = !busy || tag != "terminal-clear-display",
                     modifier = Modifier.testTag(tag),
                 )
             }

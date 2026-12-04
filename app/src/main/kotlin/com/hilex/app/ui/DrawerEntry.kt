@@ -22,7 +22,6 @@ internal val settingsDrawerEntries =
         DrawerEntry(SETTINGS_DEFAULTS_ROUTE, R.string.settings_defaults_title),
         DrawerEntry(SETTINGS_SYSTEM_PERMISSIONS_ROUTE, R.string.settings_system_permissions_title),
         DrawerEntry(SETTINGS_PERMISSIONS_ROUTE, R.string.settings_permissions_safety_title),
-        DrawerEntry(SETUP_RUNTIME_ROUTE, R.string.setup_runtime_title),
     )
 
 internal val moreToolEntries =

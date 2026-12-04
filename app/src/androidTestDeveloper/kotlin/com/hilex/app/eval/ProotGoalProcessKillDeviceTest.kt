@@ -9,6 +9,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.HelixApplication
+import com.hilex.app.R
+import com.hilex.app.proot.ProotJobBindingStore
+import com.hilex.app.proot.ProotToolModule
+import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -19,11 +25,6 @@ import com.hilex.provider.api.ProbeOutcome
 import com.hilex.runtime.proot.client.ProotJobClient
 import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
 import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
-import com.hilex.app.HelixApplication
-import com.hilex.app.R
-import com.hilex.app.proot.ProotJobBindingStore
-import com.hilex.app.proot.ProotToolModule
-import com.hilex.app.provider.ProviderDraft
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -105,6 +106,7 @@ class ProotGoalProcessKillDeviceTest {
         val chat = container.chatService
         val title = "PRoot fixture ${java.util.UUID.randomUUID()}"
         val session = chat.createSession(title, facts.getProperty("provider"), "fixture-model-a")
+        container.storage.requireSessionApproval(session)
         facts.setProperty("session", session)
         chat.openSession(session)
         await { chat.screen.value.openSessionId == session }

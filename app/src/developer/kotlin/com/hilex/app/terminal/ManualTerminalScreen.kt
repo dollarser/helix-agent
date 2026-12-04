@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -129,18 +130,16 @@ private fun ColumnScope.TerminalEmptyState(
     directory: String,
     model: ManualTerminalViewModel,
 ) {
-    val message =
-        when {
-            state.session?.phase == "UNKNOWN" -> R.string.terminal_runtime_unknown
-            state.hasSession -> R.string.terminal_detached
-            else -> R.string.terminal_initial_help
-        }
     Column(
-        Modifier.weight(1f).padding(16.dp).verticalScroll(rememberScrollState()),
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(message))
+        TerminalEmptyMessage(state)
         if (state.hasSession) {
             TextButton(onClick = { model.open(directory) }, enabled = !state.busy) {
                 Text(
@@ -172,6 +171,8 @@ private fun ColumnScope.TerminalEmptyState(
                             R.string.terminal_start
                         },
                     ),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         } else if (state.session?.canConnect == true) {
@@ -182,6 +183,23 @@ private fun ColumnScope.TerminalEmptyState(
             ) { Text(stringResource(R.string.terminal_connect)) }
         }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun TerminalEmptyMessage(state: TerminalPageState) {
+    val message =
+        when {
+            state.session?.phase == "UNKNOWN" -> R.string.terminal_runtime_unknown
+            state.hasSession -> R.string.terminal_detached
+            else -> R.string.terminal_initial_help
+        }
+    Text(
+        stringResource(message),
+        modifier = Modifier.testTag("terminal-empty-message"),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        style = MaterialTheme.typography.titleMedium,
+    )
 }
 
 @Composable
@@ -225,7 +243,7 @@ private fun TerminalStatusBanners(
                     stringResource(R.string.terminal_environment_update)
                 }
 
-                "ENVIRONMENT_DAMAGED", "ENVIRONMENT_RESET_REQUIRED" -> {
+                "ENVIRONMENT_DAMAGED", "ENVIRONMENT_RESET_REQUIRED", "ENVIRONMENT_RECOVERY_AVAILABLE" -> {
                     stringResource(R.string.terminal_environment_repair)
                 }
 

@@ -31,9 +31,7 @@ internal object ProotGuestMedia {
     ): Prepared {
         val native = File(context.applicationInfo.nativeLibraryDir)
         // The optional bridge must not make unrelated commands fail on unsupported ABIs.
-        // App UIDs can read the generated config even when SELinux denies stat/list on its directory.
-        val system = GuestMedia.systemPaths.filter { File(it).exists() }.toSet()
-        if (!File(native, "libhelix_ffmpeg.so").isFile || !system.containsAll(setOf("/system", "/apex"))) {
+        if (!File(native, "libhelix_ffmpeg.so").isFile) {
             return Prepared(emptyList(), false)
         }
         verify(context, native)
@@ -47,7 +45,7 @@ internal object ProotGuestMedia {
             // PRoot and the private Runtime share the app UID; other UIDs need no access.
             setCommandPermissions(script)
         }
-        return Prepared(GuestMedia.bindings(native.path, commands.path, system), true)
+        return Prepared(GuestMedia.bindings(native.path, commands.path), true)
     }
 
     internal fun setCommandPermissions(file: File) {

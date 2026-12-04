@@ -6,24 +6,9 @@ import android.os.Parcel
 import android.os.ParcelFileDescriptor
 
 /**
- * Server side of the hand-rolled [Binder] protocol (HXA-083; same house style as
- * `:runtime:quickjs` — no AIDL). The companion service returns one instance from
- * [android.app.Service.onBind] UNCONDITIONALLY; the platform's signature
- * permission guaranteed the same signing set before the bind was delivered.
- *
- * Caller re-verification (section 6.6) happens HERE, not in onBind: `onBind` is a
- * main-thread lifecycle callback, NOT an inbound binder transaction — it carries no
- * caller identity (`Binder.getCallingUid()` there returns the service's OWN uid).
- * [onTransact] is the only place with the live cross-APK caller identity, so EVERY
- * transaction is re-verified against [callerVerifier] (injected by the service as
- * the real `ProotCallerVerifier.verify`); a failure answers
- * [ProotRuntimeProtocol.REPLY_CALLER_MISMATCH] — a stable protocol status byte,
- * never a cross-APK exception.
- *
- * [manifestProvider] and [callerVerifier] must be total and fast: they run on the
- * Binder thread, and any failure degrades to a [ProotRuntimeProtocol.REPLY_*]
- * status byte — the process never crashes the client's handshake into an unknown
- * state.
+ * Verifies the live Binder calling UID for each transaction before reading the request.
+ * The non-exported service returns this binder from onBind, a lifecycle callback that
+ * runs under the service UID. A rejected caller receives REPLY_CALLER_MISMATCH.
  */
 class ProotRuntimeServiceBinder(
     private val manifestProvider: () -> ByteArray,
@@ -34,7 +19,7 @@ class ProotRuntimeServiceBinder(
     // @Suppress("ReturnCount") — one return per distinct protocol outcome;
     // @Suppress("SwallowedException") — the reply channel carries status bytes
     // only: a wrong interface token and a failed manifest write both answer
-    // REPLY_*_FAILED, and no Throwable ever crosses the APK boundary.
+    // REPLY_*_FAILED, and no Throwable ever crosses the process boundary.
     @Suppress("ReturnCount", "SwallowedException")
     override fun onTransact(
         code: Int,
@@ -43,7 +28,7 @@ class ProotRuntimeServiceBinder(
         flags: Int,
     ): Boolean {
         if (reply == null) return false
-        // The live cross-APK caller identity exists ONLY here (see class KDoc):
+        // The live cross-process caller identity exists ONLY here (see class KDoc):
         // verify on every transaction, before reading any request data. The
         // handshake is low-frequency, so the PackageManager cost is acceptable;
         // a warm process serving multiple clients re-verifies per transaction.
@@ -67,7 +52,7 @@ class ProotRuntimeServiceBinder(
             return super.onTransact(code, data, reply, flags)
         }
         // A wrong interface token is a protocol violation, not a transport error:
-        // answer with the unsupported-protocol status byte (no cross-APK exception
+        // answer with the unsupported-protocol status byte (no cross-process exception
         // is ever written — the reply channel is status-byte + manifest only).
         val interfaceOk =
             try {
@@ -120,7 +105,7 @@ class ProotRuntimeServiceBinder(
     }
 
     /**
-     * Job transactions (protocol v2, HXA-084). The caller was already re-verified
+     * Job transactions (HXA-084). The caller was already re-verified
      * above. Any structural anomaly in the request is a stable REPLY_JOB_REJECTED
      * (INVALID_SPEC) — no exception crosses the boundary, and PFDs the server
      * already took are closed.

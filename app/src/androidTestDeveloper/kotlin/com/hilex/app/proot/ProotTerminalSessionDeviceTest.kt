@@ -129,7 +129,7 @@ class ProotTerminalSessionDeviceTest {
                     terminal.start(relative, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
-                        awaitText(connection, "/workspace> ")
+                        awaitText(connection, "/workspace $ ")
                         // Publish only after echo has closed the file; exists() alone can see an empty redirection.
                         assertEquals(
                             "ACCEPTED",
@@ -175,8 +175,9 @@ class ProotTerminalSessionDeviceTest {
     ) {
         val first = terminal.attach()
         try {
-            awaitText(first, "/workspace> ")
+            awaitText(first, "/workspace $ ")
             verifyDirectoryPrompt(first)
+            verifyDiskFree(first, directory)
             assertTrue(runCatching { terminal.attach() }.isFailure)
             assertEquals(
                 "ACCEPTED",
@@ -207,7 +208,7 @@ class ProotTerminalSessionDeviceTest {
     }
 
     private suspend fun verifyDirectoryPrompt(connection: ManualTerminal.Connection) {
-        val name = "long directory name that should remain completely visible"
+        val name = "项目 long directory name that should remain completely visible"
         val path = "one/two/$name"
 
         suspend fun command(
@@ -217,10 +218,27 @@ class ProotTerminalSessionDeviceTest {
             assertEquals("ACCEPTED", connection.write("$text\n".toByteArray()))
             awaitText(connection, prompt)
         }
-        command("mkdir -p '$path' && cd one/two", "/workspace/one/two> ")
-        command("cd '$name'", ".../one/two/$name> ")
-        command("cd /", "/> ")
-        command("cd /workspace", "/workspace> ")
+        command("mkdir -p '$path' && cd one", "/workspace/one $ ")
+        command("cd two", "…/one/two $ ")
+        command("cd '$name'", "…/two/$name $ ")
+        command("cd", "~ $ ")
+        command("cd /", "/ $ ")
+        command("cd /workspace", "/workspace $ ")
+    }
+
+    private suspend fun verifyDiskFree(
+        connection: ManualTerminal.Connection,
+        directory: File,
+    ) {
+        val command =
+            "df -lh >df.out 2>df.err; ok=\$?; df -lh /missing-terminal-fixture >missing.out 2>missing.err; " +
+                "printf '%s %s' \"\$ok\" \"\$?\" >df.status; printf 'DF_%s\\n' complete\n"
+        assertEquals("ACCEPTED", connection.write(command.toByteArray()))
+        awaitText(connection, "DF_complete")
+        assertEquals("0 1", File(directory, "df.status").readText())
+        assertEquals("", File(directory, "df.err").readText())
+        assertTrue(File(directory, "df.out").readLines().any { it.endsWith(" /workspace") })
+        assertTrue(File(directory, "missing.err").readText().contains("/missing-terminal-fixture"))
     }
 
     private fun verifyRetainedAdmission() {

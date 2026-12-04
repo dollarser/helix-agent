@@ -41,7 +41,7 @@ object ProotHandshakeClient {
             data.writeInt(ProotRuntimeProtocol.PROTOCOL_VERSION)
             val handled = binder.transact(ProotRuntimeProtocol.TX_HANDSHAKE, data, reply, 0)
             if (!handled) return Outcome.Failed(UnavailableCause.BIND_REFUSED)
-            // Consume the status word. This protocol carries NO cross-APK exceptions
+            // Consume the status word. This protocol carries NO cross-process exceptions
             // (the server answers with a status byte in every path), so the old API's
             // returned exception is always null here and the new API (34+, void
             // readException that throws) has nothing to throw.

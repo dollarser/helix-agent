@@ -1,4 +1,4 @@
-package com.helix.runtime.proot.core
+package com.hilex.runtime.proot.core
 
 import java.io.File
 import java.io.FileOutputStream
@@ -224,6 +224,7 @@ object TarStream {
         private val stream: InputStream,
     ) {
         private val block = ByteArray(BLOCK)
+        private val payloadBuffer = ByteArray(65536)
         private var pendingName: String? = null
         private var pendingLink: String? = null
 
@@ -264,9 +265,8 @@ object TarStream {
         /** Skips [size] payload bytes plus block padding. */
         fun skipPayload(size: Long) {
             var remaining = size
-            val buf = ByteArray(65536)
             while (remaining > 0) {
-                val n = stream.read(buf, 0, minOf(buf.size, remaining.toInt()))
+                val n = stream.read(payloadBuffer, 0, minOf(payloadBuffer.size, remaining.toInt()))
                 if (n < 0) throw TarStreamException("truncated tar payload")
                 remaining -= n
             }
@@ -279,11 +279,10 @@ object TarStream {
             size: Long,
         ) {
             var remaining = size
-            val buf = ByteArray(65536)
             while (remaining > 0) {
-                val n = stream.read(buf, 0, minOf(buf.size, remaining.toInt()))
+                val n = stream.read(payloadBuffer, 0, minOf(payloadBuffer.size, remaining.toInt()))
                 if (n < 0) throw TarStreamException("truncated tar payload")
-                out.write(buf, 0, n)
+                out.write(payloadBuffer, 0, n)
                 remaining -= n
             }
             skipPadding(size)
@@ -385,7 +384,7 @@ private fun headerField(
     block: ByteArray,
     start: Int,
     len: Int,
-): String = String(block, start, len, Charsets.UTF_8).trimEnd(' ').trimEnd()
+): String = String(block, start, len, Charsets.UTF_8).trimEnd('\u0000').trimEnd()
 
 /**
  * Parses an octal field. Real tar headers pad the field with a NUL (and a

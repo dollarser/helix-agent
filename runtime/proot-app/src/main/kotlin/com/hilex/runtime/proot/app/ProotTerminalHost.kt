@@ -219,6 +219,7 @@ private fun prepareLaunch(
                 when (failure.state) {
                     RuntimeInstallationState.UPDATE_REQUIRED -> "ENVIRONMENT_UPDATE_REQUIRED"
                     RuntimeInstallationState.DAMAGED -> "ENVIRONMENT_DAMAGED"
+                    RuntimeInstallationState.RECOVERY_AVAILABLE -> "ENVIRONMENT_RECOVERY_AVAILABLE"
                     RuntimeInstallationState.RESET_REQUIRED -> "ENVIRONMENT_RESET_REQUIRED"
                     else -> "ENVIRONMENT_PREPARATION_FAILED"
                 },

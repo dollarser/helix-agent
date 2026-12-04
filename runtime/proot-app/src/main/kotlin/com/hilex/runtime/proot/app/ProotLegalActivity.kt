@@ -8,15 +8,14 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.toColorInt
 import com.hilex.runtime.proot.core.RuntimeLockCodec
 
 /**
  * The OFFLINE legal / build-manifest page (roadmap HXA-087 法律页; architecture doc
  * section 9 + doc 10 必测: 所有第三方许可证和源码信息可离线查看).
  *
- * Same user-gated shape as [ProotRepairActivity]: exported behind the set's
- * signature permission, NO launcher icon. The ONLY caller is the main app's
- * user-click "许可证与来源" button (an explicit intent with this class name).
+ * The main app opens this non-exported activity by explicit component from the legal entry.
  *
  * Deliberately plain views (no UI framework dependency): a title, one scrollable
  * text block (offline notice + build manifest + per-component source/license +
@@ -26,30 +25,31 @@ import com.hilex.runtime.proot.core.RuntimeLockCodec
 class ProotLegalActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val ui = runtimeUiContext()
         val root =
-            LinearLayout(this).apply {
+            LinearLayout(ui).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(16), dp(16), dp(16))
             }
         val title =
-            TextView(this).apply {
+            TextView(ui).apply {
                 setText(R.string.proot_legal_title)
                 textSize = 20f
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(0, 0, 0, dp(16))
             }
         val body =
-            TextView(this).apply {
+            TextView(ui).apply {
                 textSize = 14f
                 setTextIsSelectable(true)
             }
         val scrollView =
-            ScrollView(this).apply {
+            ScrollView(ui).apply {
                 addView(body)
                 isVerticalScrollBarEnabled = true
             }
         val closeButton =
-            Button(this).apply {
+            Button(ui).apply {
                 setText(R.string.proot_legal_done)
                 gravity = Gravity.CENTER
                 setOnClickListener { finish() }
@@ -70,11 +70,11 @@ class ProotLegalActivity : Activity() {
                     RuntimeLockCodec.parse(
                         assets.open("runtime/runtime-lock.json").bufferedReader().use { it.readText() },
                     )
-                ProotLegalPage.build(this, lock)
+                ProotLegalPage.build(ui, lock)
             }.fold(
                 onSuccess = { it },
                 onFailure = {
-                    getString(R.string.proot_legal_unavailable, it.message?.take(120))
+                    ui.getString(R.string.proot_legal_unavailable, it.message?.take(120))
                 },
             )
     }
@@ -90,8 +90,8 @@ class ProotLegalActivity : Activity() {
         val dark =
             resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val foreground = android.graphics.Color.parseColor(if (dark) "#E6E0E9" else "#1D1B20")
-        val surface = android.graphics.Color.parseColor(if (dark) "#141218" else "#FFFBFE")
+        val foreground = (if (dark) "#E6E0E9" else "#1D1B20").toColorInt()
+        val surface = (if (dark) "#141218" else "#FFFBFE").toColorInt()
         root.setBackgroundColor(surface)
         title.setTextColor(foreground)
         body.setTextColor(foreground)

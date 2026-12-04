@@ -5,7 +5,7 @@ package com.hilex.runtime.proot.core
  * local-code-execution section 6.3/6.4).
  *
  * `runtime-lock.json` is the 唯一版本真相 (single version truth) for every native/runtime
- * asset that ships inside the signed `com.hilex.runtime.proot` APK: PRoot, the Alpine
+ * asset that ships inside the developer APK: PRoot, the Alpine
  * minirootfs archive (with its pre-installed package set) and any future component. URL,
  * version, size, SHA-256, license and source (repository/ref/patches) are ALL read from the
  * parsed lock at build time (HXA-081 asset fetch/verify), install time (HXA-082) and display

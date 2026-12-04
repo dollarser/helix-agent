@@ -3,6 +3,8 @@ package com.hilex.runtime.proot.core
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -96,6 +98,15 @@ object RootFsInstaller {
         try {
             val active = InstallState.readActivation(root, "active.json")
             val rollback = InstallState.readActivation(root, "rollback.json")
+            if (active == null) {
+                check(rollback == null && checkNotNull(root.listFiles()).none { it.name.startsWith("inst_") }) {
+                    "Activation record missing; explicit maintenance required"
+                }
+            } else {
+                check(Files.isDirectory(File(root, active.installId).toPath(), NOFOLLOW_LINKS)) {
+                    "Active installation directory missing"
+                }
+            }
             val swept = InstallState.sweepOrphans(root, active?.installId, rollback?.installId)
             val installId = request.facts.installIdGenerator()
             RuntimeManifestCodec.checkInstallId(installId)
@@ -118,7 +129,10 @@ object RootFsInstaller {
                 promote(staging, root, installId, partial)
                 stage = "activate"
                 val newRollbackId = InstallState.writeActivations(root, active, installId, request.facts.nowEpochMs)
-                InstallState.deleteOldRollback(root, rollback)
+                // An interrupted swap can leave both old pointers naming the new rollback.
+                if (rollback != null && rollback.installId != newRollbackId) {
+                    RuntimeTreeDeletion.remove(File(root, rollback.installId))
+                }
                 return InstallOutcome.Success(
                     installId = installId,
                     rollbackId = newRollbackId,

@@ -63,14 +63,10 @@ class GuestMediaTest {
     }
 
     @Test
-    fun `system binds and guest library identity are explicit`() {
-        val binds = GuestMedia.bindings("/data/app/native libs", "/data/user/0/tmp/scripts", setOf("/system", "/apex"))
+    fun `media binds only the guest libraries and commands`() {
+        val binds = GuestMedia.bindings("/data/app/native libs", "/data/user/0/tmp/scripts")
         assertEquals(
             listOf(
-                "-b",
-                "/apex",
-                "-b",
-                "/system",
                 "-b",
                 "/data/app/native libs:/data/helix-media/lib",
                 "-b",
@@ -84,33 +80,15 @@ class GuestMediaTest {
     @Test
     fun `media executables select Android data linker route without binding host data`() {
         assertEquals("/data/helix-media", GuestMedia.GUEST_ROOT)
-        val binds = GuestMedia.bindings("/apk/lib", "/private/commands", setOf("/system", "/apex"))
+        val binds = GuestMedia.bindings("/apk/lib", "/private/commands")
         assertTrue(binds.contains("/apk/lib:/data/helix-media/lib"))
-        assertFalse(GuestMedia.systemPaths.contains("/data"))
         assertFalse(binds.contains("/data"))
         assertFalse(binds.any { it.startsWith("/data:") })
     }
 
-    @Test
-    fun `readable linker config is bound without requiring directory access`() {
-        val binds = GuestMedia.bindings("/native", "/scripts", setOf("/system", "/apex", GuestMedia.LINKER_CONFIG))
-        assertTrue(binds.contains(GuestMedia.LINKER_CONFIG))
-        assertFalse(binds.contains("/linkerconfig"))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `missing bionic environment cannot masquerade as musl`() {
-        GuestMedia.bindings("/native", "/scripts", setOf("/system"))
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `arbitrary private system binds are rejected`() {
-        GuestMedia.bindings("/native", "/scripts", setOf("/system", "/apex", "/data"))
-    }
-
     @Test(expected = IllegalArgumentException::class)
     fun `bind delimiter in a host path is rejected`() {
-        GuestMedia.bindings("/native:/", "/scripts", setOf("/system", "/apex"))
+        GuestMedia.bindings("/native:/", "/scripts")
     }
 
     @Test

@@ -165,7 +165,9 @@ class LinuxRunToolE2eDeviceTest {
                     put(
                         "script",
                         JsonPrimitive(
-                            "cat /workspace/${source.name} > result.txt" +
+                            ANDROID_SHELL_IDENTITY_CHECK +
+                                " > android-shell.txt" +
+                                " && cat /workspace/${source.name} > result.txt" +
                                 " && python3 -c \"from pathlib import Path; " +
                                 "p=Path('/workspace/${source.name}'); " +
                                 "assert p.read_bytes()==b'SEED-FROM-MAIN-APP\\n'; " +
@@ -216,6 +218,10 @@ class LinuxRunToolE2eDeviceTest {
             val out = completed.output.jsonObject
             assertEquals("SUCCEEDED", out["state"]!!.jsonPrimitive.content)
             assertEquals("0", out["exitCode"]!!.jsonPrimitive.content)
+            assertEquals(
+                expectedAndroidShellIdentity(),
+                File(sourceDirectory, "android-shell.txt").readLines(),
+            )
             assertTrue(out["stdout"]!!.jsonPrimitive.content.contains("TOOL_OUT"))
             assertTrue(out["stderr"]!!.jsonPrimitive.content.contains("PYTHON_READ_OK"))
             assertEquals("MODIFIED_IN_PLACE", source.readText())

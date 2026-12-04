@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bundled_runtime_title">内置运行组件</string>
-    <string name="bundled_runtime_note">Developer 已内置订阅与 PRoot，无需另装应用。旧组件账号需重新登录，PRoot 需初始化并验证；旧任务不会自动重放。PRoot 与 Helix 共享数据和网络权限，请只执行信任的命令。</string>
+    <string name="bundled_runtime_note">Developer 已内置订阅与 PRoot，无需另装应用。旧组件账号需重新登录，PRoot 需初始化并验证；旧任务不会自动重放。PRoot 与 Hilex 共享数据和网络权限，请只执行信任的命令。</string>
     <string name="bundled_subscriptions">订阅账号与网络设置</string>
     <string name="bundled_proot">初始化或修复 PRoot</string>
 </resources>

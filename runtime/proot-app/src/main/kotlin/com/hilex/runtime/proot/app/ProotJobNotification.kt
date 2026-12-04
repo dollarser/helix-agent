@@ -18,10 +18,7 @@ import android.content.Intent
  *   (and with it the notification) is reclaimable — a job that survives an
  *   unbind is an orphan the next start sweeps, it is never guaranteed to
  *   outlive its client.
- * - The stop action is a signature-permission-protected broadcast (the same
- *   permission that guards the service): only same-signed-set APKs (the main
- *   app, the developer test APK) can trigger it. The receiver is the ONLY
- *   non-bind surface of the companion besides the repair activity.
+ * - The stop action uses an immutable PendingIntent scoped to the host package.
  * - The notification carries the job id only — no command text, no
  *   environment, no paths: nothing secret or model-context-shaped reaches
  *   the system tray.

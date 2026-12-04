@@ -31,14 +31,14 @@ internal class ProotTerminalLaunch(
         check(bridge.canExecute()) { "Missing packaged manual terminal bridge" }
         val commands = AndroidTerminalCommands.resolve(context)
         val hostEnvironment =
-            androidRuntimeVariables.mapNotNull { key -> System.getenv(key)?.let { "$key=$it" } } + "TERM=xterm-256color"
-        val guest =
+            androidRuntimeVariables.mapNotNull { key -> System.getenv(key)?.let { "$key=$it" } } +
+                listOf("TERM=xterm-256color", "ENV=/dev/null", "PS1=$HOST_DIRECTORY_PROMPT")
+        val rootfs = File(install, "rootfs")
+        val df = File(temporary, "terminal-df")
+        context.assets.open("runtime/terminal/df").use { input -> df.outputStream().use(input::copyTo) }
+        ProotGuestMedia.setCommandPermissions(df)
+        val bindings =
             listOf(
-                "/system/bin/linker64",
-                File(install, "bin/proot").path,
-                "--kill-on-exit",
-                "-r",
-                File(install, "rootfs").path,
                 "-b",
                 "/dev",
                 "-b",
@@ -53,13 +53,14 @@ internal class ProotTerminalLaunch(
                 "${bridge.path}:/helix-manual/bin/su",
                 "-b",
                 "${bridge.path}:/helix-manual/bin/rish",
-            ) + media.bindings +
-                listOf(
-                    "-w",
-                    "/workspace",
-                    "/bin/sh",
-                    "-i",
-                )
+                "-b",
+                "${df.path}:/helix-manual/bin/df",
+            ) + AndroidSystemBindings.arguments() + media.bindings + ProotPathAccess.shellBindings(context) +
+                ProotDnsBindings.arguments(context, rootfs, temporary)
+        val guest =
+            listOf("/system/bin/linker64", File(install, "bin/proot").path, "--kill-on-exit", "-0", "-r", rootfs.path) +
+                bindings + TerminalMountTable.binding(rootfs, bindings, temporary) +
+                listOf("-w", "/workspace", "/bin/sh", "-i")
         argv =
             listOf(bridge.path, "--manual-pty") +
             listOf(hostEnvironment, commands.getValue("su"), commands.getValue("rish")).flatMap {
@@ -84,11 +85,6 @@ internal class ProotTerminalLaunch(
     fun spawn(): ProotPtyProcess = ProotPtyProcess.spawn(argv, environment)
 
     private companion object {
-        // Interactive ash expands PS1 for each prompt. Keep the last three components at any name length.
-        const val DIRECTORY_PROMPT =
-            "\$(p=\${PWD#/}; prefix=/; while [ \"\${p#*/*/*/}\" != \"\$p\" ]; do " +
-                "p=\${p#*/}; prefix=.../; done; printf '%s%s' \"\$prefix\" \"\$p\")> "
-
         val androidRuntimeVariables =
             listOf(
                 "PATH",

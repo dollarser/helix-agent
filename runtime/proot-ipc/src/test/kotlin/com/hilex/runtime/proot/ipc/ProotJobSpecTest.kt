@@ -6,6 +6,8 @@
 package com.hilex.runtime.proot.ipc
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -27,6 +29,15 @@ class ProotJobSpecTest {
             maxOutputBytes = 1_048_576L,
             inputManifestSha256 = "0".repeat(64),
         )
+
+    @Test fun snapshotsAndSkillBundlesCannotOptIntoShellVolumes() {
+        assertFalse(base.bindSharedVolumes)
+        assertThrows(IllegalArgumentException::class.java) { base.copy(bindSharedVolumes = true) }
+        val shell = base.copy(workspacePath = "/test", workspaceWitness = "source", bindSharedVolumes = true)
+        assertThrows(IllegalArgumentException::class.java) {
+            shell.copy(scriptDirectory = "/skill", scriptSnapshotHash = "a".repeat(64))
+        }
+    }
 
     @Test
     fun aValidSpecIsAccepted() {

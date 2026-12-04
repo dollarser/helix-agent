@@ -6,7 +6,6 @@ import com.hilex.feature.conversation.R as ConversationR
 
 internal const val SETUP_READINESS_ROUTE = "setup/readiness"
 internal const val SETUP_CAPABILITIES_ROUTE = "setup/capabilities"
-internal const val SETUP_RUNTIME_ROUTE = "setup/runtime"
 internal const val CONVERSATION_HISTORY_ROUTE = "conversation/history"
 internal const val PROJECT_MANAGEMENT_ROUTE = "conversation/projects"
 internal const val PROJECT_HISTORY_ROUTE = "conversation/history/{projectId}"
@@ -36,7 +35,6 @@ private val secondaryTitles =
         CONVERSATION_SETTINGS_ROUTE to ConversationR.string.session_settings_title,
         SETUP_READINESS_ROUTE to R.string.nav_readiness,
         SETUP_CAPABILITIES_ROUTE to R.string.nav_capabilities,
-        SETUP_RUNTIME_ROUTE to R.string.setup_runtime_title,
         EXPERTS_ROUTE to R.string.expert_library,
         SETTINGS_DEFAULTS_ROUTE to R.string.settings_defaults_title,
         SETTINGS_PERMISSIONS_ROUTE to R.string.settings_permissions_safety_title,

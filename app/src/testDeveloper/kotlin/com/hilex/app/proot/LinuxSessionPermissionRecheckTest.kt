@@ -68,6 +68,17 @@ class LinuxSessionPermissionRecheckTest {
         assertEquals("SESSION_OPERATION_DENIED", codeOf(failed))
     }
 
+    @Test fun shellCannotPromiseExternalReadOrWriteContainmentAtSubmit() {
+        for (name in listOf(LinuxRunTool.NAME, DetachedJobTools.START)) {
+            for (effect in listOf(OperationEffect.FILE_READ_EXTERNAL, OperationEffect.FILE_MUTATION_EXTERNAL)) {
+                val gate = recheck(SessionPermissionConfig.custom(mapOf(effect to OperationRule.DENY)))
+                val refused = gate.check(linuxCall().copy(originalToolName = name)) as ToolExecutorResult.Failed
+                assertEquals("SESSION_OPERATION_DENIED", codeOf(refused))
+                assertTrue(refused.sideEffectFree)
+            }
+        }
+    }
+
     @Test
     fun aTighteningToAskStillProceedsWithTheHeldProof() {
         // WORKSPACE mode asks for COMMAND_EXECUTION, but this exact call already consumed the

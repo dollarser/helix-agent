@@ -27,6 +27,8 @@ class ProotMediaJobDeviceTest {
         DetachedJobJourneyFixture(app).use { f ->
             f.start(
                 "set -eu; mkdir -p output; " +
+                    ANDROID_SHELL_IDENTITY_CHECK +
+                    " > shell.txt; " +
                     "ffmpeg -nostdin -v error -f s16le -ar 16000 -ac 1 -i /workspace/input.pcm " +
                     "-t 1 -c:a flac output/audio.flac; " +
                     "ffprobe -v error -show_streams -of json output/audio.flac > output/probe.json; " +
@@ -56,6 +58,8 @@ class ProotMediaJobDeviceTest {
             }
             val record = f.awaitTerminal()
             assertEquals(ProotJobState.SUCCEEDED, record.state)
+            val expectedShell = expectedAndroidShellIdentity()
+            assertEquals(expectedShell, File(f.output.parentFile, "shell.txt").readLines())
             repeat(2) {
                 assertEquals(
                     BackgroundJobActionOutcome.SETTLED,

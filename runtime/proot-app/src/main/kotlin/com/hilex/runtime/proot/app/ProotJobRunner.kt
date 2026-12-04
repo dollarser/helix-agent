@@ -441,11 +441,15 @@ class ProotJobRunner private constructor(
                     // unescaped command string.
                     is ProotJobCommand.Script -> listOf("/bin/sh", "-c", command.script)
                 }
+            val volumes = if (spec.bindSharedVolumes) ProotPathAccess.shellBindings(context) else emptyList()
+            val rootfs = File(installDir, "rootfs")
+            val dns = ProotDnsBindings.arguments(context, rootfs, jobTmp)
             val prootArgs =
                 listOf(
                     File(installDir, "bin/proot").absolutePath,
+                    "-0",
                     "-r",
-                    File(installDir, "rootfs").absolutePath,
+                    rootfs.absolutePath,
                     "-b",
                     "/dev",
                     "-b",
@@ -454,7 +458,7 @@ class ProotJobRunner private constructor(
                     "${jobTmp.absolutePath}:/tmp",
                     "-b",
                     "${workspace.absolutePath}:/workspace",
-                ) + media.bindings +
+                ) + AndroidSystemBindings.arguments() + media.bindings + volumes + dns +
                     listOf(
                         "-w",
                         if (spec.relativeWorkingDirectory.isEmpty()) {

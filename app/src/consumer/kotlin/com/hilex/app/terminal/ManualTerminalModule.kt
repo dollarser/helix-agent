@@ -9,6 +9,7 @@ internal object ManualTerminalModule {
     fun open(
         context: Context,
         directory: String,
+        openLinuxEnvironment: Boolean = false,
     ) = Unit
 
     @Suppress("UnusedParameter", "FunctionOnlyReturningConstant") // Deliberate consumer flavor seam.

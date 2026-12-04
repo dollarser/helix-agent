@@ -1,34 +1,36 @@
 package com.hilex.app.proot
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
-import com.hilex.app.R
+import com.hilex.app.application.runtime.ProotInstallationStatus
+import com.hilex.app.terminal.ManualTerminalActivity
+import com.hilex.app.terminal.ManualTerminalModule
+import com.hilex.app.test.PrivateRepairWindow
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
+import com.hilex.app.ui.SETUP_CAPABILITIES_ROUTE
 import com.hilex.app.ui.container
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
-import com.hilex.core.model.SafetyProfile
 import com.hilex.runtime.proot.app.ProotNative
 import com.hilex.runtime.proot.app.ProotRuntimeInstaller
 import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
 import com.hilex.runtime.proot.core.InstallOutcome
 import com.hilex.runtime.proot.core.RootFsInstaller
 import com.hilex.runtime.proot.ipc.ProotRuntimeAvailability
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.hilex.runtime.proot.app.R as RepairR
 
 /** Installed files drive readiness; entering settings or returning never repairs them. */
 @RunWith(AndroidJUnit4::class)
@@ -64,10 +66,12 @@ class CapabilityReadinessRuntimeDeviceTest {
             compose.navigateTo("setup/readiness")
             compose.onNodeWithTag("capability-readiness-goal-linux").performClick()
             waitRuntimeItem()
+            val sourceResources = compose.activity.resources
             compose.onNodeWithTag("capability-readiness-action-manage-runtime").performClick()
-            compose.onNodeWithTag("screen-setup-runtime").assertIsDisplayed()
-            compose.onNodeWithTag("settings-proot-manage").assertIsDisplayed()
-            org.junit.Assert.assertEquals("damaged", manifest.readText())
+            PrivateRepairWindow.awaitStatus(sourceResources.getString(RepairR.string.proot_environment_damaged))
+            PrivateRepairWindow.backToCaller(compose.activityRule.scenario)
+            compose.onNodeWithTag("capability-readiness-action-manage-runtime").assertIsDisplayed()
+            assertEquals("damaged", manifest.readText())
         } finally {
             manifest.writeText(original)
         }
@@ -84,17 +88,24 @@ class CapabilityReadinessRuntimeDeviceTest {
         val store = compose.container().profileStore
         check(store.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         try {
-            compose.navigateTo("setup/runtime")
-            val ready = compose.activity.getString(R.string.settings_proot_verified)
-            waitForRuntimeStatus(ready)
-            compose.onNodeWithTag("settings-proot-verify").assertDoesNotExist()
-            compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            compose.navigateTo(SETUP_CAPABILITIES_ROUTE)
+            val sourceResources = compose.activity.resources
+            compose.activityRule.scenario.onActivity { source ->
+                source.startActivity(
+                    Intent(source, ManualTerminalActivity::class.java)
+                        .putExtra(ManualTerminalModule.OPEN_LINUX_ENVIRONMENT, true),
+                )
+            }
+            assertEquals(ProotInstallationStatus.PREPARED, ProotToolModule.installationStatus())
+            PrivateRepairWindow.awaitStatus(sourceResources.getString(RepairR.string.proot_runtime_installed))
+            PrivateRepairWindow.openLegal(sourceResources.getString(RepairR.string.proot_legal_title))
             manifest.writeText("damaged")
-            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-            val damaged = compose.activity.getString(R.string.settings_proot_damaged)
-            waitForRuntimeStatus(damaged)
-            compose.onNodeWithTag("settings-proot-status").assertTextContains(damaged, substring = true)
-            org.junit.Assert.assertEquals("damaged", manifest.readText())
+            PrivateRepairWindow.systemBack()
+            assertEquals(ProotInstallationStatus.DAMAGED, ProotToolModule.installationStatus())
+            PrivateRepairWindow.awaitStatus(sourceResources.getString(RepairR.string.proot_environment_damaged))
+            PrivateRepairWindow.backToCaller(compose.activityRule.scenario)
+            compose.onNodeWithTag("screen-capabilities").assertIsDisplayed()
+            assertEquals("damaged", manifest.readText())
         } finally {
             manifest.writeText(original)
         }
@@ -132,12 +143,6 @@ class CapabilityReadinessRuntimeDeviceTest {
                 .onAllNodesWithTag("capability-readiness-item-runtime")
                 .fetchSemanticsNodes()
                 .isNotEmpty()
-        }
-    }
-
-    private fun waitForRuntimeStatus(text: String) {
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

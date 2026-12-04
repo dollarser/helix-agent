@@ -50,6 +50,11 @@ internal object AndroidTerminalCommands {
                 "/system/bin",
                 "--nice-name=rish",
                 "rikka.shizuku.shell.ShizukuShellLoader",
+                // rish retains the server environment. Set only the prompt in the granted interactive shell.
+                "-c",
+                "ENV=/dev/null PS1=\"\$1\" exec /system/bin/sh -i",
+                "sh",
+                HOST_DIRECTORY_PROMPT,
             )
         } catch (missing: PackageManager.NameNotFoundException) {
             unavailable("Install and start Shizuku, then open a new terminal.")

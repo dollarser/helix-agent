@@ -25,7 +25,7 @@ data class DetachedJobBinding(
         jobId == spec.jobId && executionId == spec.executionId && inputManifestSha256 == spec.inputManifestSha256
 }
 
-/** Separate protocol: synchronous v2 submission never acquires a detached owner. */
+/** Separate protocol: synchronous submission never acquires a detached owner. */
 object DetachedJobProtocol {
     const val DESCRIPTOR = "com.hilex.runtime.proot.DetachedJob.v1"
     const val SERVICE = "com.hilex.runtime.proot.app.ProotDetachedJobService"

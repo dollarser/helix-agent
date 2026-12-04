@@ -30,7 +30,6 @@ class SettingsNavigationTest {
                 "settings/defaults",
                 SETTINGS_SYSTEM_PERMISSIONS_ROUTE,
                 "settings/permissions",
-                "setup/runtime",
             ),
             routes,
         )
@@ -47,20 +46,14 @@ class SettingsNavigationTest {
         assertFalse(settingsDrawerEntries.first().matches("settings-other"))
     }
 
-    @Test fun diagnosticsOwnsChecksWhileRuntimeHasItsOwnEntry() {
+    @Test fun diagnosticsOwnsChecksAndRuntimeIsNotAGlobalEntry() {
         listOf("setup", SETUP_READINESS_ROUTE, SETUP_CAPABILITIES_ROUTE).forEach { child ->
             assertEquals(
                 listOf(SETTINGS_AUDIT_ROUTE),
                 moreToolEntries.filter { it.matches(child) }.map { it.route },
             )
         }
-        assertEquals(
-            listOf(SETUP_RUNTIME_ROUTE),
-            settingsDrawerEntries
-                .filter {
-                    it.matches(SETUP_RUNTIME_ROUTE)
-                }.map { it.route },
-        )
+        assertTrue(settingsDrawerEntries.none { it.matches("setup/runtime") })
         assertTrue(settingsDrawerEntries.none { it.matches("setup-other/runtime") })
     }
 }

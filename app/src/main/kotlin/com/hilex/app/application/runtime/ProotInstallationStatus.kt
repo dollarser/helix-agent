@@ -7,5 +7,6 @@ internal enum class ProotInstallationStatus {
     PREPARED,
     UPDATE_REQUIRED,
     DAMAGED,
+    RECOVERY_AVAILABLE,
     RESET_REQUIRED,
 }

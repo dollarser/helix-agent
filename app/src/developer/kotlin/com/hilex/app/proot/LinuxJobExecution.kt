@@ -55,7 +55,7 @@ internal class LinuxJobExecution(
         if (gateState != LinuxRuntimeGate.READY) {
             return failed(
                 "PRoot Runtime unavailable: " + gateState.label +
-                    " — repair it from the in-app Runtime entry after a manual user " +
+                    " — repair it from Terminal > Environment after a manual user " +
                     "action; the next retry creates a new ToolCall/approval/jobId.",
             )
         }
@@ -83,13 +83,13 @@ internal class LinuxJobExecution(
         when (cause) {
             com.hilex.runtime.proot.ipc.UnavailableCause.LOCK_MISMATCH -> {
                 "the installed Linux environment no longer matches the bundled version — " +
-                    "ask the user to update or repair it in Environment details; " +
+                    "ask the user to update or repair it from Terminal > Environment; " +
                     "the next retry creates a new ToolCall/approval/jobId."
             }
 
             else -> {
                 "PRoot Runtime connection failed: " + cause.name +
-                    " — repair it from the in-app Runtime entry; nothing was submitted."
+                    " — repair it from Terminal > Environment; nothing was submitted."
             }
         }
 
@@ -182,6 +182,7 @@ internal class LinuxJobExecution(
                 maxOutputBytes = 8L * 1024L * 1024L,
                 inputManifestSha256 = inputSha,
                 workspacePath = call.resolvedWorkspacePath,
+                bindSharedVolumes = call.originalToolName == LinuxRunTool.NAME,
                 workspaceWitness = call.workspaceWitness,
                 artifactPaths = call.artifactPaths,
                 scriptDirectory = call.scriptDirectory,

@@ -33,7 +33,7 @@ import java.security.MessageDigest
  *
  * These tests run IN the companion process (androidTest target = the app), so
  * they drive the same [ProotJobRunner] singleton the service binder exposes;
- * the cross-APK Binder path itself is covered by the main app's E2E suite.
+ * the cross-process Binder path itself is covered by the main app's E2E suite.
  *
  * Every test ensures an ACTIVE runtime first (idempotent: the HXA-082 suite's
  * @After wipes the runtime dir, and test class order is not guaranteed).
