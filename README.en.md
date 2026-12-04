@@ -58,13 +58,13 @@ Root, Shizuku and accessibility provide different capabilities and cannot operat
 - Native JavaScript access is enabled by default in v0.0.13 unless you previously disabled it. A native script can use the app’s file and network permissions. Turn it off in **Settings → Permissions & safety** to isolate new scripts by default. Tool calls from scripts have a separate switch and use the conversation’s permissions.
 - Stopping a task leaves any changes already made in place. Check the file or target app before retrying an uncertain action. Before upgrading, save important material and check [what a local backup covers (Chinese)](docs/adr/workspace/008-content-backup.md).
 
-## Interface preview
+## Drafting a Douyin reply from Hilex chat
 
-Ask Hilex how to keep fresh basil from wilting, or use Mobile Use to open Douyin and explain its Chinese privacy prompt in English. In the second conversation, Hilex leaves the choice on screen for the user. Select either image to view it at full size.
+Hilex Pro opened Douyin on its background display, selected a video comment and typed `Thanks for sharing!`. The left image shows the phone’s main screen. The right enlarges the same Douyin window: the cursor is still at the end of the unsent reply. Faces, usernames and comment text are obscured.
 
-| Everyday chat · Keeping basil fresh | Mobile Use · Checking Douyin’s privacy options |
+| Hilex on the main screen | Reply field on the background display |
 | --- | --- |
-| [<img src="docs/assets/readme/daily-chat-en.png" width="250" alt="Hilex answers a question about keeping basil fresh with three storage tips">](docs/assets/readme/daily-chat-en.png) | [<img src="docs/assets/readme/mobile-use-en.png" width="250" alt="English conversation showing Hilex opening Douyin and explaining both privacy choices without selecting either one">](docs/assets/readme/mobile-use-en.png) |
+| [<img src="docs/assets/readme/douyin-comment-draft.png" width="350" alt="Hilex chat with a connected background display showing a reply being drafted on a Douyin video">](docs/assets/readme/douyin-comment-draft.png) | [<img src="docs/assets/readme/douyin-comment-draft-detail.png" width="350" alt="Detail of the same Douyin window showing the video, comment panel, cursor after the draft and Send button">](docs/assets/readme/douyin-comment-draft-detail.png) |
 
 ## Help and contribution
 

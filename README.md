@@ -58,17 +58,13 @@ Root、Shizuku 和无障碍能力不同，不能保证操作所有应用。Hilex
 - v0.0.13 默认开启 JavaScript 原生访问，保留此前关闭的选择。原生脚本能使用应用的文件和网络权限；要让新脚本默认隔离运行，可在「设置 → 权限与安全」关闭原生访问。脚本调用工具有独立开关，每次调用都遵循会话权限。
 - 停止任务会保留已经发生的改动。结果未知时，先检查文件或目标应用，再决定是否重试。升级前请另存重要内容，并核对[本地备份能恢复哪些数据](docs/adr/workspace/008-content-backup.md)。
 
-## 界面预览
+## 在 Hilex 对话里看抖音回复草稿
 
-左图是用冰箱里的食材做晚饭的对话。中图和右图记录了同一次手机操作：Hilex 打开抖音，读出隐私提示中的选项，把是否同意留给用户。点击图片可放大。
+Hilex Pro 在后台屏打开抖音，选中一条视频评论并输入 `Thanks for sharing!`。左图是手机主屏，右图放大了同一时刻的抖音小窗：光标还在句末，回复尚未发送。画面中的头像、昵称和评论内容已遮挡。
 
-| 日常对话 · 快手晚饭 | 手机操作 · 打开抖音 | 抖音中的隐私提示（局部） |
-| --- | --- | --- |
-| [<img src="docs/assets/readme/daily-chat-zh.png" width="250" alt="用户询问怎么用番茄、鸡蛋和冷饭做晚饭，Hilex 给出三步做法">](docs/assets/readme/daily-chat-zh.png) | [<img src="docs/assets/readme/mobile-use-zh.png" width="250" alt="Hilex 打开抖音，说明基本功能模式与同意并继续两个选项">](docs/assets/readme/mobile-use-zh.png) | [<img src="docs/assets/readme/douyin-privacy-zh.png" width="250" alt="抖音提示页上的两个按钮：不同意但仅使用基本功能模式、同意并继续">](docs/assets/readme/douyin-privacy-zh.png) |
-
-下图来自已登录抖音的真机。Hilex 在对话中调用手机操作工具，使用 Shizuku 后台屏打开抖音的「消息」页。右下角的小窗显示当时的消息列表。
-
-[<img src="docs/assets/readme/douyin-background-zh.png" width="250" alt="Hilex 对话正在执行手机操作，右下角后台屏预览显示抖音消息页">](docs/assets/readme/douyin-background-zh.png)
+| Hilex 主屏 | 后台屏输入细节 |
+| --- | --- |
+| [<img src="docs/assets/readme/douyin-comment-draft.png" width="350" alt="Hilex 对话显示后台屏已连接，抖音小窗中正在编辑视频评论回复">](docs/assets/readme/douyin-comment-draft.png) | [<img src="docs/assets/readme/douyin-comment-draft-detail.png" width="350" alt="同一后台小窗的局部：视频、评论面板、带光标的回复草稿及发送按钮">](docs/assets/readme/douyin-comment-draft-detail.png) |
 
 ## 帮助与贡献
 
