@@ -9,5 +9,7 @@ data class RecoveryInspectionSnapshot(
 )
 
 object RecoveryInspectionIdentity {
+    const val PROMPT_KIND = "recovery_inspection_prompt"
+
     fun requestId(parentTurnId: String): String = "auto-recovery:$parentTurnId"
 }

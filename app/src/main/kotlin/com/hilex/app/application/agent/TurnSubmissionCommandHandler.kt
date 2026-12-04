@@ -33,7 +33,8 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.input.ConversationReferenceKind
 import com.hilex.core.model.input.ConversationReferenceSnapshotInput
 import com.hilex.feature.conversation.application.ConversationTurnCommands
-import kotlinx.coroutines.CancellationException
+import com.hilex.feature.conversation.application.recovery.OriginalRecoveryEvidence
+import com.hilex.feature.conversation.application.recovery.RecoveryDisposition
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -54,7 +55,7 @@ internal class TurnSubmissionCommandHandler(
     private val workScope: CoroutineScope,
     private val agentLoop: TurnLoopRunner,
     private val executionHooks: (String) -> TurnExecutionHooks,
-    private val inspectOriginal: suspend (String) -> String,
+    private val inspectOriginal: suspend (String) -> OriginalRecoveryEvidence,
     private val promptTemplates: PromptTemplateSource,
 ) : ConversationTurnCommands {
     private val turnGate = turnEngine.executionGate
@@ -97,45 +98,38 @@ internal class TurnSubmissionCommandHandler(
             regenerateMessageId = command.regenerateMessageId,
         )
 
-    /** Refuse unavailable original bindings; failed executor reconciliation remains UNKNOWN. */
-    @Suppress("ReturnCount", "TooGenericExceptionCaught", "SwallowedException")
+    @Suppress("ReturnCount")
     override suspend fun inspectRecovery(
         parentId: String,
-        snapshot: RecoveryInspectionSnapshot,
-    ): TurnSubmissionResult {
-        if (admissionFacts.isDelegatedTurn(parentId)) return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
+        snapshot: RecoveryInspectionSnapshot?,
+    ): RecoveryDisposition {
+        if (admissionFacts.isDelegatedTurn(parentId)) return RecoveryDisposition.UNAVAILABLE
         val parentSessionId = admissionFacts.recoverySessionId(parentId)
-        val session =
-            admissionFacts.session(parentSessionId)
-                ?: return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
+        val session = admissionFacts.session(parentSessionId) ?: return RecoveryDisposition.UNAVAILABLE
         if (session.archivedAt != null || turnEngine.liveExecution.hasActive(session.id)) {
-            return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
+            return RecoveryDisposition.UNAVAILABLE
         }
-        if (session.providerId != snapshot.providerId || session.modelId != snapshot.modelId) {
-            return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
+        val inspection = inspectOriginal(parentId).inspectionPrompt() ?: return RecoveryDisposition.HOST_FINISHED
+        val limits = snapshot?.control?.budgets ?: return RecoveryDisposition.UNAVAILABLE
+        if (session.providerId != snapshot.providerId || session.modelId != snapshot.modelId ||
+            providerSnapshots.capture(snapshot.providerId, snapshot.modelId).encoded != snapshot.providerSnapshot
+        ) {
+            return RecoveryDisposition.UNAVAILABLE
         }
-        if (providerSnapshots.capture(snapshot.providerId, snapshot.modelId).encoded != snapshot.providerSnapshot) {
-            return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
+        val submission =
+            launchTurn(
+                text = promptTemplates.text("automatic-recovery").trim() + "\n\n" + inspection,
+                providerId = snapshot.providerId,
+                goalId = admissionFacts.recoveryGoalId(parentId),
+                requestedSessionId = parentSessionId,
+                controlOverride = snapshot.control.copy(mode = AgentMode.PLAN, budgets = limits),
+                clientRequestId = RecoveryInspectionIdentity.requestId(parentId),
+                recoveryParent = parentId,
+            )
+        return when (submission) {
+            is TurnSubmissionResult.Started -> RecoveryDisposition.AGENT_STARTED
+            is TurnSubmissionResult.Blocked -> RecoveryDisposition.UNAVAILABLE
         }
-        val executorObservation =
-            try {
-                inspectOriginal(parentId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                "Original executor reconciliation unavailable; effects remain unknown."
-            }
-        val goalId = admissionFacts.recoveryGoalId(parentId)
-        val limits = snapshot.control.budgets ?: return blocked(TurnSubmissionBlock.RECOVERY_UNAVAILABLE)
-        return launchTurn(
-            text = promptTemplates.text("automatic-recovery").trim() + "\n\n" + executorObservation,
-            providerId = snapshot.providerId,
-            goalId = goalId,
-            requestedSessionId = parentSessionId,
-            controlOverride = snapshot.control.copy(mode = AgentMode.PLAN, budgets = limits),
-            clientRequestId = RecoveryInspectionIdentity.requestId(parentId),
-            recoveryParent = parentId,
-        )
     }
 
     /** Trusted delivery preparation passes identity/version, never a caller-controlled Room row. */

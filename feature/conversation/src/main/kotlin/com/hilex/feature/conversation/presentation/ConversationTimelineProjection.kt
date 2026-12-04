@@ -17,6 +17,22 @@ sealed class ConversationRow(
         val firstTool: Boolean,
     ) : ConversationRow(content.key)
 
+    class Process(
+        val firstKey: String,
+        val turnId: String,
+        val messages: Int,
+        val calls: Int,
+        val firstTool: Boolean,
+        val expanded: Boolean,
+    ) : ConversationRow("process-$firstKey")
+
+    class LiveProcess(
+        val entry: ConversationEntry,
+        val state: TurnState,
+        val hasDetails: Boolean,
+        val expanded: Boolean,
+    ) : ConversationRow("live-process-${entry.key}")
+
     class Operations(
         val entry: ConversationEntry,
     ) : ConversationRow("operations-${entry.key}")
@@ -39,6 +55,7 @@ sealed class ConversationRow(
 class ConversationTimelineProjection internal constructor(
     val rows: List<ConversationRow>,
 ) {
+    val hasLiveProcess = rows.any { it is ConversationRow.LiveProcess }
     val emptyConversation = ConversationRow.Empty in rows
     val messageIndices: Map<String, Int> =
         buildMap {
@@ -49,16 +66,28 @@ class ConversationTimelineProjection internal constructor(
         }
 }
 
-internal fun conversationHistoryRows(screen: ChatScreenState): List<ConversationRow> {
+internal fun conversationHistoryRows(
+    screen: ChatScreenState,
+    expandedProcesses: Set<String> = emptySet(),
+    revealProcesses: Boolean = false,
+): List<ConversationRow> {
     val turnsById = screen.turns.associateBy { it.id }
     return buildList {
         for (entry in conversationEntries(screen, turnsById)) {
-            var seenTool = false
-            for (content in groupCompletedTools(entry.timeline)) {
-                val tool = content !is ConversationContent.Message
-                add(ConversationRow.Content(entry, content, tool && !seenTool))
-                if (tool) seenTool = true
-            }
+            val turn = turnsById[entry.key] ?: screen.activeTurn?.takeIf { it.id == entry.key }
+            val active = screen.activeTurn?.takeIf { it.id == entry.key }
+            val live =
+                active
+                    ?.takeUnless { revealProcesses || entry.key in screen.recoveryPanels }
+                    ?.let { liveProcessRows(entry, it.state, expandedProcesses) }
+            addAll(
+                live
+                    ?: processHistoryRows(
+                        entry,
+                        turn?.state == TurnState.COMPLETED && !revealProcesses,
+                        expandedProcesses,
+                    ),
+            )
             if (entry.recoveries.isNotEmpty()) add(ConversationRow.Operations(entry.copy(tools = emptyList())))
             if (entry.key != screen.activeTurn?.id) {
                 turnsById[entry.key]?.let { addError(it, active = false) }

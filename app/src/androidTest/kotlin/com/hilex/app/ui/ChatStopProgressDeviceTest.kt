@@ -10,17 +10,17 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hilex.app.MainActivity
+import com.hilex.app.R
+import com.hilex.app.provider.LoopbackModelServer
+import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.provider.api.ProbeOutcome
-import com.hilex.app.MainActivity
-import com.hilex.app.R
-import com.hilex.app.provider.LoopbackModelServer
-import com.hilex.app.provider.ProviderDraft
-import com.hilex.app.sendTestMessage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,7 +79,7 @@ class ChatStopProgressDeviceTest {
                     chat.screen.value.messages
                         .any { it.role == "user" },
                 )
-                compose.onNodeWithTag("chat-turn-progress").assertIsDisplayed()
+                assertLiveProgress(requireNotNull(chat.screen.value.activeTurn).id)
                 compose.onNodeWithTag("chat-empty-hint").assertDoesNotExist()
                 captureChatLayout(compose.activity, "running")
                 when {
@@ -99,6 +99,11 @@ class ChatStopProgressDeviceTest {
                 prepareChatLayoutLanguage(compose, restore = true)
             }
         }
+    }
+
+    private fun assertLiveProgress(turnId: String) {
+        compose.onNodeWithTag("live-process-$turnId").assertIsDisplayed()
+        compose.onNodeWithTag("chat-turn-progress").assertDoesNotExist()
     }
 
     private fun awaitConfiguration(

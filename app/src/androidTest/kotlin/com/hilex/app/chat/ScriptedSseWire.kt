@@ -161,11 +161,12 @@ fun toolCallStream(
     callId: String,
     name: String,
     arguments: String,
+    preface: String = "",
 ): String =
     sseChunk(
         "{\"id\":\"chatcmpl-e2e\",\"object\":\"chat.completion.chunk\"," +
             "\"choices\":[{\"index\":0," +
-            "\"delta\":{\"role\":\"assistant\",\"content\":\"\"," +
+            "\"delta\":{\"role\":\"assistant\",\"content\":${jsonString(preface)}," +
             "\"tool_calls\":[{\"id\":\"$callId\",\"index\":0," +
             "\"type\":\"function\"," +
             "\"function\":{\"name\":$name,\"arguments\":${jsonString(arguments)}}}]}," +

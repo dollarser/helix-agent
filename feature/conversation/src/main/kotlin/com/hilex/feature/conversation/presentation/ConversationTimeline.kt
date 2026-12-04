@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hilex.feature.conversation.R
 import com.hilex.ui.shared.IndicatedLazyColumn
+
+internal val LocalPauseTimelineFollowing = staticCompositionLocalOf<() -> Unit> { {} }
 
 private fun LazyListState.endAnchorVisible(): Boolean {
     val layout = layoutInfo
@@ -113,15 +117,17 @@ private fun FollowingTimeline(
         }
     }
     Box(modifier) {
-        IndicatedLazyColumn(
-            state = state,
-            modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag("chat-timeline"),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            content()
-            item(key = "timeline-end") {
-                Spacer(Modifier.fillMaxWidth().height(1.dp).testTag("chat-timeline-end"))
+        CompositionLocalProvider(LocalPauseTimelineFollowing provides remember { { following = false } }) {
+            IndicatedLazyColumn(
+                state = state,
+                modifier = Modifier.fillMaxSize().nestedScroll(connection).testTag("chat-timeline"),
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                content()
+                item(key = "timeline-end") {
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).testTag("chat-timeline-end"))
+                }
             }
         }
         if (followContent && !following && state.canScrollForward) {

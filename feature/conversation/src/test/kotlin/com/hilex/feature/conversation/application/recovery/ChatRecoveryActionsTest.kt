@@ -37,7 +37,11 @@ class ChatRecoveryActionsTest {
                 )
             val actions =
                 ChatRecoveryActions(
-                    store = facts(listOf("unknown", "success")),
+                    store =
+                        facts(listOf("unknown", "success")) { turn, session ->
+                            calls += "select:$turn:$session"
+                            emptyList()
+                        },
                     proot = proot,
                     workScope = this,
                     screenState = MutableStateFlow(screen()),
@@ -54,17 +58,18 @@ class ChatRecoveryActionsTest {
             assertEquals(
                 listOf(
                     "subscription:original:model:false",
-                    "subscription-output:original:model:false",
+                    "subscription-output:original:model:true",
                     "inspect:original:unknown:false",
                     "collect:original:unknown:true",
                     "inspect:original:success:false",
                     "collect:original:success:false",
+                    "select:original:hidden-session",
                 ),
                 calls,
             )
-            assertTrue(evidence.contains("\"status\":\"UNKNOWN\""))
-            assertTrue(evidence.contains("\"originalReceiptAcknowledged\":false"))
-            assertTrue(evidence.contains("retained evidence"))
+            assertTrue(evidence.observations.toString().contains("\"status\":\"UNKNOWN\""))
+            assertTrue(evidence.observations.toString().contains("\"originalReceiptAcknowledged\":false"))
+            assertTrue(evidence.observations.toString().contains("retained evidence"))
         }
 
     @Test fun originalInspectionFailureStaysUnknownAndDoesNotSuppressAnotherOriginalJob() =
@@ -83,10 +88,11 @@ class ChatRecoveryActionsTest {
                     subscriptionResultRecovery = { _, _, _ -> error("Failed query cannot reach collection") },
                 )
             val evidence = actions.inspectOriginal("original")
+            assertEquals(null, evidence.inspectionPrompt())
             assertEquals(1, prootQueries)
-            assertTrue(evidence.contains("UNKNOWN:IllegalArgumentException"))
-            assertTrue(evidence.contains("UNKNOWN:IllegalStateException"))
-            assertFalse(evidence.contains("SUCCEEDED"))
+            assertTrue(evidence.observations.toString().contains("UNKNOWN:IllegalArgumentException"))
+            assertTrue(evidence.observations.toString().contains("UNKNOWN:IllegalStateException"))
+            assertFalse(evidence.observations.toString().contains("SUCCEEDED"))
         }
 
     @Test fun cancellationPropagatesAndReleasesOriginalSubscriptionLock() =
@@ -110,7 +116,13 @@ class ChatRecoveryActionsTest {
             } catch (_: CancellationException) {
                 // Cancellation is not converted to UNKNOWN evidence or retried automatically.
             }
-            assertTrue(actions.inspectOriginal("original").contains("ENDED"))
+            assertTrue(
+                actions
+                    .inspectOriginal("original")
+                    .observations
+                    .toString()
+                    .contains("ENDED"),
+            )
             assertEquals(2, attempts)
         }
 
@@ -140,12 +152,20 @@ class ChatRecoveryActionsTest {
             assertEquals(listOf(first, second), state.value.toolTimeline)
         }
 
-    private fun facts(prootCallIds: List<String>): RecoveryObservationStore =
+    private fun facts(
+        prootCallIds: List<String>,
+        select: (String, String) -> List<OriginalInspectionTarget> = { _, _ -> emptyList() },
+    ): RecoveryObservationStore =
         object : RecoveryObservationStore {
             override fun originalTurn(turnId: String): OriginalRecoveryTargets {
                 assertEquals("original", turnId)
                 return OriginalRecoveryTargets(turnId, "hidden-session", listOf("model"), prootCallIds)
             }
+
+            override fun inspectionTargets(
+                turnId: String,
+                sessionId: String,
+            ) = select(turnId, sessionId)
 
             override fun interruptedSubscriptions(sessionId: String): List<SubscriptionRecoveryFact> =
                 error("Original inspection must not read a different visible conversation")

@@ -6,6 +6,13 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.hilex.core.storage.entity.MessageEntity
 
+/** Predicate for a messages row aliased m. Never infer origin from the body or a request prefix alone. */
+internal const val INITIAL_INSPECTION_INPUT =
+    "(m.role = 'USER' AND EXISTS (SELECT 1 FROM turns t WHERE t.id = m.turnId AND t.sessionId = m.sessionId " +
+        "AND t.clientRequestId = ('auto-recovery:' || t.recoveryFromTurnId)) AND m.id = " +
+        "(SELECT i.id FROM messages i WHERE i.turnId = m.turnId AND i.sessionId = m.sessionId " +
+        "ORDER BY i.sequence LIMIT 1))"
+
 @Dao
 @Suppress("TooManyFunctions") // One table exposes both effective history and retained revision evidence.
 interface MessageDao {
@@ -43,6 +50,9 @@ interface MessageDao {
         kind: String,
         editId: String,
     )
+
+    @Query("SELECT m.id FROM messages m WHERE m.id IN (:ids) AND m.kind = 'TEXT' AND " + INITIAL_INSPECTION_INPUT)
+    fun inspectionInputs(ids: List<String>): List<String>
 
     @Query("SELECT * FROM messages WHERE id = :id")
     fun byId(id: String): MessageEntity?
@@ -84,8 +94,8 @@ interface MessageDao {
     ): MessageEntity?
 
     @Query(
-        "SELECT * FROM messages WHERE sessionId = :sessionId AND role = 'USER' " +
-            "AND supersededBy IS NULL ORDER BY sequence DESC LIMIT 1",
+        "SELECT m.* FROM messages m WHERE m.sessionId = :sessionId AND m.role = 'USER' AND m.kind = 'TEXT' " +
+            "AND m.supersededBy IS NULL AND NOT " + INITIAL_INSPECTION_INPUT + " ORDER BY m.sequence DESC LIMIT 1",
     )
     fun latestUser(sessionId: String): MessageEntity?
 

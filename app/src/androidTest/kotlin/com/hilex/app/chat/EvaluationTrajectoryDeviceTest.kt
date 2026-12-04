@@ -9,9 +9,12 @@ import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.provider.api.ProbeOutcome
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -240,6 +243,28 @@ class EvaluationTrajectoryDeviceTest {
             }
 
             3 -> {
+                // Hold the first reply byte until the UI has observed the committed third model round.
+                val container = compose.container()
+                val turn =
+                    container.storage.turns
+                        .listBySession(session)
+                        .single()
+                check(
+                    container.storage.toolCalls
+                        .listByTurn(turn.id)
+                        .last()
+                        .state == "COMPLETED",
+                )
+                runBlocking {
+                    withTimeout(5_000) {
+                        container.chatService.screen.first { screen ->
+                            screen.activeTurn?.let {
+                                it.id == turn.id && it.modelStep == turn.stepCount &&
+                                    it.state in setOf(TurnState.WAITING_MODEL, TurnState.RECEIVING_MODEL)
+                            } == true
+                        }
+                    }
+                }
                 textAnswerStream("Recovered using a different read-only tool.")
             }
 

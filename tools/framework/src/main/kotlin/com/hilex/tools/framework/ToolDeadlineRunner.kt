@@ -34,10 +34,14 @@ internal class ToolDeadlineRunner(
     fun executeWithinDeadline(
         executor: ToolExecutor,
         call: ExecutableToolCall,
+        observedStop: (String) -> Unit = {},
     ): ToolExecutorResult? {
         val remaining = call.deadline.toEpochMilli() - clock.now().toEpochMilli()
         // null proves the executor was never submitted; submitted timeouts remain uncertain.
-        if (remaining <= 0) return null
+        if (remaining <= 0) {
+            observedStop("DEADLINE_BEFORE_SUBMISSION")
+            return null
+        }
         val attempt = activity.attempt()
         val future: Future<ToolExecutorResult> =
             try {
@@ -67,13 +71,20 @@ internal class ToolDeadlineRunner(
                 )
             }
         return try {
-            awaitExecution(future, call.cancel, remaining, executor.supportsCooperativeCancellation).also {
+            awaitExecution(
+                future,
+                call.cancel,
+                remaining,
+                executor.supportsCooperativeCancellation,
+                observedStop,
+            ).also {
                 if (it == ToolExecutorResult.Cancelled) attempt.abandon()
             }
         } catch (e: TimeoutException) {
             // The deadline passed: interrupt is best-effort, the outcome is settled as TIMEOUT.
             attempt.abandon()
             future.cancel(true)
+            observedStop("WATCHDOG_DEADLINE")
             ToolExecutorResult.TimedOut
         } catch (e: ExecutionException) {
             rethrowExecutorFailure(e.cause ?: e)
@@ -81,6 +92,7 @@ internal class ToolDeadlineRunner(
             // The dispatch itself was interrupted: keep the interrupt flag, propagate as-is.
             attempt.abandon()
             future.cancel(true)
+            observedStop("DISPATCH_THREAD_INTERRUPTED")
             Thread.currentThread().interrupt()
             throw e
         }
@@ -92,6 +104,7 @@ internal class ToolDeadlineRunner(
         cancel: CancelSignal,
         remainingMillis: Long,
         cooperative: Boolean,
+        observedStop: (String) -> Unit,
     ): ToolExecutorResult {
         val started = System.nanoTime()
         val budget = TimeUnit.MILLISECONDS.toNanos(remainingMillis)
@@ -102,7 +115,7 @@ internal class ToolDeadlineRunner(
             if (remaining <= 0) throw TimeoutException()
             try {
                 return if (cancelled) {
-                    settleCancellation(future, remaining, cooperative)
+                    settleCancellation(future, remaining, cooperative, observedStop)
                 } else {
                     future.get(minOf(remaining, TimeUnit.MILLISECONDS.toNanos(100)), TimeUnit.NANOSECONDS)
                 }
@@ -116,6 +129,7 @@ internal class ToolDeadlineRunner(
         future: Future<ToolExecutorResult>,
         remainingNanos: Long,
         cooperative: Boolean,
+        observedStop: (String) -> Unit,
     ): ToolExecutorResult {
         if (cooperative) {
             // Allow the executor to report an acknowledged stop (or a racing success/failure).
@@ -127,7 +141,12 @@ internal class ToolDeadlineRunner(
                 if (remainingNanos <= grace) throw e // Hard deadline wins; never grant extra time.
             }
         }
-        return if (future.cancel(true)) ToolExecutorResult.Cancelled else future.get()
+        return if (future.cancel(true)) {
+            observedStop("WATCHDOG_CANCEL_SIGNAL")
+            ToolExecutorResult.Cancelled
+        } else {
+            future.get()
+        }
     }
 
     /**

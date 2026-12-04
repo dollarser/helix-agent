@@ -22,6 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hilex.app.R
+import com.hilex.app.approval.SessionPermissionEditService
+import com.hilex.app.infrastructure.conversation.conversationModelSources
+import com.hilex.app.provider.ProviderService
+import com.hilex.app.provider.discoverReasoningOptions
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.input.InputSkillActivation
@@ -41,11 +47,6 @@ import com.hilex.feature.conversation.presentation.DisclosureDialog
 import com.hilex.feature.conversation.presentation.SessionInputQueuePanel
 import com.hilex.feature.conversation.presentation.SessionRenameDialog
 import com.hilex.feature.conversation.presentation.VoiceInputActions
-import com.hilex.app.R
-import com.hilex.app.approval.SessionPermissionEditService
-import com.hilex.app.infrastructure.conversation.conversationModelSources
-import com.hilex.app.provider.ProviderService
-import com.hilex.app.provider.discoverReasoningOptions
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -993,8 +994,8 @@ internal fun AppConversationRoute(
                             onRename = { renameId = screen.openSessionId },
                             onExport = sessionExport?.let { { exportSessionId = screen.openSessionId } },
                             onSend = onSendAction,
-                            onStop = { chatService.stop() },
-                            onStopTurn = { turnId -> chatService.stop(turnId) },
+                            onStop = { chatService.stop(source = TurnStopSource.CHAT_STOP) },
+                            onStopTurn = { turnId -> chatService.stop(turnId, source = TurnStopSource.CHAT_STOP) },
                             onCompact = chatService::compactContext,
                             onFork = { messageId -> navigateAfterSave { chatService.forkFromMessage(messageId) } },
                             onRegenerateLatest = { messageId -> chatService.regenerateLatestTurn(messageId) },
@@ -1104,14 +1105,6 @@ internal fun AppConversationRoute(
                 )
             }
         }
-
-        BackgroundDisplayPreview(
-            displayExecutions
-                .filter {
-                    it.sessionId == sessionId &&
-                        it.state == com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE
-                }.maxByOrNull { it.generation },
-        )
     }
 
     if (goalsOpen && screen.openSessionId != null) {

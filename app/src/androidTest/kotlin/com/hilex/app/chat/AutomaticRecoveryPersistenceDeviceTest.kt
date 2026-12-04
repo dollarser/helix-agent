@@ -2,20 +2,49 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.HelixApplication
+import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.AutomaticRecoverySettlement
+import com.hilex.app.infrastructure.agent.ProviderSubmissionSnapshots
+import com.hilex.app.infrastructure.agent.RoomTurnLifecycleStore
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
+import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.scheduled.ScheduledRuntimeFixture
+import com.hilex.app.test.assertReadOnlyRecoverySuccessors
+import com.hilex.app.test.discoverFixtureTool
+import com.hilex.app.test.fixtureAdmissionCommand
+import com.hilex.core.agent.BufferedModelToolCall
+import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.LocalToolCallBatch
+import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.agent.turn.TurnStopSource
+import com.hilex.core.model.AgentMode
 import com.hilex.core.model.Clock
+import com.hilex.core.model.CompactManifestCodec
+import com.hilex.core.model.ExposedToolBinding
+import com.hilex.core.model.SessionPermissionMode
+import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputConfiguration
 import com.hilex.core.model.input.InputRecoveryValidation
 import com.hilex.core.model.input.SessionInputDelivery
 import com.hilex.core.model.input.SessionInputSpec
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.RoomInputRecoveryStore
 import com.hilex.core.storage.repository.SessionInputState
+import com.hilex.core.storage.repository.ToolCallOrigin
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.feature.conversation.application.recovery.AutomaticInputRecovery
 import com.hilex.feature.conversation.application.recovery.AutomaticTurnRecovery
+import com.hilex.feature.conversation.application.recovery.RecoveryDisposition
+import com.hilex.tools.files.ReadTool
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,7 +133,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 val before = requireNotNull(storage.sessionInputs.get("input"))
                 val engine = createRoomTurnEngine(storage, clock, idGenerator = { UUID.randomUUID().toString() })
                 AutomaticInputRecovery(RoomInputRecoveryStore(storage, engine.executionGate), clock, {
-                    engine.requestCancel("parent", "session", false, false, "USER_STOP")
+                    engine.requestCancel("parent", "session", false, false, "USER_STOP", TurnStopSource.RUNTIME_COMMAND)
                     InputRecoveryValidation.Ready
                 }, { "Ended" }).recover("session")
                 assertEquals("USER_STOP", storage.turns.resolve("parent").errorCode)
@@ -163,7 +192,10 @@ class AutomaticRecoveryPersistenceDeviceTest {
                         com.hilex.app.infrastructure.agent
                             .RoomTurnRecoveryStore(storage, Any(), settlement::finish),
                         clock,
-                        { _, _ -> error("no runtime") },
+                        { _, snapshot ->
+                            org.junit.Assert.assertNull(snapshot)
+                            RecoveryDisposition.UNAVAILABLE
+                        },
                         { throw it },
                     )
                 repeat(2) { recovery.recover("parent") }
@@ -196,7 +228,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                     createRoomTurnEngine(storage, clock, idGenerator = {
                         UUID.randomUUID().toString()
                     })
-                engine.requestCancel(turn.id, "session", false, false, "USER_STOP")
+                engine.requestCancel(turn.id, "session", false, false, "USER_STOP", TurnStopSource.RUNTIME_COMMAND)
                 val stopped = storage.turns.resolve(turn.id)
                 assertEquals("NEEDS_REVIEW", stopped.state)
                 assertEquals("USER_STOP", stopped.errorCode)
@@ -213,6 +245,200 @@ class AutomaticRecoveryPersistenceDeviceTest {
                 )
             }
         }
+
+    @Test fun phoneScriptTimeoutKeepsOriginalReceiptsWithoutAChildModel() =
+        runBlocking {
+            val wire = ScriptedSseWire()
+            ScheduledRuntimeFixture(wire.wireClient).use { f ->
+                f.ready()
+                val childArgs = """{"access":"native","code":"return {m: native.android.context}"}"""
+                val args =
+                    org.json
+                        .JSONObject()
+                        .put("access", "native")
+                        .put("code", "const c=await helix.call('code_javascript_run',$childArgs); return c")
+                        .toString()
+                seedReview(f, "code_javascript_run", args)
+                val storage = f.storage
+                storage.toolCalls.append("inner", "parent", "inner", "code_javascript_run", "1", childArgs, "CANCELLED")
+                val outer =
+                    storage.toolResults.append(
+                        "outer-result",
+                        "outer",
+                        "NEEDS_REVIEW",
+                        """{"status":"SCRIPT_CHILD_REQUIRES_REVIEW","childCallIds":["inner"],""" +
+                            """"scriptOutcome":"TIMEOUT"}""",
+                        null,
+                    )
+                val inner =
+                    storage.toolResults.append(
+                        "inner-result",
+                        "inner",
+                        "CANCELLED",
+                        "Cancelled before execution began.",
+                        null,
+                    )
+                f.chat.onRecoveryCompleted()
+                awaitRecovery(f)
+                assertEquals("RECOVERY_HOST_FINISHED", storage.turns.resolve("parent").errorCode)
+                assertEquals(listOf("parent"), storage.turns.listBySession("bound").map { it.id })
+                assertEquals(listOf("original-model"), storage.modelCalls.listByTurn("parent").map { it.id })
+                assertEquals(0, wire.callCount)
+                assertEquals(outer, storage.toolResults.byToolCall("outer"))
+                assertEquals(inner, storage.toolResults.byToolCall("inner"))
+                assertEquals(listOf("outer"), storage.toolCallReviews.unresolvedToolCallIds("parent"))
+            }
+        }
+
+    @Test fun interruptedMoveInspectsDestinationAndReturnsReadReceiptToTheChildModel() =
+        runBlocking {
+            val wire = ScriptedSseWire()
+            ScheduledRuntimeFixture(wire.wireClient).use { f ->
+                f.ready()
+                val storage = f.storage
+                val root = requireNotNull(storage.workspaces.binding("bound")).workspaceId
+                val files = WorkspaceArtifactStore(ScopeRootResolver { id -> storage.workspaces.managedDirectory(id) })
+                files.ensureLayout(root)
+                val destination = "scope:$root:work/moved.txt"
+                val receipt = "move-receipt-${UUID.randomUUID()}"
+                storage.workspaces
+                    .managedDirectory(root)
+                    .resolve("work/moved.txt")
+                    .toFile()
+                    .writeText(receipt)
+                f.pipeline.registry.register(ReadTool.descriptor(), ReadTool.executor(files))
+                discoverFixtureTool(f.pipeline, "bound", "read")
+                wire.scriptToolCall("inspection-read", "read", """{"path":"$destination"}""")
+                wire.script(
+                    sseResponse(textAnswerStream("Read the destination; the original move remains unconfirmed.")),
+                )
+                seedReview(
+                    f,
+                    "files_move",
+                    """{"source":"scope:$root:work/original.txt","destination":"$destination"}""",
+                )
+                f.chat.onRecoveryCompleted()
+                awaitRecovery(f)
+                val child = storage.turns.listBySession("bound").single { it.recoveryFromTurnId == "parent" }
+                assertEquals("COMPLETED", child.state)
+                assertReadOnlyRecoverySuccessors(storage, storage.turns.resolve("parent"))
+                assertEquals(listOf("COMPLETED", "COMPLETED"), storage.modelCalls.listByTurn(child.id).map { it.state })
+                val read = storage.toolCalls.listByTurn(child.id).single()
+                assertEquals("read", read.name)
+                assertEquals(destination, org.json.JSONObject(read.argsJson).getString("path"))
+                val result = requireNotNull(storage.toolResults.byToolCall(read.id))
+                assertTrue(result.verified && result.status == "SUCCEEDED")
+                assertTrue(
+                    storage.toolResults
+                        .readContent(result)
+                        .orEmpty()
+                        .contains(receipt),
+                )
+                assertReadOnWire(wire, destination, receipt)
+                assertEquals(listOf("outer"), storage.toolCallReviews.unresolvedToolCallIds("parent"))
+                assertEquals(listOf("files_move"), storage.toolCalls.listByTurn("parent").map { it.name })
+            }
+        }
+
+    private fun assertReadOnWire(
+        wire: ScriptedSseWire,
+        destination: String,
+        receipt: String,
+    ) {
+        assertEquals(2, wire.callCount)
+        val prompt = org.json.JSONObject(wire.allBodies.first()).getJSONArray("messages")
+        assertTrue(
+            (0 until prompt.length()).any {
+                val text = prompt.getJSONObject(it).optString("content")
+                text.contains("readOnlyTargets") && text.contains(destination)
+            },
+        )
+        assertTrue(!wire.allBodies.first().contains(receipt))
+        val backfill = org.json.JSONObject(wire.lastRequestBody).getJSONArray("messages")
+        assertTrue(
+            (0 until backfill.length()).map(backfill::getJSONObject).any {
+                it.optString("role") == "tool" && it.optString("tool_call_id") == "inspection-read" &&
+                    it.optString("content").contains(receipt)
+            },
+        )
+    }
+
+    private suspend fun awaitRecovery(f: ScheduledRuntimeFixture) {
+        withTimeout(15_000) {
+            while (f.storage.auditEvents.find("recovery-ended:parent") == null) delay(20)
+        }
+    }
+
+    /** Seed the original model/tool boundary only; recovery uses the real ChatService, Room and scripted wire. */
+    private suspend fun seedReview(
+        f: ScheduledRuntimeFixture,
+        tool: String,
+        args: String,
+    ) {
+        val storage = f.storage
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val binding =
+            requireNotNull(
+                app.appContainer.toolPipeline.registry
+                    .resolveLatestBinding(tool),
+            ).ref
+        val round = admitOriginal(f)
+        val manifest =
+            CompactManifestCodec.bounded(
+                "original-model",
+                100,
+                messages = emptyList(),
+                inputIds = emptyList(),
+                tools = listOf(ExposedToolBinding(tool, binding)),
+            )
+        storage.modelCalls.recordRequestManifest("original-model", CompactManifestCodec.encodeCompact(manifest))
+        storage.workspaces.recordRequest("original-model", requireNotNull(storage.workspaces.binding("bound")))
+        round.beginModelStream()
+        round.beginToolBatch(listOf("outer"))
+        val batch = LocalToolCallBatch(listOf(BufferedModelToolCall("provider-outer", tool, args))) { "outer" }
+        round.commitModelToolStep(
+            ChatToolMessageEncoder {
+                res,
+                values,
+                ->
+                app.getString(res, *values)
+            }.assistantToolStepJson(batch),
+        )
+        storage.toolCalls.append(
+            "outer",
+            "parent",
+            "outer",
+            tool,
+            "1",
+            args,
+            "NEEDS_REVIEW",
+            origin = ToolCallOrigin("original-model", 0),
+        )
+        storage.turns.updateState(storage.turns.resolve("parent"), TurnState.NEEDS_REVIEW, 1, null, null)
+    }
+
+    private suspend fun admitOriginal(f: ScheduledRuntimeFixture): TurnRoundCoordinator {
+        val storage = f.storage
+        storage.sessionPermissionConfigs.setForSession(
+            "bound",
+            SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+            100,
+        )
+        val provider = BuiltInModel.PROVIDER_ID
+        val model = BuiltInModel.MODEL_ID
+        val snapshot = ProviderSubmissionSnapshots(f.providers).capture(provider, model)
+        val admission =
+            RoomTurnLifecycleStore(storage, clock, { UUID.randomUUID().toString() }).admit(
+                fixtureAdmissionCommand(
+                    TurnStartSpec("bound", "parent", "original-model", snapshot.encoded, "Original task"),
+                    RunControlConfig(AgentMode.ACT, true, TurnBudgets(4096)),
+                    GoalWakeReason.USER_OPEN,
+                    provider,
+                    model,
+                ),
+            ) as TurnAdmissionResult.Started
+        return admission.turn.coordinator
+    }
 
     private fun input() =
         SessionInputSpec(

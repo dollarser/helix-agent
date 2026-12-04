@@ -137,6 +137,7 @@ class ChatToolPresentation(
             row(fact.call, str(label), fact.summary, fact.durationMs, typedState = fact.state)
             return
         }
+        val reason = mobileToolFailureReason(fact.call.name, fact.state, fact.summary)
         when (fact.state) {
             ToolCallState.COMPLETED -> {
                 timeline.setCardStateForCall(fact.call.turnId, fact.callId, ApprovalCardState.SUCCEEDED, null)
@@ -159,7 +160,7 @@ class ChatToolPresentation(
                     detail,
                     keepDenied = true,
                 )
-                row(fact.call, detail, detail, fact.durationMs, typedState = fact.state)
+                row(fact.call, detail, detail, fact.durationMs, typedState = fact.state, failureReason = reason)
             }
 
             ToolCallState.CANCELLED -> {
@@ -188,6 +189,7 @@ class ChatToolPresentation(
                     detail,
                     fact.durationMs,
                     typedState = fact.state,
+                    failureReason = reason,
                 )
             }
 
@@ -204,6 +206,7 @@ class ChatToolPresentation(
         duration: Long? = null,
         position: Boolean = false,
         typedState: ToolCallState = ToolCallState.PENDING,
+        failureReason: MobileToolFailureReason? = null,
     ) {
         if (screen.value.openSessionId != call.sessionId) return
         timeline.publishToolRow(
@@ -218,6 +221,7 @@ class ChatToolPresentation(
             duration,
             modelIntent = call.modelIntent,
             state = typedState,
+            failureReason = failureReason,
             position = if (position) positionForCall(call.turnId, call.callId) else null,
         )
     }

@@ -379,8 +379,7 @@ finally:
 if scenario in ("pending", "http_in_flight", "cancelling"):
     wait_server(lambda state: state["disconnectedCount"] >= 1, "killed-socket-disconnected", timeout=15)
 
-# Let the separately authorized read-only recovery inspection complete; the old socket
-# already disconnected. Completing new requests does not replay or complete the old attempt.
+# Only the explicitly queued successor can make a new request after the old socket disconnects.
 control("mode", {"mode": "complete"})
 open_session(fixture["title"])
 after_pid = int(adb("shell", "pidof", package).strip())
@@ -395,7 +394,7 @@ if scenario == "cancelling":
 # Delivered inputs no longer have a permanent status panel. Their original request identity,
 # delivery and replay boundaries are asserted below against the server and durable Room facts.
 
-expected_chats = {"pending": 3, "appended": 1, "http_in_flight": 2, "cancelling": 1}[scenario]
+expected_chats = {"pending": 2, "appended": 0, "http_in_flight": 1, "cancelling": 1}[scenario]
 stable = wait_server(lambda state: state["chatCount"] == expected_chats, "after-restart")
 time.sleep(2)
 stable_again = control("state")

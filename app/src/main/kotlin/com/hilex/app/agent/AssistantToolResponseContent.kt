@@ -27,6 +27,15 @@ internal object AssistantToolResponseContent {
         return JsonArray(listOf(JsonObject(first + (FIELD to JsonPrimitive(text)))) + array.drop(1)).toString()
     }
 
+    fun retainCalls(
+        content: String,
+        settled: List<Boolean>,
+    ): String {
+        val array = Json.parseToJsonElement(content) as JsonArray
+        val calls = array.filterIndexed { index, _ -> settled[index] }.map { JsonObject((it as JsonObject) - FIELD) }
+        return attachText(JsonArray(calls).toString(), text(array))
+    }
+
     fun text(array: JsonArray): String {
         require(array.drop(1).none { (it as? JsonObject)?.containsKey(FIELD) == true }) {
             "assistant text must belong to the response, not a later call"

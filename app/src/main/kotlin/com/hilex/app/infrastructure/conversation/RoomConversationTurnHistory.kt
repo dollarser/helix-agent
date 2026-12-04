@@ -2,6 +2,7 @@ package com.hilex.app.infrastructure.conversation
 
 import com.hilex.app.chat.BudgetContinuation
 import com.hilex.app.chat.RetryMessageSource
+import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.TurnEntity
@@ -91,16 +92,15 @@ internal class RoomConversationTurnHistory(
     private fun inputTurn(
         sessionId: String,
         targetTurnId: String,
-    ): String? =
-        RetryMessageSource.resolve(
+    ): String? {
+        val inputs = storage.messages.listBySession(sessionId).filter { it.role == "USER" }
+        val prompts = storage.recoveryInspectionPromptIds(inputs)
+        return RetryMessageSource.resolve(
             targetTurnId,
             storage.turns.listBySession(sessionId).map { it.id },
-            storage.messages
-                .listBySession(sessionId)
-                .filter { it.role == "USER" }
-                .mapNotNull { it.turnId }
-                .toSet(),
+            inputs.filterNot { it.id in prompts }.mapNotNull { it.turnId }.toSet(),
         )
+    }
 
     override fun locate(
         sessionId: String,

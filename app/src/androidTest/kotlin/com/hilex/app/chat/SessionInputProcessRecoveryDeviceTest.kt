@@ -90,21 +90,12 @@ class SessionInputProcessRecoveryDeviceTest {
         val session = fixture.getValue("sessionId").jsonPrimitive.content
         val storage = compose.container().storage
         val turns = storage.turns.listBySession(session)
-        val expectedTurns =
-            when (expectedScenario) {
-                PENDING -> 3
-                CANCELLING -> 1
-                else -> 2
-            }
-        assertEquals(
-            "Original attempt, at most one inspection, and only the explicitly queued successor",
-            expectedTurns,
-            turns.size,
-        )
+        assertEquals(if (expectedScenario == PENDING) 2 else 1, turns.size)
+        assertTrue(turns.none { it.recoveryFromTurnId != null })
         val turn = turns.first()
         assertNull(turn.recoveryFromTurnId)
         assertEquals(TurnState.INTERRUPTED.name, turn.state)
-        val inspection = verifyRecoveryInspection(turn.id, expectedScenario, turns)
+        if (expectedScenario == CANCELLING) assertNotNull(turn.pauseRequestedAt)
 
         val inputs =
             (storage.sessionInputs.listPending(session) + storage.sessionInputs.recentAppended(session))
@@ -168,7 +159,6 @@ class SessionInputProcessRecoveryDeviceTest {
 
         val messages = storage.messages.listBySession(session)
         val userMessages = messages.filter { it.role == "USER" }
-        // The linked read-only inspection is a new attempt, not a replay of the old user input.
         assertEquals(1, userMessages.count { storage.messages.readContent(it) == ACTIVE_TEXT })
         assertEquals(
             if (expectedScenario ==
@@ -213,9 +203,7 @@ class SessionInputProcessRecoveryDeviceTest {
                 put("messageCount", messages.size)
                 put("modelCallCount", calls.size)
                 put("turnCount", turns.size)
-                put("inspectionTurnId", inspection)
-                put("inspectionMode", if (inspection == null) null else "PLAN")
-                put("inspectionCount", if (inspection == null) 0 else 1)
+                put("inspectionCount", turns.count { it.recoveryFromTurnId != null })
                 put("queuedSuccessors", if (expectedScenario == PENDING) 1 else 0)
                 put("secondRecoveryInterrupted", repeated.interruptedTurns.size)
                 put(
@@ -237,34 +225,6 @@ class SessionInputProcessRecoveryDeviceTest {
                 )
             }.toString(),
         )
-    }
-
-    private fun verifyRecoveryInspection(
-        parent: String,
-        scenario: String,
-        turns: List<com.hilex.core.storage.entity.TurnEntity>,
-    ): String? {
-        val storage = compose.container().storage
-        val inspections = turns.filter { it.clientRequestId == "auto-recovery:$parent" }
-        if (scenario == CANCELLING) {
-            assertTrue(inspections.isEmpty())
-            assertNotNull(turns.first().pauseRequestedAt)
-            return null
-        }
-        val inspection = inspections.single()
-        assertEquals(parent, inspection.recoveryFromTurnId)
-        assertEquals(TurnState.COMPLETED.name, inspection.state)
-        val snapshot =
-            com.hilex.app.infrastructure.agent.TurnRuntimeRecordCodec.decode(
-                storage.turnRuntimeRecords.resolve(inspection.id),
-            )
-        assertEquals(com.hilex.core.model.AgentMode.PLAN, snapshot.control.mode)
-        assertEquals(MODEL, snapshot.modelId)
-        val calls = storage.modelCalls.listByTurn(inspection.id)
-        assertEquals(1, calls.size)
-        assertEquals("COMPLETED", calls.single().state)
-        assertTrue(turns.none { it.clientRequestId == "auto-recovery:${inspection.id}" })
-        return inspection.id
     }
 
     private fun fixtureFile(): File = File(compose.activity.filesDir, FIXTURE_FILE)

@@ -65,6 +65,16 @@ class MessageRepositoryTest {
         assertNull(search.activity["branch"])
     }
 
+    @Test fun copyingAnInspectionPromptDoesNotRepublishItsOldUserSearchEntry() {
+        val original = repository.append("old", "s", "inspection", "USER", "TEXT", "private observation")
+        val historical = original.copy(kind = "recovery_inspection_prompt")
+        val copied = repository.copyHistory(historical, "copy", "branch")
+        assertNull(copied.turnId)
+        assertEquals(historical.kind, copied.kind)
+        assertEquals("private observation", repository.readContent(copied))
+        assertNull(search.bodies["copy"])
+    }
+
     @Test fun pagingKeepsEffectiveOrderWhileTurnLookupCanReadAnOldResult() {
         repeat(150) { repository.append("m$it", "s", "t$it", "ASSISTANT", "TEXT", "Answer $it") }
         repository.supersedeFrom("s", 148, "revision")
@@ -219,10 +229,14 @@ class MessageRepositoryTest {
                         it.kind == kind
                 }.maxByOrNull { it.sequence }
 
+        // This fixture has no Turn table or recovery requests.
+        override fun inspectionInputs(ids: List<String>): List<String> = emptyList()
+
         override fun latestUser(sessionId: String): MessageEntity? =
             rows
-                .filter { it.sessionId == sessionId && it.role == "USER" && it.supersededBy == null }
-                .maxByOrNull { it.sequence }
+                .filter {
+                    it.sessionId == sessionId && it.role == "USER" && it.kind == "TEXT" && it.supersededBy == null
+                }.maxByOrNull { it.sequence }
 
         override fun latestAssistant(sessionId: String): MessageEntity? =
             rows

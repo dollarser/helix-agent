@@ -71,7 +71,8 @@ class ChatScreenProjection(
     ): TurnUi? {
         val previous = current.activeTurn.takeIf { current.openSessionId == snapshot.session?.id }
         return snapshot.activeTurn?.let { fact ->
-            val projected = turnUiFor(fact, previous?.takeIf { it.id == fact.id }?.streamingText)
+            val sameRound = previous?.takeIf { it.id == fact.id && it.modelStep == fact.modelStep }
+            val projected = turnUiFor(fact, sameRound?.streamingText)
             if (previous?.id == fact.id && previous != snapshot.request.sourceActiveTurn &&
                 !projected.state.isTerminal
             ) {
@@ -195,6 +196,7 @@ class ChatScreenProjection(
                     state = parsed ?: ToolCallState.NEEDS_REVIEW,
                     resultSummary = persistedToolSummary(state, call.resultSummary, cancelledBeforeStart),
                     card = null,
+                    failureReason = mobileToolFailureReason(call.toolName, parsed, call.resultSummary),
                     position = call.position,
                     prootRecoveryAvailable = call.prootRecoveryAvailable,
                 )
@@ -213,6 +215,7 @@ class ChatScreenProjection(
                 durationMs = live.durationMs ?: row.durationMs,
                 stateLabel = live.stateLabel,
                 state = live.state,
+                failureReason = live.failureReason,
                 startedAtElapsedMs = live.startedAtElapsedMs,
                 resultSummary = live.resultSummary ?: row.resultSummary,
             )
@@ -228,7 +231,7 @@ class ChatScreenProjection(
         return TurnUi(
             fact.id,
             state,
-            previousStreamingText.takeUnless { state.isTerminal },
+            previousStreamingText.takeIf { state == TurnState.RECEIVING_MODEL },
             fact.errorLabel,
             state == TurnState.FAILED,
             fact.continueFromResults,

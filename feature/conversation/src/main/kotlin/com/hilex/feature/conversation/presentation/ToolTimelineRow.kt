@@ -32,6 +32,7 @@ data class ToolTimelineRow(
     val state: com.hilex.core.model.ToolCallState = com.hilex.core.model.ToolCallState.PENDING,
     val startedAtElapsedMs: Long? = null,
     val originalJob: ToolTitleSource? = null,
+    val failureReason: MobileToolFailureReason? = null,
 ) {
     internal val identity get() = turnId to callId
     internal val timelineKey get() = "tool-${turnId.length}:$turnId$callId"

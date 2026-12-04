@@ -14,13 +14,17 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.chat.sseResponse
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.provider.LoopbackModelServer
+import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.ui.container
+import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolCallState
@@ -33,9 +37,7 @@ import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.feature.conversation.presentation.ConversationContent
 import com.hilex.feature.conversation.presentation.conversationEntries
 import com.hilex.feature.conversation.presentation.groupCompletedTools
-import com.hilex.provider.api.wire.WireClient
-import com.hilex.provider.api.wire.WireRequest
-import com.hilex.provider.api.wire.WireResponse
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
@@ -55,14 +57,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
-/** Product Engine/Dispatcher/Room events, not injected UI rows. In-memory model never delegates network. */
+/** Product Engine/Dispatcher/Room events, not injected UI rows. Scripted model uses only a loopback server. */
 class ConversationToolFlowDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val c get() = compose.container()
@@ -105,63 +106,62 @@ class ConversationToolFlowDeviceTest {
                     .toString()
                     .replace("-", "")
                     .take(8)
-            val read = "noise.read_$suffix"
-            val write = "noise.write_$suffix"
+            val read = "noise_read_$suffix"
+            val write = "noise_write_$suffix"
             val names = setOf(read, write)
             val release = CountDownLatch(1)
             val executions = AtomicInteger()
             register(read, ToolOperationClass.READ_ONLY, release, executions)
             register(write, ToolOperationClass.LOCAL_MUTATION, release, executions)
 
+            compose.resetDeterministicUiState()
             val previous = c.chatService.screen.value.openSessionId
-            val session =
-                c.chatService.createSession(
-                    "Synthetic tool grouping $suffix",
-                    BuiltInModel.PROVIDER_ID,
-                    BuiltInModel.MODEL_ID,
+            val server = LoopbackModelServer(LoopbackModelServer.Mode.OPENAI_LISTED).also { it.start() }
+            val provider =
+                c.providerService.create(
+                    ProviderDraft(
+                        null,
+                        "Tool flow fixture",
+                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                        NormalizedEndpoint.parse("http://127.0.0.1:${server.port}/v1"),
+                        "fixture-model-a",
+                        "{}",
+                        false,
+                    ),
+                    null,
                 )
-            val factory = requireNotNull(field(c.providerService, "factory").get(c.providerService))
-            val wireField = field(factory, "builtInWire")
-            val original = wireField.get(factory)
+            check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+            check(c.providerService.runCapabilityTest(provider) is ProbeOutcome.Ok)
+            val session = c.chatService.createSession("Synthetic tool grouping $suffix", provider, "fixture-model-a")
             val step = AtomicInteger()
-            var closed = false
-            wireField.set(
-                factory,
-                object : WireClient {
-                    override suspend fun open(request: WireRequest): WireResponse {
-                        if (closed || request.url != BuiltInModel.GENERATION_URL ||
-                            suffix !in request.body?.toString(Charsets.UTF_8).orEmpty()
-                        ) {
-                            throw IOException("OWNED_NOISE_CASE_ONLY")
-                        }
-                        val i = step.getAndIncrement()
-                        val name =
-                            when (i) {
-                                0 -> "tools_search"
-                                4 -> write
-                                else -> read
-                            }
-                        val label =
-                            when (i) {
-                                3 -> "HOLD"
-                                4 -> "FAIL"
-                                7 -> "UNKNOWN"
-                                else -> "FIND_NOISE_${i}_$suffix"
-                            }
-                        val arguments =
-                            if (i == 0) {
-                                JSONObject().put("query", "noise $suffix")
-                            } else {
-                                JSONObject().put("label", label)
-                            }
-                        return if (i < 8) {
-                            sseResponse(toolCallStream("step-$i", JSONObject.quote(name), arguments.toString()))
-                        } else {
-                            sseResponse(textAnswerStream("SYNTHETIC_NOISE_END"))
-                        }
+            server.scriptedChat = { request ->
+                check(suffix in request)
+                val i = step.getAndIncrement()
+                val name =
+                    when (i) {
+                        0 -> "tools_search"
+                        4 -> write
+                        else -> read
                     }
-                },
-            )
+                val label =
+                    when (i) {
+                        3 -> "HOLD"
+                        4 -> "FAIL"
+                        7 -> "UNKNOWN"
+                        else -> "FIND_NOISE_${i}_$suffix"
+                    }
+                val arguments =
+                    if (i == 0) {
+                        JSONObject().put("query", "noise $suffix")
+                    } else {
+                        JSONObject().put("label", label)
+                    }
+                if (i < 8) {
+                    toolCallStream("step-$i", JSONObject.quote(name), arguments.toString())
+                } else {
+                    textAnswerStream("SYNTHETIC_NOISE_END")
+                }
+            }
             try {
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.sessionPermissionEdit.saveSessionConfig(
@@ -191,6 +191,12 @@ class ConversationToolFlowDeviceTest {
                     c.chatService.screen.value.toolTimeline
                         .first()
                         .callId
+                val liveTag = "live-process-${running.turnId}"
+                reveal(liveTag)
+                compose.onNodeWithTag("tool-row-${running.callId}").assertDoesNotExist()
+                compose.onNodeWithTag(liveTag).assertIsDisplayed()
+                screenshot("running-process-collapsed")
+                compose.onNodeWithTag(liveTag).performClick()
                 reveal("tool-row-${running.callId}")
                 compose.onNodeWithTag("tool-row-state-${running.callId}", true).assertIsDisplayed()
                 reveal("tool-group-toggle-$first")
@@ -257,13 +263,12 @@ class ConversationToolFlowDeviceTest {
                     report(session)
                         .put("executions", executions.get())
                         .put("modelRequests", step.get())
-                        .put("wire", "in-memory")
+                        .put("wire", "loopback")
                         .toString(2),
                 )
             } finally {
                 release.countDown()
-                finishOwnedCase(c.storage, c.chatService, session, { closed = true }, {}, { stopped ->
-                    if (stopped) wireField.set(factory, original)
+                finishOwnedCase(c.storage, c.chatService, session, server::close, {}, { _ ->
                     val retained =
                         c.toolPipeline.registry
                             .snapshot()
@@ -274,6 +279,7 @@ class ConversationToolFlowDeviceTest {
                     c.storage.sessions.archive(session, System.currentTimeMillis())
                     previous?.let(c.chatService::openSession) ?: c.chatService.closeSession()
                 })
+                c.providerService.delete(provider)
             }
         }
 
@@ -353,11 +359,6 @@ class ConversationToolFlowDeviceTest {
     private fun reveal(tag: String) {
         compose.onNodeWithTag("chat-timeline").performScrollToNode(hasTestTag(tag))
     }
-
-    private fun field(
-        owner: Any,
-        name: String,
-    ) = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }
 
     private fun screenshot(name: String) {
         File(directory, "$name.png").outputStream().use {

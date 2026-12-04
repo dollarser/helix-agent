@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drive an actual app SIGKILL while a host HTTP model stream remains open."""
-from candidate_identity import STANDARD, instrumentation_runner, sdk_for_adb, verified_debug_package
+from candidate_identity import instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -23,6 +23,11 @@ class ModelFixture(http.server.BaseHTTPRequestHandler):
     disconnected = threading.Event()
     lock = threading.Lock()
 
+    def end_headers(self):
+        # This HTTP/1.0 fixture closes each response; one-shot clients must open a new socket.
+        self.send_header("Connection", "close")
+        super().end_headers()
+
     def log_message(self, *_args):
         pass  # Never record request bodies, headers, or credentials.
 
@@ -41,7 +46,6 @@ class ModelFixture(http.server.BaseHTTPRequestHandler):
             if self.boundary == "body":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
-                self.send_header("Connection", "close")
                 self.end_headers()
                 partial = (responses_stream(held=True) if self.path.endswith("/responses") else
                            anthropic_stream(held=True) if self.path.endswith("/messages") else self.chunk({"content": "partial"}))
@@ -77,12 +81,12 @@ class ModelFixture(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def run_phase(base, port, phase, output, protocol, boundary):
+def run_phase(base, port, phase, output, protocol, boundary, package):
     path = output / f"model-kill-{phase}.log"
     command = base + ["shell", "am", "instrument", "-w", "-r", "-e", "class",
         "com.hilex.app.chat.ModelStreamProcessKillDeviceTest", "-e", "model.kill.port", str(port),
         "-e", "model.kill.phase", phase, "-e", "model.kill.protocol", protocol, "-e", "model.kill.boundary", boundary,
-        instrumentation_runner(STANDARD)]
+        instrumentation_runner(package)]
     with path.open("w") as log:
         process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
         if phase == "prepare":
@@ -96,9 +100,9 @@ def run_phase(base, port, phase, output, protocol, boundary):
             if not match:
                 raise RuntimeError(f"No ready marker; inspect process and {path}; do not reset fixture")
             pid = match.group(1)
-            assert pid in subprocess.check_output(base + ["shell", "pidof", STANDARD], text=True).split()
+            assert pid in subprocess.check_output(base + ["shell", "pidof", package], text=True).split()
             assert ModelFixture.held == 1
-            kill_emulator_app(base, STANDARD, pid)
+            kill_emulator_app(base, package, pid)
             process.wait(timeout=15)
             assert "shortMsg=Process crashed." in path.read_text()
             assert ModelFixture.disconnected.wait(5), "Host did not observe socket EOF"
@@ -118,6 +122,7 @@ def run_phase(base, port, phase, output, protocol, boundary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
+    parser.add_argument("--flavor", choices=["consumer", "developer"], default="consumer")
     parser.add_argument("--boundary", choices=["headers", "body"], default="body")
     parser.add_argument("--protocol", default="OPENAI_CHAT_COMPLETIONS",
                         choices=["OPENAI_CHAT_COMPLETIONS", "OPENAI_RESPONSES", "ANTHROPIC_MESSAGES"])
@@ -128,7 +133,7 @@ def main():
         parser.error("Pass adb and a dedicated emulator serial")
     args.output.mkdir(parents=True, exist_ok=False)
     sdk = sdk_for_adb(args.adb)
-    verified_debug_package('consumer', sdk, pathlib.Path(__file__).resolve().parents[1] / 'app/build/outputs/apk')
+    package = verified_debug_package(args.flavor, sdk, pathlib.Path(__file__).resolve().parents[1] / 'app/build/outputs/apk')
     base = [args.adb, "-s", args.serial]
     verify_emulator_signal_control(base)
     ModelFixture.boundary = args.boundary
@@ -136,15 +141,15 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        records = [run_phase(base, server.server_port, "prepare", args.output, args.protocol, args.boundary)]
+        records = [run_phase(base, server.server_port, "prepare", args.output, args.protocol, args.boundary, package)]
         requests = ModelFixture.requests
         for phase in ["recover", "recover-final"]:
-            records.append(run_phase(base, server.server_port, phase, args.output, args.protocol, args.boundary))
-            assert requests <= ModelFixture.requests <= requests + 1, "More than one recovery inspection"
+            records.append(run_phase(base, server.server_port, phase, args.output, args.protocol, args.boundary, package))
+            assert ModelFixture.requests == requests, "Host-only recovery sent a model request"
         root = pathlib.Path(__file__).resolve().parents[1]
-        apks = ["app/build/outputs/apk/consumer/debug/app-consumer-debug.apk",
-                "app/build/outputs/apk/androidTest/consumer/debug/app-consumer-debug-androidTest.apk"]
-        result = dict(serial=args.serial, protocol=args.protocol, boundary=args.boundary, api=subprocess.check_output(
+        apks = [f"app/build/outputs/apk/{args.flavor}/debug/app-{args.flavor}-debug.apk",
+                f"app/build/outputs/apk/androidTest/{args.flavor}/debug/app-{args.flavor}-debug-androidTest.apk"]
+        result = dict(serial=args.serial, flavor=args.flavor, protocol=args.protocol, boundary=args.boundary, api=subprocess.check_output(
             base + ["shell", "getprop", "ro.build.version.sdk"], text=True).strip(),
             records=records, heldRequests=ModelFixture.held,
             postRequestsBeforeRecovery=requests, postRequestsAfterRecovery=ModelFixture.requests,

@@ -62,6 +62,7 @@ internal class ChatToolTimeline(
         modelIntent: String? = null,
         position: ToolTimelinePosition? = null,
         state: ToolCallState? = null,
+        failureReason: MobileToolFailureReason? = null,
     ) {
         // Atomic update: this row mutation races other timeline writers (the card sink
         // runs on a scheduler pool thread; settle/cancel run on the IO scope). A
@@ -88,6 +89,7 @@ internal class ChatToolTimeline(
                                 stateLabel = stateLabel,
                                 resultSummary = resultSummary?.let(DiagnosticRedaction::redact),
                                 card = preserved,
+                                failureReason = failureReason,
                                 durationMs = effectiveDuration,
                                 position = position ?: existing?.position,
                                 state = state ?: existing?.state ?: ToolCallState.PENDING,

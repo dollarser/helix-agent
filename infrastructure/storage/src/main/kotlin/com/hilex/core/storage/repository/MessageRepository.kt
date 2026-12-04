@@ -75,6 +75,7 @@ class MessageRepository(
         contentStore.withPublication {
             val original = resolve(messageId)
             require(original.sessionId == sessionId && original.role == "USER" && original.kind == "TEXT")
+            require(dao.inspectionInputs(listOf(messageId)).isEmpty()) { "MESSAGE_EDIT_TARGET_INVALID" }
             require(original.supersededBy == null && original.contentRef == expectedContent) { "MESSAGE_EDIT_CHANGED" }
             require(content.isNotBlank())
             val replacement = contentStore.write(content).toStorageString()
@@ -139,12 +140,19 @@ class MessageRepository(
                 )
             transaction {
                 dao.insert(copied)
-                search.copy(source.id, id, sessionId)
+                if (copied.kind in setOf("TEXT", "TOOL_PROGRESS")) search.copy(source.id, id, sessionId)
             }
             copied
         }
 
     fun supersededTurns(sessionId: String): Set<String> = dao.supersededTurns(sessionId).toSet()
+
+    fun inspectionInputs(ids: List<String>): Set<String> =
+        ids
+            .distinct()
+            .chunked(500)
+            .flatMap(dao::inspectionInputs)
+            .toSet()
 
     fun latestUser(sessionId: String): MessageEntity? = dao.latestUser(sessionId)
 

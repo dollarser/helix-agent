@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +38,6 @@ import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.feature.conversation.R
 import com.hilex.feature.conversation.input.VoiceDraftSession
 import com.hilex.feature.conversation.presentation.AdaptiveConversationHeader
-import com.hilex.feature.conversation.presentation.ApprovalCardState
 import com.hilex.feature.conversation.presentation.ChatMessageImages
 import com.hilex.feature.conversation.presentation.ChatScreenState
 import com.hilex.feature.conversation.presentation.ComposerActions
@@ -200,16 +200,21 @@ fun ChatScreen(
     val searchController = remember { ConversationSearchController() }
     var focusedRevision by remember(screen.openSessionId) { mutableStateOf(-1L) }
     var searchActive by remember { mutableStateOf(false) }
+    var expandedProcesses by rememberSaveable(screen.openSessionId) { mutableStateOf<List<String>>(emptyList()) }
+    val revealProcesses = searchActive || screen.focusedHistoryMessage != null
     val historyRows =
         remember(
             screen.messages,
             screen.turns,
+            expandedProcesses,
+            revealProcesses,
+            screen.activeTurn?.state,
             screen.toolTimeline,
             screen.subscriptionRecoveries,
             screen.activeTurn?.id,
             screen.isSending,
             screen.recoveryPanels,
-        ) { conversationHistoryRows(screen) }
+        ) { conversationHistoryRows(screen, expandedProcesses.toSet(), revealProcesses) }
     val projection =
         remember(
             historyRows,
@@ -508,6 +513,30 @@ fun ChatScreen(
                         }
                     }
 
+                    is ConversationRow.LiveProcess -> {
+                        if (row.entry.tools.isNotEmpty()) displayExecution(row.entry.key)
+                        LiveProcessDisclosure(row) {
+                            expandedProcesses =
+                                if (row.key in expandedProcesses) {
+                                    expandedProcesses - row.key
+                                } else {
+                                    expandedProcesses + row.key
+                                }
+                        }
+                    }
+
+                    is ConversationRow.Process -> {
+                        if (row.firstTool) displayExecution(row.turnId)
+                        ProcessDisclosure(row) {
+                            expandedProcesses =
+                                if (row.key in expandedProcesses) {
+                                    expandedProcesses - row.key
+                                } else {
+                                    expandedProcesses + row.key
+                                }
+                        }
+                    }
+
                     is ConversationRow.Operations -> {
                         TurnOperations(row.entry, intents, currentTargetId)
                     }
@@ -560,14 +589,7 @@ fun ChatScreen(
                                 )
                             }
                             if (!turn.state.isTerminal) humanControl(turn.id)
-                            TurnProgressLabel(
-                                turn.state,
-                                awaitingApproval =
-                                    screen.toolTimeline.any {
-                                        it.turnId == turn.id &&
-                                            it.card?.state == ApprovalCardState.PENDING
-                                    },
-                            )
+                            if (!projection.hasLiveProcess) TurnProgressLabel(turn.state, turn.id, screen.toolTimeline)
                         }
                     }
                 }

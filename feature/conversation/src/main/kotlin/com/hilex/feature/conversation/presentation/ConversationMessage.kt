@@ -103,7 +103,7 @@ fun MessageRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = if (isUser) 8.dp else 0.dp, bottom = if (isUser) 4.dp else 0.dp)
+            .padding(top = if (isUser) 2.dp else 0.dp)
             .testTag(if (isUser) "chat-message-user" else "chat-message-assistant"),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
     ) {

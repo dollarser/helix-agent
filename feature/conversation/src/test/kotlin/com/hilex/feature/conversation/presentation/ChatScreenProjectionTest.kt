@@ -49,6 +49,17 @@ class ChatScreenProjectionTest {
         assertEquals("new", projection.applyScreen(read, current, 1).activeTurn?.streamingText)
     }
 
+    @Test fun toolRoundPrefaceDoesNotRemainAsASeparateStreamingReply() {
+        val stream = TurnUi("turn", TurnState.RECEIVING_MODEL, "正在写入测试文件。", null, false, modelStep = 1)
+        val before = screen().copy(activeTurn = stream)
+        for ((state, step) in listOf("RUNNING_TOOL" to 1, "RECORDING_TOOL_RESULT" to 1, "RECEIVING_MODEL" to 2)) {
+            val read = screenSnapshot(before, ConversationTurnSnapshot("turn", state, modelStep = step))
+            assertEquals(null, projection.applyScreen(read, before, 1).activeTurn?.streamingText)
+        }
+        val read = screenSnapshot(before, ConversationTurnSnapshot("turn", "RECEIVING_MODEL", modelStep = 1))
+        assertEquals(stream.streamingText, projection.applyScreen(read, before, 1).activeTurn?.streamingText)
+    }
+
     @Test fun missingSessionIsExplicitAndClearsPersistedMetadata() {
         val before = screen()
         val request = ConversationScreenRequest.capture("s", before, 1)
@@ -130,6 +141,25 @@ class ChatScreenProjectionTest {
                 toolTimeline = listOf(ToolTimelineRow("live", "call", "read", "{}", "pending", null, null)),
             )
         assertSame(latest, projection.applyHistory(read, latest, 1))
+    }
+
+    @Test fun waitReasonSurvivesReopeningTheConversation() {
+        val tool =
+            ConversationToolSnapshot(
+                "turn",
+                "wait",
+                "ui_wait",
+                null,
+                "{}",
+                "FAILED",
+                "CANCELLED",
+                "AUTOMATION_WAIT_CANCELLED",
+                null,
+                false,
+            )
+        val read = snapshot(screen()).copy(tools = listOf(tool))
+        val row = projection.toolTimelineFor(read, emptyList()).single()
+        assertEquals(com.hilex.feature.conversation.R.string.tool_reason_wait_cancelled, row.failureReason?.label)
     }
 
     @Test fun expandedWindowMerges201CallsWithRepeatedWireIdsByTurn() {

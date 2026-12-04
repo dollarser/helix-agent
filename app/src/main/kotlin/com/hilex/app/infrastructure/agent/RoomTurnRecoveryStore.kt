@@ -75,7 +75,11 @@ internal class RoomTurnRecoveryStore(
         inspectionFailed: Boolean,
     ) = command {
         val turn = storage.turns.find(turnId) ?: return@command
-        if (reason in setOf("RECOVERY_INTERRUPTED", "RECOVERY_UNAVAILABLE") && hasSuccessor(turnId)) return@command
+        if (reason in setOf("RECOVERY_INTERRUPTED", "RECOVERY_UNAVAILABLE", "RECOVERY_HOST_FINISHED") &&
+            hasSuccessor(turnId)
+        ) {
+            return@command
+        }
         finishTask(turnId, reason, inspectionFailed)
         if (AutomaticRecoveryPolicy.isInspection(turn)) {
             finishTask(requireNotNull(turn.recoveryFromTurnId), reason, inspectionFailed)

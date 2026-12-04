@@ -174,6 +174,14 @@ internal class RoomTurnLifecycleStore(
             val turn = storage.turns.find(command.turnId) ?: return@withTransaction
             require(turn.sessionId == command.sessionId) { "turn/session mismatch" }
             val phase = TurnState.valueOf(turn.state)
+            storage.auditEvents.append(
+                idGenerator(),
+                turn.id,
+                "turn.stop_requested",
+                "runtime",
+                """{"source":"${command.source.name}","phase":"${phase.name}"}""",
+                clock.now().toEpochMilli(),
+            )
             recordUserStop(turn, phase, command.reason, command.parkTerminalDelivery)
             decision =
                 when {

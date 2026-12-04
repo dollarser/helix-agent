@@ -4,8 +4,13 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
+import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.infrastructure.agent.RoomTurnRoundStore
+import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader
+import com.hilex.core.agent.RecoveryInspectionIdentity
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.SystemClock
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.ConversationHistoryRequest
 import com.hilex.feature.conversation.presentation.ChatScreenState
@@ -128,6 +133,73 @@ class ChatScreenProjectionDeviceTest {
             app.deleteDatabase(name)
             files.deleteRecursively()
         }
+    }
+
+    @Test fun recoveryOriginHidesOnlyTheInitialInspectionInputAfterReopen() {
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val name = "recovery-origin-${UUID.randomUUID()}.db"
+        val files = File(app.filesDir, name)
+        var storage = HelixStorage.open(app, name, files)
+        try {
+            seedInspectionHistory(storage)
+            storage.close()
+            storage = HelixStorage.open(app, name, files)
+            val reader =
+                RoomConversationHistoryReader(storage, app.appContainer.providerService, { _, _ -> "unused" }, { 0 })
+            val rows = storage.messages.listBySession("s")
+            val prompts = storage.recoveryInspectionPromptIds(rows)
+            assertEquals(setOf("old-input", "new-input"), prompts)
+            assertEquals("TEXT", storage.messages.resolve("old-input").kind)
+            assertEquals(RecoveryInspectionIdentity.PROMPT_KIND, storage.messages.resolve("new-input").kind)
+            val projection = conversationScreenProjection { _, _ -> "unused" }
+            val snapshot = history(reader, "s")
+            assertTrue(snapshot.messages.filter { it.presentation.id in prompts }.all { it.content == null })
+            assertEquals(listOf("human", "steer", "reply"), projection.messagesFor(snapshot).map { it.id })
+            assertEquals(listOf("reply"), projection.messagesFor(reader.messagesForTurn("new")).map { it.id })
+            assertEquals("steer", storage.messages.latestUser("s")?.id)
+            assertTrue(
+                storage.sessionSearch
+                    .search("private-observation")
+                    .hits
+                    .isEmpty(),
+            )
+            assertEquals("human", storage.sessionSearch.locateMessage("s", "same words", null, null)?.id)
+        } finally {
+            storage.close()
+            app.deleteDatabase(name)
+            files.deleteRecursively()
+        }
+    }
+
+    private fun seedInspectionHistory(storage: HelixStorage) {
+        storage.sessions.create("s", "History", null, null, 1)
+        storage.turns.start("parent", "s", 1)
+        storage.turns.start("original", "s", 2, "auto-recovery:other", recoveryFromTurnId = "parent")
+        storage.messages.append("human", "s", "original", "USER", "TEXT", "same words")
+        storage.turns.start(
+            "old",
+            "s",
+            3,
+            RecoveryInspectionIdentity.requestId("parent"),
+            recoveryFromTurnId = "parent",
+        )
+        storage.messages.append("old-input", "s", "old", "USER", "TEXT", "same words private-observation")
+        storage.messages.append("steer", "s", "old", "USER", "TEXT", "human steering")
+        RoomTurnRoundStore.start(
+            storage,
+            SystemClock(),
+            { "new-input" },
+            TurnStartSpec(
+                sessionId = "s",
+                turnId = "new",
+                firstModelCallId = "call",
+                providerSnapshot = "provider",
+                userText = "same words private-observation",
+                clientRequestId = RecoveryInspectionIdentity.requestId("original"),
+                recoveryFromTurnId = "original",
+            ),
+        )
+        storage.messages.append("reply", "s", "new", "ASSISTANT", "TEXT", "recovery report")
     }
 
     private fun history(

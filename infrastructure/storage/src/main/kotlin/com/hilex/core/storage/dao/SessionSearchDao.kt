@@ -26,7 +26,8 @@ interface SessionSearchDao {
     @Query(
         "SELECT m.id, m.sequence FROM message_search x JOIN messages m ON m.id = x.messageId " +
             "WHERE m.sessionId = :sessionId AND x.sessionId = :sessionId AND m.supersededBy IS NULL " +
-            "AND m.contentRef = x.contentRef AND instr(x.folded, :query) > 0 " +
+            "AND m.contentRef = x.contentRef AND instr(x.folded, :query) > 0 AND NOT " +
+            INITIAL_INSPECTION_INPUT + " " +
             "AND (:before IS NULL OR m.sequence < :before) AND (:after IS NULL OR m.sequence > :after) " +
             "ORDER BY CASE WHEN :forward THEN m.sequence END ASC, m.sequence DESC LIMIT 1",
     )
@@ -69,7 +70,8 @@ interface SessionSearchDao {
             "(SELECT substr(x.body, MAX(1, instr(x.folded, :query) - 60), MIN(length(:query), 120) + 120) " +
             "FROM message_search x JOIN messages m ON m.id = x.messageId " +
             "WHERE x.sessionId = s.id AND m.sessionId = s.id AND m.supersededBy IS NULL " +
-            "AND m.contentRef = x.contentRef AND instr(x.folded, :query) > 0 " +
+            "AND m.contentRef = x.contentRef AND instr(x.folded, :query) > 0 AND NOT " +
+            INITIAL_INSPECTION_INPUT + " " +
             "ORDER BY m.sequence DESC LIMIT 1) AS messageSnippet FROM sessions s) " +
             "SELECT * FROM hits WHERE titleMatch OR messageSnippet IS NOT NULL " +
             "ORDER BY lastActivityAt DESC, id ASC LIMIT :limit",

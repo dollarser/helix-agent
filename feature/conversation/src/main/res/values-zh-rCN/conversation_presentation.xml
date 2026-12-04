@@ -4,7 +4,7 @@
     <string name="approval_action_deny">拒绝</string>
     <string name="approval_no_egress">无出网</string>
     <string name="approval_no_input">无输入</string>
-    <string name="approval_profile_advanced">Advanced（增强，非完全访问）</string>
+    <string name="approval_profile_advanced">Pro（增强，非完全访问）</string>
     <string name="approval_profile_standard">Standard</string>
     <string name="approval_state_approved">已批准</string>
     <string name="approval_state_denied">已拒绝</string>

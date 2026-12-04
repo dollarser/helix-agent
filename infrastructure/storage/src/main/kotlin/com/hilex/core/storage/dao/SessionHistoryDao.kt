@@ -26,8 +26,9 @@ interface SessionHistoryDao {
     ): SessionEntity?
 
     @Query(
-        "SELECT * FROM messages WHERE sessionId = :sessionId AND supersededBy IS NULL " +
-            "AND kind = 'TEXT' AND role IN ('USER','ASSISTANT') AND sequence < :beforeSequence " +
+        "SELECT m.* FROM messages m WHERE sessionId = :sessionId AND supersededBy IS NULL " +
+            "AND kind = 'TEXT' AND role IN ('USER','ASSISTANT') AND sequence < :beforeSequence AND NOT " +
+            INITIAL_INSPECTION_INPUT + " " +
             "ORDER BY sequence DESC LIMIT :limit",
     )
     fun page(
@@ -37,8 +38,9 @@ interface SessionHistoryDao {
     ): List<MessageEntity>
 
     @Query(
-        "SELECT * FROM messages WHERE sessionId = :sessionId AND id = :messageId " +
-            "AND supersededBy IS NULL AND kind = 'TEXT' AND role IN ('USER','ASSISTANT')",
+        "SELECT m.* FROM messages m WHERE sessionId = :sessionId AND id = :messageId " +
+            "AND supersededBy IS NULL AND kind = 'TEXT' AND role IN ('USER','ASSISTANT') AND NOT " +
+            INITIAL_INSPECTION_INPUT,
     )
     fun message(
         sessionId: String,

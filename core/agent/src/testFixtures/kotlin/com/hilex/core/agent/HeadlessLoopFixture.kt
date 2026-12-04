@@ -56,6 +56,7 @@ class HeadlessLoopFixture(
     var tools = listOf(ModelToolSchema(ToolName("read"), "Read a fixture value", "{\"type\":\"object\"}"))
 
     var responseReview = false
+    var reviewDocumentPath: String? = null
 
     private fun context() =
         TurnContextRequest(
@@ -65,6 +66,7 @@ class HeadlessLoopFixture(
             512,
             ReasoningEffort.OFF,
             responseReview = responseReview,
+            reviewDocumentPath = reviewDocumentPath,
         )
 
     private val provider =

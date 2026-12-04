@@ -25,7 +25,7 @@
     <string name="chat_preparing">Preparing this request…</string>
     <string name="chat_receiving_model">Thinking or generating a reply…</string>
     <string name="chat_waiting_approval">Waiting for your decision on the approval card.</string>
-    <string name="chat_running_tool">Running tools…</string>
+    <string name="chat_running_tool_count">Running %1$d tool calls</string>
     <string name="chat_recording_result">Saving tool results…</string>
     <string name="chat_cancelling">Stopping and recording execution outcomes…</string>
     <string name="chat_interrupted">Execution was interrupted. Check the task status.</string>

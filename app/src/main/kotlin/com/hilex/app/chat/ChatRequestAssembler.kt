@@ -4,6 +4,7 @@ import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.ContextPressure
 import com.hilex.app.agent.RecoveryContextPolicy
+import com.hilex.app.agent.WorkflowReviewTarget
 import com.hilex.app.application.context.PromptContentContributions
 import com.hilex.app.application.context.SystemPromptContext
 import com.hilex.app.application.context.SystemPromptRequest
@@ -14,6 +15,7 @@ import com.hilex.app.goal.GoalLifecycleService
 import com.hilex.app.goal.GoalLifecycleTools
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
 import com.hilex.app.infrastructure.agent.activeResponseReview
+import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.app.infrastructure.chat.AttachmentStagingSupport
 import com.hilex.app.infrastructure.chat.ImageReferenceVerifier
 import com.hilex.app.infrastructure.prompt.StoredSystemPromptFactsProvider
@@ -43,6 +45,7 @@ import com.hilex.core.storage.mapping.StoredGoal
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.extensions.plugin.contentContributions
 import com.hilex.extensions.plugin.preferredTools
+import com.hilex.extensions.plugin.responseReviews
 
 /**
  * The single context-construction system (HX2-03; the doc section 34 ContextEngine entry):
@@ -358,37 +361,33 @@ internal class ChatRequestAssembler(
         val checkpoint: Long? = null,
         val snapshot: com.hilex.core.agent.ContextSourceSnapshot? = null,
         val reviewKind: String? = null,
-        val reviewToolAvailable: Boolean = false,
+        val reviewTarget: WorkflowReviewTarget? = null,
     )
 
     private fun bindHistory(
         request: TurnContextRequest,
         history: History,
-    ): TurnContextRequest =
-        request.copy(
+    ): TurnContextRequest {
+        val target = history.reviewTarget
+        return request.copy(
             sourceMessageIds = history.messageIds,
             messageRefs = history.messageRefs,
             checkpoint = history.checkpoint,
             historySnapshot = history.snapshot,
             responseReview = history.reviewKind != null,
-            reviewArguments =
-                history.reviewKind?.substringAfter('|')?.let {
-                    kotlinx.serialization.json.Json
-                        .parseToJsonElement(it) as kotlinx.serialization.json.JsonObject
-                },
+            reviewDocumentPath = target?.path,
             nativeWebSearch = request.nativeWebSearch && history.reviewKind == null,
             tools =
                 if (history.reviewKind == null) {
                     request.tools
                 } else {
                     request.tools.filter {
-                        history.reviewToolAvailable && it.bindingRef?.let { binding ->
-                            val key = ChatHistoryBuilder.REVIEW_PREFIX + binding.owner + "." + it.name.value
-                            key == history.reviewKind.substringBefore('|')
-                        } == true
+                        target != null && it.name.value in target.tools &&
+                            it.bindingRef?.owner == WorkflowReviewTarget.builtIn && it.bindingRef?.name == it.name
                     }
                 },
         )
+    }
 
     private suspend fun persistedHistory(
         target: ToolVisualFeedback.Target,
@@ -405,7 +404,13 @@ internal class ChatRequestAssembler(
         val predecessorId = currentTurnId?.let { storage.turns.resolve(it).recoveryFromTurnId }
         val turnRows = currentTurnId?.takeIf { continuation }?.let(storage.messages::byTurn).orEmpty()
         val review = activeResponseReview(turnRows)
-        val filtered = snapshot.copy(rows = reviewHistoryRows(snapshot.rows, review?.id))
+        val filtered =
+            RecoveryContextPolicy.projectHistory(
+                snapshot.copy(rows = reviewHistoryRows(snapshot.rows, review?.id)),
+                currentTurnId,
+                setOfNotNull(predecessorId, retryTurnId),
+                storage.recoveryInspectionPromptIds(snapshot.rows),
+            ) { id -> storage.turns.resolve(id).state }
         val historyRows = historyRows(filtered, retryTurnId, currentTurnId.takeIf { continuation }, predecessorId)
         val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows)
         // USER rows that produce a message: non-blank content (the builder's own rule) — the
@@ -432,11 +437,19 @@ internal class ChatRequestAssembler(
                 imagesFor = imageVerifier::imageReferencesFor,
             )
         val selected = selectHistoryMessages(system, sessionId, predecessorId, checkpoint, restored)
+        val reviewTarget =
+            review?.let { marker ->
+                val reviews = toolPipeline.plugins?.responseReviews(sessionId).orEmpty()
+                if (reviews.any { it.first == WorkflowReviewTarget.owner }) {
+                    availableReviewTarget(storage, marker, turnRows)
+                } else {
+                    null
+                }
+            }
         return History(
             messages = selected,
             reviewKind = review?.kind,
-            reviewToolAvailable =
-                review != null && reviewSaveAvailable(storage, review, turnRows),
+            reviewTarget = reviewTarget,
             messageIds = userRows.mapNotNull { it.messageId }.toSet(),
             messageRefs = toMessageRefs(historyRows),
             checkpoint = checkpoint?.coveredThrough,

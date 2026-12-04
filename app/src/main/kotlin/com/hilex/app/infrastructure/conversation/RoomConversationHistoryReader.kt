@@ -10,12 +10,14 @@ import com.hilex.app.chat.MessageEditHistory
 import com.hilex.app.chat.ModelFailureLabels
 import com.hilex.app.chat.UserQuestionService
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
+import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.app.infrastructure.chat.messageImages
 import com.hilex.app.proot.ProotToolModule
 import com.hilex.app.proot.prootRecoveryEligible
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.ProviderService
 import com.hilex.core.agent.BudgetStopReasons
+import com.hilex.core.agent.RecoveryInspectionIdentity
 import com.hilex.core.agent.TurnInterruptionNotice
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputRecoveryPolicy
@@ -121,10 +123,11 @@ internal class RoomConversationHistoryReader(
                 it.sessionId == sessionId && it.id !in superseded
             }
         val positions = if (includeTimeline) ChatTimelineOrder.positions(storage, history) else emptyMap()
+        val recoveryPrompts = storage.recoveryInspectionPromptIds(history)
         return ConversationHistorySnapshot(
             request = request,
             sessionId = sessionId,
-            messages = history.map { message(sessionId, it) },
+            messages = history.map { message(sessionId, it, it.id in recoveryPrompts) },
             hasOlderMessages = hasOlder,
             editRanges = editRanges(sessionId),
             turnStates = turns.associate { it.id to it.state },
@@ -147,11 +150,12 @@ internal class RoomConversationHistoryReader(
     private fun message(
         sessionId: String,
         row: MessageEntity,
+        recoveryPrompt: Boolean,
     ): ConversationMessageSnapshot {
         val visibility =
-            when (row.kind) {
+            when (if (recoveryPrompt) RecoveryInspectionIdentity.PROMPT_KIND else row.kind) {
                 ContextCompaction.KIND, ChatHistoryBuilder.KIND_TOOL_CALLS,
-                ChatHistoryBuilder.KIND_TOOL_RESULT, UserQuestionService.KIND,
+                ChatHistoryBuilder.KIND_TOOL_RESULT, UserQuestionService.KIND, RecoveryInspectionIdentity.PROMPT_KIND,
                 -> ConversationMessageVisibility.HIDDEN
 
                 InputRecoveryPolicy.NOTICE_KIND -> ConversationMessageVisibility.INPUT_RECOVERY_NOTICE

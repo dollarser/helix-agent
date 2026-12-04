@@ -2,6 +2,8 @@ package com.hilex.app.infrastructure.agent
 
 import com.hilex.core.agent.RecoveryInspectionIdentity
 import com.hilex.core.model.TurnBudgets
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.MessageEntity
 import com.hilex.core.storage.entity.TurnEntity
 
 internal object AutomaticRecoveryPolicy {
@@ -29,4 +31,11 @@ internal object AutomaticRecoveryPolicy {
     }
 
     fun limits(snapshot: TurnRuntimeSnapshot): TurnBudgets? = snapshot.control.budgets
+}
+
+/** The initial row predates the marker in some sessions; later human steering in that Turn is not recovery. */
+internal fun HelixStorage.recoveryInspectionPromptIds(rows: List<MessageEntity>): Set<String> {
+    val marked = rows.filter { it.kind == RecoveryInspectionIdentity.PROMPT_KIND }.map { it.id }
+    val unmarked = rows.filter { it.turnId != null && it.role == "USER" && it.kind == "TEXT" }.map { it.id }
+    return messages.inspectionInputs(unmarked) + marked
 }

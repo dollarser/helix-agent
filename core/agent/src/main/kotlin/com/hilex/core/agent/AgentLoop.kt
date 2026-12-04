@@ -24,6 +24,7 @@ import com.hilex.core.model.ModelFailureDiagnostic
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The sole model/tool loop, runnable with protocol-neutral providers and no Android or Room. */
 @Suppress("LongParameterList") // Independent narrow ports preserve the existing single-owner domains.
@@ -174,7 +175,7 @@ class AgentLoop(
                     kotlinx.serialization.json
                         .JsonArray(
                             context.jobObservationRefs.map {
-                                kotlinx.serialization.json.JsonPrimitive(it)
+                                JsonPrimitive(it)
                             },
                         ).toString(),
                 )
@@ -282,7 +283,7 @@ class AgentLoop(
                 context = contextAssembler.rebuild(sessionId, turnId, retryTurnId, control, context)
             } else {
                 if (decision.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(decision.forReview(context))
-                if (context.responseReview && invalidReviewCalls(acc, request.tools, context.reviewArguments)) {
+                if (context.responseReview && invalidReviewCalls(acc, request.tools, context.reviewDocumentPath)) {
                     return TurnLoopResult.Terminal(
                         ModelStreamTerminal(TurnState.COMPLETED, null, "RESPONSE_REVIEW_TOOL_INVALID"),
                     )
@@ -332,12 +333,12 @@ class AgentLoop(
     private fun invalidReviewCalls(
         acc: ModelStreamState,
         tools: List<com.hilex.core.model.ModelToolSchema>,
-        required: kotlinx.serialization.json.JsonObject?,
+        required: String?,
     ): Boolean {
         if (acc.finishedToolCalls.isEmpty()) return false
         val call = acc.finishedToolCalls.singleOrNull()
         return call == null || tools.none { it.name.value == call.name } ||
-            !matchesReviewArguments(call.arguments, required)
+            !matchesReviewArguments(call.name, call.arguments, required)
     }
 
     private suspend fun finishResponseOrReturn(
@@ -540,23 +541,11 @@ class AgentLoop(
                 },
             nextCallId,
         )
+        // Publish the committed model round before context backfill or a slow first response.
+        events.emit(AgentLoopEvent.Refresh)
         if (progress == ToolLoopProgress.Decision.STOP) return ToolRoundNoProgress()
         return ToolRoundContinued(toolRounds + 1)
     }
-}
-
-internal fun matchesReviewArguments(
-    arguments: String,
-    required: kotlinx.serialization.json.JsonObject?,
-): Boolean {
-    val args =
-        try {
-            kotlinx.serialization.json.Json
-                .parseToJsonElement(arguments) as? kotlinx.serialization.json.JsonObject
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-    return required != null && args != null && required.all { (key, value) -> args[key] == value }
 }
 
 private fun ModelStreamTerminal.forReview(context: TurnContextRequest): ModelStreamTerminal =

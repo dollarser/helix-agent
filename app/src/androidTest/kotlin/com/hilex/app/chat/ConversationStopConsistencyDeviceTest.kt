@@ -5,12 +5,6 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.hilex.core.agent.CancelResult
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
-import com.hilex.core.model.TurnState
-import com.hilex.feature.conversation.input.ChatSubmission
-import com.hilex.provider.api.ProbeOutcome
 import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.app.provider.LoopbackModelServer
@@ -18,6 +12,12 @@ import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
+import com.hilex.core.agent.CancelResult
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -71,6 +71,9 @@ class ConversationStopConsistencyDeviceTest {
                     // Check persistence in storage
                     val turnEntity = storage.turns.resolve(turnId)
                     assertEquals("CANCELLED", turnEntity.state)
+                    val stop = storage.auditEvents.listByCorrelation(turnId).single { it.type == "turn.stop_requested" }
+                    assertEquals("CHAT_STOP", org.json.JSONObject(stop.redactedPayload).getString("source"))
+                    assertTrue(stop.timestamp > 0)
 
                     // Check Tasks background task query returns cancelled
                     val bgTasks = BackgroundTaskQuery(storage).read()

@@ -19,10 +19,7 @@ fun groupCompletedTools(contents: List<ConversationContent>): List<ConversationC
     for (content in contents) {
         val tool = content as? ConversationContent.Tool
         val row = tool?.value
-        val eligible =
-            row?.state == ToolCallState.COMPLETED && row.position != null &&
-                row.card?.state != ApprovalCardState.PENDING && !toolHasUnsettledObservation(row)
-        if (eligible) {
+        if (row != null && row.canFoldInHistory()) {
             val previous = pending.lastOrNull()?.value
             if (previous != null && previous.turnId != row.turnId) {
                 flush()
@@ -36,3 +33,8 @@ fun groupCompletedTools(contents: List<ConversationContent>): List<ConversationC
     flush()
     return result
 }
+
+internal fun ToolTimelineRow.canFoldInHistory(): Boolean =
+    state == ToolCallState.COMPLETED && position != null && card?.state != ApprovalCardState.PENDING &&
+        !toolHasUnsettledObservation(this) && !prootRecoveryAvailable && !prootRecoveryBusy &&
+        !prootResultUnavailable && prootRecoveryReport == null && prootRecoveredOutput == null

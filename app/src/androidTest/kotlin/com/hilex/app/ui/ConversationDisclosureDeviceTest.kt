@@ -6,11 +6,15 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
@@ -33,6 +37,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Production shell, conversation submission and Dispatcher output; no fabricated chat/artifact rows. */
@@ -80,6 +86,9 @@ class ConversationDisclosureDeviceTest {
                     owned += session
                     chat.openTestSessionControl(session, AgentMode.ACT, chat.runControl.value.budgets)
                     server.scriptedChat = { textAnswerStream("已收到这段会话。") }
+                    compose.waitUntil(10_000) {
+                        compose.onAllNodes(hasTestTag("chat-input") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+                    }
                     compose.onNodeWithTag("chat-input").performTextReplacement("记录一段普通会话")
                     compose.onNodeWithTag("chat-send").performClick()
                     awaitCompleted(session, 1)
@@ -101,14 +110,17 @@ class ConversationDisclosureDeviceTest {
                     compose.onNodeWithTag("chat-artifacts-open").assertDoesNotExist()
                     compose.onNodeWithTag("chat-composer-options-close").performClick()
                     val requests = AtomicInteger()
+                    val releaseAnswer = CountDownLatch(1)
                     server.scriptedChat = {
                         if (requests.incrementAndGet() == 1) {
                             toolCallStream(
                                 "disclosure-write",
                                 Json.encodeToString("write"),
                                 """{"path":"disclosure-result.txt","content":"A real Dispatcher output"}""",
+                                preface = "正在写入测试文件。",
                             )
                         } else {
+                            check(releaseAnswer.await(20, TimeUnit.SECONDS))
                             textAnswerStream("文件已生成。")
                         }
                     }
@@ -122,6 +134,31 @@ class ConversationDisclosureDeviceTest {
                     discoverFixtureTool(c.toolPipeline, session, "write")
                     compose.onNodeWithTag("chat-input").performTextReplacement("生成本次测试文件")
                     compose.onNodeWithTag("chat-send").performClick()
+                    try {
+                        compose.waitUntil(10_000) { requests.get() == 2 }
+                        val screen = chat.screen.value
+                        val turn = requireNotNull(screen.activeTurn)
+                        val text = "正在写入测试文件。"
+                        val presentations = screen.messages.filter { it.content == text }.map { it.presentation }
+                        val streamingRows = compose.onAllNodesWithTag("chat-message-body-streaming", true)
+                        val streamCount = streamingRows.fetchSemanticsNodes().size
+                        val phase = "Live disclosure turn=${turn.state}"
+                        println("$phase presentations=$presentations streamingRows=$streamCount")
+                        val live = compose.onNodeWithTag("live-process-${turn.id}")
+                        val originals = compose.onAllNodesWithText(text, useUnmergedTree = true)
+                        live.assertIsDisplayed()
+                        compose.onNodeWithTag("chat-turn-progress").assertDoesNotExist()
+                        originals.assertCountEquals(0)
+                        screenshot("live-process-waiting-answer")
+                        live.performClick()
+                        originals.assertCountEquals(1)
+                        originals[0].assertIsDisplayed()
+                        screenshot("live-process-expanded")
+                        live.performClick()
+                        originals.assertCountEquals(0)
+                    } finally {
+                        releaseAnswer.countDown()
+                    }
                     awaitCompleted(session, 2)
                     val turn =
                         c.storage.turns
@@ -132,6 +169,33 @@ class ConversationDisclosureDeviceTest {
                             .listByTurn(turn.id)
                             .any { it.name == "write" && it.state == "COMPLETED" },
                     )
+                    compose.waitUntil(10_000) {
+                        chat.screen.value.turns.any {
+                            it.id == turn.id &&
+                                it.state == com.hilex.core.model.TurnState.COMPLETED
+                        } &&
+                            chat.screen.value.messages
+                                .any { it.content == "文件已生成。" }
+                    }
+                    val preface =
+                        chat.screen.value.messages
+                            .single { it.content == "正在写入测试文件。" }
+                    assertEquals(
+                        com.hilex.feature.conversation.presentation.MessagePresentation.COMPLETED_PROGRESS,
+                        preface.presentation,
+                    )
+                    val tag = "process-toggle-${preface.id}"
+                    compose.onNodeWithTag("chat-timeline").performScrollToNode(hasTestTag(tag))
+                    val toggle = compose.onNodeWithTag(tag)
+                    toggle.assertIsDisplayed()
+                    compose.onNodeWithText("文件已生成。").assertIsDisplayed()
+                    compose.onNodeWithTag("chat-message-body-${preface.id}", true).assertDoesNotExist()
+                    screenshot("completed-process-collapsed")
+                    toggle.performClick()
+                    compose.onNodeWithText(preface.content).assertIsDisplayed()
+                    screenshot("completed-process-expanded")
+                    toggle.performClick()
+                    compose.onNodeWithTag("chat-message-body-${preface.id}", true).assertDoesNotExist()
                     val outputs = c.conversationDetails.conversationArtifacts(session)
                     assertEquals(1, outputs.size)
                     assertQuiet()

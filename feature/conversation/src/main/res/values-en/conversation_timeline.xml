@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="process_messages">Execution details: %1$d updates</string>
+    <string name="process_messages_calls">Execution details: %1$d updates, %2$d tool calls</string>
     <string name="tool_group_show">Show %1$d tool calls</string>
+    <string name="tool_group_action">%1$s (%2$d calls)</string>
     <string name="tool_group_hide">Hide %1$d tool calls</string>
     <string name="tool_observed_background">Observed: background display · %1$s</string>
     <string name="tool_observed_main">Observed: main display · %1$s</string>
@@ -12,7 +15,7 @@
     <string name="message_edit_action">Edit</string>
     <string name="message_edit_stale_reply">This reply was generated before the message was edited. It has not been regenerated.</string>
     <string name="message_edit_history_unavailable">History edit markers are unavailable. Check which message this reply used.</string>
-    <string name="chat_ledger_empty">No task checklist yet. Progress will appear here when Helix creates one.</string>
+    <string name="chat_ledger_empty">No task checklist yet. Progress will appear here when Hilex creates one.</string>
     <string name="session_fork_action">Branch from here</string>
     <string name="disclosure_title">Data transfer approval</string>
     <string name="disclosure_provider">Provider: %1$s (%2$s)</string>
@@ -168,7 +171,7 @@
     <string name="tool_purpose_share_files">Share files</string>
     <string name="tool_purpose_create_note">Save through a notes app</string>
     <string name="tool_purpose_open_file">Open file with an app</string>
-    <string name="tool_purpose_open_page">Open Helix page</string>
+    <string name="tool_purpose_open_page">Open Hilex page</string>
     <string name="tool_purpose_open_settings">Open system settings</string>
     <string name="tool_purpose_prepare_calendar_event">Prepare calendar draft</string>
     <string name="tool_purpose_create_calendar_event">Create calendar event</string>
@@ -201,4 +204,8 @@
     <string name="tool_field_observation">Observation status</string>
     <string name="tool_field_empty">No items</string>
     <string name="tool_field_none">None</string>
+    <string name="tool_reason_target_changed">The target changed before the tap. No tap was sent.</string>
+    <string name="tool_reason_wait_cancelled">Waiting was cancelled.</string>
+    <string name="tool_reason_wait_field">The wait request was rejected. Check the %1$s field.</string>
+    <string name="tool_reason_wait_schema">The wait request contains an unsupported or invalid field.</string>
 </resources>

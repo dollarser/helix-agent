@@ -25,6 +25,7 @@ import com.hilex.core.agent.runtime.TurnEngine
 import com.hilex.core.agent.runtime.TurnExecutionHooks
 import com.hilex.core.agent.runtime.TurnObservation
 import com.hilex.core.agent.runtime.TurnTerminalProjection
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.agent.turnIdOrNull
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.AttachmentPurpose
@@ -470,14 +471,7 @@ class ChatService(
         AutomaticTurnRecovery(
             turnRecoveryStore,
             clock,
-            { parent, snapshot ->
-                val result =
-                    submissionCommands.inspectRecovery(
-                        parent,
-                        snapshot,
-                    )
-                projectSubmission(requireNotNull(turnHistory.turn(parent)).sessionId, result)
-            },
+            submissionCommands::inspectRecovery,
             { Log.w("TurnRecovery", "Automatic recovery failed", it) },
         )
     }
@@ -534,7 +528,10 @@ class ChatService(
         return goals.editGoalObjective(session, goalId, revision, objective)
     }
 
-    fun stopContinuousGoals(systemReason: String? = null) {
+    fun stopContinuousGoals(
+        systemReason: String? = null,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
+    ) {
         val turns =
             synchronized(turnGate) {
                 goalRuntime.stopContinuousGoals()
@@ -543,7 +540,7 @@ class ChatService(
         workScope.launch {
             turns.forEach { turn ->
                 if (goals.goalForTurn(turn) != null) {
-                    stopTask(turn, pause = true, systemReason = systemReason)
+                    stopTask(turn, pause = true, systemReason = systemReason, source = source)
                 }
             }
             refreshBackgroundTasks()
@@ -2855,10 +2852,11 @@ class ChatService(
         turnId: String,
         pause: Boolean = false,
         systemReason: String? = null,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
     ) {
         workScope.launch {
             try {
-                stopCommands.stopTask(turnId, pause, systemReason)
+                stopCommands.stopTask(turnId, pause, systemReason, source)
                 refreshStoppedTurn(turnId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -2870,8 +2868,11 @@ class ChatService(
     }
 
     /** Stable-ID entry shared by chat, Tasks and the runtime; never resolves a newer live turn. */
-    suspend fun stopTurn(turnId: String): com.hilex.core.agent.CancelResult =
-        agentRuntime.cancel(TurnId(turnId)).also { refreshStoppedTurn(turnId) }
+    suspend fun stopTurn(
+        turnId: String,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
+    ): com.hilex.core.agent.CancelResult =
+        stopCommands.cancel(TurnId(turnId), source).also { refreshStoppedTurn(turnId) }
 
     private fun refreshBackgroundTasks() = dashboards.refreshBackground()
 
@@ -2903,6 +2904,7 @@ class ChatService(
                         turnId,
                         pause = goals.goalForTurn(turnId) != null,
                         systemReason = null,
+                        source = TurnStopSource.HUMAN_HANDOFF,
                     )
                     refreshStoppedTurn(turnId)
                 }
@@ -2970,9 +2972,12 @@ class ChatService(
         }
     }
 
-    fun stop(explicitTurnId: String? = null) {
+    fun stop(
+        explicitTurnId: String? = null,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
+    ) {
         val turnId = explicitTurnId ?: _screen.value.activeTurn?.id ?: return
-        workScope.launch { stopTurn(turnId) }
+        workScope.launch { stopTurn(turnId, source) }
     }
 
     fun showBlockedReason(reason: String) {
@@ -3175,12 +3180,6 @@ class ChatService(
         sessionId: String,
         result: TurnSubmissionResult,
     ): String? {
-        // Automatic inspection belongs to its original task; never park a session-wide banner.
-        if (result is TurnSubmissionResult.Blocked &&
-            result.reason == TurnSubmissionBlock.RECOVERY_UNAVAILABLE
-        ) {
-            return null
-        }
         if (result is TurnSubmissionResult.Blocked && openSessionId == sessionId) {
             val label =
                 when (result.reason) {
@@ -3198,10 +3197,6 @@ class ChatService(
 
                     TurnSubmissionBlock.GOAL_REFUSED, TurnSubmissionBlock.CONTINUATION_REFUSED -> {
                         R.string.goal_continue_unavailable
-                    }
-
-                    TurnSubmissionBlock.RECOVERY_UNAVAILABLE -> {
-                        error("Automatic recovery refusals are projected on their original task")
                     }
 
                     TurnSubmissionBlock.SESSION_UNAVAILABLE, TurnSubmissionBlock.INPUT_NO_LONGER_CONSUMABLE,

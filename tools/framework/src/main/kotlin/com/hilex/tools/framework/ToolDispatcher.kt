@@ -39,6 +39,8 @@ import com.hilex.core.policy.WorkspaceScope
 import com.hilex.core.policy.effectiveAvailability
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
@@ -369,6 +371,7 @@ class ToolDispatcher(
     ): ApprovalProof? {
         val descriptor = validateStage(request, ctx)
         if (descriptor != null && request.cancel.isCancelled()) {
+            recordFrameworkStop(ctx, "CANCEL_SIGNAL_BEFORE_EXECUTION")
             stopped<Unit>(ctx, ToolDispatchOutcome.Cancelled, DecisionSource.FRAMEWORK)
             return null
         }
@@ -730,8 +733,22 @@ class ToolDispatcher(
         val execStart = prepared.started
         val call = prepared.call
         val guardedExecutor = executionOwnership?.guard(executor) ?: executor
-        val result = executionRunner(executor).executeWithinDeadline(guardedExecutor, call)
+        val result =
+            executionRunner(executor).executeWithinDeadline(guardedExecutor, call) { source ->
+                recordFrameworkStop(ctx, source)
+            }
         return settleExecutionResult(request, startedAt, ctx, execStart, result)
+    }
+
+    private fun recordFrameworkStop(
+        ctx: DispatchContext,
+        source: String,
+    ) {
+        ctx.executionDetail =
+            buildJsonObject {
+                put("cancelSource", source)
+                put("observedAtEpochMillis", clock.now().toEpochMilli())
+            }
     }
 
     private data class PreparedExecution(
@@ -758,8 +775,8 @@ class ToolDispatcher(
         result: ToolExecutorResult?,
     ): ToolDispatchOutcome {
         val descriptor = requireNotNull(ctx.descriptor)
-        // Preserve only executor-supplied redacted metadata; generic watchdog outcomes have none.
-        ctx.executionDetail = executorAuditDetail(result)
+        // A watchdog settlement has its own observation; never infer what the worker observed.
+        ctx.executionDetail = executorAuditDetail(result) ?: ctx.executionDetail
         return when (result) {
             null -> {
                 finish(
@@ -829,6 +846,7 @@ class ToolDispatcher(
         while (ctx.stopped == null) {
             val started: Instant? =
                 if (request.cancel.isCancelled()) {
+                    recordFrameworkStop(ctx, "CANCEL_SIGNAL_BEFORE_EXECUTION")
                     stopped(ctx, ToolDispatchOutcome.Cancelled, DecisionSource.FRAMEWORK)
                 } else if (!mayStart(request, descriptor, proof, ctx)) {
                     null

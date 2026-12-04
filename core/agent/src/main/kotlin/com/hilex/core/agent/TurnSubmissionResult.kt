@@ -13,7 +13,6 @@ enum class TurnSubmissionBlock {
     INVALID_HISTORY_MUTATION,
     FRESH_GUARD_REJECTED,
     GOAL_REFUSED,
-    RECOVERY_UNAVAILABLE,
 }
 
 sealed interface TurnSubmissionResult {

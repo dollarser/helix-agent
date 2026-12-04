@@ -153,12 +153,31 @@ data class TurnLifecycleSnapshot(
     val phase: TurnState,
 )
 
+/** Owner-observed origin of a stop request, not proof of executor cancellation. */
+enum class TurnStopSource {
+    RUNTIME_COMMAND,
+    CHAT_STOP,
+    TASKS_STOP,
+    BACKGROUND_TASK_STOP,
+    BACKGROUND_TASK_PAUSE,
+    PERMISSION_CHANGE_STOP,
+    NOTIFICATION_STOP,
+    HUMAN_HANDOFF,
+    FGS_START_REJECTED,
+    FGS_TIMEOUT,
+    FGS_SERVICE_LOST,
+    SCHEDULED_USER_STOP,
+    SCHEDULED_TIMEOUT,
+    SCHEDULED_INTERRUPTED,
+}
+
 data class CancelTurnCommand(
     val turnId: String,
     val sessionId: String,
     val hasLiveDriver: Boolean,
     val parkTerminalDelivery: Boolean,
     val reason: String,
+    val source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
 )
 
 sealed interface TurnCancellationReceipt {

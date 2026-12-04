@@ -2,6 +2,7 @@ package com.hilex.core.agent.runtime
 
 import com.hilex.core.agent.CancelResult
 import com.hilex.core.agent.turn.TurnCancellationReceipt
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.Dispatchers
@@ -41,12 +42,18 @@ class StopTurnCommandHandler(
     private val delivery: TurnDeliveryControl,
     private val pendingApprovals: PendingTurnApprovalCancellation,
 ) : TurnStopCommands {
-    override suspend fun cancel(turnId: TurnId): CancelResult = stop(turnId.value, reason = "USER_STOP")
+    override suspend fun cancel(turnId: TurnId): CancelResult = cancel(turnId, TurnStopSource.RUNTIME_COMMAND)
+
+    suspend fun cancel(
+        turnId: TurnId,
+        source: TurnStopSource,
+    ): CancelResult = stop(turnId.value, "USER_STOP", source)
 
     suspend fun stopTask(
         turnId: String,
         pause: Boolean,
         systemReason: String?,
+        source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
     ): Unit =
         withContext(Dispatchers.IO + NonCancellable) {
             require(systemReason == null || systemReason in SYSTEM_REASONS)
@@ -56,7 +63,7 @@ class StopTurnCommandHandler(
                 }
             }
             if (systemReason != null) turnEngine.requestSystemStop(turnId, systemReason)
-            stop(turnId, "USER_STOP")
+            stop(turnId, "USER_STOP", systemReason?.let(TurnStopSource::valueOf) ?: source)
             Unit
         }
 
@@ -66,12 +73,13 @@ class StopTurnCommandHandler(
         reason: String,
     ): CancelResult {
         require(reason in SCHEDULED_REASONS)
-        return stop(turnId, reason, expectedSessionId = sessionId)
+        return stop(turnId, reason, TurnStopSource.valueOf(reason), expectedSessionId = sessionId)
     }
 
     private suspend fun stop(
         turnId: String,
         reason: String,
+        source: TurnStopSource,
         expectedSessionId: String? = null,
     ): CancelResult =
         withContext(Dispatchers.IO + NonCancellable) {
@@ -95,6 +103,7 @@ class StopTurnCommandHandler(
                             hasLiveDriver = active != null,
                             parkTerminalDelivery = ownsDelivery,
                             reason = reason,
+                            source = source,
                         )
                 ) {
                     TurnCancellationReceipt.NotFound -> {

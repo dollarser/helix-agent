@@ -37,7 +37,7 @@ data class TurnContextRequest(
     val historySnapshot: ContextSourceSnapshot? = null,
     val nativeWebSearch: Boolean = false,
     val responseReview: Boolean = false,
-    val reviewArguments: kotlinx.serialization.json.JsonObject? = null,
+    val reviewDocumentPath: String? = null,
 ) {
     fun modelRequest(): ModelRequest =
         ModelRequest(

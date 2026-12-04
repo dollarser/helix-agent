@@ -136,6 +136,7 @@ class ConversationSearchTest {
                 "error-past",
                 "recovery-past",
                 "answer",
+                "live-process-current",
                 "streaming",
             ),
             projection.rows.map { it.key },
@@ -144,7 +145,7 @@ class ConversationSearchTest {
         assertNull(projection.messageIndices["missing"])
         val matches = findMatches("match", projection)
         assertEquals(listOf("tool-4:pasta", "tool-4:pastb", "answer", "streaming"), matches.map { it.targetId })
-        assertEquals(listOf(2, 2, 6, 7), matches.map { it.listIndex })
+        assertEquals(listOf(2, 2, 6, 8), matches.map { it.listIndex })
     }
 
     private fun createScreen(

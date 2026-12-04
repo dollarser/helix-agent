@@ -79,6 +79,34 @@ class ConversationTimelineDeviceTest : ConversationDeviceTestFixture() {
         assertEndVisible()
     }
 
+    @Test fun openingLongProcessKeepsItsHeaderUntilExplicitJump() {
+        val expanded = mutableStateOf(false)
+        compose.setContent {
+            ConversationTimeline("process", Modifier.height(240.dp)) {
+                item(key = "group") {
+                    DisclosureRow("Process", expanded.value, "process-toggle") { expanded.value = !expanded.value }
+                }
+                if (expanded.value) {
+                    items(30, key = { "detail-$it" }) {
+                        Text("Tool $it", Modifier.height(56.dp).testTag("detail-$it"))
+                    }
+                }
+                item(key = "reply") { Text("Final answer", Modifier.testTag("reply")) }
+            }
+        }
+        assertEndVisible()
+        val header = compose.onNodeWithTag("process-toggle")
+        val top = header.fetchSemanticsNode().boundsInRoot.top
+        header.performClick()
+        compose.waitForIdle()
+        header.assertIsDisplayed()
+        assertEquals(top, header.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.onNodeWithTag("detail-0").assertIsDisplayed()
+        compose.onNodeWithTag("chat-scroll-latest").assertIsDisplayed().performClick()
+        assertEndVisible()
+        compose.onNodeWithTag("reply").assertIsDisplayed()
+    }
+
     @Test fun readingHistoryKeepsItsAnchorUntilExplicitJump() = verifyReadingHistory(accessibility = false)
 
     @Test fun semanticScrollKeepsReadingPositionOnNewContent() = verifyReadingHistory(accessibility = true)

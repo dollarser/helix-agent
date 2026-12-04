@@ -11,6 +11,7 @@ import com.hilex.core.agent.turn.TurnAdmissionInput
 import com.hilex.core.agent.turn.TurnAdmissionResult
 import com.hilex.core.agent.turn.TurnCancellationReceipt
 import com.hilex.core.agent.turn.TurnModelBinding
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.agent.turn.TurnTerminalReleaseReceipt
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ModelEvent
@@ -89,7 +90,14 @@ class TurnEngineLifecycleTest {
             entered.await()
             assertEquals(
                 TurnCancellationReceipt.SignalLive,
-                fixture.engine.requestCancel("turn", "session", true, false, "USER_STOP"),
+                fixture.engine.requestCancel(
+                    "turn",
+                    "session",
+                    true,
+                    false,
+                    "USER_STOP",
+                    TurnStopSource.RUNTIME_COMMAND,
+                ),
             )
             fixture.engine.liveExecution
                 .byTurn("turn")!!
@@ -282,7 +290,14 @@ class TurnEngineLifecycleTest {
             entered.await()
             assertEquals(
                 TurnCancellationReceipt.NotFound,
-                fixture.engine.requestCancel("turn", "different-session", true, false, "USER_STOP"),
+                fixture.engine.requestCancel(
+                    "turn",
+                    "different-session",
+                    true,
+                    false,
+                    "USER_STOP",
+                    TurnStopSource.RUNTIME_COMMAND,
+                ),
             )
             assertFalse(
                 fixture.engine.liveHandles

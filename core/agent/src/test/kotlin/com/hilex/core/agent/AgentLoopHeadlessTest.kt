@@ -16,17 +16,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentLoopHeadlessTest {
-    @Test fun reviewArgumentsConstrainOnlyTheOfferedCreate() {
-        val fixed = """{"expectedRevision":"new","packageName":"com.example","goal":"open-note"}"""
-        val scope =
-            kotlinx.serialization.json.Json
-                .parseToJsonElement(fixed) as kotlinx.serialization.json.JsonObject
-        assertTrue(matchesReviewArguments(fixed, scope))
-        for (key in listOf("new", "com.example", "open-note")) {
-            assertFalse(matchesReviewArguments(fixed.replace(key, "other"), scope))
+    @Test fun reviewMutationsMatchOnlyTheExactOfferedDocument() {
+        val path = "scope:mobile-use:com.example/open-note.md"
+        val create = """{"path":"$path","content":"steps"}"""
+        assertTrue(matchesReviewArguments("write", create, path))
+        assertTrue(matchesReviewArguments("files_delete", """{"path":"$path"}""", path))
+        for (key in listOf("com.example", "open-note")) {
+            assertFalse(matchesReviewArguments("write", create.replace(key, "other"), path))
         }
-        assertFalse(matchesReviewArguments("{}", scope))
-        assertFalse(matchesReviewArguments("not-json", scope))
+        for (flag in listOf("overwrite", "append")) {
+            assertFalse(matchesReviewArguments("write", """{"path":"$path","$flag":true}""", path))
+        }
+        assertFalse(matchesReviewArguments("bash", create, path))
+        assertFalse(matchesReviewArguments("write", "{}", path))
+        assertFalse(matchesReviewArguments("write", "not-json", path))
+        assertFalse(matchesReviewArguments("write", create, null))
     }
 
     @Test fun terminalAnswerRetainsModelTextWithoutAddingWrappersOrExtractingASubstring() =
@@ -43,37 +47,72 @@ class AgentLoopHeadlessTest {
             }
         }
 
+    private fun reviewEvents(
+        index: Int,
+        mode: String,
+        path: String,
+    ): List<ModelEvent> =
+        when (index) {
+            0 -> {
+                calls(false)
+            }
+
+            1 -> {
+                listOf(ModelEvent.TextDelta("original answer"), ModelEvent.Completed("stop"))
+            }
+
+            2 -> {
+                if (mode == "transport") {
+                    listOf(ModelEvent.Error(com.hilex.core.model.ModelErrorCode.TRANSPORT, false))
+                } else if (mode in setOf("create", "wrongPath")) {
+                    val target = if (mode == "create") path else "scope:mobile-use:com.other/open.md"
+                    listOf(
+                        ModelEvent.ToolCallStarted(0, ToolCallId("file-wire"), "write"),
+                        ModelEvent.ToolArgumentsDelta(0, """{"path":"$target","content":"# Steps"}"""),
+                        ModelEvent.ToolCallFinished(0),
+                        ModelEvent.Completed("tool_calls"),
+                    )
+                } else if (mode == "invalid") {
+                    calls(
+                        false,
+                    )
+                } else {
+                    listOf(ModelEvent.TextDelta("no reusable route"), ModelEvent.Completed("stop"))
+                }
+            }
+
+            else -> {
+                check(index == 3 && mode == "create")
+                listOf(ModelEvent.TextDelta("document created"), ModelEvent.Completed("stop"))
+            }
+        }
+
+    @Test fun packageCreationAllowsOnlyOneDirectMarkdownChild() {
+        val dir = "scope:mobile-use:org.example.app"
+
+        fun args(path: String) = """{"path":"$path","content":"generic steps"}"""
+        assertEquals("$dir/打开.md", reviewMutationPath("write", args("$dir/打开.md"), dir))
+        for (path in listOf(
+            dir,
+            "$dir/.md",
+            "$dir/foo.txt",
+            "$dir/nested/note.md",
+            "$dir/../other.md",
+            "${dir}2/a.md",
+        )) {
+            assertFalse(matchesReviewArguments("write", args(path), dir))
+        }
+        for (tool in listOf("edit", "files_delete")) assertFalse(matchesReviewArguments(tool, args("$dir/a.md"), dir))
+        for (flag in listOf("append", "overwrite")) {
+            assertFalse(matchesReviewArguments("write", """{"path":"$dir/a.md","$flag":true}""", dir))
+        }
+    }
+
     @Test fun finalReviewOpensOnlyOnceAndRejectsExtraCallsBeforeDispatch() =
         runBlocking {
-            for (mode in listOf("decline", "invalid", "transport")) {
-                val fixture =
-                    HeadlessLoopFixture { index ->
-                        when (index) {
-                            0 -> {
-                                calls(false)
-                            }
-
-                            1 -> {
-                                listOf(ModelEvent.TextDelta("original answer"), ModelEvent.Completed("stop"))
-                            }
-
-                            2 -> {
-                                if (mode == "transport") {
-                                    listOf(ModelEvent.Error(com.hilex.core.model.ModelErrorCode.TRANSPORT, false))
-                                } else if (mode == "invalid") {
-                                    calls(
-                                        false,
-                                    )
-                                } else {
-                                    listOf(ModelEvent.TextDelta("no reusable route"), ModelEvent.Completed("stop"))
-                                }
-                            }
-
-                            else -> {
-                                error("Unexpected model request")
-                            }
-                        }
-                    }
+            val path = "scope:mobile-use:com.example/open.md"
+            for (mode in listOf("decline", "invalid", "transport", "create", "wrongPath")) {
+                val fixture = HeadlessLoopFixture { index -> reviewEvents(index, mode, path) }
                 var retained: String? = null
                 val boundary =
                     object : AgentInputBoundary {
@@ -84,6 +123,14 @@ class AgentLoopHeadlessTest {
                             retained = fixture.journal.currentStream().text
                             fixture.journal.runtime.closeSummary("review")
                             fixture.responseReview = true
+                            fixture.reviewDocumentPath = path.substringBeforeLast('/')
+                            val write =
+                                fixture.tools.single().copy(
+                                    name =
+                                        com.hilex.core.model
+                                            .ToolName("write"),
+                                )
+                            fixture.tools = listOf(write)
                             return true
                         }
 
@@ -117,12 +164,12 @@ class AgentLoopHeadlessTest {
                         inputDelivery = boundary,
                     )
                 assertEquals("original answer", retained)
-                assertEquals(3, fixture.requests.size)
-                assertEquals(1, fixture.dispatched.size)
+                assertEquals(if (mode == "create") 4 else 3, fixture.requests.size)
+                assertEquals(if (mode == "create") 2 else 1, fixture.dispatched.size)
                 val terminal =
                     if (mode == "transport") {
                         ModelStreamTerminal(TurnState.COMPLETED, null, "TRANSPORT")
-                    } else if (mode == "invalid") {
+                    } else if (mode in setOf("invalid", "wrongPath")) {
                         ModelStreamTerminal(
                             TurnState.COMPLETED,
                             null,
@@ -214,11 +261,18 @@ class AgentLoopHeadlessTest {
             assertTrue(fixture.dispatched.isEmpty())
         }
 
-    @Test fun confirmedRequestIsPublishedBeforeToolsExecute() =
+    @Test fun refreshesOnToolStartAndAfterSettlementBeforeTheNextResponse() =
         runBlocking {
-            val fixture =
+            lateinit var fixture: HeadlessLoopFixture
+            var eventsAtToolStart = 0
+            fixture =
                 HeadlessLoopFixture { index ->
-                    if (index == 0) calls(false) else listOf(ModelEvent.TextDelta("done"), ModelEvent.Completed("stop"))
+                    if (index == 0) {
+                        calls(false)
+                    } else {
+                        assertEquals(listOf(AgentLoopEvent.Refresh), fixture.events.drop(eventsAtToolStart))
+                        listOf(ModelEvent.TextDelta("done"), ModelEvent.Completed("stop"))
+                    }
                 }
             var observed = false
             fixture.beforeTools = {
@@ -226,6 +280,7 @@ class AgentLoopHeadlessTest {
                 assertTrue(fixture.journal.snapshot().modelCallClosed)
                 assertEquals(AgentLoopEvent.Refresh, fixture.events.last())
                 assertTrue("assistant-committed" in fixture.journal.log)
+                eventsAtToolStart = fixture.events.size
                 observed = true
             }
             fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)

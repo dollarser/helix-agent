@@ -180,17 +180,16 @@ private fun pluginReviewNotice(
 ): com.hilex.core.agent.TurnMessageDraft? {
     val reviews = plugins?.responseReviews(sessionId).orEmpty()
     return reviews.firstNotNullOfOrNull { (owner, review) ->
-        val schema = exposed.singleOrNull { it.name.value == review.reviewTool && it.bindingRef?.owner == owner }
-        if (schema == null) return@firstNotNullOfOrNull null
-        val ownedNames = exposed.filter { it.bindingRef?.owner == owner }.map { it.name.value }.toSet()
-        val manifests = mutableMapOf<String, Set<String>>()
+        if (owner != WorkflowReviewTarget.owner) return@firstNotNullOfOrNull null
+        val names = exposed.mapNotNull { reviewEvidenceBinding(it, owner) }.toMap()
+        val manifests = mutableMapOf<Pair<String, String>, Set<String>>()
         val turnCalls =
             storage.toolCalls.listByTurn(turnId).filter { call ->
-                val callId = call.modelCallId ?: return@filter false
-                call.name in ownedNames && call.name in
-                    manifests.getOrPut(callId) {
-                        val manifest = storage.modelCalls.resolve(callId).requestManifest
-                        exposedOwnerNames(manifest, owner)
+                val model = call.modelCallId ?: return@filter false
+                val source = names[call.name] ?: return@filter false
+                call.name in
+                    manifests.getOrPut(model to source) {
+                        exposedOwnerNames(storage.modelCalls.resolve(model).requestManifest, source)
                     }
             }
         val facts =
@@ -205,13 +204,30 @@ private fun pluginReviewNotice(
                 }
             }
         review.reviewInstructions(sessionId, facts)?.let { offer ->
+            val target =
+                WorkflowReviewTarget.create(
+                    offer.documentPath,
+                    offer.tools.filterTo(mutableSetOf()) {
+                        names[it] == WorkflowReviewTarget.builtIn
+                    },
+                ) ?: return@let null
             com.hilex.core.agent.TurnMessageDraft(
                 com.hilex.core.model.ModelRole.SYSTEM,
-                ChatHistoryBuilder.REVIEW_PREFIX + owner + "." + schema.name.value + "|" + offer.requiredArguments,
+                target.kind(),
                 offer.instructions,
             )
         }
     }
+}
+
+private fun reviewEvidenceBinding(
+    schema: com.hilex.core.model.ModelToolSchema,
+    owner: String,
+): Pair<String, String>? {
+    val binding = schema.bindingRef ?: return null
+    val name = schema.name.value
+    val fileTool = binding.owner == WorkflowReviewTarget.builtIn && name in WorkflowReviewTarget.evidenceTools
+    return (name to binding.owner).takeIf { binding.name == schema.name && (binding.owner == owner || fileTool) }
 }
 
 /** CompactManifestCodec stores exposed name, canonical name, version, hash, owner, revision and incarnation. */
@@ -227,6 +243,9 @@ private fun exposedOwnerNames(
                 .getOrNull(1)
                 ?.jsonPrimitive
                 ?.content
-                ?.takeIf { fields.getOrNull(4)?.jsonPrimitive?.content == owner }
+                ?.takeIf {
+                    fields.getOrNull(0)?.jsonPrimitive?.content == it &&
+                        fields.getOrNull(4)?.jsonPrimitive?.content == owner
+                }
         }.toSet()
 }

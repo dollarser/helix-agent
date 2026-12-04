@@ -4,11 +4,17 @@ import com.hilex.core.agent.RecoveryInspectionSnapshot
 import com.hilex.core.model.Clock
 import kotlinx.coroutines.CancellationException
 
+enum class RecoveryDisposition {
+    HOST_FINISHED,
+    AGENT_STARTED,
+    UNAVAILABLE,
+}
+
 /** The existing submission owner runs one bounded original-task inspection, never executor replay. */
 class AutomaticTurnRecovery(
     private val store: TurnRecoveryStore,
     private val clock: Clock,
-    private val start: suspend (String, RecoveryInspectionSnapshot) -> String?,
+    private val start: suspend (String, RecoveryInspectionSnapshot?) -> RecoveryDisposition,
     private val reportFailure: (Exception) -> Unit,
 ) {
     // A failed inspection admission closes the original task; it never replays work.
@@ -28,17 +34,18 @@ class AutomaticTurnRecovery(
             }
 
             is TurnRecoveryClaim.Claimed -> {
-                val started =
+                val disposition =
                     try {
-                        claim.snapshot?.let { start(turnId, it) }
+                        start(turnId, claim.snapshot)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
                         reportFailure(error)
-                        null
+                        RecoveryDisposition.UNAVAILABLE
                     }
-                if (started == null && !store.hasSuccessor(turnId)) {
-                    store.finish(turnId, "RECOVERY_UNAVAILABLE", true)
+                if (disposition != RecoveryDisposition.AGENT_STARTED && !store.hasSuccessor(turnId)) {
+                    val failed = disposition == RecoveryDisposition.UNAVAILABLE
+                    store.finish(turnId, if (failed) "RECOVERY_UNAVAILABLE" else "RECOVERY_HOST_FINISHED", failed)
                 }
             }
         }

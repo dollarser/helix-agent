@@ -8,6 +8,7 @@ import com.hilex.core.agent.turn.ReviewResolutionCommand
 import com.hilex.core.agent.turn.TurnAdmissionCommand
 import com.hilex.core.agent.turn.TurnLifecycleStore
 import com.hilex.core.agent.turn.TurnRoundCoordinator
+import com.hilex.core.agent.turn.TurnStopSource
 import kotlinx.coroutines.CoroutineScope
 
 /** Single lifecycle owner; durable facts belong to the store, live handles are projections. */
@@ -88,7 +89,8 @@ class TurnEngine(
         hasLiveDriver: Boolean,
         parkTerminalDelivery: Boolean,
         reason: String,
-    ) = store.cancel(CancelTurnCommand(turnId, sessionId, hasLiveDriver, parkTerminalDelivery, reason))
+        source: TurnStopSource,
+    ) = store.cancel(CancelTurnCommand(turnId, sessionId, hasLiveDriver, parkTerminalDelivery, reason, source))
 
     fun parkForReview(
         coordinator: TurnRoundCoordinator,

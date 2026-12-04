@@ -13,6 +13,7 @@ import com.hilex.core.agent.runtime.LiveTurnHandle
 import com.hilex.core.agent.runtime.PendingTurnApprovalCancellation
 import com.hilex.core.agent.runtime.StopTurnCommandHandler
 import com.hilex.core.agent.runtime.TurnDeliveryControl
+import com.hilex.core.agent.turn.TurnStopSource
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.Clock
 import com.hilex.core.model.TurnBudgets
@@ -57,7 +58,8 @@ class StopTurnCommandHandlerDeviceTest {
                 assertTrue(live.cancel.isCancelled())
                 assertFalse(live.job.isCancelled)
             }
-            assertEquals(CancelResult.StopAccepted, f.handler.cancel(TurnId("turn")))
+            assertEquals(CancelResult.StopAccepted, f.handler.cancel(TurnId("turn"), TurnStopSource.CHAT_STOP))
+            f.assertStopFact("CHAT_STOP")
             assertFalse(live.job.isCompleted)
             assertSame(live, f.engine.liveExecution.active("session"))
             assertThrows(IllegalArgumentException::class.java) {
@@ -144,6 +146,7 @@ class StopTurnCommandHandlerDeviceTest {
         withFixture { f ->
             val live = f.claimLive()
             assertEquals(CancelResult.StopAccepted, f.handler.stopScheduled("turn", "session", "SCHEDULED_TIMEOUT"))
+            f.assertStopFact("SCHEDULED_TIMEOUT")
             assertEquals(
                 "CANCELLING",
                 f.storage.turns
@@ -159,6 +162,7 @@ class StopTurnCommandHandlerDeviceTest {
         withFixture { f ->
             val live = f.claimLive()
             f.handler.stopTask("turn", false, "FGS_TIMEOUT")
+            f.assertStopFact("FGS_TIMEOUT")
             assertEquals(
                 "CANCELLING",
                 f.storage.turns
@@ -205,6 +209,13 @@ class StopTurnCommandHandlerDeviceTest {
             assertTrue(live.cancel.isCancelled())
             assertFalse(live.job.isCompleted)
         }
+
+    private fun Fixture.assertStopFact(source: String) {
+        val event = storage.auditEvents.listByCorrelation("turn").single { it.type == "turn.stop_requested" }
+        assertEquals("turn", event.correlationId)
+        assertEquals(clock.now().toEpochMilli(), event.timestamp)
+        assertEquals("""{"source":"$source","phase":"WAITING_MODEL"}""", event.redactedPayload)
+    }
 
     private fun withFixture(block: suspend (Fixture) -> Unit) =
         runBlocking {

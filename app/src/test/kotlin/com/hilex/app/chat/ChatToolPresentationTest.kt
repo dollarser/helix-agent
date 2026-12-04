@@ -1,5 +1,10 @@
 package com.hilex.app.chat
 
+import com.hilex.app.R
+import com.hilex.app.application.tools.ToolCallFact
+import com.hilex.app.application.tools.ToolPresentationFact
+import com.hilex.app.application.tools.ToolPresentationSink
+import com.hilex.app.infrastructure.conversation.toConversationDisplay
 import com.hilex.core.model.ApprovalDecision
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.SafetyProfile
@@ -9,13 +14,9 @@ import com.hilex.feature.conversation.presentation.ApprovalCardState
 import com.hilex.feature.conversation.presentation.ApprovalCardUi
 import com.hilex.feature.conversation.presentation.ChatScreenState
 import com.hilex.feature.conversation.presentation.ChatToolPresentation
+import com.hilex.feature.conversation.presentation.MobileToolFailureReason
 import com.hilex.feature.conversation.presentation.ToolTimelinePosition
 import com.hilex.feature.conversation.presentation.ToolTimelineRow
-import com.hilex.app.R
-import com.hilex.app.application.tools.ToolCallFact
-import com.hilex.app.application.tools.ToolPresentationFact
-import com.hilex.app.application.tools.ToolPresentationSink
-import com.hilex.app.infrastructure.conversation.toConversationDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,6 +113,44 @@ class ChatToolPresentationTest {
         bridge.publish(ToolPresentationFact.Running(other))
         bridge.publish(ToolPresentationFact.Settled(other, ToolCallState.CANCELLED, "cancelled", null))
         assertTrue(screen.value.toolTimeline.isEmpty())
+    }
+
+    @Test fun liveMobileFailuresShowOnlyTheReasonForTheirOwnToolAndState() {
+        fun reason(
+            tool: String,
+            state: ToolCallState,
+            summary: String,
+        ): MobileToolFailureReason? {
+            val screen = screen()
+            val code = DispatchOutcomeCode.INVALID_ARGUMENTS.takeIf { state == ToolCallState.DENIED }
+            bridge(screen).publish(ToolPresentationFact.Settled(call.copy(name = tool), state, summary, 1, code))
+            return screen.value.toolTimeline
+                .single()
+                .also { assertEquals(state, it.state) }
+                .failureReason
+        }
+        val target = "TARGET_CHANGED: The target changed before dispatch; no input was dispatched."
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_reason_target_changed),
+            reason("ui_click_match", ToolCallState.FAILED, target),
+        )
+        val schema = "arguments violate the registered schema: "
+        val bounds = """$["pollMillis"]: value 1500 is greater than maximum 1000"""
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_reason_wait_field, "pollMillis"),
+            reason("ui_wait", ToolCallState.DENIED, schema + bounds),
+        )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_reason_wait_field, "selector"),
+            reason("ui_wait", ToolCallState.DENIED, schema + "$: additional property 'selector' is not allowed"),
+        )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_reason_wait_cancelled),
+            reason("ui_wait", ToolCallState.FAILED, "AUTOMATION_WAIT_CANCELLED"),
+        )
+        assertEquals(null, reason("bash", ToolCallState.FAILED, target))
+        assertEquals(null, reason("ui_click_match", ToolCallState.NEEDS_REVIEW, target))
+        assertEquals(null, reason("ui_wait", ToolCallState.CANCELLED, "AUTOMATION_WAIT_CANCELLED"))
     }
 
     @Test fun cancellationUsesUiLocaleRatherThanPersistedBusinessDescription() {

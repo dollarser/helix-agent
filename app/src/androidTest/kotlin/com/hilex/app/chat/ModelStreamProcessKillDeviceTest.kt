@@ -202,8 +202,7 @@ class ModelStreamProcessKillDeviceTest {
         assertTrue(storage.goalUsageReservations.pendingForRun(run.id).isEmpty())
         Thread.sleep(2000)
         assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
-        com.hilex.app.test
-            .assertReadOnlyRecoverySuccessors(storage, turn)
+        assertEquals(listOf(turn.id), storage.turns.listBySession(turn.sessionId).map { it.id })
         InstrumentationRegistry.getInstrumentation().sendStatus(
             2,
             Bundle().apply {

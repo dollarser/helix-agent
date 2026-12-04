@@ -5,6 +5,11 @@ interface RecoveryObservationStore {
     /** Resolve the original Turn even when its conversation is not visible. */
     fun originalTurn(turnId: String): OriginalRecoveryTargets
 
+    fun inspectionTargets(
+        turnId: String,
+        sessionId: String,
+    ): List<OriginalInspectionTarget> = emptyList()
+
     fun interruptedSubscriptions(sessionId: String): List<SubscriptionRecoveryFact>
 }
 

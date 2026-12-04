@@ -761,6 +761,7 @@ class ToolDispatcherTest {
         assertTrue(outcome.requiresReview)
         assertFalse(outcome.sideEffectFree)
         assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+        assertWatchdogAudit("WATCHDOG_CANCEL_SIGNAL")
         assertTrue(interrupted.await(5, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(1, executor.calls.size)
     }
@@ -790,8 +791,18 @@ class ToolDispatcherTest {
             "the watchdog settles at the deadline, not when the executor returns (took ${elapsedMillis}ms)",
             elapsedMillis < 15_000,
         )
+        assertWatchdogAudit("WATCHDOG_DEADLINE")
         assertEquals("the stuck executor was entered exactly once", 1, executor.calls.size)
         assertEquals(DispatchOutcomeCode.TIMEOUT, sink.events.single().code)
+    }
+
+    private fun assertWatchdogAudit(source: String) {
+        val expected =
+            buildJsonObject {
+                put("cancelSource", source)
+                put("observedAtEpochMillis", clock.instant.toEpochMilli())
+            }
+        assertEquals(expected, sink.events.single().executionDetail)
     }
 
     @Test

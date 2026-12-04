@@ -10,6 +10,7 @@ import com.hilex.core.agent.ContextCompactionPlan
 import com.hilex.core.agent.ModelFailureDiagnostics
 import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.PromptSnapshot
+import com.hilex.core.agent.RecoveryInspectionIdentity
 import com.hilex.core.agent.ResponseInputBoundary
 import com.hilex.core.agent.TurnMessageDraft
 import com.hilex.core.agent.TurnTerminalCheckpoint
@@ -550,7 +551,7 @@ internal class RoomTurnRoundStore(
                 spec.goalRunId?.let { storage.goalTurnBindings.bind(spec.turnId, it) }
                 turn = storage.turns.updateState(turn, TurnState.BUILDING_CONTEXT, 0, null, null)
                 if (spec.userText != null || spec.attachments.isNotEmpty() || spec.references.isNotEmpty()) {
-                    appendInitialInput(storage, spec, idGenerator(), now)
+                    appendInitialInput(storage, spec, idGenerator(), now, AutomaticRecoveryPolicy.isInspection(turn))
                 }
                 storage.modelCalls.append(
                     spec.firstModelCallId,
@@ -574,6 +575,7 @@ internal class RoomTurnRoundStore(
             spec: TurnStartSpec,
             messageId: String,
             now: Long,
+            inspection: Boolean,
         ) {
             val message =
                 storage.messages.append(
@@ -581,7 +583,7 @@ internal class RoomTurnRoundStore(
                     spec.sessionId,
                     spec.turnId,
                     ModelRole.USER.name,
-                    ChatHistoryBuilder.KIND_TEXT,
+                    if (inspection) RecoveryInspectionIdentity.PROMPT_KIND else ChatHistoryBuilder.KIND_TEXT,
                     spec.userText.orEmpty(),
                 )
             if (spec.attachments.isNotEmpty()) storage.messageAttachments.bind(message.id, spec.attachments)

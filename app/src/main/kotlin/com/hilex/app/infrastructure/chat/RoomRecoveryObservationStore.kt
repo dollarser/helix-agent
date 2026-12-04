@@ -8,7 +8,11 @@ import com.hilex.feature.conversation.application.recovery.SubscriptionRecoveryF
 /** Maps a coherent Room read into identities; runtime IO never occurs inside this transaction. */
 internal class RoomRecoveryObservationStore(
     private val storage: HelixStorage,
+    pipeline: com.hilex.app.tool.ToolPipeline? = null,
+    sharedDirectory: (String) -> String? = { null },
 ) : RecoveryObservationStore {
+    private val inspection = pipeline?.let { RoomOriginalInspection(storage, it, sharedDirectory) }
+
     override fun originalTurn(turnId: String): OriginalRecoveryTargets {
         lateinit var result: OriginalRecoveryTargets
         storage.withTransaction {
@@ -31,6 +35,11 @@ internal class RoomRecoveryObservationStore(
         }
         return result
     }
+
+    override fun inspectionTargets(
+        turnId: String,
+        sessionId: String,
+    ) = inspection?.targets(turnId, sessionId).orEmpty()
 
     override fun interruptedSubscriptions(sessionId: String): List<SubscriptionRecoveryFact> {
         var result: List<SubscriptionRecoveryFact> = emptyList()

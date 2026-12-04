@@ -25,7 +25,7 @@
     <string name="chat_preparing">正在准备本次请求…</string>
     <string name="chat_receiving_model">正在思考或生成回复…</string>
     <string name="chat_waiting_approval">等待你处理审批卡后继续。</string>
-    <string name="chat_running_tool">正在执行工具…</string>
+    <string name="chat_running_tool_count">正在执行 %1$d 个工具调用</string>
     <string name="chat_recording_result">正在保存工具结果…</string>
     <string name="chat_cancelling">正在停止并记录本次执行结果…</string>
     <string name="chat_interrupted">执行已中断，请检查任务状态。</string>

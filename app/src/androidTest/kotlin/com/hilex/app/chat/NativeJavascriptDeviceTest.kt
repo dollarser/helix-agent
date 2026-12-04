@@ -126,6 +126,12 @@ class NativeJavascriptDeviceTest {
         }
     }
 
+    @Test fun readsAndroidStaticFieldsDirectlyInOneScript() {
+        val result = client.execute(params("return native.java.staticField('android.os.Build','HARDWARE');"))
+        assertEquals(result.detail, JsExecutionStatus.SUCCESS, result.status)
+        assertEquals(JsonPrimitive(android.os.Build.HARDWARE).toString(), result.outputUtf8.toString(Charsets.UTF_8))
+    }
+
     @Test fun nativeFilesAndAndroidRunInPrivateAppUidProcess() {
         val file = File(context.cacheDir, "native-${UUID.randomUUID()}.txt")
         try {

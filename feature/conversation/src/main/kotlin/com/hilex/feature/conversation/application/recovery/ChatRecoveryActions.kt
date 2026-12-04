@@ -53,7 +53,7 @@ class ChatRecoveryActions(
 
     /** Original identities only; callable while the conversation is not on screen. */
     @Suppress("TooGenericExceptionCaught") // Executor failure is UNKNOWN, not a success.
-    suspend fun inspectOriginal(turnId: String): String {
+    suspend fun inspectOriginal(turnId: String): OriginalRecoveryEvidence {
         val original = store.originalTurn(turnId)
         val observations = RecoveryEvidence { ForbiddenContentGuard.reasonFor(it) != null }
         subscriptionRecoveryMutex.lock()
@@ -61,8 +61,15 @@ class ChatRecoveryActions(
             original.subscriptionModelCallIds.forEach { modelCallId ->
                 try {
                     val status = subscriptionRecovery(original.turnId, modelCallId, false)
-                    val output = subscriptionResultRecovery(original.turnId, modelCallId, false)
-                    observations.add("subscription", modelCallId, status.name, output?.pages?.firstOrNull())
+                    val localOnly = status != SubscriptionRecoveryStatus.SUCCEEDED_UNVERIFIED
+                    val output = subscriptionResultRecovery(original.turnId, modelCallId, localOnly)
+                    observations.add(
+                        "subscription",
+                        modelCallId,
+                        status.name,
+                        output?.pages?.firstOrNull(),
+                        output?.acknowledged,
+                    )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -102,7 +109,7 @@ class ChatRecoveryActions(
                 observations.add("proot", callId, "UNKNOWN:${error.javaClass.simpleName}", null)
             }
         }
-        return observations.render()
+        return observations.finish(store.inspectionTargets(original.turnId, original.sessionId))
     }
 
     fun inspectInterruptedSubscription(

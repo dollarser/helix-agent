@@ -150,6 +150,12 @@ private fun ToolTimelineSummary(
                 modifier = Modifier.testTag("tool-row-intent-${row.callId}"),
             )
             ToolTimelineHeading(row)
+            row.failureReason?.let { reason ->
+                Text(
+                    reason.field?.let { stringResource(reason.label, it) } ?: stringResource(reason.label),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             com.hilex.feature.conversation.presentation.toolObservationPresentation(row)?.let { observation ->
                 Text(
                     stringResource(
