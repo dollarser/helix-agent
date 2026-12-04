@@ -45,7 +45,7 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 - `versionName`：语义版本（主/次/补丁与可选预发布、构建标签）；检测按其优先级比较，忽略构建标签，不以字符串字典序或固定的 Android versionCode 代替。
 - `versionCode`：APK 的真实正整数版本号，当前仍为 1；清单和实现不得擅自递增。正式包与预览包身份不同，不按 versionCode 推断可覆盖。
-- `packageName`：预览 Standard `com.helix.agent` 只发现 `com.hilex.agent`；预览 Advanced `com.helix.agent.developer` 只发现 `com.hilex.agent.advanced`。
+- `packageName`：预览 Standard `com.helix.agent` 只发现 `com.hilex.agent`；预览 Advanced `com.helix.agent.developer` 只发现 `com.hilex.agent.pro`。
 - `abis`：非空且不重复的 `arm64-v8a` / `x86_64` 列表，按本机支持的 ABI 选择。包名、版本名和 ABI 不允许重复歧义制品；优先最高版本，再按设备 ABI 优先级选择。
 - `apkUrl`：固定仓库 `resolve/master/releases/v<versionName>/<file>.apk` 的 HTTPS 直链；禁止其他仓库、查询/片段、用户信息、编码路径、路径穿越或非 APK 目标。发布使用 `releases/v<versionName>/` 下不可覆盖的制品路径，清单只在 APK 上传并核验后最后发布。入口不锁定某个版本，不把 README 等非 APK 文件的上传时间作为更新依据。
 - `sha256` / `sizeBytes`：从实际最终 APK 计算的 64 位小写十六进制摘要和字节大小，用于发布校验及显示；清单本身不是 APK 签名证明，当前浏览器下载方案不冒充应用内哈希/签名验证。
@@ -101,3 +101,5 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - 2026-11-27：Owner 将系统共享卷和对应 Agent 能力统一到两渠道，取代固定公共目录表。商店声明与审核仍按实际分发目标办理。[Android 所有文件访问](https://developer.android.com/training/data-storage/manage-all-files)
 
 - 2026-12-03：0.0.16 保持预览安装身份与签名；旧客户端从根清单发现过渡包，过渡包改读 releases 下的正式清单，下载前说明独立安装。
+
+- 2026-12-04：修订 0.0.16 的 Advanced 预览到正式 Pro 的发现映射。同版本修订须手动同渠道覆盖安装。
