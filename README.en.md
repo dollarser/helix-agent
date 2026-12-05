@@ -60,11 +60,9 @@ Root, Shizuku and accessibility provide different capabilities and cannot operat
 
 ## Drafting a Douyin reply from Hilex chat
 
-Hilex Pro opened Douyin on its background display, selected a video comment and typed `Thanks for sharing!`. The left image shows the phone’s main screen. The right enlarges the same Douyin window: the cursor is still at the end of the unsent reply. Faces, usernames and comment text are obscured.
+Hilex Pro opened Douyin on its background display, selected a video comment and typed the requested reply, `Thanks for sharing!`. The preview in Hilex chat shows the draft with the cursor at the end. The reply was left unsent.
 
-| Hilex on the main screen | Reply field on the background display |
-| --- | --- |
-| [<img src="docs/assets/readme/douyin-comment-draft.png" width="350" alt="Hilex chat with a connected background display showing a reply being drafted on a Douyin video">](docs/assets/readme/douyin-comment-draft.png) | [<img src="docs/assets/readme/douyin-comment-draft-detail.png" width="350" alt="Detail of the same Douyin window showing the video, comment panel, cursor after the draft and Send button">](docs/assets/readme/douyin-comment-draft-detail.png) |
+[<img src="docs/assets/readme/douyin-comment-draft.png" width="420" alt="Hilex chat with a background preview of Douyin showing the video comment reply before sending">](docs/assets/readme/douyin-comment-draft.png)
 
 ## Help and contribution
 

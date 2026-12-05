@@ -60,11 +60,11 @@ Root、Shizuku 和无障碍能力不同，不能保证操作所有应用。Hilex
 
 ## 在 Hilex 对话里看抖音回复草稿
 
-Hilex Pro 在后台屏打开抖音，选中一条视频评论并输入 `Thanks for sharing!`。左图是手机主屏，右图放大了同一时刻的抖音小窗：光标还在句末，回复尚未发送。画面中的头像、昵称和评论内容已遮挡。
+留在 Hilex 对话里，也能看见抖音的输入框。左图中，Hilex Pro 在后台屏选中一条视频评论，拟好回复并输入。右图中，Hilex 从抖音消息页进入用户私信，写下「你好呀，祝你今天心情愉快！」。两次都停在草稿，等待用户决定是否发送。
 
-| Hilex 主屏 | 后台屏输入细节 |
+| 回复视频评论 | 给用户写私信 |
 | --- | --- |
-| [<img src="docs/assets/readme/douyin-comment-draft.png" width="350" alt="Hilex 对话显示后台屏已连接，抖音小窗中正在编辑视频评论回复">](docs/assets/readme/douyin-comment-draft.png) | [<img src="docs/assets/readme/douyin-comment-draft-detail.png" width="350" alt="同一后台小窗的局部：视频、评论面板、带光标的回复草稿及发送按钮">](docs/assets/readme/douyin-comment-draft-detail.png) |
+| [<img src="docs/assets/readme/douyin-comment-draft-zh.png" width="400" alt="中文 Hilex 对话中的抖音后台屏，评论回复框内写着「这条分享很有意思，感谢分享！」">](docs/assets/readme/douyin-comment-draft-zh.png) | [<img src="docs/assets/readme/douyin-message-draft-zh.png" width="400" alt="中文 Hilex 对话中的抖音私信窗口，问候语停在输入框，旁边可见发送按钮">](docs/assets/readme/douyin-message-draft-zh.png) |
 
 ## 帮助与贡献
 
